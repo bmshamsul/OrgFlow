@@ -27,3 +27,7 @@ Single-client self-hosted; no multi-tenancy; no Docker; no microservices; Web+An
 
 ## 2026-12-10: Revision 2 after PO review of the decision brief (no approvals recorded)
 - Proposed (not decided): DR-10f Administrator separation; DR-43 responsibility for installation/upgrades/maintenance/support (no recommendation on the business model). ADR statuses unchanged. Brief: docs/planning/product-owner-decision-brief.md.
+
+## 2026-12-10: PO approvals recorded (source: PO message; log in decision-register.md Part H)
+- APPROVED: DR-24 Python 3.12; DR-02 Django 6.1 (Django 5.2 LTS fallback if S1 fails); DR-01 Vite SPA; DR-34 toolchain pins; DR-42 sequential gated milestones; plan 2.4 dependency list (rev 2).
+- PO will select the full Xcode before P1-A; Kiro changes no machine configuration. P1-A gate NOT yet authorized; no implementation started. ADR statuses unchanged (PROPOSED).

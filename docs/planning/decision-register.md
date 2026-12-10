@@ -1,6 +1,6 @@
 # Decision Register
 
-Last reviewed: 2026-12-10 (Phase 0 final review; revision 2 after the PO's review of the decision brief: DR-10f added, DR-43 proposed). **No Product Owner (PO) approval of any item has been recorded yet.** Recommendations below are not decisions.
+Last reviewed: 2026-12-10 (Phase 0 final review; revision 2 after the PO's review of the decision brief: DR-10f added, DR-43 proposed). **Product Owner (PO) approvals are recorded only in Part H** (first recorded 2026-12-10). Every item not listed in Part H is still open, and recommendations are not decisions.
 Only the PO moves an item to APPROVED/DECIDED, and only the PO moves an ADR to ACCEPTED. When the PO answers, record the answer, date and source here.
 
 Document layout:
@@ -34,11 +34,11 @@ Document layout:
 (The PO can approve these as a batch by replying "approve Part B except ..." or item by item.)
 | ID | Topic | Recommendation | Blocks Phase 1? (milestone) |
 |---|---|---|---|
-| DR-01 | Web framework | React + TypeScript SPA with Vite, static files on nginx (Next.js static export is the fallback) | Yes (P1-A) |
-| DR-02 | Django line | Django 6.1 then 6.2 LTS; fallback 5.2 LTS if drf-spectacular fails on 6.1 | Yes (P1-A) |
-| DR-24 | Python version | 3.12 (pinned via uv; machine default 3.14 untouched) | Yes (P1-A) |
-| DR-34 | JavaScript pins | TypeScript ~6.0.3 (**not 7**), React 19.3.0, Vite 8.4.x, Expo SDK 58, Node 24, pnpm 9.15.4 | Yes (P1-A) |
-| DR-42 | Milestone approval gates | Strictly sequential milestones with G1/G2 gates (Phase 1 plan section 3) | Yes (P1-A) |
+| DR-01 | **APPROVED (PO, 2026-12-10)** Web framework | React + TypeScript SPA with Vite, static files on nginx (Next.js static export is the fallback) | Yes (P1-A) |
+| DR-02 | **APPROVED (PO, 2026-12-10)** Django line | Django 6.1 then 6.2 LTS; fallback 5.2 LTS if drf-spectacular fails on 6.1 | Yes (P1-A) |
+| DR-24 | **APPROVED (PO, 2026-12-10)** Python version | 3.12 (pinned via uv; machine default 3.14 untouched) | Yes (P1-A) |
+| DR-34 | **APPROVED (PO, 2026-12-10)** JavaScript pins | TypeScript ~6.0.3 (**not 7**), React 19.3.0, Vite 8.4.x, Expo SDK 58, Node 24, pnpm 9.15.4 | Yes (P1-A) |
+| DR-42 | **APPROVED (PO, 2026-12-10)** Milestone approval gates | Strictly sequential milestones with G1/G2 gates (Phase 1 plan section 3) | Yes (P1-A) |
 | DR-40 | Module taxonomy | Platform services (consumer-gated) vs core business capabilities vs optional modules; `notifications.push` configurable | Yes (P1-B) |
 | DR-09 | Disabled-module response | `403 MODULE_DISABLED` / `FEATURE_DISABLED` | Low (P1-B) |
 | DR-20 | Hierarchy model | Department tree plus one reporting manager per employee | Yes (P1-D) |
@@ -94,6 +94,8 @@ Document layout:
 Format: question, options, recommended option, technical consequences, product consequences, blocks implementation.
 
 ### DR-01 Web framework
+**Status: APPROVED by the PO on 2026-12-10 (see Part H).**
+
 | | |
 |---|---|
 | Question | Which web framework and delivery model? |
@@ -104,6 +106,8 @@ Format: question, options, recommended option, technical consequences, product c
 | Blocks | Yes, P1-A (web scaffold). |
 
 ### DR-02 Django version line
+**Status: APPROVED by the PO on 2026-12-10 (see Part H).**
+
 | | |
 |---|---|
 | Question | Which Django line? |
@@ -114,6 +118,8 @@ Format: question, options, recommended option, technical consequences, product c
 | Blocks | Yes, P1-A. |
 
 ### DR-24 Python version
+**Status: APPROVED by the PO on 2026-12-10 (see Part H).**
+
 | | |
 |---|---|
 | Question | Which Python? |
@@ -124,6 +130,8 @@ Format: question, options, recommended option, technical consequences, product c
 | Blocks | Yes, P1-A (pin). |
 
 ### DR-34 JavaScript tool pins
+**Status: APPROVED by the PO on 2026-12-10 (see Part H).**
+
 | | |
 |---|---|
 | Question | Approve the verified pins? |
@@ -135,6 +143,8 @@ Format: question, options, recommended option, technical consequences, product c
 | Blocks | Yes, P1-A. |
 
 ### DR-42 Milestone approval gates
+**Status: APPROVED by the PO on 2026-12-10 (see Part H).**
+
 | | |
 |---|---|
 | Question | Adopt strictly sequential milestones P1-A..P1-L with a G1 (written) or G2 (hands-on) PO gate each? |
@@ -338,6 +348,21 @@ Recommended warn and flag (block and extra-approval are options).
 
 ### DR-41 Refresh-token grace window
 Strict (no grace) is proposed; a lost refresh response forces re-login. Add a ~10 s replay window only if field data shows it matters.
+
+## Part H. Product Owner decisions recorded
+Recorded by Kiro from the PO's written message of 2026-12-10 (afternoon). Quotations are the PO's words. This part is the only place approvals are logged. ADR statuses are **not** changed by these approvals (the PO has not instructed any ADR to be marked ACCEPTED; only the PO does that).
+| Date | ID | PO decision (quoted) | Effect |
+|---|---|---|---|
+| 2026-12-10 | DR-24 | "APPROVE — Python 3.12." | Python 3.12 pinned for the project (plan P1-A). |
+| 2026-12-10 | DR-02 | "APPROVE — Django 6.1, with Django 5.2 LTS fallback if compatibility spike S1 fails." | Django 6.1 is the line. If spike S1 fails, Django 5.2 LTS is the **PO-approved fallback**; Kiro must still report the failure and the switch in the P1-A report. |
+| 2026-12-10 | DR-01 | "APPROVE — React + TypeScript + Vite SPA." | Web client is a Vite SPA (static files on nginx). |
+| 2026-12-10 | DR-34 | "APPROVE — the proposed JavaScript and mobile toolchain pins." | TypeScript ~6.0.3 (not 7), React 19.3.0, Vite 8.4.x, Expo SDK 58 (React Native 0.88.2), Node 24, pnpm 9.15.4 as listed in the register entry and plan section 2.4. Spike results may only confirm them; any change returns to the PO. |
+| 2026-12-10 | DR-42 | "APPROVE — strictly sequential milestones with written or hands-on Product Owner approval gates." | Plan section 3 governs Phase 1: G1 (written) and G2 (hands-on) gates as defined in the plan. |
+| 2026-12-10 | Phase 1 dependency list | "APPROVE — section 2.4, revision 2." | Plan section 2.4 (revision 2) is the approved dependency list. Anything outside it, or any spike-driven change, needs a separate PO request. |
+| 2026-12-10 | Xcode (not a register item) | "I will select the full Xcode developer directory before P1-A. Do not change machine configuration on my behalf." | The PO will select Xcode. Kiro changes no machine configuration and runs no `sudo`. Before the iOS part of spike S5 Kiro checks read-only with `xcode-select -p`; if it still shows `/Library/Developer/CommandLineTools` the iOS checks are reported BLOCKED. |
+| 2026-12-10 | Gate status | "Do not start implementation until these decisions are recorded and the P1-A gate is explicitly authorized." | These decisions are recorded here. **The P1-A gate has NOT been authorized.** No implementation has started. P1-A starts only after the PO explicitly authorizes it in writing. |
+
+Still open after this record: DR-40 and DR-09 (needed by P1-B), DR-12, DR-21, DR-20, DR-11 (P1-D), DR-05 and DR-18 (P1-E), DR-10 a to f and DR-36 (P1-F), DR-06 (P1-I), DR-43 (proposed entry), and all of Parts C and D. None of these blocks P1-A.
 
 ## Part G. Working assumptions (used until decided)
 | # | Assumption |

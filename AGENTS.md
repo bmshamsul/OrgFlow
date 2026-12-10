@@ -9,7 +9,7 @@ Read this file first in every session. It applies to Kiro and any other coding a
 - If a task depends on an open decision, state the assumption in your output and continue with unrelated work.
 
 ## Current phase
-Phase 0 is documented and has had its final review (`docs/planning/phase-0-final-review.md`). The repository is documentation only until the PO
+Phase 0 is documented and has had its final review (`docs/planning/phase-0-final-review.md`). PO approvals so far are logged only in `docs/planning/decision-register.md` Part H (2026-12-10: DR-24, 02, 01, 34, 42, dependency list); the P1-A gate is not yet authorized. The repository is documentation only until the PO
 approves Phase 0 and the first Phase 1 milestone. Until then do NOT: scaffold apps, install application dependencies, create models/migrations,
 implement auth or APIs, configure infrastructure, or deploy.
 
