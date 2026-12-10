@@ -42,3 +42,7 @@ Single-client self-hosted; no multi-tenancy; no Docker; no microservices; Web+An
 
 ## 2026-12-10: Governance reconciliation (documentation only; no new decisions)
 - Obsolete pre-G1 statements reconciled (plan opening and approval record, register Part H earlier rows marked SUPERSEDED, P1-A report marked resolved-by-G1, ADR-003 Phase 1 testing wording). Recorded PO scope clarification: invite/server-connection links opened through OS link handling; QR may encode the same link; no in-app QR scanning and no camera dependency in Phase 1. P1-B still NOT started and needs separate written PO authorization. ADR statuses unchanged.
+
+## 2026-12-10: DR-40a approved, ADR-008 ACCEPTED (source: PO instruction; log in decision-register.md Part H)
+- DR-40a APPROVED (four categories, four gates, four design rules) with clarifications: platform services are always available as infrastructure, execution and processing depend on enabled consumers, no independent business workflows; `notifications.push` is a feature governed separately by DR-40b (configurable, default on, unchanged). DR-40b and DR-09 approved earlier the same day.
+- ADR-008 ACCEPTED with scope limited to DR-40a/40b/09. ADR-005 stays PROPOSED (potential acceptance limited to the modular-monolith decision; DR-03/04/07/17 open). P1-B NOT authorized. The "always running" wording for platform services in earlier memory entries is superseded by "always available as infrastructure".
