@@ -15,6 +15,6 @@ a, b = (json.load(open(p)) for p in sys.argv[1:3])
 sys.exit(0 if a == b else "OpenAPI schema drift: run `make schema` and commit")
 PY
 diff -r "$TMP/generated.before" "$ROOT/packages/api-client/src/generated" >/dev/null \
-  || { echo "Generated client drift: run `make schema` and commit"; exit 1; }
+  || { echo 'Generated client drift: run `make schema` and commit'; exit 1; }
 (cd "$ROOT" && pnpm --filter @orgflow/api-client typecheck >/dev/null)
 echo "contract check passed"
