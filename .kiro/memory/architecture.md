@@ -24,3 +24,7 @@ Detail: docs/architecture/. Everything below is PROPOSED until the matching ADR 
 - Jobs: PostgreSQL queue judged sufficient for the workload, adopted only if the Phase 2 spike passes; critical work uses domain-row state plus reconciler. See background-jobs.md.
 - Version pins (verified 2026-12-10): Python 3.12, Django 6.1.x, TypeScript ~6.0.3 (TypeScript 7 excluded), React 19.3.0, Vite 8.4.x, Expo SDK 58 / RN 0.88.2, Node 24, pnpm 9.15.4. drf-spectacular does not declare Django 6.1 (spike S1; fallback Django 5.2 LTS).
 - Phase 1 is strictly sequential milestones with PO gates (plan section 3). HTTP exposure of organization/people moved to P1-F.
+
+## Update 2026-12-10 (revision 2, after PO review; supersedes the Administrator statement in the update above)
+- Administrator = fixed installation-management baseline only (authorization-model.md 6a). Business/sensitive permissions (payroll, private HR) only via explicitly assigned roles; new permissions never auto-granted; no self-assignment; union model unchanged, no deny rules. Pending PO approval as DR-10f.
+- Enforcement is four gates: API, service, job, consumer. Dependency list finalized in plan 2.4 (no zod, factory_boy, freezegun, pyright, TanStack Router, expo-camera; i18n without a library; Expo required peers, jest-preset 0.88, test-renderer, jsdom listed). Spikes S1..S8 in P1-A. Full Xcode (27.2 installed, not selected) is a prerequisite for iOS checks; Kiro never runs sudo.

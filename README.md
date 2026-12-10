@@ -25,6 +25,6 @@ Start with: [`docs/planning/phase-0-final-review.md`](docs/planning/phase-0-fina
 | Decisions | [ADR index](docs/adr/README.md) |
 | Standards | [coding](docs/standards/coding-standards.md), [API](docs/standards/api-standards.md), [database](docs/standards/database-standards.md), [testing](docs/standards/testing-strategy.md), [git workflow](docs/standards/git-workflow.md) |
 | Operations | [deployment guide](docs/operations/deployment-guide.md), [backup and restore](docs/operations/backup-and-restore.md), [maintenance](docs/operations/maintenance-guide.md) |
-| Planning | [Phase 0 report](docs/planning/phase-0-report.md), [Phase 0 final review](docs/planning/phase-0-final-review.md), [decision register](docs/planning/decision-register.md), [Phase 1 plan](docs/planning/phase-1-implementation-plan.md) |
+| Planning | [Phase 0 report](docs/planning/phase-0-report.md), [Phase 0 final review](docs/planning/phase-0-final-review.md), [decision register](docs/planning/decision-register.md), [Product Owner decision brief](docs/planning/product-owner-decision-brief.md), [Phase 1 plan](docs/planning/phase-1-implementation-plan.md) |
 
 Agent instructions for this repository are in [`AGENTS.md`](AGENTS.md). Durable project memory is in `.kiro/memory/`.

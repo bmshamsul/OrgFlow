@@ -1,12 +1,13 @@
 # Authorization Model: Scope Resolution
 
 Status: PROPOSED (refines ADR-007 and DR-10). Specification only. The authorization engine is not implemented.
+Revision 2 (2026-12-10, after PO review of the decision brief): the built-in Administrator no longer holds all permissions. See section 6a and DR-10f. The union model and the absence of deny rules are unchanged.
 Items marked **[PO]** need Product Owner confirmation (see decision register DR-10 sub-items).
 
 ## 1. Vocabulary
 | Term | Meaning |
 |---|---|
-| Permission | `<module>.<resource>.<action>`, defined in module manifests. A permission may be flagged `sensitive` (payroll, private HR data, audit, account/role administration). |
+| Permission | `<module>.<resource>.<action>`, defined in module manifests. Each permission has a **category** (`management` = installation management, or `business` = business data; default `business`) and a **sensitive** flag (payroll, private HR data, and similar). See section 6a. |
 | Scope | The range of records a permission applies to: `own`, `reports`, `department`, `branch`, `organization`. |
 | Role | A named set of (permission, scope) grants. |
 | Role assignment | A user holds a role. May carry **access targets** (departments and/or branches) that give `department`/`branch` scopes in that role a concrete range. |
@@ -71,11 +72,15 @@ Assume departments: Company > Engineering (Backend, Mobile), Finance; branches: 
 | 3 | Bob has *HR Officer* with `employee.view: organization` | ALL. Branch/department grants of other roles are irrelevant. |
 | 4 | Bob has *HR Officer* with `employee.view: department` and targets Engineering (include descendants) + Finance | Exactly those departments (explicit targets replace the implicit default for this assignment). HR's own department is NOT included unless added as a target. |
 | 5 | Carol has *Employee* with `leave.application.view: own` and also *Team Lead* with `leave.application.view: reports` | Own + her reports. Her own applications are in scope through `own`, not `reports`. |
-| 6 | Dan has *Administrator* | ALL for every permission (system role). Dan has no employee, so `own` grants give him nothing, but he does not need them. |
+| 6 | Dan has *Administrator* (installation-management baseline only, section 6a) | ALL (organization scope) for the management permissions in the baseline, for example `accounts.user.create`, `modules.config.manage`, `audit.log.view`. **EMPTY** for every business-data permission, for example `payroll.run.view` or `hr.employee_private.view`. Dan has no employee, so `own` grants give him nothing. |
 | 7 | Alice has `leave.application.approve: reports` and `leave.application.view: own` | She may approve Carol's leave (she must also be the assigned approver in the workflow). She can list only her own leave applications, because listing needs `view` with `reports`. Approve and view are separate permissions. |
 | 8 | Role *Payroll Clerk* has `payroll.run.view: organization`; payroll module disabled | EMPTY: the module gate wins over any permission. |
 | 9 | Eve holds role X (`employee.view: department`) and role Y (`employee.view: own`) | Union of department set (implicit) and own: no surprise reduction. |
 | 10 | Frank's account deactivated mid-session | EMPTY on the next request; sessions/tokens revoked. |
+| 11 | Dan (Administrator) creates a role *Payroll Officer* with `payroll.run.view: organization` and assigns it to Erin | Allowed only because Dan holds `accounts.role.grant_sensitive` (baseline, subject to DR-10f). Erin now has the payroll permission. Dan still has none: the union applies per user, so Dan's access is unchanged. An audit entry with `severity=security` lists the sensitive permission, role, assignee and actor. |
+| 12 | The Payroll module ships in a release; its permissions are registered at upgrade | Permission rows are created with no grants. Administrator, every custom role and every user are **unchanged**. Nobody can use payroll until an administrator explicitly puts payroll permissions into a role and assigns it. |
+| 13 | Dan tries to assign *Payroll Officer* to himself | Denied: no self-assignment of roles. Another administrator, or a bootstrap decision recorded under DR-10f, is required. |
+| 14 | A second administrator (Fay) assigns *Payroll Officer* to Dan, who also holds *Administrator* | Union: management baseline plus payroll. The two assignments are separate rows; removing the *Payroll Officer* assignment removes exactly the payroll access. No deny rules exist. The assignment is audited at security severity. |
 
 (Example 7 deliberately shows that approve and view are separate permissions; the final design of what an approver may see about the subject belongs to the Phase 2 approvals spec.)
 
@@ -84,13 +89,60 @@ Assume departments: Company > Engineering (Backend, Mobile), Finance; branches: 
 |---|---|
 | A delegated admin grants themselves more | A user cannot change their own role assignments or targets. |
 | Granting a permission the grantor lacks | Phase 1 restricts all role/permission/assignment management to holders of the `accounts.role.manage` and `accounts.user.assign_role` permissions **at `organization` scope only** (delegated administration by department is out of scope). So a grantor always has full range, and no coverage comparison is needed. |
-| Spreading the built-in Administrator role | `Administrator` is a system role: its permission set is implicit (all permissions, always including new modules) and cannot be edited. Only a holder of `accounts.admin_role.assign` (given to Administrators) may add or remove members. Last active Administrator cannot be removed or deactivated (BR-25). |
-| Organization scope on sensitive permissions | Granting `organization` scope for any permission flagged `sensitive` requires `accounts.role.grant_sensitive_org_scope`, held only by the Administrator role by default. The UI shows these grants distinctly and requires explicit confirmation. |
+| Spreading the built-in Administrator role | `Administrator` is a system role with a **fixed, explicit baseline of installation-management permissions** (section 6a), not "all permissions". The baseline cannot be edited in the UI. Only a holder of `accounts.admin_role.assign` may add or remove members. Last active Administrator cannot be removed or deactivated (BR-25). |
+| Sensitive permissions reach people silently | Any sensitive permission can enter a role, and any role containing one can be assigned, only by a holder of `accounts.role.grant_sensitive`, at any scope. New permissions are never granted automatically to any role (section 6a rule R2). The UI shows these grants distinctly and requires confirmation. |
 | Role edit changes many users silently | Every role change records how many active users are affected and logs a security-level audit event. |
 | Access target pointing at a deleted/inactive department | Targets referencing inactive departments contribute nothing; deactivating a department with targets is blocked until targets are reviewed or the admin confirms. |
 | Mixed-scope surprises | Examples and tests in section 9; the role editor displays an "effective access preview" for a chosen user (Phase 1 web, read-only calculation by the API). |
 | Direct object access | Scope predicate applied in selectors; out-of-scope returns 404 (ADR-007). |
 | Employee transfer widening access unexpectedly | Implicit ranges follow the employee's primary department/branch. Changing an employee's primary assignment is an audited, permission-gated action (`people.employee.transfer`), and the audit entry records the before/after effective implicit ranges for the linked user if any. |
+
+## 6a. Administrator, installation management and sensitive business data (revised design, for PO approval under DR-10f)
+Goal: running the installation must not automatically give access to business data. Union semantics and the no-deny rule are unchanged.
+
+### 6a.1 Permission attributes
+| Attribute | Values | Meaning |
+|---|---|---|
+| `category` | `management` or `business` (default `business`) | `management` = needed to configure and operate the installation (organization structure, users, roles, module configuration, audit viewing, sessions). `business` = everything that is business data or business operations. |
+| `sensitive` | true / false | Marks permissions whose data is especially protected: payroll, private HR data (personal documents, bank and national ID numbers), role-granting rights, and any permission an author flags. |
+A permission is `business` unless the module manifest marks it `management` and it appears in the reviewed management list. Changing a permission's category or adding to the management list needs a reviewed change, not just a module manifest edit (enforced by test, 6a.4).
+
+### 6a.2 The Administrator baseline (proposal; the exact list is part of the DR-10f approval)
+The `Administrator` system role holds **only** the permissions below, all at `organization` scope. The list is data (versioned seed), not "everything".
+| Group | Permissions |
+|---|---|
+| Organization structure | `organization.profile.view`, `organization.profile.update`, `organization.settings.manage`, `organization.department.manage`, `organization.branch.manage` |
+| Basic employee directory (non-sensitive fields only; confirm in DR-10f) | `people.employee.view`, `people.employee.create`, `people.employee.update`, `people.employee.deactivate`, `people.employee.transfer` |
+| Users and sessions | `accounts.user.view`, `accounts.user.create`, `accounts.user.update`, `accounts.user.activate`, `accounts.user.reset_password`, `accounts.user.link_employee`, `accounts.session.revoke` |
+| Roles | `accounts.role.view`, `accounts.role.manage`, `accounts.user.assign_role`, `accounts.admin_role.assign`, `accounts.role.grant_sensitive` (see DR-10f f2), `accounts.sensitive_access.view` |
+| Module configuration | `modules.config.manage` |
+| Audit and operations | `audit.log.view`, `audit.login_history.view`, `jobs.failed.view` (Phase 2) |
+Explicitly **not** in the baseline: every `payroll.*`, `hr.employee_private.*`, `hr.document.*`, finance, sales, leave and attendance business data, and permissions of any module not yet built.
+Audit entries never contain unmasked sensitive values (BR-97), so audit viewing does not expose payroll or private HR data.
+
+### 6a.3 Rules
+| # | Rule |
+|---|---|
+| R1 | The Administrator role is an explicit allowlist, not "all permissions". The allowlist cannot be edited through the UI or API. |
+| R2 | **New permissions are never granted automatically.** Registering a permission (new module or upgrade) creates a permission row only. No role, including Administrator, gains it. Changing the Administrator baseline requires a reviewed code change plus release note and may only add `management` permissions that are not `sensitive` data permissions. |
+| R3 | Sensitive and business-data permissions reach a user only through a role that is **explicitly assigned** to that user. |
+| R4 | Putting a sensitive permission into a role, or assigning a role that contains one, requires `accounts.role.grant_sensitive`. Whether Administrator holds it is DR-10f f2. |
+| R5 | No self-assignment: a user cannot add or remove roles or targets on their own account. Combined with R3 it means an administrator cannot silently give themselves payroll access. |
+| R6 | Every grant or assignment involving a sensitive permission is audited with `severity=security`, naming the permissions, role, assignee and actor. `GET /sensitive-access` (permission `accounts.sensitive_access.view`) lists who currently holds sensitive permissions. |
+| R7 | The union model is unchanged: an administrator who is also assigned a business role holds the union of both; removing the business role removes exactly that access. |
+| R8 | The bootstrap command creates the organization and the first administrator with the Administrator role only (DR-36, DR-10f f3). |
+| R9 | Upgrades re-seed system roles only from the versioned baseline list; custom roles are never modified by an upgrade. |
+
+### 6a.4 Honest limits
+An administrator can still create a second account and grant it payroll access (delegation is part of managing roles). The design does not stop that, but makes it explicit, never automatic, never self-assigned, audited at security severity and reportable.
+True separation of duties (two-person approval of sensitive grants) is future scope (Advanced Security). For a one-person installation, see DR-10f f3.
+
+### 6a.5 Sub-decisions (DR-10f)
+| Sub-item | Question | Options | Kiro recommendation |
+|---|---|---|---|
+| f1 | Approve the Administrator baseline in 6a.2, including basic directory management? | Approve; remove directory permissions from the baseline (then HR must be set up by a separate role); other changes | Approve |
+| f2 | Who may grant sensitive permissions? | (i) `accounts.role.grant_sensitive` is in the Administrator baseline (audited). (ii) It is held by a separate `Security Officer` system role that is not part of Administrator | (i) for Phase 1 (small installations usually have one administrator); (ii) is an easy later change |
+| f3 | How does a one-person installation get business access for its administrator? | (i) The organization creates a second user account that holds business roles. (ii) The bootstrap command accepts an explicit `--grant-initial-roles` list, applied once at install with a security audit entry. (iii) Allow self-assignment with confirmation | (i) |
 
 ## 7. Audit of permission changes
 All via the audit service in the same transaction. Event types (action codes):
@@ -98,7 +150,7 @@ All via the audit service in the same transaction. Event types (action codes):
 `role_assignment.add`, `role_assignment.remove`, `role_assignment_target.add|remove`, `user.activate`, `user.deactivate`,
 `user.link_employee`, `module.enable|disable`, `feature.enable|disable`, `session.revoke_all`.
 Each entry records: actor (user and employee if any), target role/user, before and after values, affected user count for role edits, request ID, IP, timestamp.
-Entries involving `organization` scope on sensitive permissions, the Administrator role, or deactivation of an administrator are tagged `severity=security` and are
+Entries involving sensitive permissions (grant to a role, assignment of a role containing one), the Administrator role, or deactivation of an administrator are tagged `severity=security` and are
 retrievable with a dedicated filter. Denials of sensitive permissions (403) are logged to the security log (not the audit table) with rate limiting to avoid noise.
 Audit rows are append-only (BR-96).
 
@@ -120,11 +172,19 @@ Pure-function tests on the resolver plus API tests:
 8. Cycles/transfer: moving an employee changes the implicit range of their user; old range no longer applies; audit entry written.
 9. List filtering equals detail permission: for every in-scope id the detail is 200; for every out-of-scope id the detail is 404 and absent from list and counts, search results and export.
 10. Write references: cannot create/update a record referencing an out-of-scope department/branch/employee (even if the record itself is in scope).
-11. Escalation: cannot edit own assignments; cannot assign Administrator without `accounts.admin_role.assign`; cannot grant organization scope on a sensitive permission without `accounts.role.grant_sensitive_org_scope`; last administrator cannot be removed/deactivated, including by concurrent requests (row lock test).
-12. Administrator role contains every permission, including permissions of modules added later (registry sync test).
+11. Escalation: cannot edit own assignments or targets; cannot assign Administrator without `accounts.admin_role.assign`; cannot put a sensitive permission into a role, or assign a role containing one, without `accounts.role.grant_sensitive`; last administrator cannot be removed/deactivated, including by concurrent requests (row lock test).
+12. Administrator baseline (replaces the earlier "all permissions" test): the Administrator role's permission set equals the versioned baseline list exactly; it contains no permission whose category is `business` or which is a sensitive data permission (a test over the registry fails if one is added).
 13. Audit: each event type in section 7 produces exactly one audit entry with actor, before/after and request ID; failed (rolled back) change produces none.
-14. Authorization matrix test (testing-strategy.md section 3) covers every route for each scope.
+14. Authorization matrix test (testing-strategy.md section 3) covers every route for each scope, **including an Administrator row that is denied on every business-data route**.
 15. Effective-access preview endpoint returns the same ScopeSet the enforcement uses (single code path test).
+16. Registering a new module/permission at upgrade (simulate an upgrade with a new manifest): permission rows appear; the grant sets of Administrator and all custom roles are byte-for-byte unchanged (snapshot test); a user holding Administrator still gets 403/empty on the new business routes.
+17. Bootstrap: the first administrator created by the bootstrap command holds only the baseline (no business permission), `GET /users/{id}/effective-access` for payroll and private HR permissions is EMPTY, and the matrix shows 403 on payroll and private-HR routes.
+18. Sensitive grant control: without `accounts.role.grant_sensitive`, creating or editing a role to include a sensitive permission fails, and assigning such a role fails; with it, success plus exactly one `severity=security` audit entry.
+19. No self-assignment: an administrator cannot assign any role (sensitive or not) to their own account; a second administrator can; the attempt is audited as denied.
+20. Union with business role: an administrator who is assigned a *Payroll Officer* role holds the union (management plus payroll); removing the assignment removes only payroll access; no deny rule is evaluated anywhere.
+21. Baseline edit protection: API and UI attempts to add or remove permissions of the Administrator role fail; a custom role cannot be given the name or flags of a system role.
+22. `GET /sensitive-access` lists exactly the users holding each sensitive permission (including via multiple roles) and nothing for users without any.
+23. Registry rule: a permission marked `management` that is not on the reviewed management list fails the startup/CI check.
 
 ## 10. Open items for the PO (also in the decision register)
 - DR-10a: union semantics with no deny rules (recommended).
@@ -132,4 +192,5 @@ Pure-function tests on the resolver plus API tests:
 - DR-10c: access targets attach to the role assignment, not the user (recommended).
 - DR-10d: Phase 1 role administration is organization-scope only; no delegated administration (recommended).
 - DR-10e: `reports` is transitive (recommended).
+- DR-10f: Administrator baseline, who may grant sensitive permissions, one-person installations (section 6a.5).
 - DR-21: whether additional work assignments are needed at all.

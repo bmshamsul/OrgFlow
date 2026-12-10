@@ -153,3 +153,8 @@ Recorded at the end of the review (before any commit):
   `docs/planning/{decision-register,phase-0-report,phase-1-implementation-plan}.md`, `docs/product/{business-rules,feature-catalogue,glossary}.md`, `docs/standards/{api-standards,testing-strategy}.md`.
 - Non-Markdown files: only `.gitignore` (unchanged).
 - Commit status: nothing committed. Awaiting your explicit permission to commit.
+
+---
+## Addendum (2026-12-10, after the PO's review of the decision brief; the text above is unchanged)
+- Superseded statements: Part 2B described the Administrator as an immutable role holding every permission; Part 5 and Part 2E listed fewer spikes and a shorter dependency list; "fourth enforcement layer" is now called the fourth enforcement **gate** (API, service, job, consumer).
+- Current positions: [authorization-model.md section 6a](../architecture/authorization-model.md) (Administrator holds installation-management permissions only; DR-10f), [phase-1-implementation-plan.md](phase-1-implementation-plan.md) sections 2.3, 2.4 and the P1-A card (spikes S1 to S8, Xcode prerequisite, finalized dependencies, lockfile rules), and proposed register entry DR-43. No ADR status changed and no approval was recorded.

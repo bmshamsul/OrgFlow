@@ -1,6 +1,6 @@
 # Decision Register
 
-Last reviewed: 2026-12-10 (Phase 0 final review). **No Product Owner (PO) approval of any item has been recorded yet.** Recommendations below are not decisions.
+Last reviewed: 2026-12-10 (Phase 0 final review; revision 2 after the PO's review of the decision brief: DR-10f added, DR-43 proposed). **No Product Owner (PO) approval of any item has been recorded yet.** Recommendations below are not decisions.
 Only the PO moves an item to APPROVED/DECIDED, and only the PO moves an ADR to ACCEPTED. When the PO answers, record the answer, date and source here.
 
 Document layout:
@@ -44,7 +44,7 @@ Document layout:
 | DR-20 | Hierarchy model | Department tree plus one reporting manager per employee | Yes (P1-D) |
 | DR-11 | Employee vs user | Separate records; user optionally linked one-to-one | Yes (P1-D) |
 | DR-05 | Authentication scheme | Session cookie (web), opaque rotating tokens (mobile) | Yes (P1-E) |
-| DR-10 | Permission and scope model | Sub-items a to e (Part E) | Yes (P1-F) |
+| DR-10 | Permission and scope model | Sub-items a to f (Part E); f = revised Administrator design | Yes (P1-F) |
 | DR-36 | First-administrator bootstrap | CLI command on the server | Yes (P1-F) |
 | DR-03 | Background jobs | PostgreSQL-backed queue behind `JobQueue`, after a spike | No (before Phase 2) |
 | DR-04 | Redis | Not in baseline | No |
@@ -75,6 +75,7 @@ Document layout:
 | DR-26 | Scale targets (assumed 500 employees, 200 concurrent users) | No |
 | DR-27 | Attendance details: GPS, selfie, geofence, offline, web check-in | No (Phase 2) |
 | DR-28 | Who provides off-server backup storage and key custody | No (P1-K) |
+| DR-43 | **Proposed entry:** responsibility for client-server installation, upgrades, maintenance and support (Part F) | No (not for P1-A; needed before P1-K documentation is final and before any client go-live) |
 | DR-29 | Which features must exist on mobile | No |
 | DR-31 | Are advances recovered through payroll? | No |
 | DR-32 | Does unpaid leave reduce salary automatically? | No (Phase 3) |
@@ -84,7 +85,7 @@ Document layout:
 ## Part D. Deferrable decisions and when they are needed
 | Needed by | Items |
 |---|---|
-| P1-J / P1-K | DR-23, DR-28, DR-22, DR-13/14 confirmation |
+| P1-J / P1-K | DR-23, DR-28, DR-22, DR-13/14 confirmation, DR-43 |
 | Before Phase 2 starts | DR-03, DR-04, DR-07, DR-08, DR-15, DR-27, DR-35 |
 | Before Phase 3 | DR-17, DR-19, DR-32, DR-37, DR-39 |
 | Later phases | DR-16 (Phase 7), DR-38 (Phase 5), DR-31, DR-29, DR-30 (cosmetic), DR-33 |
@@ -149,7 +150,7 @@ Format: question, options, recommended option, technical consequences, product c
 | Question | Approve the taxonomy in module-architecture.md section 0: platform services (modules, audit, files, notifications, approvals, jobs; always running, consumer-gated, no business function), core business capabilities (organization, people, accounts), optional modules, features? Approve `notifications.push` as a configurable feature? |
 | Options | (a) As proposed. (b) Keep the earlier flat "core modules" list. (c) Make files/notifications/approvals optional modules the admin can switch (they would then block dependent modules). |
 | Recommended | (a) |
-| Technical | Enabling Leave never forces Requisitions or Finance; no upload without an enabled consuming module; a consumer gate (fourth enforcement layer) to build and test. (b) lets infrastructure force capabilities into sight. (c) breaks "disabling one module must not break others". |
+| Technical | Enabling Leave never forces Requisitions or Finance; no upload without an enabled consuming module; a consumer gate (the fourth enforcement gate, after API, service and job) to build and test. (b) lets infrastructure force capabilities into sight. (c) breaks "disabling one module must not break others". |
 | Product | Organizations see approvals/files/notification screens only when some module they enabled uses them. Push can be turned off per organization (privacy/third-party gateway). |
 | Blocks | Yes, P1-B (manifest schema). |
 
@@ -232,7 +233,9 @@ Details and examples: [authorization-model.md](../architecture/authorization-mod
 | 10c | Where do additional department/branch ranges attach? | To the role assignment; to the user | **Role assignment** | Extra table `RoleAssignmentTarget`; no access bleed between roles | Admin picks a target per assigned role (more precise, slightly more clicks) |
 | 10d | Who administers roles in Phase 1? | Organization scope only; delegated by department | **Organization scope only** | No coverage comparison logic needed; simple escalation rules | Only administrators manage roles and assignments initially |
 | 10e | Is `reports` transitive? | Direct only; transitive | **Transitive** | Recursive manager query with cycle protection | Managers cover their whole subtree |
-Also proposed: protected `Administrator` system role (immutable permission set), sensitive permissions flagged in manifests, organization scope on sensitive permissions needs a dedicated permission.
+| 10f | **Revised design (revision 2).** Does the built-in Administrator hold only installation-management permissions, with business-data and sensitive permissions (payroll, private HR) only through explicitly assigned roles, and new permissions never auto-granted? Full specification: authorization-model.md section 6a | (A) As proposed (explicit baseline allowlist). (B) Administrator holds all permissions (the earlier text, withdrawn). (C) Administrator holds no directory permissions either | **(A)** | Permissions get `category` and `sensitive` attributes; Administrator seeded from a versioned allowlist; upgrade never changes grants; sensitive grants audited at security severity; no self-assignment; extra tests 12 and 16 to 23 | A one-person installation cannot give its administrator business access without a second account or an explicit bootstrap choice (f3); installation staff do not see payroll or private HR data by default |
+Sub-decisions inside 10f (authorization-model.md 6a.5): **f1** approve the baseline list including basic directory management (recommended: approve); **f2** who may grant sensitive permissions: Administrator baseline (recommended for Phase 1) or a separate Security Officer role; **f3** one-person installations: second user account (recommended), explicit `--grant-initial-roles` at bootstrap, or self-assignment with confirmation.
+The union model is unchanged and no deny rules are introduced. Other proposals that go with DR-10: sensitive permissions flagged in manifests; the Administrator baseline is not editable in the UI.
 Blocks: Yes, P1-F (G2 review with real example roles from the PO).
 
 ### DR-36 First-administrator bootstrap
@@ -322,6 +325,17 @@ Recommended warn and flag (block and extra-approval are options).
 ### DR-39 Field-level encryption for bank/ID numbers
 (a) disk encryption and masking; (b) application-level encryption with env key (key custody and backup burden). Recommended (a) first; revisit before Phase 3.
 
+### DR-43 Responsibility for client-server installation, upgrades, maintenance and support (PROPOSED ENTRY, awaiting the PO's acceptance of the item itself)
+| | |
+|---|---|
+| Question | Who performs and is accountable for: (1) installing OrgFlow on a client's server, (2) applying upgrades and migrations, (3) routine maintenance (OS patches, backup verification, certificate renewal, disk checks), (4) support and incident response, (5) producing and holding off-server backups and encryption keys (overlaps DR-28)? |
+| Options | (a) Vendor staff do all five under a support agreement (needs vendor access to client servers). (b) The client's administrator does installation and maintenance following the guides; vendor supplies releases, guides and remote advice on request, with no standing access. (c) A third-party partner or hosting provider does (1) to (4). (d) Hybrid by service tier (for example client-run by default, vendor-run for clients who buy it). |
+| Recommended | **None.** This is a business and liability model decision and Kiro does not recommend one. |
+| Engineering consequences by option | Whatever the choice, the guides and scripts are written so that a competent administrator can run them without vendor access (this is the default engineering design). (a) and (d) add requirements: a remote-access method, access logging and revocation, a customer authorization procedure, and clear handling of personal data seen during support; possibly a read-only diagnostics bundle. (b) needs excellent runbooks, safe default upgrades and a support-bundle command that redacts secrets. (c) needs a partner-facing version of the guides. |
+| Product and business consequences | Who is responsible for outages, data loss, security patching delays and backup failures; pricing and support terms; training and documentation tone; contracts and data-protection obligations (DR-19). |
+| Blocks | **Does not block P1-A** (or Phase 1 implementation). Needed before the P1-K operations documents are finalized and before any client go-live. Until decided, the guides assume option (b)-style self-sufficiency, which is compatible with every option. |
+| What Kiro will not do | Choose the model, define support levels, or set access arrangements. |
+
 ### DR-41 Refresh-token grace window
 Strict (no grace) is proposed; a lost refresh response forces re-login. Add a ~10 s replay window only if field data shows it matters.
 
@@ -330,7 +344,7 @@ Strict (no grace) is proposed; a lost refresh response forces re-login. Add a ~1
 |---|---|
 | A-01 | Ubuntu 24.04 LTS, nginx, systemd, PostgreSQL 18 are the target server stack. |
 | A-02 | Python 3.12, React SPA, TypeScript ~6.0.3, React 19.3.0, Expo SDK 58 are used in plans; plans change if DR-01/02/24/34 differ. |
-| A-03 | Scope model per DR-10 (a to e) and employee/user separation per DR-11(a) in drafts. |
+| A-03 | Scope model per DR-10 (a to f) and employee/user separation per DR-11(a) in drafts. |
 | A-04 | Disabled modules return `403 MODULE_DISABLED`. |
 | A-05 | One base currency, one organization timezone, English UI first. |
 | A-06 | Up to about 500 employees per installation. |

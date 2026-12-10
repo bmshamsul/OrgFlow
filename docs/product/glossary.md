@@ -11,6 +11,8 @@
 | Core business capability | Always-on, permission-gated minimum business functions: organization, people, accounts. |
 | Optional module | A business module the Organization Manager may enable or disable. |
 | Consumer gate | Check that the module/feature on whose behalf a platform service is used is enabled. |
+| Management permission | A permission with category `management`: needed to configure and operate the installation (organization structure, users, roles, module configuration, audit viewing). The built-in Administrator holds only a fixed baseline of these. |
+| Sensitive permission | A permission flagged `sensitive` (payroll, private HR data, role-granting rights). Granted only through explicitly assigned roles. |
 | Access target | A department or branch attached to a user's role assignment to give a department/branch-scoped grant a concrete range. |
 | Organizational assignment | Where an employee works (primary department/branch, optional additional assignments). Never grants access by itself. |
 | Feature | A switchable capability inside a module, identified as `<module>.<feature>`. |

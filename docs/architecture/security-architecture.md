@@ -147,8 +147,8 @@ record is in scope.
 - Mass assignment prevented: serializers list writable fields explicitly; no `fields = "__all__"`.
 
 ### 4.5 Privilege escalation controls
-- Role and permission changes require `accounts.role.manage`; granting a permission the actor does not hold is
-  rejected (no self-escalation).
+- Role and permission changes require `accounts.role.manage` (organization scope in Phase 1). Users cannot change their own role assignments (no self-assignment).
+- The Administrator role holds installation-management permissions only. Business-data and sensitive permissions are never granted automatically (including to newly registered permissions) and reach people only through explicitly assigned roles; granting them needs `accounts.role.grant_sensitive` and is audited at security severity. See authorization-model.md section 6a.
 - Last-administrator rule (BR-25). All role changes audited.
 - Admin-only fields (is_active, role assignments) are not writable through profile endpoints.
 
@@ -158,7 +158,8 @@ record is in scope.
 | Employee personal/employment data | Dedicated permissions (`hr.employee_private.view`) separate from the directory; directory exposes minimal fields. |
 | Payroll (salary, payslips, bank details) | Separate `payroll.*` permissions; payslip endpoint is `own` scope for employees; reports require explicit permission; every payroll view of an individual salary by someone other than the owner is audited (read-audit limited to payroll and private HR data). |
 | Bank/national ID numbers | Field-level encryption at the application layer is an option (DR-39); at minimum, masked in responses/logs/audit and host disk is encrypted. |
-| Audit logs | Read restricted to `audit.log.view`; contents mask sensitive values (BR-97). |
+| Audit logs | Read restricted to `audit.log.view` (part of the Administrator baseline); contents mask sensitive values (BR-97), so viewing audit does not expose payroll or private HR data. |
+| Who holds sensitive access | `GET /sensitive-access` (`accounts.sensitive_access.view`) lists holders of sensitive permissions; every grant is audited at security severity. |
 
 ## 6. Files
 - Stored outside the web root; never served as static files.

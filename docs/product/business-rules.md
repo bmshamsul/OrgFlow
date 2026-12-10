@@ -40,6 +40,7 @@ Rules not listed here have not been decided. Do not infer them.
 | BR-26 | A user account links to at most one employee; an employee links to at most one user. An employee may have no user. | ASSUMPTION (DR-11) |
 | BR-27 | Users cannot grant themselves permissions or escalate their own role. | ASSUMPTION |
 | BR-28 | Login attempts (success and failure) are recorded in login history. | SPEC |
+| BR-29 | The built-in Administrator role holds only installation-management permissions from a fixed, reviewed baseline. Business-data and sensitive permissions (payroll, private HR data) are never granted to it automatically, and newly registered permissions are not granted to any role automatically; they reach a user only through an explicitly assigned role, which a user cannot assign to themselves. | ASSUMPTION (DR-10f) |
 
 ## Organization structure
 | ID | Rule | Tag |

@@ -5,19 +5,28 @@ Status: **briefing only. No decision in this document is made or approved.** Eve
 Nothing was installed, built, committed or deployed to prepare this brief. All ADRs are still PROPOSED. Authoritative definitions live in
 [decision-register.md](decision-register.md); this brief explains them and does not replace them. Where this brief and the register differ, the register wins and the difference is listed in section E.2.
 
+## Revision 2 (2026-12-10, after the PO's review): what changed and what to read
+The PO asked for six documentation changes before Phase 1 approval. All are made; none is an approval. Items that need your decision are marked **(PO)**.
+1. **Administrator permissions (DR-10f, PO):** redesigned. The Administrator no longer holds all permissions; it holds a fixed installation-management baseline. Sensitive and business-data permissions need explicitly assigned roles; new permissions are never granted automatically; no self-assignment; union model and no-deny rule unchanged. Read [authorization-model.md section 6a](../architecture/authorization-model.md) and the new sub-item 10f in [decision-register.md](decision-register.md). Your decisions: f1 (baseline list), f2 (who may grant sensitive permissions), f3 (one-person installations).
+2. **Compatibility testing:** P1-A now has spikes S1 to S8; S1 explicitly tests pytest-django with the selected Django. A list of claims no spike can cover in P1-A, each with an owner milestone, is in the plan's P1-A card.
+3. **Xcode (PO):** Xcode 27.2 is installed but not selected. The plan (section 2.3) lists exactly which tests are BLOCKED without it. Kiro ran no `sudo` and changed nothing.
+4. **Dependency list:** finalized in [plan section 2.4](phase-1-implementation-plan.md), superseding section C below (section C is kept as the analysis it was). Expo peers, the React Native test renderer and the web DOM test environment are now listed; lockfile rules are explicit; the removals are retained (zod, factory_boy, pyright, TanStack Router, extra axe wrapper, expo-camera/QR) plus freezegun (replaced by an injectable clock function).
+5. **DR-43:** a proposed register entry on responsibility for installation, upgrades, maintenance and support. No recommendation on the business model. Non-blocking for P1-A. **(PO)** accept or reject adding it.
+6. **Consistency:** README index, ADR index and enforcement-gate wording fixed (the four gates are API, service, job, consumer).
+
 ## 0. How to use this brief
-1. **Minimum to unlock P1-A** (first milestone): DR-24, DR-02, DR-01, DR-34, DR-42, plus approval of the dependency list (section C).
+1. **Minimum to unlock P1-A** (first milestone): DR-24, DR-02, DR-01, DR-34, DR-42, plus approval of the finalized dependency list (plan section 2.4) and, for the iOS part of spike S5, the Xcode choice (plan section 2.3).
 2. **Later gates need later answers.** You do not have to answer everything at once. Each decision is needed by a named milestone (plan section 2.1):
 
 | Needed before | Decisions |
 |---|---|
-| P1-A | DR-24, DR-02, DR-01, DR-34, DR-42, dependency list (C) |
+| P1-A | DR-24, DR-02, DR-01, DR-34, DR-42, dependency list (plan 2.4), Xcode choice |
 | P1-B | DR-40, DR-09 |
 | P1-D | DR-12, DR-21, DR-20, DR-11 |
 | P1-E | DR-05, DR-18 |
-| P1-F | DR-10 (a to e), DR-36 |
+| P1-F | DR-10 (a to f), DR-36 |
 | P1-I | DR-06 |
-| P1-K | A Linux VM, DR-28 (backup storage), DR-22 (release delivery), ADR-009 sign-off |
+| P1-K | A Linux VM, DR-28 (backup storage), DR-22 (release delivery), DR-43 (if accepted), ADR-009 sign-off |
 
 3. **How to answer:** reply with the ID and one of `APPROVE`, `APPROVE WITH CHANGE: ...`, `REJECT: ...`, or your factual answer (for section A). A copy-ready answer sheet is in section G.
 4. Kiro will record your answers in the decision register only when you instruct it to, quoting you and the date. Kiro will not change an ADR status.
@@ -153,7 +162,7 @@ Decision text: "Permission and scope model" with sub-items 10a to 10e (register 
 | **10d** | Who administers roles in Phase 1? | Organization scope only; delegated by department | **Organization scope only** | Avoids needing "can this admin grant that?" comparison logic in the first release | Much simpler escalation rules and tests | Department heads cannot manage roles for their own team yet |
 | **10e** | Is `reports` transitive? | Direct only; transitive | **Transitive** | A manager normally covers the whole reporting subtree | Natural; one recursive query | Large trees need the cycle protection and performance check we plan |
 
-The register also records, under DR-10, these proposals that go with the model: a protected `Administrator` system role with an immutable permission set; permissions flagged `sensitive` in module manifests; and organization scope on sensitive permissions requiring a dedicated permission. **Note:** see E.2 item 1 for a security question about Administrator and sensitive permissions that Kiro asks you to settle together with DR-10.
+**Revision 2:** the earlier proposal that the Administrator holds every permission is withdrawn. New sub-item **10f** (register Part E; [authorization-model.md 6a](../architecture/authorization-model.md)): the Administrator holds only a fixed installation-management baseline; business-data and sensitive permissions (payroll, private HR) require an explicitly assigned role; newly registered permissions are never auto-granted; users cannot assign roles to themselves. Sub-decisions: **f1** approve the baseline list including basic directory management (recommended: approve); **f2** who may grant sensitive permissions: Administrator baseline (recommended for Phase 1) or a separate Security Officer role; **f3** one-person installations: second user account (recommended), explicit `--grant-initial-roles` at bootstrap, or self-assignment with confirmation. Honest limit: an administrator can still create another account and grant it payroll access; this is explicit, audited at security severity and reportable, but true two-person control is future scope.
 - **Changing later:** high. It decides the permission tables and every endpoint's data filtering. Sub-items 10b, 10d and 10e are cheaper to change later (10d is additive); 10a and 10c are structural.
 - **Deferral:** must be answered before P1-F; Kiro asks for a G2 review with your real example roles before the role screens are built.
 
@@ -207,7 +216,7 @@ Kiro's additions (not in the register):
 | Question | Approve the taxonomy in module-architecture.md section 0: platform services (modules, audit, files, notifications, approvals, jobs; always running, consumer-gated, no business function), core business capabilities (organization, people, accounts), optional modules, features? Approve `notifications.push` as a configurable feature? |
 | Options | (a) As proposed. (b) Keep the earlier flat "core modules" list. (c) Make files/notifications/approvals optional modules the admin can switch (they would then block dependent modules). |
 | Recommended | (a) |
-| Technical | Enabling Leave never forces Requisitions or Finance; no upload without an enabled consuming module; a consumer gate (fourth enforcement layer) to build and test. (b) lets infrastructure force capabilities into sight. (c) breaks "disabling one module must not break others". |
+| Technical | Enabling Leave never forces Requisitions or Finance; no upload without an enabled consuming module; a consumer gate (the fourth enforcement gate, after API, service and job) to build and test. (b) lets infrastructure force capabilities into sight. (c) breaks "disabling one module must not break others". |
 | Product | Organizations see approvals/files/notification screens only when some module they enabled uses them. Push can be turned off per organization (privacy/third-party gateway). |
 | Blocks | Yes, P1-B (manifest schema). |
 
@@ -239,6 +248,7 @@ Kiro's additions: **Why:** the previous plan allowed overlapping steps; you aske
 7. **Deferral:** can wait until P1-F.
 
 ## C. Dependency approval
+> **Superseded for approval purposes by the finalized list in [phase-1-implementation-plan.md section 2.4](phase-1-implementation-plan.md) (revision 2).** This section is kept as the original analysis. Differences: type stubs, pre-commit, Expo required peers (expo-linking, expo-constants, react-native-screens, safe-area-context, @expo/metro-runtime, @expo/log-box), `@react-native/jest-preset`, `test-renderer`, jsdom, `@testing-library/dom`, `@eslint/js` and `eslint-plugin-react-hooks` are now listed; zod, factory_boy, freezegun, pyright, TanStack Router, a second axe wrapper and expo-camera are removed; i18n uses no library.
 Source: Phase 1 plan section 2.4, reproduced completely below. "Proposed version" shows what the registries listed on 2026-12-10 and the constraint Kiro would use; final pins come from the P1-A spike. **Compatibility status:** *verified* = confirmed from package metadata or vendor docs for the proposed combination; *spike* = needs a hands-on test; *unverified* = metadata does not declare it and has not been tested. Nothing has been installed.
 
 ### C1. Backend runtime
@@ -380,13 +390,13 @@ Status: **PROPOSED.** The single-client, self-hosted, no-Docker, no-microservice
 
 ### E.2 Inconsistencies and open concerns found while preparing this brief
 These are issues in the current documents or plan. **None was changed**; they are listed for your decision. None contradicts a confirmed requirement.
-1. **Administrator and sensitive permissions.** authorization-model.md section 6 and example 6 say the `Administrator` system role holds *every* permission, including those of modules added later, and that the sensitive-organization-scope permission is held by default only by Administrators. Combined, an installation administrator would automatically gain payroll and private HR data. Your constraint says sensitive administrative operations must be auditable and security must not be sacrificed; separation of duties may be wanted. **Question for you:** should payroll and private-HR permissions be excluded from the Administrator by default and granted explicitly through a separate role? Kiro recommends yes, but this changes DR-10's text, so it needs your decision (it can be added as a new sub-item).
-2. **Dependency list gaps.** The plan's list (section 2.4) omits packages the work will need: type stubs for mypy, `pre-commit`, an i18n library, a DOM test environment, expo-router's peer packages, `test-renderer` for the React Native testing library. Section C lists them. The plan says "Anything not listed requires a separate request", so these need your approval or removal of the features that require them.
+1. **(Resolved in revision 2, awaiting your approval as DR-10f.)** Original concern: authorization-model.md section 6 and example 6 say the `Administrator` system role holds *every* permission, including those of modules added later, and that the sensitive-organization-scope permission is held by default only by Administrators. Combined, an installation administrator would automatically gain payroll and private HR data. Your constraint says sensitive administrative operations must be auditable and security must not be sacrificed; separation of duties may be wanted. **Question for you:** should payroll and private-HR permissions be excluded from the Administrator by default and granted explicitly through a separate role? Kiro recommends yes, but this changes DR-10's text, so it needs your decision (it can be added as a new sub-item).
+2. **(Resolved in revision 2.)** Original concern, dependency list gaps. The plan's list (section 2.4) omits packages the work will need: type stubs for mypy, `pre-commit`, an i18n library, a DOM test environment, expo-router's peer packages, `test-renderer` for the React Native testing library. Section C lists them. The plan says "Anything not listed requires a separate request", so these need your approval or removal of the features that require them.
 3. **Compatibility is not fully proven.** drf-spectacular and pytest-django do not declare Django 6.1; factory_boy declares up to 5.1; Metro with pnpm and the OpenAPI generator under TypeScript 6 are untested. All are covered by P1-A spikes, but approving DR-02 and DR-34 is therefore *conditional* on the spikes.
 4. **DR-06 versus P1-B.** The plan builds `/system/info` in P1-B but the decision that controls whether the organization name is public (part of DR-06) is only needed by P1-I. Kiro's default is "not public" until you answer.
-5. **Missing decision: who operates client servers.** The register does not say whether we or the client's administrator runs installs and upgrades, which affects access arrangements, support and liability. Suggested as a new register item (for example DR-43) if you agree. Kiro has not added it.
+5. **(Proposed as DR-43 in revision 2.)** Original concern, missing decision: who operates client servers. The register does not say whether we or the client's administrator runs installs and upgrades, which affects access arrangements, support and liability. Suggested as a new register item (for example DR-43) if you agree. Kiro has not added it.
 6. **Minor consistency notes.** Register Part B lists DR-41 (refresh grace window) among items awaiting approval; it is not a Phase 1 blocker, and its default is "no grace window". The ADR index "open decision" column does not yet list DR-40 to DR-42. Both are cosmetic.
-7. **Plan wording.** The plan says "four gates" (API, service, job, consumer) while ADR-008 calls the consumer gate "an additional enforcement gate". Same thing, different wording.
+7. **(Resolved in revision 2.)** Original concern, plan wording. The plan said "four gates" (API, service, job, consumer) while ADR-008 calls the consumer gate "an additional enforcement gate". Same thing, different wording.
 
 ### E.3 Is the Phase 1 plan ready for approval?
 **Structurally yes**: twelve sequential milestones, each with scope, dependencies, deliverables, tests, security items, commands, exit criteria and a gate. **It cannot be approved as-is without your answers** to the section A questions and the P1-A decisions in section 0. Kiro recommends you approve the plan after deciding: (i) the P1-A decisions (DR-24, 02, 01, 34, 42), (ii) the dependency list with the removals in C6 or your changes, and (iii) the Administrator question in E.2 item 1. Later decisions can be answered at the gate that needs them. Kiro will not start P1-A until you say so in writing.
@@ -431,7 +441,6 @@ DR-19 legal/compliance, DR-23 repository hosting and CI, DR-25 team size, DR-26 
 | DR-01 Vite React SPA | | |
 | DR-34 pins (TypeScript ~6.0.3, React 19.3.0, ...) | | |
 | DR-42 milestone gates | | |
-| Dependency list (section C) with removals in C6 | | |
 | DR-40 taxonomy and `notifications.push` | | |
 | DR-09 `403 MODULE_DISABLED` | | |
 | DR-12 country, currency, timezone, languages, working week | | |
@@ -445,8 +454,12 @@ DR-19 legal/compliance, DR-23 repository hosting and CI, DR-25 team size, DR-26 
 | DR-10c targets on role assignment | | |
 | DR-10d organization-scope-only administration | | |
 | DR-10e transitive reports | | |
-| E.2 item 1: payroll/private HR excluded from Administrator by default? | | |
+| DR-10f f1 Administrator baseline (authorization-model 6a.2) | | |
+| DR-10f f2 who may grant sensitive permissions | | |
+| DR-10f f3 one-person installations | | |
+| Xcode: select full Xcode before P1-A, or conditional P1-A exit with hard stop before P1-I | | |
+| Plan section 2.4 finalized dependency list | | |
 | DR-36 CLI bootstrap | | |
 | DR-06 mobile model, account ownership, QR, org name public? | | |
 | ADR-009 (you set the status) | | |
-| E.2 item 5: who operates client servers (new decision) | | |
+| DR-43 (proposed entry): add it to the register? (no recommendation on the business model) | | |

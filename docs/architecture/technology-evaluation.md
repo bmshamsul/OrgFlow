@@ -70,7 +70,7 @@ Django 6.1 documentation, Procrastinate documentation. The installed developer t
 | Xcode / Android | Xcode.app and Android Studio present; `xcode-select` points to command line tools only. SDK 58 targets iOS 27 and needs a recent Xcode. | Developer must select the full Xcode (`xcode-select`, needs sudo; not done here) before iOS builds. Recorded as P1-I prerequisite. |
 
 Resulting pins to be confirmed in the P1-A spike (all PROPOSED): Python 3.12; Django 6.1.x; DRF 3.18.x; drf-spectacular 0.30.x (verified in spike); psycopg 3.3.x; Node 24 LTS (installed 24.15.0);
-pnpm 9.15.4; React 19.3.0; TypeScript ~6.0.3; Vite 8.4.x; Expo SDK 58 with RN 0.88.2; ESLint 10 and typescript-eslint 8.75.x. None of these versions has been installed.
+pnpm 9.15.4; React 19.3.0; TypeScript ~6.0.3; Vite 8.4.x; Expo SDK 58 with RN 0.88.2; ESLint 10 and typescript-eslint 8.75.x. None of these versions has been installed. The finalized dependency list with companions and the lockfile rules is in the Phase 1 plan section 2.4; spikes S1 to S8 in the P1-A card test every compatibility claim that metadata alone does not prove.
 
 ## 3. How to read each evaluation
 Each section lists: suitability, advantages, disadvantages, alternatives, maintenance, deployment, client

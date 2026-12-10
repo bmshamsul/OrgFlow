@@ -52,6 +52,7 @@ c. Object-level permission library (django-guardian, rules).
 ADR-008, security-architecture.md.
 
 ## Revision history
+- 2026-12-10 (revision 2, after PO review): the built-in Administrator no longer receives all permissions. It holds a fixed installation-management baseline; business-data and sensitive permissions require explicitly assigned roles; new permissions are never auto-granted; no self-assignment (authorization-model.md section 6a, DR-10f). Union model unchanged, no deny rules. Status unchanged (PROPOSED).
 - 2026-12-10 (review): authentication details expanded in security-architecture.md section 3a (CSRF mechanics, token family and reuse rules, no-grace refresh, throttling without Redis,
   password reset flows, mobile server URL validation, `/system/info`, mandatory tests). Authorization semantics moved to authorization-model.md: union of scopes, access targets bind to a role
   assignment (not the user), role administration organization-scope only in Phase 1, protected Administrator role. No OAuth or external service introduced. Status unchanged (PROPOSED).

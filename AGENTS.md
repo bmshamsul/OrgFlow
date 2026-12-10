@@ -47,6 +47,7 @@ implement auth or APIs, configure infrastructure, or deploy.
    function of their own; they are usable only on behalf of an enabled consuming module/feature (`docs/architecture/module-architecture.md` section 0).
 10. **Organizational assignment is not access.** Where an employee works never grants access. Access comes only from roles, scopes and role-assignment
     access targets; scopes of multiple roles combine by union (`docs/architecture/authorization-model.md`).
+11. **Administrator is not a data viewer.** The built-in Administrator holds only installation-management permissions. Business-data and sensitive permissions (payroll, private HR) are never granted automatically, including newly registered ones; they reach users only through explicitly assigned roles (`docs/architecture/authorization-model.md` section 6a).
 
 ## Where things are
 - Product scope: `docs/product/feature-catalogue.md` (initial) and `docs/product/product-roadmap.md` (future).

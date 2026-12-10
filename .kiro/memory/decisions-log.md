@@ -24,3 +24,6 @@ Single-client self-hosted; no multi-tenancy; no Docker; no microservices; Web+An
 - Findings: TypeScript 7 incompatible with typescript-eslint/openapi-typescript and Expo's pin (use ~6.0.3); React must be 19.3.0; drf-spectacular lacks declared Django 6.1 support; Django 6.1 needs PostgreSQL 15+.
 - Git: commit 5a478a9 exists on main and origin/main (made by the PO after the Phase 0 report). Kiro commits nothing without explicit permission.
 - Decision register reorganized into confirmed requirements, recommended-awaiting-approval, needs-PO-input, deferrable.
+
+## 2026-12-10: Revision 2 after PO review of the decision brief (no approvals recorded)
+- Proposed (not decided): DR-10f Administrator separation; DR-43 responsibility for installation/upgrades/maintenance/support (no recommendation on the business model). ADR statuses unchanged. Brief: docs/planning/product-owner-decision-brief.md.

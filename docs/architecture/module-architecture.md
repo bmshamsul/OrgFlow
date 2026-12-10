@@ -3,7 +3,7 @@
 Status: PROPOSED.
 
 ## 0. Taxonomy: infrastructure vs business capability (revised 2026-12-10)
-Four layers. The question for each is "may the Organization Manager switch it off, and why or why not?"
+Four categories. The question for each is "may the Organization Manager switch it off, and why or why not?"
 
 | Layer | Meaning | Configurable by Organization Manager? | Members |
 |---|---|---|---|
@@ -119,11 +119,11 @@ when the request finishes, the approvals module calls back through a registered 
 subject module provides (`on_approved`, `on_rejected`). The approvals module never imports a subject module.
 
 ## 5. Enforcement of availability
-Four layers, each tested:
+Four enforcement gates (API, service, job, consumer), each tested:
 1. **API gate**: DRF permission class `ModuleEnabled` driven by view attributes `module = "leave"` and
    optional `feature = "leave.applications"`. Missing declaration = error at URL-conf load (and a meta-test).
 2. **Service gate**: service functions that can be called from jobs/events use `@requires_module("payroll")`
-   so a code path other than HTTP cannot bypass it.
+   so a code path other than HTTP cannot bypass it. Event handlers of a disabled module are skipped by this gate.
 3. **Job gate**: `@module_task("payroll")` checks state when the task starts and skips with a recorded reason.
    Scheduled jobs are registered per module; their schedule is ignored while disabled.
 4. **Consumer gate** (platform services): every call into a platform service carries a consumer (`module`, `feature`, `purpose`). The service

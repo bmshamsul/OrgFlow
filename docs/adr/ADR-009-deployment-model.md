@@ -47,3 +47,4 @@ deployment-architecture.md, operations docs, ADR-005.
 
 ## Revision history
 - 2026-12-10 (review): deployment model unchanged (Ubuntu VPS, nginx, systemd, PostgreSQL, no Docker, no microservices). Status unchanged (PROPOSED, awaiting PO sign-off).
+- 2026-12-10 (review of the decision brief): who installs, upgrades, maintains and supports client servers is not decided by this ADR; proposed register entry DR-43 (no recommendation made). Status unchanged (PROPOSED).
