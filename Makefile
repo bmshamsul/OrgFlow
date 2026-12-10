@@ -14,7 +14,7 @@ dev-db:           ## local roles and development database (no passwords created)
 	./scripts/dev-db.sh
 
 lint:
-	cd backend && uv run ruff check . && uv run ruff format --check .
+	cd backend && uv run ruff check . ../scripts --config pyproject.toml && uv run ruff format --check . ../scripts --config pyproject.toml
 	pnpm exec eslint .
 	pnpm exec prettier --check .
 

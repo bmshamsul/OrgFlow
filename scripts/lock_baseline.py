@@ -10,7 +10,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def run(*args: str, cwd: Path) -> str:
-    return subprocess.run(args, cwd=cwd, capture_output=True, text=True, check=True).stdout
+    return subprocess.run(  # noqa: S603 - fixed argument lists from this repo, no untrusted input
+        args, cwd=cwd, capture_output=True, text=True, check=True
+    ).stdout
 
 
 def python_lines() -> list[str]:
