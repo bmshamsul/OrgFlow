@@ -28,3 +28,8 @@ Detail: docs/architecture/. Everything below is PROPOSED until the matching ADR 
 ## Update 2026-12-10 (revision 2, after PO review; supersedes the Administrator statement in the update above)
 - Administrator = fixed installation-management baseline only (authorization-model.md 6a). Business/sensitive permissions (payroll, private HR) only via explicitly assigned roles; new permissions never auto-granted; no self-assignment; union model unchanged, no deny rules. Pending PO approval as DR-10f.
 - Enforcement is four gates: API, service, job, consumer. Dependency list finalized in plan 2.4 (no zod, factory_boy, freezegun, pyright, TanStack Router, expo-camera; i18n without a library; Expo required peers, jest-preset 0.88, test-renderer, jsdom listed). Spikes S1..S8 in P1-A. Full Xcode (27.2 installed, not selected) is a prerequisite for iOS checks; Kiro never runs sudo.
+
+## Update 2026-12-10 (P1-A implemented)
+- Repo skeleton exists: backend (uv, Django 6.1.4, DRF 3.18, drf-spectacular), web (Vite 8.4, React 19.3.0), mobile (Expo SDK 58, RN 0.88.2, Android only), packages/api-client (@hey-api/openapi-ts generated). Commands in AGENTS.md.
+- pnpm needs `auto-install-peers=false` or Expo Router pulls Reanimated/worklets/gesture-handler. TypeScript 6.0.3. MSW 3 uses `onUnhandledFrame`. RN debug builds request ACCESS_LOCAL_NETWORK (debug manifest only).
+- Local dev DB roles orgflow_migrator/orgflow_app (no passwords) via scripts/dev-db.sh. `django.contrib.auth` intentionally not installed until the custom user model (P1-E).

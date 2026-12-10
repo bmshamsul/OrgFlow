@@ -1,0 +1,89 @@
+# P1-A report: Repository, tooling and compatibility spikes
+
+Date: 2026-12-10. Branch: `feature/orgflow-phase1-p1a`. Base: `cccf18c` (docs branch `docs/p1a-decisions-and-plan-rev2`, which carries the PO approvals; `main` does not yet).
+Authorization: PO message of 2026-12-10 ("Execute Phase 1, Work Package P1-A"), logged in decision-register.md Part H together with the Android-first / no-iOS instruction.
+
+## 1. Scope delivered (against the P1-A card)
+| Card item | Result |
+|---|---|
+| Monorepo layout, uv project, pnpm workspace, lint/format/type configs, Makefile, pre-commit (local hooks), `.python-version`, `engines`, `.npmrc` with `save-exact`, lockfiles | Done. `backend/` (uv), `web/`, `mobile/`, `packages/api-client/`, `scripts/`. `deploy/` and `tests/` directories are not created (empty, no content yet). |
+| S1 backend stack | **PASS**, no fallback needed (details 3). |
+| S2 JavaScript workspace | **PASS**: single React 19.3.0, Metro resolves the workspace package with pnpm's default isolated layout (hoisted linker not needed). Requires `auto-install-peers=false` (see 4.2). |
+| S3 API client generation | **PASS** with `@hey-api/openapi-ts` 0.99.0 (first candidate; the others were not needed). |
+| S4 lint | **PASS**: ESLint 10.16, typescript-eslint 8.75, react-hooks plugin 7.1.1, Prettier 3.10.2 under TypeScript 6.0.3. A probe file proved the rules fire (hooks rule, `dangerouslySetInnerHTML` ban). |
+| S5 mobile | **Android PASS. iOS NOT RUN** (PO instruction: no iOS work; `xcode-select -p` is still `/Library/Developer/CommandLineTools`). |
+| S6 web test stack | **PASS** (Vitest + jsdom + Testing Library + MSW 3; Playwright chromium + axe). |
+| S7 mobile test stack | **PASS** (Jest 30, jest-expo, RNTL 14, test-renderer). Jest 29 fallback not needed. |
+| S8 repo tooling | **PASS** with the in-repo secret scanner (gitleaks not installed; plan fallback used, no machine change). |
+| Deliverables | This report; Makefile; verified commands in AGENTS.md; lockfile baselines; dependency report (section 5). |
+
+## 2. Out-of-scope items requested in the message (not done, by design)
+Authentication, authorization and "organization isolation" tests, organization context, application migrations beyond Django's own: these belong to P1-D to P1-F, and "organization isolation" has no meaning in a single-client installation (C-02). iOS work, Android-first reordering of milestones and the Android/web simultaneous delivery were not applied (recorded in the register). The message was cut off after "Web application builds successfully": please resend if text is missing.
+
+## 3. Spike results (evidence)
+**S1 (Python 3.12.13, Django 6.1.4, DRF 3.18.3, drf-spectacular 0.30.0, psycopg 3.3.10, pytest 9.2.0, pytest-django 4.14.0, PostgreSQL 18.3):**
+- `uv run pytest`: 15 passed (also with `--create-db`, and twice with `--reuse-db`).
+- pytest-django with Django 6.1: test database creation on PostgreSQL 18 as `orgflow_migrator`, `django_db` and `transaction=True` tests, `client`, `rf` and `settings` fixtures, DRF `APIClient`: all pass. A deliberately failing test failed for the right reason (`assert (1,) == (2,)`) and was not committed.
+- Role split: the runtime role `orgflow_app` cannot run DDL (`InsufficientPrivilege`), asserted by a test.
+- `manage.py spectacular --validate --fail-on-warn`: no warnings. Committed schema equals regenerated schema (test).
+- Argon2 hash/verify OK. `gunicorn orgflow.wsgi` served `/api/v1/health` with HTTP 200 `{"status":"ok"}`.
+- `manage.py check` clean; `makemigrations --check` "No changes detected"; `migrate` on the local `orgflow_dev` database applied `contenttypes` migrations only (`django.contrib.auth` is deliberately not installed so no default user tables exist before P1-E).
+- mypy 2.4 strict with django-stubs and DRF stubs: "no issues found in 9 source files". ruff clean. bandit clean. pip-audit: "No known vulnerabilities found".
+- Settings fail fast without `ORGFLOW_SECRET_KEY` (observed `KeyError`).
+
+**S2/S3/S4/S6 (Node 24.15.0, pnpm 9.15.4, TypeScript 6.0.3, React 19.3.0, Vite 8.4.2):** `pnpm install --frozen-lockfile` OK; web typecheck, build (336 kB JS) and Vitest (3 tests) pass; Playwright axe test passes against the built app (`pnpm e2e`: 1 passed); the generated client type-checks under TypeScript 6.0.3 and is imported by web and mobile. Finding: MSW 3 renamed `onUnhandledRequest` to `onUnhandledFrame` (test code uses the new name).
+
+**S5 Android (Expo SDK 58.1.2, React Native 0.88.2, Android emulator `Medium_Phone_API_37.0`, Android 17):**
+- `npx expo install --check`: up to date. `npx expo-doctor`: 20/20 passed (after removing the generated `android/` directory, see 4.3).
+- `expo export --platform android` bundles (2.5 MB Hermes bytecode). `expo prebuild` and Gradle `assembleDebug` build successfully (with Android Studio's bundled JDK 25 via `JAVA_HOME` for the command only; nothing changed on the machine).
+- The APK installs, launches and, with the dev API URL pointed at the local backend, displays "Server status: ok" fetched through the generated API client (screenshots reviewed). Before the fix described in 4.4 it displayed "Server status: undefined".
+- The final build used the minimal Expo Router dependency set: Reanimated, worklets and gesture-handler are not installed (0 references in the Gradle log).
+
+**S7:** `pnpm --filter @orgflow/mobile test`: 4 passed (status ok, empty-response, failure, secure-store mock).
+**S8:** import-linter passes on the real contract and fails on the deliberate fixture violation (asserted by tests); the secret scanner blocks a planted fake credential (found and fixed a real bug in my first regex: it missed `db_password`), passes clean files; pre-commit hooks pass.
+
+## 4. Findings, deviations and items needing a PO decision
+1. **Exit criterion S5-iOS.** The card requires S5-iOS to pass or the PO to approve in writing a conditional exit. The PO's instruction excludes iOS from the current scope, but that is not the same as approving the conditional exit, and confirmed requirement C-11 still lists iOS. **Needs PO confirmation** (decision register Part H).
+2. **`auto-install-peers=false` (new `.npmrc` line).** With pnpm's default, Expo Router's peer chain silently installed Reanimated 4.8.1 and related packages (and compiled them into the APK), contradicting the approved list, which leaves them out. With the setting off, the app builds and runs without them; pnpm prints "missing peer" warnings for packages Expo Router marks optional. Please confirm this approach.
+3. **Dependencies beyond the approved list:** `@jest/globals` 30.5.2 (typed test globals; already present as a transitive dependency of jest 30, now a direct dev dependency); `@hey-api/openapi-ts` 0.99.0 was the approved first candidate; a pnpm **override** for `js-yaml` (>=4.3.2) to remove three high-severity advisories from the Expo CLI tool chain (build-time only; Expo doctor, export and prebuild still pass). `@expo/metro-runtime` and `@expo/log-box` arrive transitively through `expo`. Please acknowledge or reject `@jest/globals` and the override.
+4. **Bug found and fixed in my own code:** the first mobile screen showed a success-like "Server status: undefined" when the server response had no data. It now reports "Unexpected server response" or "Server not reachable", with tests.
+5. **Dev-only permission prompt on Android:** the debug build asks for "nearby devices" (`ACCESS_LOCAL_NETWORK`). It comes from React Native's own debug manifest (`ReactAndroid/src/debug/AndroidManifest.xml`), not from our code, and is not in `src/main`. To be verified in a release build in P1-I. The merged debug manifest also contains `SYSTEM_ALERT_WINDOW` (debug overlay) and biometric permissions (from expo-secure-store).
+6. **Security audit:** `pnpm audit --prod --audit-level=high` passes after the override. **Eight moderate advisories remain, all in minimatch/glob inside Expo CLI and Jest tooling** (not shipped in the app bundle, no patched versions compatible with the Expo-pinned tree). They are waived for P1-A; revisit at each Expo SDK upgrade. `pip-audit`: none.
+7. **Placeholders:** Android application id `dev.orgflow.mobile` and scheme `orgflow` are development placeholders pending DR-06. The dev API URL comes from `EXPO_PUBLIC_API_URL` (debug only, cleartext to `localhost` through `adb reverse`); the documented server-URL entry, HTTPS requirement and validation are P1-I.
+8. **Optional peer mismatch:** pnpm warns that `@react-native/metro-config` resolves to 0.89.0 while React Native 0.88.2 lists 0.88.2 (an optional peer). No functional effect observed.
+9. **`/health` is a minimal public view**, not the P1-B health/system-info design.
+10. The documentation branch is not merged into `main`; this branch builds on it.
+
+## 5. Dependency report
+Resolved top-level and transitive packages: Python 78 (`backend/uv.lock`, with hashes), JavaScript about 1,050 (`pnpm-lock.yaml`). Baselines of top-level resolved versions: `scripts/baselines/python.txt` (77 lines) and `scripts/baselines/js.txt` (44 lines). Final pins: Python 3.12.13; Django 6.1.4; DRF 3.18.3; drf-spectacular 0.30.0; psycopg 3.3.10 (binary extra; production variant decided in P1-K); argon2-cffi 25.1.0; gunicorn 27.0.1; Node 24.15.0; pnpm 9.15.4; TypeScript 6.0.3; React 19.3.0; Vite 8.4.2; Vitest 5.1.2; Expo 58.1.2; React Native 0.88.2; expo-router 58.0.35; Jest 30.5.2; ESLint 10.16.0; typescript-eslint 8.75.0. Production JS licenses (`pnpm licenses list --prod`): MIT 519, ISC 29, BSD-3-Clause 12, BlueOak-1.0.0 9, Apache-2.0 6, BSD-2-Clause 3, MPL-2.0 2, Unlicense 2, and single instances of 0BSD, CC-BY-4.0, PSF-2.0 and dual licenses (one is "BSD-3-Clause OR GPL-2.0"). The MPL-2.0 and CC-BY-4.0 packages should be reviewed before distribution.
+Lockfile determinism: `make check-lockfiles` passes; editing a constraint without relocking makes `uv lock --check` fail, and editing `web/package.json` makes `pnpm install --frozen-lockfile` fail (both demonstrated).
+
+## 6. Verification commands run (real results)
+| Command | Result |
+|---|---|
+| `make setup` (clean clone in `/tmp`) | exit 0 |
+| `make test-all` (clean clone) | exit 0: lint, typecheck, boundaries, backend 15 passed, web 3 passed, mobile 4 passed, contract check passed, security checks passed, lockfiles reproduce baselines |
+| `make e2e-web` (clean clone) | 1 passed |
+| `make pre-commit` | all hooks passed (after fixing two defects found by running it) |
+| `git ls-files \| grep -Ei 'docker\|compose'` | empty |
+| `grep -R tenant_id backend web mobile packages` | no matches |
+| `uv run python -c "import sys;print(sys.version)"` | 3.12.13 |
+| `npx expo install --check`, `npx expo-doctor` | up to date; 20/20 |
+| Android emulator run | screenshots reviewed: "Server status: ok" |
+Final results of the clean-clone run after the last commit are appended in section 8.
+
+## 7. Exit criteria
+| Criterion | Status |
+|---|---|
+| All commands pass | Met |
+| Every spike passes or has a PO-approved fallback | Met except **S5-iOS NOT RUN** (see 4.1) |
+| S5-iOS passes, or PO-approved conditional exit with hard stop before P1-I | **NOT met: awaiting the PO** |
+| Pins listed; lockfile determinism demonstrated | Met |
+| No dependency outside 2.4 | **Deviations listed in 4.2 and 4.3: awaiting the PO** |
+| AGENTS.md commands verified from a clean clone | Met (section 8) |
+
+## 8. Clean-clone verification after the final commit
+(appended below)
+
+## 9. PO approval
+(written by the PO only)
