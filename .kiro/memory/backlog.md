@@ -1,0 +1,20 @@
+# Backlog (memory summary)
+
+Detail: docs/product/feature-catalogue.md, docs/planning/phase-1-implementation-plan.md.
+
+| Phase | Name | Status |
+|---|---|---|
+| 0 | Discovery, architecture, planning (docs) | Documentation complete 2026-12-10; awaiting PO review |
+| 1 | Core Organization Platform | Proposed; blocked on PO decisions DR-01, 02, 05, 06, 10, 11, 12, 18, 20, 21, 24, 36 |
+| 2 | HR and workflow foundations (files, notifications, approvals, employee detail, attendance, leave) | Proposed |
+| 3 | Payroll | Proposed |
+| 4 | Requisitions, tasks, projects, forms | Proposed |
+| 5 | Finance | Proposed |
+| 6 | Sales and business records | Proposed |
+| 7 | Communication and collaboration | Proposed |
+| 8 | Reports consolidation and release hardening | Proposed |
+
+Phase 1 acceptance criteria: see phase-1-implementation-plan.md section 9.
+Append status changes below with date.
+
+- 2026-12-10: Phase 0 documents created (see docs/planning/phase-0-report.md). No code exists.

@@ -1,0 +1,52 @@
+# ADR-007: Authentication and authorization
+
+Status: PROPOSED
+Date: 2026-12-10
+
+## Context
+Web, Android and iOS share one backend. Deactivated users must lose access immediately. Permissions depend on role,
+scope (department/branch/own) and module availability. Payroll and employee data are sensitive.
+
+## Problem
+Pick the authentication mechanisms, token/session handling, and authorization model.
+
+## Options considered
+Authentication:
+1. Django session cookie for web + opaque DB-backed rotating tokens for mobile.
+2. One JWT scheme (SimpleJWT) for all clients.
+3. OAuth2/OIDC provider (django-oauth-toolkit or external IdP).
+4. Cookie sessions for all clients.
+
+Authorization:
+a. Django `contrib.auth` permissions and groups only.
+b. Custom permission registry from module manifests; roles grant permissions with scopes; scope-aware selectors.
+c. Object-level permission library (django-guardian, rules).
+
+## Decision / recommendation
+- Authentication: **option 1.** Web uses `HttpOnly`/`Secure`/`SameSite=Lax` session cookies with CSRF protection and
+  same-origin API. Mobile uses a short-lived opaque access token and a rotating refresh token (reuse detection),
+  hashed in the database, stored in Keychain/Keystore. Argon2id passwords. Server-side revocation on deactivation.
+  Why not JWT: no immediate revocation without a lookup, key management, algorithm pitfalls. (DR-05)
+- Authorization: **option b.** Permission codes `<module>.<resource>.<action>`, role grants with scope
+  (`own`, `reports`, `department`, `branch`, `organization`), user access grants for extra departments/branches,
+  objects fetched via scope-aware selectors, 404 on out-of-scope. The module gate (ADR-008) is checked first and is
+  independent of permissions. (DR-10)
+- Employee and user are separate records, one-to-one optional (DR-11).
+- Password reset/first login mechanism depends on email availability (DR-18).
+
+## Consequences
+- Two client auth paths to implement and test; both backed by the same user/revocation model.
+- Small amount of security-critical custom code (token lifecycle); needs dedicated tests and review.
+- Authorization logic lives in services/selectors, testable without HTTP.
+- MFA, device lists, password policies are future work with clear extension points.
+
+## Risks
+| Risk | Mitigation |
+|---|---|
+| Custom token bugs | Narrow implementation, tests for rotation/reuse/revocation, security review before Phase 1 sign-off. |
+| Scope model too coarse or complex | Validate with PO on real roles (DR-10) before Phase 1 role UI. |
+| Developers bypass selectors | Lint/grep rule and authorization matrix test generated from route registry. |
+| Session and token paths diverge | One `SessionService` API used by both. |
+
+## Related
+ADR-008, security-architecture.md.

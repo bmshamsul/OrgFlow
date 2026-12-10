@@ -1,0 +1,41 @@
+# ADR-003: Mobile technology
+
+Status: PROPOSED
+Date: 2026-12-10
+
+## Context
+Android and iOS are first-class clients from the start. Features: check-in/out with location, leave and expense
+flows, approvals, push notifications, payslip viewing, file upload from camera/gallery.
+
+## Problem
+Choose the mobile technology and whether Android and iOS share one codebase.
+
+## Options considered
+1. React Native + Expo (TypeScript), one codebase.
+2. Flutter.
+3. Native Kotlin + native Swift.
+4. PWA only.
+
+## Decision / recommendation
+**Option 1: React Native with Expo SDK 58 (React Native 0.88), TypeScript, Expo Router, expo-secure-store,
+expo-notifications.** One codebase for Android and iOS is effective for this feature set (forms, lists, camera,
+location, push, secure storage). Web and mobile share generated API types and client code, not UI.
+Managed workflow with config plugins; no ejecting unless a requirement forces it.
+
+## Consequences
+- Roughly one team can deliver both platforms; shared language with web.
+- Needs apple/google developer accounts, signing and store review; Expo SDK upgrades every ~4 months to be budgeted.
+- Mobile builds: EAS Build (cloud) or local (Xcode + Android Studio are installed on the dev machine) (DR-08).
+- Distribution model (shared store app with server URL vs per-client builds) is undecided and shapes login and push
+  (DR-06). Push delivery path (Expo Push Service vs direct FCM/APNs) undecided (DR-07).
+
+## Risks
+| Risk | Mitigation |
+|---|---|
+| SDK or library churn | Pin SDK 58; upgrade at phase boundaries; limit native libraries. |
+| Platform differences (background location, push permissions) | Test on both platforms each phase; keep attendance location logic simple (DR-27). |
+| Store rejection risk (location, login-only apps) | Provide review credentials and a demo server; plan lead time. |
+| iOS 27 requirements (scene lifecycle) | SDK 58 handles; validate on Xcode 27 when available locally. |
+
+## Related
+ADR-007, ADR-010, technology-evaluation sections 6 and 12.

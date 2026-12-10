@@ -1,0 +1,116 @@
+# Business Rules
+
+Status: DRAFT. Every rule is tagged:
+- **SPEC**: stated or directly implied by the PO's requirements.
+- **ASSUMPTION**: proposed by the architecture team to make the design concrete. Needs PO confirmation (see the decision register reference).
+
+Rules not listed here have not been decided. Do not infer them.
+
+## General
+| ID | Rule | Tag |
+|---|---|---|
+| BR-01 | One installation serves exactly one organization. There is one Organization record. | SPEC |
+| BR-02 | No data, user or configuration is shared between installations. | SPEC |
+| BR-03 | All business timestamps are stored in UTC and displayed in the organization's configured timezone. | ASSUMPTION (DR-12) |
+| BR-04 | Money amounts are stored as decimals with an explicit currency code, never floating point. The organization has one base currency. | ASSUMPTION (DR-12) |
+| BR-05 | Records that have business history (employees, payroll runs, invoices, approvals) are deactivated or voided, not hard-deleted. | ASSUMPTION (DR-35) |
+
+## Module and feature availability
+| ID | Rule | Tag |
+|---|---|---|
+| BR-10 | The Organization Manager controls which modules and features are enabled. | SPEC |
+| BR-11 | Module availability and user permission are separate checks. A request is allowed only if both pass. | SPEC |
+| BR-12 | A disabled module/feature is unavailable through API, direct URL and background jobs. | SPEC |
+| BR-13 | Core modules cannot be disabled. | ASSUMPTION |
+| BR-14 | A module cannot be enabled unless all its hard dependencies are enabled. A module cannot be disabled while an enabled module hard-depends on it. | SPEC (dependencies configurable) + ASSUMPTION (enforcement style) |
+| BR-15 | Soft dependencies never block enabling or disabling. The dependent module hides the optional capability when the other module is off. | SPEC (Payroll vs Attendance) |
+| BR-16 | Disabling a module does not delete its data. Re-enabling restores access to the existing data. | ASSUMPTION |
+| BR-17 | Disabling a module cancels or pauses its scheduled/background work; pending background jobs of a disabled module are skipped and recorded as skipped. | SPEC (jobs blocked) + ASSUMPTION (skip semantics) |
+| BR-18 | Module enable/disable actions are audited with actor and time. | SPEC |
+
+## Users, roles, access
+| ID | Rule | Tag |
+|---|---|---|
+| BR-20 | Authorization is enforced on the backend for every request. Client-side hiding is cosmetic. | SPEC |
+| BR-21 | A permission is granted to a role with a scope (`own`, `reports`, `department`, `branch`, `organization`). | ASSUMPTION (DR-10) |
+| BR-22 | A user may hold more than one role; effective permissions are the union, per scope. | ASSUMPTION (DR-10) |
+| BR-23 | A deactivated user cannot authenticate and all their sessions/tokens are revoked immediately. | SPEC |
+| BR-24 | Department and branch restrictions limit which records a user may see/act on, in addition to permissions. | SPEC |
+| BR-25 | The last active user holding the administrative role cannot be deactivated or lose that role. | ASSUMPTION |
+| BR-26 | A user account links to at most one employee; an employee links to at most one user. An employee may have no user. | ASSUMPTION (DR-11) |
+| BR-27 | Users cannot grant themselves permissions or escalate their own role. | ASSUMPTION |
+| BR-28 | Login attempts (success and failure) are recorded in login history. | SPEC |
+
+## Organization structure
+| ID | Rule | Tag |
+|---|---|---|
+| BR-30 | Departments form a tree; each has at most one parent; cycles are rejected. | ASSUMPTION (DR-20) |
+| BR-31 | Branches are physical locations and are independent from departments. An employee belongs to one primary department and one primary branch. | ASSUMPTION (DR-21) |
+| BR-32 | Each employee has at most one direct manager (reporting tree); cycles are rejected. | ASSUMPTION (DR-20) |
+| BR-33 | A department or branch with active employees cannot be deleted; it can be deactivated. | ASSUMPTION |
+
+## Attendance and leave
+| ID | Rule | Tag |
+|---|---|---|
+| BR-40 | Attendance is optional. No other module may require it. | SPEC |
+| BR-41 | An attendance correction is a request that goes through approval; original records are preserved. | SPEC (correction requests) + ASSUMPTION (preservation) |
+| BR-42 | Leave types are configurable by the organization. Leave balances are tracked per employee per leave type. | SPEC |
+| BR-43 | Leave applications go through the approval engine. | SPEC |
+| BR-44 | Whether unpaid leave reduces payroll, and whether leave appears in attendance, is undecided. | OPEN (DR-32) |
+
+## Payroll
+| ID | Rule | Tag |
+|---|---|---|
+| BR-50 | Payroll works with the Attendance module disabled or absent. | SPEC |
+| BR-51 | Payroll attendance input may come from Attendance, Excel import, CSV import, or manual entry; one or several may be active. | SPEC |
+| BR-52 | When several sources provide data for the same employee and day/period, a precedence rule applies. Proposed: manual entry overrides import overrides Attendance module; every override is visible in the payroll run. | ASSUMPTION (new, DR-37) |
+| BR-53 | Imports require column mapping, validation and a preview before commit; failures are reported per row; imports are recorded in import history. | SPEC |
+| BR-54 | A payroll run is reproducible: it stores the inputs and salary structure snapshot used, so later changes do not alter past payslips. | ASSUMPTION |
+| BR-55 | Finalized payroll runs are immutable; corrections are made through adjustment entries in a later run or a reversal, not by editing. | ASSUMPTION |
+| BR-56 | Only holders of payroll permissions see payroll data; an employee sees only their own payslips. | SPEC (sensitive data) + ASSUMPTION |
+| BR-57 | Tax and statutory calculations are out of scope (future). | SPEC |
+
+## Approvals
+| ID | Rule | Tag |
+|---|---|---|
+| BR-60 | Approval workflows have configurable levels; sequences are not hardcoded. | SPEC |
+| BR-61 | Each level resolves its approver(s) by rule: a specific user, a role, the requester's manager, or the head of the requester's department. | SPEC (department and manager approvals) |
+| BR-62 | Approval comments and history (who, when, decision) are kept permanently and cannot be edited. | SPEC |
+| BR-63 | A requester cannot approve their own request. | ASSUMPTION |
+| BR-64 | If no approver can be resolved for a level (for example no manager), the request is blocked and an administrator is notified; it is not auto-approved. | ASSUMPTION |
+| BR-65 | A rejected request ends the workflow. Resubmission creates a new request linked to the old one. | ASSUMPTION |
+| BR-66 | Approvers who are deactivated: pending items are re-resolved or escalated to an administrator. | ASSUMPTION |
+
+## Finance
+| ID | Rule | Tag |
+|---|---|---|
+| BR-70 | Finance is expense, budget, advance and reimbursement tracking, not accounting. No ledger. | SPEC |
+| BR-71 | Expense claims go through the approval engine. | SPEC |
+| BR-72 | Budget utilization is computed from approved expenses against the department budget. Whether over-budget expenses are blocked or only flagged is undecided. | OPEN (DR-38) |
+
+## Sales
+| ID | Rule | Tag |
+|---|---|---|
+| BR-80 | Quotation and invoice numbers are unique and generated sequentially per document type, without gaps being silently re-used. Format is configurable. | ASSUMPTION |
+| BR-81 | Issued invoices are immutable except for payment status; mistakes are corrected by void/credit. | ASSUMPTION |
+| BR-82 | Customers and vendors share one record type with a role flag, to avoid duplicated contact data. | ASSUMPTION |
+
+## Files
+| ID | Rule | Tag |
+|---|---|---|
+| BR-90 | Every uploaded file is stored with metadata (owner, uploader, size, type, checksum, linked record) and accessed only through an authorization check. | SPEC (file access) + ASSUMPTION |
+| BR-91 | A file inherits the access rules of the record it is attached to, unless it is a shared document with explicit sharing. | ASSUMPTION |
+| BR-92 | Uploads are restricted by allowed types and maximum size, configurable per installation. | ASSUMPTION |
+
+## Audit
+| ID | Rule | Tag |
+|---|---|---|
+| BR-95 | Create, update and delete of important records, approvals and administrative actions are audited with actor and timestamp. | SPEC |
+| BR-96 | Audit records are append-only. Application code cannot edit or delete them. | ASSUMPTION |
+| BR-97 | Audit records do not store secrets, and sensitive values (salary, bank details) are recorded as "changed" with masked values unless the PO decides otherwise. | ASSUMPTION |
+
+## Notifications
+| ID | Rule | Tag |
+|---|---|---|
+| BR-98 | Notifications for a disabled module are not created or delivered. | SPEC (derived from BR-12) |
+| BR-99 | A notification never exposes data the recipient could not read through the API (push payloads are minimal: type and id, with text fetched after authentication, unless the PO accepts richer content). | ASSUMPTION |
