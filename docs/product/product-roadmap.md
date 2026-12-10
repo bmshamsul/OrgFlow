@@ -15,7 +15,7 @@ Status: DRAFT. Phases are PROPOSED; the PO decides order and content.
 | 7 | Communication and Collaboration | Announcements, messaging, documents, calendar. |
 | 8 | Reports consolidation and release hardening | Department reports, reports hub, performance and security hardening, installer/upgrade polish, client pilot. |
 
-Mobile (Android and iOS) work is part of every phase for features marked M in the catalogue. It is not deferred.
+Mobile work is part of every phase for features marked M in the catalogue and is not deferred behind web. In Phase 1 mobile means **Android** (web and Android are both mandatory; Android has the higher implementation priority). **iOS is deferred beyond Phase 1, not removed**; it stays a future first-class client and the PO schedules it in a later plan revision.
 
 Ordering rationale: approvals, files and notifications are prerequisites for leave, requisitions and expenses, so
 they come first. Payroll is placed before the collaboration features because it is a core business value and has the

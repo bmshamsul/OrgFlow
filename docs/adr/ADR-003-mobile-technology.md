@@ -43,3 +43,4 @@ ADR-007, ADR-010, technology-evaluation sections 6 and 12.
 ## Revision history
 - 2026-12-10 (review): Expo SDK 58 confirmed as the current stable SDK (SDK 59 is canary only); requires Node ^22.13, ^24.3 or ^26; pins React 19.3.0, RN 0.88.2, TypeScript ~6.0.3. Local iOS builds need the full Xcode selected (currently command line tools only). Status unchanged (PROPOSED).
 - 2026-12-10: the PO approved DR-34 (Expo SDK 58 and related pins) in the decision register. The ADR status is unchanged (PROPOSED); only the PO marks it ACCEPTED.
+- 2026-12-10 (P1-A G1): the PO deferred iOS beyond Phase 1 without removing it from the product direction; Phase 1 mobile is Android. The decision to use one React Native codebase for Android and iOS is unchanged. Status unchanged (PROPOSED).

@@ -33,3 +33,6 @@ Detail: docs/architecture/. Everything below is PROPOSED until the matching ADR 
 - Repo skeleton exists: backend (uv, Django 6.1.4, DRF 3.18, drf-spectacular), web (Vite 8.4, React 19.3.0), mobile (Expo SDK 58, RN 0.88.2, Android only), packages/api-client (@hey-api/openapi-ts generated). Commands in AGENTS.md.
 - pnpm needs `auto-install-peers=false` or Expo Router pulls Reanimated/worklets/gesture-handler. TypeScript 6.0.3. MSW 3 uses `onUnhandledFrame`. RN debug builds request ACCESS_LOCAL_NETWORK (debug manifest only).
 - Local dev DB roles orgflow_migrator/orgflow_app (no passwords) via scripts/dev-db.sh. `django.contrib.auth` intentionally not installed until the custom user model (P1-E).
+
+## Update 2026-12-10 (iOS deferral and milestone order)
+- iOS is outside Phase 1 (deferred, not removed); no Xcode requirement for Phase 1; Phase 1 mobile = Android (Expo SDK 58, emulator AVD present). Web and Android both mandatory; Android first: P1-I before P1-H. The statement above that Xcode is needed for local mobile builds in Phase 1 is superseded.

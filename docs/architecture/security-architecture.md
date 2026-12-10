@@ -224,6 +224,17 @@ record is in scope.
 - Backups encrypted before leaving the server; restore tested (see operations docs).
 - Dependency hygiene: lockfiles, `pip-audit`, `npm audit`, review of new dependencies (AGENTS.md rule).
 
+### 11a. Accepted dependency advisories (open register; revisit at every Expo SDK upgrade and when fixes exist)
+Accepted by the PO at the P1-A G1 gate (2026-12-10, decision-register.md Part H). `pnpm audit --prod` reports eight moderate findings (five distinct advisories). They are reached through Expo CLI and Jest tooling (build-time and test-time, not shipped in the app bundle) and no patched version is compatible with the Expo SDK 58 pinned tree. The policy gate is: no high or critical advisories (`pnpm audit --prod --audit-level=high`); `pip-audit` must be clean.
+| Advisory | Package | Vulnerable range | Patched | Status |
+|---|---|---|---|---|
+| GHSA-g3hv-75wg-m249 | minimatch | >=7.0.0 <11.0.1 | >=11.0.1 | Accepted, revisit |
+| GHSA-c859-jr93-m5j4 | minimatch | >=7.4.0 <=11.0.7 | >=11.0.8 | Accepted, revisit |
+| GHSA-3g3m-2fjr-6pw4 | glob | >=9.0.0 <13.0.7 | >=13.0.7 | Accepted, revisit |
+| GHSA-qxr8-q827-836c | glob | >=13.0.5 <=14.0.5 | >=14.0.6 | Accepted, revisit |
+| GHSA-c6wh-w8c3-cv3g | glob | <=14.0.5 | >=14.0.6 | Accepted, revisit |
+Resolved earlier: three high-severity `js-yaml` advisories, removed by a root pnpm override to `js-yaml` >=4.3.2 (approved deviation; Expo doctor, export and prebuild still pass).
+
 ## 12. Threat summary and mitigations
 | Risk | Mitigation |
 |---|---|

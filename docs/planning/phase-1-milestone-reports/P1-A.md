@@ -1,5 +1,7 @@
 # P1-A report: Repository, tooling and compatibility spikes
 
+**Status (added 2026-12-10 after the report was delivered): APPROVED at G1 by the Product Owner with a conditional exit.** The approval is recorded in `docs/planning/decision-register.md` Part H (entry "P1-A G1 decision and related approvals", message "Approve all"). S5-iOS is recorded as **NOT RUN / DEFERRED** (iOS is outside Phase 1), not as passed. Sections 1 to 8 below are the original evidence and are unchanged except for the dated "G1 outcome" notes; the PO approval line in section 9 is reserved for the PO.
+
 Date: 2026-12-10. Branch: `feature/orgflow-phase1-p1a`. Base: `cccf18c` (docs branch `docs/p1a-decisions-and-plan-rev2`, which carries the PO approvals; `main` does not yet).
 Authorization: PO message of 2026-12-10 ("Execute Phase 1, Work Package P1-A"), logged in decision-register.md Part H together with the Android-first / no-iOS instruction.
 
@@ -43,12 +45,12 @@ Authentication, authorization and "organization isolation" tests, organization c
 **S8:** import-linter passes on the real contract and fails on the deliberate fixture violation (asserted by tests); the secret scanner blocks a planted fake credential (found and fixed a real bug in my first regex: it missed `db_password`), passes clean files; pre-commit hooks pass.
 
 ## 4. Findings, deviations and items needing a PO decision
-1. **Exit criterion S5-iOS.** The card requires S5-iOS to pass or the PO to approve in writing a conditional exit. The PO's instruction excludes iOS from the current scope, but that is not the same as approving the conditional exit, and confirmed requirement C-11 still lists iOS. **Needs PO confirmation** (decision register Part H).
-2. **`auto-install-peers=false` (new `.npmrc` line).** With pnpm's default, Expo Router's peer chain silently installed Reanimated 4.8.1 and related packages (and compiled them into the APK), contradicting the approved list, which leaves them out. With the setting off, the app builds and runs without them; pnpm prints "missing peer" warnings for packages Expo Router marks optional. Please confirm this approach.
-3. **Dependencies beyond the approved list:** `@jest/globals` 30.5.2 (typed test globals; already present as a transitive dependency of jest 30, now a direct dev dependency); `@hey-api/openapi-ts` 0.99.0 was the approved first candidate; a pnpm **override** for `js-yaml` (>=4.3.2) to remove three high-severity advisories from the Expo CLI tool chain (build-time only; Expo doctor, export and prebuild still pass). `@expo/metro-runtime` and `@expo/log-box` arrive transitively through `expo`. Please acknowledge or reject `@jest/globals` and the override.
+1. **Exit criterion S5-iOS.** *(G1 outcome 2026-12-10: the PO approved the conditional exit; S5-iOS is NOT RUN / DEFERRED and iOS is deferred beyond Phase 1, not removed. No Xcode selection is required for Phase 1.)* The card requires S5-iOS to pass or the PO to approve in writing a conditional exit. The PO's instruction excludes iOS from the current scope, but that is not the same as approving the conditional exit, and confirmed requirement C-11 still lists iOS. **Needs PO confirmation** (decision register Part H).
+2. **`auto-install-peers=false` (new `.npmrc` line).** *(G1 outcome: approved.)* With pnpm's default, Expo Router's peer chain silently installed Reanimated 4.8.1 and related packages (and compiled them into the APK), contradicting the approved list, which leaves them out. With the setting off, the app builds and runs without them; pnpm prints "missing peer" warnings for packages Expo Router marks optional. Please confirm this approach.
+3. **Dependencies beyond the approved list:** *(G1 outcome: `@jest/globals` and the `js-yaml` override are approved; no further dependency changes are authorized.)* `@jest/globals` 30.5.2 (typed test globals; already present as a transitive dependency of jest 30, now a direct dev dependency); `@hey-api/openapi-ts` 0.99.0 was the approved first candidate; a pnpm **override** for `js-yaml` (>=4.3.2) to remove three high-severity advisories from the Expo CLI tool chain (build-time only; Expo doctor, export and prebuild still pass). `@expo/metro-runtime` and `@expo/log-box` arrive transitively through `expo`. Please acknowledge or reject `@jest/globals` and the override.
 4. **Bug found and fixed in my own code:** the first mobile screen showed a success-like "Server status: undefined" when the server response had no data. It now reports "Unexpected server response" or "Server not reachable", with tests.
 5. **Dev-only permission prompt on Android:** the debug build asks for "nearby devices" (`ACCESS_LOCAL_NETWORK`). It comes from React Native's own debug manifest (`ReactAndroid/src/debug/AndroidManifest.xml`), not from our code, and is not in `src/main`. To be verified in a release build in P1-I. The merged debug manifest also contains `SYSTEM_ALERT_WINDOW` (debug overlay) and biometric permissions (from expo-secure-store).
-6. **Security audit:** `pnpm audit --prod --audit-level=high` passes after the override. **Eight moderate advisories remain, all in minimatch/glob inside Expo CLI and Jest tooling** (not shipped in the app bundle, no patched versions compatible with the Expo-pinned tree). They are waived for P1-A; revisit at each Expo SDK upgrade. `pip-audit`: none.
+6. **Security audit:** *(G1 outcome: the eight moderate findings are accepted with a follow-up requirement; they are listed with advisory IDs in security-architecture.md section 11a and must be revisited when compatible fixes exist, especially at Expo SDK upgrades.)* `pnpm audit --prod --audit-level=high` passes after the override. **Eight moderate advisories remain, all in minimatch/glob inside Expo CLI and Jest tooling** (not shipped in the app bundle, no patched versions compatible with the Expo-pinned tree). They are waived for P1-A; revisit at each Expo SDK upgrade. `pip-audit`: none.
 7. **Placeholders:** Android application id `dev.orgflow.mobile` and scheme `orgflow` are development placeholders pending DR-06. The dev API URL comes from `EXPO_PUBLIC_API_URL` (debug only, cleartext to `localhost` through `adb reverse`); the documented server-URL entry, HTTPS requirement and validation are P1-I.
 8. **Optional peer mismatch:** pnpm warns that `@react-native/metro-config` resolves to 0.89.0 while React Native 0.88.2 lists 0.88.2 (an optional peer). No functional effect observed.
 9. **`/health` is a minimal public view**, not the P1-B health/system-info design.
@@ -76,10 +78,10 @@ Final results of the clean-clone run after the last commit are appended in secti
 | Criterion | Status |
 |---|---|
 | All commands pass | Met |
-| Every spike passes or has a PO-approved fallback | Met except **S5-iOS NOT RUN** (see 4.1) |
-| S5-iOS passes, or PO-approved conditional exit with hard stop before P1-I | **NOT met: awaiting the PO** |
+| Every spike passes or has a PO-approved fallback | Met except **S5-iOS NOT RUN / DEFERRED** (see 4.1; conditional exit approved at G1) |
+| S5-iOS passes, or PO-approved conditional exit | **Conditional exit APPROVED by the PO at G1 (2026-12-10)**; S5-iOS NOT RUN / DEFERRED. Original result before G1: not met, awaiting the PO |
 | Pins listed; lockfile determinism demonstrated | Met |
-| No dependency outside 2.4 | **Deviations listed in 4.2 and 4.3: awaiting the PO** |
+| No dependency outside 2.4 | Deviations listed in 4.2 and 4.3 (originally awaiting the PO); **approved at G1 on 2026-12-10** (`auto-install-peers=false`, `@jest/globals`, `js-yaml` override); no further dependency changes authorized |
 | AGENTS.md commands verified from a clean clone | Met (section 8) |
 
 ## 8. Clean-clone verification after the final commit
@@ -87,3 +89,8 @@ Clean clone of the branch at commit `606203a` into `/tmp`, with `make setup`, `m
 
 ## 9. PO approval
 (written by the PO only)
+
+## 10. G1 outcome record (written by Kiro; this is not the PO approval line)
+- The PO's written G1 decision for P1-A is recorded in `docs/planning/decision-register.md` Part H, entry "P1-A G1 decision and related approvals" (message "Approve all"). It approves P1-A with the conditional exit for S5-iOS (NOT RUN / DEFERRED), defers iOS beyond Phase 1 without removing it from the product direction, requires both web and Android in Phase 1 with Android first, approves the three dependency deviations, accepts the eight moderate advisories with a follow-up requirement, and leaves the scope boundaries (C-02, P1-D/E/F ownership) unchanged.
+- Accepted advisories (also tracked in `docs/architecture/security-architecture.md` section 11a): eight moderate findings from `pnpm audit --prod`, five distinct advisories in `minimatch` (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4) and `glob` (GHSA-3g3m-2fjr-6pw4, GHSA-qxr8-q827-836c, GHSA-c6wh-w8c3-cv3g). Follow-up: revisit when compatible fixes exist and at every Expo SDK upgrade.
+- Next milestone: P1-B (not started). The plan now runs P1-I (Android) before P1-H (Web); see `docs/planning/phase-1-implementation-plan.md` section 3.3.

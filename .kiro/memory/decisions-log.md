@@ -34,3 +34,8 @@ Single-client self-hosted; no multi-tenancy; no Docker; no microservices; Web+An
 
 ## 2026-12-10: P1-A execution notes (no new approvals)
 - PO instruction recorded: Android priority, iOS out of current scope (C-11 unchanged pending PO confirmation); P1-A authorized. Deviations needing PO acknowledgement: @jest/globals, pnpm js-yaml override, auto-install-peers=false. Moderate audit findings waived (Expo/Jest tooling).
+
+## 2026-12-10: P1-A G1 approved (source: PO message "Approve all" plus written instruction; log in decision-register.md Part H)
+- P1-A APPROVED at G1; S5-iOS NOT RUN / DEFERRED (conditional exit). iOS deferred beyond Phase 1, not removed (C-11 long-term direction unchanged). Phase 1 mobile = Android. Web and Android both mandatory; Android higher implementation priority.
+- Approved deviations: .npmrc auto-install-peers=false, @jest/globals, root pnpm override for js-yaml. Eight moderate advisories (5 distinct, minimatch/glob via Expo CLI and Jest tooling) accepted; revisit at fixes and Expo SDK upgrades (security-architecture.md 11a).
+- Plan revision 3: milestone order A-G, I (Android), H (Web), J, K, L; P1-I depends on P1-G and DR-06 (not P1-H); P1-J needs both H and I approved. P1-B is next and NOT started. ADR statuses unchanged.

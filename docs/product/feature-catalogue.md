@@ -5,7 +5,7 @@ Status: DRAFT. Source: Product Owner Phase 0 master prompt, section 4 (the produ
 "Module" is the module key from [../architecture/module-architecture.md](../architecture/module-architecture.md).
 Kinds (see module-architecture.md section 0): "core" = core business capability, always on, permission-gated; "platform" = infrastructure service, always running, usable only for enabled consuming modules; otherwise the module is optional and configurable.
 
-Legend for Clients: W = Web, M = Mobile (Android + iOS). Mobile scope per feature is a PROPOSAL (DR-29).
+Legend for Clients: W = Web, M = Mobile (Android in Phase 1; iOS is deferred beyond Phase 1 and remains a future first-class client). Mobile scope per feature is a PROPOSAL (DR-29).
 
 ## 4.1 Organization Management (module: `organization`, core)
 | ID | Feature | Phase | Clients |

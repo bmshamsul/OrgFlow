@@ -3,6 +3,16 @@
 Status: DRAFT, revised 2026-12-10 after the Phase 0 final review and revised again the same day after the PO's review of the decision brief (revision 2: Administrator separation, expanded spikes, explicit Xcode prerequisite, finalized dependency list, DR-43). Phase 1 does not start until the Product Owner (PO) approves Phase 0, answers the
 blocking decisions in section 2 and approves the first milestone gate (P1-A). Nothing in this plan has been implemented.
 
+**Revision 3 (2026-12-10, after the P1-A G1 approval):** P1-A is approved at G1 with a conditional exit for the unexecuted iOS checks. iOS is deferred beyond Phase 1 (not removed from the product direction); Phase 1 mobile means Android. Web and Android are both mandatory Phase 1 clients and Android has the higher implementation priority, so milestone P1-I (Android) now precedes P1-H (Web) (section 3.3). Nothing else in scope changed.
+
+| Milestone | Status (2026-12-10) |
+|---|---|
+| P1-A | **APPROVED at G1** (conditional exit: S5-iOS NOT RUN / DEFERRED). Report: phase-1-milestone-reports/P1-A.md |
+| P1-B | **Next milestone. Not started.** May start only after this governance update has been reviewed and committed by the PO and the PO authorizes P1-B in writing. |
+| P1-C to P1-G | Not started. |
+| P1-I (Android), then P1-H (Web) | Not started. Order: P1-I before P1-H. |
+| P1-J, P1-K, P1-L | Not started. P1-J needs both P1-H and P1-I approved. |
+
 **Approval record (2026-12-10, details in decision-register.md Part H):** the PO approved DR-24, DR-02 (with the Django 5.2 LTS fallback if spike S1 fails), DR-01, DR-34, DR-42 and the section 2.4 dependency list (revision 2), and will select the full Xcode before P1-A. **The P1-A gate has not been authorized; no implementation may start until the PO authorizes it in writing.**
 
 Revision note: the original plan (Phase 0 commit `5a478a9`) had a single table of steps P1-A to P1-L. Scope is unchanged. This revision (a) makes the steps strictly sequential
@@ -16,7 +26,7 @@ Establish the foundation every later module relies on:
 1. Application foundation (repo, tooling, CI, conventions, environments).
 2. Backend foundation (Django project, module framework, API conventions, config, logging, health, server discovery).
 3. Web application foundation (shell, auth, navigation, API client, table/form patterns).
-4. Mobile application foundation (Expo app, server URL configuration, auth, secure storage, role-aware navigation).
+4. Android mobile application foundation (Expo app, server URL configuration, auth, secure storage, role-aware navigation). **Android is the highest implementation priority; the web application is also mandatory in Phase 1 and its approved scope is not reduced.**
 5. Authentication (web session, mobile tokens, deactivation/revocation, throttling, password reset by administrator, login history).
 6. Organization profile and settings.
 7. Departments, branches, hierarchy.
@@ -28,7 +38,7 @@ Establish the foundation every later module relies on:
 
 Catalogue items covered: ORG-01..06, MOD-01..06, USR-01..08, SEC-01..08 (SEC-09 partly), INT-01, INT-02, INT-04, RPT-01 (basic).
 
-Out of Phase 1: files, notifications/push, approvals engine, jobs, HR detail, any optional business module, PDF, import/export (except a CSV export of the directory only if the PO adds it),
+Out of Phase 1: **iOS (all iOS implementation, native builds, simulators and tests; deferred, not removed from the long-term product direction)**, files, notifications/push, approvals engine, jobs, HR detail, any optional business module, PDF, import/export (except a CSV export of the directory only if the PO adds it),
 additional work assignments (unless DR-21 approves them), delegated (non-organization) role administration, MFA, self-service password reset by email (unless DR-18 selects it and SMTP is in scope).
 Test-only dummy modules (`dummy_a`, `dummy_b`, `dummy_platform`) exist solely to prove gates and are excluded from production registries.
 
@@ -52,33 +62,20 @@ Each is a recommendation until the PO approves it. Kiro must not start the miles
 | DR-18 | Login identifier, email availability, reset | P1-E | **PO input** |
 | DR-10 (a to f) | Permission and scope model, including the revised Administrator design (f) | P1-F | Approval (use real example roles) |
 | DR-36 | First-administrator bootstrap | P1-F | Approval |
-| DR-06 | Mobile distribution and server URL model; store account ownership | P1-I | **PO input** |
+| DR-06 | Mobile distribution and server URL model; store account ownership (Google Play for Phase 1; Apple account ownership is deferred with iOS) | P1-I (Android) | **PO input** |
 | DR-42 | Milestone approval gates (this plan) | P1-A | **APPROVED by the PO 2026-12-10** |
 
 ### 2.2 Decisions that do not block Phase 1
 DR-03/04 (jobs, Redis; before Phase 2), DR-07/08 (push, mobile build pipeline; before Phase 2), DR-13/14 (OS and proxy: Ubuntu 24.04 + nginx assumed), DR-15..17, DR-19, DR-22, DR-23, DR-25..33, DR-35, DR-37..39, DR-41, DR-43 (responsibility for client-server installation, upgrades, maintenance and support; needed by P1-K, not by P1-A).
 
 ### 2.3 External dependencies and machine prerequisites
-Read-only inspection of the developer machine on 2026-12-10 (nothing was changed): Python 3.12.13 (3.13 and 3.14 also installed; 3.14 is the default), uv, Node 24.15.0, pnpm 9.15.4, PostgreSQL 18.3 (running), **Xcode.app 27.2 installed but not selected**, Android Studio with Android SDK, emulator and an AVD named `Medium_Phone_API_37.0`.
+Read-only inspection of the developer machine on 2026-12-10 (nothing was changed): Python 3.12.13 (3.13 and 3.14 also installed; 3.14 is the default), uv, Node 24.15.0, pnpm 9.15.4, PostgreSQL 18.3 (running), Android Studio with Android SDK, emulator and an AVD named `Medium_Phone_API_37.0`.
 
-**Prerequisite: the full Xcode developer directory must be selected before any iOS test can pass.** `xcode-select -p` currently prints `/Library/Developer/CommandLineTools` (command line tools only). Only the PO changes machine configuration. Kiro does not run `sudo` and will not change the selection. For the PO's convenience, the usual commands are (run by the PO, in a terminal, only if the PO chooses):
-`sudo xcode-select -s /Applications/Xcode.app/Contents/Developer`, then if Xcode requests it `sudo xcodebuild -runFirstLaunch` and `sudo xcodebuild -license accept`. Kiro's own check afterwards is the read-only `xcode-select -p` and `xcrun simctl list devices`.
+**Android prerequisites (used in P1-A, needed again in P1-I):** a JDK (Android Studio's bundled JDK works; `JAVA_HOME` is set per command, never as machine configuration), `ANDROID_HOME`, the emulator and AVD above. Gradle and Android dependencies download on first build.
 
-| Check or test | Milestone | Passes without full Xcode? | Status if Xcode is not selected |
-|---|---|---|---|
-| S5 hello-world on the iOS simulator (`expo run:ios` or equivalent) | P1-A | No | **BLOCKED** |
-| `xcrun simctl list` and any simulator boot | P1-A, P1-I | No | BLOCKED |
-| iOS native build (`expo prebuild --platform ios`, `xcodebuild`) | P1-A, P1-I | No | BLOCKED |
-| iOS part of `npx expo-doctor` | P1-A | Partly (reports toolchain problems) | Reported as failing, not a pass |
-| iOS E2E smoke flow | P1-I | No | BLOCKED |
-| Final iOS re-run in the acceptance matrix | P1-L | No | BLOCKED |
-| Android emulator hello-world, Android build and Android E2E (AVD present) | P1-A, P1-I | Yes | Runs |
-| JavaScript bundle export for iOS (`expo export --platform ios`) | P1-A | Expected yes (Metro only); confirmed by the spike | Runs |
-| All backend, web, contract, Jest and lint/type checks | all | Yes | Runs |
+**iOS is deferred beyond Phase 1 (PO decision at the P1-A G1 gate, decision-register.md Part H).** No iOS implementation, native build, simulator, `xcrun`/`xcodebuild` use, iOS E2E or iOS acceptance requirement exists in Phase 1, and **selecting the full Xcode developer directory is not a prerequisite for any Phase 1 milestone**. The earlier "BLOCKED without Xcode" table is withdrawn. iOS remains a future first-class OrgFlow client; when the PO schedules it, a plan revision will add the iOS tooling prerequisites back.
 
-**PO statement (2026-12-10): the PO will select the full Xcode developer directory before P1-A; Kiro changes no machine configuration.** Kiro verifies only read-only (`xcode-select -p`) before the iOS part of S5. Consequence for P1-A: it cannot be reported as fully passed while S5-iOS is BLOCKED. If the PO prefers not to select Xcode yet, the PO may approve in writing a **conditional exit** with S5-iOS recorded as BLOCKED, with a hard stop: P1-I must not start until S5-iOS has passed. Kiro will not mark P1-A fully passed in that case and will not decide this on the PO's behalf.
-
-Other prerequisites: a Linux VM running Ubuntu 24.04 for P1-K, provided by the PO (local VM or a VPS the PO controls); Kiro does not provision servers or request credentials; if none is available P1-K cannot complete. Apple and Google developer accounts are not needed in Phase 1 (simulator/emulator builds only).
+Other prerequisites: a Linux VM running Ubuntu 24.04 for P1-K, provided by the PO (local VM or a VPS the PO controls); Kiro does not provision servers or request credentials; if none is available P1-K cannot complete. Google Play developer account ownership is part of DR-06; no store account is needed for Phase 1 emulator builds.
 
 ### 2.4 Dependency list (revision 2): APPROVED by the PO on 2026-12-10
 Versions are the registry values found on 2026-12-10 turned into constraints; the **lockfiles** hold the exact resolved versions. Nothing is installed. Anything not listed (other than transitive packages recorded in the lockfiles) needs a separate request. Retained removals from the decision brief: zod, factory_boy, pyright, TanStack Router, a second axe wrapper, expo-camera/QR, and (new, justified below) freezegun.
@@ -169,7 +166,7 @@ Peers declared **optional** by expo-router and left out of Phase 1: react-native
 | @testing-library/react-native | `>=14.1,<15` | |
 | test-renderer | `>=1.3,<2` | **React Native test renderer: required peer of @testing-library/react-native 14** |
 | typescript, @types/react | same as web | One version across the workspace |
-| E2E tool | Maestro (command-line program) or Detox, decided in P1-I | Fallback if neither works on both platforms: a scripted manual smoke checklist executed on both platforms with recorded evidence (PO must approve this fallback) |
+| E2E tool | Maestro (command-line program) or Detox, decided in P1-I | Fallback if neither works on the Android emulator: a scripted manual smoke checklist executed on the Android emulator with recorded evidence (PO must approve this fallback) |
 
 **Shared and tooling**
 | Item | Constraint | Notes |
@@ -182,7 +179,7 @@ Peers declared **optional** by expo-router and left out of Phase 1: react-native
 ## 3. Implementation order and milestone governance
 
 ### 3.1 Rules (binding for Kiro)
-1. Milestones run **strictly in order**: A, B, C, D, E, F, G, H, I, J, K, L. No work for milestone N+1 starts before milestone N has passed its exit criteria **and** the PO has approved its gate. Parallel work needs the PO's explicit written permission at a gate.
+1. Milestones run **strictly in order**: A, B, C, D, E, F, G, **I (Android), H (Web)**, J, K, L. No work for milestone N+1 starts before milestone N has passed its exit criteria **and** the PO has approved its gate. Parallel work needs the PO's explicit written permission at a gate.
 2. At the end of each milestone Kiro stops and delivers a **milestone report** (`docs/planning/phase-1-milestone-reports/P1-X.md`, template in 3.4) with real command output. Kiro does not write the approval line.
 3. A failing exit criterion is fixed within the milestone or reported as a blocker. Criteria are never edited to make a milestone pass.
 4. Scope changes (adding or removing anything on a card) require a PO decision recorded in the decision register.
@@ -201,6 +198,13 @@ Peers declared **optional** by expo-router and left out of Phase 1: react-native
 The first plan exposed organization and people through HTTP in step D, before authentication (E) and authorization (F) existed. To honour "every route is gated and permissioned",
 D now delivers the domain layer (models, services, selectors, constraints, audit calls) with service-level tests only, and F exposes the HTTP APIs for organization, people, users, roles, audit and login history after the authorization engine exists.
 The step list and scope are otherwise unchanged. P1-F is the largest milestone and is split into two sub-gates, F.1 (authorization engine and role administration) and F.2 (HTTP exposure and bootstrap); F.2 does not start until F.1's exit criteria pass.
+
+**Order change 2 (Android-first, 2026-12-10).** The PO approved Android as the highest implementation priority, with web also mandatory in Phase 1. The original order placed P1-H (Web) before P1-I (Mobile), and P1-I listed "P1-H approved" as a dependency. The dependency graph was examined:
+- P1-I's technical needs are the backend contract only: `GET /system/info` (P1-B), authentication and token endpoints and password change (P1-E), directory, profile and user APIs (P1-F.2), `/me` with enabled modules and effective permissions (P1-G), the committed OpenAPI schema and generated client (`packages/api-client`, P1-A onward) and the server-URL and distribution decision DR-06. None of these is produced by P1-H. The web milestone delivers web screens only; it creates no shared package, API or configuration used by the mobile app. Test data for Android E2E comes from the seed and bootstrap commands (P1-D, P1-F) and API calls, not from the web admin screens.
+- Therefore **P1-I depends on P1-G and DR-06, not on P1-H**. The "P1-H approved" dependency was an ordering preference, not a technical need, and is removed. No acceptance criterion was weakened by this.
+- The web application keeps its full approved scope and both G2 gates. P1-H follows P1-I and needs P1-G (technical) and P1-I approved (sequence rule 3.1.1). **P1-J requires both P1-H and P1-I approved.**
+- Sequencing effect: web delivery moves after Android; if the PO wants web work to run in parallel with Android, that needs the PO's written permission under rule 3.1.1.
+- One watch item: the Android milestone is the first to use the generated client against the full authenticated API. If it exposes a contract gap, the fix is made in the owning backend milestone's area under a PO-approved change, not by pulling web work forward.
 
 ### 3.4 Milestone report template
 ```
@@ -222,26 +226,28 @@ Gate levels: **G1** = the PO reads the report and answers in writing. **G2** = G
 Commands are defined in P1-A and recorded in AGENTS.md. Until P1-A completes they do not exist. Intended entry points (`make` targets wrapping the tool commands):
 `make setup`, `make lint` (ruff, ESLint, Prettier check), `make typecheck` (mypy with django-stubs, `tsc --noEmit` per package), `make check-boundaries` (`lint-imports`), `make test-backend` (`uv run pytest backend`),
 `make test-web` (`pnpm --filter web test`), `make test-mobile` (`pnpm --filter mobile test`), `make test-contract` (`manage.py spectacular --validate --fail-on-warn`, regenerate `packages/api-client`, `git diff --exit-code`),
-`make check-security` (`bandit`, `pip-audit`, `pnpm audit --prod`), `make e2e-web`, `make e2e-mobile`, `make test-all`. Each card lists the subset that applies.
+`make check-security` (`bandit`, `pip-audit`, `pnpm audit --prod`), `make e2e-web`, `make e2e-mobile` (Android emulator only in Phase 1), `make test-all`. Each card lists the subset that applies.
 
 ### 3.6 Milestones
 
 #### P1-A Repository, tooling and compatibility spikes (relative size: small to medium)
 | Field | Content |
 |---|---|
-| Scope | Create the monorepo layout from repository-strategy.md (empty packages only). uv project and pnpm workspace. Lint/format/type configs, Makefile, pre-commit with secret scan, `.python-version` (3.12), `engines` pins, `.npmrc` with `save-exact`, lockfiles. Local CI scripts. **Spikes** (results and pinned versions go in the report; each spike states its fallback): **S1 backend stack**: Django 6.1 + DRF + drf-spectacular + psycopg + argon2-cffi + gunicorn on Python 3.12 against PostgreSQL 18, with the migrator/app role split: (i) schema generated and validated with warnings as errors; (ii) **pytest + pytest-django with the selected Django version**: test database creation on PostgreSQL 18, `django_db` and `transaction=True` tests, `--reuse-db`/`--create-db`, the `client` and `rf` fixtures, DRF `APIClient`, the `settings` fixture, and a failing test that must fail for the right reason; (iii) Django `Argon2PasswordHasher` hash/verify; (iv) gunicorn serves the skeleton's `/health`; (v) psycopg `binary` works on this machine (the source-built `c` variant is tested on Ubuntu in P1-K); (vi) mypy with django-stubs and djangorestframework-stubs type-checks the skeleton. Fallbacks: drf-spectacular or pytest-django fail on 6.1: Django 5.2 LTS (pytest-django declares 5.2; **pre-approved by the PO under DR-02**, reported in the milestone report); stubs fail: strict typing only for non-Django modules, PO informed. **S2 JavaScript workspace**: pnpm 9.15.4 workspace with a Vite web app and an Expo SDK 58 app, a single React 19.3.0 (`pnpm why react`), Metro resolving a workspace package; fallback `node-linker=hoisted`. **S3 API client generation**: generator (first candidate @hey-api/openapi-ts) turns the S1 schema into types and a client that type-checks under TypeScript ~6.0.3 and is imported by both web and mobile; fallback chain openapi-typescript, then orval. **S4 lint**: ESLint 10, typescript-eslint, react-hooks plugin and Prettier run on web, mobile and packages under TypeScript ~6.0.3; fallback ESLint 9. **S5 mobile**: minimal Expo Router app (required peers only) launches on the Android emulator (AVD present) and, **only with the full Xcode selected**, on the iOS simulator; `npx expo install --check` and `npx expo-doctor` are clean; JavaScript export for iOS works. Fallback for missing peers: request approval for exactly the extra packages. **S6 web test stack**: Vitest + jsdom + React Testing Library + @testing-library/dom + MSW render a component using react-router, TanStack Query and react-hook-form under React 19.3.0; Playwright (chromium) with @axe-core/playwright runs against the built page; fallback happy-dom. **S7 mobile test stack**: Jest 30 + jest-expo + @react-native/jest-preset 0.88 + @testing-library/react-native + test-renderer render a component and mock expo-secure-store; fallback Jest 29. **S8 repo tooling**: import-linter fails on a deliberate violation; pre-commit hooks run; the secret scanner blocks a planted fake secret; bandit, pip-audit and `pnpm audit` run. |
+| Status | **APPROVED at G1 on 2026-12-10** (decision-register.md Part H). **Conditional exit:** the iOS part of S5 was NOT RUN / DEFERRED because iOS is outside Phase 1; it is recorded as deferred, not as passed. The text below is the original card; iOS items in it no longer apply to Phase 1. Report: phase-1-milestone-reports/P1-A.md |
+| Scope | Create the monorepo layout from repository-strategy.md (empty packages only). uv project and pnpm workspace. Lint/format/type configs, Makefile, pre-commit with secret scan, `.python-version` (3.12), `engines` pins, `.npmrc` with `save-exact`, lockfiles. Local CI scripts. **Spikes** (results and pinned versions go in the report; each spike states its fallback): **S1 backend stack**: Django 6.1 + DRF + drf-spectacular + psycopg + argon2-cffi + gunicorn on Python 3.12 against PostgreSQL 18, with the migrator/app role split: (i) schema generated and validated with warnings as errors; (ii) **pytest + pytest-django with the selected Django version**: test database creation on PostgreSQL 18, `django_db` and `transaction=True` tests, `--reuse-db`/`--create-db`, the `client` and `rf` fixtures, DRF `APIClient`, the `settings` fixture, and a failing test that must fail for the right reason; (iii) Django `Argon2PasswordHasher` hash/verify; (iv) gunicorn serves the skeleton's `/health`; (v) psycopg `binary` works on this machine (the source-built `c` variant is tested on Ubuntu in P1-K); (vi) mypy with django-stubs and djangorestframework-stubs type-checks the skeleton. Fallbacks: drf-spectacular or pytest-django fail on 6.1: Django 5.2 LTS (pytest-django declares 5.2; **pre-approved by the PO under DR-02**, reported in the milestone report); stubs fail: strict typing only for non-Django modules, PO informed. **S2 JavaScript workspace**: pnpm 9.15.4 workspace with a Vite web app and an Expo SDK 58 app, a single React 19.3.0 (`pnpm why react`), Metro resolving a workspace package; fallback `node-linker=hoisted`. **S3 API client generation**: generator (first candidate @hey-api/openapi-ts) turns the S1 schema into types and a client that type-checks under TypeScript ~6.0.3 and is imported by both web and mobile; fallback chain openapi-typescript, then orval. **S4 lint**: ESLint 10, typescript-eslint, react-hooks plugin and Prettier run on web, mobile and packages under TypeScript ~6.0.3; fallback ESLint 9. **S5 mobile**: minimal Expo Router app (required peers only) launches on the Android emulator (AVD present); `npx expo install --check` and `npx expo-doctor` are clean. (Original card also required the iOS simulator and an iOS JavaScript export: NOT RUN / DEFERRED, iOS is outside Phase 1.) Fallback for missing peers: request approval for exactly the extra packages. **S6 web test stack**: Vitest + jsdom + React Testing Library + @testing-library/dom + MSW render a component using react-router, TanStack Query and react-hook-form under React 19.3.0; Playwright (chromium) with @axe-core/playwright runs against the built page; fallback happy-dom. **S7 mobile test stack**: Jest 30 + jest-expo + @react-native/jest-preset 0.88 + @testing-library/react-native + test-renderer render a component and mock expo-secure-store; fallback Jest 29. **S8 repo tooling**: import-linter fails on a deliberate violation; pre-commit hooks run; the secret scanner blocks a planted fake secret; bandit, pip-audit and `pnpm audit` run. |
 | Not covered by any spike in P1-A (explicitly deferred, each with an owner milestone) | psycopg `c` build and Argon2 timing on Ubuntu, gunicorn behind nginx (P1-K); Procrastinate on Django 6.1 and transactional enqueue (Phase 2 queue spike, background-jobs.md section 7); Maestro/Detox on both platforms and Java requirement (P1-I, fallback in 2.4); generator behavior on the full production schema (re-run in P1-F and P1-J); Playwright and Expo upgrades beyond the pinned versions (not in scope). |
-| Dependencies | PO decisions DR-24, DR-02, DR-01, DR-34, DR-42; approval of section 2.4; for S5-iOS the full Xcode must be selected by the PO (section 2.3). |
+| Dependencies | PO decisions DR-24, DR-02, DR-01, DR-34, DR-42; approval of section 2.4; (original card: for S5-iOS the full Xcode had to be selected by the PO; no longer applicable, iOS is deferred). |
 | Deliverables | Repo skeleton; `Makefile` (including `make check-lockfiles`); configs; `docs/planning/phase-1-milestone-reports/P1-A.md` containing every spike result, the **final pinned version list**, the dependency report and lockfile baselines; AGENTS.md "Commands" section filled with verified commands. |
 | Automated tests | One trivial passing test per runner (pytest with pytest-django, Vitest, Jest); the S1 pytest-django scenarios above as real tests; `manage.py check` and `makemigrations --check` clean; boundary linter runs on the skeleton and fails on a violating fixture; `make check-lockfiles` passes from a clean clone and fails after a deliberate lockfile edit (demonstrated). |
 | Security | Lockfiles with hashes committed; frozen installs only; secret scanner blocks a planted fake secret (demonstrated, then removed); `.env*` ignored; `make check-security` runs (waivers recorded); no dependency outside 2.4. |
-| Verification commands | `make setup && make lint && make typecheck && make test-all && make check-lockfiles`; `git ls-files \| grep -Ei 'docker\|compose'` (must be empty); `grep -R "tenant_id" backend web mobile packages` (must be empty); `uv run python -c "import sys;print(sys.version)"` shows 3.12; `npx expo install --check`; `npx expo-doctor`; `xcode-select -p` (read-only, for the iOS evidence). |
-| Exit criteria | All commands pass; every spike passes or has a PO-approved fallback; **S5-iOS passes, or the PO has approved in writing a conditional exit with S5-iOS BLOCKED and a hard stop before P1-I**; pins listed; lockfile determinism demonstrated; AGENTS.md commands verified from a clean clone. |
+| Verification commands | `make setup && make lint && make typecheck && make test-all && make check-lockfiles`; `git ls-files \| grep -Ei 'docker\|compose'` (must be empty); `grep -R "tenant_id" backend web mobile packages` (must be empty); `uv run python -c "import sys;print(sys.version)"` shows 3.12; `npx expo install --check`; `npx expo-doctor`; (original card also listed the read-only `xcode-select -p` check for iOS evidence; not applicable). |
+| Exit criteria | All commands pass; every spike passes or has a PO-approved fallback; **S5-iOS passes, or the PO has approved in writing a conditional exit** (approved at G1 on 2026-12-10 as NOT RUN / DEFERRED; the former hard stop before P1-I no longer applies because iOS is outside Phase 1); pins listed; lockfile determinism demonstrated; AGENTS.md commands verified from a clean clone. |
 | Gate | **G1**. PO approves the pinned versions, the dependency report and any spike fallback or conditional exit. |
 
 #### P1-B Backend foundation and module framework (medium)
 | Field | Content |
 |---|---|
+| Status | **Next milestone. Not started.** Starts only after the PO reviews and commits this governance update and authorizes P1-B in writing. |
 | Scope | Django project; settings from environment with fail-fast validation; PostgreSQL connection (`orgflow_app`/`orgflow_migrator` split also in dev); structured logging with request ID and secret redaction; uniform error handler and error codes; pagination classes; UUIDv7 helper and base model; `GET /health`; `GET /system/info`; OpenAPI export. **Module framework**: manifests with `kind` (platform/core/optional), `requires`, `optional`, `consumes`, features, permissions (with `sensitive`); registry validation at startup; gate decorators and DRF permission class (API gate, service gate, job gate, consumer gate) driven by a `ModuleStateProvider` interface with an in-memory/test provider; route-declaration enforcement (every route declares module/feature and a permission or an explicit `public`/`authenticated` marker). Test-only dummy modules. |
 | Dependencies | P1-A approved; DR-40, DR-09. |
 | Deliverables | Backend skeleton and `common/` package; module framework package; manifests for platform and core modules (metadata only); `/health`, `/system/info`; committed OpenAPI file; module README. |
@@ -311,35 +317,35 @@ Commands are defined in P1-A and recorded in AGENTS.md. Until P1-A completes the
 | Exit criteria | Acceptance criterion 6 of section 9 met with evidence; `makemigrations --check` clean. |
 | Gate | **G2** (PO sees toggling and the resulting API behavior). |
 
+#### P1-I Android mobile foundation and screens (medium to large; implementation priority 1 of the two client milestones)
+| Field | Content |
+|---|---|
+| Scope | **Android** Expo SDK 58 app (TypeScript, Expo Router), full approved Phase 1 mobile scope (not a companion or demonstration): server connection per DR-06 and security-architecture.md 3a.6 (entry, QR/invite link with confirmation, `/system/info` validation); login via token endpoint; secure token storage; single-flight refresh with rotation; forced logout on `SESSION_REVOKED`; update-required (426) and server-too-old screens; forced password change; role-aware navigation from `/me`; screens: home, employee directory (search, read-only detail per permission), profile/settings, server info and logout. No push code (DR-07). Internal Android builds only. **No iOS code, configuration, build or test.** E2E tool decided by a short spike inside this milestone (Android emulator). |
+| Dependencies | **P1-G approved** (and therefore P1-B to P1-F); DR-06 decided; JDK, Android SDK and emulator (section 2.3). **Does not depend on P1-H** (section 3.3). Backend contract required before start: `/system/info`, auth and token endpoints, password change, directory/profile/users APIs, `/me` with modules and permissions, committed schema and generated client. |
+| Deliverables | `mobile/` app; Jest suite; E2E smoke flows; build instructions verified on this machine. |
+| Automated tests | Jest/RNTL tests for URL validator (rejects http, userinfo, invalid certificate behavior mocked, non-OrgFlow response), token storage only via secure store, refresh single-flight under concurrent calls, wipe on `SESSION_REVOKED`, 426 and server-too-old screens, permission-aware navigation; E2E smoke on the Android emulator: connect, login, directory, logout, forced re-login after server-side deactivation. |
+| Security | Items in security-architecture.md 3a.2, 3a.6, section 9: tokens never in AsyncStorage/logs, no cleartext traffic (config verified), no cookie use, minimal permissions requested, no third-party analytics. |
+| Verification commands | `make lint typecheck test-mobile test-contract e2e-mobile`; `npx expo-doctor` (or the SDK 58 equivalent); Android build commands (`expo prebuild --platform android`, `./gradlew app:assembleDebug`, and a release build check for permissions) with output pasted. |
+| Exit criteria | The Android smoke flow passes; security tests pass; the release build's merged manifest contains no unexpected permissions (the debug-only `ACCESS_LOCAL_NETWORK` from React Native's debug manifest is checked here); no blocking `expo-doctor` findings. |
+| Gate | **G2** (PO runs the app on the Android emulator). After approval, the next milestone is P1-H (Web). |
+
 #### P1-H Web foundation and screens (large)
 | Field | Content |
 |---|---|
 | Scope | Vite React SPA per DR-01 (or the PO's alternative): shell, routing, `/me`-driven navigation and route guards (cosmetic), login/logout/session expiry/CSRF handling/forced password change, change password; generated API client; screens: organization profile and settings, departments (tree), branches, employee directory (search, filters, pagination), employee create/edit/deactivate, users, roles and permission editor with effective-access preview, role assignments with access targets, module and feature configuration, audit log, login history; i18n scaffolding per DR-12; error mapping per error code; 403/404/update/maintenance pages. |
-| Dependencies | P1-G approved. |
+| Dependencies | **P1-I approved** (sequence rule 3.1.1; Android has priority) and P1-G approved (the only technical dependency). The web application is mandatory in Phase 1 and its approved scope is unchanged. |
 | Deliverables | `web/` application; component library basics; Playwright suite. |
 | Automated tests | Vitest + RTL component/hook tests with MSW built from the OpenAPI schema; axe checks on key screens; Playwright journeys: login and logout, session expiry, directory search, create employee, create role and assign with a target, deactivated user is rejected, module toggle changes navigation and API result; contract check passes. |
 | Security | No tokens in `localStorage`/`sessionStorage` (test); strict CSP present in the served build; `dangerouslySetInnerHTML` banned by lint; CSRF header sent on unsafe calls (test); no secrets in bundle; `pnpm audit --prod` clean or waived. |
 | Verification commands | `make lint typecheck test-web test-contract e2e-web check-security`; `pnpm --filter web build` and bundle size report. |
 | Exit criteria | All journeys pass against a seeded backend; accessibility checks pass; no console errors in journeys. |
-| Gate | **G2** (PO uses the web app). |
-
-#### P1-I Mobile foundation and screens (medium to large)
-| Field | Content |
-|---|---|
-| Scope | Expo SDK 58 app (TypeScript, Expo Router): server connection per DR-06 and security-architecture.md 3a.6 (entry, QR/invite link with confirmation, `/system/info` validation); login via token endpoint; secure token storage; single-flight refresh with rotation; forced logout on `SESSION_REVOKED`; update-required (426) and server-too-old screens; forced password change; role-aware navigation from `/me`; screens: home, employee directory (search, read-only detail per permission), profile/settings, server info and logout. No push code (DR-07). Internal builds only. E2E tool decided by a short spike inside this milestone. |
-| Dependencies | P1-H approved; DR-06; full Xcode selected for iOS. |
-| Deliverables | `mobile/` app; Jest suite; E2E smoke flows; build instructions verified on this machine. |
-| Automated tests | Jest/RNTL tests for URL validator (rejects http, userinfo, invalid certificate behavior mocked, non-OrgFlow response), token storage only via secure store, refresh single-flight under concurrent calls, wipe on `SESSION_REVOKED`, 426 and server-too-old screens, permission-aware navigation; E2E smoke on **both** Android emulator and iOS simulator: connect, login, directory, logout, forced re-login after server-side deactivation. |
-| Security | Items in security-architecture.md 3a.2, 3a.6, section 9: tokens never in AsyncStorage/logs, no cleartext traffic (config verified), no cookie use, minimal permissions requested, no third-party analytics. |
-| Verification commands | `make lint typecheck test-mobile test-contract e2e-mobile`; `npx expo-doctor` (or the SDK 58 equivalent); build commands for both platforms with output pasted. |
-| Exit criteria | Both platforms pass the smoke flow; security tests pass; no blocking `expo-doctor` findings. |
-| Gate | **G2** (PO runs the app on emulator/simulator). |
+| Gate | **G2** (PO uses the web app). After approval, the next milestone is P1-J, which also requires P1-I approved. |
 
 #### P1-J Cross-client tests and CI consolidation (medium)
 | Field | Content |
 |---|---|
-| Scope | Consolidate local scripts into the chosen CI (DR-23) or a documented local pipeline: path-scoped jobs, contract-drift check, authorization matrix and module meta-tests in the required set, static security tools, seeded performance test (500 employees, two years of audit data) with timings against architecture targets, cross-client E2E (web action visible in mobile, deactivation kills both), flake review. |
-| Dependencies | P1-I approved. |
+| Scope | Consolidate local scripts into the chosen CI (DR-23) or a documented local pipeline: path-scoped jobs, contract-drift check, authorization matrix and module meta-tests in the required set, static security tools, seeded performance test (500 employees, two years of audit data) with timings against architecture targets, cross-client E2E (web action visible on Android, deactivation ends web and Android sessions), flake review. |
+| Dependencies | **Both P1-H (Web) and P1-I (Android) approved.** P1-J cannot start while either is unapproved. |
 | Deliverables | CI configuration or scripts; performance report; test inventory mapped to the testing strategy. |
 | Automated tests | The full suite from clean checkout; deliberately broken PRs prove each gate fails (missing route declaration, contract drift, boundary violation, planted secret). |
 | Security | Static tools gating; dependency audit gating with waiver file; no secrets in CI configuration. |
@@ -362,7 +368,7 @@ Commands are defined in P1-A and recorded in AGENTS.md. Until P1-A completes the
 #### P1-L Phase 1 review and sign-off (small)
 | Field | Content |
 |---|---|
-| Scope | Independent review (a separate reviewer agent plus a human reviewer chosen by the PO) of authentication, authorization, audit, module gates and operations; acceptance matrix against section 9 with evidence links; documentation, ADR proposals and memory updated; Phase 2 readiness list and blocking decisions. |
+| Scope | Phase 1 acceptance covers the backend, **web and Android**; iOS is not part of Phase 1 acceptance. Independent review (a separate reviewer agent plus a human reviewer chosen by the PO) of authentication, authorization, audit, module gates and operations; acceptance matrix against section 9 with evidence links; documentation, ADR proposals and memory updated; Phase 2 readiness list and blocking decisions. |
 | Dependencies | P1-K approved. |
 | Deliverables | Phase 1 completion report; security review report; updated risk register and decision register. |
 | Automated tests | Re-run of the entire suite and the install on a fresh VM snapshot. |
@@ -371,7 +377,7 @@ Commands are defined in P1-A and recorded in AGENTS.md. Until P1-A completes the
 | Exit criteria | All 13 acceptance criteria in section 9 evidenced. |
 | Gate | **G2** and the PO's explicit start of Phase 2 planning. |
 
-Relative sizing (no calendar commitments until team size is known, DR-25): A small, B medium, C small, D medium, E medium-large, F large, G medium, H large, I medium-large, J medium, K medium, L small.
+Relative sizing (no calendar commitments until team size is known, DR-25): A small, B medium, C small, D medium, E medium-large, F large, G medium, I medium-large, H large, J medium, K medium, L small (execution order A to G, I, H, J, K, L).
 
 ## 4. Database design considerations
 - Phase 1 entities only: Organization, Department, Branch, Employee (basic; plus EmployeeAssignment only if DR-21 approves), User, Role, RolePermission, UserRole (role assignment), RoleAssignmentTarget, session and token tables (hashed, family ID, expiry, revoked_at), LoginEvent, ModuleState, FeatureState, AuditEntry.
@@ -402,9 +408,10 @@ Relative sizing (no calendar commitments until team size is known, DR-25): A sma
 - Screens listed on card P1-H; i18n scaffolding with the languages from DR-12; accessibility baseline (keyboard, labels, contrast).
 - Generated API client only; error codes mapped to messages.
 
-## 7. Android and iOS requirements
-- Per card P1-I. Expo SDK 58, TypeScript, Expo Router, builds on emulator and simulator, HTTPS-only server connection with confirmation, secure token storage, single-flight refresh, forced logout on revocation, update-required handling, role-aware navigation, directory read-only.
+## 7. Android requirements (iOS is deferred beyond Phase 1)
+- Per card P1-I. Android is the higher implementation priority and must deliver the full approved Phase 1 mobile scope. Expo SDK 58, TypeScript, Expo Router, builds on the Android emulator, HTTPS-only server connection with confirmation, secure token storage, single-flight refresh, forced logout on revocation, update-required handling, role-aware navigation, directory read-only.
 - Push registration code is not written in Phase 1 (DR-07).
+- No iOS implementation, configuration, native build, simulator or test in Phase 1. iOS remains a future first-class client (constraint C-11 is a long-term direction); a later plan revision schedules it.
 
 ## 8. Testing requirements
 Per card, plus the cross-cutting rules in [testing-strategy.md](../standards/testing-strategy.md) (sections 3, 3a, 4). Authorization scenarios: authorization-model.md section 9. Authentication scenarios: security-architecture.md section 3a.9.
@@ -414,7 +421,7 @@ Seed command with synthetic data only.
 Phase 1 is accepted when ALL hold, each with recorded evidence:
 1. A clean checkout builds and passes all tests with the documented commands (listed in AGENTS.md).
 2. An administrator can log in on web and mobile and log out; a deactivated user's existing web session and mobile token family stop working on the next request; refresh-token reuse revokes the family.
-3. Organization profile, departments (tree), branches and employees can be created, edited, deactivated, listed and searched through API and web; directory and profile are viewable on Android and iOS.
+3. Organization profile, departments (tree), branches and employees can be created, edited, deactivated, listed and searched through API and web; directory and profile are viewable on Android (iOS is deferred beyond Phase 1).
 4. Roles with scoped permissions can be created and assigned. With multiple roles the effective scope is the union as specified in authorization-model.md, access targets apply only to their own role assignment, and a user limited to department A or branch B cannot read or write records outside it (automated, including IDOR and write-reference cases).
 5. A user cannot escalate privileges (no self-assignment; sensitive permissions only through explicitly assigned roles and only with `accounts.role.grant_sensitive`; the Administrator role holds the installation-management baseline only and gains no business-data permission, including permissions registered later) and the last administrator cannot be removed or deactivated, including under concurrency.
 6. Modules and features can be enabled/disabled by the Organization Manager; dependency rules are enforced; disabled module/feature requests return the agreed error for API and direct URL regardless of the user's permissions; the dummy modules prove service, job, event and consumer gates; platform services are never directly usable for a disabled consumer; enabling one module never enables another; re-enabling restores access.
@@ -433,7 +440,8 @@ Phase 1 is accepted when ALL hold, each with recorded evidence:
 | drf-spectacular does not officially declare Django 6.1 | Schema generation fails | P1-A spike S1; fallback Django 5.2 LTS (PO decision). |
 | TypeScript 7 or generator peer ranges (openapi-typescript `^5`) | Tooling failures | TypeScript pinned ~6.0.3; generator chosen in spike S3. |
 | pnpm isolated layout vs Metro | Mobile build fails | Spike S2; fallback hoisted linker. |
-| Full Xcode not selected (Xcode 27.2 is installed; `xcode-select` points to command line tools) | S5-iOS, iOS builds and iOS E2E cannot pass | Explicit prerequisite in 2.3; PO selects it, or approves a conditional P1-A exit with a hard stop before P1-I. Kiro never runs `sudo`. |
+| iOS expectations creep back into Phase 1 acceptance | Extra scope, tooling and delay | iOS is deferred by PO decision (Part H); no iOS requirement exists in Phase 1 gates; any change needs a PO decision recorded in the register. |
+| Web delivered after Android | Web scope could be squeezed | Web keeps its full approved scope and both G2 gates; P1-J needs both client milestones approved; reordering is documented in 3.3. |
 | Permission/scope model too complex for admins | Poor usability, errors | G2 review at F.1 with real roles; effective-access preview in the UI. |
 | Administrator access to business data by accident (permissions auto-granted at upgrade) | Data exposure | Explicit baseline allowlist, snapshot upgrade test, registry check (authorization-model.md 6a, tests 12 and 16 to 23). |
 | Unverified compatibility claims (pytest-django, drf-spectacular, stubs, test stacks) | Late tooling failures | Spikes S1 to S8 each with fallback; items not covered are listed in the P1-A card with an owner milestone. |
