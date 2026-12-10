@@ -83,7 +83,7 @@ Final results of the clean-clone run after the last commit are appended in secti
 | AGENTS.md commands verified from a clean clone | Met (section 8) |
 
 ## 8. Clean-clone verification after the final commit
-(appended below)
+Clean clone of the branch at commit `606203a` into `/tmp`, with `make setup`, `make test-all`, `make pre-commit` and `make e2e-web`: all exit 0. Highlights: ruff and mypy clean; backend 15 passed; web 3 passed; mobile 4 passed; contract check passed; pip-audit no vulnerabilities; `pnpm audit --prod --audit-level=high` passes; lockfiles reproduce the baselines; all five pre-commit hooks passed; Playwright axe test 1 passed. No Docker or compose files tracked. This report was committed afterwards (documentation only).
 
 ## 9. PO approval
 (written by the PO only)
