@@ -36,28 +36,27 @@ Enforcement of boundaries (details in [module-architecture.md](module-architectu
 - An import-linter rule set in CI fails the build on forbidden imports (decision to add the tool is in Phase 1,
   approved with the ADR).
 - Cross-module foreign keys are avoided: references to other modules' records are by ID, resolved through the
-  owning module's interface. Exception: Core modules (`people`, `organization`, `accounts`) are foundational and
-  may be referenced by FK from any module.
+  owning module's interface. Exception: the core business capabilities (`people`, `organization`, `accounts`) are
+  foundational and may be referenced by FK from any module.
 
 ## 3. Layers inside a module
 `api` (DRF views/serializers, thin) -> `services` (business operations, transactions, permission/scope checks
 called here) -> `models` (persistence, constraints) with `selectors` (read queries) alongside. Business logic never
 lives in serializers, views or models' save hooks.
 
-## 4. Cross-cutting services (Core)
-| Service | Responsibility |
-|---|---|
-| `organization` | Organization profile/settings, departments, branches, hierarchy. |
-| `people` | Employee directory (basic employee record). |
-| `accounts` | Users, authentication, sessions/tokens, roles, permissions, scopes, login history. |
-| `modules` | Module/feature registry state, dependency rules, `is_enabled()` checks, API/job guards. |
-| `audit` | Append-only audit log API. |
-| `approvals` | Generic approval engine used by leave, requisitions, expenses, forms, attendance corrections. |
-| `notifications` | In-app notifications, push device registry, delivery. |
-| `files` | File metadata, storage interface, authorized download. |
+## 4. Platform services and core business capabilities
+Full taxonomy and rationale: [module-architecture.md section 0](module-architecture.md). Summary:
 
-Approvals, notifications and files are built in Phase 2 but are Core: other modules rely on them and they cannot be
-disabled.
+**Core business capabilities** (always on, permission-gated, not configurable): `organization` (profile, departments, branches, hierarchy),
+`people` (basic employee directory), `accounts` (users, authentication, sessions/tokens, roles, permissions, scopes, login history).
+
+**Platform services** (infrastructure, always running, no business function of their own, *consumer-gated*): `modules` (registry, `is_enabled()`, gates),
+`audit` (append-only recording), `files` (metadata, storage interface, authorized download), `notifications` (in-app store, push registry, delivery),
+`approvals` (workflow runtime for leave, requisitions, expenses, forms, attendance corrections), `jobs` (Phase 2).
+
+A platform service is usable only on behalf of an enabled consuming module/feature. Being internally essential does not force an organization to adopt
+an associated business capability: with no approval-using module enabled there is no approvals screen; with no file-using module enabled no upload is
+possible; push notifications are a configurable feature. Files, notifications, approvals and jobs are built in Phase 2.
 
 ## 5. Request flow (every API request)
 1. nginx -> gunicorn.
@@ -76,7 +75,8 @@ lacks a declaration.
 Same codebase, separate process. Every task declares its module (`@module_task("payroll")`) and checks enabled state
 at start. Examples: import processing, PDF generation, payroll run, notification delivery, reminders, scheduled
 jobs. Mechanism PROPOSED: PostgreSQL-backed queue + systemd timers (ADR-005, DR-03). Tasks are idempotent and
-safe to retry.
+safe to retry. Evaluation (transactional enqueue, claiming, retries, recovery, scheduling, module disable) and spike acceptance tests:
+[background-jobs.md](background-jobs.md).
 
 ## 7. Configuration
 12-factor style environment variables, loaded from `/etc/orgflow/orgflow.env` (not in the repo). No client-specific

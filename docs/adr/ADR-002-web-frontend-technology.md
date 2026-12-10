@@ -32,8 +32,11 @@ with cookies) as forbidden so authorization stays in Django.
 | Risk | Mitigation |
 |---|---|
 | PO or team strongly prefers Next.js | Option 2 retains most skills; decision recorded in DR-01. |
-| New major tool versions (Vite 8, TypeScript 7) cause friction | Pin versions validated at scaffold time (DR-34). |
+| New major tool versions cause friction | Verified 2026-12-10: TypeScript 7 is excluded (typescript-eslint peer `<6.1.0`, Expo pins ~6.0.3); pin TypeScript ~6.0.3, React 19.3.0, Vite 8.4.x with plugin-react 6 (technology-evaluation.md section 2a). |
 | Large bundle | Route-level code splitting; budget checked in CI. |
 
 ## Related
 ADR-006, ADR-010, technology-evaluation section 5.
+
+## Revision history
+- 2026-12-10 (review): version pins added (TypeScript ~6.0.3, React 19.3.0, Vite 8.4.x). Recommendation unchanged; still awaiting DR-01. Status unchanged (PROPOSED).

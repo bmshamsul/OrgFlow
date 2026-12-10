@@ -30,3 +30,6 @@ Clone/CI growth; toolchain confusion. Mitigations in the strategy document.
 
 ## Related
 ADR-002, ADR-003, ADR-010.
+
+## Revision history
+- 2026-12-10 (review): pnpm pinned at the installed 9.15.4 (no upgrade needed); `openapi-typescript` declares TypeScript ^5 only, so the generator is chosen in the P1-A spike (openapi-typescript, @hey-api/openapi-ts or orval). Status unchanged (PROPOSED).

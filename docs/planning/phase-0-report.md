@@ -101,3 +101,11 @@ These are flagged for Phase 1/2 spikes.
 ## 6. Next step
 PO review, answers to blocking decisions, then explicit approval to start Phase 1. Until then the repository stays
 documentation only. Nothing has been committed to git; the files are untracked so you can review them first.
+
+---
+## Addendum (2026-12-10, after the original report; the text above is unchanged)
+- The original report states that nothing had been committed. That was true when it was written. The repository now has commit `5a478a9` ("Phase 0 is documented and ready") on `main`, also present on `origin/main`.
+- Findings and corrections made in the final review (module taxonomy, authorization semantics, authentication requirements, version pins including the exclusion of TypeScript 7,
+  background-job analysis, decision-register reorganization and the milestone-gated Phase 1 plan) are in [phase-0-final-review.md](phase-0-final-review.md).
+- Statements in this report that were refined: "Core modules" are now split into platform services and core business capabilities; the minimum PostgreSQL is a project policy (16) above Django 6.1's own minimum (15);
+  the TypeScript caveat in finding 11 is resolved (TypeScript ~6.0.3).

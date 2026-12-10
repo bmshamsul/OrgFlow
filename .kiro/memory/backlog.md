@@ -18,3 +18,4 @@ Phase 1 acceptance criteria: see phase-1-implementation-plan.md section 9.
 Append status changes below with date.
 
 - 2026-12-10: Phase 0 documents created (see docs/planning/phase-0-report.md). No code exists.
+- 2026-12-10: Phase 0 final review complete (docs only). Phase 1 plan reissued with strictly sequential milestones P1-A..P1-L, each with scope, dependencies, deliverables, tests, security, verification commands, exit criteria and a PO gate. Awaiting PO decisions (decision register Parts B, C) and gate approval for P1-A.

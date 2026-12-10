@@ -41,3 +41,6 @@ Key conventions (full text in [api-standards.md](../standards/api-standards.md))
 
 ## Related
 ADR-001, ADR-006, ADR-007.
+
+## Revision history
+- 2026-12-10 (review): added `GET /api/v1/system/info` (unauthenticated server discovery and version compatibility), `GET /auth/csrf`, and the `PASSWORD_CHANGE_REQUIRED` error code. Status unchanged (PROPOSED).

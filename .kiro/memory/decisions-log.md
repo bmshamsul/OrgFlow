@@ -18,3 +18,9 @@ Authoritative ADRs: docs/adr/. Open items: docs/planning/decision-register.md. N
 
 ## Confirmed by PO (master prompt, 2026-12-10)
 Single-client self-hosted; no multi-tenancy; no Docker; no microservices; Web+Android+iOS in the roadmap; Payroll independent of Attendance; module availability separate from permissions.
+
+## 2026-12-10: Phase 0 final review (no PO approvals recorded; all items remain PROPOSED/OPEN)
+- Review changes recorded as revision notes in ADR-001..010 (no status change). New decision items: DR-40 (module taxonomy; `notifications.push` configurable), DR-41 (refresh grace window), DR-42 (milestone gates).
+- Findings: TypeScript 7 incompatible with typescript-eslint/openapi-typescript and Expo's pin (use ~6.0.3); React must be 19.3.0; drf-spectacular lacks declared Django 6.1 support; Django 6.1 needs PostgreSQL 15+.
+- Git: commit 5a478a9 exists on main and origin/main (made by the PO after the Phase 0 report). Kiro commits nothing without explicit permission.
+- Decision register reorganized into confirmed requirements, recommended-awaiting-approval, needs-PO-input, deferrable.

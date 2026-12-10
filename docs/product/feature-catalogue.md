@@ -3,11 +3,11 @@
 Status: DRAFT. Source: Product Owner Phase 0 master prompt, section 4 (the product requirements baseline).
 "Phase" is the PROPOSED delivery phase (see [product-roadmap.md](product-roadmap.md)); the PO decides ordering.
 "Module" is the module key from [../architecture/module-architecture.md](../architecture/module-architecture.md).
-"Core" means always on and not switchable by the Organization Manager.
+Kinds (see module-architecture.md section 0): "core" = core business capability, always on, permission-gated; "platform" = infrastructure service, always running, usable only for enabled consuming modules; otherwise the module is optional and configurable.
 
 Legend for Clients: W = Web, M = Mobile (Android + iOS). Mobile scope per feature is a PROPOSAL (DR-29).
 
-## 4.1 Organization Management (module: `organization`, Core)
+## 4.1 Organization Management (module: `organization`, core)
 | ID | Feature | Phase | Clients |
 |---|---|---|---|
 | ORG-01 | Organization profile and information | 1 | W, M(read) |
@@ -17,7 +17,7 @@ Legend for Clients: W = Web, M = Mobile (Android + iOS). Mobile scope per featur
 | ORG-05 | Employee directory (basic employee record, search, filters) | 1 | W, M |
 | ORG-06 | Organizational hierarchy (reporting lines, department tree) | 1 | W, M(read) |
 
-## 4.2 Module and Feature Management (module: `modules`, Core)
+## 4.2 Module and Feature Management (module: `modules`, platform service; the configuration screen is permission-gated)
 | ID | Feature | Phase | Clients |
 |---|---|---|---|
 | MOD-01 | Enable/disable modules | 1 | W |
@@ -27,7 +27,7 @@ Legend for Clients: W = Web, M = Mobile (Android + iOS). Mobile scope per featur
 | MOD-05 | Separation of module activation from user permissions | 1 | all |
 | MOD-06 | Disabling one module does not break unrelated modules | 1 | all |
 
-## 4.3 User and Role Management (module: `accounts`, Core)
+## 4.3 User and Role Management (module: `accounts`, core)
 | ID | Feature | Phase | Clients |
 |---|---|---|---|
 | USR-01 | User account creation | 1 | W |
@@ -40,7 +40,7 @@ Legend for Clients: W = Web, M = Mobile (Android + iOS). Mobile scope per featur
 | USR-08 | Secure authentication and authorization | 1 | W, M |
 
 ## 4.4 Human Resources
-### Employee Management (module: `hr`; basic record lives in Core `people`)
+### Employee Management (module: `hr`; basic record lives in core `people`)
 | ID | Feature | Phase | Clients |
 |---|---|---|---|
 | HR-01 | Employee profiles | 2 | W, M(own+team) |
@@ -92,7 +92,7 @@ Legend for Clients: W = Web, M = Mobile (Android + iOS). Mobile scope per featur
 | PAY-20 | Import: reusable import templates | 3 | W |
 | PAY-21 | Organization may use one or several sources | 3 | W |
 
-## 4.6 Requisitions and Approval Management (module: `requisitions`; engine in Core `approvals`)
+## 4.6 Requisitions and Approval Management (module: `requisitions`; engine is the platform service `approvals`)
 | ID | Feature | Phase | Clients |
 |---|---|---|---|
 | REQ-01 | Standard and custom requisition types (purchase, equipment, resource, department) | 4 | W |
@@ -214,7 +214,7 @@ Reports hub in the clients lists reports from enabled modules the user may see.
 | RPT-09 | Invoice reports | `sales` | 6 |
 | RPT-10 | Department reports | `organization` (aggregates only through module interfaces) | 8 |
 
-## 4.13 Notifications (module: `notifications`, Core service)
+## 4.13 Notifications (module: `notifications`, platform service; in-app fixed, push is the configurable feature `notifications.push`)
 | ID | Feature | Phase |
 |---|---|---|
 | NTF-01 | In-app notifications | 2 |
@@ -225,7 +225,7 @@ Reports hub in the clients lists reports from enabled modules the user may see.
 | NTF-06 | Announcement notifications | 7 |
 | NTF-07 | Payroll notifications | 3 |
 
-## 4.14 Security and Audit (modules: `accounts`, `audit`, Core)
+## 4.14 Security and Audit (modules: `accounts` core, `audit` platform: recording is always on, viewing is permission-gated)
 | ID | Feature | Phase |
 |---|---|---|
 | SEC-01 | Role-based access control | 1 |

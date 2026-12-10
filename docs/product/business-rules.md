@@ -21,7 +21,7 @@ Rules not listed here have not been decided. Do not infer them.
 | BR-10 | The Organization Manager controls which modules and features are enabled. | SPEC |
 | BR-11 | Module availability and user permission are separate checks. A request is allowed only if both pass. | SPEC |
 | BR-12 | A disabled module/feature is unavailable through API, direct URL and background jobs. | SPEC |
-| BR-13 | Core modules cannot be disabled. | ASSUMPTION |
+| BR-13 | Core business capabilities and platform services cannot be disabled by the Organization Manager (the exception is the configurable feature `notifications.push`, DR-40). Platform services are consumer-gated: a call on behalf of a disabled module/feature is rejected. Internal dependency on a platform service never forces an organization to enable another business module. | ASSUMPTION (DR-40) |
 | BR-14 | A module cannot be enabled unless all its hard dependencies are enabled. A module cannot be disabled while an enabled module hard-depends on it. | SPEC (dependencies configurable) + ASSUMPTION (enforcement style) |
 | BR-15 | Soft dependencies never block enabling or disabling. The dependent module hides the optional capability when the other module is off. | SPEC (Payroll vs Attendance) |
 | BR-16 | Disabling a module does not delete its data. Re-enabling restores access to the existing data. | ASSUMPTION |

@@ -38,6 +38,11 @@ Generated from the route registry so a new endpoint cannot ship untested:
 - Write-reference scope: cannot reference an out-of-scope employee/department in payloads.
 - Sensitive field exposure: responses for lower roles omit salary/private fields.
 
+## 3a. Scope resolution and authentication tests (mandatory)
+The scenarios are specified in [authorization-model.md section 9](../architecture/authorization-model.md) (resolver unit tests, union semantics, targets bound to assignments, escalation, audit events,
+list/detail parity) and [security-architecture.md section 3a.9](../architecture/security-architecture.md) (web session and CSRF, mobile token rotation and reuse detection, deactivation, throttling, reset, storage and logging, server-URL validation, version compatibility).
+They are implemented in P1-E and P1-F and gated by the milestone exit criteria in the Phase 1 plan.
+
 ## 4. Module and feature availability tests (mandatory)
 1. **Meta-test**: every URL pattern, task and event handler declares a module (and feature if applicable); failure
    lists the offenders.
@@ -55,6 +60,11 @@ Generated from the route registry so a new endpoint cannot ship untested:
 8. **Re-enable**: data from before disabling is intact and accessible.
 9. **Notifications**: none created for disabled modules.
 10. **Cache**: state change takes effect for all workers within the stated TTL; tested with two processes.
+11. **Consumer gate (platform services)**: `POST /files/` with a purpose belonging to a disabled module is rejected; with all file-using modules disabled no upload succeeds;
+    approvals workflow configuration for a disabled module's subject type is rejected; the approver inbox and notification list omit items of disabled modules; notifications are not created for a disabled source;
+    with `notifications.push` off nothing is sent and device registration returns `FEATURE_DISABLED`. Enabling Leave alone never enables Requisitions, Finance or Forms.
+12. **Platform services stay available**: with every optional module disabled the application still starts, authenticates, audits and serves core capabilities.
+13. **Background jobs** (Phase 2, see background-jobs.md section 7): idempotent double execution of every task, skip-and-record for disabled modules, crash recovery with `kill -9`, reconciler re-enqueue of `queued` rows.
 
 ## 5. Critical workflow tests (API-level and E2E)
 - Login (web session, mobile token), refresh rotation and reuse detection, logout, deactivation revokes sessions.

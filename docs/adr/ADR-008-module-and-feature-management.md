@@ -19,7 +19,7 @@ Design where module definitions live, where state lives, and how enforcement wor
 
 ## Decision / recommendation
 **Option 1.** Manifests define key, hard requires, optional (soft) dependencies, features, permissions. Database stores
-`ModuleState` and `FeatureState` only. Core modules cannot be disabled. Enabling requires hard dependencies;
+`ModuleState` and `FeatureState` only. Core business capabilities and platform services cannot be disabled; platform services are consumer-gated (an additional enforcement gate, see module-architecture.md section 5), and `notifications.push` is a configurable feature (DR-40). Enabling requires hard dependencies;
 disabling is blocked while an enabled module hard-depends on it. Data is retained on disable. Registry is validated
 at startup. Enforcement:
 1. API gate (DRF permission class driven by view attributes; undeclared routes fail the meta-test/startup).
@@ -48,3 +48,6 @@ option 4 (extra infrastructure).
 
 ## Related
 ADR-005, ADR-007, module-architecture.md.
+
+## Revision history
+- 2026-12-10: added consumer gating for platform services and the configurable feature `notifications.push` (DR-40). Status unchanged (PROPOSED).

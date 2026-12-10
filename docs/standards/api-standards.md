@@ -14,7 +14,8 @@ Status: PROPOSED (ADR-010). Base path: `/api/v1`.
 ## 2. Authentication
 - Web: session cookie + `X-CSRFToken` on unsafe methods.
 - Mobile: `Authorization: Bearer <access token>`; refresh via `POST /auth/token/refresh/` (rotation, reuse detection).
-- Auth endpoints: login (web session), token obtain (mobile), refresh, logout, logout-all, me (bootstrap), change password.
+- Auth endpoints: `GET /auth/csrf` (web), login (web session), token obtain (mobile), refresh, logout, logout-all, `me` (bootstrap), change password, password reset (administrator-initiated; self-service request/confirm only if SMTP is configured). Details: security-architecture.md section 3a.
+- Discovery: `GET /system/info` (unauthenticated, rate-limited, minimal) returns product, server version, supported API versions, minimum app version and auth methods. Used by the mobile app to validate a server URL and by clients for compatibility checks.
 - 401 = not authenticated/expired (`NOT_AUTHENTICATED`, `TOKEN_EXPIRED`, `SESSION_REVOKED`); 403 = authenticated but not permitted.
 
 ## 3. Authorization
@@ -70,7 +71,7 @@ Single shape for every non-2xx:
 |---|---|
 | 400 | `VALIDATION_ERROR`, `INVALID_FILTER`, `MALFORMED_REQUEST` |
 | 401 | `NOT_AUTHENTICATED`, `TOKEN_EXPIRED`, `SESSION_REVOKED` |
-| 403 | `PERMISSION_DENIED`, `MODULE_DISABLED`, `FEATURE_DISABLED` (DR-09), `ACCOUNT_DEACTIVATED` |
+| 403 | `PERMISSION_DENIED`, `MODULE_DISABLED`, `FEATURE_DISABLED` (DR-09), `ACCOUNT_DEACTIVATED`, `PASSWORD_CHANGE_REQUIRED` |
 | 404 | `NOT_FOUND` (includes out-of-scope) |
 | 409 | `CONFLICT`, `STATE_INVALID`, `DEPENDENCY_VIOLATION` |
 | 413 / 415 | `FILE_TOO_LARGE`, `UNSUPPORTED_MEDIA_TYPE` |

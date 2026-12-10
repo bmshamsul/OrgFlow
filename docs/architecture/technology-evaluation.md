@@ -11,8 +11,8 @@ at scaffolding time (Phase 1, step 1) because the ecosystem moves.
 | Git | 2.54.0 | Identity configured. |
 | Python | 3.14.5 default; 3.12.13 and 3.13.13 also installed | Django 6.1 supports 3.12 to 3.15. |
 | uv | 0.11.16 | Fast Python/venv/lock tool (candidate; DR-24/ADR-001). |
-| Node / npm | v24.15.0 / 11.14.1 | Node 26 "Lithium" is also LTS on nodejs.org; 24 is fine. |
-| pnpm / yarn | 9.15.4 / 1.22.22 | pnpm proposed for workspace (ADR-006). |
+| Node / npm | v24.15.0 / 11.14.1 | Node 24 LTS satisfies Expo 58, Vite 8 and react-router; 24.24 is the latest patch (not applied). See section 2a. |
+| pnpm / yarn | 9.15.4 / 1.22.22 | pnpm 9.15.4 proposed for the workspace (ADR-006); npm `latest` is 12.28.0 but no upgrade is needed. |
 | PostgreSQL | 18.3 (Homebrew), running | Matches the proposed production version. |
 | Redis | 8.6.3 (Homebrew), running | Installed but NOT in the proposed baseline (section 7). |
 | Kiro CLI | 2.30.0 | `kiro` binary not on PATH; `kiro-cli` is. |
@@ -38,14 +38,39 @@ Nothing was installed or upgraded.
 | import-linter | 2.17 | Boundary enforcement |
 | pytest-django | 4.14.0 | |
 | Next.js | 16.5.1 | Node >= 20.9 |
-| React | 19.3.1 | |
-| Vite | 8.x (npm `vite` latest 8.4.2 as listed by the registry query) | |
+| React | 19.3.1 on npm `latest`; **Expo SDK 58 pins 19.3.0** | Use 19.3.0 everywhere (section 2a). |
+| Vite | 8.4.2 (npm `latest`) | Node ^20.19 or >=22.12. |
 | Expo SDK | 58 (npm `expo` 58.1.x), React Native 0.88, released 2026-10-15, built for iOS 27 | |
-| TypeScript | npm `latest` is 7.0.2 | Compatibility with Expo/Next/Vite tooling must be verified before choosing (DR-34). |
+| TypeScript | npm `latest` is 7.0.2; **Expo SDK 58 template pins ~6.0.3** | TypeScript 7 is **not** compatible with typescript-eslint (peer `<6.1.0`). Use ~6.0.3 (section 2a). |
 | Node LTS | 24.x installed; 26.x also LTS | |
 
-Version caveats: Django version line is a decision (DR-02). TypeScript 7 and Vite 8 are new major versions; pin the
-versions that Expo SDK 58 and chosen web tooling officially support at scaffold time instead of taking `latest`.
+Version caveats: Django version line is a decision (DR-02). Do not take npm `latest` blindly: section 2a records what was verified and what changes
+as a result.
+
+## 2a. Compatibility verification (2026-12-10, review)
+Method: `npm view` metadata (engines, peerDependencies, dist-tags), Expo SDK 58 `bundledNativeModules.json` and template, PyPI classifiers and `requires_python`,
+Django 6.1 documentation, Procrastinate documentation. The installed developer tools were not changed.
+
+| Area | Finding | Consequence |
+|---|---|---|
+| Python | Django 6.1.4 requires >= 3.12 and lists 3.12 to 3.15. Installed: 3.12.13, 3.13.13, 3.14.5 (system default). | **Pin 3.12** through `.python-version` and uv. The project does not depend on the machine default, and the default is left untouched. |
+| Django | 6.1.4 current. Supports PostgreSQL **15+** (docs), psycopg 3.1.12+. | Project minimum PostgreSQL stays 16 (stricter, policy choice). PostgreSQL 18.3 installed is fine. |
+| DRF | 3.18.3 classifiers list Django 6.0 and 6.1. | OK. |
+| drf-spectacular | 0.30.0 classifiers list Django up to **6.0**, Python 3.14; requires Django >= 2.2. | **Risk**: not officially declared for Django 6.1. P1-A spike must generate the schema on 6.1; fallback is Django 5.2 LTS (DR-02). |
+| psycopg / argon2-cffi | 3.3.10 and 25.1.0 support Python 3.12 to 3.14. | OK. |
+| Procrastinate | 3.12.0, Python >= 3.11, PostgreSQL 15+ per README, Django integration documented. Django 6.1 compatibility not declared in metadata. | Phase 2 spike (background-jobs.md section 7). |
+| Node.js | Expo 58: `^22.13 \|\| ^24.3 \|\| ^26`; React Native 0.88: `^22.13 \|\| ^24.3 \|\| >=26`; Vite 8.4: `^20.19 \|\| >=22.12`; react-router 8.5: `>=22.22`; Next 16: `>=20.9`. LTS lines on nodejs.org: 22.24, 24.24, 26.15. Installed: **24.15.0**. | Node 24 satisfies every tool. Installed 24.15 is behind the 24.24 patch release; updating is a developer choice and is **not** done here. Pin `engines.node ">=24.3 <25"` (revisit when 26 is adopted). |
+| pnpm | Installed **9.15.4**; npm `latest` is 12.28.0. Expo documents pnpm monorepo support and automatic Metro configuration (SDK 52+). | Keep the installed 9.15.4; record it in `packageManager`. Spike in P1-A: Metro with pnpm's default isolated layout (fallback `node-linker=hoisted`). Upgrading pnpm is not required. |
+| React | Expo SDK 58 pins **react / react-dom 19.3.0**; React Native 0.88 peer `react ^19.3.0`. npm `latest` is 19.3.1. | Pin **19.3.0** in web and mobile so the workspace has one React version (avoids duplicate-React errors and renderer mismatches). |
+| React Native / Expo | `expo` 58.1.2 is npm `latest` (SDK 58, RN 0.88.2, released 2026-10-15). SDK 59 exists only as a canary (RN 0.89). | Stay on SDK 58. Do not use canaries. |
+| **TypeScript** | npm `latest` is **7.0.2**. Expo SDK 58 template pins `typescript ~6.0.3` (6.0.3 is the newest 6.0). typescript-eslint 8.75 peer `>=4.8.4 <6.1.0`. openapi-typescript 7.13 peer `^5.x`. @hey-api/openapi-ts 0.99 peer `>=5.5.3 \|\| >=6.0.0`. | **TypeScript 7 is excluded.** Pin **~6.0.3** (the version Expo's template and typescript-eslint support). openapi-typescript's peer range stops at 5.x: P1-A spike checks it with 6.0.3; fallback `@hey-api/openapi-ts` (declares 6.x) or `orval`. |
+| Vite | 8.4.2; engines Node ^20.19 or >=22.12. `@vitejs/plugin-react` 6.3.1 peers `vite ^8`. Vitest 5.1.2 peers vite `^6.4 \|\| ^7 \|\| ^8`. | Vite 8 with plugin-react 6 and Vitest 5 is a consistent set. |
+| ESLint | 10.16.0; typescript-eslint 8.75 supports ESLint `^8.57 \|\| ^9 \|\| ^10`; eslint-plugin-react-hooks accepts ESLint 10. | OK with TypeScript ~6.0.3. |
+| Testing libraries | Playwright 1.65.2; React Native Testing Library 14.1.1 (react-native >= 0.78, react >= 19, jest >= 29); jest-expo 58.0.16 (jest 29 or 30). | OK. E2E mobile tool (Maestro/Detox) still needs the spike. |
+| Xcode / Android | Xcode.app and Android Studio present; `xcode-select` points to command line tools only. SDK 58 targets iOS 27 and needs a recent Xcode. | Developer must select the full Xcode (`xcode-select`, needs sudo; not done here) before iOS builds. Recorded as P1-I prerequisite. |
+
+Resulting pins to be confirmed in the P1-A spike (all PROPOSED): Python 3.12; Django 6.1.x; DRF 3.18.x; drf-spectacular 0.30.x (verified in spike); psycopg 3.3.x; Node 24 LTS (installed 24.15.0);
+pnpm 9.15.4; React 19.3.0; TypeScript ~6.0.3; Vite 8.4.x; Expo SDK 58 with RN 0.88.2; ESLint 10 and typescript-eslint 8.75.x. None of these versions has been installed.
 
 ## 3. How to read each evaluation
 Each section lists: suitability, advantages, disadvantages, alternatives, maintenance, deployment, client

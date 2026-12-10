@@ -38,3 +38,6 @@ Option 1: **Python 3.12, Django, Django REST Framework, drf-spectacular, psycopg
 
 ## Related
 ADR-004, ADR-005, ADR-007, ADR-010.
+
+## Revision history
+- 2026-12-10 (review): compatibility checked (technology-evaluation.md 2a). Django 6.1 needs Python >= 3.12 and PostgreSQL >= 15; DRF 3.18 declares Django 6.1; **drf-spectacular 0.30 declares Django only up to 6.0**, so schema generation on 6.1 is a P1-A spike item with Django 5.2 LTS as the fallback (DR-02). Status unchanged (PROPOSED).

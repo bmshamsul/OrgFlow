@@ -1,180 +1,340 @@
 # Decision Register
 
-Status: all items OPEN unless noted. The PO decides. "Blocks P1" = must be resolved before Phase 1 starts or before
-the named step. Where a recommendation is stated it is only a recommendation. Until decided, the **assumption**
-column in the Phase 0 report is used for unrelated work.
+Last reviewed: 2026-12-10 (Phase 0 final review). **No Product Owner (PO) approval of any item has been recorded yet.** Recommendations below are not decisions.
+Only the PO moves an item to APPROVED/DECIDED, and only the PO moves an ADR to ACCEPTED. When the PO answers, record the answer, date and source here.
 
-Index: Blocking Phase 1: DR-01, 02, 05, 06, 10, 11, 12, 18, 20, 21, 24, 36 (DR-09 low risk). Everything else can wait.
+Document layout:
+- Part A: confirmed requirements (not decisions; they only change by PO instruction).
+- Part B: recommended decisions awaiting PO approval.
+- Part C: decisions that need additional PO input (facts or choices only the PO can supply).
+- Part D: decisions that can safely be deferred, with the milestone or phase by which they are needed.
+- Part E: full entries for every unresolved **Phase 1 blocker**.
+- Part F: entries for the remaining items.
+- Part G: working assumptions.
 
-Format per item: Question / Why it matters / Options and consequences / Recommendation / Blocks P1.
+## Part A. Confirmed requirements (PO master prompt, 2026-12-10, and review prompt)
+| ID | Requirement |
+|---|---|
+| C-01 | Each client organization has an independent single-client, self-hosted installation (own application, PostgreSQL database, configuration, users, files, backups). |
+| C-02 | No multi-tenancy, no `tenant_id`, no tenant switching/provisioning, no SaaS subscriptions in the initial product. SaaS is documentation-only. |
+| C-03 | No Docker. No microservices. Deployment: Ubuntu VPS/server, nginx, systemd, PostgreSQL, manual administration. |
+| C-04 | Modular monolith with clear module boundaries and well-defined interfaces. |
+| C-05 | Organizations control which business modules and individual configurable features are available. |
+| C-06 | Module activation and user permissions are separate; both must pass. |
+| C-07 | Disabled modules/features are inaccessible through APIs, direct URLs and background jobs; disabling one module must not break unrelated modules. |
+| C-08 | Payroll functions independently of Attendance and supports Attendance-module input, Excel import, CSV import and manual entry. |
+| C-09 | Department and branch access are enforced by the backend. Security is enforced on the backend. |
+| C-10 | Sensitive administrative operations are auditable. |
+| C-11 | Web, Android and iOS are first-class clients over one REST API. |
+| C-12 | Do not invent business requirements; avoid unnecessary features and infrastructure. Security and data isolation are not traded for speed. |
+| C-13 | Multiple roles per user; scopes include own, reports, department, branch, organization (from the review prompt). |
+| C-14 | Phase 0 and the review are documentation only; Phase 1 starts only on PO approval; no commit or push without PO permission. |
 
----
-## DR-01 Web framework: Vite React SPA or Next.js
-- **Why**: Determines runtime on client servers, where auth is enforced, upgrade cost.
-- **Options**: (a) Vite SPA: static files, no Node on server, single auth authority; no SSR. (b) Next.js static export: familiar tooling, same deployment as (a), unused features. (c) Next.js server mode: SSR, but Node process per client, second server-side layer.
-- **Recommendation**: (a). **Blocks P1**: Yes.
+## Part B. Recommended decisions awaiting PO approval
+(The PO can approve these as a batch by replying "approve Part B except ..." or item by item.)
+| ID | Topic | Recommendation | Blocks Phase 1? (milestone) |
+|---|---|---|---|
+| DR-01 | Web framework | React + TypeScript SPA with Vite, static files on nginx (Next.js static export is the fallback) | Yes (P1-A) |
+| DR-02 | Django line | Django 6.1 then 6.2 LTS; fallback 5.2 LTS if drf-spectacular fails on 6.1 | Yes (P1-A) |
+| DR-24 | Python version | 3.12 (pinned via uv; machine default 3.14 untouched) | Yes (P1-A) |
+| DR-34 | JavaScript pins | TypeScript ~6.0.3 (**not 7**), React 19.3.0, Vite 8.4.x, Expo SDK 58, Node 24, pnpm 9.15.4 | Yes (P1-A) |
+| DR-42 | Milestone approval gates | Strictly sequential milestones with G1/G2 gates (Phase 1 plan section 3) | Yes (P1-A) |
+| DR-40 | Module taxonomy | Platform services (consumer-gated) vs core business capabilities vs optional modules; `notifications.push` configurable | Yes (P1-B) |
+| DR-09 | Disabled-module response | `403 MODULE_DISABLED` / `FEATURE_DISABLED` | Low (P1-B) |
+| DR-20 | Hierarchy model | Department tree plus one reporting manager per employee | Yes (P1-D) |
+| DR-11 | Employee vs user | Separate records; user optionally linked one-to-one | Yes (P1-D) |
+| DR-05 | Authentication scheme | Session cookie (web), opaque rotating tokens (mobile) | Yes (P1-E) |
+| DR-10 | Permission and scope model | Sub-items a to e (Part E) | Yes (P1-F) |
+| DR-36 | First-administrator bootstrap | CLI command on the server | Yes (P1-F) |
+| DR-03 | Background jobs | PostgreSQL-backed queue behind `JobQueue`, after a spike | No (before Phase 2) |
+| DR-04 | Redis | Not in baseline | No |
+| DR-07 | Push delivery | Expo Push Service with minimal payloads, if DR-06 is a shared app | No (before Phase 2) |
+| DR-08 | Mobile build pipeline | Local builds first, EAS later | No |
+| DR-13 | Server OS | Ubuntu 24.04 LTS primary; 26.04 after validation | No (P1-K assumes 24.04) |
+| DR-14 | Reverse proxy | nginx | No |
+| DR-15 | File storage | Local disk behind `FileStorage`, nginx internal redirect | No (before Phase 2) |
+| DR-16 | Messaging transport | Push plus polling/SSE | No (before Phase 7) |
+| DR-17 | PDF engine | Spike with payslip | No (before Phase 3) |
+| DR-22 | Release distribution | Tarball per release | No (needed in P1-K design) |
+| DR-30 | "Basic user access history" | Login history plus audit | No |
+| DR-37 | Payroll source precedence | manual > import > Attendance module, always visible | No (Phase 3) |
+| DR-38 | Over-budget expenses | Warn and flag | No (Phase 5) |
+| DR-39 | Field-level encryption | Disk encryption and masking first | No |
+| DR-41 | Refresh-token grace window | None (strict reuse detection) | No (revisit with field data) |
 
-## DR-02 Django version line
-- **Why**: Support windows differ; Phase 1-2 span the 6.2 LTS release (April 2027).
-- **Options**: (a) 6.1 now, move to 6.2 LTS: one planned upgrade; (b) 5.2 LTS: no upgrade needed until 2028 (extended support to April 2028) but then a larger jump; (c) wait for 6.2 LTS: delays start.
-- **Recommendation**: (a). **Blocks P1**: Yes.
+## Part C. Decisions requiring additional PO input
+| ID | Question for the PO | Blocks Phase 1? (milestone) |
+|---|---|---|
+| DR-12 | Country/countries, base currency, default timezone, UI languages (English only or others such as Bangla), working week | Yes (P1-D) |
+| DR-18 | Login identifier (email or username), whether clients have SMTP, whether self-service reset is wanted | Yes (P1-E) |
+| DR-21 | Do employees work in more than one department or branch? Real cases? | Yes (P1-D) |
+| DR-06 | Mobile distribution (shared store app with server URL vs per-client branded apps), who owns Apple/Google developer accounts, whether the organization display name may be public on `/system/info` | Yes (P1-I; the server-connection design) |
+| DR-19 | Applicable labor, payroll, tax, data-protection and invoicing rules per market | No (before Phase 3/6) |
+| DR-23 | Where the repository is hosted, CI runners (including macOS for iOS) | No (P1-J) |
+| DR-25 | Team size and skills | No |
+| DR-26 | Scale targets (assumed 500 employees, 200 concurrent users) | No |
+| DR-27 | Attendance details: GPS, selfie, geofence, offline, web check-in | No (Phase 2) |
+| DR-28 | Who provides off-server backup storage and key custody | No (P1-K) |
+| DR-29 | Which features must exist on mobile | No |
+| DR-31 | Are advances recovered through payroll? | No |
+| DR-32 | Does unpaid leave reduce salary automatically? | No (Phase 3) |
+| DR-33 | Confirm phase order | No |
+| DR-35 | Data retention and deletion/anonymization policy | No (before Phase 2) |
 
-## DR-03 Background job mechanism
-- **Why**: Imports, payroll runs, PDFs, push, reminders need it from Phase 2.
-- **Options**: (a) PostgreSQL-backed queue (Procrastinate) + systemd timers: no extra service; (b) Celery + Redis: widely known, two extra services; (c) Django tasks + DB backend: pre-1.0 package; (d) timers only: insufficient for user-triggered work.
-- **Recommendation**: (a) behind `JobQueue` interface; spike in Phase 2. **Blocks P1**: No (before Phase 2).
+## Part D. Deferrable decisions and when they are needed
+| Needed by | Items |
+|---|---|
+| P1-J / P1-K | DR-23, DR-28, DR-22, DR-13/14 confirmation |
+| Before Phase 2 starts | DR-03, DR-04, DR-07, DR-08, DR-15, DR-27, DR-35 |
+| Before Phase 3 | DR-17, DR-19, DR-32, DR-37, DR-39 |
+| Later phases | DR-16 (Phase 7), DR-38 (Phase 5), DR-31, DR-29, DR-30 (cosmetic), DR-33 |
 
-## DR-04 Redis in the baseline
-- **Why**: Extra service to install, secure, back up on each client server.
-- **Options**: (a) none; (b) add for cache/queue/WebSockets.
-- **Recommendation**: (a); add only when a requirement (instant chat, heavy caching) justifies it. **Blocks P1**: No.
+## Part E. Phase 1 blockers: full entries
+Format: question, options, recommended option, technical consequences, product consequences, blocks implementation.
 
-## DR-05 Authentication scheme
-- **Why**: Security, revocation, mobile and web needs.
-- **Options**: (a) Session cookie (web) + opaque rotating tokens (mobile); (b) JWT access + refresh for all (stateless access tokens, delayed revocation); (c) OAuth2/OIDC (more infrastructure).
-- **Recommendation**: (a) (ADR-007). **Blocks P1**: Yes.
+### DR-01 Web framework
+| | |
+|---|---|
+| Question | Which web framework and delivery model? |
+| Options | (a) React + Vite SPA, static files via nginx. (b) Next.js static export. (c) Next.js server mode. |
+| Recommended | (a) |
+| Technical | (a): no Node process on client servers; one authorization authority (Django); simplest upgrades; no SSR. (b): same deployment, unused Next features, heavier toolchain. (c): Node service per client, second server-side layer where authorization could diverge. |
+| Product | No user-visible difference for an authenticated internal app. Internal pages are not indexed anyway. |
+| Blocks | Yes, P1-A (web scaffold). |
 
-## DR-06 Mobile distribution model
-- **Why**: Defines login (server URL), push credentials, store accounts, support effort per client.
-- **Options**: (a) One shared OrgFlow app entering the server URL (QR/invite link): one build, one store listing; (b) per-client branded build: best branding, heavy per-client release work; (c) hybrid.
-- **Recommendation**: (a), (c) later on demand. Who owns the Apple/Google developer accounts must also be decided. **Blocks P1**: Yes (server-connection design only).
+### DR-02 Django version line
+| | |
+|---|---|
+| Question | Which Django line? |
+| Options | (a) 6.1 now, move to 6.2 LTS (April 2027). (b) 5.2 LTS (extended support to April 2028). (c) Wait for 6.2 LTS. |
+| Recommended | (a), with (b) as the fallback if spike S1 shows drf-spectacular unsupported on 6.1 |
+| Technical | (a): one planned minor upgrade in Phase 1-2; Python >= 3.12; PostgreSQL >= 15. (b): no upgrade soon, but a larger jump later and older features. (c): delays start. |
+| Product | None directly; affects maintenance cost and security-support dates. |
+| Blocks | Yes, P1-A. |
 
-## DR-07 Push notification delivery
-- **Why**: Third-party exposure, setup effort, credentials.
-- **Options**: (a) Expo Push Service: simple, but Expo sees device tokens and payloads. (b) Direct FCM + APNs: no Expo in the path, more setup. With a shared store app (DR-06a), the FCM/APNs credentials belong to the app publisher, so each client's server would need a relay run by the publisher, which is new infrastructure. With per-client apps (DR-06b), each client holds its own credentials.
-- **Recommendation**: (a) with minimal payloads (BR-99) if DR-06(a). **Blocks P1**: No (before Phase 2).
+### DR-24 Python version
+| | |
+|---|---|
+| Question | Which Python? |
+| Options | 3.12, 3.13, 3.14 |
+| Recommended | 3.12 |
+| Technical | Matches Ubuntu 24.04 system Python and Django 6.1 minimum; uv manages it without changing the machine default (3.14). |
+| Product | None. |
+| Blocks | Yes, P1-A (pin). |
 
-## DR-08 Mobile build pipeline
-- **Options**: (a) EAS Build (cloud service, accounts/cost); (b) local builds on a Mac with Xcode/Android Studio (both present); (c) CI mac runner.
-- **Recommendation**: (b) initially, (a) when releases become routine. **Blocks P1**: No.
+### DR-34 JavaScript tool pins
+| | |
+|---|---|
+| Question | Approve the verified pins? |
+| Findings | npm `latest` TypeScript is 7.0.2, but typescript-eslint 8.75 requires `<6.1.0`, openapi-typescript 7.13 requires `^5`, and Expo SDK 58 pins `~6.0.3`; Expo SDK 58 pins React 19.3.0 (npm `latest` 19.3.1). |
+| Options | (a) TypeScript ~6.0.3, React 19.3.0, Vite 8.4.x, Expo SDK 58, Node 24 (installed 24.15.0, no change), pnpm 9.15.4 (installed). (b) TypeScript 7 (rejected: breaks the lint toolchain). |
+| Recommended | (a) |
+| Technical | One TypeScript and one React version across web and mobile; generator choice (openapi-typescript vs @hey-api/openapi-ts vs orval) settled in spike S3. |
+| Product | None. |
+| Blocks | Yes, P1-A. |
 
-## DR-09 Response for disabled modules
-- **Options**: (a) `403 MODULE_DISABLED`: explicit for clients, reveals module existence (harmless to authenticated users); (b) `404`: hides existence, harder to debug.
-- **Recommendation**: (a). **Blocks P1**: Low (affects API contract; adopt recommendation if no answer).
+### DR-42 Milestone approval gates
+| | |
+|---|---|
+| Question | Adopt strictly sequential milestones P1-A..P1-L with a G1 (written) or G2 (hands-on) PO gate each? |
+| Options | (a) As in the plan. (b) Fewer gates (group milestones). (c) Allow parallel web/mobile after G. |
+| Recommended | (a); the PO may waive G2 to G1 for specific milestones. |
+| Technical | Predictable integration; slower wall-clock. |
+| Product | More PO reviews, lower risk of rework. |
+| Blocks | Yes, P1-A. |
 
-## DR-10 Permission and scope model
-- **Why**: Core of authorization; hard to change later.
-- **Options**: (a) permissions with scope (`own`/`reports`/`department`/`branch`/`organization`) on role grants, plus user access grants; multiple roles per user (union); (b) simple role-has-permission without scope + separate department/branch restriction on users; (c) per-object ACLs.
-- **Recommendation**: (a). Validate with real example roles from the PO (HR officer, department head, accountant...). **Blocks P1**: Yes.
+### DR-40 Platform services vs business capabilities
+| | |
+|---|---|
+| Question | Approve the taxonomy in module-architecture.md section 0: platform services (modules, audit, files, notifications, approvals, jobs; always running, consumer-gated, no business function), core business capabilities (organization, people, accounts), optional modules, features? Approve `notifications.push` as a configurable feature? |
+| Options | (a) As proposed. (b) Keep the earlier flat "core modules" list. (c) Make files/notifications/approvals optional modules the admin can switch (they would then block dependent modules). |
+| Recommended | (a) |
+| Technical | Enabling Leave never forces Requisitions or Finance; no upload without an enabled consuming module; a consumer gate (fourth enforcement layer) to build and test. (b) lets infrastructure force capabilities into sight. (c) breaks "disabling one module must not break others". |
+| Product | Organizations see approvals/files/notification screens only when some module they enabled uses them. Push can be turned off per organization (privacy/third-party gateway). |
+| Blocks | Yes, P1-B (manifest schema). |
 
-## DR-11 Employee vs User
-- **Options**: (a) separate; user optionally linked one-to-one to employee (employees without logins allowed); (b) every employee is a user.
-- **Recommendation**: (a). **Blocks P1**: Yes.
+### DR-09 Disabled-module response
+| | |
+|---|---|
+| Question | Status for requests to a disabled module/feature. |
+| Options | (a) `403` with `MODULE_DISABLED`/`FEATURE_DISABLED`. (b) `404`. |
+| Recommended | (a) |
+| Technical | (a) is easier to debug and drives client messaging; (b) hides existence. Both are one switch. |
+| Product | Users see "this feature is not enabled" rather than "not found". |
+| Blocks | Low (P1-B); default (a) if unanswered. |
 
-## DR-12 Locale, currency, timezone, language
-- **Why**: Dates, money formatting, number to words on documents, UI translations, RTL, week start, weekend days.
-- **Questions**: Which country/countries? Base currency (single)? Display timezone default? UI languages (English only, or others such as Bangla)? Working week/weekends?
-- **Recommendation**: Configurable in Organization settings; i18n scaffolding in Phase 1; ship English first unless the PO specifies otherwise. **Blocks P1**: Yes (settings model and i18n set-up).
+### DR-12 Locale, currency, timezone, language
+| | |
+|---|---|
+| Question | Which country/countries; base currency; default timezone; UI languages; weekly off days? |
+| Options | English only first, or additional languages (for example Bangla) from the start; one base currency per organization. |
+| Recommended | Configurable organization settings; i18n scaffolding in Phase 1; English first unless the PO states otherwise. |
+| Technical | Affects `OrganizationSettings`, string externalization, number/date formatting, fonts. Adding a language later is cheap if strings are externalized now; right-to-left would be costly. |
+| Product | Determines what clients can read and what documents look like. |
+| Blocks | Yes, P1-D. |
 
-## DR-13 Server OS
-- **Options**: (a) Ubuntu 24.04 LTS; (b) Ubuntu 26.04 LTS (released April 2026; confirm its Python/PostgreSQL packages); (c) Debian/others.
-- **Recommendation**: (a) as primary, (b) after validation. **Blocks P1**: No.
+### DR-20 Hierarchy model
+| | |
+|---|---|
+| Question | Department tree plus one manager per employee, or matrix reporting? |
+| Options | (a) Tree + single manager. (b) Matrix (several managers). (c) Flat. |
+| Recommended | (a) |
+| Technical | (a) gives a simple transitive `reports` scope and unambiguous manager approver rule. (b) makes scope and approvals ambiguous. |
+| Product | Organizations with dotted-line reporting cannot model it initially. |
+| Blocks | Yes, P1-D. |
 
-## DR-14 Reverse proxy
-- **Options**: nginx (recommended: `X-Accel-Redirect`, `limit_req`) or Caddy (automatic HTTPS). **Blocks P1**: No.
+### DR-21 Branch/department semantics and additional work assignments
+| | |
+|---|---|
+| Question | Do employees need to work in several departments or branches? Are branches independent of departments? |
+| Options | (a) Branch and department independent; one primary each; no additional assignments in Phase 1 (design allows adding `EmployeeAssignment` later). (b) (a) plus `EmployeeAssignment` in Phase 1. (c) Branches contain departments. |
+| Recommended | (a) unless the PO confirms real cases; (b) if shared/rotating staff exist. In every option, assignments never grant access (access comes from roles and access targets). |
+| Technical | (b) adds one table, directory roster and headcount logic; no change to authorization. (c) couples two dimensions and complicates scope. |
+| Product | Under (a), a visiting employee appears only under the primary department/branch. Regional managers needing several branches are handled by access targets, not assignments. |
+| Blocks | Yes, P1-D (model shape). Data-model analysis: conceptual-data-model.md section 3a. |
 
-## DR-15 File storage and serving
-- **Options**: (a) local disk + nginx internal redirect behind `FileStorage`; (b) object storage (MinIO/S3-compatible) per client.
-- **Recommendation**: (a). **Blocks P1**: No (before Phase 2).
+### DR-11 Employee vs user
+| | |
+|---|---|
+| Question | Is every employee a user? |
+| Options | (a) Separate records, optional one-to-one link. (b) Every employee is a user. |
+| Recommended | (a) |
+| Technical | Payroll and HR can include people without logins (field workers); installation administrator may have no employee record. Scopes `own`/`reports` need the link. |
+| Product | HR can create employees before granting system access. |
+| Blocks | Yes, P1-D. |
 
-## DR-16 Messaging real-time transport
-- **Options**: (a) push + polling/SSE; (b) WebSockets with Channels (+ Redis).
-- **Recommendation**: (a) until instant chat is a stated requirement. **Blocks P1**: No (before Phase 7).
+### DR-05 Authentication scheme
+| | |
+|---|---|
+| Question | Session cookie for web plus opaque rotating tokens for mobile (ADR-007) vs JWT everywhere vs OAuth2/OIDC. |
+| Options | (a) as ADR-007 and security-architecture.md 3a. (b) JWT access + refresh. (c) OAuth2/OIDC provider. |
+| Recommended | (a). No OAuth or external service is proposed. |
+| Technical | (a) immediate revocation, no key management; two client paths sharing one `SessionService`. (b) delayed revocation unless a lookup is added anyway. (c) extra infrastructure per client. |
+| Product | Deactivated users lose access at once on web and mobile; no federated login (future). |
+| Blocks | Yes, P1-E. |
 
-## DR-17 PDF engine
-- **Options**: WeasyPrint (HTML/CSS templates; system libraries) or ReportLab (code layout; no system libs).
-- **Recommendation**: Spike with the payslip in Phase 2/3. **Blocks P1**: No.
+### DR-18 Login identifier, email availability, password reset
+| | |
+|---|---|
+| Question | Email or username as login? Do clients have SMTP? Is self-service reset required? |
+| Options | (a) Email as login, SMTP optional, administrator reset always available, self-service when SMTP exists. (b) Username, administrator reset only. (c) Email mandatory. |
+| Recommended | (a) or (b) depending on the PO's answer about client email. Administrator-initiated reset is built in any case (3a.5). |
+| Technical | Self-service needs SMTP configuration, token store, throttling and an email template; administrator reset needs none. |
+| Product | Without self-service, forgotten passwords need an administrator. |
+| Blocks | Yes, P1-E. |
 
-## DR-18 Login identifier, email availability and password reset
-- **Why**: Not every client may run SMTP; mobile users may lack email.
-- **Options**: (a) email as login, SMTP optional, admin-initiated reset as fallback; (b) username + admin-set passwords only; (c) email required.
-- **Recommendation**: (a): username-or-email login identifier decided by PO; admin-initiated reset always available; self-service reset when SMTP configured. **Blocks P1**: Yes.
+### DR-10 Permission and scope model (sub-items)
+Details and examples: [authorization-model.md](../architecture/authorization-model.md).
+| Sub-item | Question | Options | Recommended | Technical consequence | Product consequence |
+|---|---|---|---|---|---|
+| 10a | How are scopes of multiple roles combined? | Union; intersection; deny rules | **Union**, no deny rules | Order-independent, simple resolver; cannot express "everything except X" | Giving a user another role can only add access; revoking requires removing the role |
+| 10b | Does an implicit department range include sub-departments? | Yes; no | **Yes** | One recursive department query; can be turned off per target | Department heads see sub-teams by default |
+| 10c | Where do additional department/branch ranges attach? | To the role assignment; to the user | **Role assignment** | Extra table `RoleAssignmentTarget`; no access bleed between roles | Admin picks a target per assigned role (more precise, slightly more clicks) |
+| 10d | Who administers roles in Phase 1? | Organization scope only; delegated by department | **Organization scope only** | No coverage comparison logic needed; simple escalation rules | Only administrators manage roles and assignments initially |
+| 10e | Is `reports` transitive? | Direct only; transitive | **Transitive** | Recursive manager query with cycle protection | Managers cover their whole subtree |
+Also proposed: protected `Administrator` system role (immutable permission set), sensitive permissions flagged in manifests, organization scope on sensitive permissions needs a dedicated permission.
+Blocks: Yes, P1-F (G2 review with real example roles from the PO).
 
-## DR-19 Legal and compliance
-- **Questions**: Applicable labor/data-protection rules, payroll statutory requirements, data retention minimums, invoice legal formats and tax rules (per country).
-- **Recommendation**: PO provides requirements per target market before Phase 3 (payroll) and Phase 6 (invoices); the initial release carries no tax/statutory logic beyond configurable amounts. **Blocks P1**: No.
+### DR-36 First-administrator bootstrap
+| | |
+|---|---|
+| Question | How is the first organization and administrator created? |
+| Options | (a) CLI command run on the server. (b) Web setup wizard on first visit. |
+| Recommended | (a) |
+| Technical | (b) exposes an unauthenticated setup endpoint until used. (a) needs shell access, which the administrator has. |
+| Product | Installer does not get a wizard; acceptable for manually administered installs. |
+| Blocks | Yes, P1-F. |
 
-## DR-20 Hierarchy model
-- **Options**: (a) department tree + single manager per employee; (b) matrix (multiple managers); (c) flat.
-- **Recommendation**: (a). **Blocks P1**: Yes.
+### DR-06 Mobile distribution and server connection
+| | |
+|---|---|
+| Question | Shared OrgFlow app (user enters the server URL, QR or invite link) or a branded build per client? Who owns store accounts? Is the organization display name public on `/system/info`? |
+| Options | (a) Shared app. (b) Branded build per client. (c) Shared by default, branded on request. |
+| Recommended | (a) with (c) later |
+| Technical | (a) needs server-URL validation and confirmation UX (3a.6), one push credential set, one release train. (b) per-client signing, review, accounts and push credentials. |
+| Product | (a) users type or scan an address; one store listing; OrgFlow-branded login. (b) client branding, much higher release effort and cost. |
+| Blocks | Yes for the server-connection design in P1-I; Phase 1 can proceed through P1-H without it. |
 
-## DR-21 Branch vs department
-- **Options**: (a) independent dimensions; employee has one primary department and branch; (b) branches contain departments.
-- **Recommendation**: (a). Confirm whether an employee can work across several branches. **Blocks P1**: Yes.
+## Part F. Remaining entries (not blocking Phase 1)
+### DR-03 Background job mechanism
+Options: (a) PostgreSQL-backed queue (Procrastinate candidate) plus systemd timers; (b) Celery + Redis; (c) Django tasks + DB backend (pre-1.0); (d) timers only. Recommended: (a) behind `JobQueue`, adopted only if the Phase 2 spike passes ([background-jobs.md](../architecture/background-jobs.md) section 7). Consequences: (a) no extra service; (b) two services and Redis persistence questions per client. Needed before Phase 2.
 
-## DR-22 Release distribution to clients
-- **Options**: (a) tarball delivered per release (download from a private location); (b) private package index/apt repo; (c) git pull on the server.
-- **Recommendation**: (a). **Blocks P1**: No (needed for P1-K design).
+### DR-04 Redis in baseline
+Options: none, or add. Recommended: none until a requirement (instant chat, caching) appears. No Redis dependency in Phase 1.
 
-## DR-23 Repository hosting and CI
-- **Question**: Where is the repo hosted (GitHub, GitLab, self-hosted)? CI runners (including a macOS runner for iOS tests)?
-- **Recommendation**: Hosted Git with a CI service; local scripts as the source of truth so CI is a thin wrapper. **Blocks P1**: No.
+### DR-07 Push delivery
+(a) Expo Push Service: simple, Expo sees device tokens and payloads. (b) Direct FCM/APNs: with a shared store app the credentials belong to the publisher, so each client server would need a relay (new infrastructure); with per-client apps each client holds its own. Recommended (a) with minimal payloads (BR-99) if DR-06(a). Push can be switched off per organization (`notifications.push`). Needed before Phase 2.
 
-## DR-24 Python version
-- **Options**: 3.12 (Ubuntu 24.04 system), 3.13, 3.14 (dev machine default; Ubuntu 26.04 may ship 3.13 or 3.14, verify).
-- **Recommendation**: 3.12. **Blocks P1**: Yes (pin).
+### DR-08 Mobile build pipeline
+(a) EAS Build; (b) local builds on a Mac (Xcode and Android Studio present); (c) CI Mac runner. Recommended (b) first, (a) when releases become routine.
 
-## DR-25 Team size and skills
-- **Why**: Determines sequencing and schedule realism; choice of stack with the least maintenance risk.
-- **Assumption**: small team (the "small development team" in the brief). **Blocks P1**: No, but estimates stay relative.
+### DR-13 / DR-14 Server OS and proxy
+Ubuntu 24.04 LTS primary (26.04 after validation; sources disagree on its default Python); nginx (Caddy alternative). Assumed by P1-K.
 
-## DR-26 Scale targets
-- **Assumption**: up to ~500 employees and ~200 concurrent users per installation. Confirm. **Blocks P1**: No.
+### DR-15 File storage
+(a) Local disk behind `FileStorage` with nginx internal redirect; (b) object storage per client. Recommended (a). Needed before Phase 2.
 
-## DR-27 Mobile attendance details
-- **Questions**: GPS capture and geofencing? Selfie? Offline check-in? Web check-in allowed? Mock-location handling? Privacy rules for location data?
-- **Recommendation**: Decide in Phase 2 planning. **Blocks P1**: No.
+### DR-16 Messaging real-time transport
+(a) push plus polling/SSE; (b) WebSockets (Channels, usually Redis). Recommended (a). Needed before Phase 7.
 
-## DR-28 Backup storage responsibility
-- **Question**: Who provides off-server backup storage and key custody (client or vendor)? Recommendation: client-controlled storage, administrator holds keys; vendor documents and verifies. **Blocks P1**: No.
+### DR-17 PDF engine
+WeasyPrint or ReportLab; decide by spike with the payslip. Needed before Phase 3.
 
-## DR-29 Mobile feature scope
-- **Question**: Which features are required on mobile versus web-only (catalogue lists a proposal). **Blocks P1**: No.
+### DR-19 Legal and compliance
+Which labor, payroll, tax, data-protection and invoice rules apply per market? No tax/statutory logic is planned beyond configurable amounts. Needed before Phase 3 and 6.
 
-## DR-30 Meaning of "basic user access history"
-- **Options**: (a) login history only; (b) also key actions (audit covers writes); (c) every page/API view logged (large volume).
-- **Recommendation**: (a) + audit. **Blocks P1**: No (a is in scope).
+### DR-22 Release distribution
+(a) tarball per release; (b) private package index/apt repo; (c) git pull on server. Recommended (a).
 
-## DR-31 Advances/reimbursements and payroll
-- **Question**: Are advances recovered via payroll deductions? **Recommendation**: not in the initial release; Finance tracks them, a Payroll "external deduction" source can be added later through an interface. **Blocks P1**: No.
+### DR-23 Repository hosting and CI
+Where is the repo hosted; which CI and runners (including macOS)? Local scripts remain the source of truth. Needed by P1-J.
 
-## DR-32 Unpaid leave and payroll
-- **Question**: Does approved unpaid leave reduce salary automatically? **Recommendation**: Payroll consumes leave through an optional interface (soft dependency) only if the PO wants it; default is manual/import inputs only. **Blocks P1**: No (before Phase 3).
+### DR-25 / DR-26 Team and scale
+Assumption: small team; up to ~500 employees and ~200 concurrent users per installation. Confirm.
 
-## DR-33 Phase order
-- **Question**: Confirm the proposed order in the roadmap. **Blocks P1**: No.
+### DR-27 Mobile attendance details
+GPS capture and geofencing, selfie, offline check-in, web check-in, mock location handling, location privacy. Phase 2 planning.
 
-## DR-34 JavaScript tool versions
-- **Question/risk**: npm `latest` shows TypeScript 7.x and Vite 8.x; verify what Expo SDK 58, React Native 0.88, ESLint plugins and test tools support.
-- **Recommendation**: Pin versions validated in the P1-A spike. **Blocks P1**: Resolved inside P1-A (not a PO decision unless a compromise is needed).
+### DR-28 Backup storage responsibility
+Recommended: client-controlled off-server storage; administrator holds encryption keys; vendor documents and verifies.
 
-## DR-35 Data retention and deletion
-- **Questions**: Retention periods; can employees/records be permanently deleted (privacy requests)? 
-- **Recommendation**: Deactivate by default; define deletion/anonymization policy before Phase 2 (HR data). **Blocks P1**: No.
+### DR-29 Mobile feature scope
+Confirm which features are mobile (catalogue lists a proposal).
 
-## DR-36 First administrator and installation bootstrap
-- **Options**: (a) CLI bootstrap command creates organization + first admin on the server; (b) web setup wizard on first visit (risk: unauthenticated setup endpoint exposed until used).
-- **Recommendation**: (a). **Blocks P1**: Yes (small).
+### DR-30 "Basic user access history"
+(a) login history; (b) plus key actions via audit; (c) every page view. Recommended (a)+(b).
 
-## DR-37 Payroll source precedence
-- **Question**: When two sources conflict for the same employee/day, which wins? **Recommendation**: manual > import > Attendance module, always visible. **Blocks P1**: No (Phase 3).
+### DR-31 / DR-32 Advances and unpaid leave versus payroll
+Recommended: neither feeds payroll automatically in the initial release; optional interfaces later. Needs PO business rules before Phase 3.
 
-## DR-38 Over-budget expenses
-- **Options**: block, warn, or require extra approval. **Recommendation**: warn and flag. **Blocks P1**: No (Phase 5).
+### DR-33 Phase order
+Confirm the roadmap order.
 
-## DR-39 Field-level encryption for bank/ID numbers
-- **Options**: (a) rely on disk encryption + masking; (b) application-level encryption with key in env (adds key custody and backup concerns).
-- **Recommendation**: (a) initially; revisit before Phase 3. **Blocks P1**: No.
+### DR-35 Data retention and deletion
+Retention periods; deletion/anonymization on request. Recommended: deactivate by default; define policy before Phase 2 (HR data).
 
----
-## Assumptions recorded (used until decided)
+### DR-37 Payroll source precedence
+Recommended manual > import > Attendance module, visible per run.
+
+### DR-38 Over-budget expenses
+Recommended warn and flag (block and extra-approval are options).
+
+### DR-39 Field-level encryption for bank/ID numbers
+(a) disk encryption and masking; (b) application-level encryption with env key (key custody and backup burden). Recommended (a) first; revisit before Phase 3.
+
+### DR-41 Refresh-token grace window
+Strict (no grace) is proposed; a lost refresh response forces re-login. Add a ~10 s replay window only if field data shows it matters.
+
+## Part G. Working assumptions (used until decided)
 | # | Assumption |
 |---|---|
 | A-01 | Ubuntu 24.04 LTS, nginx, systemd, PostgreSQL 18 are the target server stack. |
-| A-02 | Python 3.12, React SPA, Expo SDK 58 are used in plans; plans change if DR-01/02/24 differ. |
-| A-03 | Scope model per DR-10(a) and employee/user separation per DR-11(a) in data-model drafts. |
+| A-02 | Python 3.12, React SPA, TypeScript ~6.0.3, React 19.3.0, Expo SDK 58 are used in plans; plans change if DR-01/02/24/34 differ. |
+| A-03 | Scope model per DR-10 (a to e) and employee/user separation per DR-11(a) in drafts. |
 | A-04 | Disabled modules return `403 MODULE_DISABLED`. |
 | A-05 | One base currency, one organization timezone, English UI first. |
 | A-06 | Up to about 500 employees per installation. |
 | A-07 | Attendance is not required by any other module. |
 | A-08 | No Redis, no Celery in the baseline. |
+| A-09 | No additional work assignments in Phase 1 (DR-21 option a). |
+| A-10 | Taxonomy per DR-40: platform services are consumer-gated and not configurable; `notifications.push` is configurable. |

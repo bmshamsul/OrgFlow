@@ -16,6 +16,8 @@ When a decision changes, add a new ADR that supersedes the old one; do not edit 
 | [009](ADR-009-deployment-model.md) | Deployment model | PROPOSED (model confirmed by PO in the master prompt; awaiting formal ACCEPTED) | DR-13, DR-14, DR-22 |
 | [010](ADR-010-api-strategy.md) | API strategy | PROPOSED | - |
 
+ADRs 001 to 010 received revision notes on 2026-12-10 (Phase 0 final review). No status changed. Decision items DR-40 (taxonomy), DR-41 (refresh grace), DR-42 (milestone gates) were added; see the decision register.
+
 ## Template
 ```
 # ADR-NNN: Title

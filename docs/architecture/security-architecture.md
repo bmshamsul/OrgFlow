@@ -24,22 +24,114 @@ mobile push-credential implications).
 | Mobile | Opaque access token (short life, about 15 min) plus rotating refresh token (about 30 days sliding, with absolute cap). Stored hashed (SHA-256) in the database; shown once. Refresh reuse detection revokes the whole token family. Stored on device in iOS Keychain / Android Keystore via `expo-secure-store`. |
 | Why not JWT | JWTs cannot be revoked before expiry without a server lookup. Immediate deactivation (BR-23) and module/permission freshness need a DB lookup anyway. Opaque tokens avoid key management and algorithm pitfalls. |
 | Deactivation | Deactivating a user deletes/revokes all sessions and tokens in the same transaction. Next request fails with 401. |
-| Brute force | Per-account and per-IP throttling on login (database-backed counters, plus nginx `limit_req`). Temporary lockout with audit entry. No user enumeration in login/reset responses. |
-| Password reset / first login | Depends on email availability (DR-18). Baseline: administrator-initiated reset producing a one-time link/temporary password that forces change. |
+| Brute force | Per-(account, IP) and per-IP throttling with progressive delay (details in section 3a). nginx `limit_req` as a second layer. No hard permanent lockout (it would let an attacker lock out the administrator). No user enumeration in login/reset responses. |
+| Password reset / first login | Two flows, section 3a.5. Baseline works without email (administrator-initiated). Self-service by email only when SMTP is configured (DR-18). |
 | Sessions list / device management | Future (Advanced Security). Tokens are individually revocable already, so it is an extension. |
 | MFA | Future. Login service is a single function with a hook for a second step. |
+
+## 3a. Authentication design requirements (review 2026-12-10)
+Coverage check of the requested topics against ADR-007 and the Phase 1 plan:
+
+| Topic | Status in earlier docs | Resolution (this section) |
+|---|---|---|
+| Web session authentication | Present, thin | 3a.1 |
+| Mobile token authentication | Present | 3a.2 |
+| Refresh token rotation | Present | 3a.2 |
+| Token reuse detection | Present, no failure-mode rules | 3a.2 |
+| Immediate deactivation / revocation | Present | 3a.3 |
+| Secure token storage | Present for mobile; web cookie flags only | 3a.2, 3a.1 |
+| Login throttling | Present, no mechanism without Redis | 3a.4 |
+| Password reset | **Gap**: only mentioned | 3a.5 |
+| CSRF protection | Present in one line; SPA mechanics missing | 3a.1 |
+| Server URL configuration for mobile | **Gap**: only an open decision | 3a.6 |
+| API version compatibility | Partly (426 rule); no server discovery | 3a.7 |
+
+### 3a.1 Web session and CSRF
+- Django session in the database. Cookie `__Host-` prefixed where possible: `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`, no `Domain`. Session key rotated at login and password change; logout flushes the server-side session.
+- Lifetimes (proposed, configurable): idle 30 minutes, absolute 12 hours. Expiry returns 401 `NOT_AUTHENTICATED` and the SPA routes to login.
+- CSRF: Django CSRF middleware enforced on every unsafe method for session-authenticated requests. The SPA reads the token from a dedicated `GET /api/v1/auth/csrf` response (cookie `csrftoken`, not HttpOnly by Django design; the token is not a credential) and sends it in `X-CSRFToken`. The login endpoint is also CSRF-protected. `CSRF_TRUSTED_ORIGINS` is the single configured base URL. Additionally verify `Origin`/`Referer` on unsafe requests.
+- Bearer-token requests are not cookie-authenticated, so CSRF does not apply to them. Authentication classes are separate: a request that presents both is treated as session-authenticated (CSRF enforced). Mobile clients never send cookies by design (React Native stores none for the API client, tested).
+- No tokens in `localStorage` or `sessionStorage` on web.
+
+### 3a.2 Mobile tokens
+- Login: `POST /auth/token` with credentials and device label returns `{access_token, access_expires_at, refresh_token, refresh_expires_at}`. Tokens are 256-bit random values, stored server-side as SHA-256 hashes (high-entropy tokens do not need a slow hash). Lookup by hash.
+- Access lifetime about 15 minutes. Refresh lifetime 30 days sliding with an absolute cap (proposed 90 days).
+- **Rotation**: every refresh returns a new refresh token and invalidates the presented one. Tokens belong to a **family** (one login on one device).
+- **Reuse detection**: presenting an already-rotated or revoked refresh token revokes the entire family (all its access and refresh tokens) and writes a security audit event; the legitimate client must log in again.
+- **No grace window** in the initial design (simplest, strongest). Consequence: if a refresh response is lost in transit, the next refresh looks like reuse and the user logs in again. Clients must serialize refreshes (single-flight) and persist the new token before using it. A short grace window (about 10 s, same response replay) is an option if field data shows this hurts (DR-41).
+- Refresh and token endpoints: throttled, never log tokens, response `Cache-Control: no-store`.
+- Storage: `expo-secure-store` (iOS Keychain with `WHEN_UNLOCKED_THIS_DEVICE_ONLY`; Android Keystore-backed encrypted storage); exclude from iCloud and Android auto-backup; never AsyncStorage, logs or crash reports. Access token kept in memory only; refresh token in secure storage.
+- Logout: `POST /auth/logout` revokes the family; `POST /auth/logout-all` revokes all families of the user. Local wipe even if the network call fails.
+
+### 3a.3 Immediate deactivation and revocation
+- Every authenticated request loads the user and token/session from the database, so there is no stale authorization window. Checks: user `is_active`, token not revoked/expired, session valid.
+- Deactivation, password change/reset by administrator, and `logout-all` revoke sessions and tokens in the same transaction as the change. Password change by the user revokes all other sessions/families.
+- Role and permission changes need no revocation because permissions are evaluated per request.
+- Mobile: 401 `SESSION_REVOKED` triggers wipe of secure storage and return to login; no automatic retry.
+- Deactivated users get the same generic login error as wrong passwords (no enumeration), but the audit/login history records the reason.
+
+### 3a.4 Login throttling (no Redis)
+- Counters derive from the `LoginEvent` table (indexed on identifier-hash and IP and time) so no extra store is needed and it works across gunicorn workers.
+- Policy (proposed): after 5 failures for an (identifier, IP) pair within 15 minutes, add progressive delay (the response waits or returns 429 with `Retry-After`: 30 s, 1 min, 5 min, 15 min cap). Per-IP ceiling (for example 30 failures per 15 minutes across identifiers). Successful login resets the pair counter.
+- No permanent lockout. A lock that blocks the account regardless of IP is deliberately avoided; administrators can force a reset.
+- Real client IP only from nginx via a trusted proxy setting (`X-Forwarded-For` accepted only from localhost). Tested.
+- nginx `limit_req` on `/api/v1/auth/` (burst-tolerant) as a second layer.
+- Responses and timing are the same for unknown user, wrong password and deactivated account (constant-work hash verification against a dummy hash).
+
+### 3a.5 Password reset and first login
+| Flow | When | Steps |
+|---|---|---|
+| Administrator-initiated (always available) | No SMTP, or user has no email | Admin with `accounts.user.reset_password` triggers reset. System creates a one-time temporary password shown **once** to the admin (or a one-time setup link). The account is flagged `must_change_password`. Existing sessions and tokens are revoked. First login forces a new password before any other API call (other endpoints return `PASSWORD_CHANGE_REQUIRED`). Audited. |
+| Self-service by email (only if SMTP configured and DR-18 chooses email login) | User forgot password | `POST /auth/password/reset-request` always returns 202 (no enumeration). A single-use random token, stored hashed, valid 30 minutes, is emailed. `POST /auth/password/reset-confirm` sets the password, invalidates the token and all other reset tokens, revokes sessions/tokens, writes login history. Throttled per IP and per identifier. |
+| First login for new users | Account creation | Same as the administrator flow (temporary password or setup link, forced change). |
+Password rules: minimum length 12, Django common-password and similarity validators, Argon2id. Change requires the current password. No password hints. Full password policy engine is future scope.
+
+### 3a.6 Mobile server URL configuration
+- Entry: manual hostname/URL, QR code, or invite deep link (`orgflow://connect?server=https://host`). An invite link only pre-fills the server address, never carries credentials or tokens.
+- Validation before saving: normalise to `https://host[:port]`; reject `http`, userinfo (`user@`), paths with credentials, and non-HTTPS redirects; require a valid certificate (no bypass, no pinning); call `GET /api/v1/system/info` and require a recognizable OrgFlow response.
+- Show the resolved host and organization display name and ask the user to confirm ("You are connecting to X"), because a custom-scheme deep link can be triggered by a malicious page or app.
+- Stored per installation; changing server requires logout and wipes tokens. One server at a time in the initial release.
+- Android: cleartext traffic disabled; iOS: App Transport Security defaults. No analytics or crash reporting to third parties by default.
+- Phishing consideration: the shared app can connect to any server entered, so users should enter only addresses given by their organization. Documented in user guidance. Per-client branded builds (DR-06b) can pin a server.
+
+### 3a.7 API version compatibility
+- `GET /api/v1/system/info` (unauthenticated, rate-limited, minimal): `{product, server_version, api_versions: ["v1"], min_app_version, organization_display_name?, auth_methods, features_public}`. Nothing about modules, users or configuration. Whether `organization_display_name` is public is a PO call (low risk; helps the confirm screen).
+- Client sends `X-App-Version`, `X-App-Platform`, `X-API-Version-Supported`. Server compares with `min_app_version`; below it returns 426 `APP_UPDATE_REQUIRED`.
+- App declares the API majors it supports. If the server lacks them (app newer than server), the app shows "server upgrade required" and stops.
+- Additive-only changes within a major; unknown response fields ignored.
+
+### 3a.8 Security-sensitive implementation requirements (checklist for P1-E)
+1. Constant-time comparisons; hashed token storage; no token or password in logs, URLs, audit rows, error messages or crash reports.
+2. All credential endpoints POST-only, `no-store`, throttled, CSRF rules as above.
+3. Session/token revocation inside the same DB transaction as the triggering change.
+4. One shared `SessionService` for web sessions and mobile token families so revocation logic exists once.
+5. Argon2id with parameters set above the library defaults appropriate for the VPS size (benchmarked in P1-K); rehash on login when parameters change.
+6. `SECRET_KEY` rotation procedure documented (rotating logs web sessions out; opaque tokens are unaffected).
+7. Admin site disabled or restricted; no default accounts; the bootstrap command (DR-36) is the only way to create the first administrator.
+8. Dependency review for any auth-related package (none planned beyond Django, argon2-cffi).
+
+### 3a.9 Mandatory tests (all automated, P1-E; matrix tests in P1-J)
+Web: login success and failure; session cookie flags present; session key changes at login; CSRF missing/invalid token rejected on login and every unsafe route; Origin mismatch rejected; idle and absolute expiry; logout invalidates server session (old cookie fails); password change revokes other sessions.
+Mobile: token obtain; access expiry; refresh rotation (old token fails); **reuse of an old refresh token revokes the family** (subsequent use of the newest token fails); concurrent refresh with the same token (exactly one wins, family handling per policy); absolute lifetime cap; logout and logout-all; bearer request never needs CSRF; cookie plus bearer treated as session (CSRF enforced).
+Deactivation: deactivating a user with a live session and live token family makes both fail on the next request with 401; deactivated user cannot log in; reactivation does not resurrect old tokens; role removal takes effect immediately; deactivation of the last administrator blocked.
+Throttling: failure counters per (identifier, IP) and per IP; progressive delay; reset on success; spoofed `X-Forwarded-For` ignored from untrusted source; identical responses/timing class for unknown, wrong-password and deactivated.
+Reset: admin reset forces change and blocks other endpoints until done; reset token single-use, expires, invalidated by newer request; email flow does not reveal account existence; sessions revoked on reset.
+Storage/logging: no secrets in logs (log capture assertion in tests); token hashes only in DB (no plaintext column); fixtures contain no real credentials.
+Mobile client: tokens written only to secure storage (mocked module assertion); forced logout wipes storage on `SESSION_REVOKED`; server URL validator rejects http, userinfo, bad certificates, non-OrgFlow responses; update-required and server-too-old screens; refresh single-flight under concurrent requests.
+Version: `/system/info` shape; 426 for low `X-App-Version`; unknown-field tolerance in client contract tests.
 
 ## 4. Authorization
 ### 4.1 Permission model
 Permission code: `<module>.<resource>.<action>` (`payroll.run.process`, `leave.application.approve`).
 Roles grant permissions with a scope (BR-21): `own`, `reports`, `department`, `branch`, `organization`.
-Users hold one or more roles; effective permission is the union per scope. Role definitions are data;
-permission definitions come from module manifests.
+Users hold one or more roles; effective permission is the union of the scopes granted (never an intersection, no deny rules). Role definitions are data;
+permission definitions come from module manifests. Resolution rules, escalation controls and audit events: [authorization-model.md](authorization-model.md).
 
 ### 4.2 Department and branch scope
 Each employee belongs to a department and a branch. A user's accessible departments/branches are derived from their
-employee record plus explicit access grants (`UserAccessGrant`: department or branch with optional "include
-descendants"). The scope resolver turns (user, permission) into a queryset filter, applied inside module selectors.
+employee record plus explicit **access targets on a role assignment** (`RoleAssignmentTarget`: department or branch with optional "include
+descendants"). The scope resolver turns (user, permission) into a queryset filter, applied inside module selectors. Exact semantics,
+examples and test scenarios: [authorization-model.md](authorization-model.md).
 
 ### 4.3 Module/feature gate
 See module-architecture.md section 5. A request is allowed only if the gate passes AND the permission is held AND the

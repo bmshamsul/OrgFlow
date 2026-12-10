@@ -9,9 +9,16 @@ Read this file first in every session. It applies to Kiro and any other coding a
 - If a task depends on an open decision, state the assumption in your output and continue with unrelated work.
 
 ## Current phase
-Phase 0 (documentation only). Until the PO approves Phase 0 and starts Phase 1, do NOT:
-scaffold apps, install application dependencies, create models/migrations, implement auth or APIs,
-configure infrastructure, or deploy.
+Phase 0 is documented and has had its final review (`docs/planning/phase-0-final-review.md`). The repository is documentation only until the PO
+approves Phase 0 and the first Phase 1 milestone. Until then do NOT: scaffold apps, install application dependencies, create models/migrations,
+implement auth or APIs, configure infrastructure, or deploy.
+
+## Phase 1 milestone discipline (once the PO starts Phase 1)
+- Follow `docs/planning/phase-1-implementation-plan.md` section 3: milestones P1-A to P1-L run strictly in order.
+- Do not start milestone N+1 until N meets its exit criteria AND the PO has approved its gate in writing. Stop after each milestone and deliver the report
+  (`docs/planning/phase-1-milestone-reports/`, template in the plan). Never write the PO approval line yourself.
+- A failing exit criterion is fixed or reported, never edited away. Scope changes need a PO decision recorded in the decision register.
+- Do not commit, push, tag or open pull requests without the PO's explicit permission.
 
 ## Non-negotiable product constraints
 1. **Single client per installation, self-hosted.** No shared multi-tenancy: no `tenant_id`, no tenant switching,
@@ -36,14 +43,20 @@ configure infrastructure, or deploy.
 - Add tests for new behavior and for fixed bugs.
 - After meaningful work, update `.kiro/memory/` (append, never delete history; supersede with a new dated ADR).
 
+9. **Platform services are consumer-gated.** Files, notifications, approvals, audit, jobs and the module registry are infrastructure with no business
+   function of their own; they are usable only on behalf of an enabled consuming module/feature (`docs/architecture/module-architecture.md` section 0).
+10. **Organizational assignment is not access.** Where an employee works never grants access. Access comes only from roles, scopes and role-assignment
+    access targets; scopes of multiple roles combine by union (`docs/architecture/authorization-model.md`).
+
 ## Where things are
 - Product scope: `docs/product/feature-catalogue.md` (initial) and `docs/product/product-roadmap.md` (future).
 - Architecture: `docs/architecture/`. Decisions: `docs/adr/`. Open questions: `docs/planning/decision-register.md`.
-- Phase 1 plan: `docs/planning/phase-1-implementation-plan.md`.
+- Phase 1 plan: `docs/planning/phase-1-implementation-plan.md`. Authorization semantics: `docs/architecture/authorization-model.md`. Authentication requirements and tests: `docs/architecture/security-architecture.md` section 3a. Background jobs: `docs/architecture/background-jobs.md`. Review report: `docs/planning/phase-0-final-review.md`.
 
 ## Proposed stack (PROPOSED, not approved; see ADR-001..004)
-Python 3.12 / Django / DRF / PostgreSQL; React web client; React Native + Expo mobile client; nginx + systemd
-on Ubuntu LTS. Final choices live in the ADRs.
+Python 3.12 / Django / DRF / PostgreSQL 18; React 19.3.0 + TypeScript ~6.0.3 (not TypeScript 7) + Vite web client; React Native + Expo SDK 58
+mobile client; nginx + systemd on Ubuntu 24.04 LTS. Versions are verified in `docs/architecture/technology-evaluation.md` section 2a and are confirmed at P1-A.
+Final choices live in the ADRs.
 
 ## Commands
 None yet. Phase 1 will add the verified build, test and lint commands here.

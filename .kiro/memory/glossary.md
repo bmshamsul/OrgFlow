@@ -11,3 +11,8 @@ Full glossary: docs/product/glossary.md.
 - **Approval engine**: Core service used by leave, requisitions, expenses, forms, attendance corrections.
 - **DR-nn / BR-nn / ADR-nnn**: decision register item / business rule / architecture decision record.
 - **PO**: Product Owner, final decision authority.
+
+## Update 2026-12-10 (supersedes "Core modules" wording above)
+- **Platform service**: infrastructure (modules, audit, files, notifications, approvals, jobs); always running; consumer-gated.
+- **Core business capability**: organization, people, accounts (always on, permission-gated).
+- **Access target**: department/branch attached to one role assignment. **Organizational assignment**: where someone works; never grants access.

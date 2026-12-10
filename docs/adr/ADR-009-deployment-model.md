@@ -44,3 +44,6 @@ Option 1.
 
 ## Related
 deployment-architecture.md, operations docs, ADR-005.
+
+## Revision history
+- 2026-12-10 (review): deployment model unchanged (Ubuntu VPS, nginx, systemd, PostgreSQL, no Docker, no microservices). Status unchanged (PROPOSED, awaiting PO sign-off).

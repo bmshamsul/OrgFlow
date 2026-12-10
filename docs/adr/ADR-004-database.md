@@ -37,3 +37,6 @@ Extensions to assess in Phase 1: `pg_trgm` (search), others only with justificat
 
 ## Related
 ADR-005, ADR-009.
+
+## Revision history
+- 2026-12-10 (review): Django 6.1 officially supports PostgreSQL 15+; the project minimum stays 16 by policy and 18 is recommended. Status unchanged (PROPOSED).

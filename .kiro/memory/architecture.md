@@ -15,3 +15,12 @@ Detail: docs/architecture/. Everything below is PROPOSED until the matching ADR 
 - Data model: no `tenant_id`; single Organization row; UUIDv7 keys; audit append-only.
 - Future SaaS: documentation only (architecture-overview.md section 11).
 - Dev environment (2026-12-10): Python 3.12/3.13/3.14, uv, Node 24, pnpm 9, PostgreSQL 18.3, Redis 8.6 (unused), Kiro CLI 2.30.0, Xcode + Android Studio present. Nothing installed or changed.
+
+## Update 2026-12-10 (Phase 0 final review; supersedes the "Core modules" line and related statements above)
+- Taxonomy: **platform services** (modules, audit, files, notifications, approvals, jobs): always running, no business function, consumer-gated (usable only for an enabled consuming module/feature). **Core business capabilities**: organization, people, accounts (always on, permission-gated). **Optional modules**: hr, attendance, leave, payroll, requisitions, tasks, projects, finance, sales, announcements, messaging, documents, calendar, forms. `notifications.push` is a configurable feature (DR-40).
+- Optional modules no longer hard-depend on approvals/files/notifications; they "consume" them. Only hard dependencies: on `people` and `projects -> tasks`.
+- Authorization: union of scopes across roles, no deny rules; access targets (departments/branches) attach to a role assignment, not the user; role administration is organization-scope only in Phase 1; Administrator is an immutable system role. Employee assignment never grants access. See docs/architecture/authorization-model.md.
+- Auth specifics: strict refresh rotation with family reuse revocation, no grace window; throttling from LoginEvent (no Redis); admin-initiated reset always available; `/system/info` for mobile server validation. See security-architecture.md section 3a.
+- Jobs: PostgreSQL queue judged sufficient for the workload, adopted only if the Phase 2 spike passes; critical work uses domain-row state plus reconciler. See background-jobs.md.
+- Version pins (verified 2026-12-10): Python 3.12, Django 6.1.x, TypeScript ~6.0.3 (TypeScript 7 excluded), React 19.3.0, Vite 8.4.x, Expo SDK 58 / RN 0.88.2, Node 24, pnpm 9.15.4. drf-spectacular does not declare Django 6.1 (spike S1; fallback Django 5.2 LTS).
+- Phase 1 is strictly sequential milestones with PO gates (plan section 3). HTTP exposure of organization/people moved to P1-F.

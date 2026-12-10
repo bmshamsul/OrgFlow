@@ -7,7 +7,12 @@
 | Product Owner (PO) | Person who makes final product and architecture decisions. |
 | Organization Manager | Installation-level administrator who configures the organization, enables modules/features and manages roles. A role with specific permissions, not a special code path. |
 | Module | A deployable-together but logically independent business area (for example Payroll, Leave). Has a key, a manifest, dependencies, features and permissions. |
-| Core module | A module that is always enabled and cannot be disabled (organization, accounts, people, modules, audit, approvals, notifications, files). |
+| Platform service | Internal infrastructure (modules, audit, files, notifications, approvals, jobs) that is always running, has no business function of its own, and is usable only on behalf of an enabled consuming module (consumer gate). |
+| Core business capability | Always-on, permission-gated minimum business functions: organization, people, accounts. |
+| Optional module | A business module the Organization Manager may enable or disable. |
+| Consumer gate | Check that the module/feature on whose behalf a platform service is used is enabled. |
+| Access target | A department or branch attached to a user's role assignment to give a department/branch-scoped grant a concrete range. |
+| Organizational assignment | Where an employee works (primary department/branch, optional additional assignments). Never grants access by itself. |
 | Feature | A switchable capability inside a module, identified as `<module>.<feature>`. |
 | Module availability | Whether a module/feature is enabled in this installation. Controlled by the Organization Manager. |
 | Permission | A right to perform an action on a resource type, named `<module>.<resource>.<action>`. |
