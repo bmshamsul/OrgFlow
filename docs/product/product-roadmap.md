@@ -6,7 +6,7 @@ Status: DRAFT. Phases are PROPOSED; the PO decides order and content.
 | Phase | Name | Contents |
 |---|---|---|
 | 0 | Discovery, architecture, planning | This documentation set. |
-| 1 | Core Organization Platform | Repo/tooling, backend, web and mobile foundations, authentication, organization profile, departments, branches, employee directory, users, roles and permissions, module/feature configuration, audit foundation. |
+| 1 | Core Organization Platform | Repo/tooling, backend, web and **Android** mobile foundations (iOS deferred beyond Phase 1), authentication, organization profile, departments, branches, employee directory, users, roles and permissions, module/feature configuration, audit foundation. |
 | 2 | HR and Workflow Foundations | File storage, notifications (in-app, push), approval engine, employee profiles/documents/history/onboarding, attendance (mobile check-in), leave. |
 | 3 | Payroll | Salary structures, source-independent attendance inputs (Attendance module, Excel, CSV, manual), import framework, monthly processing, payslips, reports. |
 | 4 | Requisitions, Tasks, Projects, Forms | Requisitions on the approval engine, tasks, projects, forms. |

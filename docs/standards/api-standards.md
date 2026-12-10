@@ -21,7 +21,13 @@ Status: PROPOSED (ADR-010). Base path: `/api/v1`.
 ## 3. Authorization
 - Every view declares `module` (and `feature` where applicable) and `required_permission`. Undeclared = startup
   failure. See module-architecture.md.
-- Check order: authenticate -> module/feature gate -> permission -> scoped object lookup (404 if outside scope).
+- Check order (DR-09, approved 2026-12-10; each check is separate and independently testable):
+  1. **Authentication**: not authenticated or revoked gives `401` (`NOT_AUTHENTICATED`, `TOKEN_EXPIRED`, `SESSION_REVOKED`); a deactivated user's sessions and tokens are revoked, so they also get `401`.
+  2. **Module gate**: the view's `module` is disabled gives `403 MODULE_DISABLED`.
+  3. **Feature gate**: the view's `feature` is disabled while the module is enabled gives `403 FEATURE_DISABLED`.
+  4. **Permission check**: the caller lacks the required permission gives `403 PERMISSION_DENIED`.
+  5. **Scope-limited object lookup**: the record is loaded through a scope-aware selector; a record outside the caller's scope (or absent) gives `404 NOT_FOUND`. This step is part of the authorization model, not of DR-09.
+  A user who holds every permission, including an administrator, is stopped by steps 2 and 3 exactly like any other user.
 - Responses never include fields the caller lacks permission to see (separate serializers per audience instead of conditional nulls where practical).
 
 ## 4. Resource conventions

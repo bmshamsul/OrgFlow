@@ -51,8 +51,8 @@ Each is a recommendation until the PO approves it. Kiro must not start the miles
 | DR-02 | Django line (rec. 6.1, then 6.2 LTS) | P1-A | **APPROVED by the PO 2026-12-10** |
 | DR-01 | Web framework (rec. Vite SPA) | P1-A | **APPROVED by the PO 2026-12-10** |
 | DR-34 | JS tool pins (TypeScript ~6.0.3, React 19.3.0, ...) | P1-A | **APPROVED by the PO 2026-12-10** |
-| DR-40 | Platform/core taxonomy, `notifications.push` configurable | P1-B | Approval |
-| DR-09 | Disabled-module response (rec. 403 `MODULE_DISABLED`) | P1-B | Approval (low risk) |
+| DR-40 | Platform/core taxonomy (DR-40a) and `notifications.push` configurable (DR-40b) | P1-B | **APPROVED by the PO 2026-12-10** |
+| DR-09 | Disabled-module response (403 `MODULE_DISABLED` / `FEATURE_DISABLED`; order: authentication, module gate, feature gate, permission) | P1-B | **APPROVED by the PO 2026-12-10** |
 | DR-12 | Locale, currency, timezone, language | P1-D | **PO input** |
 | DR-20 | Hierarchy model | P1-D | Approval |
 | DR-21 | Branch/department semantics and additional work assignments | P1-D | **PO input** |
@@ -224,7 +224,7 @@ Gate levels: **G1** = the PO reads the report and answers in writing. **G2** = G
 ### 3.5 Verification command namespace
 Commands are defined in P1-A and recorded in AGENTS.md. Until P1-A completes they do not exist. Intended entry points (`make` targets wrapping the tool commands):
 `make setup`, `make lint` (ruff, ESLint, Prettier check), `make typecheck` (mypy with django-stubs, `tsc --noEmit` per package), `make check-boundaries` (`lint-imports`), `make test-backend` (`uv run pytest backend`),
-`make test-web` (`pnpm --filter web test`), `make test-mobile` (`pnpm --filter mobile test`), `make test-contract` (`manage.py spectacular --validate --fail-on-warn`, regenerate `packages/api-client`, `git diff --exit-code`),
+`make test-web` (`pnpm --filter web test`), `make test-mobile` (`pnpm --filter mobile test`), `make test-contract` (runs `scripts/check_contract.sh`: validates the schema with warnings as errors, regenerates the committed OpenAPI file and generated client in place, fails if either differs from the copy it started with, then type-checks the client; on drift the regenerated files stay in the working tree so they can be committed),
 `make check-security` (`bandit`, `pip-audit`, `pnpm audit --prod`), `make e2e-web`, `make e2e-mobile` (Android emulator only in Phase 1), `make test-all`. Each card lists the subset that applies.
 
 ### 3.6 Milestones

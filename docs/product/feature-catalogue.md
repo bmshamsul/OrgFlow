@@ -3,7 +3,7 @@
 Status: DRAFT. Source: Product Owner Phase 0 master prompt, section 4 (the product requirements baseline).
 "Phase" is the PROPOSED delivery phase (see [product-roadmap.md](product-roadmap.md)); the PO decides ordering.
 "Module" is the module key from [../architecture/module-architecture.md](../architecture/module-architecture.md).
-Kinds (see module-architecture.md section 0): "core" = core business capability, always on, permission-gated; "platform" = infrastructure service, always running, usable only for enabled consuming modules; otherwise the module is optional and configurable.
+Kinds (see module-architecture.md section 0): "core" = core business capability, always on, permission-gated; "platform" = infrastructure service, always available as infrastructure, with execution and processing dependent on enabled consuming modules; otherwise the module is optional and configurable.
 
 Legend for Clients: W = Web, M = Mobile (Android in Phase 1; iOS is deferred beyond Phase 1 and remains a future first-class client). Mobile scope per feature is a PROPOSAL (DR-29).
 
