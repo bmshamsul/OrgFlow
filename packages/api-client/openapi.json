@@ -1,0 +1,48 @@
+{
+    "openapi": "3.0.3",
+    "info": {
+        "title": "OrgFlow API",
+        "version": "0.0.0"
+    },
+    "paths": {
+        "/api/v1/health": {
+            "get": {
+                "operationId": "health",
+                "summary": "Liveness check",
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {}
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Health"
+                                }
+                            }
+                        },
+                        "description": "Process is up"
+                    }
+                }
+            }
+        }
+    },
+    "components": {
+        "schemas": {
+            "Health": {
+                "type": "object",
+                "properties": {
+                    "status": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "status"
+                ]
+            }
+        }
+    }
+}
