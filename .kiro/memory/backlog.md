@@ -23,3 +23,4 @@ Append status changes below with date.
 - 2026-12-10: PO approved the P1-A decisions and dependency list; awaiting the PO's explicit authorization of the P1-A gate (and Xcode selection by the PO). Phase 1 not started.
 - 2026-12-10: P1-A executed on branch feature/orgflow-phase1-p1a (Android + web + backend skeleton, spikes S1-S8 except S5-iOS not run per PO instruction). Report: docs/planning/phase-1-milestone-reports/P1-A.md. Awaiting PO G1 decision, confirmation of the iOS conditional exit, and acknowledgement of dependency deviations. P1-B not started.
 - 2026-12-10: P1-A approved at G1. Next: P1-B (not started; needs PO to review/commit the governance update and authorize in writing). Order now P1-I (Android) before P1-H (Web).
+- 2026-12-10: Governance documents reconciled after G1 (see decisions-log). P1-B not started; awaiting PO review/commit and separate written authorization.

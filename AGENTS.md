@@ -11,7 +11,7 @@ Read this file first in every session. It applies to Kiro and any other coding a
 ## Current phase
 Phase 1 is in progress under strict milestone gates (`docs/planning/phase-1-implementation-plan.md` section 3). PO approvals are logged only in `docs/planning/decision-register.md` Part H.
 - **P1-A (repository, tooling, compatibility spikes) is APPROVED at G1** (2026-12-10), with a conditional exit: the iOS spike was NOT RUN / DEFERRED. Report: `docs/planning/phase-1-milestone-reports/P1-A.md`.
-- **The next milestone is P1-B** (backend foundation and module framework). It has not started and must not start until the PO has reviewed and committed the governance update and authorizes P1-B in writing.
+- **The next milestone is P1-B** (backend foundation and module framework). It has not started. Approval of P1-A does not authorize P1-B: it must not start until the PO has reviewed and committed the governance documentation updates and has given a separate, explicit written authorization of P1-B.
 - Milestone order: P1-A, B, C, D, E, F, G, **I (Android), then H (Web)**, J, K, L. P1-J needs both P1-H and P1-I approved.
 - **Web and Android are both mandatory Phase 1 clients. Android has the higher implementation priority**; this never permits omitting or reducing the web application's approved scope.
 - **iOS remains a future first-class client but is outside Phase 1.** Do not install, configure, build, test or otherwise begin iOS development in Phase 1; do not require Xcode selection for any Phase 1 milestone.

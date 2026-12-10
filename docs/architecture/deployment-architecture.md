@@ -103,10 +103,10 @@ drill. Optional WAL archiving (pgBackRest) for tighter RPO.
 ## 14. Mobile distribution (open, DR-06)
 | Model | How it works | Trade-offs |
 |---|---|---|
-| A. One shared store app | App asks for the server address at first launch (or a QR code/invite link), stores it, talks to that server. One build, one store listing. | Easiest to maintain; one push credential set; server address entry UX; pins to an HTTPS URL; store listing is OrgFlow-branded. |
+| A. One shared store app | App asks for the server address at first launch (or by opening an invite link, which a QR code may encode and the phone's camera or the operating system can open; no in-app QR scanning in Phase 1), stores it, talks to that server. One build, one store listing. | Easiest to maintain; one push credential set; server address entry UX; pins to an HTTPS URL; store listing is OrgFlow-branded. |
 | B. Branded app per client | Separate build per client with embedded server URL, name and icon, and own store accounts or enterprise distribution. | Better client branding, simpler login UX; much heavier release work per client (build, review, accounts, push credentials per client), conflicts with a small team. |
 | C. Hybrid | Shared app by default; branded builds as a paid add-on. | Keeps A as the base. |
-Recommendation: A for the initial release, with server-URL configuration and QR/invite deep links, C later if a client
+Recommendation: A for the initial release, with server-URL configuration and invite deep links (QR codes may encode them; no in-app scanning in Phase 1), C later if a client
 requires it. Needs PO decision because it affects push credentials, support effort and the store accounts.
 
 ## 15. What this deployment deliberately omits

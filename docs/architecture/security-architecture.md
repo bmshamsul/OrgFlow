@@ -87,7 +87,7 @@ Coverage check of the requested topics against ADR-007 and the Phase 1 plan:
 Password rules: minimum length 12, Django common-password and similarity validators, Argon2id. Change requires the current password. No password hints. Full password policy engine is future scope.
 
 ### 3a.6 Mobile server URL configuration
-- Entry: manual hostname/URL, QR code, or invite deep link (`orgflow://connect?server=https://host`). An invite link only pre-fills the server address, never carries credentials or tokens.
+- Entry: manual hostname/URL, or an invite deep link (`orgflow://connect?server=https://host`) opened through operating-system link handling. A QR code may encode the same link and be scanned with the phone's own camera; Phase 1 has **no in-app QR scanner** and no camera dependency. An invite link only pre-fills the server address, never carries credentials or tokens.
 - Validation before saving: normalise to `https://host[:port]`; reject `http`, userinfo (`user@`), paths with credentials, and non-HTTPS redirects; require a valid certificate (no bypass, no pinning); call `GET /api/v1/system/info` and require a recognizable OrgFlow response.
 - Show the resolved host and organization display name and ask the user to confirm ("You are connecting to X"), because a custom-scheme deep link can be triggered by a malicious page or app.
 - Stored per installation; changing server requires logout and wipes tokens. One server at a time in the initial release.
