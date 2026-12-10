@@ -1,0 +1,30 @@
+# Local hooks only (no remote hook repositories, no extra packages).
+# Run: backend/.venv/bin/pre-commit run --all-files   (or `make pre-commit`)
+repos:
+  - repo: local
+    hooks:
+      - id: secret-scan
+        name: secret scan (repo-local)
+        entry: python3 scripts/secret_scan.py
+        language: system
+        pass_filenames: true
+      - id: ruff
+        name: ruff check
+        entry: backend/.venv/bin/ruff check --config backend/pyproject.toml
+        language: system
+        types: [python]
+      - id: ruff-format
+        name: ruff format check
+        entry: backend/.venv/bin/ruff format --check --config backend/pyproject.toml
+        language: system
+        types: [python]
+      - id: prettier
+        name: prettier check
+        entry: pnpm exec prettier --check
+        language: system
+        types_or: [ts, tsx, javascript, json, yaml]
+      - id: eslint
+        name: eslint
+        entry: pnpm exec eslint
+        language: system
+        types_or: [ts, tsx, javascript]

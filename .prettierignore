@@ -1,0 +1,17 @@
+node_modules
+dist
+build
+.expo
+coverage
+pnpm-lock.yaml
+uv.lock
+packages/api-client/src/generated
+packages/api-client/openapi.json
+mobile/android
+mobile/ios
+backend
+docs
+.kiro
+playwright-report
+test-results
+*.md
