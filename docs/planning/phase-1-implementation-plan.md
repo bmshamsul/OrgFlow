@@ -224,7 +224,7 @@ Gate levels: **G1** = the PO reads the report and answers in writing. **G2** = G
 ### 3.5 Verification command namespace
 Commands are defined in P1-A and recorded in AGENTS.md. Until P1-A completes they do not exist. Intended entry points (`make` targets wrapping the tool commands):
 `make setup`, `make lint` (ruff, ESLint, Prettier check), `make typecheck` (mypy with django-stubs, `tsc --noEmit` per package), `make check-boundaries` (`lint-imports`), `make test-backend` (`uv run pytest backend`),
-`make test-web` (`pnpm --filter web test`), `make test-mobile` (`pnpm --filter mobile test`), `make test-contract` (runs `scripts/check_contract.sh`: validates the schema with warnings as errors, regenerates the committed OpenAPI file and generated client in place, fails if either differs from the copy it started with, then type-checks the client; on drift the regenerated files stay in the working tree so they can be committed),
+`make test-web` (`pnpm --filter web test`), `make test-mobile` (`pnpm --filter mobile test`), `make test-contract` (runs `scripts/check_contract.sh`: validates the schema with warnings as errors, exports the schema and generates the client into a temporary directory, never writing the committed files, fails if either differs from the committed copy, if the generator or the export fails or produces no output, or if the client does not type-check, then removes the temporary directory; `make schema` is the only command that regenerates the committed files; revised 2026-12-11 for findings F-02 and F-03),
 `make check-security` (`bandit`, `pip-audit`, `pnpm audit --prod`), `make e2e-web`, `make e2e-mobile` (Android emulator only in Phase 1), `make test-all`. Each card lists the subset that applies.
 
 ### 3.6 Milestones
