@@ -1,0 +1,59 @@
+[project]
+name = "orgflow-backend"
+version = "0.0.0"
+description = "OrgFlow backend (Django modular monolith). P1-A skeleton only."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "django>=6.1,<6.2",
+    "djangorestframework>=3.18,<3.19",
+    "drf-spectacular>=0.30,<0.31",
+    "psycopg[binary]>=3.3,<3.4",
+    "argon2-cffi>=25.1,<26",
+    "gunicorn>=27.0,<28",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2,<10",
+    "pytest-django>=4.14,<5",
+    "ruff>=0.17,<0.18",
+    "mypy>=2.4,<3",
+    "django-stubs[compatible-mypy]>=6.1,<6.2",
+    "djangorestframework-stubs>=3.18,<3.19",
+    "import-linter>=2.17,<3",
+    "bandit>=1.9,<2",
+    "pip-audit>=2.10,<3",
+    "pre-commit>=4.7,<5",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "orgflow.settings"
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["boundary_fixture"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "DJ"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/*" = ["S101", "S105", "S106", "S603", "S607"]
+
+[tool.mypy]
+python_version = "3.12"
+plugins = ["mypy_django_plugin.main", "mypy_drf_plugin.main"]
+strict = true
+exclude = ["boundary_fixture/"]
+
+[tool.django-stubs]
+django_settings_module = "orgflow.settings"
+
+[tool.bandit]
+exclude_dirs = ["tests", ".venv", "boundary_fixture"]

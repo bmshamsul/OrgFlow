@@ -22,7 +22,7 @@ databases only.
 | Web E2E | Critical journeys in a real browser against a seeded test backend | Playwright | PR + nightly |
 | Mobile unit/component | Screens, hooks, secure storage wrapper | Jest (jest-expo), React Native Testing Library | every commit |
 | Android E2E | Critical flows on emulator | Maestro (candidate; verify with Expo SDK 58 in Phase 1 spike) or Detox | nightly/pre-release |
-| iOS E2E | Critical flows on simulator | Maestro/Detox | nightly/pre-release (needs macOS runner) |
+| iOS E2E | Critical flows on simulator | Maestro/Detox | **Deferred beyond Phase 1** (not a Phase 1 requirement; needs a macOS runner when scheduled) |
 | Security | Static + dynamic checks | bandit, pip-audit, npm audit, ESLint security rules, OWASP ZAP baseline | CI + pre-release |
 | Install/upgrade | Fresh install and upgrade on a clean Ubuntu VM | scripted checklist | each release |
 | Backup/restore | Restore drill | scripted checklist | each release + quarterly in production |
@@ -45,7 +45,7 @@ They are implemented in P1-E and P1-F and gated by the milestone exit criteria i
 Administrator separation (authorization-model.md section 6a, tests 12 and 16 to 23) is mandatory: the Administrator permission set equals the reviewed baseline and contains no business or sensitive permission; registering new permissions never changes any role's grants (upgrade snapshot test); a bootstrap administrator is denied on every business-data route in the authorization matrix; sensitive grants need `accounts.role.grant_sensitive`, are audited at security severity and cannot be self-assigned.
 
 ## 3b. Toolchain compatibility and reproducibility tests (P1-A)
-Every compatibility claim that metadata does not prove is tested by a spike with a stated fallback (Phase 1 plan P1-A, spikes S1 to S8): pytest-django with the selected Django, drf-spectacular schema validation, django-stubs type checking, the OpenAPI generator under the pinned TypeScript, ESLint and typescript-eslint, Vitest with jsdom and Testing Library, Jest with jest-expo and the React Native test renderer, Metro with pnpm, Expo peer dependencies (`npx expo install --check`, `npx expo-doctor`) and the Android emulator. iOS simulator and build checks additionally require the full Xcode developer directory to be selected by the PO; without it they are reported BLOCKED, never as passed. `make check-lockfiles` proves frozen installs reproduce the committed lockfile baselines.
+Every compatibility claim that metadata does not prove is tested by a spike with a stated fallback (Phase 1 plan P1-A, spikes S1 to S8): pytest-django with the selected Django, drf-spectacular schema validation, django-stubs type checking, the OpenAPI generator under the pinned TypeScript, ESLint and typescript-eslint, Vitest with jsdom and Testing Library, Jest with jest-expo and the React Native test renderer, Metro with pnpm, Expo peer dependencies (`npx expo install --check`, `npx expo-doctor`) and the Android emulator. iOS simulator and build checks are not part of Phase 1 (deferred); they are reported NOT RUN / DEFERRED, never as passed. `make check-lockfiles` proves frozen installs reproduce the committed lockfile baselines.
 
 ## 4. Module and feature availability tests (mandatory)
 1. **Meta-test**: every URL pattern, task and event handler declares a module (and feature if applicable); failure
@@ -80,12 +80,12 @@ Every compatibility claim that metadata does not prove is tested by a spike with
 Component and hook tests with MSW mocking the OpenAPI-typed API; accessibility checks (axe) on key screens;
 Playwright journeys: login, directory search, role assignment, module toggle. Visual regression is not required initially.
 
-## 7. Android and iOS tests
+## 7. Android tests (iOS tests are deferred beyond Phase 1)
 - Unit/component via Jest.
-- E2E smoke on Android emulator and iOS simulator: install, enter server URL, login, directory, role-aware navigation,
+- E2E smoke on the Android emulator: install, enter server URL, login, directory, role-aware navigation,
   logout, forced re-login on 401 `SESSION_REVOKED`, update-required screen on 426.
 - Manual device test checklist per release: push receipt (real devices), location permission flows, background/foreground token refresh, poor network and offline retry (idempotent calls), file upload from camera/gallery.
-- iOS and Android builds both run in CI/pre-release; failures on either block release.
+- Android builds run in CI/pre-release and failures block release. iOS builds and tests are added when the PO schedules iOS; they are not part of Phase 1 gates.
 
 ## 8. Data and fixtures
 - Synthetic data only. A seed command creates a demo organization with departments, branches, roles and users for

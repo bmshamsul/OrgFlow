@@ -37,3 +37,15 @@ media/
 backups/
 *.log
 *.dump
+
+# P1-A additions
+mobile/android/
+mobile/ios/
+.expo/
+expo-env.d.ts
+web/dist/
+web/test-results/
+web/playwright-report/
+*.tsbuildinfo
+.mypy_cache/
+.DS_Store

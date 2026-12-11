@@ -6,7 +6,7 @@ Status: DRAFT. Phases are PROPOSED; the PO decides order and content.
 | Phase | Name | Contents |
 |---|---|---|
 | 0 | Discovery, architecture, planning | This documentation set. |
-| 1 | Core Organization Platform | Repo/tooling, backend, web and mobile foundations, authentication, organization profile, departments, branches, employee directory, users, roles and permissions, module/feature configuration, audit foundation. |
+| 1 | Core Organization Platform | Repo/tooling, backend, web and **Android** mobile foundations (iOS deferred beyond Phase 1), authentication, organization profile, departments, branches, employee directory, users, roles and permissions, module/feature configuration, audit foundation. |
 | 2 | HR and Workflow Foundations | File storage, notifications (in-app, push), approval engine, employee profiles/documents/history/onboarding, attendance (mobile check-in), leave. |
 | 3 | Payroll | Salary structures, source-independent attendance inputs (Attendance module, Excel, CSV, manual), import framework, monthly processing, payslips, reports. |
 | 4 | Requisitions, Tasks, Projects, Forms | Requisitions on the approval engine, tasks, projects, forms. |
@@ -15,7 +15,7 @@ Status: DRAFT. Phases are PROPOSED; the PO decides order and content.
 | 7 | Communication and Collaboration | Announcements, messaging, documents, calendar. |
 | 8 | Reports consolidation and release hardening | Department reports, reports hub, performance and security hardening, installer/upgrade polish, client pilot. |
 
-Mobile (Android and iOS) work is part of every phase for features marked M in the catalogue. It is not deferred.
+Mobile work is part of every phase for features marked M in the catalogue and is not deferred behind web. In Phase 1 mobile means **Android** (web and Android are both mandatory; Android has the higher implementation priority). **iOS is deferred beyond Phase 1, not removed**; it stays a future first-class client and the PO schedules it in a later plan revision.
 
 Ordering rationale: approvals, files and notifications are prerequisites for leave, requisitions and expenses, so
 they come first. Payroll is placed before the collaboration features because it is a core business value and has the

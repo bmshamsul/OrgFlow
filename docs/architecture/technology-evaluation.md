@@ -16,7 +16,7 @@ at scaffolding time (Phase 1, step 1) because the ecosystem moves.
 | PostgreSQL | 18.3 (Homebrew), running | Matches the proposed production version. |
 | Redis | 8.6.3 (Homebrew), running | Installed but NOT in the proposed baseline (section 7). |
 | Kiro CLI | 2.30.0 | `kiro` binary not on PATH; `kiro-cli` is. |
-| Xcode / Android Studio | Present in /Applications | `xcodebuild` is not active (command line tools selected). Needed for local mobile builds in Phase 1. |
+| Xcode / Android Studio | Present in /Applications | `xcodebuild` is not active (command line tools selected). Needed only for iOS builds, which are deferred beyond Phase 1; Android Studio is what Phase 1 mobile builds use. |
 | nginx | Not installed | Not needed in Phase 0/early dev; Vite dev server and Django dev server suffice locally. |
 | Docker | Installed (29.5.2) | Present on the machine; **not used and not to be used by this project**. |
 | Java, watchman, adb | Not found | `watchman` helps React Native Metro on macOS; install only if needed. |
@@ -67,7 +67,7 @@ Django 6.1 documentation, Procrastinate documentation. The installed developer t
 | Vite | 8.4.2; engines Node ^20.19 or >=22.12. `@vitejs/plugin-react` 6.3.1 peers `vite ^8`. Vitest 5.1.2 peers vite `^6.4 \|\| ^7 \|\| ^8`. | Vite 8 with plugin-react 6 and Vitest 5 is a consistent set. |
 | ESLint | 10.16.0; typescript-eslint 8.75 supports ESLint `^8.57 \|\| ^9 \|\| ^10`; eslint-plugin-react-hooks accepts ESLint 10. | OK with TypeScript ~6.0.3. |
 | Testing libraries | Playwright 1.65.2; React Native Testing Library 14.1.1 (react-native >= 0.78, react >= 19, jest >= 29); jest-expo 58.0.16 (jest 29 or 30). | OK. E2E mobile tool (Maestro/Detox) still needs the spike. |
-| Xcode / Android | Xcode.app and Android Studio present; `xcode-select` points to command line tools only. SDK 58 targets iOS 27 and needs a recent Xcode. | Developer must select the full Xcode (`xcode-select`, needs sudo; not done here) before iOS builds. Recorded as P1-I prerequisite. |
+| Xcode / Android | Xcode.app and Android Studio present; `xcode-select` points to command line tools only. SDK 58 targets iOS 27 and needs a recent Xcode. | Selecting the full Xcode is needed only when iOS is scheduled; it is **not** a Phase 1 prerequisite (iOS deferred, decision register Part H). |
 
 Resulting pins to be confirmed in the P1-A spike (all PROPOSED): Python 3.12; Django 6.1.x; DRF 3.18.x; drf-spectacular 0.30.x (verified in spike); psycopg 3.3.x; Node 24 LTS (installed 24.15.0);
 pnpm 9.15.4; React 19.3.0; TypeScript ~6.0.3; Vite 8.4.x; Expo SDK 58 with RN 0.88.2; ESLint 10 and typescript-eslint 8.75.x. None of these versions has been installed. The finalized dependency list with companions and the lockfile rules is in the Phase 1 plan section 2.4; spikes S1 to S8 in the P1-A card test every compatibility claim that metadata alone does not prove.

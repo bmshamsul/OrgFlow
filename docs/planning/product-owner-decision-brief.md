@@ -5,6 +5,9 @@ Status: **briefing only. No decision in this document is made or approved.** Eve
 Nothing was installed, built, committed or deployed to prepare this brief. All ADRs are still PROPOSED. Authoritative definitions live in
 [decision-register.md](decision-register.md); this brief explains them and does not replace them. Where this brief and the register differ, the register wins and the difference is listed in section E.2.
 
+## PO responses recorded (2026-12-10)
+The PO approved DR-24, DR-02 (Django 5.2 LTS fallback if S1 fails), DR-01, DR-34, DR-42 and the plan section 2.4 dependency list, and will select the full Xcode before P1-A. These are logged in [decision-register.md Part H](decision-register.md). The P1-A gate is **not yet authorized**. The rest of this brief is unchanged and still lists those items as originally asked.
+
 ## Revision 2 (2026-12-10, after the PO's review): what changed and what to read
 The PO asked for six documentation changes before Phase 1 approval. All are made; none is an approval. Items that need your decision are marked **(PO)**.
 1. **Administrator permissions (DR-10f, PO):** redesigned. The Administrator no longer holds all permissions; it holds a fixed installation-management baseline. Sensitive and business-data permissions need explicitly assigned roles; new permissions are never granted automatically; no self-assignment; union model and no-deny rule unchanged. Read [authorization-model.md section 6a](../architecture/authorization-model.md) and the new sub-item 10f in [decision-register.md](decision-register.md). Your decisions: f1 (baseline list), f2 (who may grant sensitive permissions), f3 (one-person installations).

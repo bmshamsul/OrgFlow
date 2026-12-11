@@ -87,7 +87,7 @@ Coverage check of the requested topics against ADR-007 and the Phase 1 plan:
 Password rules: minimum length 12, Django common-password and similarity validators, Argon2id. Change requires the current password. No password hints. Full password policy engine is future scope.
 
 ### 3a.6 Mobile server URL configuration
-- Entry: manual hostname/URL, QR code, or invite deep link (`orgflow://connect?server=https://host`). An invite link only pre-fills the server address, never carries credentials or tokens.
+- Entry: manual hostname/URL, or an invite deep link (`orgflow://connect?server=https://host`) opened through operating-system link handling. A QR code may encode the same link and be scanned with the phone's own camera; Phase 1 has **no in-app QR scanner** and no camera dependency. An invite link only pre-fills the server address, never carries credentials or tokens.
 - Validation before saving: normalise to `https://host[:port]`; reject `http`, userinfo (`user@`), paths with credentials, and non-HTTPS redirects; require a valid certificate (no bypass, no pinning); call `GET /api/v1/system/info` and require a recognizable OrgFlow response.
 - Show the resolved host and organization display name and ask the user to confirm ("You are connecting to X"), because a custom-scheme deep link can be triggered by a malicious page or app.
 - Stored per installation; changing server requires logout and wipes tokens. One server at a time in the initial release.
@@ -223,6 +223,17 @@ record is in scope.
 - Unattended security upgrades; fail2ban for SSH.
 - Backups encrypted before leaving the server; restore tested (see operations docs).
 - Dependency hygiene: lockfiles, `pip-audit`, `npm audit`, review of new dependencies (AGENTS.md rule).
+
+### 11a. Accepted dependency advisories (open register; revisit at every Expo SDK upgrade and when fixes exist)
+Accepted by the PO at the P1-A G1 gate (2026-12-10, decision-register.md Part H). `pnpm audit --prod` reports eight moderate findings (five distinct advisories). They are reached through Expo CLI and Jest tooling (build-time and test-time, not shipped in the app bundle) and no patched version is compatible with the Expo SDK 58 pinned tree. The policy gate is: no high or critical advisories (`pnpm audit --prod --audit-level=high`); `pip-audit` must be clean.
+| Advisory | Package | Vulnerable range | Patched | Status |
+|---|---|---|---|---|
+| GHSA-g3hv-75wg-m249 | minimatch | >=7.0.0 <11.0.1 | >=11.0.1 | Accepted, revisit |
+| GHSA-c859-jr93-m5j4 | minimatch | >=7.4.0 <=11.0.7 | >=11.0.8 | Accepted, revisit |
+| GHSA-3g3m-2fjr-6pw4 | glob | >=9.0.0 <13.0.7 | >=13.0.7 | Accepted, revisit |
+| GHSA-qxr8-q827-836c | glob | >=13.0.5 <=14.0.5 | >=14.0.6 | Accepted, revisit |
+| GHSA-c6wh-w8c3-cv3g | glob | <=14.0.5 | >=14.0.6 | Accepted, revisit |
+Resolved earlier: three high-severity `js-yaml` advisories, removed by a root pnpm override to `js-yaml` >=4.3.2 (approved deviation; Expo doctor, export and prebuild still pass).
 
 ## 12. Threat summary and mitigations
 | Risk | Mitigation |

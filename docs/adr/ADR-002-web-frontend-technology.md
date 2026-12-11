@@ -40,3 +40,4 @@ ADR-006, ADR-010, technology-evaluation section 5.
 
 ## Revision history
 - 2026-12-10 (review): version pins added (TypeScript ~6.0.3, React 19.3.0, Vite 8.4.x). Recommendation unchanged; still awaiting DR-01. Status unchanged (PROPOSED).
+- 2026-12-10: the PO approved DR-01 (Vite SPA) and DR-34 (toolchain pins) in the decision register. The ADR status is unchanged (PROPOSED); only the PO marks it ACCEPTED.

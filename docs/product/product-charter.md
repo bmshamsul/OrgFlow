@@ -40,8 +40,7 @@ cross-tenant authorization. A future SaaS conversion is a documentation concern 
 8. Obtain PO approval before major architecture decisions.
 
 ## Clients
-Web (responsive), Android, iOS. All three are in the initial roadmap and share one backend and one
-authorization model.
+Web (responsive), Android and iOS share one backend and one authorization model. Web and Android are the Phase 1 clients (Android has the higher implementation priority); iOS remains a future first-class client and is deferred beyond Phase 1 (decision register Part H, 2026-12-10).
 
 ## Goals (initial release)
 - Everything listed in [feature-catalogue.md](feature-catalogue.md).

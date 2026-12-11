@@ -9,12 +9,16 @@ Read this file first in every session. It applies to Kiro and any other coding a
 - If a task depends on an open decision, state the assumption in your output and continue with unrelated work.
 
 ## Current phase
-Phase 0 is documented and has had its final review (`docs/planning/phase-0-final-review.md`). The repository is documentation only until the PO
-approves Phase 0 and the first Phase 1 milestone. Until then do NOT: scaffold apps, install application dependencies, create models/migrations,
-implement auth or APIs, configure infrastructure, or deploy.
+Phase 1 is in progress under strict milestone gates (`docs/planning/phase-1-implementation-plan.md` section 3). PO approvals are logged only in `docs/planning/decision-register.md` Part H.
+- **P1-A (repository, tooling, compatibility spikes) is APPROVED at G1** (2026-12-10), with a conditional exit: the iOS spike was NOT RUN / DEFERRED. Report: `docs/planning/phase-1-milestone-reports/P1-A.md`.
+- **The next milestone is P1-B** (backend foundation and module framework). It has not started. Approval of P1-A does not authorize P1-B: it must not start until the PO has reviewed and committed the governance documentation updates and has given a separate, explicit written authorization of P1-B.
+- Milestone order: P1-A, B, C, D, E, F, G, **I (Android), then H (Web)**, J, K, L. P1-J needs both P1-H and P1-I approved.
+- **Web and Android are both mandatory Phase 1 clients. Android has the higher implementation priority**; this never permits omitting or reducing the web application's approved scope.
+- **iOS remains a future first-class client but is outside Phase 1.** Do not install, configure, build, test or otherwise begin iOS development in Phase 1; do not require Xcode selection for any Phase 1 milestone.
+- Until a milestone is authorized, do NOT implement it. Do not pull later-milestone work (authentication is P1-E, authorization is P1-F, organization and people domain is P1-D) into an earlier one.
 
-## Phase 1 milestone discipline (once the PO starts Phase 1)
-- Follow `docs/planning/phase-1-implementation-plan.md` section 3: milestones P1-A to P1-L run strictly in order.
+## Phase 1 milestone discipline
+- Follow `docs/planning/phase-1-implementation-plan.md` section 3: milestones run strictly in the order listed under "Current phase" (A to G, then I, then H, then J, K, L).
 - Do not start milestone N+1 until N meets its exit criteria AND the PO has approved its gate in writing. Stop after each milestone and deliver the report
   (`docs/planning/phase-1-milestone-reports/`, template in the plan). Never write the PO approval line yourself.
 - A failing exit criterion is fixed or reported, never edited away. Scope changes need a PO decision recorded in the decision register.
@@ -31,7 +35,7 @@ implement auth or APIs, configure infrastructure, or deploy.
 5. **Module availability is separate from user permissions.** A request must pass both checks.
    Disabled modules/features are blocked in API, direct URLs and background jobs.
 6. **Security is enforced on the backend.** Frontend checks are usability only.
-7. Web, Android and iOS are all first-class clients over one REST API.
+7. Web, Android and iOS are all first-class clients over one REST API (long-term direction). Phase 1 delivers web and Android only; iOS is deferred, not removed.
 8. Do not invent business requirements. Record assumptions and open questions.
 
 ## Working rules
@@ -59,5 +63,13 @@ Python 3.12 / Django / DRF / PostgreSQL 18; React 19.3.0 + TypeScript ~6.0.3 (no
 mobile client; nginx + systemd on Ubuntu 24.04 LTS. Versions are verified in `docs/architecture/technology-evaluation.md` section 2a and are confirmed at P1-A.
 Final choices live in the ADRs.
 
-## Commands
-None yet. Phase 1 will add the verified build, test and lint commands here.
+## Commands (verified in P1-A, run from the repository root)
+Prerequisites: Python 3.12 via uv, Node 24, pnpm 9.15.4, a local PostgreSQL with the development roles (`make dev-db`, local only, no passwords created). The backend needs `ORGFLOW_SECRET_KEY`; the Makefile supplies a throwaway random value per run.
+- `make setup`: frozen installs (`uv sync --frozen`, `pnpm install --frozen-lockfile`).
+- `make lint`, `make typecheck`, `make check-boundaries`.
+- `make test-backend`, `make test-web`, `make test-mobile`, `make e2e-web` (needs `pnpm exec playwright install chromium` once).
+- `make test-contract` (schema and generated client drift) and `make schema` (regenerate them).
+- `make check-security` (bandit, pip-audit, `pnpm audit --prod --audit-level=high`, secret scan) and `make check-lockfiles`.
+- `make test-all` runs everything except `e2e-web`; `make pre-commit` runs the local hooks.
+- Android (not in `test-all`): set `JAVA_HOME` to a JDK and `ANDROID_HOME`, then `cd mobile && npx expo prebuild --platform android --no-install` and `cd android && ./gradlew app:assembleDebug`; dev API URL via `EXPO_PUBLIC_API_URL`. `mobile/android/` is generated and ignored.
+- iOS is deferred beyond Phase 1 (PO decision at the P1-A G1 gate, decision-register Part H); there are no iOS commands.

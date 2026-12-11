@@ -27,3 +27,22 @@ Single-client self-hosted; no multi-tenancy; no Docker; no microservices; Web+An
 
 ## 2026-12-10: Revision 2 after PO review of the decision brief (no approvals recorded)
 - Proposed (not decided): DR-10f Administrator separation; DR-43 responsibility for installation/upgrades/maintenance/support (no recommendation on the business model). ADR statuses unchanged. Brief: docs/planning/product-owner-decision-brief.md.
+
+## 2026-12-10: PO approvals recorded (source: PO message; log in decision-register.md Part H)
+- APPROVED: DR-24 Python 3.12; DR-02 Django 6.1 (Django 5.2 LTS fallback if S1 fails); DR-01 Vite SPA; DR-34 toolchain pins; DR-42 sequential gated milestones; plan 2.4 dependency list (rev 2).
+- PO will select the full Xcode before P1-A; Kiro changes no machine configuration. P1-A gate NOT yet authorized; no implementation started. ADR statuses unchanged (PROPOSED).
+
+## 2026-12-10: P1-A execution notes (no new approvals)
+- PO instruction recorded: Android priority, iOS out of current scope (C-11 unchanged pending PO confirmation); P1-A authorized. Deviations needing PO acknowledgement: @jest/globals, pnpm js-yaml override, auto-install-peers=false. Moderate audit findings waived (Expo/Jest tooling).
+
+## 2026-12-10: P1-A G1 approved (source: PO message "Approve all" plus written instruction; log in decision-register.md Part H)
+- P1-A APPROVED at G1; S5-iOS NOT RUN / DEFERRED (conditional exit). iOS deferred beyond Phase 1, not removed (C-11 long-term direction unchanged). Phase 1 mobile = Android. Web and Android both mandatory; Android higher implementation priority.
+- Approved deviations: .npmrc auto-install-peers=false, @jest/globals, root pnpm override for js-yaml. Eight moderate advisories (5 distinct, minimatch/glob via Expo CLI and Jest tooling) accepted; revisit at fixes and Expo SDK upgrades (security-architecture.md 11a).
+- Plan revision 3: milestone order A-G, I (Android), H (Web), J, K, L; P1-I depends on P1-G and DR-06 (not P1-H); P1-J needs both H and I approved. P1-B is next and NOT started. ADR statuses unchanged.
+
+## 2026-12-10: Governance reconciliation (documentation only; no new decisions)
+- Obsolete pre-G1 statements reconciled (plan opening and approval record, register Part H earlier rows marked SUPERSEDED, P1-A report marked resolved-by-G1, ADR-003 Phase 1 testing wording). Recorded PO scope clarification: invite/server-connection links opened through OS link handling; QR may encode the same link; no in-app QR scanning and no camera dependency in Phase 1. P1-B still NOT started and needs separate written PO authorization. ADR statuses unchanged.
+
+## 2026-12-10: DR-40a approved, ADR-008 ACCEPTED (source: PO instruction; log in decision-register.md Part H)
+- DR-40a APPROVED (four categories, four gates, four design rules) with clarifications: platform services are always available as infrastructure, execution and processing depend on enabled consumers, no independent business workflows; `notifications.push` is a feature governed separately by DR-40b (configurable, default on, unchanged). DR-40b and DR-09 approved earlier the same day.
+- ADR-008 ACCEPTED with scope limited to DR-40a/40b/09. ADR-005 stays PROPOSED (potential acceptance limited to the modular-monolith decision; DR-03/04/07/17 open). P1-B NOT authorized. The "always running" wording for platform services in earlier memory entries is superseded by "always available as infrastructure".

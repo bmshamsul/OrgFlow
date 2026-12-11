@@ -1,0 +1,8 @@
+[importlinter]
+root_package = orgflow
+
+[importlinter:contract:health-is-leaf]
+name = The settings module must not import application code
+type = forbidden
+source_modules = orgflow.settings
+forbidden_modules = orgflow.health
