@@ -2,18 +2,16 @@
     "openapi": "3.0.3",
     "info": {
         "title": "OrgFlow API",
-        "version": "0.0.0"
+        "version": "0.1.0"
     },
     "paths": {
         "/api/v1/health": {
             "get": {
                 "operationId": "health",
+                "description": "Liveness: the process is up. Public; module-independent.",
                 "summary": "Liveness check",
                 "tags": [
-                    "api"
-                ],
-                "security": [
-                    {}
+                    "health"
                 ],
                 "responses": {
                     "200": {
@@ -25,13 +23,117 @@
                             }
                         },
                         "description": "Process is up"
+                    },
+                    "500": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "Internal error"
                     }
-                }
+                },
+                "x-orgflow-module": "system",
+                "x-orgflow-access": "public"
+            }
+        },
+        "/api/v1/system/info": {
+            "get": {
+                "operationId": "systemInfo",
+                "description": "Server discovery for clients (mobile server-URL validation, compatibility checks).\n\nPublic and rate-limited (`RATE_LIMITED`). Returns only product, versions and authentication\nmethods.",
+                "summary": "Server discovery: product, versions and authentication methods",
+                "tags": [
+                    "system"
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SystemInfo"
+                                }
+                            }
+                        },
+                        "description": "Server information"
+                    },
+                    "429": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "Rate limited (RATE_LIMITED)"
+                    }
+                },
+                "x-orgflow-module": "system",
+                "x-orgflow-access": "public"
             }
         }
     },
     "components": {
         "schemas": {
+            "ErrorBody": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    },
+                    "message": {
+                        "type": "string"
+                    },
+                    "details": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ErrorDetail"
+                        }
+                    },
+                    "request_id": {
+                        "type": "string",
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "code",
+                    "details",
+                    "message",
+                    "request_id"
+                ]
+            },
+            "ErrorDetail": {
+                "type": "object",
+                "properties": {
+                    "field": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "code": {
+                        "type": "string"
+                    },
+                    "message": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "code",
+                    "field",
+                    "message"
+                ]
+            },
+            "ErrorResponse": {
+                "type": "object",
+                "properties": {
+                    "error": {
+                        "$ref": "#/components/schemas/ErrorBody"
+                    }
+                },
+                "required": [
+                    "error"
+                ]
+            },
             "Health": {
                 "type": "object",
                 "properties": {
@@ -41,6 +143,39 @@
                 },
                 "required": [
                     "status"
+                ]
+            },
+            "SystemInfo": {
+                "type": "object",
+                "properties": {
+                    "product": {
+                        "type": "string"
+                    },
+                    "server_version": {
+                        "type": "string"
+                    },
+                    "supported_api_versions": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "minimum_app_version": {
+                        "type": "string"
+                    },
+                    "auth_methods": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "required": [
+                    "auth_methods",
+                    "minimum_app_version",
+                    "product",
+                    "server_version",
+                    "supported_api_versions"
                 ]
             }
         }

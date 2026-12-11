@@ -36,3 +36,8 @@ Detail: docs/architecture/. Everything below is PROPOSED until the matching ADR 
 
 ## Update 2026-12-10 (iOS deferral and milestone order)
 - iOS is outside Phase 1 (deferred, not removed); no Xcode requirement for Phase 1; Phase 1 mobile = Android (Expo SDK 58, emulator AVD present). Web and Android both mandatory; Android first: P1-I before P1-H. The statement above that Xcode is needed for local mobile builds in Phase 1 is superseded.
+
+## Update 2026-12-12 (P1-B)
+- backend/orgflow/common: config (fail-fast env), clock, uuid7 (stdlib), BaseModel (abstract), errors (single error shape + handler), logs (JSON, request ID, redaction), middleware (request ID, API headers, access log), pagination.
+- backend/orgflow/modules/<key>/manifest.py for 6 platform + 3 core modules; framework in modules/modules (registry validation, InMemoryModuleStateProvider, four gates, route enforcement, DeclaredAutoSchema with x-orgflow-* extensions). Permission checker denies all until P1-F.
+- Endpoints: /api/v1/health, /api/v1/system/info (public, throttled 60/min, minimal fields, no org name pending DR-06).

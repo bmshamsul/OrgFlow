@@ -117,6 +117,27 @@ def test_import_linter_fails_on_violating_fixture() -> None:
     assert "BROKEN" in result.stdout
 
 
+def test_module_interface_contract_fails_on_internal_import() -> None:
+    result = _run(LINT_IMPORTS, "--config", "boundary_fixture/.importlinter-interfaces")
+    assert result.returncode != 0
+    assert "boundary_fixture.pkg_a.bad imports boundary_fixture.pkg_b.models" in result.stdout
+    assert "pkg_a.good" not in result.stdout  # importing an interface is allowed
+
+
+@pytest.mark.django_db
+def test_app_role_gets_dml_by_default_privileges_but_no_ddl() -> None:
+    role = settings.ORGFLOW_DB_APP_ROLE
+    with connection.cursor() as cursor:
+        cursor.execute("CREATE TABLE p1b_grant_probe (id int)")
+        cursor.execute(
+            "SELECT has_table_privilege(%s, 'p1b_grant_probe', 'SELECT, INSERT, UPDATE, DELETE'),"
+            " has_table_privilege(%s, 'django_content_type', 'SELECT'),"
+            " has_schema_privilege(%s, 'public', 'CREATE')",
+            [role, role, role],
+        )
+        assert cursor.fetchone() == (True, True, False)
+
+
 def test_secret_scanner_blocks_planted_secret(tmp_path: Path) -> None:
     planted = tmp_path / "leak.py"
     planted.write_text('db_password = "' + "x9Kd8sLq2" + 'Pw0aZ1"\n')  # fake value
