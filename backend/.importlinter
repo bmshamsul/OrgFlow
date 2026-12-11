@@ -1,8 +1,26 @@
 [importlinter]
 root_package = orgflow
+contract_types =
+    module_interfaces: boundary_contracts.ModuleInterfacesContract
 
-[importlinter:contract:health-is-leaf]
-name = The settings module must not import application code
+[importlinter:contract:settings-is-leaf]
+name = The settings module imports only configuration helpers
 type = forbidden
 source_modules = orgflow.settings
-forbidden_modules = orgflow.health
+forbidden_modules =
+    orgflow.modules
+    orgflow.system
+
+[importlinter:contract:common-has-no-business-logic]
+name = common imports no module, system or settings code
+type = forbidden
+source_modules = orgflow.common
+forbidden_modules =
+    orgflow.modules
+    orgflow.system
+    orgflow.settings
+
+[importlinter:contract:module-interfaces]
+name = Code outside a module imports only that module's interface
+type = module_interfaces
+modules_package = orgflow.modules
