@@ -226,14 +226,35 @@ record is in scope.
 
 ### 11a. Accepted dependency advisories (open register; revisit at every Expo SDK upgrade and when fixes exist)
 Accepted by the PO at the P1-A G1 gate (2026-12-10, decision-register.md Part H). `pnpm audit --prod` reports eight moderate findings (five distinct advisories). They are reached through Expo CLI and Jest tooling (build-time and test-time, not shipped in the app bundle) and no patched version is compatible with the Expo SDK 58 pinned tree. The policy gate is: no high or critical advisories (`pnpm audit --prod --audit-level=high`); `pip-audit` must be clean.
-| Advisory | Package | Vulnerable range | Patched | Status |
-|---|---|---|---|---|
-| GHSA-g3hv-75wg-m249 | minimatch | >=7.0.0 <11.0.1 | >=11.0.1 | Accepted, revisit |
-| GHSA-c859-jr93-m5j4 | minimatch | >=7.4.0 <=11.0.7 | >=11.0.8 | Accepted, revisit |
-| GHSA-3g3m-2fjr-6pw4 | glob | >=9.0.0 <13.0.7 | >=13.0.7 | Accepted, revisit |
-| GHSA-qxr8-q827-836c | glob | >=13.0.5 <=14.0.5 | >=14.0.6 | Accepted, revisit |
-| GHSA-c6wh-w8c3-cv3g | glob | <=14.0.5 | >=14.0.6 | Accepted, revisit |
+| Advisory | Package | Vulnerable range | Patched | Status | Follow-up owner | Review by |
+|---|---|---|---|---|---|---|
+| GHSA-g3hv-75wg-m249 | minimatch | >=7.0.0 <11.0.1 | >=11.0.1 | Accepted, revisit | Kiro reports; PO accepts or defers (G-2) | Next milestone gate report (P1-B), and no later than **2027-01-11 (PROPOSED by Kiro, needs PO confirmation)**; formal review at P1-K and every Expo SDK upgrade |
+| GHSA-c859-jr93-m5j4 | minimatch | >=7.4.0 <=11.0.7 | >=11.0.8 | Accepted, revisit | Kiro reports; PO accepts or defers (G-2) | Next milestone gate report (P1-B), and no later than **2027-01-11 (PROPOSED by Kiro, needs PO confirmation)**; formal review at P1-K and every Expo SDK upgrade |
+| GHSA-3g3m-2fjr-6pw4 | glob | >=9.0.0 <13.0.7 | >=13.0.7 | Accepted, revisit | Kiro reports; PO accepts or defers (G-2) | Next milestone gate report (P1-B), and no later than **2027-01-11 (PROPOSED by Kiro, needs PO confirmation)**; formal review at P1-K and every Expo SDK upgrade |
+| GHSA-qxr8-q827-836c | glob | >=13.0.5 <=14.0.5 | >=14.0.6 | Accepted, revisit | Kiro reports; PO accepts or defers (G-2) | Next milestone gate report (P1-B), and no later than **2027-01-11 (PROPOSED by Kiro, needs PO confirmation)**; formal review at P1-K and every Expo SDK upgrade |
+| GHSA-c6wh-w8c3-cv3g | glob | <=14.0.5 | >=14.0.6 | Accepted, revisit | Kiro reports; PO accepts or defers (G-2) | Next milestone gate report (P1-B), and no later than **2027-01-11 (PROPOSED by Kiro, needs PO confirmation)**; formal review at P1-K and every Expo SDK upgrade |
+Owner and review-by columns added 2026-12-11 to meet decision D-4 (moderate findings are tracked with an owner and a review-by date). The other columns and the acceptance rationale above are unchanged. **The review-by date is a proposal, not a PO decision:** the governance schedule is milestone-based and gives no calendar date, so the date 2027-01-11 (one month after the D-4 decision) is offered for the PO to confirm or replace. Until the PO confirms it, the binding trigger is the milestone-gate report required by G-2. Scope: these eight findings are reported by `pnpm audit --prod` because the packages sit under the runtime dependency `expo` (Expo CLI) and under Jest tooling; the rationale above states they are build-time and test-time tooling. No fix or compatibility result for them has been verified: newer `minimatch` (11.0.12) and `glob` (15.0.3) releases exist on npm, but whether their dependents accept them was not tested.
 Resolved earlier: three high-severity `js-yaml` advisories, removed by a root pnpm override to `js-yaml` >=4.3.2 (approved deviation; Expo doctor, export and prebuild still pass).
+
+**Interim risk position for the `cross-spawn` advisories (finding F-12, decision D-3 Option A, recorded 2026-12-11).** These are **development-tooling findings, not production-dependency findings**: `pnpm audit --prod` does not report them, and `pnpm audit --dev` does. They were not covered by the G1 acceptance of the eight moderate findings.
+| Advisory | Package | Severity | Vulnerable range | Patched | Dependency path | Status |
+|---|---|---|---|---|---|---|
+| GHSA-ghv9-86vm-4v8m | cross-spawn | critical | >=7.0.0 <7.1.0 | >=7.1.0 | `@orgflow/api-client` (dev) > `@hey-api/openapi-ts@0.99.0` > `@hey-api/shared@0.5.0` > `cross-spawn@7.0.6` | Interim acceptance, remediation approved (Option B) |
+| GHSA-m6qr-m48x-3xhh | cross-spawn | high | >=7.0.4 <7.1.0 | >=7.1.0 | same | Interim acceptance, remediation approved (Option B) |
+| GHSA-w3gc-668g-rf8f | cross-spawn | high | >=7.0.0 <7.1.1 | >=7.1.1 | same | Interim acceptance, remediation approved (Option B) |
+Rationale (facts from the 2026-12-11 investigation): all three are Windows-specific; the vulnerable call in `@hey-api/shared` runs only for `postProcess` entries, and `packages/api-client/openapi-ts.config.ts` sets none; the generator is a devDependency of `@orgflow/api-client` and `cross-spawn@7.0.6` is not in the mobile dependency tree (mobile resolves `cross-spawn@7.1.2`). No released generator version fixes it (`@hey-api/openapi-ts@0.99.0` and `@hey-api/shared@0.5.0` are the latest releases and pin 7.0.6). Owner: Product Owner (acceptance authority); Kiro reports. Review-by: 2026-12-18 (date proposed by Kiro, adjustable by the PO). Re-review immediately if a `postProcess` option is added or a Windows developer machine is used. Remediation: the F-12 pull request (`fix/orgflow-cross-spawn-security`).
+
+**Follow-up process for accepted advisories (decision G-2, finding F-08).** Kiro reports the dependency advisory status (production and development, separately) in every milestone gate report. A formal security review of the open advisories takes place at P1-K and at each Expo SDK upgrade. The Product Owner retains acceptance and deferral authority; nothing is accepted or deferred without a Part H entry.
+
+### 11b. Dependency audit policy (approved by the PO as decision D-4, 2026-12-11)
+The policy below is approved. The tooling that enforces it is delivered by the F-12 pull request; until that pull request is merged `make check-security` still runs the older gate (`pnpm audit --prod --audit-level=high`), so development-only high and critical advisories are not detected by it.
+1. Production and development dependencies are audited and **reported separately** (for example `pnpm audit --prod` and `pnpm audit --dev`), with counts per severity for each scope. A development-only advisory is never described as a production vulnerability.
+2. A high or critical advisory in **either** scope fails the check unless a documented waiver matches it.
+3. A waiver records: advisory ID, package, dependency path, rationale, owner and review-by date.
+4. A waiver whose review-by date has passed fails the check.
+5. A waiver matches only the exact advisory ID, package and path it lists. A new advisory, or the same advisory on a new path, is not hidden by an existing waiver and fails the check.
+6. Moderate findings are reported (not failing) and are tracked in section 11a with an owner and a review-by date.
+7. `pip-audit` must stay clean.
 
 ## 12. Threat summary and mitigations
 | Risk | Mitigation |
