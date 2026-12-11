@@ -25,3 +25,4 @@ Append status changes below with date.
 - 2026-12-10: P1-A approved at G1. Next: P1-B (not started; needs PO to review/commit the governance update and authorize in writing). Order now P1-I (Android) before P1-H (Web).
 - 2026-12-10: Governance documents reconciled after G1 (see decisions-log). P1-B not started; awaiting PO review/commit and separate written authorization.
 - 2026-12-11: PR #1 merged. Maintenance PRs authorized (docs reconciliation, F-02/F-03, F-12). P1-B still NOT started and NOT authorized; needs separate written authorization.
+- 2026-12-12: PRs #2, #3, #4 merged (761bfa5, 0c20f74, f562b2d). F-12 docs reconciled (remediation merged; closure awaits PO). P1-B still NOT started and NOT authorized.

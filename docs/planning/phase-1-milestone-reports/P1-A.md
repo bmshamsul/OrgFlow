@@ -116,4 +116,6 @@ Approved by the PO as decision D-7. This section keeps three kinds of statement 
 
 **Open items at this date** (see `docs/planning/finding-register.md`): F-02 and F-03 (authorized for a separate PR), F-12 (remediation authorized), F-06 and F-07 (documented, not fixed), F-08 (process approved). F-05 is accepted with conditions. Section 9 approval of record is Part H (G-1).
 
+*Update 2026-12-12 (the paragraph above is kept as the state on 2026-12-11):* the F-12 remediation and the D-4 audit policy were merged in PR #4, merge commit `f562b2d`, 2026-12-11. `pnpm audit --dev` now reports 0 critical and 0 high findings. F-12 is recorded as remediation merged, with closure awaiting PO acceptance (finding-register.md).
+
 **Recommended evidence-retention format for future milestone gates (adopted by the PO's approval of D-7).** Each gate report links to a folder `docs/planning/phase-1-milestone-reports/evidence/P1-X/` containing: a manifest (commit SHA, date, operating system, tool versions, and each command with its exit code and whether it ran in a clean clone); captured text output of each command; screenshots or recordings, each with a SHA-256 value (large binaries may stay outside git with the hash recorded in the manifest); and the prod and dev audit counts. Evidence that is not captured is stated as missing in the report, never described as archived.
