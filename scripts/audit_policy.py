@@ -55,6 +55,23 @@ def parse_audit(text: str, label: str) -> dict[str, Any]:
         raise PolicyError(f"audit of {label} did not return JSON: {exc}") from exc
     if not isinstance(data, dict) or "advisories" not in data or "metadata" not in data:
         raise PolicyError(f"audit of {label} returned an unexpected document")
+    advisories, metadata = data["advisories"], data["metadata"]
+    if not isinstance(advisories, dict) or not isinstance(metadata, dict):
+        raise PolicyError(f"audit of {label}: 'advisories' and 'metadata' must be objects")
+    if not isinstance(metadata.get("vulnerabilities", {}), dict):
+        raise PolicyError(f"audit of {label}: 'metadata.vulnerabilities' must be an object")
+    for key, advisory in advisories.items():
+        if not isinstance(advisory, dict) or not all(
+            isinstance(advisory.get(field), str)
+            for field in ("github_advisory_id", "module_name", "severity")
+        ):
+            raise PolicyError(f"audit of {label}: advisory {key} is malformed")
+        entries = advisory.get("findings", [])
+        if not isinstance(entries, list) or not all(
+            isinstance(entry, dict) and isinstance(entry.get("paths") or [], list)
+            for entry in entries
+        ):
+            raise PolicyError(f"audit of {label}: advisory {key} has malformed findings")
     return data
 
 
@@ -83,9 +100,14 @@ def load_waivers(path: Path) -> list[dict[str, str]]:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise PolicyError(f"cannot read the waiver file {path}: {exc}") from exc
+    if not isinstance(data, dict):
+        raise PolicyError(f"the waiver file {path} must contain a JSON object")
     waivers = data.get("waivers")
     if not isinstance(waivers, list):
         raise PolicyError("the waiver file needs a 'waivers' list")
+    for position, waiver in enumerate(waivers):
+        if not isinstance(waiver, dict):
+            raise PolicyError(f"waiver entry {position} must be a JSON object")
     return waivers
 
 
@@ -105,10 +127,13 @@ def parse_strict_date(value: object) -> date | None:
 
 def check_waiver_shape(waiver: dict[str, str], today: date) -> list[str]:
     problems = []
-    name = waiver.get("id", "<no id>")
+    name = waiver.get("id") if isinstance(waiver.get("id"), str) else "<no valid id>"
     for field in REQUIRED_WAIVER_FIELDS:
-        if not str(waiver.get(field, "")).strip():
+        value = waiver.get(field)
+        if value is None or (isinstance(value, str) and not value.strip()):
             problems.append(f"waiver {name}: missing field '{field}'")
+        elif not isinstance(value, str):
+            problems.append(f"waiver {name}: field '{field}' must be a string")
     review_by = parse_strict_date(waiver.get("review_by"))
     if review_by is None:
         problems.append(f"waiver {name}: 'review_by' must be a valid YYYY-MM-DD date")

@@ -234,3 +234,137 @@ def test_counts_without_advisories_fail_as_inconsistent(tmp_path: Path) -> None:
     result = run(tmp_path, audit(), broken)
     assert result.returncode == 1
     assert "inconsistent audit data" in result.stderr
+
+
+def run_raw_waivers(tmp_path: Path, waiver_text: str) -> subprocess.CompletedProcess[str]:
+    """Run with a clean audit and a waiver file whose raw text is given."""
+    (tmp_path / "prod.json").write_text(json.dumps(audit()))
+    (tmp_path / "dev.json").write_text(json.dumps(audit()))
+    (tmp_path / "waivers.json").write_text(waiver_text)
+    return subprocess.run(  # noqa: S603
+        [
+            sys.executable,
+            str(SCRIPT),
+            "--prod-json",
+            str(tmp_path / "prod.json"),
+            "--dev-json",
+            str(tmp_path / "dev.json"),
+            "--waivers",
+            str(tmp_path / "waivers.json"),
+            "--today",
+            "2026-12-11",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        ("[]", "must contain a JSON object"),
+        ('"waivers"', "must contain a JSON object"),
+        ("null", "must contain a JSON object"),
+        ("{}", "needs a 'waivers' list"),
+        ('{"waivers": {}}', "needs a 'waivers' list"),
+        ('{"waivers": ["GHSA-x"]}', "waiver entry 0 must be a JSON object"),
+        ('{"waivers": [null]}', "waiver entry 0 must be a JSON object"),
+        ("{not json", "cannot read the waiver file"),
+    ],
+    ids=[
+        "list",
+        "string",
+        "null",
+        "no-waivers",
+        "waivers-object",
+        "string-entry",
+        "null-entry",
+        "bad-json",
+    ],
+)
+def test_malformed_waiver_file_fails_closed_with_a_policy_error(
+    tmp_path: Path, text: str, message: str
+) -> None:
+    result = run_raw_waivers(tmp_path, text)
+    assert result.returncode == 1
+    assert message in result.stderr
+    assert "audit policy FAILED" in result.stderr
+    assert "Traceback" not in result.stderr
+    assert "audit policy passed" not in result.stdout
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("id", 1),
+        ("package", ["cross-spawn"]),
+        ("path", {"a": 1}),
+        ("owner", True),
+        ("rationale", 3),
+    ],
+)
+def test_waiver_field_with_wrong_type_fails(tmp_path: Path, field: str, value: object) -> None:
+    entry: dict[str, Any] = waiver()
+    entry[field] = value
+    result = run(tmp_path, audit(), audit(), [entry])
+    assert result.returncode == 1
+    assert f"field '{field}' must be a string" in result.stderr
+    assert "Traceback" not in result.stderr
+
+
+def test_waiver_with_blank_field_fails(tmp_path: Path) -> None:
+    result = run(tmp_path, audit(), audit(), [waiver(rationale="   ")])
+    assert result.returncode == 1
+    assert "missing field 'rationale'" in result.stderr
+
+
+@pytest.mark.parametrize(
+    "document",
+    [
+        {"advisories": [], "metadata": {}},
+        {"advisories": {}, "metadata": []},
+        {"advisories": {}, "metadata": {"vulnerabilities": []}},
+        {"advisories": {"1": "x"}, "metadata": {}},
+        {
+            "advisories": {"1": {"github_advisory_id": 5, "module_name": "m", "severity": "high"}},
+            "metadata": {},
+        },
+        {
+            "advisories": {
+                "1": {
+                    "github_advisory_id": "G",
+                    "module_name": "m",
+                    "severity": "high",
+                    "findings": {},
+                }
+            },
+            "metadata": {},
+        },
+        {
+            "advisories": {
+                "1": {
+                    "github_advisory_id": "G",
+                    "module_name": "m",
+                    "severity": "high",
+                    "findings": [{"version": "1", "paths": "a > b"}],
+                }
+            },
+            "metadata": {},
+        },
+    ],
+    ids=[
+        "advisories-list",
+        "metadata-list",
+        "vulnerabilities-list",
+        "advisory-string",
+        "advisory-id-int",
+        "findings-object",
+        "paths-string",
+    ],
+)
+def test_malformed_audit_document_fails_closed(tmp_path: Path, document: dict[str, Any]) -> None:
+    result = run(tmp_path, audit(), audit(), prod_text=json.dumps(document))
+    assert result.returncode == 1
+    assert "audit policy FAILED" in result.stderr
+    assert "Traceback" not in result.stderr
