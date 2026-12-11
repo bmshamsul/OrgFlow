@@ -43,6 +43,10 @@ extend-exclude = ["boundary_fixture"]
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "S", "DJ"]
 
+[tool.ruff.lint.isort]
+# Same classification whether ruff runs from backend/ (make lint) or the repository root (pre-commit).
+known-first-party = ["orgflow", "tests", "boundary_contracts", "boundary_fixture"]
+
 [tool.ruff.lint.per-file-ignores]
 "**/tests/*" = ["S101", "S105", "S106", "S603", "S607"]
 
