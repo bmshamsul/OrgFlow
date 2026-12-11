@@ -1,0 +1,4 @@
+{
+  "_comment": "Waivers for accepted high or critical advisories (policy: docs/architecture/security-architecture.md section 11b). Each waiver matches one exact advisory id, package and dependency path, and needs rationale, owner and review_by (YYYY-MM-DD). An expired waiver fails the check. Only the Product Owner accepts a waiver, recorded in decision-register.md Part H. Moderate findings need no waiver and are tracked in section 11a.",
+  "waivers": []
+}

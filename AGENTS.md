@@ -70,7 +70,7 @@ Prerequisites: Python 3.12 via uv, Node 24, pnpm 9.15.4, a local PostgreSQL with
 - `make lint`, `make typecheck`, `make check-boundaries`.
 - `make test-backend`, `make test-web`, `make test-mobile`, `make e2e-web` (needs `pnpm exec playwright install chromium` once).
 - `make test-contract` (schema and generated client drift) and `make schema` (regenerate them).
-- `make check-security` (bandit, pip-audit, `pnpm audit --prod --audit-level=high`, secret scan) and `make check-lockfiles`.
+- `make check-security` (bandit, pip-audit, `scripts/audit_policy.py`: production and development audits reported separately, high/critical fail unless waived in `scripts/audit-waivers.json`, moderates reported; secret scan) and `make check-lockfiles`.
 - `make test-all` runs everything except `e2e-web`; `make pre-commit` runs the local hooks.
 - Android (not in `test-all`): set `JAVA_HOME` to a JDK and `ANDROID_HOME`, then `cd mobile && npx expo prebuild --platform android --no-install` and `cd android && ./gradlew app:assembleDebug`; dev API URL via `EXPO_PUBLIC_API_URL`. `mobile/android/` is generated and ignored.
 - iOS is deferred beyond Phase 1 (PO decision at the P1-A G1 gate, decision-register Part H); there are no iOS commands.
