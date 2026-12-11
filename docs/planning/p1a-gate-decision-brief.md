@@ -2,6 +2,8 @@
 
 Prepared 2026-12-10 by Kiro (implementation agent) for the Product Owner. Governance and verification only. **No decision in this brief is made, approved or recorded.** Nothing was implemented, committed, tagged, released or deployed to prepare it.
 
+**Status update 2026-12-11 (added after the fact; the brief below is a point-in-time snapshot and is kept as written).** Where this brief says the P1-A report's PO approval line (section 9) is empty (the decision table in section 4, inconsistency item 4 in section 8, and entry requirement 5 in section 10), that was true when it was written. Since then the PO confirmed the approval statement and Kiro inserted it in P1-A.md section 9 as a transcription, with a transcription note (decision-register.md Part H, row "P1-A section 9, statement inserted"). The statement is the PO's approval, the insertion is Kiro's transcription, and the signature placeholder is **still unfilled**. Other facts in this brief (HEAD `08102af`, "12 commits behind", test counts) are likewise as of 2026-12-10.
+
 Legend used throughout: **[VERIFIED]** = checked by a command run on 2026-12-10 for this brief. **[RECORDED]** = stated in the decision register Part H as a PO decision (the register is the authoritative record). **[RECOMMENDATION]** = Kiro's advice, not an approval. **[PENDING]** = needs the PO.
 
 ## 1. Current project status
