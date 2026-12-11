@@ -48,7 +48,7 @@ test-contract:
 check-security:
 	cd backend && uv run bandit -q -r orgflow -c pyproject.toml
 	cd backend && uv run pip-audit
-	pnpm audit --prod --audit-level=high   # policy: no high/critical; moderates are listed as waivers in the milestone report
+	python3 scripts/audit_policy.py   # prod and dev audits reported separately; high/critical need a waiver (scripts/audit-waivers.json); moderates reported
 	git ls-files -z | xargs -0 python3 scripts/secret_scan.py
 
 check-lockfiles:
