@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 from datetime import date
@@ -27,6 +28,7 @@ DEFAULT_WAIVERS = ROOT / "scripts" / "audit-waivers.json"
 BLOCKING = ("critical", "high")
 SEVERITIES = ("critical", "high", "moderate", "low", "info")
 SCOPES = {"prod": "production dependencies", "dev": "development dependencies"}
+STRICT_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", re.ASCII)
 UNKNOWN_PATH = "<path not reported by pnpm>"
 REQUIRED_WAIVER_FIELDS = ("id", "package", "path", "rationale", "owner", "review_by")
 
@@ -87,16 +89,29 @@ def load_waivers(path: Path) -> list[dict[str, str]]:
     return waivers
 
 
+def parse_strict_date(value: object) -> date | None:
+    """Return the date for an exact ``YYYY-MM-DD`` string that is a real calendar date, else None.
+
+    ``date.fromisoformat`` alone also accepts other ISO forms, such as ``20261218`` or
+    ``2026-W51-5``; the policy requires the exact form so that the waiver file stays unambiguous.
+    """
+    if not isinstance(value, str) or not STRICT_DATE.fullmatch(value):
+        return None
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        return None
+
+
 def check_waiver_shape(waiver: dict[str, str], today: date) -> list[str]:
     problems = []
     name = waiver.get("id", "<no id>")
     for field in REQUIRED_WAIVER_FIELDS:
         if not str(waiver.get(field, "")).strip():
             problems.append(f"waiver {name}: missing field '{field}'")
-    try:
-        review_by = date.fromisoformat(str(waiver.get("review_by", "")))
-    except ValueError:
-        problems.append(f"waiver {name}: 'review_by' must be a YYYY-MM-DD date")
+    review_by = parse_strict_date(waiver.get("review_by"))
+    if review_by is None:
+        problems.append(f"waiver {name}: 'review_by' must be a valid YYYY-MM-DD date")
     else:
         if review_by < today:
             problems.append(f"waiver {name} for {waiver.get('package')}: EXPIRED on {review_by}")

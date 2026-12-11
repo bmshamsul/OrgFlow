@@ -9,6 +9,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "audit_policy.py"
 PATH_A = "pkg-a > tool > cross-spawn@7.0.6"
 PATH_B = "pkg-b > other > cross-spawn@7.0.6"
@@ -53,7 +55,7 @@ def run(
     tmp_path: Path,
     prod: dict[str, Any],
     dev: dict[str, Any],
-    waivers: list[dict[str, str]] | None = None,
+    waivers: list[dict[str, Any]] | None = None,
     today: str = "2026-12-11",
     prod_text: str | None = None,
 ) -> subprocess.CompletedProcess[str]:
@@ -141,6 +143,61 @@ def test_waiver_with_invalid_date_fails(tmp_path: Path) -> None:
     result = run(tmp_path, audit(), audit(CRIT), [waiver(review_by="soon")])
     assert result.returncode == 1
     assert "YYYY-MM-DD" in result.stderr
+
+
+@pytest.mark.parametrize(
+    "review_by",
+    ["20261218", "2026-W51-5", "2026-12-18T00:00", "2026-12-18 ", " 2026-12-18", "２０２６-12-18"],
+    ids=[
+        "basic-iso",
+        "iso-week",
+        "datetime",
+        "trailing-space",
+        "leading-space",
+        "non-ascii-digits",
+    ],
+)
+def test_waiver_with_alternative_date_form_fails(tmp_path: Path, review_by: str) -> None:
+    result = run(tmp_path, audit(), audit(CRIT), [waiver(review_by=review_by)])
+    assert result.returncode == 1
+    assert "must be a valid YYYY-MM-DD date" in result.stderr
+
+
+@pytest.mark.parametrize("review_by", ["2026-02-30", "2026-13-01", "2026-00-10", "2027-02-29"])
+def test_waiver_with_impossible_calendar_date_fails(tmp_path: Path, review_by: str) -> None:
+    result = run(tmp_path, audit(), audit(CRIT), [waiver(review_by=review_by)])
+    assert result.returncode == 1
+    assert "must be a valid YYYY-MM-DD date" in result.stderr
+
+
+def test_waiver_with_missing_review_date_fails(tmp_path: Path) -> None:
+    entry = waiver()
+    del entry["review_by"]
+    result = run(tmp_path, audit(), audit(CRIT), [entry])
+    assert result.returncode == 1
+    assert "missing field 'review_by'" in result.stderr
+
+
+def test_waiver_with_non_string_review_date_fails(tmp_path: Path) -> None:
+    entry: dict[str, Any] = waiver()
+    entry["review_by"] = 20261218
+    result = run(tmp_path, audit(), audit(CRIT), [entry])
+    assert result.returncode == 1
+    assert "must be a valid YYYY-MM-DD date" in result.stderr
+
+
+def test_waiver_valid_on_its_review_date_and_in_the_future(tmp_path: Path) -> None:
+    for today in ("2026-12-18", "2026-01-01"):
+        result = run(tmp_path, audit(), audit(CRIT), [waiver(review_by="2026-12-18")], today=today)
+        assert result.returncode == 0, (today, result.stderr)
+        assert "waived (owner Product Owner, review by 2026-12-18)" in result.stdout
+
+
+def test_leap_day_is_a_valid_review_date(tmp_path: Path) -> None:
+    result = run(
+        tmp_path, audit(), audit(CRIT), [waiver(review_by="2028-02-29")], today="2028-02-29"
+    )
+    assert result.returncode == 0, result.stderr
 
 
 def test_moderates_are_reported_and_do_not_fail(tmp_path: Path) -> None:
