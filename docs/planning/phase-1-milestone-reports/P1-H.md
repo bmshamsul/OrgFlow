@@ -1,6 +1,6 @@
 # P1-H report: Web client
 
-Date: 2026-12-12. Branch: `feature/orgflow-phase1-p1h` (stacked on P1-I, PR #12; none merged). Gate: **G2** (PO runs the web app). Evidence folder: `evidence/P1-H/` (`e2e-web.log`, five screenshots). Also on this branch: default roles at bootstrap, as decided by the PO on 2026-12-12 (Part H).
+Date: 2026-12-12. Branch: `feature/orgflow-phase1-p1h` (stacked on P1-I, PR #12; none merged). Gate: **G2** (PO runs the web app). Evidence folder: `evidence/P1-H/` (`e2e-web.txt`, five screenshots). Also on this branch: default roles at bootstrap, as decided by the PO on 2026-12-12 (Part H).
 
 ## 1. Scope delivered (against card P1-H)
 | Card item | Result |
@@ -29,7 +29,7 @@ Not built: a screen for the sensitive-access list (an API exists; the card does 
 | Command | Result |
 |---|---|
 | `make test-all` | exit 0: lint, typecheck, boundaries (3 contracts kept), backend **654**, web **20**, mobile 51, contract check, audit policy (0 critical, 0 high; moderates reported), secret scan, lockfiles |
-| `make e2e-web` | **11 passed** (11.4 s), see `evidence/P1-H/e2e-web.log` |
+| `make e2e-web` | **11 passed** (11.4 s), see `evidence/P1-H/e2e-web.txt` |
 | `make pre-commit` | all hooks passed |
 | `pnpm --filter @orgflow/web build` | `index.js` 370.57 kB (110.57 kB gzip), CSS 3.07 kB, HTML 0.69 kB |
 | Secret scan of `web/dist` | clean |
