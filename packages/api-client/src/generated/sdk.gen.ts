@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AuthCsrfData, AuthCsrfResponses, AuthLoginData, AuthLoginErrors, AuthLoginResponses, AuthLogoutAllData, AuthLogoutAllResponses, AuthLogoutData, AuthLogoutResponses, AuthPasswordChangeData, AuthPasswordChangeErrors, AuthPasswordChangeResponses, AuthPasswordResetConfirmData, AuthPasswordResetConfirmErrors, AuthPasswordResetConfirmResponses, AuthPasswordResetRequestData, AuthPasswordResetRequestErrors, AuthPasswordResetRequestResponses, AuthTokenData, AuthTokenErrors, AuthTokenRefreshData, AuthTokenRefreshErrors, AuthTokenRefreshResponses, AuthTokenResponses, HealthData, HealthErrors, HealthResponses, MeData, MeResponses, SystemInfoData, SystemInfoErrors, SystemInfoResponses } from './types.gen';
+import type { AuditEntriesListData, AuditEntriesListResponses, AuthCsrfData, AuthCsrfResponses, AuthLoginData, AuthLoginErrors, AuthLoginResponses, AuthLogoutAllData, AuthLogoutAllResponses, AuthLogoutData, AuthLogoutResponses, AuthPasswordChangeData, AuthPasswordChangeErrors, AuthPasswordChangeResponses, AuthPasswordResetConfirmData, AuthPasswordResetConfirmErrors, AuthPasswordResetConfirmResponses, AuthPasswordResetRequestData, AuthPasswordResetRequestErrors, AuthPasswordResetRequestResponses, AuthTokenData, AuthTokenErrors, AuthTokenRefreshData, AuthTokenRefreshErrors, AuthTokenRefreshResponses, AuthTokenResponses, BranchesCreateData, BranchesCreateResponses, BranchesDeactivateData, BranchesDeactivateResponses, BranchesGetData, BranchesGetErrors, BranchesGetResponses, BranchesListData, BranchesListResponses, BranchesReactivateData, BranchesReactivateResponses, BranchesUpdateData, BranchesUpdateResponses, DepartmentsCreateData, DepartmentsCreateErrors, DepartmentsCreateResponses, DepartmentsDeactivateData, DepartmentsDeactivateErrors, DepartmentsDeactivateResponses, DepartmentsGetData, DepartmentsGetErrors, DepartmentsGetResponses, DepartmentsListData, DepartmentsListResponses, DepartmentsReactivateData, DepartmentsReactivateResponses, DepartmentsUpdateData, DepartmentsUpdateErrors, DepartmentsUpdateResponses, EmployeesCreateData, EmployeesCreateErrors, EmployeesCreateResponses, EmployeesDeactivateData, EmployeesDeactivateErrors, EmployeesDeactivateResponses, EmployeesGetData, EmployeesGetErrors, EmployeesGetResponses, EmployeesListData, EmployeesListErrors, EmployeesListResponses, EmployeesReactivateData, EmployeesReactivateResponses, EmployeesTransferData, EmployeesTransferResponses, EmployeesUpdateData, EmployeesUpdateResponses, HealthData, HealthErrors, HealthResponses, LoginEventsListData, LoginEventsListResponses, MeData, MeResponses, OrganizationGetData, OrganizationGetResponses, OrganizationUpdateData, OrganizationUpdateErrors, OrganizationUpdateResponses, PermissionsListData, PermissionsListResponses, RoleAssignmentsCreateData, RoleAssignmentsCreateErrors, RoleAssignmentsCreateResponses, RoleAssignmentsDeleteData, RoleAssignmentsDeleteErrors, RoleAssignmentsDeleteResponses, RoleAssignmentsGetData, RoleAssignmentsGetResponses, RoleAssignmentsListData, RoleAssignmentsListResponses, RoleAssignmentTargetsAddData, RoleAssignmentTargetsAddResponses, RoleAssignmentTargetsRemoveData, RoleAssignmentTargetsRemoveResponses, RolesCreateData, RolesCreateErrors, RolesCreateResponses, RolesDeactivateData, RolesDeactivateResponses, RolesDeleteData, RolesDeleteErrors, RolesDeleteResponses, RolesGetData, RolesGetResponses, RolesListData, RolesListResponses, RolesReactivateData, RolesReactivateResponses, RolesUpdateData, RolesUpdateResponses, SensitiveAccessData, SensitiveAccessResponses, SystemInfoData, SystemInfoErrors, SystemInfoResponses, UsersActivateData, UsersActivateResponses, UsersCreateData, UsersCreateErrors, UsersCreateResponses, UsersDeactivateData, UsersDeactivateErrors, UsersDeactivateResponses, UsersEffectiveAccessData, UsersEffectiveAccessResponses, UsersGetData, UsersGetErrors, UsersGetResponses, UsersLinkEmployeeData, UsersLinkEmployeeResponses, UsersListData, UsersListResponses, UsersResetPasswordData, UsersResetPasswordResponses, UsersRevokeSessionsData, UsersRevokeSessionsResponses, UsersUpdateData, UsersUpdateResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -17,6 +17,23 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
      */
     meta?: keyof ClientMeta extends never ? Record<string, unknown> : ClientMeta;
 };
+
+/**
+ * Audit log (newest first; sensitive values are masked)
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const auditEntriesList = <ThrowOnError extends boolean = false>(options?: Options<AuditEntriesListData, ThrowOnError>): RequestResult<AuditEntriesListResponses, unknown, ThrowOnError> => (options?.client ?? client).get<AuditEntriesListResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/audit-entries',
+    ...options
+});
 
 /**
  * Get a CSRF token (web)
@@ -151,11 +168,387 @@ export const authTokenRefresh = <ThrowOnError extends boolean = false>(options: 
 });
 
 /**
+ * Branches
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const branchesList = <ThrowOnError extends boolean = false>(options?: Options<BranchesListData, ThrowOnError>): RequestResult<BranchesListResponses, unknown, ThrowOnError> => (options?.client ?? client).get<BranchesListResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/branches',
+    ...options
+});
+
+/**
+ * Create a branch
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const branchesCreate = <ThrowOnError extends boolean = false>(options?: Options<BranchesCreateData, ThrowOnError>): RequestResult<BranchesCreateResponses, unknown, ThrowOnError> => (options?.client ?? client).post<BranchesCreateResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/branches',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options?.headers
+    }
+});
+
+/**
+ * A branch
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const branchesGet = <ThrowOnError extends boolean = false>(options: Options<BranchesGetData, ThrowOnError>): RequestResult<BranchesGetResponses, BranchesGetErrors, ThrowOnError> => (options.client ?? client).get<BranchesGetResponses, BranchesGetErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/branches/{branch_id}',
+    ...options
+});
+
+/**
+ * Update a branch
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const branchesUpdate = <ThrowOnError extends boolean = false>(options: Options<BranchesUpdateData, ThrowOnError>): RequestResult<BranchesUpdateResponses, unknown, ThrowOnError> => (options.client ?? client).patch<BranchesUpdateResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/branches/{branch_id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Deactivate a branch (BR-33)
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const branchesDeactivate = <ThrowOnError extends boolean = false>(options: Options<BranchesDeactivateData, ThrowOnError>): RequestResult<BranchesDeactivateResponses, unknown, ThrowOnError> => (options.client ?? client).post<BranchesDeactivateResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/branches/{branch_id}/deactivate',
+    ...options
+});
+
+/**
+ * Reactivate a branch
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const branchesReactivate = <ThrowOnError extends boolean = false>(options: Options<BranchesReactivateData, ThrowOnError>): RequestResult<BranchesReactivateResponses, unknown, ThrowOnError> => (options.client ?? client).post<BranchesReactivateResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/branches/{branch_id}/reactivate',
+    ...options
+});
+
+/**
+ * Departments (visible to signed-in users; inactive ones only to managers)
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const departmentsList = <ThrowOnError extends boolean = false>(options?: Options<DepartmentsListData, ThrowOnError>): RequestResult<DepartmentsListResponses, unknown, ThrowOnError> => (options?.client ?? client).get<DepartmentsListResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/departments',
+    ...options
+});
+
+/**
+ * Create a department
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const departmentsCreate = <ThrowOnError extends boolean = false>(options?: Options<DepartmentsCreateData, ThrowOnError>): RequestResult<DepartmentsCreateResponses, DepartmentsCreateErrors, ThrowOnError> => (options?.client ?? client).post<DepartmentsCreateResponses, DepartmentsCreateErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/departments',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options?.headers
+    }
+});
+
+/**
+ * A department
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const departmentsGet = <ThrowOnError extends boolean = false>(options: Options<DepartmentsGetData, ThrowOnError>): RequestResult<DepartmentsGetResponses, DepartmentsGetErrors, ThrowOnError> => (options.client ?? client).get<DepartmentsGetResponses, DepartmentsGetErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/departments/{department_id}',
+    ...options
+});
+
+/**
+ * Update a department
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const departmentsUpdate = <ThrowOnError extends boolean = false>(options: Options<DepartmentsUpdateData, ThrowOnError>): RequestResult<DepartmentsUpdateResponses, DepartmentsUpdateErrors, ThrowOnError> => (options.client ?? client).patch<DepartmentsUpdateResponses, DepartmentsUpdateErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/departments/{department_id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Deactivate a department (BR-33)
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const departmentsDeactivate = <ThrowOnError extends boolean = false>(options: Options<DepartmentsDeactivateData, ThrowOnError>): RequestResult<DepartmentsDeactivateResponses, DepartmentsDeactivateErrors, ThrowOnError> => (options.client ?? client).post<DepartmentsDeactivateResponses, DepartmentsDeactivateErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/departments/{department_id}/deactivate',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Reactivate a department
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const departmentsReactivate = <ThrowOnError extends boolean = false>(options: Options<DepartmentsReactivateData, ThrowOnError>): RequestResult<DepartmentsReactivateResponses, unknown, ThrowOnError> => (options.client ?? client).post<DepartmentsReactivateResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/departments/{department_id}/reactivate',
+    ...options
+});
+
+/**
+ * Employee directory (filtered to the caller's scope)
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const employeesList = <ThrowOnError extends boolean = false>(options?: Options<EmployeesListData, ThrowOnError>): RequestResult<EmployeesListResponses, EmployeesListErrors, ThrowOnError> => (options?.client ?? client).get<EmployeesListResponses, EmployeesListErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/employees',
+    ...options
+});
+
+/**
+ * Create an employee
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const employeesCreate = <ThrowOnError extends boolean = false>(options?: Options<EmployeesCreateData, ThrowOnError>): RequestResult<EmployeesCreateResponses, EmployeesCreateErrors, ThrowOnError> => (options?.client ?? client).post<EmployeesCreateResponses, EmployeesCreateErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/employees',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options?.headers
+    }
+});
+
+/**
+ * An employee
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const employeesGet = <ThrowOnError extends boolean = false>(options: Options<EmployeesGetData, ThrowOnError>): RequestResult<EmployeesGetResponses, EmployeesGetErrors, ThrowOnError> => (options.client ?? client).get<EmployeesGetResponses, EmployeesGetErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/employees/{employee_id}',
+    ...options
+});
+
+/**
+ * Update profile fields or the manager
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const employeesUpdate = <ThrowOnError extends boolean = false>(options: Options<EmployeesUpdateData, ThrowOnError>): RequestResult<EmployeesUpdateResponses, unknown, ThrowOnError> => (options.client ?? client).patch<EmployeesUpdateResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/employees/{employee_id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Deactivate an employee (needs a replacement manager if they have reports)
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const employeesDeactivate = <ThrowOnError extends boolean = false>(options: Options<EmployeesDeactivateData, ThrowOnError>): RequestResult<EmployeesDeactivateResponses, EmployeesDeactivateErrors, ThrowOnError> => (options.client ?? client).post<EmployeesDeactivateResponses, EmployeesDeactivateErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/employees/{employee_id}/deactivate',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Reactivate an employee
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const employeesReactivate = <ThrowOnError extends boolean = false>(options: Options<EmployeesReactivateData, ThrowOnError>): RequestResult<EmployeesReactivateResponses, unknown, ThrowOnError> => (options.client ?? client).post<EmployeesReactivateResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/employees/{employee_id}/reactivate',
+    ...options
+});
+
+/**
+ * Change the primary department and/or branch
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const employeesTransfer = <ThrowOnError extends boolean = false>(options: Options<EmployeesTransferData, ThrowOnError>): RequestResult<EmployeesTransferResponses, unknown, ThrowOnError> => (options.client ?? client).post<EmployeesTransferResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/employees/{employee_id}/transfer',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
  * Liveness check
  *
  * Liveness: the process is up. Public; module-independent.
  */
 export const health = <ThrowOnError extends boolean = false>(options?: Options<HealthData, ThrowOnError>): RequestResult<HealthResponses, HealthErrors, ThrowOnError> => (options?.client ?? client).get<HealthResponses, HealthErrors, ThrowOnError>({ url: '/api/v1/health', ...options });
+
+/**
+ * Login history (newest first)
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const loginEventsList = <ThrowOnError extends boolean = false>(options?: Options<LoginEventsListData, ThrowOnError>): RequestResult<LoginEventsListResponses, unknown, ThrowOnError> => (options?.client ?? client).get<LoginEventsListResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/login-events',
+    ...options
+});
 
 /**
  * The signed-in user and linked employee
@@ -173,6 +566,313 @@ export const me = <ThrowOnError extends boolean = false>(options?: Options<MeDat
 });
 
 /**
+ * Organization profile and settings
+ *
+ * PATCH needs ``organization.profile.update``; changing settings fields also needs
+ * ``organization.settings.manage``.
+ */
+export const organizationGet = <ThrowOnError extends boolean = false>(options?: Options<OrganizationGetData, ThrowOnError>): RequestResult<OrganizationGetResponses, unknown, ThrowOnError> => (options?.client ?? client).get<OrganizationGetResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/organization',
+    ...options
+});
+
+/**
+ * Update the profile; settings fields also need organization.settings.manage
+ *
+ * PATCH needs ``organization.profile.update``; changing settings fields also needs
+ * ``organization.settings.manage``.
+ */
+export const organizationUpdate = <ThrowOnError extends boolean = false>(options?: Options<OrganizationUpdateData, ThrowOnError>): RequestResult<OrganizationUpdateResponses, OrganizationUpdateErrors, ThrowOnError> => (options?.client ?? client).patch<OrganizationUpdateResponses, OrganizationUpdateErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/organization',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options?.headers
+    }
+});
+
+/**
+ * Registered permissions
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const permissionsList = <ThrowOnError extends boolean = false>(options?: Options<PermissionsListData, ThrowOnError>): RequestResult<PermissionsListResponses, unknown, ThrowOnError> => (options?.client ?? client).get<PermissionsListResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/permissions',
+    ...options
+});
+
+/**
+ * Role assignments
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const roleAssignmentsList = <ThrowOnError extends boolean = false>(options?: Options<RoleAssignmentsListData, ThrowOnError>): RequestResult<RoleAssignmentsListResponses, unknown, ThrowOnError> => (options?.client ?? client).get<RoleAssignmentsListResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/role-assignments',
+    ...options
+});
+
+/**
+ * Assign a role (never to yourself)
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const roleAssignmentsCreate = <ThrowOnError extends boolean = false>(options: Options<RoleAssignmentsCreateData, ThrowOnError>): RequestResult<RoleAssignmentsCreateResponses, RoleAssignmentsCreateErrors, ThrowOnError> => (options.client ?? client).post<RoleAssignmentsCreateResponses, RoleAssignmentsCreateErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/role-assignments',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Remove a role assignment
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const roleAssignmentsDelete = <ThrowOnError extends boolean = false>(options: Options<RoleAssignmentsDeleteData, ThrowOnError>): RequestResult<RoleAssignmentsDeleteResponses, RoleAssignmentsDeleteErrors, ThrowOnError> => (options.client ?? client).delete<RoleAssignmentsDeleteResponses, RoleAssignmentsDeleteErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/role-assignments/{assignment_id}',
+    ...options
+});
+
+/**
+ * A role assignment
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const roleAssignmentsGet = <ThrowOnError extends boolean = false>(options: Options<RoleAssignmentsGetData, ThrowOnError>): RequestResult<RoleAssignmentsGetResponses, unknown, ThrowOnError> => (options.client ?? client).get<RoleAssignmentsGetResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/role-assignments/{assignment_id}',
+    ...options
+});
+
+/**
+ * Add access targets to an assignment
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const roleAssignmentTargetsAdd = <ThrowOnError extends boolean = false>(options: Options<RoleAssignmentTargetsAddData, ThrowOnError>): RequestResult<RoleAssignmentTargetsAddResponses, unknown, ThrowOnError> => (options.client ?? client).post<RoleAssignmentTargetsAddResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/role-assignments/{assignment_id}/targets',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Remove an access target
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const roleAssignmentTargetsRemove = <ThrowOnError extends boolean = false>(options: Options<RoleAssignmentTargetsRemoveData, ThrowOnError>): RequestResult<RoleAssignmentTargetsRemoveResponses, unknown, ThrowOnError> => (options.client ?? client).delete<RoleAssignmentTargetsRemoveResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/role-assignments/{assignment_id}/targets/{target_id}',
+    ...options
+});
+
+/**
+ * Roles
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const rolesList = <ThrowOnError extends boolean = false>(options?: Options<RolesListData, ThrowOnError>): RequestResult<RolesListResponses, unknown, ThrowOnError> => (options?.client ?? client).get<RolesListResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/roles',
+    ...options
+});
+
+/**
+ * Create a role
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const rolesCreate = <ThrowOnError extends boolean = false>(options?: Options<RolesCreateData, ThrowOnError>): RequestResult<RolesCreateResponses, RolesCreateErrors, ThrowOnError> => (options?.client ?? client).post<RolesCreateResponses, RolesCreateErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/roles',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options?.headers
+    }
+});
+
+/**
+ * Delete an unassigned role
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const rolesDelete = <ThrowOnError extends boolean = false>(options: Options<RolesDeleteData, ThrowOnError>): RequestResult<RolesDeleteResponses, RolesDeleteErrors, ThrowOnError> => (options.client ?? client).delete<RolesDeleteResponses, RolesDeleteErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/roles/{role_id}',
+    ...options
+});
+
+/**
+ * A role
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const rolesGet = <ThrowOnError extends boolean = false>(options: Options<RolesGetData, ThrowOnError>): RequestResult<RolesGetResponses, unknown, ThrowOnError> => (options.client ?? client).get<RolesGetResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/roles/{role_id}',
+    ...options
+});
+
+/**
+ * Update a role (system roles cannot be changed)
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const rolesUpdate = <ThrowOnError extends boolean = false>(options: Options<RolesUpdateData, ThrowOnError>): RequestResult<RolesUpdateResponses, unknown, ThrowOnError> => (options.client ?? client).patch<RolesUpdateResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/roles/{role_id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Deactivate a role (its grants stop applying)
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const rolesDeactivate = <ThrowOnError extends boolean = false>(options: Options<RolesDeactivateData, ThrowOnError>): RequestResult<RolesDeactivateResponses, unknown, ThrowOnError> => (options.client ?? client).post<RolesDeactivateResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/roles/{role_id}/deactivate',
+    ...options
+});
+
+/**
+ * Reactivate a role
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const rolesReactivate = <ThrowOnError extends boolean = false>(options: Options<RolesReactivateData, ThrowOnError>): RequestResult<RolesReactivateResponses, unknown, ThrowOnError> => (options.client ?? client).post<RolesReactivateResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/roles/{role_id}/reactivate',
+    ...options
+});
+
+/**
+ * Who holds each sensitive permission (6a R6)
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const sensitiveAccess = <ThrowOnError extends boolean = false>(options?: Options<SensitiveAccessData, ThrowOnError>): RequestResult<SensitiveAccessResponses, unknown, ThrowOnError> => (options?.client ?? client).get<SensitiveAccessResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/sensitive-access',
+    ...options
+});
+
+/**
  * Server discovery: product, versions and authentication methods
  *
  * Server discovery for clients (mobile server-URL validation, compatibility checks).
@@ -181,3 +881,183 @@ export const me = <ThrowOnError extends boolean = false>(options?: Options<MeDat
  * methods.
  */
 export const systemInfo = <ThrowOnError extends boolean = false>(options?: Options<SystemInfoData, ThrowOnError>): RequestResult<SystemInfoResponses, SystemInfoErrors, ThrowOnError> => (options?.client ?? client).get<SystemInfoResponses, SystemInfoErrors, ThrowOnError>({ url: '/api/v1/system/info', ...options });
+
+/**
+ * User accounts in the caller's scope
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const usersList = <ThrowOnError extends boolean = false>(options?: Options<UsersListData, ThrowOnError>): RequestResult<UsersListResponses, unknown, ThrowOnError> => (options?.client ?? client).get<UsersListResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/users',
+    ...options
+});
+
+/**
+ * Create a user with a one-time temporary password
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const usersCreate = <ThrowOnError extends boolean = false>(options: Options<UsersCreateData, ThrowOnError>): RequestResult<UsersCreateResponses, UsersCreateErrors, ThrowOnError> => (options.client ?? client).post<UsersCreateResponses, UsersCreateErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/users',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * A user account
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const usersGet = <ThrowOnError extends boolean = false>(options: Options<UsersGetData, ThrowOnError>): RequestResult<UsersGetResponses, UsersGetErrors, ThrowOnError> => (options.client ?? client).get<UsersGetResponses, UsersGetErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/users/{user_id}',
+    ...options
+});
+
+/**
+ * Update the display name
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const usersUpdate = <ThrowOnError extends boolean = false>(options: Options<UsersUpdateData, ThrowOnError>): RequestResult<UsersUpdateResponses, unknown, ThrowOnError> => (options.client ?? client).patch<UsersUpdateResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/users/{user_id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Reactivate a user (old sessions stay revoked)
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const usersActivate = <ThrowOnError extends boolean = false>(options: Options<UsersActivateData, ThrowOnError>): RequestResult<UsersActivateResponses, unknown, ThrowOnError> => (options.client ?? client).post<UsersActivateResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/users/{user_id}/activate',
+    ...options
+});
+
+/**
+ * Deactivate a user; sessions and tokens are revoked
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const usersDeactivate = <ThrowOnError extends boolean = false>(options: Options<UsersDeactivateData, ThrowOnError>): RequestResult<UsersDeactivateResponses, UsersDeactivateErrors, ThrowOnError> => (options.client ?? client).post<UsersDeactivateResponses, UsersDeactivateErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/users/{user_id}/deactivate',
+    ...options
+});
+
+/**
+ * Effective scope of one permission for a user
+ *
+ * Effective-access preview: the same resolver the enforcement uses (scenario 15).
+ */
+export const usersEffectiveAccess = <ThrowOnError extends boolean = false>(options: Options<UsersEffectiveAccessData, ThrowOnError>): RequestResult<UsersEffectiveAccessResponses, unknown, ThrowOnError> => (options.client ?? client).get<UsersEffectiveAccessResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/users/{user_id}/effective-access',
+    ...options
+});
+
+/**
+ * Link the account to an employee, or unlink with null
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const usersLinkEmployee = <ThrowOnError extends boolean = false>(options: Options<UsersLinkEmployeeData, ThrowOnError>): RequestResult<UsersLinkEmployeeResponses, unknown, ThrowOnError> => (options.client ?? client).post<UsersLinkEmployeeResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/users/{user_id}/link-employee',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Administrator reset: one-time temporary password, forced change, sessions revoked
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const usersResetPassword = <ThrowOnError extends boolean = false>(options: Options<UsersResetPasswordData, ThrowOnError>): RequestResult<UsersResetPasswordResponses, unknown, ThrowOnError> => (options.client ?? client).post<UsersResetPasswordResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/users/{user_id}/reset-password',
+    ...options
+});
+
+/**
+ * Sign the user out everywhere
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const usersRevokeSessions = <ThrowOnError extends boolean = false>(options: Options<UsersRevokeSessionsData, ThrowOnError>): RequestResult<UsersRevokeSessionsResponses, unknown, ThrowOnError> => (options.client ?? client).post<UsersRevokeSessionsResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/users/{user_id}/revoke-sessions',
+    ...options
+});

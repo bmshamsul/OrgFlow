@@ -24,3 +24,4 @@ forbidden_modules =
 name = Code outside a module imports only that module's interface
 type = module_interfaces
 modules_package = orgflow.modules
+root_urlconf = orgflow.urls
