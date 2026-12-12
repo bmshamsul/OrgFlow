@@ -1,0 +1,12 @@
+fresh clone of f540c14 (feature/orgflow-phase1-p1l): make setup && make test-all
+exit status: 0
+All checks passed!
+Contracts: 3 kept, 0 broken.
+============================= 685 passed in 20.41s =============================
+      Tests  20 passed (20)
+Test Suites: 4 passed, 4 total
+contract check passed
+audit policy passed
+real	0m47.665s
+make e2e-web in that clone: 11 passed
+Tests:       52 passed, 52 total
