@@ -9,12 +9,20 @@ upstream orgflow_app {
     server unix:/run/orgflow/gunicorn.sock fail_timeout=0;
 }
 
+# Any other host name gets nothing, so a forged Host header is never reflected.
+server {
+    listen 80 default_server;
+    listen [::]:80 default_server;
+    server_name _;
+    return 444;
+}
+
 server {
     listen 80;
     listen [::]:80;
     server_name __DOMAIN__;
     location /.well-known/acme-challenge/ { root /var/www/html; }
-    location / { return 301 https://$host$request_uri; }
+    location / { return 301 https://__DOMAIN__$request_uri; }
 }
 
 server {

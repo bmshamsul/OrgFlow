@@ -124,6 +124,11 @@ def test_forwarded_for_is_used_only_behind_the_proxy(settings: Any) -> None:
     settings.ORGFLOW_BEHIND_PROXY = True
     assert client_ip(request) == "203.0.113.9"  # rightmost: the address nginx saw
     assert client_ip(RequestFactory().get("/", REMOTE_ADDR="garbage")) is None
+    # gunicorn on a unix socket (the deployed layout) leaves REMOTE_ADDR empty: that is the proxy.
+    socket_request = RequestFactory().get("/", REMOTE_ADDR="", HTTP_X_FORWARDED_FOR="203.0.113.9")
+    assert client_ip(socket_request) == "203.0.113.9"
+    settings.ORGFLOW_BEHIND_PROXY = False
+    assert client_ip(socket_request) is None
 
 
 @pytest.mark.django_db(transaction=True)

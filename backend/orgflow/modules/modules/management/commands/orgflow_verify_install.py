@@ -98,6 +98,14 @@ class Command(BaseCommand):
                 cursor.execute("SELECT current_user, version()")
                 user, version = cursor.fetchone()
                 self.ok("database connection", f"as {user}; {version.split(',')[0]}")
+                if user != settings.ORGFLOW_DB_APP_ROLE:
+                    detail = (
+                        f"connected as {user}, the runtime role is {settings.ORGFLOW_DB_APP_ROLE}"
+                    )
+                    if settings.ORGFLOW_ENV == "production":
+                        self.fail("service connects as the runtime role", detail)
+                    else:
+                        self.warn("service connects as the runtime role", detail)
                 executor = MigrationExecutor(connection)
                 pending = executor.migration_plan(executor.loader.graph.leaf_nodes())
                 self.expect("migrations applied", not pending, failure=f"{len(pending)} pending")
@@ -164,7 +172,9 @@ class Command(BaseCommand):
                     failure="index.html has no Content-Security-Policy meta tag",
                 )
         if options["env_file"]:
-            self.mode_check("environment file", options["env_file"], forbidden=stat.S_IRWXO)
+            self.mode_check(
+                "environment file", options["env_file"], forbidden=stat.S_IRWXG | stat.S_IRWXO
+            )
         if options["backup_dir"]:
             self.mode_check(
                 "backup directory", options["backup_dir"], forbidden=stat.S_IRWXG | stat.S_IRWXO

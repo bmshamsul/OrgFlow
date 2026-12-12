@@ -31,6 +31,10 @@ echo "$VERSION" >"$STAGE/VERSION"
 if ( cd "$STAGE" && grep -rIl -e 'BEGIN [A-Z ]*PRIVATE KEY' . ) | grep -q .; then echo "private key found in the release" >&2; exit 1; fi
 if find "$STAGE" \( -name '.env*' -o -name '*.pem' -o -name 'node_modules' -o -name '.venv' \) | grep -q .; then
   echo "development or secret files found in the release" >&2; exit 1; fi
-( cd "$(dirname "$STAGE")" && COPYFILE_DISABLE=1 tar -czf "$OUT/$NAME.tar.gz" "$NAME" )
+# Entries are owned by root with no group/other write, whoever builds the release, so extracting as
+# root on the server never hands code to a local account (review finding O-03).
+TAR_OWNER=(); tar --version 2>/dev/null | grep -q GNU && TAR_OWNER=(--owner=0 --group=0 --numeric-owner) || TAR_OWNER=(--uid 0 --gid 0 --uname root --gname wheel)
+chmod -R go-w "$STAGE"
+( cd "$(dirname "$STAGE")" && COPYFILE_DISABLE=1 tar "${TAR_OWNER[@]}" -czf "$OUT/$NAME.tar.gz" "$NAME" )
 ( cd "$OUT" && shasum -a 256 "$NAME.tar.gz" >"$NAME.tar.gz.sha256" )
 echo "built $OUT/$NAME.tar.gz ($(wc -c <"$OUT/$NAME.tar.gz" | tr -d ' ') bytes, $(wc -l <"$STAGE/RELEASE-MANIFEST" | tr -d ' ') files)"

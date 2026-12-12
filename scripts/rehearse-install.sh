@@ -62,7 +62,7 @@ ORGFLOW_DB_PORT=5432
 ORGFLOW_BACKUP_DIR=$WORK/backups
 ORGFLOW_BACKUP_AGE_RECIPIENT=$RECIPIENT
 ENV
-chmod 640 "$ETC/orgflow.env"; ls -l "$ETC/orgflow.env" | awk '{print "  env file:", $1}'
+chmod 600 "$ETC/orgflow.env"; ls -l "$ETC/orgflow.env" | awk '{print "  env file:", $1}'
 mkdir -p "$REL/releases"; tar -xzf "$TARB/orgflow-0.1.0.tar.gz" -C "$REL/releases"; mv "$REL/releases/orgflow-0.1.0" "$REL/releases/0.1.0"
 "$PYTHON" -m venv "$REL/releases/0.1.0/venv"
 "$REL/releases/0.1.0/venv/bin/pip" install --quiet --disable-pip-version-check --require-hashes --no-deps -r "$REL/releases/0.1.0/requirements.lock"

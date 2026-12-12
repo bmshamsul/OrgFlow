@@ -14,6 +14,10 @@ TARBALL=""; YES=0
 while [ $# -gt 0 ]; do case "$1" in --tarball) TARBALL="$2"; shift 2;; --yes) YES=1; shift;; *) echo "unknown option $1" >&2; exit 2;; esac; done
 [ -f "$TARBALL" ] || { echo "need --tarball FILE" >&2; exit 2; }
 log() { printf '[upgrade] %s\n' "$*"; }
+# One upgrade at a time (also keeps it from overlapping a backup that holds the same lock).
+if command -v flock >/dev/null 2>&1; then exec 9>"${ORGFLOW_LOCK:-/run/orgflow-upgrade.lock}"; flock -n 9 || { echo "another upgrade is running" >&2; exit 2; }; fi
+STAGE_NOTE="before any change"; BACKUP=""
+trap 'rc=$?; [ $rc -eq 0 ] || echo "[upgrade] STOPPED ($STAGE_NOTE). Release dir: ${RELEASE:-none}; backup: ${BACKUP:-none yet}. Nothing was switched unless the log says so." >&2' EXIT
 confirm() { [ "$YES" = 1 ] && return 0; read -r -p "$1 [y/N] " answer; [ "$answer" = y ]; }
 smoke() { if [ -n "${ORGFLOW_SMOKE_COMMAND:-}" ]; then bash -c "$ORGFLOW_SMOKE_COMMAND"
           else curl -fsS --unix-socket "${ORGFLOW_SOCKET:-/run/orgflow/gunicorn.sock}" http://localhost/api/v1/health -H "Host: ${ORGFLOW_ALLOWED_HOSTS%%,*}" -H 'X-Forwarded-Proto: https' >/dev/null; fi; }
@@ -29,7 +33,8 @@ PREVIOUS="$(readlink -f "$ROOT/current" 2>/dev/null || true)"
 log "installing $VERSION (current: ${PREVIOUS:-none})"
 
 log "2/9 extract and build the virtualenv (the running release keeps serving)"
-mkdir -p "$ROOT/releases"; tar -xzf "$TARBALL" -C "$ROOT/releases"; mv "$ROOT/releases/orgflow-$VERSION" "$RELEASE"
+mkdir -p "$ROOT/releases"; tar -xzf "$TARBALL" --no-same-owner -C "$ROOT/releases"; mv "$ROOT/releases/orgflow-$VERSION" "$RELEASE"
+chown -R root:root "$RELEASE" 2>/dev/null || true; chmod -R go-w "$RELEASE"; STAGE_NOTE="release extracted, nothing else changed (remove $RELEASE to retry)"
 "$PYTHON" -m venv "$RELEASE/venv"
 "$RELEASE/venv/bin/pip" install --quiet --disable-pip-version-check --require-hashes --no-deps -r "$RELEASE/requirements.lock"
 # Compile now: the service runs on a read-only file system and must not need to write bytecode.
@@ -40,14 +45,16 @@ set -a; . "$ENV_FILE"; set +a
 ( cd "$RELEASE/backend" && "$RELEASE/venv/bin/python" manage.py check )
 
 log "4/9 backup"
-"${PREVIOUS:-$RELEASE}/deploy/bin/orgflow-backup" | tee /tmp/orgflow-upgrade-backup.$$
-BACKUP="$(sed -n 's/^backup written: \([^ ]*\) .*/\1/p' /tmp/orgflow-upgrade-backup.$$)"; rm -f /tmp/orgflow-upgrade-backup.$$
+BACKUP_LOG="$(mktemp)"
+"${PREVIOUS:-$RELEASE}/deploy/bin/orgflow-backup" | tee "$BACKUP_LOG"
+BACKUP="$(sed -n 's/^backup written: \([^ ]*\) .*/\1/p' "$BACKUP_LOG")"; rm -f "$BACKUP_LOG"; STAGE_NOTE="backup taken, database not yet migrated"
 
 log "5/9 migration plan"
 ( cd "$RELEASE/backend" && "$RELEASE/venv/bin/python" manage.py showmigrations --plan | grep -F '[ ]' || echo "(no pending migrations)" )
 confirm "Apply these migrations and switch to $VERSION?" || { log "stopped before any change; release left in $RELEASE"; exit 1; }
 
 log "6/9 migrate as the schema owner, apply grants"
+STAGE_NOTE="MIGRATING: the database may be partly migrated; restore $BACKUP if unsure"
 [ -n "${ORGFLOW_MIGRATOR_PASSWORD:-}" ] || { read -r -s -p "Password of orgflow_migrator: " ORGFLOW_MIGRATOR_PASSWORD; echo; }
 ( export ORGFLOW_DB_USER=orgflow_migrator ORGFLOW_DB_PASSWORD="$ORGFLOW_MIGRATOR_PASSWORD" PGPASSWORD="$ORGFLOW_MIGRATOR_PASSWORD"  # secret-scan: allow (variable reference, no value)
   cd "$RELEASE/backend" && "$RELEASE/venv/bin/python" manage.py migrate --noinput
@@ -56,15 +63,16 @@ log "6/9 migrate as the schema owner, apply grants"
 unset ORGFLOW_MIGRATOR_PASSWORD
 
 log "7/9 switch and restart"
-switch_to "$RELEASE"; echo "$PREVIOUS" >"$ROOT/.previous"
+STAGE_NOTE="migrated, switching"; switch_to "$RELEASE"
 "$SYSTEMCTL" restart orgflow-web
 log "8/9 smoke test"
 if wait_healthy && ( cd "$RELEASE/backend" && "$RELEASE/venv/bin/python" manage.py orgflow_verify_install ${ORGFLOW_VERIFY_ARGS:-} >/dev/null ); then
-  log "smoke test passed"
+  log "smoke test passed"; echo "$PREVIOUS" >"$ROOT/.previous"   # recorded only for a release that works
 else
   log "SMOKE TEST FAILED: switching back to ${PREVIOUS:-nothing}"
   if [ -n "$PREVIOUS" ]; then switch_to "$PREVIOUS"; "$SYSTEMCTL" restart orgflow-web; wait_healthy && log "previous release serves again" || log "previous release does NOT answer: investigate now"; fi
-  log "If the new migrations are not backward compatible, restore the database from $BACKUP (deploy/bin/orgflow-restore; confirm the target first)."
+  log "The OLD code now runs on the NEW schema. That is safe only if the new migrations were additive. If in doubt, stop the service and restore the database from $BACKUP (deploy/bin/orgflow-restore; confirm the target first); anything written since the backup is lost."
+  STAGE_NOTE="smoke test failed, switched back"
   exit 1
 fi
 log "9/9 keep the current and the previous release; older ones can be removed after a week"

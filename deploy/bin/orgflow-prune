@@ -39,7 +39,8 @@ def main() -> int:
         match = STEM.match(path.name)
         if match:
             stems[match.group(1)] = datetime.strptime(match.group(2), "%Y%m%dT%H%M%SZ")
-    keep = plan(stems, args.daily, args.weekly, args.monthly)
+    # Never prune everything: the newest backup is always kept.
+    keep = plan(stems, max(args.daily, 1), args.weekly, args.monthly)
     drop = sorted(set(stems) - keep)
     for stem in drop:
         files = sorted(args.directory.glob(stem + ".*"))

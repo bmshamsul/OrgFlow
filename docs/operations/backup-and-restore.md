@@ -51,7 +51,8 @@ TLS certificates can be reissued; they are not backed up as data.
 - A backup procedure is not considered done until a restore has succeeded.
 
 ## 5. Security of backups
-- Encrypted before leaving the server; keys not stored on the same server as the backups.
+- Encrypted before leaving the server; keys not stored on the same server as the backups. A restore needs the private key on the machine that runs `orgflow-restore`: copy it there for that command only and remove it afterwards.
+- The row-count manifest next to each backup is not encrypted (it names the database and gives per-table counts): the off-site store must be one the client trusts with that metadata.
 - Backups contain payroll and personal data: restrict access, log access, apply the same retention of sensitive data as production.
 - Never restore production data into development or test environments without the PO's approval and anonymization.
 - Dev/test restore drills use synthetic data.
