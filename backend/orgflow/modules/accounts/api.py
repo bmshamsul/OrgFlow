@@ -7,7 +7,7 @@ from typing import Any, ClassVar, cast
 
 from django.conf import settings
 from django.db import transaction
-from django.middleware.csrf import get_token
+from django.middleware.csrf import get_token, rotate_token
 from drf_spectacular.utils import OpenApiResponse, extend_schema, inline_serializer
 from rest_framework import serializers
 from rest_framework.request import Request
@@ -165,7 +165,7 @@ class WebLoginView(_PublicCredentialView):
             login = sessions.start_web_session(user, user_agent=_user_agent(request))
         response = Response(user_summary(user), headers=NO_STORE)
         _set_session_cookie(response, login.cookie_value)
-        get_token(request._request)  # rotate the CSRF token together with the session
+        rotate_token(request._request)  # a new CSRF secret together with the new session
         return response
 
 
@@ -247,6 +247,7 @@ class LogoutView(_AuthView):
             services.record_logout(_user(request), channel=session.kind)
         response = Response(status=204, headers=NO_STORE)
         _clear_session_cookie(response)
+        rotate_token(request._request)
         return response
 
 
@@ -297,6 +298,7 @@ class PasswordChangeView(_AuthView):
                 sessions.revoke_session(session, reason="password_changed")
                 login = sessions.start_web_session(user, user_agent=_user_agent(request))
             _set_session_cookie(response, login.cookie_value)
+            rotate_token(request._request)
         return response
 
 

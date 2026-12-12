@@ -156,6 +156,27 @@ describe("tokens and transport (3a.2)", () => {
     expect(manager.getState().notice).toBe("unreachable");
   });
 
+  it("does not sign out when the token was rotated by another request while this one was in flight", async () => {
+    const manager = await signedIn();
+    let first = true;
+    server.override = (r) => {
+      if (r.path !== "/api/v1/me" || !first) return undefined;
+      first = false;
+      // Meanwhile another request refreshed: the server and the client now hold a new token.
+      const rotated = `rotated-${Date.now()}`;
+      server.access = rotated;
+      (manager as unknown as { accessToken: string }).accessToken = rotated;
+      return {
+        status: 401,
+        body: { error: { code: "SESSION_REVOKED", message: "", details: [], request_id: null } },
+      };
+    };
+    const result = await manager.authFetch(`${BASE}/api/v1/me`);
+    expect(result.status).toBe(200);
+    expect(manager.getState().phase).toBe("ready");
+    expect(store.data.get("refresh")).toBeTruthy();
+  });
+
   it("switches to update required on 426", async () => {
     const manager = await signedIn();
     server.override = (r) =>

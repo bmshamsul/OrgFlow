@@ -275,8 +275,36 @@ def transfer_employee(
         actor=actor,
         before=before,
         after=_snapshot(employee),
+        context=_access_context(employee, before),
     )
     return employee
+
+
+def _text(value: Any) -> str | None:
+    return None if value is None else str(value)
+
+
+def _access_context(employee: Employee, before: dict[str, Any]) -> dict[str, Any]:
+    """authorization-model.md 6: a transfer changes the implicit department and branch range of the
+    linked account, so the entry names that account and the ranges before and after."""
+    from orgflow.modules.accounts.interface import User
+
+    linked = User.objects.filter(employee=employee).values_list("pk", flat=True).first()
+    if linked is None:
+        return {}
+    return {
+        "linked_user_id": str(linked),
+        "implicit_range": {
+            "before": {
+                "department_id": _text(before.get("department_id")),
+                "branch_id": _text(before.get("branch_id")),
+            },
+            "after": {
+                "department_id": _text(employee.department_id),
+                "branch_id": _text(employee.branch_id),
+            },
+        },
+    }
 
 
 @transaction.atomic
