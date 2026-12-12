@@ -1,0 +1,10 @@
+fresh clone of be6bb71 (feature/orgflow-phase1-p1j), make setup && make test-all
+exit status: 0
+All checks passed!
+Contracts: 3 kept, 0 broken.
+============================= 665 passed in 20.27s =============================
+      Tests  20 passed (20)
+Test Suites: 4 passed, 4 total
+contract check passed
+audit policy passed
+real	0m50.266s
