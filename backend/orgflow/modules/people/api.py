@@ -74,7 +74,9 @@ def attach_linked_users(rows: list[Employee]) -> None:
         e.linked_user_id = linked.get(e.pk)  # type: ignore[attr-defined]
 
 
-def employee_body(e: Employee, *, show_user: bool) -> dict[str, Any]:
+def employee_body(e: Employee, *, show_user: bool, view: Any = None) -> dict[str, Any]:
+    """``view`` is the caller's ``people.employee.view`` scope: the manager is shown only when the
+    caller could open that employee themselves (an out-of-scope manager is 404 on its own)."""
     data: dict[str, Any] = {
         "id": e.pk,
         "employee_code": e.employee_code,
@@ -88,7 +90,11 @@ def employee_body(e: Employee, *, show_user: bool) -> dict[str, Any]:
         if e.department is None
         else {"id": e.department.pk, "name": e.department.name},
         "branch": None if e.branch is None else {"id": e.branch.pk, "name": e.branch.name},
-        "manager": _summary(e.manager),
+        "manager": _summary(
+            e.manager
+            if view is None or (e.manager is not None and view.contains_employee(e.manager))
+            else None
+        ),
         "status": e.status,
         "joined_on": e.joined_on,
         "left_on": e.left_on,
@@ -269,11 +275,12 @@ class EmployeeListView(_PeopleView):
         if manager is not None:
             queryset = queryset.filter(manager_id=manager)
         show_user = _show_user(request)
+        view = scope(request, VIEW)
         return page(
             request,
             self,
             queryset.order_by(*ORDERING[ordering]),
-            lambda e: employee_body(e, show_user=show_user),
+            lambda e: employee_body(e, show_user=show_user, view=view),
             attach_linked_users if show_user else None,
         )
 
@@ -290,7 +297,9 @@ class EmployeeListView(_PeopleView):
         employee = services.create_employee(data, actor=actor(request))
         return Response(
             employee_body(
-                employees(include_inactive=True).get(pk=employee.pk), show_user=_show_user(request)
+                employees(include_inactive=True).get(pk=employee.pk),
+                show_user=_show_user(request),
+                view=scope(request, VIEW),
             ),
             status=201,
         )
@@ -306,7 +315,11 @@ class EmployeeDetailView(_PeopleView):
     )
     def get(self, request: Request, employee_id: str) -> Response:
         return Response(
-            employee_body(_in(request, VIEW, employee_id), show_user=_show_user(request))
+            employee_body(
+                _in(request, VIEW, employee_id),
+                show_user=_show_user(request),
+                view=scope(request, VIEW),
+            )
         )
 
     @extend_schema(
@@ -323,7 +336,9 @@ class EmployeeDetailView(_PeopleView):
         services.update_employee(target.pk, data, actor=actor(request))
         return Response(
             employee_body(
-                employees(include_inactive=True).get(pk=target.pk), show_user=_show_user(request)
+                employees(include_inactive=True).get(pk=target.pk),
+                show_user=_show_user(request),
+                view=scope(request, VIEW),
             )
         )
 
@@ -354,7 +369,9 @@ class EmployeeTransferView(_PeopleView):
         )
         return Response(
             employee_body(
-                employees(include_inactive=True).get(pk=target.pk), show_user=_show_user(request)
+                employees(include_inactive=True).get(pk=target.pk),
+                show_user=_show_user(request),
+                view=scope(request, VIEW),
             )
         )
 
@@ -388,7 +405,9 @@ class EmployeeDeactivateView(_PeopleView):
         )
         return Response(
             employee_body(
-                employees(include_inactive=True).get(pk=target.pk), show_user=_show_user(request)
+                employees(include_inactive=True).get(pk=target.pk),
+                show_user=_show_user(request),
+                view=scope(request, VIEW),
             )
         )
 
@@ -407,6 +426,8 @@ class EmployeeReactivateView(_PeopleView):
         services.reactivate_employee(target.pk, actor=actor(request))
         return Response(
             employee_body(
-                employees(include_inactive=True).get(pk=target.pk), show_user=_show_user(request)
+                employees(include_inactive=True).get(pk=target.pk),
+                show_user=_show_user(request),
+                view=scope(request, VIEW),
             )
         )

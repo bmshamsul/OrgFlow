@@ -1,0 +1,54 @@
+
+== keys and source database (synthetic data)
+NOTICE:  database "orgflow_drill_src" does not exist, skipping
+NOTICE:  database "orgflow_drill_dst" does not exist, skipping
+
+== backup as the runtime role, encrypted
+refused as expected: unencrypted backup without the rehearsal override -> refusing to write an unencrypted backup: set ORGFLOW_BACKUP_AGE_RECIPIENT
+backup written: orgflow-20261212T195128Z.dump.age (92514 bytes)
+kept 1, pruned 0
+total  
+-rw-------@ 92514 orgflow-20261212T195128Z.dump.age
+-rw-------@ 643 orgflow-20261212T195128Z.manifest
+-rw-------@ 100 orgflow-20261212T195128Z.sha256
+  <tmp>/backups/orgflow-20261212T195128Z.dump.age: data
+the encrypted file contains no readable data
+  manifest: orgflow-backup 1
+  manifest: created 20261212T195128Z
+  manifest: database orgflow_drill_src
+  manifest: migrations 14
+  manifest: rows accounts_authsession 0
+  manifest: rows accounts_authtoken 0
+  manifest: rows accounts_loginevent 0
+  manifest: rows accounts_passwordresettoken 0
+
+== restore into an empty database and verify
+refused as expected: target not confirmed -> --confirm-target must repeat the target database name
+refused as expected: encrypted file without a key -> an encrypted backup needs --identity KEYFILE
+restored into orgflow_drill_dst and grants applied; now run orgflow-verify-restore
+PASS  backup file checksum matches
+PASS  manifest present
+PASS  row counts of 20 tables match the manifest
+PASS  migration records match (14)
+restore verification passed
+refused as expected: restore into a database that already has tables -> database orgflow_drill_dst already has 20 tables; refusing (use --replace only on the intended target)
+
+== the restored database enforces the same privileges (audit is append-only for the runtime role)
+  CommandError: Installation verification FAILED (1 failed, 2 warnings).
+  PASS  migrations applied
+  PASS  runtime role is not privileged: orgflow_app (no superuser, createrole or createdb)
+  PASS  runtime role cannot create schema objects
+  PASS  audit log is append-only for the runtime role
+  PASS  runtime role can write audit entries
+  FAIL  an active user exists: run bootstrap_organization
+  (the seeded data has no user accounts, so the first-run check is expected to fail here)
+
+== tamper detection
+refused as expected: restoring a modified backup -> the backup does not match its checksum; refusing
+refused as expected: --replace without the typed confirmation -> --replace needs --confirm-replace "REPLACE orgflow_drill_dst"
+refused as expected: modified backup file -> restore verification FAILED
+refused as expected: restored data differs from the manifest -> restore verification FAILED
+
+== retention
+kept 19, pruned 22
+drill passed

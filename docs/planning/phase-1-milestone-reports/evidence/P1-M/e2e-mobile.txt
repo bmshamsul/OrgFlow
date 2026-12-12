@@ -1,0 +1,85 @@
+== emulator
+booted: 17 (API 37)
+== database and data (synthetic)
+user e2e@example.invalid with role 'Directory reader' (people.employee.view: organization)
+== servers
+installed app-debug.apk
+== flow: smoke (connect, sign in, directory, detail, profile, sign out)
+Running on emulator-5554
+ > Flow smoke
+Launch app "dev.orgflow.mobile" with clear state... COMPLETED
+Run connect-and-sign-in.yaml...
+  Assert that id: server-address is visible... COMPLETED
+  Tap on id: server-address... COMPLETED
+  Input text ${SERVER}... COMPLETED
+  Hide Keyboard... COMPLETED
+  Tap on id: check... COMPLETED
+  Assert that id: confirm-host is visible... COMPLETED
+  Assert that "You are connecting to ${HOST}.*" is visible... COMPLETED
+  Take screenshot 01-confirm-server... COMPLETED
+  Tap on id: confirm... COMPLETED
+  Assert that id: sign-in is visible... COMPLETED
+  Tap on id: email... COMPLETED
+  Input text ${EMAIL}... COMPLETED
+  Tap on id: password... COMPLETED
+  Input text ${PASSWORD}... COMPLETED
+  Hide Keyboard... COMPLETED
+  Tap on id: sign-in... COMPLETED
+Run connect-and-sign-in.yaml... COMPLETED
+Assert that id: section-directory is visible... COMPLETED
+Take screenshot 02-home... COMPLETED
+Tap on id: section-directory... COMPLETED
+Tap on id: directory-search... COMPLETED
+Input text E00003... COMPLETED
+Hide Keyboard... COMPLETED
+Assert that id: employee-E00003 is visible... COMPLETED
+Tap on id: employee-E00003... COMPLETED
+Assert that "Employee code" is visible... COMPLETED
+Assert that "E00003" is visible... COMPLETED
+Take screenshot 03-employee-detail... COMPLETED
+Press back... COMPLETED
+Press back... COMPLETED
+Tap on id: section-profile... COMPLETED
+Assert that "${EMAIL}" is visible... COMPLETED
+Take screenshot 04-profile... COMPLETED
+Tap on id: sign-out... COMPLETED
+Assert that id: sign-in is visible... COMPLETED
+== flow: forced re-login after server-side deactivation
+Running on emulator-5554
+ > Flow revoked-1-sign-in
+Launch app "dev.orgflow.mobile" with clear state... COMPLETED
+Run connect-and-sign-in.yaml...
+  Assert that id: server-address is visible... COMPLETED
+  Tap on id: server-address... COMPLETED
+  Input text ${SERVER}... COMPLETED
+  Hide Keyboard... COMPLETED
+  Tap on id: check... COMPLETED
+  Assert that id: confirm-host is visible... COMPLETED
+  Assert that "You are connecting to ${HOST}.*" is visible... COMPLETED
+  Take screenshot 01-confirm-server... COMPLETED
+  Tap on id: confirm... COMPLETED
+  Assert that id: sign-in is visible... COMPLETED
+  Tap on id: email... COMPLETED
+  Input text ${EMAIL}... COMPLETED
+  Tap on id: password... COMPLETED
+  Input text ${PASSWORD}... COMPLETED
+  Hide Keyboard... COMPLETED
+  Tap on id: sign-in... COMPLETED
+Run connect-and-sign-in.yaml... COMPLETED
+Assert that id: section-directory is visible... COMPLETED
+deactivated on the server: e2e@example.invalid
+Running on emulator-5554
+ > Flow revoked-2-after-deactivation
+Tap on id: section-directory... COMPLETED
+Assert that id: notice is visible... COMPLETED
+Assert that "Your session has ended. Sign in again." is visible... COMPLETED
+Take screenshot 05-session-ended... COMPLETED
+Tap on id: email... COMPLETED
+Input text ${EMAIL}... COMPLETED
+Tap on id: password... COMPLETED
+Input text ${PASSWORD}... COMPLETED
+Hide Keyboard... COMPLETED
+Tap on id: sign-in... COMPLETED
+Assert that "The email or password is not correct." is visible... COMPLETED
+== all mobile E2E flows passed; screenshots in /tmp/p1m-mobile
+logs: (temp dir)

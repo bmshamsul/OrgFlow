@@ -43,6 +43,8 @@ echo "  (the seeded data has no user accounts, so the first-run check is expecte
 
 step "tamper detection"
 cp -R "$WORK/backups" "$WORK/tampered"; printf 'x' >>"$WORK"/tampered/orgflow-*.dump.age
+expect_fail "restoring a modified backup" "$BIN/orgflow-restore" --file "$(ls "$WORK"/tampered/orgflow-*.dump.age)" --target-db $DST --confirm-target $DST --identity "$WORK/key.txt" --replace --confirm-replace "REPLACE $DST"
+expect_fail "--replace without the typed confirmation" "$BIN/orgflow-restore" --file "$FILE" --target-db $DST --confirm-target $DST --identity "$WORK/key.txt" --replace
 expect_fail "modified backup file" "$BIN/orgflow-verify-restore" --file "$(ls "$WORK"/tampered/orgflow-*.dump.age)" --target-db $DST
 psql -X -d $DST -q -c "DELETE FROM django_migrations WHERE id = (SELECT max(id) FROM django_migrations)"
 expect_fail "restored data differs from the manifest" "$BIN/orgflow-verify-restore" --file "$FILE" --target-db $DST

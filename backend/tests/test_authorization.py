@@ -357,6 +357,64 @@ def test_concurrent_last_administrator_removal(registry: ModuleRegistry) -> None
         assert UserRole.objects.filter(role=administrator_role(), user__is_active=True).count() == 1
 
 
+def _race(registry: ModuleRegistry, jobs: list[Any]) -> list[str]:
+    """Run each job on its own thread and database connection, released together."""
+    outcomes: list[str] = []
+    with override(registry=registry, state=InMemoryModuleStateProvider(registry)):
+        barrier = threading.Barrier(len(jobs))
+
+        def run(job: Any) -> None:
+            try:
+                barrier.wait()
+                job()
+                outcomes.append("ok")
+            except DependencyViolation:
+                outcomes.append("blocked")
+            finally:
+                connections.close_all()
+
+        threads = [threading.Thread(target=run, args=(job,)) for job in jobs]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+    return outcomes
+
+
+@pytest.mark.django_db(transaction=True)
+def test_concurrent_removals_of_the_two_administrators_leave_one(registry: ModuleRegistry) -> None:
+    """Z-12: removal against removal. Each administrator removes the other's role at once."""
+    with override(registry=registry, state=InMemoryModuleStateProvider(registry)):
+        sync_permissions(registry)
+        w = build_world()
+        admin = administrator_role()
+        dan = UserRole.objects.get(user=w.users["dan"], role=admin)
+        fay = UserRole.objects.get(user=w.users["fay"], role=admin)
+        jobs = [
+            lambda: svc.remove_assignment(fay.pk, actor=w.fresh("dan")),
+            lambda: svc.remove_assignment(dan.pk, actor=w.fresh("fay")),
+        ]
+    assert sorted(_race(registry, jobs)) == ["blocked", "ok"]
+    assert UserRole.objects.filter(role=administrator_role(), user__is_active=True).count() == 1
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_removal_racing_a_deactivation_leaves_one_administrator(
+    registry: ModuleRegistry,
+) -> None:
+    """Z-12: removal against deactivation of the other administrator."""
+    with override(registry=registry, state=InMemoryModuleStateProvider(registry)):
+        sync_permissions(registry)
+        w = build_world()
+        fay = UserRole.objects.get(user=w.users["fay"], role=administrator_role())
+        jobs = [
+            lambda: svc.remove_assignment(fay.pk, actor=w.fresh("dan")),
+            lambda: deactivate_user(w.users["dan"].pk),
+        ]
+    assert sorted(_race(registry, jobs)) == ["blocked", "ok"]
+    assert UserRole.objects.filter(role=administrator_role(), user__is_active=True).count() == 1
+
+
 # 12. Administrator baseline -----------------------------------------------------------------------
 
 
