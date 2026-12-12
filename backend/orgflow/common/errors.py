@@ -68,6 +68,22 @@ class DependencyViolation(DomainError):
     default_message = "Other records depend on this record."
 
 
+class AuthenticationError(drf.AuthenticationFailed):
+    """401 with a specific code: ``NOT_AUTHENTICATED``, ``TOKEN_EXPIRED``, ``SESSION_REVOKED`` or
+    ``INVALID_CREDENTIALS``."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.orgflow_code = code
+        self.orgflow_message = message
+
+
+class PasswordChangeRequired(DomainError):
+    status_code = 403
+    code = "PASSWORD_CHANGE_REQUIRED"
+    default_message = "Change your password to continue."
+
+
 class ModuleDisabled(DomainError):
     status_code = 403
     code = "MODULE_DISABLED"
@@ -132,11 +148,15 @@ def exception_handler(exc: Exception, context: Mapping[str, Any]) -> Response:
     """DRF ``EXCEPTION_HANDLER``: map every exception to the error shape."""
     if isinstance(exc, DomainError):
         return Response(error_body(exc.code, exc.message, exc.details), status=exc.status_code)
+    if isinstance(exc, AuthenticationError):
+        return Response(error_body(exc.orgflow_code, exc.orgflow_message), status=401)
     if isinstance(exc, drf.ValidationError):
         body = error_body(
             "VALIDATION_ERROR", ValidationFailed.default_message, _validation_details(exc.detail)
         )
         return Response(body, status=400)
+    if isinstance(exc, drf.PermissionDenied) and "CSRF" in str(exc.detail):
+        return Response(error_body("CSRF_FAILED", "CSRF verification failed."), status=403)
     if isinstance(exc, drf.Throttled):
         wait = getattr(exc, "wait", None)
         headers = {"Retry-After": str(int(wait))} if wait is not None else {}
@@ -160,6 +180,11 @@ def exception_handler(exc: Exception, context: Mapping[str, Any]) -> Response:
 def _json_error(status: int, code: str, message: str) -> JsonResponse:
     response = JsonResponse(error_body(code, message), status=status)
     return response
+
+
+def csrf_failure(request: HttpRequest, reason: str = "") -> JsonResponse:
+    """``CSRF_FAILURE_VIEW``: CSRF rejections use the error shape (code ``CSRF_FAILED``)."""
+    return _json_error(403, "CSRF_FAILED", "CSRF verification failed.")
 
 
 def handler400(request: HttpRequest, exception: Exception | None = None) -> JsonResponse:

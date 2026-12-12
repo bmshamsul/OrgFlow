@@ -1,7 +1,8 @@
 """The four enforcement gates (module-architecture.md section 5; DR-09 order).
 
 1. API gate: ``GatePermission`` on every DRF view, driven by the view's ``module``, ``feature`` and
-   ``access`` declaration. Order: authentication, module gate, feature gate, permission.
+   ``access`` declaration. Order: authentication (and pending forced password change), module gate,
+   feature gate, permission.
 2. Service gate: ``@requires_module``.
 3. Job gate: ``@module_task`` skips with a recorded reason.
 4. Consumer gate: ``check_consumer`` for calls into platform services.
@@ -19,7 +20,7 @@ from typing import TYPE_CHECKING, Any, ParamSpec, TypeVar
 from rest_framework import exceptions as drf
 from rest_framework.permissions import BasePermission
 
-from orgflow.common.errors import FeatureDisabled, ModuleDisabled
+from orgflow.common.errors import FeatureDisabled, ModuleDisabled, PasswordChangeRequired
 from orgflow.modules.modules import runtime
 
 if TYPE_CHECKING:
@@ -118,8 +119,15 @@ class GatePermission(BasePermission):
 
     def has_permission(self, request: "Request", view: "APIView") -> bool:
         declaration = declaration_of(type(view))
-        if not isinstance(declaration.access, Public) and not _is_authenticated(request.user):
-            raise drf.NotAuthenticated()
+        if not isinstance(declaration.access, Public):
+            if not _is_authenticated(request.user):
+                raise drf.NotAuthenticated()
+            # A user with a pending forced password change may use only the views that allow it
+            # (password change, logout, /me): security-architecture.md 3a.5.
+            if getattr(request.user, "must_change_password", False) and not getattr(
+                view, "allowed_with_pending_password_change", False
+            ):
+                raise PasswordChangeRequired()
         ensure_enabled(declaration.module, declaration.feature)
         if isinstance(declaration.access, RequiresPermission):
             checker = runtime.current().permissions
