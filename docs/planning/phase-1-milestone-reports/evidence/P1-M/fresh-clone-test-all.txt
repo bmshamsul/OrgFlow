@@ -1,0 +1,7 @@
+fresh clone of e117b51 (feature/orgflow-phase1-p1m-hardening): make setup && make test-all
+Contracts: 3 kept, 0 broken.
+============================= 691 passed in 21.05s =============================
+Tests:       53 passed, 53 total
+contract check passed
+audit policy passed
+real	0m50.653s

@@ -24,3 +24,5 @@ Not findings but recorded as outstanding in the P1-A report: the eight moderate 
 ## P1-L independent review (2026-12-12)
 
 Three reviewer agents reviewed authentication, authorization, audit, operations and the web client. IDs Z-01 to Z-13, A-01 to A-12 and O-01 to O-17 are in [phase-1-security-review.md](phase-1-security-review.md) with severity, disposition and owner. They are not renumbered here. Summary: 1 High (Z-01, fixed), 9 Medium (7 fixed, 2 open: Z-02 for the PO, O-04 partly), 22 Low (8 fixed, 14 open or mitigated), 10 Info. No High is open. The human review is still to be arranged by the PO.
+
+**Update 2026-12-13 (hardening round, branch `feature/orgflow-phase1-p1m-hardening`):** fixed with tests: Z-07, Z-08, Z-09, A-03, A-04, O-06, O-07; Z-12 tests added (no defect found). Details in phase-1-milestone-reports/P1-M-readiness.md. No High is open; the human review is still pending.
