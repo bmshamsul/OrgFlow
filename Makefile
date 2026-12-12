@@ -26,6 +26,7 @@ lint:
 	cd backend && uv run ruff check . ../scripts --config pyproject.toml && uv run ruff format --check . ../scripts --config pyproject.toml
 	pnpm exec eslint .
 	pnpm exec prettier --check .
+	./scripts/check_shell.sh
 
 typecheck:
 	cd backend && uv run mypy .

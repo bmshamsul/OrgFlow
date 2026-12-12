@@ -1,0 +1,10 @@
+host: macOS-27.2.1-arm64-arm-64bit, cpus: 10
+| Parameters | time | MiB | lanes | hash ms | verify ms | 3 at once, slowest ms |
+|---|---|---|---|---|---|---|
+| OrgFlow now | 3 | 100 | 8 | 31 | 33 | 212 |
+| OWASP minimum | 2 | 19 | 1 | 15 | 15 | 18 |
+| OWASP alternative | 1 | 46 | 1 | 21 | 18 | 55 |
+| RFC 9106 low-memory | 3 | 64 | 4 | 27 | 29 | 55 |
+| 64 MiB, 2 lanes | 3 | 64 | 2 | 47 | 50 | 90 |
+| 64 MiB, 2 lanes, t=4 | 4 | 64 | 2 | 77 | 66 | 92 |
+| 100 MiB, 2 lanes | 3 | 100 | 2 | 72 | 73 | 179 |

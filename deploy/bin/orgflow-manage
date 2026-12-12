@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Run manage.py of the current release with the installation's environment.
+#   orgflow-manage [--as-migrator] COMMAND [ARGS...]
+# --as-migrator asks for the schema owner's password on the terminal (never on the command line,
+# never stored) and uses it for this one command: migrations and bootstrap.
+set -euo pipefail
+ROOT="${ORGFLOW_ROOT:-/opt/orgflow}"
+ENV_FILE="${ORGFLOW_ENV_FILE:-/etc/orgflow/orgflow.env}"
+export PYTHONDONTWRITEBYTECODE=1
+set -a; . "$ENV_FILE"; set +a
+if [ "${1:-}" = "--as-migrator" ]; then
+  shift
+  export ORGFLOW_DB_USER=orgflow_migrator
+  read -r -s -p "Password of orgflow_migrator: " ORGFLOW_DB_PASSWORD; echo >&2
+  export ORGFLOW_DB_PASSWORD
+fi
+cd "$ROOT/current/backend"
+exec "$ROOT/current/venv/bin/python" manage.py "$@"
