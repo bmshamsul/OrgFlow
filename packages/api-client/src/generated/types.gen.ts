@@ -408,6 +408,10 @@ export type Permission = {
     description: string;
     category: string;
     sensitive: boolean;
+    /**
+     * Only the organization scope may be granted.
+     */
+    organization_only: boolean;
 };
 
 export type PermissionPage = {
@@ -573,13 +577,45 @@ export type AuditEntriesListData = {
     path?: never;
     query?: {
         /**
+         * Action code
+         */
+        action?: string;
+        /**
+         * Acting user ID
+         */
+        actor?: string;
+        /**
          * Opaque cursor
          */
         cursor?: string;
         /**
+         * Entity ID
+         */
+        entity_id?: string;
+        /**
+         * Entity type, for example people.employee
+         */
+        entity_type?: string;
+        /**
+         * From date (YYYY-MM-DD)
+         */
+        from?: string;
+        /**
          * Items (max 100)
          */
         limit?: number;
+        /**
+         * Module key
+         */
+        module?: string;
+        /**
+         * info or security
+         */
+        severity?: string;
+        /**
+         * To date (YYYY-MM-DD)
+         */
+        to?: string;
     };
     url: '/api/v1/audit-entries';
 };
@@ -795,6 +831,10 @@ export type BranchesListData = {
     path?: never;
     query?: {
         /**
+         * Include inactive branches (managers only)
+         */
+        include_inactive?: boolean;
+        /**
          * Page number
          */
         page?: number;
@@ -899,6 +939,10 @@ export type DepartmentsListData = {
     path?: never;
     query?: {
         /**
+         * Include inactive departments (managers only)
+         */
+        include_inactive?: boolean;
+        /**
          * Page number
          */
         page?: number;
@@ -906,6 +950,10 @@ export type DepartmentsListData = {
          * Page size (max 100)
          */
         page_size?: number;
+        /**
+         * Parent department ID; empty for top-level departments
+         */
+        parent?: string;
     };
     url: '/api/v1/departments';
 };
@@ -1281,9 +1329,25 @@ export type LoginEventsListData = {
          */
         cursor?: string;
         /**
+         * From date (YYYY-MM-DD)
+         */
+        from?: string;
+        /**
          * Items (max 100)
          */
         limit?: number;
+        /**
+         * success, failure, throttled, logout or password_reset
+         */
+        outcome?: string;
+        /**
+         * To date (YYYY-MM-DD)
+         */
+        to?: string;
+        /**
+         * User ID
+         */
+        user?: string;
     };
     url: '/api/v1/login-events';
 };
@@ -1412,6 +1476,10 @@ export type PermissionsListData = {
     path?: never;
     query?: {
         /**
+         * Module key
+         */
+        module?: string;
+        /**
          * Page number
          */
         page?: number;
@@ -1441,6 +1509,14 @@ export type RoleAssignmentsListData = {
          * Page size (max 100)
          */
         page_size?: number;
+        /**
+         * Role ID
+         */
+        role?: string;
+        /**
+         * User ID
+         */
+        user?: string;
     };
     url: '/api/v1/role-assignments';
 };
@@ -1738,6 +1814,14 @@ export type UsersListData = {
          * Page size (max 100)
          */
         page_size?: number;
+        /**
+         * Search email or display name
+         */
+        q?: string;
+        /**
+         * active, inactive or all (default)
+         */
+        status?: string;
     };
     url: '/api/v1/users';
 };
@@ -1853,7 +1937,12 @@ export type UsersEffectiveAccessData = {
     path: {
         user_id: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * Permission code
+         */
+        permission?: string;
+    };
     url: '/api/v1/users/{user_id}/effective-access';
 };
 

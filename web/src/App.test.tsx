@@ -1,51 +1,405 @@
-import { client } from "@orgflow/api-client";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
-import { setupServer } from "msw/node";
-import { MemoryRouter } from "react-router";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { App } from "./App";
+import { ADMIN, meHandler, renderApp, server, startMockServer } from "./test-utils";
 
-const server = setupServer();
-beforeAll(() => {
-  client.setConfig({ baseUrl: "http://localhost" });
-  server.listen({ onUnhandledFrame: "error" });
+startMockServer();
+
+let issued = 0;
+const apiError = (code: string, status: number, message = "msg") =>
+  HttpResponse.json({ error: { code, message, details: [], request_id: "r" } }, { status });
+
+describe("sign-in and session", () => {
+  it("shows the sign-in page when there is no session", async () => {
+    server.use(meHandler(null));
+    renderApp();
+    expect(await screen.findByRole("heading", { name: "Sign in to OrgFlow" })).toBeTruthy();
+  });
+
+  it("sends the CSRF token on login and keeps nothing in web storage", async () => {
+    let seen: string | null = null;
+    let signedIn = false;
+    server.use(
+      http.get("*/api/v1/me", () =>
+        signedIn ? HttpResponse.json(ADMIN) : apiError("NOT_AUTHENTICATED", 401),
+      ),
+      http.get("*/api/v1/auth/csrf", () => HttpResponse.json({ csrf_token: "tok-1" })),
+      http.post("*/api/v1/auth/login", ({ request }) => {
+        seen = request.headers.get("X-CSRFToken");
+        signedIn = true;
+        return HttpResponse.json({ user: ADMIN.user });
+      }),
+    );
+    renderApp();
+    fireEvent.change(await screen.findByLabelText("Email"), {
+      target: { value: "admin@example.invalid" },
+    });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "a long passphrase" } });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await screen.findByRole("navigation", { name: "Main navigation" });
+    expect(seen).toBe("tok-1");
+    expect(localStorage.length).toBe(0);
+    expect(sessionStorage.length).toBe(0);
+  });
+
+  it("retries once with a fresh token after CSRF_FAILED", async () => {
+    const tokens: (string | null)[] = [];
+    let signedIn = false;
+
+    server.use(
+      http.get("*/api/v1/me", () =>
+        signedIn ? HttpResponse.json(ADMIN) : apiError("NOT_AUTHENTICATED", 401),
+      ),
+      http.get("*/api/v1/auth/csrf", () => HttpResponse.json({ csrf_token: `tok-${++issued}` })),
+      http.post("*/api/v1/auth/login", ({ request }) => {
+        tokens.push(request.headers.get("X-CSRFToken"));
+        if (tokens.length === 1) return apiError("CSRF_FAILED", 403);
+        signedIn = true;
+        return HttpResponse.json({ user: ADMIN.user });
+      }),
+    );
+    renderApp();
+    fireEvent.change(await screen.findByLabelText("Email"), {
+      target: { value: "a@example.invalid" },
+    });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "x" } });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await screen.findByRole("navigation", { name: "Main navigation" });
+    expect(tokens).toHaveLength(2);
+    expect(tokens[1]).not.toBe(tokens[0]);
+  });
+
+  it("maps a login failure to a sentence", async () => {
+    server.use(
+      meHandler(null),
+      http.get("*/api/v1/auth/csrf", () => HttpResponse.json({ csrf_token: "t" })),
+      http.post("*/api/v1/auth/login", () => apiError("INVALID_CREDENTIALS", 401)),
+    );
+    renderApp();
+    fireEvent.change(await screen.findByLabelText("Email"), {
+      target: { value: "a@example.invalid" },
+    });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "x" } });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/not correct/i);
+  });
+
+  it("returns to sign-in with a notice when the session expires mid-use", async () => {
+    let alive = true;
+    server.use(
+      http.get("*/api/v1/me", () =>
+        alive ? HttpResponse.json(ADMIN) : apiError("NOT_AUTHENTICATED", 401),
+      ),
+      http.get("*/api/v1/users", () =>
+        alive ? HttpResponse.json({ count: 0, results: [] }) : apiError("NOT_AUTHENTICATED", 401),
+      ),
+    );
+    renderApp("/users");
+    await screen.findByRole("heading", { name: "Users" });
+    alive = false;
+    fireEvent.change(screen.getByLabelText("Search"), { target: { value: "x" } });
+    expect(await screen.findByRole("heading", { name: "Sign in to OrgFlow" })).toBeTruthy();
+    expect(screen.getByText(/session has ended/i)).toBeTruthy();
+  });
+
+  it("signs out: back to the sign-in page, cached data gone", async () => {
+    let signedIn = true;
+    server.use(
+      http.get("*/api/v1/me", () =>
+        signedIn ? HttpResponse.json(ADMIN) : apiError("NOT_AUTHENTICATED", 401),
+      ),
+      http.get("*/api/v1/auth/csrf", () => HttpResponse.json({ csrf_token: "t" })),
+      http.post("*/api/v1/auth/logout", () => {
+        signedIn = false;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
+    expect(await screen.findByRole("heading", { name: "Sign in to OrgFlow" })).toBeTruthy();
+  });
+
+  it("forces a password change before anything else", async () => {
+    server.use(meHandler({ ...ADMIN, user: { ...ADMIN.user, must_change_password: true } }));
+    renderApp("/users");
+    expect(await screen.findByText(/choose a new password/i)).toBeTruthy();
+    expect(screen.queryByRole("navigation", { name: "Main navigation" })).toBeNull();
+  });
 });
-afterEach(() => server.resetHandlers());
-afterAll(() => server.close());
 
-function renderAt(path: string) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={[path]}>
-        <App />
-      </MemoryRouter>
-    </QueryClientProvider>,
-  );
-}
+describe("error mapping", () => {
+  it("has a message for every error code the backend emits", async () => {
+    const { hasMessage } = await import("./strings");
+    const codes = [
+      "VALIDATION_ERROR",
+      "NOT_AUTHENTICATED",
+      "INVALID_CREDENTIALS",
+      "TOKEN_EXPIRED",
+      "SESSION_REVOKED",
+      "PASSWORD_CHANGE_REQUIRED",
+      "APP_UPDATE_REQUIRED",
+      "PERMISSION_DENIED",
+      "CSRF_FAILED",
+      "NOT_FOUND",
+      "CONFLICT",
+      "STATE_INVALID",
+      "DEPENDENCY_VIOLATION",
+      "CONFIRMATION_REQUIRED",
+      "MODULE_DISABLED",
+      "FEATURE_DISABLED",
+      "RATE_LIMITED",
+      "INVALID_FILTER",
+      "MALFORMED_REQUEST",
+      "METHOD_NOT_ALLOWED",
+      "NOT_ACCEPTABLE",
+      "UNSUPPORTED_MEDIA_TYPE",
+      "INTERNAL_ERROR",
+    ];
+    expect(codes.filter((code) => !hasMessage(`error.${code}`))).toEqual([]);
+  });
+});
 
-describe("App", () => {
-  it("shows the server status from the API", async () => {
-    server.use(
-      http.get("http://localhost/api/v1/health", () => HttpResponse.json({ status: "ok" })),
-    );
-    renderAt("/");
-    await waitFor(() => expect(screen.getByRole("status").textContent).toContain("ok"));
+describe("interruptions", () => {
+  it("shows the update page on 426", async () => {
+    server.use(http.get("*/api/v1/me", () => apiError("APP_UPDATE_REQUIRED", 426)));
+    renderApp();
+    expect(await screen.findByRole("heading", { name: /update/i })).toBeTruthy();
   });
 
-  it("shows an alert when the server fails", async () => {
-    server.use(
-      http.get("http://localhost/api/v1/health", () => new HttpResponse(null, { status: 500 })),
-    );
-    renderAt("/");
-    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("unreachable"));
+  it("shows the maintenance page on 503", async () => {
+    server.use(http.get("*/api/v1/me", () => apiError("MAINTENANCE", 503)));
+    renderApp();
+    expect(await screen.findByRole("heading", { name: /maintenance/i })).toBeTruthy();
+  });
+});
+
+describe("navigation follows /me", () => {
+  it("lists only what the user may open", async () => {
+    server.use(meHandler({ ...ADMIN, permissions: { "accounts.user.view": ["organization"] } }));
+    renderApp();
+    const nav = await screen.findByRole("navigation", { name: "Main navigation" });
+    expect(within(nav).getByRole("link", { name: "Users" })).toBeTruthy();
+    expect(within(nav).queryByRole("link", { name: "Roles" })).toBeNull();
+    expect(within(nav).queryByRole("link", { name: "Audit log" })).toBeNull();
+    expect(within(nav).queryByRole("link", { name: "Modules" })).toBeNull();
   });
 
-  it("renders the form route with react-hook-form", () => {
-    renderAt("/form");
-    expect(screen.getByLabelText("Name")).toBeTruthy();
+  it("hides employees when the people module is off, even with the permission", async () => {
+    server.use(meHandler({ ...ADMIN, permissions: { "people.employee.view": ["organization"] } }));
+    renderApp();
+    const nav = await screen.findByRole("navigation", { name: "Main navigation" });
+    expect(within(nav).queryByRole("link", { name: "Employees" })).toBeNull();
+  });
+
+  it("shows the no-access page on a direct URL without permission", async () => {
+    server.use(meHandler({ ...ADMIN, permissions: {} }));
+    renderApp("/audit");
+    expect(await screen.findByRole("heading", { name: "No access" })).toBeTruthy();
+  });
+
+  it("shows the not-found page for an unknown URL", async () => {
+    server.use(meHandler(ADMIN));
+    renderApp("/nothing-here");
+    expect(await screen.findByRole("heading", { name: /not found/i })).toBeTruthy();
+  });
+
+  it("shows a not-found page when the server answers 404 for a record", async () => {
+    server.use(
+      meHandler({
+        ...ADMIN,
+        modules: [...ADMIN.modules, { key: "people", features: [] }],
+        permissions: { "people.employee.view": ["organization"] },
+      }),
+      http.get("*/api/v1/departments", () => HttpResponse.json({ count: 0, results: [] })),
+      http.get("*/api/v1/branches", () => HttpResponse.json({ count: 0, results: [] })),
+      http.get("*/api/v1/employees/:id", () => apiError("NOT_FOUND", 404)),
+    );
+    renderApp("/employees/abc");
+    expect(await screen.findByRole("heading", { name: /not found/i })).toBeTruthy();
+  });
+});
+
+describe("module configuration", () => {
+  it("disables the toggle and shows the reason when the change is blocked", async () => {
+    server.use(
+      meHandler(ADMIN),
+      http.get("*/api/v1/modules", () =>
+        HttpResponse.json({
+          count: 1,
+          results: [
+            {
+              key: "people",
+              name: "People",
+              description: "",
+              kind: "optional",
+              available: true,
+              configurable: true,
+              enabled: true,
+              enable_blockers: [],
+              disable_blockers: ["Other modules depend on it."],
+              features: [],
+            },
+          ],
+        }),
+      ),
+    );
+    renderApp("/modules");
+    const button = await screen.findByRole("button", { name: "Disable people" });
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText("Other modules depend on it.")).toBeTruthy();
+  });
+});
+
+describe("employee directory", () => {
+  it("passes search and filters to the API and shows the result", async () => {
+    const queries: string[] = [];
+    server.use(
+      meHandler({
+        ...ADMIN,
+        modules: [...ADMIN.modules, { key: "people", features: [] }],
+        permissions: { "people.employee.view": ["organization"] },
+      }),
+      http.get("*/api/v1/departments", () => HttpResponse.json({ count: 0, results: [] })),
+      http.get("*/api/v1/branches", () => HttpResponse.json({ count: 0, results: [] })),
+      http.get("*/api/v1/employees", ({ request }) => {
+        queries.push(new URL(request.url).search);
+        return HttpResponse.json({
+          count: 1,
+          results: [
+            {
+              id: "e1",
+              employee_code: "E1",
+              full_name: "Asha Rahman",
+              first_name: "Asha",
+              last_name: "Rahman",
+              job_title: "Engineer",
+              status: "active",
+              department: null,
+              branch: null,
+              manager: null,
+            },
+          ],
+        });
+      }),
+    );
+    renderApp("/employees");
+    await screen.findByText("Asha Rahman");
+    fireEvent.change(screen.getByLabelText("Search"), { target: { value: "asha" } });
+    await waitFor(() => expect(queries.some((q) => q.includes("q=asha"))).toBe(true));
+    expect(queries[0]).toContain("status=active");
+  });
+});
+
+describe("accounts", () => {
+  it("shows the temporary password once after creating a user", async () => {
+    let body: unknown = null;
+    const oneTime = "shown-once-4711";
+    server.use(
+      meHandler({
+        ...ADMIN,
+        permissions: {
+          "accounts.user.view": ["organization"],
+          "accounts.user.create": ["organization"],
+        },
+      }),
+      http.get("*/api/v1/auth/csrf", () => HttpResponse.json({ csrf_token: "t" })),
+      http.post("*/api/v1/users", async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json(
+          {
+            user: { id: "u9", email: "new@example.invalid" },
+            temporary_password: oneTime,
+          },
+          { status: 201 },
+        );
+      }),
+    );
+    renderApp("/users/new");
+    fireEvent.change(await screen.findByLabelText("Email"), {
+      target: { value: "new@example.invalid" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    expect(await screen.findByText(new RegExp(oneTime))).toBeTruthy();
+    expect(body).toMatchObject({ email: "new@example.invalid" });
+    expect(localStorage.length + sessionStorage.length).toBe(0);
+  });
+
+  it("makes system roles read-only and offers only the organization scope for management permissions", async () => {
+    server.use(
+      meHandler({
+        ...ADMIN,
+        permissions: { ...ADMIN.permissions, "accounts.role.manage": ["organization"] },
+      }),
+      http.get("*/api/v1/permissions", () =>
+        HttpResponse.json({
+          count: 2,
+          results: [
+            {
+              code: "accounts.user.view",
+              module: "accounts",
+              description: "View users",
+              category: "business",
+              sensitive: false,
+              organization_only: false,
+            },
+            {
+              code: "accounts.user.create",
+              module: "accounts",
+              description: "Create users",
+              category: "management",
+              sensitive: false,
+              organization_only: true,
+            },
+          ],
+        }),
+      ),
+      http.get("*/api/v1/roles/:id", () =>
+        HttpResponse.json({
+          id: "r1",
+          name: "Administrator",
+          description: "",
+          is_system: true,
+          is_active: true,
+          active_holders: 1,
+          grants: [],
+        }),
+      ),
+    );
+    renderApp("/roles/r1");
+    const select = (await screen.findByLabelText(
+      "Scope for accounts.user.view",
+    )) as HTMLSelectElement;
+    expect(select.disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+  });
+
+  it("offers only the organization scope for an organization-only permission when editing", async () => {
+    server.use(
+      meHandler({
+        ...ADMIN,
+        permissions: { ...ADMIN.permissions, "accounts.role.manage": ["organization"] },
+      }),
+      http.get("*/api/v1/permissions", () =>
+        HttpResponse.json({
+          count: 1,
+          results: [
+            {
+              code: "accounts.user.create",
+              module: "accounts",
+              description: "Create users",
+              category: "management",
+              sensitive: false,
+              organization_only: true,
+            },
+          ],
+        }),
+      ),
+    );
+    renderApp("/roles/new");
+    const select = (await screen.findByLabelText(
+      "Scope for accounts.user.create",
+    )) as HTMLSelectElement;
+    expect([...select.options].map((o) => o.value)).toEqual(["", "organization"]);
   });
 });

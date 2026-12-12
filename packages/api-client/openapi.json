@@ -13,6 +13,22 @@
                 "parameters": [
                     {
                         "in": "query",
+                        "name": "action",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Action code"
+                    },
+                    {
+                        "in": "query",
+                        "name": "actor",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Acting user ID"
+                    },
+                    {
+                        "in": "query",
                         "name": "cursor",
                         "schema": {
                             "type": "string"
@@ -21,11 +37,59 @@
                     },
                     {
                         "in": "query",
+                        "name": "entity_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Entity ID"
+                    },
+                    {
+                        "in": "query",
+                        "name": "entity_type",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Entity type, for example people.employee"
+                    },
+                    {
+                        "in": "query",
+                        "name": "from",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "From date (YYYY-MM-DD)"
+                    },
+                    {
+                        "in": "query",
                         "name": "limit",
                         "schema": {
                             "type": "integer"
                         },
                         "description": "Items (max 100)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "module",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Module key"
+                    },
+                    {
+                        "in": "query",
+                        "name": "severity",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "info or security"
+                    },
+                    {
+                        "in": "query",
+                        "name": "to",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "To date (YYYY-MM-DD)"
                     }
                 ],
                 "tags": [
@@ -444,6 +508,14 @@
                 "parameters": [
                     {
                         "in": "query",
+                        "name": "include_inactive",
+                        "schema": {
+                            "type": "boolean"
+                        },
+                        "description": "Include inactive branches (managers only)"
+                    },
+                    {
+                        "in": "query",
                         "name": "page",
                         "schema": {
                             "type": "integer"
@@ -724,6 +796,14 @@
                 "parameters": [
                     {
                         "in": "query",
+                        "name": "include_inactive",
+                        "schema": {
+                            "type": "boolean"
+                        },
+                        "description": "Include inactive departments (managers only)"
+                    },
+                    {
+                        "in": "query",
                         "name": "page",
                         "schema": {
                             "type": "integer"
@@ -737,6 +817,14 @@
                             "type": "integer"
                         },
                         "description": "Page size (max 100)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "parent",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Parent department ID; empty for top-level departments"
                     }
                 ],
                 "tags": [
@@ -1616,11 +1704,43 @@
                     },
                     {
                         "in": "query",
+                        "name": "from",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "From date (YYYY-MM-DD)"
+                    },
+                    {
+                        "in": "query",
                         "name": "limit",
                         "schema": {
                             "type": "integer"
                         },
                         "description": "Items (max 100)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "outcome",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "success, failure, throttled, logout or password_reset"
+                    },
+                    {
+                        "in": "query",
+                        "name": "to",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "To date (YYYY-MM-DD)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "user",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "User ID"
                     }
                 ],
                 "tags": [
@@ -1919,6 +2039,14 @@
                 "parameters": [
                     {
                         "in": "query",
+                        "name": "module",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Module key"
+                    },
+                    {
+                        "in": "query",
                         "name": "page",
                         "schema": {
                             "type": "integer"
@@ -1983,6 +2111,22 @@
                             "type": "integer"
                         },
                         "description": "Page size (max 100)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "role",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Role ID"
+                    },
+                    {
+                        "in": "query",
+                        "name": "user",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "User ID"
                     }
                 ],
                 "tags": [
@@ -2680,6 +2824,22 @@
                             "type": "integer"
                         },
                         "description": "Page size (max 100)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "q",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Search email or display name"
+                    },
+                    {
+                        "in": "query",
+                        "name": "status",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "active, inactive or all (default)"
                     }
                 ],
                 "tags": [
@@ -2966,6 +3126,14 @@
                 "description": "Effective-access preview: the same resolver the enforcement uses (scenario 15).",
                 "summary": "Effective scope of one permission for a user",
                 "parameters": [
+                    {
+                        "in": "query",
+                        "name": "permission",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Permission code"
+                    },
                     {
                         "in": "path",
                         "name": "user_id",
@@ -4455,6 +4623,10 @@
                     },
                     "sensitive": {
                         "type": "boolean"
+                    },
+                    "organization_only": {
+                        "type": "boolean",
+                        "description": "Only the organization scope may be granted."
                     }
                 },
                 "required": [
@@ -4462,6 +4634,7 @@
                     "code",
                     "description",
                     "module",
+                    "organization_only",
                     "sensitive"
                 ]
             },

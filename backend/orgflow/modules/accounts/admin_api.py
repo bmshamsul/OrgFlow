@@ -18,6 +18,7 @@ from orgflow.common.api import (
     choice_param,
     page,
     paged,
+    params,
     query,
     uuid_param,
 )
@@ -26,6 +27,7 @@ from orgflow.common.schema import error_response
 from orgflow.modules.accounts import roles, services, sessions
 from orgflow.modules.accounts.access import acting_user, actor, scope
 from orgflow.modules.accounts.authorization import resolve, users_holding
+from orgflow.modules.accounts.baseline import ORGANIZATION_ONLY
 from orgflow.modules.accounts.models import Permission, Role, User, UserRole
 from orgflow.modules.audit.interface import record
 from orgflow.modules.modules.interface import DeclaredAPIView, RequiresPermission
@@ -146,7 +148,11 @@ class UserListView(_AccountsView):
     @extend_schema(
         operation_id="usersList",
         summary="User accounts in the caller's scope",
-        parameters=PAGE_DOC,
+        parameters=PAGE_DOC
+        + params(
+            ("q", str, "Search email or display name"),
+            ("status", str, "active, inactive or all (default)"),
+        ),
         responses={200: paged("UserPage", _User)},
     )
     def get(self, request: Request) -> Response:
@@ -365,6 +371,7 @@ class UserEffectiveAccessView(_AccountsView):
     @extend_schema(
         operation_id="usersEffectiveAccess",
         summary="Effective scope of one permission for a user",
+        parameters=params(("permission", str, "Permission code")),
         responses={
             200: inline_serializer(
                 "EffectiveAccess", {"permission": serializers.CharField(), "scope": _ScopeSet}
@@ -397,6 +404,9 @@ _Permission = inline_serializer(
         "description": serializers.CharField(),
         "category": serializers.CharField(),
         "sensitive": serializers.BooleanField(),
+        "organization_only": serializers.BooleanField(
+            help_text="Only the organization scope may be granted."
+        ),
     },
 )
 _Grant = inline_serializer(
@@ -431,6 +441,7 @@ def permission_body(p: Permission) -> dict[str, Any]:
         "description": p.description,
         "category": p.category,
         "sensitive": p.sensitive,
+        "organization_only": p.code in ORGANIZATION_ONLY,
     }
 
 
@@ -454,7 +465,7 @@ class PermissionListView(_AccountsView):
     @extend_schema(
         operation_id="permissionsList",
         summary="Registered permissions",
-        parameters=PAGE_DOC,
+        parameters=PAGE_DOC + params(("module", str, "Module key")),
         responses={200: paged("PermissionPage", _Permission)},
     )
     def get(self, request: Request) -> Response:
@@ -640,7 +651,7 @@ class AssignmentListView(_AccountsView):
     @extend_schema(
         operation_id="roleAssignmentsList",
         summary="Role assignments",
-        parameters=PAGE_DOC,
+        parameters=PAGE_DOC + params(("user", str, "User ID"), ("role", str, "Role ID")),
         responses={200: paged("RoleAssignmentPage", _Assignment)},
     )
     def get(self, request: Request) -> Response:

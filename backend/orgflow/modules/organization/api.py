@@ -15,6 +15,7 @@ from orgflow.common.api import (
     bool_param,
     page,
     paged,
+    params,
     query,
     uuid_param,
 )
@@ -256,7 +257,11 @@ class DepartmentListView(_OrgView):
     @extend_schema(
         operation_id="departmentsList",
         summary="Departments (visible to signed-in users; inactive ones only to managers)",
-        parameters=PAGE_DOC,
+        parameters=PAGE_DOC
+        + params(
+            ("parent", str, "Parent department ID; empty for top-level departments"),
+            ("include_inactive", bool, "Include inactive departments (managers only)"),
+        ),
         responses={200: paged("DepartmentPage", _Department)},
     )
     def get(self, request: Request) -> Response:
@@ -378,7 +383,8 @@ class BranchListView(_OrgView):
     @extend_schema(
         operation_id="branchesList",
         summary="Branches",
-        parameters=PAGE_DOC,
+        parameters=PAGE_DOC
+        + params(("include_inactive", bool, "Include inactive branches (managers only)")),
         responses={200: paged("BranchPage", _Branch)},
     )
     def get(self, request: Request) -> Response:
