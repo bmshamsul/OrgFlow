@@ -97,3 +97,63 @@ class NoGate(APIView):
     module = "dummy_a"
     access = PUBLIC
     permission_classes: list[Any] = []
+
+
+class AList(DeclaredAPIView):
+    """List, detail, create, update, action and download shapes of one dummy_a resource."""
+
+    module = "dummy_a"
+    access = {
+        "GET": RequiresPermission("dummy_a.item.view"),
+        "POST": RequiresPermission("dummy_a.item.create"),
+    }
+
+    def get(self, request: Request) -> Response:
+        return Response({"results": []})
+
+    def post(self, request: Request) -> Response:
+        return Response({"id": "new"}, status=201)
+
+
+class ADetail(DeclaredAPIView):
+    module = "dummy_a"
+    access = {
+        "GET": RequiresPermission("dummy_a.item.view"),
+        "PATCH": RequiresPermission("dummy_a.item.create"),
+    }
+
+    def get(self, request: Request, item: str) -> Response:
+        return Response({"id": item})
+
+    def patch(self, request: Request, item: str) -> Response:
+        return Response({"id": item})
+
+
+class AAction(DeclaredAPIView):
+    module = "dummy_a"
+    access = RequiresPermission("dummy_a.item.create")
+
+    def post(self, request: Request, item: str) -> Response:
+        return Response({"id": item, "done": True})
+
+
+class ADownload(DeclaredAPIView):
+    module = "dummy_a"
+    access = RequiresPermission("dummy_a.item.view")
+
+    def get(self, request: Request, item: str) -> Any:
+        from django.http import HttpResponse
+
+        return HttpResponse(b"file", content_type="application/octet-stream")
+
+
+class BList(DeclaredAPIView):
+    """dummy_b shows dummy_a information only when dummy_a is on (soft dependency)."""
+
+    module = "dummy_b"
+    access = RequiresPermission("dummy_b.item.view")
+
+    def get(self, request: Request) -> Response:
+        from orgflow.modules.modules.interface import current
+
+        return Response({"results": [], "with_a": current().state.is_module_enabled("dummy_a")})

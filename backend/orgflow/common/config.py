@@ -47,6 +47,7 @@ class Config:
     email_password: str
     email_use_tls: bool
     email_from: str
+    module_state_ttl: float
 
     @property
     def email_configured(self) -> bool:
@@ -154,6 +155,15 @@ def load_config(env: Mapping[str, str]) -> Config:
         problems.append("ORGFLOW_EMAIL_FROM is required when ORGFLOW_EMAIL_HOST is set")
     email_use_tls = _bool(env, "ORGFLOW_EMAIL_USE_TLS", True, problems)
 
+    raw_ttl = env.get("ORGFLOW_MODULE_STATE_TTL_SECONDS", "2").strip() or "2"
+    try:
+        module_state_ttl = float(raw_ttl)
+    except ValueError:
+        module_state_ttl = -1.0
+    if not 0 <= module_state_ttl <= 60:
+        problems.append("ORGFLOW_MODULE_STATE_TTL_SECONDS must be between 0 and 60")
+        module_state_ttl = 2.0
+
     if problems:
         raise ImproperlyConfigured(
             "OrgFlow refuses to start; fix the environment:\n- " + "\n- ".join(problems)
@@ -179,4 +189,5 @@ def load_config(env: Mapping[str, str]) -> Config:
         email_password=env.get("ORGFLOW_EMAIL_PASSWORD", ""),
         email_use_tls=email_use_tls,
         email_from=email_from,
+        module_state_ttl=module_state_ttl,
     )

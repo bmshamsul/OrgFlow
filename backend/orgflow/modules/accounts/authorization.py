@@ -338,3 +338,31 @@ def users_holding(codes: Iterable[str]) -> dict[str, list[uuid.UUID]]:
     for code, user_id in rows:
         result[code].add(user_id)
     return {code: sorted(ids, key=str) for code, ids in result.items()}
+
+
+def effective_permissions(user: Any) -> dict[str, list[str]]:
+    """Permission code -> scopes held, for permissions of enabled modules (``/me``). Usability
+    only: the server checks every request again."""
+    if not isinstance(user, User) or not user.is_active:
+        return {}
+    runtime = current()
+    result: dict[str, list[str]] = {}
+    for code, grants in _grants_by_code(user).items():
+        if not runtime.registry.has_permission(code):
+            continue
+        if not runtime.state.is_module_enabled(runtime.registry.permission(code)[0].key):
+            continue
+        scopes = {g.scope for g in grants}
+        result[code] = ["organization"] if "organization" in scopes else sorted(scopes)
+    return dict(sorted(result.items()))
+
+
+def role_names(user: Any) -> list[dict[str, Any]]:
+    if not isinstance(user, User):
+        return []
+    rows = (
+        UserRole.objects.filter(user=user, role__is_active=True)
+        .select_related("role")
+        .order_by("role__name")
+    )
+    return [{"id": a.role.pk, "name": a.role.name, "is_system": a.role.is_system} for a in rows]

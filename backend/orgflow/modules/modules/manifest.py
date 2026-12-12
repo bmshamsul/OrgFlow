@@ -5,6 +5,7 @@ MANIFEST = ModuleManifest(
     kind="platform",
     name="Modules",
     description="Module registry, module and feature state, and the enforcement gates.",
+    consumes={"audit": ()},
     permissions=(
         PermissionSpec(
             "modules.config.manage",

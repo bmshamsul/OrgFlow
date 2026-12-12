@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AuditEntriesListData, AuditEntriesListResponses, AuthCsrfData, AuthCsrfResponses, AuthLoginData, AuthLoginErrors, AuthLoginResponses, AuthLogoutAllData, AuthLogoutAllResponses, AuthLogoutData, AuthLogoutResponses, AuthPasswordChangeData, AuthPasswordChangeErrors, AuthPasswordChangeResponses, AuthPasswordResetConfirmData, AuthPasswordResetConfirmErrors, AuthPasswordResetConfirmResponses, AuthPasswordResetRequestData, AuthPasswordResetRequestErrors, AuthPasswordResetRequestResponses, AuthTokenData, AuthTokenErrors, AuthTokenRefreshData, AuthTokenRefreshErrors, AuthTokenRefreshResponses, AuthTokenResponses, BranchesCreateData, BranchesCreateResponses, BranchesDeactivateData, BranchesDeactivateResponses, BranchesGetData, BranchesGetErrors, BranchesGetResponses, BranchesListData, BranchesListResponses, BranchesReactivateData, BranchesReactivateResponses, BranchesUpdateData, BranchesUpdateResponses, DepartmentsCreateData, DepartmentsCreateErrors, DepartmentsCreateResponses, DepartmentsDeactivateData, DepartmentsDeactivateErrors, DepartmentsDeactivateResponses, DepartmentsGetData, DepartmentsGetErrors, DepartmentsGetResponses, DepartmentsListData, DepartmentsListResponses, DepartmentsReactivateData, DepartmentsReactivateResponses, DepartmentsUpdateData, DepartmentsUpdateErrors, DepartmentsUpdateResponses, EmployeesCreateData, EmployeesCreateErrors, EmployeesCreateResponses, EmployeesDeactivateData, EmployeesDeactivateErrors, EmployeesDeactivateResponses, EmployeesGetData, EmployeesGetErrors, EmployeesGetResponses, EmployeesListData, EmployeesListErrors, EmployeesListResponses, EmployeesReactivateData, EmployeesReactivateResponses, EmployeesTransferData, EmployeesTransferResponses, EmployeesUpdateData, EmployeesUpdateResponses, HealthData, HealthErrors, HealthResponses, LoginEventsListData, LoginEventsListResponses, MeData, MeResponses, OrganizationGetData, OrganizationGetResponses, OrganizationUpdateData, OrganizationUpdateErrors, OrganizationUpdateResponses, PermissionsListData, PermissionsListResponses, RoleAssignmentsCreateData, RoleAssignmentsCreateErrors, RoleAssignmentsCreateResponses, RoleAssignmentsDeleteData, RoleAssignmentsDeleteErrors, RoleAssignmentsDeleteResponses, RoleAssignmentsGetData, RoleAssignmentsGetResponses, RoleAssignmentsListData, RoleAssignmentsListResponses, RoleAssignmentTargetsAddData, RoleAssignmentTargetsAddResponses, RoleAssignmentTargetsRemoveData, RoleAssignmentTargetsRemoveResponses, RolesCreateData, RolesCreateErrors, RolesCreateResponses, RolesDeactivateData, RolesDeactivateResponses, RolesDeleteData, RolesDeleteErrors, RolesDeleteResponses, RolesGetData, RolesGetResponses, RolesListData, RolesListResponses, RolesReactivateData, RolesReactivateResponses, RolesUpdateData, RolesUpdateResponses, SensitiveAccessData, SensitiveAccessResponses, SystemInfoData, SystemInfoErrors, SystemInfoResponses, UsersActivateData, UsersActivateResponses, UsersCreateData, UsersCreateErrors, UsersCreateResponses, UsersDeactivateData, UsersDeactivateErrors, UsersDeactivateResponses, UsersEffectiveAccessData, UsersEffectiveAccessResponses, UsersGetData, UsersGetErrors, UsersGetResponses, UsersLinkEmployeeData, UsersLinkEmployeeResponses, UsersListData, UsersListResponses, UsersResetPasswordData, UsersResetPasswordResponses, UsersRevokeSessionsData, UsersRevokeSessionsResponses, UsersUpdateData, UsersUpdateResponses } from './types.gen';
+import type { AuditEntriesListData, AuditEntriesListResponses, AuthCsrfData, AuthCsrfResponses, AuthLoginData, AuthLoginErrors, AuthLoginResponses, AuthLogoutAllData, AuthLogoutAllResponses, AuthLogoutData, AuthLogoutResponses, AuthPasswordChangeData, AuthPasswordChangeErrors, AuthPasswordChangeResponses, AuthPasswordResetConfirmData, AuthPasswordResetConfirmErrors, AuthPasswordResetConfirmResponses, AuthPasswordResetRequestData, AuthPasswordResetRequestErrors, AuthPasswordResetRequestResponses, AuthTokenData, AuthTokenErrors, AuthTokenRefreshData, AuthTokenRefreshErrors, AuthTokenRefreshResponses, AuthTokenResponses, BranchesCreateData, BranchesCreateResponses, BranchesDeactivateData, BranchesDeactivateResponses, BranchesGetData, BranchesGetErrors, BranchesGetResponses, BranchesListData, BranchesListResponses, BranchesReactivateData, BranchesReactivateResponses, BranchesUpdateData, BranchesUpdateResponses, DepartmentsCreateData, DepartmentsCreateErrors, DepartmentsCreateResponses, DepartmentsDeactivateData, DepartmentsDeactivateErrors, DepartmentsDeactivateResponses, DepartmentsGetData, DepartmentsGetErrors, DepartmentsGetResponses, DepartmentsListData, DepartmentsListResponses, DepartmentsReactivateData, DepartmentsReactivateResponses, DepartmentsUpdateData, DepartmentsUpdateErrors, DepartmentsUpdateResponses, EmployeesCreateData, EmployeesCreateErrors, EmployeesCreateResponses, EmployeesDeactivateData, EmployeesDeactivateErrors, EmployeesDeactivateResponses, EmployeesGetData, EmployeesGetErrors, EmployeesGetResponses, EmployeesListData, EmployeesListErrors, EmployeesListResponses, EmployeesReactivateData, EmployeesReactivateResponses, EmployeesTransferData, EmployeesTransferResponses, EmployeesUpdateData, EmployeesUpdateResponses, FeaturesDisableData, FeaturesDisableErrors, FeaturesDisableResponses, FeaturesEnableData, FeaturesEnableErrors, FeaturesEnableResponses, HealthData, HealthErrors, HealthResponses, LoginEventsListData, LoginEventsListResponses, MeData, MeResponses, ModulesDisableData, ModulesDisableErrors, ModulesDisableResponses, ModulesEnableData, ModulesEnableErrors, ModulesEnableResponses, ModulesListData, ModulesListResponses, OrganizationGetData, OrganizationGetResponses, OrganizationUpdateData, OrganizationUpdateErrors, OrganizationUpdateResponses, PermissionsListData, PermissionsListResponses, RoleAssignmentsCreateData, RoleAssignmentsCreateErrors, RoleAssignmentsCreateResponses, RoleAssignmentsDeleteData, RoleAssignmentsDeleteErrors, RoleAssignmentsDeleteResponses, RoleAssignmentsGetData, RoleAssignmentsGetResponses, RoleAssignmentsListData, RoleAssignmentsListResponses, RoleAssignmentTargetsAddData, RoleAssignmentTargetsAddResponses, RoleAssignmentTargetsRemoveData, RoleAssignmentTargetsRemoveResponses, RolesCreateData, RolesCreateErrors, RolesCreateResponses, RolesDeactivateData, RolesDeactivateResponses, RolesDeleteData, RolesDeleteErrors, RolesDeleteResponses, RolesGetData, RolesGetResponses, RolesListData, RolesListResponses, RolesReactivateData, RolesReactivateResponses, RolesUpdateData, RolesUpdateResponses, SensitiveAccessData, SensitiveAccessResponses, SystemInfoData, SystemInfoErrors, SystemInfoResponses, UsersActivateData, UsersActivateResponses, UsersCreateData, UsersCreateErrors, UsersCreateResponses, UsersDeactivateData, UsersDeactivateErrors, UsersDeactivateResponses, UsersEffectiveAccessData, UsersEffectiveAccessResponses, UsersGetData, UsersGetErrors, UsersGetResponses, UsersLinkEmployeeData, UsersLinkEmployeeResponses, UsersListData, UsersListResponses, UsersResetPasswordData, UsersResetPasswordResponses, UsersRevokeSessionsData, UsersRevokeSessionsResponses, UsersUpdateData, UsersUpdateResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -527,6 +527,40 @@ export const employeesTransfer = <ThrowOnError extends boolean = false>(options:
 });
 
 /**
+ * Disable a configurable feature
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const featuresDisable = <ThrowOnError extends boolean = false>(options: Options<FeaturesDisableData, ThrowOnError>): RequestResult<FeaturesDisableResponses, FeaturesDisableErrors, ThrowOnError> => (options.client ?? client).post<FeaturesDisableResponses, FeaturesDisableErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/features/{key}/disable',
+    ...options
+});
+
+/**
+ * Enable a configurable feature
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const featuresEnable = <ThrowOnError extends boolean = false>(options: Options<FeaturesEnableData, ThrowOnError>): RequestResult<FeaturesEnableResponses, FeaturesEnableErrors, ThrowOnError> => (options.client ?? client).post<FeaturesEnableResponses, FeaturesEnableErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/features/{key}/enable',
+    ...options
+});
+
+/**
  * Liveness check
  *
  * Liveness: the process is up. Public; module-independent.
@@ -553,7 +587,11 @@ export const loginEventsList = <ThrowOnError extends boolean = false>(options?: 
 /**
  * The signed-in user and linked employee
  *
- * Bootstrap for clients. Roles, effective permissions and enabled modules are added in P1-G.
+ * Bootstrap for clients (api-standards.md 12).
+ *
+ * User, employee, roles, effective permissions with scopes, enabled modules and features,
+ * organization basics and the minimum app version. Usability only: the server rechecks every
+ * request.
  */
 export const me = <ThrowOnError extends boolean = false>(options?: Options<MeData, ThrowOnError>): RequestResult<MeResponses, unknown, ThrowOnError> => (options?.client ?? client).get<MeResponses, unknown, ThrowOnError>({
     security: [{
@@ -562,6 +600,57 @@ export const me = <ThrowOnError extends boolean = false>(options?: Options<MeDat
             type: 'apiKey'
         }, { scheme: 'bearer', type: 'http' }],
     url: '/api/v1/me',
+    ...options
+});
+
+/**
+ * All modules and features with state and the reasons a change is blocked
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const modulesList = <ThrowOnError extends boolean = false>(options?: Options<ModulesListData, ThrowOnError>): RequestResult<ModulesListResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ModulesListResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/modules',
+    ...options
+});
+
+/**
+ * Disable an optional module (blocked while others require it); data is kept
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const modulesDisable = <ThrowOnError extends boolean = false>(options: Options<ModulesDisableData, ThrowOnError>): RequestResult<ModulesDisableResponses, ModulesDisableErrors, ThrowOnError> => (options.client ?? client).post<ModulesDisableResponses, ModulesDisableErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/modules/{key}/disable',
+    ...options
+});
+
+/**
+ * Enable an optional module (its hard dependencies must be on)
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const modulesEnable = <ThrowOnError extends boolean = false>(options: Options<ModulesEnableData, ThrowOnError>): RequestResult<ModulesEnableResponses, ModulesEnableErrors, ThrowOnError> => (options.client ?? client).post<ModulesEnableResponses, ModulesEnableErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/modules/{key}/enable',
     ...options
 });
 

@@ -15,13 +15,15 @@ class ModulesConfig(AppConfig):
     def ready(self) -> None:
         from orgflow.modules.modules import runtime
         from orgflow.modules.modules.registry import ModuleRegistry
-        from orgflow.modules.modules.state import InMemoryModuleStateProvider
+        from orgflow.modules.modules.state import DatabaseModuleStateProvider
 
         registry = ModuleRegistry.from_paths(settings.ORGFLOW_MODULE_MANIFESTS)
         runtime.configure(
             runtime.Runtime(
                 registry=registry,
-                state=InMemoryModuleStateProvider(registry),
+                state=DatabaseModuleStateProvider(
+                    registry, ttl=float(settings.ORGFLOW_MODULE_STATE_TTL_SECONDS)
+                ),
                 permissions=runtime.DenyAllPermissionChecker(),
             )
         )

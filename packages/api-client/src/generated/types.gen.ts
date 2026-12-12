@@ -12,10 +12,16 @@ export type AccessTarget = {
 };
 
 export type AccessTargetWrite = {
-    kind: KindEnum;
+    kind: AccessTargetWriteKindEnum;
     id: string;
     include_descendants?: boolean;
 };
+
+/**
+ * * `department` - department
+ * * `branch` - branch
+ */
+export type AccessTargetWriteKindEnum = 'department' | 'branch';
 
 export type AccessTargetsAdd = {
     targets: Array<AccessTargetWrite>;
@@ -212,12 +218,6 @@ export type Health = {
     status: string;
 };
 
-/**
- * * `department` - department
- * * `branch` - branch
- */
-export type KindEnum = 'department' | 'branch';
-
 export type LinkEmployee = {
     employee_id: string | null;
 };
@@ -241,6 +241,79 @@ export type LoginEventFeed = {
 export type Me = {
     user: UserSummary;
     employee: EmployeeSummary | null;
+    roles: Array<MeRole>;
+    /**
+     * Permission code -> scopes held (own, reports, department, branch, ...).
+     */
+    permissions: {
+        [key: string]: Array<string>;
+    };
+    modules: Array<MeModule>;
+    organization: MeOrganization | null;
+    minimum_app_version: string;
+};
+
+export type MeModule = {
+    key: string;
+    features: Array<string>;
+};
+
+export type MeOrganization = {
+    name: string;
+    timezone: string;
+    language: string;
+    base_currency: string;
+    weekly_off_days: Array<string>;
+};
+
+export type MeRole = {
+    id: string;
+    name: string;
+    is_system: boolean;
+};
+
+export type Module = {
+    key: string;
+    kind: ModuleKindEnum;
+    name: string;
+    description: string;
+    available: boolean;
+    enabled: boolean;
+    configurable: boolean;
+    requires: Array<string>;
+    optional: Array<string>;
+    enable_blockers: Array<string>;
+    disable_blockers: Array<string>;
+    features: Array<ModuleFeature>;
+};
+
+export type ModuleFeature = {
+    key: string;
+    name: string;
+    /**
+     * Effective: module on and feature on.
+     */
+    enabled: boolean;
+    /**
+     * The stored setting (applies while the module is on).
+     */
+    setting: boolean;
+    configurable: boolean;
+    default_enabled: boolean;
+    requires_features: Array<string>;
+    enable_blockers: Array<string>;
+    disable_blockers: Array<string>;
+};
+
+/**
+ * * `platform` - platform
+ * * `core` - core
+ * * `optional` - optional
+ */
+export type ModuleKindEnum = 'platform' | 'core' | 'optional';
+
+export type ModuleList = {
+    results: Array<Module>;
 };
 
 export type NamedRef = {
@@ -1098,6 +1171,54 @@ export type EmployeesTransferResponses = {
 
 export type EmployeesTransferResponse = EmployeesTransferResponses[keyof EmployeesTransferResponses];
 
+export type FeaturesDisableData = {
+    body?: never;
+    path: {
+        key: string;
+    };
+    query?: never;
+    url: '/api/v1/features/{key}/disable';
+};
+
+export type FeaturesDisableErrors = {
+    /**
+     * DEPENDENCY_VIOLATION or STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type FeaturesDisableError = FeaturesDisableErrors[keyof FeaturesDisableErrors];
+
+export type FeaturesDisableResponses = {
+    200: Module;
+};
+
+export type FeaturesDisableResponse = FeaturesDisableResponses[keyof FeaturesDisableResponses];
+
+export type FeaturesEnableData = {
+    body?: never;
+    path: {
+        key: string;
+    };
+    query?: never;
+    url: '/api/v1/features/{key}/enable';
+};
+
+export type FeaturesEnableErrors = {
+    /**
+     * DEPENDENCY_VIOLATION or STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type FeaturesEnableError = FeaturesEnableErrors[keyof FeaturesEnableErrors];
+
+export type FeaturesEnableResponses = {
+    200: Module;
+};
+
+export type FeaturesEnableResponse = FeaturesEnableResponses[keyof FeaturesEnableResponses];
+
 export type HealthData = {
     body?: never;
     path?: never;
@@ -1157,6 +1278,67 @@ export type MeResponses = {
 };
 
 export type MeResponse = MeResponses[keyof MeResponses];
+
+export type ModulesListData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/modules';
+};
+
+export type ModulesListResponses = {
+    200: ModuleList;
+};
+
+export type ModulesListResponse = ModulesListResponses[keyof ModulesListResponses];
+
+export type ModulesDisableData = {
+    body?: never;
+    path: {
+        key: string;
+    };
+    query?: never;
+    url: '/api/v1/modules/{key}/disable';
+};
+
+export type ModulesDisableErrors = {
+    /**
+     * DEPENDENCY_VIOLATION or STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type ModulesDisableError = ModulesDisableErrors[keyof ModulesDisableErrors];
+
+export type ModulesDisableResponses = {
+    200: Module;
+};
+
+export type ModulesDisableResponse = ModulesDisableResponses[keyof ModulesDisableResponses];
+
+export type ModulesEnableData = {
+    body?: never;
+    path: {
+        key: string;
+    };
+    query?: never;
+    url: '/api/v1/modules/{key}/enable';
+};
+
+export type ModulesEnableErrors = {
+    /**
+     * DEPENDENCY_VIOLATION or STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type ModulesEnableError = ModulesEnableErrors[keyof ModulesEnableErrors];
+
+export type ModulesEnableResponses = {
+    200: Module;
+};
+
+export type ModulesEnableResponse = ModulesEnableResponses[keyof ModulesEnableResponses];
 
 export type OrganizationGetData = {
     body?: never;
