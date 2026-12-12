@@ -5,7 +5,7 @@ import uuid
 from typing import Any
 
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Count, Prefetch, Q
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers
 from rest_framework.request import Request
@@ -28,7 +28,7 @@ from orgflow.modules.accounts import roles, services, sessions
 from orgflow.modules.accounts.access import acting_user, actor, scope
 from orgflow.modules.accounts.authorization import resolve, users_holding
 from orgflow.modules.accounts.baseline import ORGANIZATION_ONLY
-from orgflow.modules.accounts.models import Permission, Role, User, UserRole
+from orgflow.modules.accounts.models import Permission, Role, RolePermission, User, UserRole
 from orgflow.modules.audit.interface import record
 from orgflow.modules.modules.interface import DeclaredAPIView, RequiresPermission
 from orgflow.modules.people.interface import employees
@@ -446,7 +446,14 @@ def permission_body(p: Permission) -> dict[str, Any]:
 
 
 def role_body(r: Role) -> dict[str, Any]:
-    grants = sorted((g.permission.code, g.scope) for g in r.grants.select_related("permission"))
+    prefetched = "grants" in getattr(r, "_prefetched_objects_cache", {})
+    rows = r.grants.all() if prefetched else r.grants.select_related("permission")
+    grants = sorted((g.permission.code, g.scope) for g in rows)
+    holders = (
+        r.holders  # annotated by the list view
+        if hasattr(r, "holders")
+        else r.assignments.filter(user__is_active=True).count()
+    )
     return {
         "id": r.pk,
         "name": r.name,
@@ -454,7 +461,7 @@ def role_body(r: Role) -> dict[str, Any]:
         "is_system": r.is_system,
         "is_active": r.is_active,
         "grants": [{"permission": c, "scope": s} for c, s in grants],
-        "active_holders": r.assignments.filter(user__is_active=True).count(),
+        "active_holders": holders,
     }
 
 
@@ -491,7 +498,16 @@ class RoleListView(_AccountsView):
     )
     def get(self, request: Request) -> Response:
         query(request, PAGE_PARAMS)
-        return page(request, self, Role.objects.order_by("name"), role_body)
+        queryset = (
+            Role.objects.annotate(
+                holders=Count("assignments", filter=Q(assignments__user__is_active=True))
+            )
+            .prefetch_related(
+                Prefetch("grants", queryset=RolePermission.objects.select_related("permission"))
+            )
+            .order_by("name")
+        )
+        return page(request, self, queryset, role_body)
 
     @extend_schema(
         operation_id="rolesCreate",
@@ -635,7 +651,7 @@ def assignment_body(a: UserRole) -> dict[str, Any]:
                 "target_id": t.department_id or t.branch_id,
                 "include_descendants": t.include_descendants,
             }
-            for t in a.targets.order_by("kind", "created_at")
+            for t in sorted(a.targets.all(), key=lambda t: (t.kind, t.created_at))
         ],
         "created_at": a.created_at,
     }
@@ -656,7 +672,11 @@ class AssignmentListView(_AccountsView):
     )
     def get(self, request: Request) -> Response:
         params = query(request, PAGE_PARAMS | {"user", "role"})
-        queryset = UserRole.objects.select_related("role").order_by("created_at", "id")
+        queryset = (
+            UserRole.objects.select_related("role")
+            .prefetch_related("targets")
+            .order_by("created_at", "id")
+        )
         user_id, role_id = uuid_param(params, "user"), uuid_param(params, "role")
         if user_id:
             queryset = queryset.filter(user_id=user_id)

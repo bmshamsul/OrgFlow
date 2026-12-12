@@ -1,0 +1,11 @@
+# Cross-client part 3: the web administrator deactivated the account; the Android app's next request (on
+# start, it tries to refresh its stored session) returns it to sign-in with the "session has ended" notice.
+appId: dev.orgflow.mobile
+---
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "notice"
+    timeout: 15000
+- assertVisible: "Your session has ended. Sign in again."
+- takeScreenshot: cross-android-session-ended
