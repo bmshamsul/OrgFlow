@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { HealthData, HealthErrors, HealthResponses, SystemInfoData, SystemInfoErrors, SystemInfoResponses } from './types.gen';
+import type { AuthCsrfData, AuthCsrfResponses, AuthLoginData, AuthLoginErrors, AuthLoginResponses, AuthLogoutAllData, AuthLogoutAllResponses, AuthLogoutData, AuthLogoutResponses, AuthPasswordChangeData, AuthPasswordChangeErrors, AuthPasswordChangeResponses, AuthPasswordResetConfirmData, AuthPasswordResetConfirmErrors, AuthPasswordResetConfirmResponses, AuthPasswordResetRequestData, AuthPasswordResetRequestErrors, AuthPasswordResetRequestResponses, AuthTokenData, AuthTokenErrors, AuthTokenRefreshData, AuthTokenRefreshErrors, AuthTokenRefreshResponses, AuthTokenResponses, HealthData, HealthErrors, HealthResponses, MeData, MeResponses, SystemInfoData, SystemInfoErrors, SystemInfoResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -19,11 +19,158 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
 };
 
 /**
+ * Get a CSRF token (web)
+ *
+ * Sets the CSRF cookie and returns the token for ``X-CSRFToken`` (web only).
+ */
+export const authCsrf = <ThrowOnError extends boolean = false>(options?: Options<AuthCsrfData, ThrowOnError>): RequestResult<AuthCsrfResponses, unknown, ThrowOnError> => (options?.client ?? client).get<AuthCsrfResponses, unknown, ThrowOnError>({ url: '/api/v1/auth/csrf', ...options });
+
+/**
+ * Web login: sets the session cookie (CSRF required)
+ *
+ * Credential endpoints read no session: a stale cookie must not block a new login.
+ */
+export const authLogin = <ThrowOnError extends boolean = false>(options: Options<AuthLoginData, ThrowOnError>): RequestResult<AuthLoginResponses, AuthLoginErrors, ThrowOnError> => (options.client ?? client).post<AuthLoginResponses, AuthLoginErrors, ThrowOnError>({
+    url: '/api/v1/auth/login',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * End this session or token family
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const authLogout = <ThrowOnError extends boolean = false>(options?: Options<AuthLogoutData, ThrowOnError>): RequestResult<AuthLogoutResponses, unknown, ThrowOnError> => (options?.client ?? client).post<AuthLogoutResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/auth/logout',
+    ...options
+});
+
+/**
+ * End every session and token family
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const authLogoutAll = <ThrowOnError extends boolean = false>(options?: Options<AuthLogoutAllData, ThrowOnError>): RequestResult<AuthLogoutAllResponses, unknown, ThrowOnError> => (options?.client ?? client).post<AuthLogoutAllResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/auth/logout-all',
+    ...options
+});
+
+/**
+ * Change your password; other sessions are revoked
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const authPasswordChange = <ThrowOnError extends boolean = false>(options: Options<AuthPasswordChangeData, ThrowOnError>): RequestResult<AuthPasswordChangeResponses, AuthPasswordChangeErrors, ThrowOnError> => (options.client ?? client).post<AuthPasswordChangeResponses, AuthPasswordChangeErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/auth/password/change',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Set a new password with an emailed reset token
+ *
+ * Credential endpoints read no session: a stale cookie must not block a new login.
+ */
+export const authPasswordResetConfirm = <ThrowOnError extends boolean = false>(options: Options<AuthPasswordResetConfirmData, ThrowOnError>): RequestResult<AuthPasswordResetConfirmResponses, AuthPasswordResetConfirmErrors, ThrowOnError> => (options.client ?? client).post<AuthPasswordResetConfirmResponses, AuthPasswordResetConfirmErrors, ThrowOnError>({
+    url: '/api/v1/auth/password/reset-confirm',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Request a password reset email (only when the server has email configured)
+ *
+ * Credential endpoints read no session: a stale cookie must not block a new login.
+ */
+export const authPasswordResetRequest = <ThrowOnError extends boolean = false>(options: Options<AuthPasswordResetRequestData, ThrowOnError>): RequestResult<AuthPasswordResetRequestResponses, AuthPasswordResetRequestErrors, ThrowOnError> => (options.client ?? client).post<AuthPasswordResetRequestResponses, AuthPasswordResetRequestErrors, ThrowOnError>({
+    url: '/api/v1/auth/password/reset-request',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Mobile login: returns an access and refresh token pair
+ *
+ * Credential endpoints read no session: a stale cookie must not block a new login.
+ */
+export const authToken = <ThrowOnError extends boolean = false>(options: Options<AuthTokenData, ThrowOnError>): RequestResult<AuthTokenResponses, AuthTokenErrors, ThrowOnError> => (options.client ?? client).post<AuthTokenResponses, AuthTokenErrors, ThrowOnError>({
+    url: '/api/v1/auth/token',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Rotate a refresh token; reuse revokes the whole family
+ *
+ * Credential endpoints read no session: a stale cookie must not block a new login.
+ */
+export const authTokenRefresh = <ThrowOnError extends boolean = false>(options: Options<AuthTokenRefreshData, ThrowOnError>): RequestResult<AuthTokenRefreshResponses, AuthTokenRefreshErrors, ThrowOnError> => (options.client ?? client).post<AuthTokenRefreshResponses, AuthTokenRefreshErrors, ThrowOnError>({
+    url: '/api/v1/auth/token/refresh',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
  * Liveness check
  *
  * Liveness: the process is up. Public; module-independent.
  */
 export const health = <ThrowOnError extends boolean = false>(options?: Options<HealthData, ThrowOnError>): RequestResult<HealthResponses, HealthErrors, ThrowOnError> => (options?.client ?? client).get<HealthResponses, HealthErrors, ThrowOnError>({ url: '/api/v1/health', ...options });
+
+/**
+ * The signed-in user and linked employee
+ *
+ * Bootstrap for clients. Roles, effective permissions and enabled modules are added in P1-G.
+ */
+export const me = <ThrowOnError extends boolean = false>(options?: Options<MeData, ThrowOnError>): RequestResult<MeResponses, unknown, ThrowOnError> => (options?.client ?? client).get<MeResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/me',
+    ...options
+});
 
 /**
  * Server discovery: product, versions and authentication methods

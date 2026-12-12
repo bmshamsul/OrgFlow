@@ -209,6 +209,17 @@ def test_sensitive_values_are_masked_and_never_stored() -> None:
         assert secret not in raw
 
 
+def test_flags_and_timestamps_are_not_masked_by_name() -> None:
+    changes = compute_changes(
+        {"must_change_password": False, "password_changed_at": None, "password": "a"},
+        {"must_change_password": True, "password_changed_at": "2026-12-12", "password": "b"},
+    )
+    assert changes["must_change_password"] == {"old": False, "new": True}
+    assert changes["password_changed_at"]["new"] == "2026-12-12"
+    assert changes["password"]["masked"] is True
+    assert compute_changes({}, {"is_active": True}, {"is_active"})["is_active"]["masked"] is True
+
+
 def test_unchanged_sensitive_field_is_not_reported() -> None:
     assert compute_changes({"password": "a"}, {"password": "a"}) == {}
 
