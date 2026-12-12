@@ -32,3 +32,4 @@ Append status changes below with date.
 - 2026-12-12: P1-E implemented on feature/orgflow-phase1-p1e (289 backend tests; demo-auth.sh). Next P1-F.
 - 2026-12-12: P1-F implemented on feature/orgflow-phase1-p1f (F.1 5fa4005 then F.2; 598 backend tests; demo-admin.sh). Seed roles await PO (G2). Next P1-G.
 - 2026-12-12: P1-G implemented on feature/orgflow-phase1-p1g (652 backend tests; demo-modules.sh with 2 gunicorn workers). Next P1-I (Android).
+- 2026-12-12: P1-I implemented on feature/orgflow-phase1-p1i (51 mobile tests; Maestro E2E on emulator passed; release manifest INTERNET only). PO: expo-doctor patch drift (expo 58.1.3, expo-router 58.1.0). Next P1-H (web).

@@ -7,7 +7,7 @@ export ORGFLOW_SECRET_KEY ?= $(shell python3 -c 'import secrets;print(secrets.to
 export ORGFLOW_ENV ?= development
 
 .PHONY: setup dev-db migrate dev-server lint typecheck check-boundaries test-backend test-web test-mobile test-contract \
-        schema check-security check-lockfiles e2e-web pre-commit test-all
+        schema check-security check-lockfiles e2e-web e2e-mobile pre-commit test-all
 
 setup:            ## frozen installs (uv.lock and pnpm-lock.yaml are the source of truth)
 	cd backend && uv sync --frozen
@@ -65,6 +65,9 @@ check-lockfiles:
 
 e2e-web:
 	pnpm --filter @orgflow/web e2e
+
+e2e-mobile:       ## Android emulator + Maestro smoke flows (see scripts/e2e-mobile.sh for prerequisites)
+	./scripts/e2e-mobile.sh
 
 pre-commit:
 	backend/.venv/bin/pre-commit run --all-files
