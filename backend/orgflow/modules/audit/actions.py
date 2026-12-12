@@ -38,16 +38,20 @@ _ENTRIES: tuple[tuple[str, str], ...] = (
     ("feature.enable", "A feature was enabled."),
     ("feature.disable", "A feature was disabled."),
     # Organization and people (P1-D)
+    ("organization.create", "The organization was set up."),
     ("organization.update", "The organization profile or settings changed."),
     ("department.create", "A department was created."),
     ("department.update", "A department was changed."),
     ("department.deactivate", "A department was deactivated."),
+    ("department.reactivate", "A department was reactivated."),
     ("branch.create", "A branch was created."),
     ("branch.update", "A branch was changed."),
     ("branch.deactivate", "A branch was deactivated."),
+    ("branch.reactivate", "A branch was reactivated."),
     ("employee.create", "An employee record was created."),
     ("employee.update", "An employee record was changed."),
     ("employee.deactivate", "An employee record was deactivated."),
+    ("employee.reactivate", "An employee record was reactivated."),
     ("employee.transfer", "An employee's primary department or branch changed."),
 )
 

@@ -67,6 +67,7 @@ Final choices live in the ADRs.
 ## Commands (verified in P1-A, run from the repository root)
 Prerequisites: Python 3.12 via uv, Node 24, pnpm 9.15.4, a local PostgreSQL with the development roles (`make dev-db`, local only, no passwords created). The backend needs `ORGFLOW_SECRET_KEY` and defaults to `ORGFLOW_ENV=production` (refusing to start without production settings); the Makefile supplies a throwaway random key and `ORGFLOW_ENV=development` per run. Tests use `backend/tests/settings.py`.
 - `make migrate` (migrations as `orgflow_migrator`) and `make dev-server` (API on 127.0.0.1:8000 as `orgflow_app`).
+- Synthetic data (development or test database only, refuses otherwise): `cd backend && ORGFLOW_ENV=development uv run python manage.py seed_demo_data`. Grants report: `scripts/show-db-grants.sh [db] [role]`.
 - `make setup`: frozen installs (`uv sync --frozen`, `pnpm install --frozen-lockfile`).
 - `make lint`, `make typecheck`, `make check-boundaries`.
 - `make test-backend`, `make test-web`, `make test-mobile`, `make e2e-web` (needs `pnpm exec playwright install chromium` once).

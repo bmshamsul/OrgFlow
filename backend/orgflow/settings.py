@@ -27,6 +27,8 @@ INSTALLED_APPS = [
     "drf_spectacular",
     "orgflow.modules.modules",
     "orgflow.modules.audit",
+    "orgflow.modules.organization",
+    "orgflow.modules.people",
 ]
 
 # Production registry: platform services and core capabilities (metadata only in P1-B).
