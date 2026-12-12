@@ -4,6 +4,8 @@ import { defineConfig } from "@playwright/test";
 // creates a throwaway database, starts the API and exports ORGFLOW_API_URL for the preview proxy.
 export default defineConfig({
   testDir: "./e2e",
+  // The cross-client steps only make sense with the Android flows (scripts/e2e-cross.sh).
+  testIgnore: process.env.E2E_CROSS ? [] : /cross\.spec\.ts/,
   fullyParallel: false,
   workers: 1,
   retries: 0,
