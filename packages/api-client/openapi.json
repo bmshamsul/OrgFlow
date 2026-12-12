@@ -1043,6 +1043,46 @@
                 "parameters": [
                     {
                         "in": "query",
+                        "name": "branch",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Branch ID"
+                    },
+                    {
+                        "in": "query",
+                        "name": "department",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Department ID"
+                    },
+                    {
+                        "in": "query",
+                        "name": "include_sub_departments",
+                        "schema": {
+                            "type": "boolean"
+                        },
+                        "description": "With department: include its sub-departments"
+                    },
+                    {
+                        "in": "query",
+                        "name": "manager",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Direct manager's employee ID"
+                    },
+                    {
+                        "in": "query",
+                        "name": "ordering",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "name (default), -name, code or -code"
+                    },
+                    {
+                        "in": "query",
                         "name": "page",
                         "schema": {
                             "type": "integer"
@@ -1056,6 +1096,22 @@
                             "type": "integer"
                         },
                         "description": "Page size (max 100)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "q",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Search name, code, job title or email (up to five words)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "status",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "active (default), inactive or all"
                     }
                 ],
                 "tags": [
