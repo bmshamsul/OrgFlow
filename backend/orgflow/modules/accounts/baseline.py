@@ -73,3 +73,26 @@ ORGANIZATION_ONLY: frozenset[str] = frozenset(
         "jobs.failed.view",
     }
 )
+
+
+# Default roles created once by bootstrap_organization (PO decision 2026-12-12, decision-register.md
+# Part H). Ordinary editable roles: no system key, no sensitive permission, assigned to nobody.
+DEFAULT_ROLES: tuple[tuple[str, str, tuple[tuple[str, str], ...]], ...] = (
+    ("Employee", "Sees their own directory record.", (("people.employee.view", "own"),)),
+    ("Line Manager", "Sees the people who report to them.", (("people.employee.view", "reports"),)),
+    (
+        "Department Head",
+        "Sees everyone in their department and its sub-departments.",
+        (("people.employee.view", "department"),),
+    ),
+    (
+        "HR Officer",
+        "Maintains the employee directory for the whole organization.",
+        (
+            ("people.employee.view", "organization"),
+            ("people.employee.create", "organization"),
+            ("people.employee.update", "organization"),
+            ("people.employee.transfer", "organization"),
+        ),
+    ),
+)
