@@ -354,3 +354,11 @@ def test_bootstrap_creates_the_default_roles_unassigned(business: ModuleRegistry
     assert AuditEntry.objects.filter(
         action="role.create", context__reason="bootstrap"
     ).count() == len(DEFAULT_ROLES)
+
+
+def test_permission_list_marks_organization_only_permissions(w: World) -> None:
+    give(w.users["alice"], make_role("Roles", ("accounts.role.view", "organization")))
+    rows = as_user(w.users["alice"]).get(V + "permissions?page_size=100").json()["results"]
+    flags = {row["code"]: row["organization_only"] for row in rows}
+    assert flags["accounts.role.manage"] is True
+    assert flags["people.employee.view"] is False

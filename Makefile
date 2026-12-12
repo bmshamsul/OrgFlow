@@ -63,8 +63,8 @@ check-security:
 check-lockfiles:
 	./scripts/check_lockfiles.sh
 
-e2e-web:
-	pnpm --filter @orgflow/web e2e
+e2e-web:          ## Playwright journeys against a throwaway seeded backend (scripts/e2e-web.sh)
+	./scripts/e2e-web.sh
 
 e2e-mobile:       ## Android emulator + Maestro smoke flows (see scripts/e2e-mobile.sh for prerequisites)
 	./scripts/e2e-mobile.sh

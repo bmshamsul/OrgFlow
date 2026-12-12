@@ -1,0 +1,69 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test as base, type Browser, type Page } from "@playwright/test";
+
+export const PASSWORD = process.env.E2E_PASSWORD ?? "";
+
+// Chromium logs every non-2xx API answer as a console error ("Failed to load resource"). The
+// journeys provoke 401/403/404/409 on purpose, so those lines are expected; anything else is not.
+const EXPECTED =
+  /Failed to load resource: the server responded with a status of (400|401|403|404|409)/;
+
+export const test = base.extend<{ problems: string[] }>({
+  problems: [
+    async ({ page }, use) => {
+      const problems: string[] = [];
+      watch(page, problems);
+      await use(problems);
+      expect(problems, "console errors, page errors or CSP violations").toEqual([]);
+    },
+    { auto: true },
+  ],
+});
+export { expect };
+
+export function watch(page: Page, problems: string[]): void {
+  page.on("console", (message) => {
+    if (message.type() === "error" && !EXPECTED.test(message.text())) problems.push(message.text());
+  });
+  page.on("pageerror", (error) => problems.push(String(error)));
+}
+
+export async function signIn(page: Page, email: string, password = PASSWORD): Promise<void> {
+  await page.goto("/");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+}
+
+export async function signInOk(page: Page, email: string): Promise<void> {
+  await signIn(page, email);
+  await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeVisible();
+}
+
+export async function signedInPage(
+  browser: Browser,
+  email: string,
+  problems: string[],
+): Promise<Page> {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  watch(page, problems);
+  await signInOk(page, email);
+  return page;
+}
+
+export async function expectAccessible(page: Page): Promise<void> {
+  const results = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+    .analyze();
+  expect(
+    results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`),
+  ).toEqual([]);
+}
+
+export async function goTo(page: Page, name: string): Promise<void> {
+  await page
+    .getByRole("navigation", { name: "Main navigation" })
+    .getByRole("link", { name, exact: true })
+    .click();
+}

@@ -1,44 +1,145 @@
-import { health } from "@orgflow/api-client";
-import { useQuery } from "@tanstack/react-query";
-import { useForm } from "react-hook-form";
-import { Link, Route, Routes } from "react-router";
+import type { ReactNode } from "react";
+import { Route, Routes } from "react-router";
 
-function Status() {
-  const query = useQuery({
-    queryKey: ["health"],
-    queryFn: async () => {
-      const result = await health({ throwOnError: true });
-      return result.data;
-    },
-  });
-  if (query.isPending) return <p role="status">Checking server…</p>;
-  if (query.isError) return <p role="alert">Server unreachable</p>;
-  return <p role="status">Server status: {query.data.status}</p>;
-}
+import { Layout } from "./components/Layout";
+import { Loading } from "./components/ui";
+import { can } from "./permissions";
+import { AuditLog, LoginHistory } from "./pages/Audit";
+import { ForcedPasswordChange, Login } from "./pages/Auth";
+import { EmployeeCreate, EmployeeDetail, EmployeeList } from "./pages/Employees";
+import { ModulesPage } from "./pages/Modules";
+import { OrganizationPage } from "./pages/Organization";
+import { RoleEditor, RoleList } from "./pages/Roles";
+import { Account, Forbidden, Home, Interrupted, NotFound } from "./pages/Status";
+import { BranchesPage, DepartmentsPage } from "./pages/Structure";
+import { UserCreate, UserDetail, UserList } from "./pages/Users";
+import { useSession } from "./session";
 
-function ServerForm() {
-  const { register, handleSubmit, formState } = useForm<{ name: string }>();
-  return (
-    <form onSubmit={handleSubmit(() => undefined)} aria-label="Placeholder form">
-      <label htmlFor="name">Name</label>
-      <input id="name" {...register("name", { required: "Name is required" })} />
-      {formState.errors.name && <span role="alert">{formState.errors.name.message}</span>}
-      <button type="submit">Save</button>
-    </form>
-  );
+/** Route guard for visibility only; the server enforces every request. */
+function Guard({ permission, children }: { permission: string; children: ReactNode }) {
+  const { me } = useSession();
+  return can(me, permission) ? children : <Forbidden />;
 }
 
 export function App() {
+  const { me, loading, interruption } = useSession();
+  if (interruption) return <Interrupted kind={interruption} />;
+  if (loading) return <Loading />;
+  if (!me) return <Login />;
+  if (me.user.must_change_password) return <ForcedPasswordChange />;
   return (
-    <main>
-      <h1>OrgFlow</h1>
-      <nav aria-label="Primary">
-        <Link to="/">Home</Link> <Link to="/form">Form</Link>
-      </nav>
-      <Routes>
-        <Route path="/" element={<Status />} />
-        <Route path="/form" element={<ServerForm />} />
-      </Routes>
-    </main>
+    <Routes>
+      <Route element={<Layout />}>
+        <Route index element={<Home />} />
+        <Route path="account" element={<Account />} />
+        <Route
+          path="organization"
+          element={
+            <Guard permission="organization.profile.view">
+              <OrganizationPage />
+            </Guard>
+          }
+        />
+        <Route path="departments" element={<DepartmentsPage />} />
+        <Route path="branches" element={<BranchesPage />} />
+        <Route
+          path="employees"
+          element={
+            <Guard permission="people.employee.view">
+              <EmployeeList />
+            </Guard>
+          }
+        />
+        <Route
+          path="employees/new"
+          element={
+            <Guard permission="people.employee.create">
+              <EmployeeCreate />
+            </Guard>
+          }
+        />
+        <Route
+          path="employees/:id"
+          element={
+            <Guard permission="people.employee.view">
+              <EmployeeDetail />
+            </Guard>
+          }
+        />
+        <Route
+          path="users"
+          element={
+            <Guard permission="accounts.user.view">
+              <UserList />
+            </Guard>
+          }
+        />
+        <Route
+          path="users/new"
+          element={
+            <Guard permission="accounts.user.create">
+              <UserCreate />
+            </Guard>
+          }
+        />
+        <Route
+          path="users/:id"
+          element={
+            <Guard permission="accounts.user.view">
+              <UserDetail />
+            </Guard>
+          }
+        />
+        <Route
+          path="roles"
+          element={
+            <Guard permission="accounts.role.view">
+              <RoleList />
+            </Guard>
+          }
+        />
+        <Route
+          path="roles/new"
+          element={
+            <Guard permission="accounts.role.manage">
+              <RoleEditor />
+            </Guard>
+          }
+        />
+        <Route
+          path="roles/:id"
+          element={
+            <Guard permission="accounts.role.view">
+              <RoleEditor />
+            </Guard>
+          }
+        />
+        <Route
+          path="modules"
+          element={
+            <Guard permission="modules.config.manage">
+              <ModulesPage />
+            </Guard>
+          }
+        />
+        <Route
+          path="audit"
+          element={
+            <Guard permission="audit.log.view">
+              <AuditLog />
+            </Guard>
+          }
+        />
+        <Route
+          path="login-history"
+          element={
+            <Guard permission="audit.login_history.view">
+              <LoginHistory />
+            </Guard>
+          }
+        />
+        <Route path="*" element={<NotFound />} />
+      </Route>
+    </Routes>
   );
 }
