@@ -5,6 +5,56 @@
         "version": "0.1.0"
     },
     "paths": {
+        "/api/v1/audit-entries": {
+            "get": {
+                "operationId": "auditEntriesList",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Audit log (newest first; sensitive values are masked)",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "cursor",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Opaque cursor"
+                    },
+                    {
+                        "in": "query",
+                        "name": "limit",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Items (max 100)"
+                    }
+                ],
+                "tags": [
+                    "audit-entries"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AuditEntryFeed"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "audit",
+                "x-orgflow-access": "permission:audit.log.view"
+            }
+        },
         "/api/v1/auth/csrf": {
             "get": {
                 "operationId": "authCsrf",
@@ -386,6 +436,976 @@
                 "x-orgflow-access": "public"
             }
         },
+        "/api/v1/branches": {
+            "get": {
+                "operationId": "branchesList",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Branches",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page number"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page_size",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page size (max 100)"
+                    }
+                ],
+                "tags": [
+                    "branches"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BranchPage"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "organization",
+                "x-orgflow-feature": "organization.branches",
+                "x-orgflow-access": "authenticated"
+            },
+            "post": {
+                "operationId": "branchesCreate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Create a branch",
+                "tags": [
+                    "branches"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/BranchWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Branch"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "organization",
+                "x-orgflow-feature": "organization.branches",
+                "x-orgflow-access": "permission:organization.branch.manage"
+            }
+        },
+        "/api/v1/branches/{branch_id}": {
+            "get": {
+                "operationId": "branchesGet",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "A branch",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "branch_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "branches"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Branch"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "organization",
+                "x-orgflow-feature": "organization.branches",
+                "x-orgflow-access": "authenticated"
+            },
+            "patch": {
+                "operationId": "branchesUpdate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Update a branch",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "branch_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "branches"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedBranchWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Branch"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "organization",
+                "x-orgflow-feature": "organization.branches",
+                "x-orgflow-access": "permission:organization.branch.manage"
+            }
+        },
+        "/api/v1/branches/{branch_id}/deactivate": {
+            "post": {
+                "operationId": "branchesDeactivate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Deactivate a branch (BR-33)",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "branch_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "branches"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Branch"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "organization",
+                "x-orgflow-feature": "organization.branches",
+                "x-orgflow-access": "permission:organization.branch.manage"
+            }
+        },
+        "/api/v1/branches/{branch_id}/reactivate": {
+            "post": {
+                "operationId": "branchesReactivate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Reactivate a branch",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "branch_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "branches"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Branch"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "organization",
+                "x-orgflow-feature": "organization.branches",
+                "x-orgflow-access": "permission:organization.branch.manage"
+            }
+        },
+        "/api/v1/departments": {
+            "get": {
+                "operationId": "departmentsList",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Departments (visible to signed-in users; inactive ones only to managers)",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page number"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page_size",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page size (max 100)"
+                    }
+                ],
+                "tags": [
+                    "departments"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/DepartmentPage"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "organization",
+                "x-orgflow-feature": "organization.departments",
+                "x-orgflow-access": "authenticated"
+            },
+            "post": {
+                "operationId": "departmentsCreate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Create a department",
+                "tags": [
+                    "departments"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/DepartmentWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Department"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    }
+                },
+                "x-orgflow-module": "organization",
+                "x-orgflow-feature": "organization.departments",
+                "x-orgflow-access": "permission:organization.department.manage"
+            }
+        },
+        "/api/v1/departments/{department_id}": {
+            "get": {
+                "operationId": "departmentsGet",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "A department",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "department_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "departments"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Department"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "organization",
+                "x-orgflow-feature": "organization.departments",
+                "x-orgflow-access": "authenticated"
+            },
+            "patch": {
+                "operationId": "departmentsUpdate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Update a department",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "department_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "departments"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedDepartmentWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Department"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "organization",
+                "x-orgflow-feature": "organization.departments",
+                "x-orgflow-access": "permission:organization.department.manage"
+            }
+        },
+        "/api/v1/departments/{department_id}/deactivate": {
+            "post": {
+                "operationId": "departmentsDeactivate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Deactivate a department (BR-33)",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "department_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "departments"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/DeactivateDepartment"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Department"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "DEPENDENCY_VIOLATION or STATE_INVALID"
+                    }
+                },
+                "x-orgflow-module": "organization",
+                "x-orgflow-feature": "organization.departments",
+                "x-orgflow-access": "permission:organization.department.manage"
+            }
+        },
+        "/api/v1/departments/{department_id}/reactivate": {
+            "post": {
+                "operationId": "departmentsReactivate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Reactivate a department",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "department_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "departments"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Department"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "organization",
+                "x-orgflow-feature": "organization.departments",
+                "x-orgflow-access": "permission:organization.department.manage"
+            }
+        },
+        "/api/v1/employees": {
+            "get": {
+                "operationId": "employeesList",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Employee directory (filtered to the caller's scope)",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page number"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page_size",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page size (max 100)"
+                    }
+                ],
+                "tags": [
+                    "employees"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EmployeePage"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "INVALID_FILTER"
+                    }
+                },
+                "x-orgflow-module": "people",
+                "x-orgflow-feature": "people.directory",
+                "x-orgflow-access": "permission:people.employee.view"
+            },
+            "post": {
+                "operationId": "employeesCreate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Create an employee",
+                "tags": [
+                    "employees"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/EmployeeWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Employee"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    }
+                },
+                "x-orgflow-module": "people",
+                "x-orgflow-feature": "people.directory",
+                "x-orgflow-access": "permission:people.employee.create"
+            }
+        },
+        "/api/v1/employees/{employee_id}": {
+            "get": {
+                "operationId": "employeesGet",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "An employee",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "employee_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "employees"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Employee"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "people",
+                "x-orgflow-feature": "people.directory",
+                "x-orgflow-access": "permission:people.employee.view"
+            },
+            "patch": {
+                "operationId": "employeesUpdate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Update profile fields or the manager",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "employee_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "employees"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedEmployeeWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Employee"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "people",
+                "x-orgflow-feature": "people.directory",
+                "x-orgflow-access": "permission:people.employee.update"
+            }
+        },
+        "/api/v1/employees/{employee_id}/deactivate": {
+            "post": {
+                "operationId": "employeesDeactivate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Deactivate an employee (needs a replacement manager if they have reports)",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "employee_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "employees"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/EmployeeDeactivate"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Employee"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "DEPENDENCY_VIOLATION"
+                    }
+                },
+                "x-orgflow-module": "people",
+                "x-orgflow-feature": "people.directory",
+                "x-orgflow-access": "permission:people.employee.deactivate"
+            }
+        },
+        "/api/v1/employees/{employee_id}/reactivate": {
+            "post": {
+                "operationId": "employeesReactivate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Reactivate an employee",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "employee_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "employees"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Employee"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "people",
+                "x-orgflow-feature": "people.directory",
+                "x-orgflow-access": "permission:people.employee.deactivate"
+            }
+        },
+        "/api/v1/employees/{employee_id}/transfer": {
+            "post": {
+                "operationId": "employeesTransfer",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Change the primary department and/or branch",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "employee_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "employees"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/EmployeeTransfer"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Employee"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "people",
+                "x-orgflow-feature": "people.directory",
+                "x-orgflow-access": "permission:people.employee.transfer"
+            }
+        },
         "/api/v1/health": {
             "get": {
                 "operationId": "health",
@@ -420,6 +1440,56 @@
                 "x-orgflow-access": "public"
             }
         },
+        "/api/v1/login-events": {
+            "get": {
+                "operationId": "loginEventsList",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Login history (newest first)",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "cursor",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Opaque cursor"
+                    },
+                    {
+                        "in": "query",
+                        "name": "limit",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Items (max 100)"
+                    }
+                ],
+                "tags": [
+                    "login-events"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/LoginEventFeed"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "audit",
+                "x-orgflow-access": "permission:audit.login_history.view"
+            }
+        },
         "/api/v1/me": {
             "get": {
                 "operationId": "me",
@@ -450,6 +1520,813 @@
                 },
                 "x-orgflow-module": "accounts",
                 "x-orgflow-access": "authenticated"
+            }
+        },
+        "/api/v1/organization": {
+            "get": {
+                "operationId": "organizationGet",
+                "description": "PATCH needs ``organization.profile.update``; changing settings fields also needs\n``organization.settings.manage``.",
+                "summary": "Organization profile and settings",
+                "tags": [
+                    "organization"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Organization"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "organization",
+                "x-orgflow-feature": "organization.profile",
+                "x-orgflow-access": "permission:organization.profile.view"
+            },
+            "patch": {
+                "operationId": "organizationUpdate",
+                "description": "PATCH needs ``organization.profile.update``; changing settings fields also needs\n``organization.settings.manage``.",
+                "summary": "Update the profile; settings fields also need organization.settings.manage",
+                "tags": [
+                    "organization"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedOrganizationUpdate"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Organization"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "PERMISSION_DENIED"
+                    }
+                },
+                "x-orgflow-module": "organization",
+                "x-orgflow-feature": "organization.profile",
+                "x-orgflow-access": "permission:organization.profile.update"
+            }
+        },
+        "/api/v1/permissions": {
+            "get": {
+                "operationId": "permissionsList",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Registered permissions",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page number"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page_size",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page size (max 100)"
+                    }
+                ],
+                "tags": [
+                    "permissions"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PermissionPage"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.roles",
+                "x-orgflow-access": "permission:accounts.role.view"
+            }
+        },
+        "/api/v1/role-assignments": {
+            "get": {
+                "operationId": "roleAssignmentsList",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Role assignments",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page number"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page_size",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page size (max 100)"
+                    }
+                ],
+                "tags": [
+                    "role-assignments"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RoleAssignmentPage"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.roles",
+                "x-orgflow-access": "permission:accounts.role.view"
+            },
+            "post": {
+                "operationId": "roleAssignmentsCreate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Assign a role (never to yourself)",
+                "tags": [
+                    "role-assignments"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RoleAssignmentCreate"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RoleAssignment"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "PERMISSION_DENIED"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "CONFLICT"
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.roles",
+                "x-orgflow-access": "permission:accounts.user.assign_role"
+            }
+        },
+        "/api/v1/role-assignments/{assignment_id}": {
+            "get": {
+                "operationId": "roleAssignmentsGet",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "A role assignment",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "assignment_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "role-assignments"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RoleAssignment"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.roles",
+                "x-orgflow-access": "permission:accounts.role.view"
+            },
+            "delete": {
+                "operationId": "roleAssignmentsDelete",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Remove a role assignment",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "assignment_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "role-assignments"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "DEPENDENCY_VIOLATION (last administrator)"
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.roles",
+                "x-orgflow-access": "permission:accounts.user.assign_role"
+            }
+        },
+        "/api/v1/role-assignments/{assignment_id}/targets": {
+            "post": {
+                "operationId": "roleAssignmentTargetsAdd",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Add access targets to an assignment",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "assignment_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "role-assignments"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AccessTargetsAdd"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RoleAssignment"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.roles",
+                "x-orgflow-access": "permission:accounts.user.assign_role"
+            }
+        },
+        "/api/v1/role-assignments/{assignment_id}/targets/{target_id}": {
+            "delete": {
+                "operationId": "roleAssignmentTargetsRemove",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Remove an access target",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "assignment_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "target_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "role-assignments"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.roles",
+                "x-orgflow-access": "permission:accounts.user.assign_role"
+            }
+        },
+        "/api/v1/roles": {
+            "get": {
+                "operationId": "rolesList",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Roles",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page number"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page_size",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page size (max 100)"
+                    }
+                ],
+                "tags": [
+                    "roles"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RolePage"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.roles",
+                "x-orgflow-access": "permission:accounts.role.view"
+            },
+            "post": {
+                "operationId": "rolesCreate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Create a role",
+                "tags": [
+                    "roles"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RoleWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Role"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "PERMISSION_DENIED"
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.roles",
+                "x-orgflow-access": "permission:accounts.role.manage"
+            }
+        },
+        "/api/v1/roles/{role_id}": {
+            "get": {
+                "operationId": "rolesGet",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "A role",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "role_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "roles"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Role"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.roles",
+                "x-orgflow-access": "permission:accounts.role.view"
+            },
+            "patch": {
+                "operationId": "rolesUpdate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Update a role (system roles cannot be changed)",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "role_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "roles"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedRoleWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Role"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.roles",
+                "x-orgflow-access": "permission:accounts.role.manage"
+            },
+            "delete": {
+                "operationId": "rolesDelete",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Delete an unassigned role",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "role_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "roles"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "DEPENDENCY_VIOLATION"
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.roles",
+                "x-orgflow-access": "permission:accounts.role.manage"
+            }
+        },
+        "/api/v1/roles/{role_id}/deactivate": {
+            "post": {
+                "operationId": "rolesDeactivate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Deactivate a role (its grants stop applying)",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "role_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "roles"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Role"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.roles",
+                "x-orgflow-access": "permission:accounts.role.manage"
+            }
+        },
+        "/api/v1/roles/{role_id}/reactivate": {
+            "post": {
+                "operationId": "rolesReactivate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Reactivate a role",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "role_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "roles"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Role"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.roles",
+                "x-orgflow-access": "permission:accounts.role.manage"
+            }
+        },
+        "/api/v1/sensitive-access": {
+            "get": {
+                "operationId": "sensitiveAccess",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Who holds each sensitive permission (6a R6)",
+                "tags": [
+                    "sensitive-access"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SensitiveAccess"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.roles",
+                "x-orgflow-access": "permission:accounts.sensitive_access.view"
             }
         },
         "/api/v1/system/info": {
@@ -485,10 +2362,726 @@
                 "x-orgflow-module": "system",
                 "x-orgflow-access": "public"
             }
+        },
+        "/api/v1/users": {
+            "get": {
+                "operationId": "usersList",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "User accounts in the caller's scope",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page number"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page_size",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page size (max 100)"
+                    }
+                ],
+                "tags": [
+                    "users"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UserPage"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.users",
+                "x-orgflow-access": "permission:accounts.user.view"
+            },
+            "post": {
+                "operationId": "usersCreate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Create a user with a one-time temporary password",
+                "tags": [
+                    "users"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UserCreate"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UserWithTemporaryPassword"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.users",
+                "x-orgflow-access": "permission:accounts.user.create"
+            }
+        },
+        "/api/v1/users/{user_id}": {
+            "get": {
+                "operationId": "usersGet",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "A user account",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "user_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "users"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/User"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.users",
+                "x-orgflow-access": "permission:accounts.user.view"
+            },
+            "patch": {
+                "operationId": "usersUpdate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Update the display name",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "user_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "users"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedUserUpdate"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/User"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.users",
+                "x-orgflow-access": "permission:accounts.user.update"
+            }
+        },
+        "/api/v1/users/{user_id}/activate": {
+            "post": {
+                "operationId": "usersActivate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Reactivate a user (old sessions stay revoked)",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "user_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "users"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/User"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.users",
+                "x-orgflow-access": "permission:accounts.user.activate"
+            }
+        },
+        "/api/v1/users/{user_id}/deactivate": {
+            "post": {
+                "operationId": "usersDeactivate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Deactivate a user; sessions and tokens are revoked",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "user_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "users"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/User"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "DEPENDENCY_VIOLATION (last administrator)"
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.users",
+                "x-orgflow-access": "permission:accounts.user.activate"
+            }
+        },
+        "/api/v1/users/{user_id}/effective-access": {
+            "get": {
+                "operationId": "usersEffectiveAccess",
+                "description": "Effective-access preview: the same resolver the enforcement uses (scenario 15).",
+                "summary": "Effective scope of one permission for a user",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "user_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "users"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EffectiveAccess"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.roles",
+                "x-orgflow-access": "permission:accounts.role.view"
+            }
+        },
+        "/api/v1/users/{user_id}/link-employee": {
+            "post": {
+                "operationId": "usersLinkEmployee",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Link the account to an employee, or unlink with null",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "user_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "users"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/LinkEmployee"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/User"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.users",
+                "x-orgflow-access": "permission:accounts.user.link_employee"
+            }
+        },
+        "/api/v1/users/{user_id}/reset-password": {
+            "post": {
+                "operationId": "usersResetPassword",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Administrator reset: one-time temporary password, forced change, sessions revoked",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "user_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "users"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UserWithTemporaryPassword"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.users",
+                "x-orgflow-access": "permission:accounts.user.reset_password"
+            }
+        },
+        "/api/v1/users/{user_id}/revoke-sessions": {
+            "post": {
+                "operationId": "usersRevokeSessions",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Sign the user out everywhere",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "user_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "users"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Revoked"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.users",
+                "x-orgflow-access": "permission:accounts.session.revoke"
+            }
         }
     },
     "components": {
         "schemas": {
+            "AccessTarget": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "kind": {
+                        "type": "string"
+                    },
+                    "target_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "include_descendants": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "id",
+                    "include_descendants",
+                    "kind",
+                    "target_id"
+                ]
+            },
+            "AccessTargetWrite": {
+                "type": "object",
+                "properties": {
+                    "kind": {
+                        "$ref": "#/components/schemas/KindEnum"
+                    },
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "include_descendants": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "id",
+                    "kind"
+                ]
+            },
+            "AccessTargetsAdd": {
+                "type": "object",
+                "properties": {
+                    "targets": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AccessTargetWrite"
+                        }
+                    }
+                },
+                "required": [
+                    "targets"
+                ]
+            },
+            "AuditEntry": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "actor_type": {
+                        "type": "string"
+                    },
+                    "actor_user_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    },
+                    "module": {
+                        "type": "string"
+                    },
+                    "action": {
+                        "type": "string"
+                    },
+                    "entity_type": {
+                        "type": "string"
+                    },
+                    "entity_id": {
+                        "type": "string"
+                    },
+                    "changes": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "context": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "severity": {
+                        "type": "string"
+                    },
+                    "request_id": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "ip": {
+                        "type": "string",
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "action",
+                    "actor_type",
+                    "actor_user_id",
+                    "at",
+                    "changes",
+                    "context",
+                    "entity_id",
+                    "entity_type",
+                    "id",
+                    "ip",
+                    "module",
+                    "request_id",
+                    "severity"
+                ]
+            },
+            "AuditEntryFeed": {
+                "type": "object",
+                "properties": {
+                    "next": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AuditEntry"
+                        }
+                    }
+                },
+                "required": [
+                    "next",
+                    "results"
+                ]
+            },
+            "Branch": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "code": {
+                        "type": "string"
+                    },
+                    "address": {
+                        "type": "string"
+                    },
+                    "city": {
+                        "type": "string"
+                    },
+                    "country": {
+                        "type": "string"
+                    },
+                    "phone": {
+                        "type": "string"
+                    },
+                    "is_active": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "address",
+                    "city",
+                    "code",
+                    "country",
+                    "id",
+                    "is_active",
+                    "name",
+                    "phone"
+                ]
+            },
+            "BranchPage": {
+                "type": "object",
+                "properties": {
+                    "count": {
+                        "type": "integer"
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "page_size": {
+                        "type": "integer"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Branch"
+                        }
+                    }
+                },
+                "required": [
+                    "count",
+                    "page",
+                    "page_size",
+                    "results"
+                ]
+            },
+            "BranchWrite": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "code": {
+                        "type": "string"
+                    },
+                    "address": {
+                        "type": "string"
+                    },
+                    "city": {
+                        "type": "string"
+                    },
+                    "country": {
+                        "type": "string"
+                    },
+                    "phone": {
+                        "type": "string"
+                    }
+                }
+            },
             "Credentials": {
                 "type": "object",
                 "properties": {
@@ -515,6 +3108,269 @@
                     "csrf_token"
                 ]
             },
+            "DeactivateDepartment": {
+                "type": "object",
+                "properties": {
+                    "confirm": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "Department": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "code": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "parent_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    },
+                    "head_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    },
+                    "is_active": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "code",
+                    "description",
+                    "head_id",
+                    "id",
+                    "is_active",
+                    "name",
+                    "parent_id"
+                ]
+            },
+            "DepartmentPage": {
+                "type": "object",
+                "properties": {
+                    "count": {
+                        "type": "integer"
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "page_size": {
+                        "type": "integer"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Department"
+                        }
+                    }
+                },
+                "required": [
+                    "count",
+                    "page",
+                    "page_size",
+                    "results"
+                ]
+            },
+            "DepartmentWrite": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "code": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "parent_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    },
+                    "head_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    }
+                }
+            },
+            "EffectiveAccess": {
+                "type": "object",
+                "properties": {
+                    "scope": {
+                        "$ref": "#/components/schemas/ScopeSet"
+                    },
+                    "permission": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "permission",
+                    "scope"
+                ]
+            },
+            "Employee": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "employee_code": {
+                        "type": "string"
+                    },
+                    "first_name": {
+                        "type": "string"
+                    },
+                    "last_name": {
+                        "type": "string"
+                    },
+                    "full_name": {
+                        "type": "string"
+                    },
+                    "job_title": {
+                        "type": "string"
+                    },
+                    "work_email": {
+                        "type": "string"
+                    },
+                    "work_phone": {
+                        "type": "string"
+                    },
+                    "department": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/NamedRef"
+                            }
+                        ],
+                        "nullable": true
+                    },
+                    "branch": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/NamedRef"
+                            }
+                        ],
+                        "nullable": true
+                    },
+                    "manager": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/EmployeeRef"
+                            }
+                        ],
+                        "nullable": true
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "joined_on": {
+                        "type": "string",
+                        "format": "date",
+                        "nullable": true
+                    },
+                    "left_on": {
+                        "type": "string",
+                        "format": "date",
+                        "nullable": true
+                    },
+                    "user_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true,
+                        "description": "Only for holders of accounts.user.view at organization scope."
+                    }
+                },
+                "required": [
+                    "branch",
+                    "department",
+                    "employee_code",
+                    "first_name",
+                    "full_name",
+                    "id",
+                    "job_title",
+                    "joined_on",
+                    "last_name",
+                    "left_on",
+                    "manager",
+                    "status",
+                    "work_email",
+                    "work_phone"
+                ]
+            },
+            "EmployeeDeactivate": {
+                "type": "object",
+                "properties": {
+                    "left_on": {
+                        "type": "string",
+                        "format": "date",
+                        "nullable": true
+                    },
+                    "replacement_manager_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    }
+                }
+            },
+            "EmployeePage": {
+                "type": "object",
+                "properties": {
+                    "count": {
+                        "type": "integer"
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "page_size": {
+                        "type": "integer"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Employee"
+                        }
+                    }
+                },
+                "required": [
+                    "count",
+                    "page",
+                    "page_size",
+                    "results"
+                ]
+            },
+            "EmployeeRef": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "employee_code": {
+                        "type": "string"
+                    },
+                    "full_name": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "employee_code",
+                    "full_name",
+                    "id"
+                ]
+            },
             "EmployeeSummary": {
                 "type": "object",
                 "properties": {
@@ -538,6 +3394,62 @@
                     "id",
                     "job_title"
                 ]
+            },
+            "EmployeeTransfer": {
+                "type": "object",
+                "properties": {
+                    "department_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "branch_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                }
+            },
+            "EmployeeWrite": {
+                "type": "object",
+                "properties": {
+                    "employee_code": {
+                        "type": "string"
+                    },
+                    "first_name": {
+                        "type": "string"
+                    },
+                    "last_name": {
+                        "type": "string"
+                    },
+                    "job_title": {
+                        "type": "string"
+                    },
+                    "work_email": {
+                        "type": "string"
+                    },
+                    "work_phone": {
+                        "type": "string"
+                    },
+                    "joined_on": {
+                        "type": "string",
+                        "format": "date",
+                        "nullable": true
+                    },
+                    "department_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Create only; use transfer to change."
+                    },
+                    "branch_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Create only; use transfer to change."
+                    },
+                    "manager_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    }
+                }
             },
             "ErrorBody": {
                 "type": "object",
@@ -597,6 +3509,21 @@
                     "error"
                 ]
             },
+            "Grant": {
+                "type": "object",
+                "properties": {
+                    "permission": {
+                        "type": "string"
+                    },
+                    "scope": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "permission",
+                    "scope"
+                ]
+            },
             "Health": {
                 "type": "object",
                 "properties": {
@@ -606,6 +3533,89 @@
                 },
                 "required": [
                     "status"
+                ]
+            },
+            "KindEnum": {
+                "enum": [
+                    "department",
+                    "branch"
+                ],
+                "type": "string",
+                "description": "* `department` - department\n* `branch` - branch"
+            },
+            "LinkEmployee": {
+                "type": "object",
+                "properties": {
+                    "employee_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "employee_id"
+                ]
+            },
+            "LoginEvent": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "user_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    },
+                    "ip": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "channel": {
+                        "type": "string"
+                    },
+                    "outcome": {
+                        "type": "string"
+                    },
+                    "reason": {
+                        "type": "string"
+                    },
+                    "user_agent": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "at",
+                    "channel",
+                    "id",
+                    "ip",
+                    "outcome",
+                    "reason",
+                    "user_agent",
+                    "user_id"
+                ]
+            },
+            "LoginEventFeed": {
+                "type": "object",
+                "properties": {
+                    "next": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/LoginEvent"
+                        }
+                    }
+                },
+                "required": [
+                    "next",
+                    "results"
                 ]
             },
             "Me": {
@@ -628,6 +3638,86 @@
                     "user"
                 ]
             },
+            "NamedRef": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "name"
+                ]
+            },
+            "Organization": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "legal_name": {
+                        "type": "string"
+                    },
+                    "email": {
+                        "type": "string"
+                    },
+                    "phone": {
+                        "type": "string"
+                    },
+                    "address": {
+                        "type": "string"
+                    },
+                    "website": {
+                        "type": "string"
+                    },
+                    "country": {
+                        "type": "string"
+                    },
+                    "base_currency": {
+                        "type": "string"
+                    },
+                    "timezone": {
+                        "type": "string"
+                    },
+                    "language": {
+                        "type": "string"
+                    },
+                    "weekly_off_days": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "updated_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "address",
+                    "base_currency",
+                    "country",
+                    "email",
+                    "id",
+                    "language",
+                    "legal_name",
+                    "name",
+                    "phone",
+                    "timezone",
+                    "updated_at",
+                    "website",
+                    "weekly_off_days"
+                ]
+            },
             "PasswordChange": {
                 "type": "object",
                 "properties": {
@@ -641,6 +3731,215 @@
                 "required": [
                     "current_password",
                     "new_password"
+                ]
+            },
+            "PatchedBranchWrite": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "code": {
+                        "type": "string"
+                    },
+                    "address": {
+                        "type": "string"
+                    },
+                    "city": {
+                        "type": "string"
+                    },
+                    "country": {
+                        "type": "string"
+                    },
+                    "phone": {
+                        "type": "string"
+                    }
+                }
+            },
+            "PatchedDepartmentWrite": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "code": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "parent_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    },
+                    "head_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    }
+                }
+            },
+            "PatchedEmployeeWrite": {
+                "type": "object",
+                "properties": {
+                    "employee_code": {
+                        "type": "string"
+                    },
+                    "first_name": {
+                        "type": "string"
+                    },
+                    "last_name": {
+                        "type": "string"
+                    },
+                    "job_title": {
+                        "type": "string"
+                    },
+                    "work_email": {
+                        "type": "string"
+                    },
+                    "work_phone": {
+                        "type": "string"
+                    },
+                    "joined_on": {
+                        "type": "string",
+                        "format": "date",
+                        "nullable": true
+                    },
+                    "department_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Create only; use transfer to change."
+                    },
+                    "branch_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Create only; use transfer to change."
+                    },
+                    "manager_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    }
+                }
+            },
+            "PatchedOrganizationUpdate": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "legal_name": {
+                        "type": "string"
+                    },
+                    "email": {
+                        "type": "string"
+                    },
+                    "phone": {
+                        "type": "string"
+                    },
+                    "address": {
+                        "type": "string"
+                    },
+                    "website": {
+                        "type": "string"
+                    },
+                    "country": {
+                        "type": "string"
+                    },
+                    "base_currency": {
+                        "type": "string"
+                    },
+                    "timezone": {
+                        "type": "string"
+                    },
+                    "language": {
+                        "type": "string"
+                    },
+                    "weekly_off_days": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                }
+            },
+            "PatchedRoleWrite": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "grants": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Grant"
+                        }
+                    }
+                }
+            },
+            "PatchedUserUpdate": {
+                "type": "object",
+                "properties": {
+                    "display_name": {
+                        "type": "string"
+                    }
+                }
+            },
+            "Permission": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    },
+                    "module": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "category": {
+                        "type": "string"
+                    },
+                    "sensitive": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "category",
+                    "code",
+                    "description",
+                    "module",
+                    "sensitive"
+                ]
+            },
+            "PermissionPage": {
+                "type": "object",
+                "properties": {
+                    "count": {
+                        "type": "integer"
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "page_size": {
+                        "type": "integer"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Permission"
+                        }
+                    }
+                },
+                "required": [
+                    "count",
+                    "page",
+                    "page_size",
+                    "results"
                 ]
             },
             "RefreshRequest": {
@@ -678,6 +3977,272 @@
                 },
                 "required": [
                     "email"
+                ]
+            },
+            "Revoked": {
+                "type": "object",
+                "properties": {
+                    "revoked_sessions": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "revoked_sessions"
+                ]
+            },
+            "Role": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "is_system": {
+                        "type": "boolean"
+                    },
+                    "is_active": {
+                        "type": "boolean"
+                    },
+                    "grants": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Grant"
+                        }
+                    },
+                    "active_holders": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "active_holders",
+                    "description",
+                    "grants",
+                    "id",
+                    "is_active",
+                    "is_system",
+                    "name"
+                ]
+            },
+            "RoleAssignment": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "user_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "role": {
+                        "$ref": "#/components/schemas/RoleRef"
+                    },
+                    "targets": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AccessTarget"
+                        }
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "created_at",
+                    "id",
+                    "role",
+                    "targets",
+                    "user_id"
+                ]
+            },
+            "RoleAssignmentCreate": {
+                "type": "object",
+                "properties": {
+                    "user_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "role_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "targets": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AccessTargetWrite"
+                        }
+                    }
+                },
+                "required": [
+                    "role_id",
+                    "user_id"
+                ]
+            },
+            "RoleAssignmentPage": {
+                "type": "object",
+                "properties": {
+                    "count": {
+                        "type": "integer"
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "page_size": {
+                        "type": "integer"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/RoleAssignment"
+                        }
+                    }
+                },
+                "required": [
+                    "count",
+                    "page",
+                    "page_size",
+                    "results"
+                ]
+            },
+            "RolePage": {
+                "type": "object",
+                "properties": {
+                    "count": {
+                        "type": "integer"
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "page_size": {
+                        "type": "integer"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Role"
+                        }
+                    }
+                },
+                "required": [
+                    "count",
+                    "page",
+                    "page_size",
+                    "results"
+                ]
+            },
+            "RoleRef": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "is_system": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "id",
+                    "is_system",
+                    "name"
+                ]
+            },
+            "RoleWrite": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "grants": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Grant"
+                        }
+                    }
+                }
+            },
+            "ScopeSet": {
+                "type": "object",
+                "properties": {
+                    "all": {
+                        "type": "boolean"
+                    },
+                    "own_account": {
+                        "type": "boolean"
+                    },
+                    "employee_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    },
+                    "department_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    },
+                    "branch_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                },
+                "required": [
+                    "all",
+                    "branch_ids",
+                    "department_ids",
+                    "employee_ids",
+                    "own_account"
+                ]
+            },
+            "SensitiveAccess": {
+                "type": "object",
+                "properties": {
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/SensitiveHolders"
+                        }
+                    }
+                },
+                "required": [
+                    "results"
+                ]
+            },
+            "SensitiveHolders": {
+                "type": "object",
+                "properties": {
+                    "permission": {
+                        "type": "string"
+                    },
+                    "users": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/User"
+                        }
+                    }
+                },
+                "required": [
+                    "permission",
+                    "users"
                 ]
             },
             "SystemInfo": {
@@ -760,6 +4325,121 @@
                     "password"
                 ]
             },
+            "User": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "email": {
+                        "type": "string",
+                        "format": "email"
+                    },
+                    "display_name": {
+                        "type": "string"
+                    },
+                    "is_active": {
+                        "type": "boolean"
+                    },
+                    "must_change_password": {
+                        "type": "boolean"
+                    },
+                    "employee": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/UserEmployeeRef"
+                            }
+                        ],
+                        "nullable": true
+                    },
+                    "last_login_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "created_at",
+                    "display_name",
+                    "email",
+                    "employee",
+                    "id",
+                    "is_active",
+                    "last_login_at",
+                    "must_change_password"
+                ]
+            },
+            "UserCreate": {
+                "type": "object",
+                "properties": {
+                    "email": {
+                        "type": "string",
+                        "format": "email"
+                    },
+                    "display_name": {
+                        "type": "string"
+                    },
+                    "employee_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "email"
+                ]
+            },
+            "UserEmployeeRef": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "employee_code": {
+                        "type": "string"
+                    },
+                    "full_name": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "employee_code",
+                    "full_name",
+                    "id"
+                ]
+            },
+            "UserPage": {
+                "type": "object",
+                "properties": {
+                    "count": {
+                        "type": "integer"
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "page_size": {
+                        "type": "integer"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/User"
+                        }
+                    }
+                },
+                "required": [
+                    "count",
+                    "page",
+                    "page_size",
+                    "results"
+                ]
+            },
             "UserSummary": {
                 "type": "object",
                 "properties": {
@@ -783,6 +4463,22 @@
                     "email",
                     "id",
                     "must_change_password"
+                ]
+            },
+            "UserWithTemporaryPassword": {
+                "type": "object",
+                "properties": {
+                    "user": {
+                        "$ref": "#/components/schemas/User"
+                    },
+                    "temporary_password": {
+                        "type": "string",
+                        "description": "Shown once; the user must change it at first login."
+                    }
+                },
+                "required": [
+                    "temporary_password",
+                    "user"
                 ]
             }
         },

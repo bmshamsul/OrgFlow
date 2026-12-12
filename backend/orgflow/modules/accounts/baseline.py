@@ -1,0 +1,75 @@
+"""The Administrator baseline and the reviewed management list (authorization-model.md 6a.2;
+DR-10f approved 2026-12-12 with f1 approve, f2 grant_sensitive in the baseline, f3 second account).
+
+Changing these lists is a reviewed code change with a release note (6a R2). Tests assert that the
+Administrator role equals ``ADMINISTRATOR_BASELINE`` exactly and that every permission marked
+``management`` in a manifest is on ``MANAGEMENT_PERMISSIONS``.
+"""
+
+ADMINISTRATOR_KEY = "administrator"
+ADMINISTRATOR_NAME = "Administrator"
+BASELINE_VERSION = 1
+
+ADMINISTRATOR_BASELINE: tuple[str, ...] = (
+    # Organization structure
+    "organization.profile.view",
+    "organization.profile.update",
+    "organization.settings.manage",
+    "organization.department.manage",
+    "organization.branch.manage",
+    # Basic employee directory (non-sensitive fields; f1)
+    "people.employee.view",
+    "people.employee.create",
+    "people.employee.update",
+    "people.employee.deactivate",
+    "people.employee.transfer",
+    # Users and sessions
+    "accounts.user.view",
+    "accounts.user.create",
+    "accounts.user.update",
+    "accounts.user.activate",
+    "accounts.user.reset_password",
+    "accounts.user.link_employee",
+    "accounts.session.revoke",
+    # Roles (f2: grant_sensitive is in the baseline)
+    "accounts.role.view",
+    "accounts.role.manage",
+    "accounts.user.assign_role",
+    "accounts.admin_role.assign",
+    "accounts.role.grant_sensitive",
+    "accounts.sensitive_access.view",
+    # Module configuration
+    "modules.config.manage",
+    # Audit and operations
+    "audit.log.view",
+    "audit.login_history.view",
+    "jobs.failed.view",
+)
+
+# Permissions that may carry category "management". Same list as the baseline in Phase 1.
+MANAGEMENT_PERMISSIONS: frozenset[str] = frozenset(ADMINISTRATOR_BASELINE)
+
+# Holding one of these is required to put it into a role or assign a role that contains it, so
+# custom roles cannot spread the right to grant privileged access.
+PRIVILEGED_PERMISSIONS: frozenset[str] = frozenset(
+    {"accounts.admin_role.assign", "accounts.role.grant_sensitive"}
+)
+
+# Permissions that are only meaningful for the whole organization (role administration, DR-10d;
+# settings, modules, audit). Grants of them at a narrower scope are rejected.
+ORGANIZATION_ONLY: frozenset[str] = frozenset(
+    {
+        "organization.profile.update",
+        "organization.settings.manage",
+        "accounts.role.view",
+        "accounts.role.manage",
+        "accounts.user.assign_role",
+        "accounts.admin_role.assign",
+        "accounts.role.grant_sensitive",
+        "accounts.sensitive_access.view",
+        "modules.config.manage",
+        "audit.log.view",
+        "audit.login_history.view",
+        "jobs.failed.view",
+    }
+)

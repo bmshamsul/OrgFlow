@@ -30,3 +30,4 @@ Append status changes below with date.
 - 2026-12-12: P1-C implemented on feature/orgflow-phase1-p1c (stacked on P1-B; 191 backend tests). P1-D blocked on PO answers DR-12, DR-20, DR-21, DR-11.
 - 2026-12-12: PO approved the recommended options (DR-05/06/10/11/12/18/20/21/36; Part H). P1-D implemented on feature/orgflow-phase1-p1d (stacked; 231 backend tests). Next P1-E.
 - 2026-12-12: P1-E implemented on feature/orgflow-phase1-p1e (289 backend tests; demo-auth.sh). Next P1-F.
+- 2026-12-12: P1-F implemented on feature/orgflow-phase1-p1f (F.1 5fa4005 then F.2; 598 backend tests; demo-admin.sh). Seed roles await PO (G2). Next P1-G.

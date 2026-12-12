@@ -1,6 +1,6 @@
 from django.urls import path
 
-from orgflow.modules.accounts import api
+from orgflow.modules.accounts import admin_api, api
 
 urlpatterns = [
     path("auth/csrf", api.CsrfView.as_view(), name="auth-csrf"),
@@ -13,4 +13,64 @@ urlpatterns = [
     path("auth/password/reset-request", api.ResetRequestView.as_view(), name="auth-reset-request"),
     path("auth/password/reset-confirm", api.ResetConfirmView.as_view(), name="auth-reset-confirm"),
     path("me", api.MeView.as_view(), name="me"),
+    path("users", admin_api.UserListView.as_view(), name="users"),
+    path("users/<str:user_id>", admin_api.UserDetailView.as_view(), name="user-detail"),
+    path(
+        "users/<str:user_id>/deactivate",
+        admin_api.UserDeactivateView.as_view(),
+        name="user-deactivate",
+    ),
+    path(
+        "users/<str:user_id>/activate", admin_api.UserActivateView.as_view(), name="user-activate"
+    ),
+    path(
+        "users/<str:user_id>/reset-password",
+        admin_api.UserResetPasswordView.as_view(),
+        name="user-reset-password",
+    ),
+    path(
+        "users/<str:user_id>/link-employee",
+        admin_api.UserLinkEmployeeView.as_view(),
+        name="user-link-employee",
+    ),
+    path(
+        "users/<str:user_id>/revoke-sessions",
+        admin_api.UserRevokeSessionsView.as_view(),
+        name="user-revoke-sessions",
+    ),
+    path(
+        "users/<str:user_id>/effective-access",
+        admin_api.UserEffectiveAccessView.as_view(),
+        name="user-effective-access",
+    ),
+    path("permissions", admin_api.PermissionListView.as_view(), name="permissions"),
+    path("roles", admin_api.RoleListView.as_view(), name="roles"),
+    path("roles/<str:role_id>", admin_api.RoleDetailView.as_view(), name="role-detail"),
+    path(
+        "roles/<str:role_id>/deactivate",
+        admin_api.RoleDeactivateView.as_view(),
+        name="role-deactivate",
+    ),
+    path(
+        "roles/<str:role_id>/reactivate",
+        admin_api.RoleReactivateView.as_view(),
+        name="role-reactivate",
+    ),
+    path("role-assignments", admin_api.AssignmentListView.as_view(), name="role-assignments"),
+    path(
+        "role-assignments/<str:assignment_id>",
+        admin_api.AssignmentDetailView.as_view(),
+        name="role-assignment-detail",
+    ),
+    path(
+        "role-assignments/<str:assignment_id>/targets",
+        admin_api.AssignmentTargetsView.as_view(),
+        name="role-assignment-targets",
+    ),
+    path(
+        "role-assignments/<str:assignment_id>/targets/<str:target_id>",
+        admin_api.AssignmentTargetDetailView.as_view(),
+        name="role-assignment-target-detail",
+    ),
+    path("sensitive-access", admin_api.SensitiveAccessView.as_view(), name="sensitive-access"),
 ]

@@ -5,6 +5,7 @@ from orgflow.modules.modules.gates import (
     PUBLIC,
     SYSTEM,
     Access,
+    AccessDeclaration,
     Authenticated,
     Consumer,
     ConsumerNotDeclared,
@@ -13,13 +14,19 @@ from orgflow.modules.modules.gates import (
     Public,
     RequiresPermission,
     check_consumer,
+    declaration_of,
     ensure_enabled,
     module_task,
     requires_module,
 )
 from orgflow.modules.modules.registry import ModuleRegistry, RegistryError
 from orgflow.modules.modules.routes import RouteDeclarationError, enforce_route_declarations
-from orgflow.modules.modules.runtime import PermissionChecker, current, override
+from orgflow.modules.modules.runtime import (
+    PermissionChecker,
+    current,
+    install_permission_checker,
+    override,
+)
 from orgflow.modules.modules.state import InMemoryModuleStateProvider, ModuleStateProvider
 from orgflow.modules.modules.types import FeatureSpec, ModuleManifest, PermissionSpec
 from orgflow.modules.modules.views import DeclaredAPIView
@@ -29,6 +36,7 @@ __all__ = [
     "PUBLIC",
     "SYSTEM",
     "Access",
+    "AccessDeclaration",
     "Authenticated",
     "Consumer",
     "ConsumerNotDeclared",
@@ -47,9 +55,11 @@ __all__ = [
     "RequiresPermission",
     "RouteDeclarationError",
     "check_consumer",
+    "declaration_of",
     "current",
     "enforce_route_declarations",
     "ensure_enabled",
+    "install_permission_checker",
     "module_task",
     "override",
     "requires_module",

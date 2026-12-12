@@ -1,0 +1,23 @@
+from django.urls import path
+
+from orgflow.modules.people import api
+
+urlpatterns = [
+    path("employees", api.EmployeeListView.as_view(), name="employees"),
+    path("employees/<str:employee_id>", api.EmployeeDetailView.as_view(), name="employee-detail"),
+    path(
+        "employees/<str:employee_id>/transfer",
+        api.EmployeeTransferView.as_view(),
+        name="employee-transfer",
+    ),
+    path(
+        "employees/<str:employee_id>/deactivate",
+        api.EmployeeDeactivateView.as_view(),
+        name="employee-deactivate",
+    ),
+    path(
+        "employees/<str:employee_id>/reactivate",
+        api.EmployeeReactivateView.as_view(),
+        name="employee-reactivate",
+    ),
+]

@@ -1,0 +1,459 @@
+"""HTTP API for the organization profile, departments and branches (P1-F.2)."""
+
+import uuid
+from typing import Any
+
+from drf_spectacular.utils import extend_schema, inline_serializer
+from rest_framework import serializers
+from rest_framework.request import Request
+from rest_framework.response import Response
+
+from orgflow.common.api import (
+    PAGE_DOC,
+    PAGE_PARAMS,
+    body,
+    bool_param,
+    page,
+    paged,
+    query,
+    uuid_param,
+)
+from orgflow.common.errors import NotFound, PermissionDenied, ValidationFailed
+from orgflow.common.schema import error_response
+from orgflow.modules.accounts.interface import actor, has, in_scope_or_404, require_all, scope
+from orgflow.modules.modules.interface import AUTHENTICATED, DeclaredAPIView, RequiresPermission
+from orgflow.modules.organization import services
+from orgflow.modules.organization.models import Branch, Department, Organization
+from orgflow.modules.organization.selectors import branches, departments
+
+ORG = "organization"
+MANAGE_DEPARTMENT = "organization.department.manage"
+MANAGE_BRANCH = "organization.branch.manage"
+
+
+def organization_body(o: Organization) -> dict[str, Any]:
+    return {
+        "id": o.pk,
+        "name": o.name,
+        "legal_name": o.legal_name,
+        "email": o.email,
+        "phone": o.phone,
+        "address": o.address,
+        "website": o.website,
+        "country": o.country,
+        "base_currency": o.base_currency,
+        "timezone": o.timezone,
+        "language": o.language,
+        "weekly_off_days": o.weekly_off_days,
+        "updated_at": o.updated_at,
+    }
+
+
+def department_body(d: Department) -> dict[str, Any]:
+    return {
+        "id": d.pk,
+        "name": d.name,
+        "code": d.code,
+        "description": d.description,
+        "parent_id": d.parent_id,
+        "head_id": d.head_id,
+        "is_active": d.is_active,
+    }
+
+
+def branch_body(b: Branch) -> dict[str, Any]:
+    return {
+        "id": b.pk,
+        "name": b.name,
+        "code": b.code,
+        "address": b.address,
+        "city": b.city,
+        "country": b.country,
+        "phone": b.phone,
+        "is_active": b.is_active,
+    }
+
+
+_Organization = inline_serializer(
+    "Organization",
+    {
+        "id": serializers.UUIDField(),
+        "name": serializers.CharField(),
+        "legal_name": serializers.CharField(),
+        "email": serializers.CharField(),
+        "phone": serializers.CharField(),
+        "address": serializers.CharField(),
+        "website": serializers.CharField(),
+        "country": serializers.CharField(),
+        "base_currency": serializers.CharField(),
+        "timezone": serializers.CharField(),
+        "language": serializers.CharField(),
+        "weekly_off_days": serializers.ListField(child=serializers.CharField()),
+        "updated_at": serializers.DateTimeField(),
+    },
+)
+_OrganizationUpdate = inline_serializer(
+    "OrganizationUpdate",
+    dict(
+        {
+            "name": serializers.CharField(required=False),
+            "legal_name": serializers.CharField(required=False),
+            "email": serializers.CharField(required=False),
+            "phone": serializers.CharField(required=False),
+            "address": serializers.CharField(required=False),
+            "website": serializers.CharField(required=False),
+            "country": serializers.CharField(required=False),
+            "base_currency": serializers.CharField(required=False),
+            "timezone": serializers.CharField(required=False),
+            "language": serializers.CharField(required=False),
+            "weekly_off_days": serializers.ListField(child=serializers.CharField(), required=False),
+        }
+    ),
+)
+_Department = inline_serializer(
+    "Department",
+    {
+        "id": serializers.UUIDField(),
+        "name": serializers.CharField(),
+        "code": serializers.CharField(),
+        "description": serializers.CharField(),
+        "parent_id": serializers.UUIDField(allow_null=True),
+        "head_id": serializers.UUIDField(allow_null=True),
+        "is_active": serializers.BooleanField(),
+    },
+)
+_DepartmentWrite = inline_serializer(
+    "DepartmentWrite",
+    {
+        "name": serializers.CharField(required=False),
+        "code": serializers.CharField(required=False),
+        "description": serializers.CharField(required=False),
+        "parent_id": serializers.UUIDField(required=False, allow_null=True),
+        "head_id": serializers.UUIDField(required=False, allow_null=True),
+    },
+)
+_Branch = inline_serializer(
+    "Branch",
+    {
+        "id": serializers.UUIDField(),
+        "name": serializers.CharField(),
+        "code": serializers.CharField(),
+        "address": serializers.CharField(),
+        "city": serializers.CharField(),
+        "country": serializers.CharField(),
+        "phone": serializers.CharField(),
+        "is_active": serializers.BooleanField(),
+    },
+)
+_BranchWrite = inline_serializer(
+    "BranchWrite",
+    {
+        n: serializers.CharField(required=False)
+        for n in ("name", "code", "address", "city", "country", "phone")
+    },
+)
+_Confirm = inline_serializer(
+    "DeactivateDepartment", {"confirm": serializers.BooleanField(required=False)}
+)
+
+
+class _OrgView(DeclaredAPIView):
+    module = ORG
+
+
+# --- organization -------------------------------------------------------------------------------
+
+
+class OrganizationView(_OrgView):
+    """PATCH needs ``organization.profile.update``; changing settings fields also needs
+    ``organization.settings.manage``."""
+
+    feature = "organization.profile"
+    access = {
+        "GET": RequiresPermission("organization.profile.view"),
+        "PATCH": RequiresPermission("organization.profile.update"),
+    }
+
+    @extend_schema(
+        operation_id="organizationGet",
+        summary="Organization profile and settings",
+        responses={200: _Organization},
+    )
+    def get(self, request: Request) -> Response:
+        return Response(organization_body(services.get_organization()))
+
+    @extend_schema(
+        operation_id="organizationUpdate",
+        summary="Update the profile; settings fields also need organization.settings.manage",
+        request=_OrganizationUpdate,
+        responses={
+            200: _Organization,
+            400: error_response("VALIDATION_ERROR"),
+            403: error_response("PERMISSION_DENIED"),
+        },
+    )
+    def patch(self, request: Request) -> Response:
+        data = body(request)
+        if set(data) & set(services.SETTINGS_FIELDS):
+            require_all(request, "organization.settings.manage")
+        return Response(organization_body(services.update_organization(data, actor=actor(request))))
+
+
+# --- departments --------------------------------------------------------------------------------
+
+
+def _department_or_404(request: Request, department_id: Any, *, manage: bool) -> Department:
+    found = (
+        departments(include_inactive=True).filter(pk=department_id).first()
+        if _is_uuid(department_id)
+        else None
+    )
+    if found is None:
+        raise NotFound("Department not found.")
+    if manage:
+        allowed = scope(request, MANAGE_DEPARTMENT)
+        # Inactive departments are outside every narrower range; managing one needs scope over
+        # its parent (or the whole organization for a top-level department).
+        reach = found.pk if found.is_active else found.parent_id
+        in_scope_or_404(allowed.all or (reach is not None and allowed.contains_department(reach)))
+    elif not found.is_active:
+        in_scope_or_404(has(request, MANAGE_DEPARTMENT))
+    return found
+
+
+def _is_uuid(value: Any) -> bool:
+    try:
+        uuid.UUID(str(value))
+    except ValueError:
+        return False
+    return True
+
+
+def _check_parent(request: Request, data: Any) -> None:
+    """Write reference: the parent must be in the manager's department range; a root needs the
+    whole organization (authorization-model.md 4 rule 7)."""
+    if "parent_id" not in data:
+        return
+    manage = scope(request, MANAGE_DEPARTMENT)
+    parent = data.get("parent_id")
+    if parent is None:
+        if not manage.all:
+            raise PermissionDenied(
+                "Only organization-wide managers can create or move top-level departments."
+            )
+    elif not (_is_uuid(parent) and manage.contains_department(uuid.UUID(str(parent)))):
+        raise ValidationFailed(
+            details=[
+                {"field": "parent_id", "code": "NOT_FOUND", "message": "Department not found."}
+            ]
+        )
+
+
+class DepartmentListView(_OrgView):
+    feature = "organization.departments"
+    access = {"GET": AUTHENTICATED, "POST": RequiresPermission(MANAGE_DEPARTMENT)}
+
+    @extend_schema(
+        operation_id="departmentsList",
+        summary="Departments (visible to signed-in users; inactive ones only to managers)",
+        parameters=PAGE_DOC,
+        responses={200: paged("DepartmentPage", _Department)},
+    )
+    def get(self, request: Request) -> Response:
+        params = query(request, PAGE_PARAMS | {"parent", "include_inactive"})
+        include_inactive = bool_param(params, "include_inactive") and has(
+            request, MANAGE_DEPARTMENT
+        )
+        queryset = departments(include_inactive=include_inactive).order_by("name", "id")
+        if "parent" in params:
+            queryset = (
+                queryset.filter(parent_id=uuid_param(params, "parent"))
+                if params["parent"]
+                else queryset.filter(parent__isnull=True)
+            )
+        return page(request, self, queryset, department_body)
+
+    @extend_schema(
+        operation_id="departmentsCreate",
+        summary="Create a department",
+        request=_DepartmentWrite,
+        responses={201: _Department, 400: error_response("VALIDATION_ERROR")},
+    )
+    def post(self, request: Request) -> Response:
+        data = dict(body(request))
+        data.setdefault("parent_id", None)
+        _check_parent(request, data)
+        department = services.create_department(data, actor=actor(request))
+        return Response(department_body(department), status=201)
+
+
+class DepartmentDetailView(_OrgView):
+    feature = "organization.departments"
+    access = {"GET": AUTHENTICATED, "PATCH": RequiresPermission(MANAGE_DEPARTMENT)}
+
+    @extend_schema(
+        operation_id="departmentsGet",
+        summary="A department",
+        responses={200: _Department, 404: error_response("NOT_FOUND")},
+    )
+    def get(self, request: Request, department_id: str) -> Response:
+        return Response(department_body(_department_or_404(request, department_id, manage=False)))
+
+    @extend_schema(
+        operation_id="departmentsUpdate",
+        summary="Update a department",
+        request=_DepartmentWrite,
+        responses={200: _Department, 404: error_response("NOT_FOUND")},
+    )
+    def patch(self, request: Request, department_id: str) -> Response:
+        department = _department_or_404(request, department_id, manage=True)
+        data = body(request)
+        _check_parent(request, data)
+        return Response(
+            department_body(services.update_department(department.pk, data, actor=actor(request)))
+        )
+
+
+class DepartmentDeactivateView(_OrgView):
+    feature = "organization.departments"
+    access = RequiresPermission(MANAGE_DEPARTMENT)
+
+    @extend_schema(
+        operation_id="departmentsDeactivate",
+        summary="Deactivate a department (BR-33)",
+        request=_Confirm,
+        responses={200: _Department, 409: error_response("DEPENDENCY_VIOLATION or STATE_INVALID")},
+    )
+    def post(self, request: Request, department_id: str) -> Response:
+        department = _department_or_404(request, department_id, manage=True)
+        confirm = body(request).get("confirm", False) is True
+        return Response(
+            department_body(
+                services.deactivate_department(department.pk, actor=actor(request), confirm=confirm)
+            )
+        )
+
+
+class DepartmentReactivateView(_OrgView):
+    feature = "organization.departments"
+    access = RequiresPermission(MANAGE_DEPARTMENT)
+
+    @extend_schema(
+        operation_id="departmentsReactivate",
+        summary="Reactivate a department",
+        request=None,
+        responses={200: _Department},
+    )
+    def post(self, request: Request, department_id: str) -> Response:
+        department = _department_or_404(request, department_id, manage=True)
+        return Response(
+            department_body(services.reactivate_department(department.pk, actor=actor(request)))
+        )
+
+
+# --- branches -----------------------------------------------------------------------------------
+
+
+def _branch_or_404(request: Request, branch_id: Any, *, manage: bool) -> Branch:
+    found = (
+        branches(include_inactive=True).filter(pk=branch_id).first()
+        if _is_uuid(branch_id)
+        else None
+    )
+    if found is None:
+        raise NotFound("Branch not found.")
+    if manage:
+        allowed = scope(request, MANAGE_BRANCH)
+        # Inactive branches are outside every narrower range: only organization scope reaches them.
+        in_scope_or_404(allowed.all or (found.is_active and allowed.contains_branch(found.pk)))
+    elif not found.is_active:
+        in_scope_or_404(has(request, MANAGE_BRANCH))
+    return found
+
+
+class BranchListView(_OrgView):
+    feature = "organization.branches"
+    access = {"GET": AUTHENTICATED, "POST": RequiresPermission(MANAGE_BRANCH)}
+
+    @extend_schema(
+        operation_id="branchesList",
+        summary="Branches",
+        parameters=PAGE_DOC,
+        responses={200: paged("BranchPage", _Branch)},
+    )
+    def get(self, request: Request) -> Response:
+        params = query(request, PAGE_PARAMS | {"include_inactive"})
+        include_inactive = bool_param(params, "include_inactive") and has(request, MANAGE_BRANCH)
+        return page(
+            request,
+            self,
+            branches(include_inactive=include_inactive).order_by("name", "id"),
+            branch_body,
+        )
+
+    @extend_schema(
+        operation_id="branchesCreate",
+        summary="Create a branch",
+        request=_BranchWrite,
+        responses={201: _Branch},
+    )
+    def post(self, request: Request) -> Response:
+        require_all(request, MANAGE_BRANCH)  # a new branch is outside every narrower range
+        return Response(
+            branch_body(services.create_branch(body(request), actor=actor(request))), status=201
+        )
+
+
+class BranchDetailView(_OrgView):
+    feature = "organization.branches"
+    access = {"GET": AUTHENTICATED, "PATCH": RequiresPermission(MANAGE_BRANCH)}
+
+    @extend_schema(
+        operation_id="branchesGet",
+        summary="A branch",
+        responses={200: _Branch, 404: error_response("NOT_FOUND")},
+    )
+    def get(self, request: Request, branch_id: str) -> Response:
+        return Response(branch_body(_branch_or_404(request, branch_id, manage=False)))
+
+    @extend_schema(
+        operation_id="branchesUpdate",
+        summary="Update a branch",
+        request=_BranchWrite,
+        responses={200: _Branch},
+    )
+    def patch(self, request: Request, branch_id: str) -> Response:
+        branch = _branch_or_404(request, branch_id, manage=True)
+        return Response(
+            branch_body(services.update_branch(branch.pk, body(request), actor=actor(request)))
+        )
+
+
+class BranchDeactivateView(_OrgView):
+    feature = "organization.branches"
+    access = RequiresPermission(MANAGE_BRANCH)
+
+    @extend_schema(
+        operation_id="branchesDeactivate",
+        summary="Deactivate a branch (BR-33)",
+        request=None,
+        responses={200: _Branch},
+    )
+    def post(self, request: Request, branch_id: str) -> Response:
+        branch = _branch_or_404(request, branch_id, manage=True)
+        return Response(branch_body(services.deactivate_branch(branch.pk, actor=actor(request))))
+
+
+class BranchReactivateView(_OrgView):
+    feature = "organization.branches"
+    access = RequiresPermission(MANAGE_BRANCH)
+
+    @extend_schema(
+        operation_id="branchesReactivate",
+        summary="Reactivate a branch",
+        request=None,
+        responses={200: _Branch},
+    )
+    def post(self, request: Request, branch_id: str) -> Response:
+        branch = _branch_or_404(request, branch_id, manage=True)
+        return Response(branch_body(services.reactivate_branch(branch.pk, actor=actor(request))))

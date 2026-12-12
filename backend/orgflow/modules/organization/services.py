@@ -3,7 +3,7 @@ the same transaction (BR-95)."""
 
 import re
 import uuid
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any
 from zoneinfo import available_timezones
 
@@ -204,6 +204,16 @@ def update_organization(data: Mapping[str, Any], *, actor: Actor = SYSTEM_ACTOR)
     return organization
 
 
+# Other core capabilities register checks that can block a department deactivation (for example
+# access targets that point at the department). Each check returns a message or None.
+_DEPARTMENT_DEACTIVATION_CHECKS: list[Callable[[uuid.UUID], str | None]] = []
+
+
+def register_department_deactivation_check(check: Callable[[uuid.UUID], str | None]) -> None:
+    if check not in _DEPARTMENT_DEACTIVATION_CHECKS:
+        _DEPARTMENT_DEACTIVATION_CHECKS.append(check)
+
+
 # --- Departments --------------------------------------------------------------------------------
 
 
@@ -360,9 +370,10 @@ def update_department(
 
 @transaction.atomic
 def deactivate_department(
-    department_id: uuid.UUID | str, *, actor: Actor = SYSTEM_ACTOR
+    department_id: uuid.UUID | str, *, actor: Actor = SYSTEM_ACTOR, confirm: bool = False
 ) -> Department:
-    """BR-33: refused while active employees or active sub-departments remain."""
+    """BR-33: refused while active employees or active sub-departments remain. Registered checks
+    (access targets, authorization-model.md 6) block it unless ``confirm`` is true."""
     department = _department(department_id, lock=True)
     if not department.is_active:
         raise StateInvalid("The department is already inactive.")
@@ -370,6 +381,18 @@ def deactivate_department(
         raise DependencyViolation("The department has active sub-departments.")
     if department.employees.filter(status="active").exists():
         raise DependencyViolation("The department has active employees.")
+    warnings = [m for check in _DEPARTMENT_DEACTIVATION_CHECKS if (m := check(department.pk))]
+    if warnings and not confirm:
+        raise DependencyViolation(
+            " ".join(warnings) + " Review them, or confirm the deactivation.",
+            details=[
+                {
+                    "field": "confirm",
+                    "code": "CONFIRMATION_REQUIRED",
+                    "message": "; ".join(warnings),
+                }
+            ],
+        )
     department.is_active = False
     _save_department(department)
     record(
