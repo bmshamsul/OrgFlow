@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Nightly database backup (backup-and-restore.md): pg_dump custom format, checked readable, encrypted
+# to the administrator's public key (age), checksummed, with a manifest of exact table row counts that
+# orgflow-verify-restore compares after a restore. Retention by orgflow-prune.
+# Needs ORGFLOW_* variables from the environment file (the systemd unit loads it).
+# ORGFLOW_BACKUP_ALLOW_UNENCRYPTED=1 exists for rehearsals with synthetic data only.
+set -euo pipefail
+umask 077
+DIR="${ORGFLOW_BACKUP_DIR:-/var/lib/orgflow/backups}"
+HERE="$(cd "$(dirname "$0")" && pwd)"
+STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+STEM="$DIR/orgflow-$STAMP"
+export PGPASSWORD="${ORGFLOW_DB_PASSWORD:-}"
+PSQL=(psql -X -h "${ORGFLOW_DB_HOST:-127.0.0.1}" -p "${ORGFLOW_DB_PORT:-5432}" -U "${ORGFLOW_DB_USER}" -d "${ORGFLOW_DB_NAME}")
+mkdir -p "$DIR"; TMP="$(mktemp -d "$DIR/.tmp.XXXXXX")"; trap 'rm -rf "$TMP"' EXIT
+
+if [ -z "${ORGFLOW_BACKUP_AGE_RECIPIENT:-}" ] && [ "${ORGFLOW_BACKUP_ALLOW_UNENCRYPTED:-0}" != 1 ]; then
+  echo "refusing to write an unencrypted backup: set ORGFLOW_BACKUP_AGE_RECIPIENT" >&2; exit 2
+fi
+
+# Database first (restore order: database, then files; Phase 1 has no uploaded files).
+pg_dump -Fc -Z 6 -h "${ORGFLOW_DB_HOST:-127.0.0.1}" -p "${ORGFLOW_DB_PORT:-5432}" \
+  -U "$ORGFLOW_DB_USER" -d "$ORGFLOW_DB_NAME" -f "$TMP/db.dump"
+pg_restore --list "$TMP/db.dump" >/dev/null   # the dump is readable
+
+# Exact row counts per table: the restore check compares against these.
+"${PSQL[@]}" -At -F ' ' -c "
+SELECT table_name, (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I.%I', table_schema, table_name), false, true, '')))[1]::text
+FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY table_name" >"$TMP/counts"
+MIGRATIONS="$("${PSQL[@]}" -At -c "SELECT count(*) FROM django_migrations")"
+{ echo "orgflow-backup 1"; echo "created $STAMP"; echo "database $ORGFLOW_DB_NAME"; echo "migrations $MIGRATIONS"
+  sed 's/^/rows /' "$TMP/counts"; } >"$STEM.manifest"
+
+if [ -n "${ORGFLOW_BACKUP_AGE_RECIPIENT:-}" ]; then
+  age -r "$ORGFLOW_BACKUP_AGE_RECIPIENT" -o "$STEM.dump.age" "$TMP/db.dump"; OUT="$STEM.dump.age"
+else
+  mv "$TMP/db.dump" "$STEM.dump.unencrypted"; OUT="$STEM.dump.unencrypted"
+fi
+( cd "$DIR" && sha256sum "$(basename "$OUT")" 2>/dev/null || shasum -a 256 "$(basename "$OUT")" ) >"$STEM.sha256"
+echo "backup written: $(basename "$OUT") ($(wc -c <"$OUT" | tr -d ' ') bytes)"
+
+"$HERE/orgflow-prune" "$DIR" --daily "${ORGFLOW_BACKUP_KEEP_DAILY:-14}" --weekly "${ORGFLOW_BACKUP_KEEP_WEEKLY:-8}" \
+  --monthly "${ORGFLOW_BACKUP_KEEP_MONTHLY:-6}" --delete
+if [ -n "${ORGFLOW_BACKUP_COPY_COMMAND:-}" ]; then
+  # shellcheck disable=SC2086
+  $ORGFLOW_BACKUP_COPY_COMMAND "$OUT" "$STEM.manifest" "$STEM.sha256" && echo "off-site copy done" \
+    || { echo "OFF-SITE COPY FAILED" >&2; exit 3; }
+fi

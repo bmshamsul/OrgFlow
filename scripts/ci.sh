@@ -31,7 +31,7 @@ FILES="$(changed)"
 touches() { [ "$ALL" = 1 ] || echo "$FILES" | grep -Eq "$1"; }
 # Root configuration affects everything.
 ROOTCFG='^(Makefile|package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|tsconfig\.base\.json|eslint\.config\.|\.pre-commit-config\.yaml|\.github/|scripts/(ci|check_|audit|secret|lock))'
-BACKEND='^(backend/|scripts/.*\.(py|sh)$)'
+BACKEND='^(backend/|deploy/|scripts/.*\.(py|sh)$)'
 WEB='^(web/|packages/)'
 MOBILE='^(mobile/|packages/)'
 CONTRACT='^(backend/|packages/)'

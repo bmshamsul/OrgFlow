@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Restore verification (P1-K): checksum of the backup file, readability, and exact row counts of the
+# restored database against the manifest written at backup time. Exit status is non-zero on any mismatch.
+#   orgflow-verify-restore --file BACKUP --target-db NAME [--user ROLE]
+set -uo pipefail
+FILE=""; TARGET=""; ROLE="${ORGFLOW_RESTORE_USER:-orgflow_migrator}"
+while [ $# -gt 0 ]; do
+  case "$1" in --file) FILE="$2"; shift 2;; --target-db) TARGET="$2"; shift 2;; --user) ROLE="$2"; shift 2;; *) exit 2;; esac
+done
+[ -f "$FILE" ] && [ -n "$TARGET" ] || { echo "need --file and --target-db" >&2; exit 2; }
+STEM="${FILE%.dump.*}"; BAD=0
+pass() { echo "PASS  $1"; }; fail() { echo "FAIL  $1"; BAD=1; }
+HOST="${ORGFLOW_DB_HOST:-127.0.0.1}"; PORT="${ORGFLOW_DB_PORT:-5432}"; export PGPASSWORD="${PGPASSWORD:-}"
+PSQL=(psql -X -h "$HOST" -p "$PORT" -U "$ROLE" -d "$TARGET" -At -F ' ')
+
+( cd "$(dirname "$FILE")" && { sha256sum -c "$(basename "$STEM").sha256" >/dev/null 2>&1 || shasum -a 256 -c "$(basename "$STEM").sha256" >/dev/null 2>&1; } ) \
+  && pass "backup file checksum matches" || fail "backup file checksum does not match"
+[ -f "$STEM.manifest" ] && pass "manifest present" || { fail "manifest missing"; exit 1; }
+
+"${PSQL[@]}" -c "
+SELECT table_name, (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I.%I', table_schema, table_name), false, true, '')))[1]::text
+FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY table_name" >/tmp/orgflow-restore-counts.$$ || { fail "cannot read the restored database"; exit 1; }
+EXPECTED="$(sed -n 's/^rows //p' "$STEM.manifest")"; ACTUAL="$(cat /tmp/orgflow-restore-counts.$$)"; rm -f /tmp/orgflow-restore-counts.$$
+if [ "$EXPECTED" = "$ACTUAL" ]; then pass "row counts of $(echo "$EXPECTED" | wc -l | tr -d ' ') tables match the manifest"
+else fail "row counts differ from the manifest:"; diff <(echo "$EXPECTED") <(echo "$ACTUAL") | head -20; fi
+WANT="$(sed -n 's/^migrations //p' "$STEM.manifest")"; HAVE="$("${PSQL[@]}" -c 'SELECT count(*) FROM django_migrations')"
+[ "$WANT" = "$HAVE" ] && pass "migration records match ($HAVE)" || fail "migration records: expected $WANT, found $HAVE"
+[ "$BAD" = 0 ] && echo "restore verification passed" || { echo "restore verification FAILED"; exit 1; }
