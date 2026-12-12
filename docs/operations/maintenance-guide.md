@@ -13,13 +13,13 @@ Status: the upgrade, rollback and automatic-rollback paths were rehearsed locall
 
 ## 2. Monitoring (baseline)
 - External uptime check on `/api/v1/health` (client's tool of choice).
-- Local timer script checks: disk usage > 80%, failed systemd units, backup older than 26 h, certificate expiring < 14 days, queue backlog size; reports via email if SMTP is configured, otherwise to journald.
-- Logs: `journalctl -u orgflow-web -u orgflow-worker`; nginx logs in `/var/log/nginx/`. Logs contain request IDs; error responses show the same ID for support.
+- Local timer script checks: disk usage > 80%, failed systemd units, backup older than 26 h, certificate expiring < 14 days (set `ORGFLOW_CHECK_CERT` to a readable copy of the certificate; certbot's `live/` directory is root-only); reports via email if SMTP is configured, otherwise to journald.
+- Logs: `journalctl -u orgflow-web`; nginx logs in `/var/log/nginx/`. Logs contain request IDs; error responses show the same ID for support.
 - No metrics stack in the baseline.
 
 ## 3. Upgrade procedure (application release)
 Pre-checks: read release notes (supported PostgreSQL version, migration notes, minimum mobile app version, new env variables).
-1. Announce maintenance window. Confirm a good backup exists; take a fresh one (`orgflow-backup now`).
+1. Announce maintenance window. Confirm a good backup exists; `deploy/upgrade.sh` takes a fresh one itself (by hand: `systemctl start orgflow-backup`).
 2. Download release tarball and checksum; verify.
 3. Extract to `/opt/orgflow/releases/<new>`; build virtualenv with locked dependencies (while the old release still serves).
 4. Add new/changed variables to `/etc/orgflow/orgflow.env`.

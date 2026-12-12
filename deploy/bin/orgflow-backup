@@ -29,13 +29,16 @@ SELECT table_name, (xpath('/row/c/text()', query_to_xml(format('select count(*) 
 FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY table_name" >"$TMP/counts"
 MIGRATIONS="$("${PSQL[@]}" -At -c "SELECT count(*) FROM django_migrations")"
 { echo "orgflow-backup 1"; echo "created $STAMP"; echo "database $ORGFLOW_DB_NAME"; echo "migrations $MIGRATIONS"
-  sed 's/^/rows /' "$TMP/counts"; } >"$STEM.manifest"
+  sed 's/^/rows /' "$TMP/counts"; } >"$TMP/manifest"
 
 if [ -n "${ORGFLOW_BACKUP_AGE_RECIPIENT:-}" ]; then
   age -r "$ORGFLOW_BACKUP_AGE_RECIPIENT" -o "$STEM.dump.age" "$TMP/db.dump"; OUT="$STEM.dump.age"
 else
   mv "$TMP/db.dump" "$STEM.dump.unencrypted"; OUT="$STEM.dump.unencrypted"
 fi
+# The manifest and the checksum are written last: a backup counts as complete only when its
+# .sha256 exists (orgflow-check measures freshness by it).
+mv "$TMP/manifest" "$STEM.manifest"
 ( cd "$DIR" && sha256sum "$(basename "$OUT")" 2>/dev/null || shasum -a 256 "$(basename "$OUT")" ) >"$STEM.sha256"
 echo "backup written: $(basename "$OUT") ($(wc -c <"$OUT" | tr -d ' ') bytes)"
 

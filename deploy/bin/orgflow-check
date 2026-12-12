@@ -12,7 +12,7 @@ if command -v systemctl >/dev/null 2>&1 && [ -z "${ORGFLOW_CHECK_SKIP_SYSTEMD:-}
   [ -z "$FAILED" ] || note "WARN systemd: failed units: $FAILED"
 fi
 BACKUPS="${ORGFLOW_BACKUP_DIR:-/var/lib/orgflow/backups}"; MAX_AGE="${ORGFLOW_CHECK_BACKUP_MAX_HOURS:-26}"
-NEWEST="$(ls -1t "$BACKUPS"/orgflow-*.manifest 2>/dev/null | head -1 || true)"
+NEWEST="$(ls -1t "$BACKUPS"/orgflow-*.sha256 2>/dev/null | head -1 || true)"
 if [ -z "$NEWEST" ]; then note "WARN backup: no backup found in $BACKUPS"
 else
   AGE_HOURS=$(( ( $(date +%s) - $(stat -c %Y "$NEWEST" 2>/dev/null || stat -f %m "$NEWEST") ) / 3600 ))
