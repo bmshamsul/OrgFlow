@@ -21,7 +21,8 @@ prove() {
   if bash -c "$gate" >/tmp/gate-proof.log 2>&1; then
     RESULTS+=("| $name | **NOT CAUGHT** | $gate |"); BAD=1
   else
-    RESULTS+=("| $name | caught (gate exited non-zero) | $gate |")
+    local why; why="$(grep -E -i -m1 'undeclared|drift|BROKEN|possible|error TS|dangerously|rules-of-hooks|no-restricted|FAILED|Error' /tmp/gate-proof.log | cut -c1-110 | tr '|' '/')"
+    RESULTS+=("| $name | caught: ${why:-exit status only} | $gate |")
   fi
   restore
 }
@@ -79,6 +80,6 @@ urlpatterns.append(_q("gate-proof", _W.as_view()))
 PY
 prove "route missing from the authorization matrix" "cd backend && uv run pytest -q tests/test_authz_matrix.py tests/test_routes.py"
 
-echo; echo "| Break | Result | Gate |"; echo "|---|---|---|"; printf '%s\n' "${RESULTS[@]}"
+echo; echo "| Break | Result (first matching line of the gate output) | Gate |"; echo "|---|---|---|"; printf '%s\n' "${RESULTS[@]}"
 [ "$BAD" = 0 ] && echo "all gates caught their break" || { echo "AT LEAST ONE BREAK WAS NOT CAUGHT"; exit 1; }
 git status --porcelain | grep . && echo "WARNING: tree not clean after proofs" || echo "working tree restored"
