@@ -381,6 +381,28 @@ MATRIX: dict[tuple[str, str], Spec] = {
         ),
         writes=True,
     ),
+    # module configuration (notifications.push is the configurable feature that exists in Phase 1)
+    ("GET", "api/v1/modules"): Spec(
+        "org", "modules.config.manage", path=lambda c, i: V + "modules"
+    ),
+    ("POST", "api/v1/features/<str:key>/disable"): Spec(
+        "org",
+        "modules.config.manage",
+        path=lambda c, i: V + "features/notifications.push/disable",
+        writes=True,
+    ),
+    ("POST", "api/v1/features/<str:key>/enable"): Spec(
+        "org",
+        "modules.config.manage",
+        path=lambda c, i: V + "features/notifications.push/enable",
+        ok=409,
+    ),
+    ("POST", "api/v1/modules/<str:key>/enable"): Spec(
+        "org", "modules.config.manage", path=lambda c, i: V + "modules/tasks/enable", ok=409
+    ),
+    ("POST", "api/v1/modules/<str:key>/disable"): Spec(
+        "org", "modules.config.manage", path=lambda c, i: V + "modules/tasks/disable", ok=409
+    ),
     # audit
     ("GET", "api/v1/audit-entries"): Spec(
         "org", "audit.log.view", path=lambda c, i: V + "audit-entries"
@@ -592,5 +614,5 @@ def test_administrator_can_read_every_management_route() -> None:
         if spec.writes:
             continue
         response = _call(_client(User.objects.get(pk=admin.pk)), spec, c, True)
-        assert response.status_code == 200, (key, response.content)
+        assert response.status_code == spec.ok, (key, response.content)
     assert administrator_role().assignments.filter(user=admin).exists()

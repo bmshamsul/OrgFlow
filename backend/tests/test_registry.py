@@ -126,20 +126,35 @@ def test_all_problems_are_reported_at_once() -> None:
     assert len(problems_of(opt("a", requires=("svc",)), opt("b", requires=("ghost",)))) == 2
 
 
-def test_production_registry_is_platform_and_core_only() -> None:
+def test_production_registry() -> None:
     registry = current().registry
     kinds = {m.key: m.kind for m in registry}
-    assert kinds == {
-        "modules": "platform",
-        "audit": "platform",
-        "files": "platform",
-        "notifications": "platform",
-        "approvals": "platform",
-        "jobs": "platform",
-        "organization": "core",
-        "accounts": "core",
-        "people": "core",
+    platform = {"modules", "audit", "files", "notifications", "approvals", "jobs"}
+    core = {"organization", "accounts", "people"}
+    optional = {
+        "hr",
+        "attendance",
+        "leave",
+        "payroll",
+        "requisitions",
+        "tasks",
+        "projects",
+        "finance",
+        "sales",
+        "announcements",
+        "messaging",
+        "documents",
+        "calendar",
+        "forms",
     }
+    assert {k for k, v in kinds.items() if v == "platform"} == platform
+    assert {k for k, v in kinds.items() if v == "core"} == core
+    assert {k for k, v in kinds.items() if v == "optional"} == optional
+    # Phase 1: optional business modules are metadata only and grant no permission.
+    assert all(not registry.get(k).available and not registry.get(k).permissions for k in optional)
+    assert registry.get("payroll").requires == ("people",)  # Payroll never requires Attendance
+    assert "attendance" in registry.get("payroll").optional
+    assert registry.get("projects").requires == ("tasks",)
     assert not any(key.startswith("dummy") for key in kinds)
 
 
@@ -157,7 +172,8 @@ def test_notifications_push_is_configurable_and_on_by_default() -> None:
 def test_platform_and_core_are_always_enabled_and_cannot_be_switched() -> None:
     registry = current().registry
     provider = InMemoryModuleStateProvider(registry)
-    assert all(provider.is_module_enabled(m.key) for m in registry)
+    assert all(provider.is_module_enabled(m.key) for m in registry if m.kind != "optional")
+    assert not any(provider.is_module_enabled(m.key) for m in registry if m.kind == "optional")
     with pytest.raises(ValueError, match="not configurable"):
         InMemoryModuleStateProvider(registry, disabled_features=("people.directory",))
 

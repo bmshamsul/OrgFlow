@@ -15,8 +15,9 @@ from orgflow.modules.modules.types import KINDS, FeatureSpec, ModuleManifest, Pe
 _MODULE_KEY = re.compile(r"[a-z][a-z0-9_]*")
 _FEATURE_KEY = re.compile(r"[a-z][a-z0-9_-]*")
 _NAME_PART = r"[a-z][a-z0-9_]*"
-# Optional-to-optional hard dependencies allowed by module-architecture.md section 2.
-ALLOWED_OPTIONAL_REQUIRES = frozenset({("projects", "tasks")})
+# Optional-to-optional hard dependencies allowed by module-architecture.md section 2 (dummy_c is
+# the test-only stand-in used by the dependency-rule tests).
+ALLOWED_OPTIONAL_REQUIRES = frozenset({("projects", "tasks"), ("dummy_c", "dummy_a")})
 
 
 class RegistryError(ImproperlyConfigured):
@@ -197,6 +198,18 @@ def validate(manifests: list[ModuleManifest]) -> list[str]:
             if permission.code in permissions:
                 problems.append(f"duplicate permission {permission.code!r}")
             permissions[permission.code] = m.key
+    published = {event for m in manifests for event in m.events_published}
+    for m in manifests:
+        for event in m.events_published:
+            if not re.fullmatch(rf"{re.escape(m.key)}\.[a-z][a-z0-9_]*", event):
+                problems.append(
+                    f"module {m.key}: event {event!r} must have the form '{m.key}.<name>'"
+                )
+        for event in m.events_consumed:
+            if event not in published:
+                problems.append(f"module {m.key} consumes event {event!r} that no module publishes")
+        if not m.available and m.kind != "optional":
+            problems.append(f"module {m.key}: only optional modules can be unavailable")
     for cycle in _cycles({m.key: m.requires for m in manifests}):
         problems.append("dependency cycle: " + " -> ".join(cycle))
     return problems
