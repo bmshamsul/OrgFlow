@@ -49,7 +49,7 @@ confirm "Apply these migrations and switch to $VERSION?" || { log "stopped befor
 
 log "6/9 migrate as the schema owner, apply grants"
 [ -n "${ORGFLOW_MIGRATOR_PASSWORD:-}" ] || { read -r -s -p "Password of orgflow_migrator: " ORGFLOW_MIGRATOR_PASSWORD; echo; }
-( export ORGFLOW_DB_USER=orgflow_migrator ORGFLOW_DB_PASSWORD="$ORGFLOW_MIGRATOR_PASSWORD" PGPASSWORD="$ORGFLOW_MIGRATOR_PASSWORD"
+( export ORGFLOW_DB_USER=orgflow_migrator ORGFLOW_DB_PASSWORD="$ORGFLOW_MIGRATOR_PASSWORD" PGPASSWORD="$ORGFLOW_MIGRATOR_PASSWORD"  # secret-scan: allow (variable reference, no value)
   cd "$RELEASE/backend" && "$RELEASE/venv/bin/python" manage.py migrate --noinput
   psql -X -h "${ORGFLOW_DB_HOST:-127.0.0.1}" -p "${ORGFLOW_DB_PORT:-5432}" -U orgflow_migrator -d "$ORGFLOW_DB_NAME" -v ON_ERROR_STOP=1 \
     -v app_role="${ORGFLOW_DB_APP_ROLE:-orgflow_app}" -f "$RELEASE/deploy/db-grants.sql" >/dev/null )

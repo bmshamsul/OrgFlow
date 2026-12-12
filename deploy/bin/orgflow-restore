@@ -17,7 +17,7 @@ done
 [ "$TARGET" = "$CONFIRM" ] || { echo "--confirm-target must repeat the target database name" >&2; exit 2; }
 HOST="${ORGFLOW_DB_HOST:-127.0.0.1}"; PORT="${ORGFLOW_DB_PORT:-5432}"; ROLE="${ORGFLOW_RESTORE_USER:-orgflow_migrator}"
 if [ -z "${PGPASSWORD:-}" ] && [ -t 0 ]; then read -r -s -p "Password of $ROLE: " PGPASSWORD; echo >&2; fi
-export PGPASSWORD="${PGPASSWORD:-}"
+export PGPASSWORD="${PGPASSWORD:-}"  # secret-scan: allow (variable reference, no value)
 PSQL=(psql -X -h "$HOST" -p "$PORT" -U "$ROLE" -d "$TARGET" -v ON_ERROR_STOP=1)
 TABLES="$("${PSQL[@]}" -At -c "SELECT count(*) FROM information_schema.tables WHERE table_schema='public'")"
 if [ "$TABLES" != 0 ] && [ "$REPLACE" != 1 ]; then

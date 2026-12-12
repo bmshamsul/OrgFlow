@@ -10,7 +10,7 @@ DIR="${ORGFLOW_BACKUP_DIR:-/var/lib/orgflow/backups}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 STEM="$DIR/orgflow-$STAMP"
-export PGPASSWORD="${ORGFLOW_DB_PASSWORD:-}"
+export PGPASSWORD="${ORGFLOW_DB_PASSWORD:-}"  # secret-scan: allow (variable reference, no value)
 PSQL=(psql -X -h "${ORGFLOW_DB_HOST:-127.0.0.1}" -p "${ORGFLOW_DB_PORT:-5432}" -U "${ORGFLOW_DB_USER}" -d "${ORGFLOW_DB_NAME}")
 mkdir -p "$DIR"; TMP="$(mktemp -d "$DIR/.tmp.XXXXXX")"; trap 'rm -rf "$TMP"' EXIT
 
