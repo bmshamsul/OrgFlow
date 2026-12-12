@@ -31,3 +31,17 @@ DUMMY_B = ModuleManifest(
     permissions=(PermissionSpec("dummy_b.item.view", "View items."),),
 )
 DUMMY_MANIFESTS = (DUMMY_PLATFORM, DUMMY_A, DUMMY_B)
+
+# A business module with a sensitive permission (payroll-like), for authorization tests.
+DUMMY_PAY = ModuleManifest(
+    key="dummy_pay",
+    kind="optional",
+    name="Dummy pay",
+    description="Test-only business module with sensitive data.",
+    requires=("people",),
+    permissions=(
+        PermissionSpec("dummy_pay.run.view", "View pay runs.", sensitive=True),
+        PermissionSpec("dummy_pay.slip.view", "View pay slips."),
+    ),
+)
+AUTHZ_MANIFESTS = (*DUMMY_MANIFESTS, DUMMY_PAY)

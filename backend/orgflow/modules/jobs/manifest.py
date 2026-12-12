@@ -5,5 +5,7 @@ MANIFEST = ModuleManifest(
     kind="platform",
     name="Jobs",
     description="Background execution; task execution is gated by the owning module (Phase 2).",
-    permissions=(PermissionSpec("jobs.failed.view", "View failed background jobs."),),
+    permissions=(
+        PermissionSpec("jobs.failed.view", "View failed background jobs.", category="management"),
+    ),
 )

@@ -12,10 +12,20 @@ MANIFEST = ModuleManifest(
         FeatureSpec("branches", "Branches", configurable=False),
     ),
     permissions=(
-        PermissionSpec("organization.profile.view", "View the organization profile."),
-        PermissionSpec("organization.profile.update", "Update the organization profile."),
-        PermissionSpec("organization.settings.manage", "Manage organization settings."),
-        PermissionSpec("organization.department.manage", "Create and edit departments."),
-        PermissionSpec("organization.branch.manage", "Create and edit branches."),
+        PermissionSpec(
+            "organization.profile.view", "View the organization profile.", category="management"
+        ),
+        PermissionSpec(
+            "organization.profile.update", "Update the organization profile.", category="management"
+        ),
+        PermissionSpec(
+            "organization.settings.manage", "Manage organization settings.", category="management"
+        ),
+        PermissionSpec(
+            "organization.department.manage", "Create and edit departments.", category="management"
+        ),
+        PermissionSpec(
+            "organization.branch.manage", "Create and edit branches.", category="management"
+        ),
     ),
 )

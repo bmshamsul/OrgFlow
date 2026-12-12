@@ -19,7 +19,12 @@ from orgflow.modules.modules.gates import (
 )
 from orgflow.modules.modules.registry import ModuleRegistry, RegistryError
 from orgflow.modules.modules.routes import RouteDeclarationError, enforce_route_declarations
-from orgflow.modules.modules.runtime import PermissionChecker, current, override
+from orgflow.modules.modules.runtime import (
+    PermissionChecker,
+    current,
+    install_permission_checker,
+    override,
+)
 from orgflow.modules.modules.state import InMemoryModuleStateProvider, ModuleStateProvider
 from orgflow.modules.modules.types import FeatureSpec, ModuleManifest, PermissionSpec
 from orgflow.modules.modules.views import DeclaredAPIView
@@ -50,6 +55,7 @@ __all__ = [
     "current",
     "enforce_route_declarations",
     "ensure_enabled",
+    "install_permission_checker",
     "module_task",
     "override",
     "requires_module",

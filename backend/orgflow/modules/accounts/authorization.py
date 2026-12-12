@@ -1,0 +1,340 @@
+"""Scope resolution (authorization-model.md sections 2 to 4) and the permission registry sync.
+
+``resolve(user, code)`` returns the ``ScopeSet`` of records the user may touch with one permission:
+the union over the user's active assignments of active roles that grant it (DR-10a), with
+department ranges including sub-departments (10b), access targets bound to their own assignment
+(10c) and transitive ``reports`` (10e). Results are cached on the user object, which lives for one
+request, so changes apply on the next request.
+"""
+
+import logging
+import time
+import uuid
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+from typing import Any
+
+from django.db import transaction
+from django.db.models import Q
+
+from orgflow.modules.accounts.baseline import (
+    ADMINISTRATOR_BASELINE,
+    ADMINISTRATOR_KEY,
+    ADMINISTRATOR_NAME,
+    MANAGEMENT_PERMISSIONS,
+)
+from orgflow.modules.accounts.models import Permission, Role, RolePermission, User, UserRole
+from orgflow.modules.modules.interface import ModuleRegistry, current
+from orgflow.modules.organization.interface import subtree_ids
+from orgflow.modules.people.interface import reports_of
+
+security_log = logging.getLogger("orgflow.security")
+_CACHE = "_orgflow_scope_cache"
+_ASSIGNMENTS = "_orgflow_assignments"
+
+
+@dataclass(frozen=True)
+class ScopeSet:
+    """Which records a permission reaches. ``all`` absorbs everything else (rule 4)."""
+
+    all: bool = False
+    own_user: bool = False
+    employee_ids: frozenset[uuid.UUID] = field(default_factory=frozenset)
+    department_ids: frozenset[uuid.UUID] = field(default_factory=frozenset)
+    branch_ids: frozenset[uuid.UUID] = field(default_factory=frozenset)
+    user_id: uuid.UUID | None = None
+
+    @property
+    def empty(self) -> bool:
+        return not (
+            self.all or self.own_user or self.employee_ids or self.department_ids or self.branch_ids
+        )
+
+    def employee_q(self, prefix: str = "") -> Q:
+        """Predicate for employee records (or records owned by an employee via ``prefix``)."""
+        if self.all:
+            return Q()
+        q = Q(pk__in=[])
+        if self.employee_ids:
+            q |= Q(**{f"{prefix}id__in" if prefix else "pk__in": self.employee_ids})
+        if self.department_ids:
+            q |= Q(**{f"{prefix}department_id__in": self.department_ids})
+        if self.branch_ids:
+            q |= Q(**{f"{prefix}branch_id__in": self.branch_ids})
+        return q
+
+    def user_q(self) -> Q:
+        """Predicate for user accounts: one's own (``own``) or a linked employee in scope."""
+        if self.all:
+            return Q()
+        q = Q(pk__in=[])
+        if self.employee_ids or self.department_ids or self.branch_ids:
+            q |= Q(employee__isnull=False) & self.employee_q("employee__")
+        if self.own_user and self.user_id is not None:
+            q |= Q(pk=self.user_id)
+        return q
+
+    def contains_employee(self, employee: Any) -> bool:
+        return self.all or (
+            employee.pk in self.employee_ids
+            or employee.department_id in self.department_ids
+            or employee.branch_id in self.branch_ids
+        )
+
+    def contains_department(self, department_id: uuid.UUID | None) -> bool:
+        return self.all or (department_id is not None and department_id in self.department_ids)
+
+    def contains_branch(self, branch_id: uuid.UUID | None) -> bool:
+        return self.all or (branch_id is not None and branch_id in self.branch_ids)
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "all": self.all,
+            "own_account": self.own_user,
+            "employee_ids": sorted(str(i) for i in self.employee_ids),
+            "department_ids": sorted(str(i) for i in self.department_ids),
+            "branch_ids": sorted(str(i) for i in self.branch_ids),
+        }
+
+
+EMPTY = ScopeSet()
+
+
+@dataclass(frozen=True)
+class _Grant:
+    scope: str
+    assignment_id: uuid.UUID
+    target_departments: tuple[tuple[uuid.UUID, bool], ...]
+    target_branches: tuple[uuid.UUID, ...]
+    # Explicit targets replace the implicit range even when they point at inactive records, which
+    # then contribute nothing (authorization-model.md 6).
+    has_department_targets: bool
+    has_branch_targets: bool
+
+
+def _grants_by_code(user: User) -> dict[str, list[_Grant]]:
+    cached: dict[str, list[_Grant]] | None = getattr(user, _ASSIGNMENTS, None)
+    if cached is not None:
+        return cached
+    assignments = list(
+        UserRole.objects.filter(user=user, role__is_active=True)
+        .select_related("role")
+        .prefetch_related("role__grants__permission", "targets__department", "targets__branch")
+    )
+    by_code: dict[str, list[_Grant]] = {}
+    for assignment in assignments:
+        targets = list(assignment.targets.all())
+        departments = tuple(
+            (t.department.pk, t.include_descendants)
+            for t in targets
+            if t.kind == "department" and t.department is not None and t.department.is_active
+        )
+        branches = tuple(
+            t.branch.pk
+            for t in targets
+            if t.kind == "branch" and t.branch is not None and t.branch.is_active
+        )
+        has_departments = any(t.kind == "department" for t in targets)
+        has_branches = any(t.kind == "branch" for t in targets)
+        for grant in assignment.role.grants.all():
+            if grant.permission.is_registered:
+                by_code.setdefault(grant.permission.code, []).append(
+                    _Grant(
+                        grant.scope,
+                        assignment.pk,
+                        departments,
+                        branches,
+                        has_departments,
+                        has_branches,
+                    )
+                )
+    setattr(user, _ASSIGNMENTS, by_code)
+    return by_code
+
+
+def _employee(user: User) -> Any:
+    employee = getattr(user, "employee", None)
+    return employee if employee is not None and employee.status == "active" else None
+
+
+def _compute(user: User, code: str) -> ScopeSet:
+    if not getattr(user, "is_active", False) or not isinstance(user, User):
+        return EMPTY
+    runtime = current()
+    if not runtime.registry.has_permission(code):
+        return EMPTY
+    module = runtime.registry.permission(code)[0].key
+    if not runtime.state.is_module_enabled(module):
+        return EMPTY
+    grants = _grants_by_code(user).get(code, [])
+    if not grants:
+        return EMPTY
+    if any(g.scope == "organization" for g in grants):
+        return ScopeSet(all=True, user_id=user.pk)
+    employee = _employee(user)
+    own_user = False
+    employees: set[uuid.UUID] = set()
+    departments: set[uuid.UUID] = set()
+    branches: set[uuid.UUID] = set()
+    for grant in grants:
+        if grant.scope == "own":
+            own_user = True
+            if employee is not None:
+                employees.add(employee.pk)
+        elif grant.scope == "reports" and employee is not None:
+            employees.update(reports_of(employee.pk))
+        elif grant.scope == "department":
+            if grant.has_department_targets:
+                for department_id, descendants in grant.target_departments:
+                    departments.update(
+                        subtree_ids(department_id) if descendants else [department_id]
+                    )
+            elif employee is not None and employee.department_id is not None:
+                departments.update(subtree_ids(employee.department_id))
+        elif grant.scope == "branch":
+            if grant.has_branch_targets:
+                branches.update(grant.target_branches)
+            elif employee is not None and employee.branch_id is not None:
+                branches.add(employee.branch_id)
+    return ScopeSet(
+        own_user=own_user,
+        employee_ids=frozenset(employees),
+        department_ids=frozenset(departments),
+        branch_ids=frozenset(branches),
+        user_id=user.pk,
+    )
+
+
+def resolve(user: Any, code: str) -> ScopeSet:
+    if not isinstance(user, User):
+        return EMPTY
+    cache: dict[str, ScopeSet] | None = getattr(user, _CACHE, None)
+    if cache is None:
+        cache = {}
+        setattr(user, _CACHE, cache)
+    if code not in cache:
+        cache[code] = _compute(user, code)
+    return cache[code]
+
+
+def forget(user: User) -> None:
+    """Drop the per-request cache (after a change made within the same request)."""
+    for name in (_CACHE, _ASSIGNMENTS):
+        if hasattr(user, name):
+            delattr(user, name)
+
+
+_last_denial: dict[tuple[str, str], float] = {}
+DENIAL_LOG_INTERVAL = 60.0
+
+
+def log_sensitive_denial(user: Any, code: str) -> None:
+    """Denials of sensitive permissions go to the security log, at most once a minute per user and
+    permission (authorization-model.md 7)."""
+    key = (str(getattr(user, "pk", "")), code)
+    now = time.monotonic()
+    if now - _last_denial.get(key, -DENIAL_LOG_INTERVAL) >= DENIAL_LOG_INTERVAL:
+        _last_denial[key] = now
+        security_log.warning(
+            "sensitive permission denied", extra={"user_id": key[0], "permission": code}
+        )
+
+
+class ScopePermissionChecker:
+    """The API gate's permission check: the user holds the permission with a non-empty scope."""
+
+    def has_permission(self, user: Any, code: str) -> bool:
+        allowed = not resolve(user, code).empty
+        if not allowed and is_sensitive(code):
+            log_sensitive_denial(user, code)
+        return allowed
+
+
+def is_sensitive(code: str) -> bool:
+    registry = current().registry
+    return registry.has_permission(code) and registry.permission(code)[1].sensitive
+
+
+# --- registry sync and the Administrator system role (6a R1, R2, R9) ----------------------------
+
+
+def management_problems(registry: ModuleRegistry) -> list[str]:
+    """Scenario 23: a permission marked ``management`` must be on the reviewed list."""
+    problems = []
+    for manifest in registry:
+        for spec in manifest.permissions:
+            if spec.category == "management" and spec.code not in MANAGEMENT_PERMISSIONS:
+                problems.append(
+                    f"{spec.code} is marked management but is not on the reviewed management list"
+                )
+            if spec.category == "management" and spec.sensitive:
+                problems.append(f"{spec.code} is both management and a sensitive data permission")
+    missing = [code for code in ADMINISTRATOR_BASELINE if not registry.has_permission(code)]
+    problems.extend(f"baseline permission {code} is not registered" for code in missing)
+    return problems
+
+
+@transaction.atomic
+def sync_permissions(registry: ModuleRegistry | None = None) -> dict[str, int]:
+    """Create or update a ``Permission`` row per manifest permission (no grants are created) and
+    re-seed the Administrator role from the baseline. Custom roles are never touched."""
+    registry = registry or current().registry
+    specs = {
+        spec.code: (manifest.key, spec) for manifest in registry for spec in manifest.permissions
+    }
+    existing = {p.code: p for p in Permission.objects.select_for_update()}
+    created = updated = 0
+    for code, (module, spec) in specs.items():
+        values = {
+            "module": module,
+            "description": spec.description[:300],
+            "category": spec.category,
+            "sensitive": spec.sensitive,
+            "is_registered": True,
+        }
+        row = existing.get(code)
+        if row is None:
+            Permission.objects.create(code=code, **values)
+            created += 1
+        elif any(getattr(row, k) != v for k, v in values.items()):
+            for k, v in values.items():
+                setattr(row, k, v)
+            row.save()
+            updated += 1
+    gone = Permission.objects.filter(is_registered=True).exclude(code__in=specs)
+    retired = gone.update(is_registered=False)
+    role, _ = Role.objects.get_or_create(
+        system_key=ADMINISTRATOR_KEY,
+        defaults={"name": ADMINISTRATOR_NAME, "description": "Installation management only."},
+    )
+    wanted = set(ADMINISTRATOR_BASELINE) & set(specs)
+    current_grants = {
+        (g.permission.code, g.scope): g for g in role.grants.select_related("permission")
+    }
+    for (code, scope), grant in current_grants.items():
+        if code not in wanted or scope != "organization":
+            grant.delete()
+    have = {code for code, scope in current_grants if scope == "organization" and code in wanted}
+    permissions = {p.code: p for p in Permission.objects.filter(code__in=wanted - have)}
+    RolePermission.objects.bulk_create(
+        [
+            RolePermission(role=role, permission=permissions[c], scope="organization")
+            for c in sorted(wanted - have)
+        ]
+    )
+    return {"created": created, "updated": updated, "retired": retired}
+
+
+def administrator_role() -> Role:
+    return Role.objects.get(system_key=ADMINISTRATOR_KEY)
+
+
+def users_holding(codes: Iterable[str]) -> dict[str, list[uuid.UUID]]:
+    """Active users holding each permission through any active role (``GET /sensitive-access``)."""
+    result: dict[str, set[uuid.UUID]] = {code: set() for code in codes}
+    rows = UserRole.objects.filter(
+        role__is_active=True, user__is_active=True, role__grants__permission__code__in=list(result)
+    ).values_list("role__grants__permission__code", "user_id")
+    for code, user_id in rows:
+        result[code].add(user_id)
+    return {code: sorted(ids, key=str) for code, ids in result.items()}
