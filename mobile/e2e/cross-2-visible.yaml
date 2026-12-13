@@ -2,10 +2,16 @@
 appId: dev.orgflow.mobile
 ---
 - launchApp
+# A busy emulator can show "System UI isn't responding" over the app; choose "Wait" if it does.
+- tapOn:
+    text: "Wait"
+    optional: true
+# A relaunch restores the session (discovery and a token refresh); on a freshly booted emulator
+# this has taken more than 15 s, so the wait is 30 s.
 - extendedWaitUntil:
     visible:
       id: "section-directory"
-    timeout: 15000
+    timeout: 30000
 - tapOn:
     id: "section-directory"
 - tapOn:

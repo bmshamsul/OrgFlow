@@ -55,6 +55,10 @@ export class FakeServer {
   refreshDelayMs = 0;
   override: ((r: Recorded) => Reply | undefined) | null = null;
   fail = false;
+  departments: Record<string, unknown>[] = [];
+  branches: Record<string, unknown>[] = [];
+  organization: Record<string, unknown> | null = null;
+  routes: { employees?: (r: Recorded) => Record<string, unknown>[] } = {};
 
   fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     if (this.fail) throw new TypeError("Network request failed");
@@ -118,13 +122,28 @@ export class FakeServer {
         return this.error(401, "SESSION_REVOKED");
       return this.pair();
     }
+    if (r.path === "/api/v1/auth/password/reset-request") return { status: 202 };
     const token = (r.headers.authorization ?? "").replace("Bearer ", "");
     if (this.revoked) return this.error(401, "SESSION_REVOKED");
     if (!token) return this.error(401, "NOT_AUTHENTICATED");
     if (this.expired.has(token) || token !== this.access) return this.error(401, "TOKEN_EXPIRED");
     if (r.path === "/api/v1/me") return { status: 200, body: this.me };
-    if (r.path.startsWith("/api/v1/employees"))
-      return { status: 200, body: { count: 0, page: 1, page_size: 25, results: [] } };
+    if (r.path.startsWith("/api/v1/employees")) {
+      const rows = this.routes.employees?.(r) ?? [];
+      return { status: 200, body: { count: rows.length, page: 1, page_size: 25, results: rows } };
+    }
+    if (r.path.startsWith("/api/v1/departments"))
+      return {
+        status: 200,
+        body: { count: 0, page: 1, page_size: 100, results: this.departments },
+      };
+    if (r.path.startsWith("/api/v1/branches"))
+      return { status: 200, body: { count: 0, page: 1, page_size: 100, results: this.branches } };
+    if (r.path === "/api/v1/organization")
+      return this.organization
+        ? { status: 200, body: this.organization }
+        : this.error(403, "PERMISSION_DENIED");
+
     if (r.path === "/api/v1/auth/logout" || r.path === "/api/v1/auth/logout-all")
       return { status: 204 };
     if (r.path === "/api/v1/auth/password/change") {

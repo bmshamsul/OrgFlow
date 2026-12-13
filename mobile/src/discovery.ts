@@ -46,9 +46,18 @@ export async function discover(
       method: "GET",
       headers: { Accept: "application/json" },
       credentials: "omit",
+      // Discovery never follows a redirect: some fetch implementations leave response.url empty,
+      // and the check below would then be skipped (review finding A-10).
+      redirect: "error",
     });
-  } catch {
-    return { kind: "unreachable" };
+  } catch (error) {
+    // A refused redirect surfaces as a network error; report it as such only if we can tell.
+    return String(error).toLowerCase().includes("redirect")
+      ? { kind: "insecure_redirect" }
+      : { kind: "unreachable" };
+  }
+  if (response.type === "opaqueredirect" || (response.status >= 300 && response.status < 400)) {
+    return { kind: "insecure_redirect" };
   }
   // A redirect elsewhere (another host, or http) is refused (3a.6).
   if (response.url && !response.url.startsWith(`${baseUrl}/`)) return { kind: "insecure_redirect" };

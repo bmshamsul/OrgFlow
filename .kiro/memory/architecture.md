@@ -57,3 +57,6 @@ Detail: docs/architecture/. Everything below is PROPOSED until the matching ADR 
 
 ## 2026-12-12: Deployment layout (P1-K)
 - /opt/orgflow/releases/<version>/{backend,web,deploy,venv}; /opt/orgflow/current symlink; /etc/orgflow/orgflow.env (0640 root:orgflow); gunicorn on /run/orgflow/gunicorn.sock; nginx serves web/ and proxies /api. /api/v1/health is liveness only; use manage.py orgflow_verify_install for installation state. No worker unit and no media dir in Phase 1. Backups: age-encrypted pg_dump + manifest of exact row counts (deploy/bin). Upgrade switches back automatically on a failed smoke test; DB restore is never automatic. Only additive migrations are code-rollback safe.
+
+## 2026-12-13: Emulator test harness
+- scripts/e2e-mobile.sh and e2e-cross.sh set the emulator-only `hide_error_dialogs` setting and wait for the device to settle; Maestro flows tap "Wait" if a system dialog appears. Cleanup must not stop early under set -e (|| true on pkill/kill), or servers stay on ports 8000/8081.

@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
-import { Route, Routes } from "react-router";
+import { Route, Routes, useLocation } from "react-router";
 
 import { Layout } from "./components/Layout";
 import { Loading } from "./components/ui";
 import { can } from "./permissions";
 import { AuditLog, LoginHistory } from "./pages/Audit";
-import { ForcedPasswordChange, Login } from "./pages/Auth";
+import { ForcedPasswordChange, ForgotPassword, Login, ResetPassword } from "./pages/Auth";
 import { EmployeeCreate, EmployeeDetail, EmployeeList } from "./pages/Employees";
 import { ModulesPage } from "./pages/Modules";
 import { OrganizationPage } from "./pages/Organization";
@@ -23,7 +23,11 @@ function Guard({ permission, children }: { permission: string; children: ReactNo
 
 export function App() {
   const { me, loading, interruption } = useSession();
+  const { pathname } = useLocation();
   if (interruption) return <Interrupted kind={interruption} />;
+  // The reset pages work without a session (the emailed link is opened signed out).
+  if (pathname === "/reset-password") return <ResetPassword />;
+  if (pathname === "/forgot-password" && !me) return <ForgotPassword />;
   if (loading) return <Loading />;
   if (!me) return <Login />;
   if (me.user.must_change_password) return <ForcedPasswordChange />;

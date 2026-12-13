@@ -13,7 +13,9 @@ export default function Home() {
     <Screen>
       <Title>{t("hello", { name })}</Title>
       {me?.organization ? <Body>{me.organization.name}</Body> : null}
-      {sections.length <= 2 ? <Body testID="no-sections">{t("noSections")}</Body> : null}
+      {sections.every((s) => s.key === "profile" || s.key === "server" || s.key === "structure") ? (
+        <Body testID="no-sections">{t("noSections")}</Body>
+      ) : null}
       {sections.map((section) => (
         <Button
           key={section.key}

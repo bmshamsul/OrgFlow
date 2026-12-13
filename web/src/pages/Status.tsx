@@ -38,7 +38,7 @@ export function Home() {
 }
 
 export function Account() {
-  const { me } = useSession();
+  const { me, signOutEverywhere } = useSession();
   return (
     <Page title={t("account")}>
       <dl className="card">
@@ -52,6 +52,13 @@ export function Account() {
         <dd>{me?.roles.map((r) => r.name).join(", ") || t("none")}</dd>
       </dl>
       <PasswordForm forced={false} />
+      <section className="card" aria-label={t("signOutEverywhere")}>
+        <h2>{t("signOutEverywhere")}</h2>
+        <p className="muted">{t("signOutEverywhereHelp")}</p>
+        <Button kind="danger" onClick={() => void signOutEverywhere()}>
+          {t("signOutEverywhere")}
+        </Button>
+      </section>
     </Page>
   );
 }

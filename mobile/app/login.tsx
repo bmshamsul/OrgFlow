@@ -1,3 +1,4 @@
+import { authPasswordResetRequest } from "@orgflow/api-client";
 import { useState } from "react";
 
 import { messageForCode } from "../src/messages";
@@ -13,7 +14,9 @@ const NOTICES = {
 
 export default function Login() {
   const manager = useSessionManager();
-  const { serverHost, notice } = useSession();
+  const { serverHost, notice, info } = useSession();
+  const resetByEmail = Boolean(info?.auth_methods.includes("password_reset_email"));
+  const [resetMessage, setResetMessage] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -27,6 +30,23 @@ export default function Login() {
     if (!result.ok) {
       setPassword("");
       setError(messageForCode(result.code, result.retryAfter));
+    }
+  }
+
+  async function requestReset() {
+    setError("");
+    setResetMessage("");
+    if (!email) {
+      setError(t("enterEmailFirst"));
+      return;
+    }
+    try {
+      const result = await authPasswordResetRequest({ body: { email } });
+      // 202 whether or not the account exists (no enumeration); a 429 has its own message.
+      if (result.response?.status === 429) setError(messageForCode("RATE_LIMITED"));
+      else setResetMessage(t("resetSent"));
+    } catch {
+      setError(t("unreachableNotice"));
     }
   }
 
@@ -63,6 +83,15 @@ export default function Login() {
         onPress={() => void submit()}
         testID="sign-in"
       />
+      {resetByEmail ? (
+        <Button
+          label={t("forgotPassword")}
+          kind="secondary"
+          onPress={() => void requestReset()}
+          testID="forgot-password"
+        />
+      ) : null}
+      {resetMessage ? <Body testID="reset-sent">{resetMessage}</Body> : null}
       <Button
         label={t("changeServer")}
         kind="secondary"

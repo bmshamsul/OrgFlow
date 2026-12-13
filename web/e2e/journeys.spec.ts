@@ -240,6 +240,33 @@ test("a deactivated user is rejected at sign-in", async ({ page, browser, proble
   await context.close();
 });
 
+test("edit a user's display name, and sign out on all devices", async ({
+  page,
+  browser,
+  problems,
+}) => {
+  await signInOk(page, OPERATOR);
+  await page.goto("/users");
+  await page.getByLabel("Search", { exact: true }).fill("target@");
+  await page.getByRole("link", { name: "target@example.invalid" }).click();
+  await page.getByRole("button", { name: "Edit" }).click();
+  await page.getByLabel("Display name").fill(`Target ${run}`);
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Saved.")).toBeVisible();
+  await expect(page.getByText(`Target ${run}`)).toBeVisible();
+
+  // The same account is also signed in elsewhere; "all devices" ends that session too.
+  const other = await signedInPage(browser, OPERATOR, problems);
+  await page.goto("/account");
+  await expectAccessible(page);
+  const section = page.getByRole("region", { name: "Sign out on all devices" });
+  await section.getByRole("button", { name: "Sign out on all devices" }).click();
+  await expect(page.getByRole("heading", { name: "Sign in to OrgFlow" })).toBeVisible();
+  await goTo(other, "Employees");
+  await expect(other.getByRole("heading", { name: "Sign in to OrgFlow" })).toBeVisible();
+  await other.context().close();
+});
+
 test("a module toggle changes the home page and the API answer", async ({ page }) => {
   await signInOk(page, OPERATOR);
   // The dummy module routes live outside /api; cookies are shared across ports of one host.

@@ -25,7 +25,8 @@ for port in 8000 8081 4173; do
 done
 LOGS="$(mktemp -d)"; PIDS=(); STATE="$LOGS/shared-web-state.json"
 cleanup() {
-  for pid in "${PIDS[@]}"; do pkill -P "$pid" 2>/dev/null; kill "$pid" 2>/dev/null; done
+  for pid in "${PIDS[@]:-}"; do [ -n "$pid" ] || continue; pkill -P "$pid" 2>/dev/null || true; kill "$pid" 2>/dev/null || true; done
+  pkill -f "expo start --port 8081" 2>/dev/null || true  # npx starts Metro as a grandchild
   pkill -f netsimd 2>/dev/null || true
   echo "logs: $LOGS"
 }
@@ -39,6 +40,20 @@ if ! "$ADB" devices | grep -q "emulator-.*device$"; then
 fi
 "$ADB" wait-for-device
 until [ "$("$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do sleep 2; done
+# A freshly booted emulator often shows "System UI isn't responding" over the app for a while.
+# Wait until no such dialog has been seen for three checks in a row (15 s), choosing "Wait" on it.
+# Test emulator only: suppress system "not responding" and crash dialogs (Android developer setting).
+"$ADB" shell settings put global hide_error_dialogs 1 >/dev/null 2>&1 || true
+SETTLED=0
+for _ in $(seq 1 36); do
+  if "$ADB" shell dumpsys window 2>/dev/null | grep -q "mCurrentFocus=.*Application Not Responding"; then
+    "$ADB" shell input keyevent KEYCODE_DPAD_DOWN >/dev/null; "$ADB" shell input keyevent KEYCODE_ENTER >/dev/null
+    SETTLED=0
+  else
+    SETTLED=$((SETTLED + 1)); [ "$SETTLED" -ge 3 ] && break
+  fi
+  sleep 5
+done
 
 echo "== database and data (synthetic)"
 dropdb --if-exists "$DB"; createdb -O orgflow_migrator "$DB"

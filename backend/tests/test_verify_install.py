@@ -41,6 +41,7 @@ def test_a_complete_installation_passes() -> None:
     assert error is None, out
     assert "FAIL" not in out
     assert "audit log is append-only for the runtime role" in out
+    assert "login history is append-only for the runtime role" in out
 
 
 def test_an_empty_installation_fails_with_the_next_step() -> None:
@@ -93,3 +94,12 @@ def test_the_output_never_contains_the_secret_key() -> None:
     installed()
     out, _ = run()
     assert os.environ["ORGFLOW_SECRET_KEY"] not in out
+
+
+def test_a_runtime_role_that_can_change_login_history_fails() -> None:
+    installed()
+    with connection.cursor() as cursor:
+        cursor.execute("GRANT DELETE ON accounts_loginevent TO orgflow_app")
+    out, error = run()
+    assert error is not None
+    assert "FAIL  login history is append-only for the runtime role" in out

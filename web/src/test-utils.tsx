@@ -10,7 +10,18 @@ import { configureApi, resetCsrfToken } from "./api";
 import { App } from "./App";
 import { SessionProvider } from "./session";
 
-export const server = setupServer();
+/** The sign-in page asks /system/info whether self-service reset exists; default: no email. */
+const systemInfo = http.get("*/api/v1/system/info", () =>
+  HttpResponse.json({
+    product: "OrgFlow",
+    server_version: "0.1.0",
+    supported_api_versions: ["v1"],
+    minimum_app_version: "0.0.0",
+    auth_methods: ["session", "token"],
+  }),
+);
+
+export const server = setupServer(systemInfo);
 
 export function startMockServer() {
   beforeAll(() => {
