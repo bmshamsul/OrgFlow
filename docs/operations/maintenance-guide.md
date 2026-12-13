@@ -48,6 +48,13 @@ Server release notes list the minimum supported mobile app version. Raising the 
 Environment changes: edit `/etc/orgflow/orgflow.env`, restart services, record the change. Business configuration (modules,
 roles, leave types) is changed in the application and audited.
 
+## 7a. Rotating the secret key (security-architecture.md 3a.8 item 6)
+`ORGFLOW_SECRET_KEY` signs CSRF tokens and keys the login-history identifier hashes. OrgFlow sessions and mobile tokens are random values stored as SHA-256 hashes, so they do **not** depend on the key.
+1. Generate a new key on the server: `python3 -c 'import secrets;print(secrets.token_urlsafe(50))'` (at least 50 characters).
+2. Replace the value in `/etc/orgflow/orgflow.env` (0640 root:orgflow); never paste it into tickets or logs.
+3. Restart the web service (`systemctl restart orgflow-web`).
+Effects: web pages must fetch a new CSRF token (the SPA does this on the next 403 `CSRF_FAILED`); signed-in web sessions and mobile token families stay valid; login-throttling counters restart, because identifier hashes change. To sign everyone out as well (suspected compromise), revoke all sessions with the administrator tools (P1-F) after the restart.
+
 ## 8. User and access hygiene
 Regularly review active users, administrators and roles; deactivate leavers promptly (this revokes sessions immediately);
 review login history for anomalies.

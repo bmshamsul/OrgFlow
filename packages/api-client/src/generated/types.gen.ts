@@ -4,6 +4,22 @@ export type ClientOptions = {
     baseUrl: `${string}://${string}` | (string & {});
 };
 
+export type Credentials = {
+    email: string;
+    password: string;
+};
+
+export type CsrfToken = {
+    csrf_token: string;
+};
+
+export type EmployeeSummary = {
+    id: string;
+    employee_code: string;
+    full_name: string;
+    job_title: string;
+};
+
 export type ErrorBody = {
     code: string;
     message: string;
@@ -25,6 +41,29 @@ export type Health = {
     status: string;
 };
 
+export type Me = {
+    user: UserSummary;
+    employee: EmployeeSummary | null;
+};
+
+export type PasswordChange = {
+    current_password: string;
+    new_password: string;
+};
+
+export type RefreshRequest = {
+    refresh_token: string;
+};
+
+export type ResetConfirm = {
+    token: string;
+    new_password: string;
+};
+
+export type ResetRequest = {
+    email: string;
+};
+
 export type SystemInfo = {
     product: string;
     server_version: string;
@@ -32,6 +71,227 @@ export type SystemInfo = {
     minimum_app_version: string;
     auth_methods: Array<string>;
 };
+
+export type TokenPair = {
+    user: UserSummary;
+    access_token: string;
+    access_expires_at: string;
+    refresh_token: string;
+    refresh_expires_at: string;
+};
+
+export type TokenRequest = {
+    email: string;
+    password: string;
+    device_label?: string;
+};
+
+export type UserSummary = {
+    id: string;
+    email: string;
+    display_name: string;
+    must_change_password: boolean;
+};
+
+export type AuthCsrfData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/csrf';
+};
+
+export type AuthCsrfResponses = {
+    200: CsrfToken;
+};
+
+export type AuthCsrfResponse = AuthCsrfResponses[keyof AuthCsrfResponses];
+
+export type AuthLoginData = {
+    body: Credentials;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/login';
+};
+
+export type AuthLoginErrors = {
+    /**
+     * INVALID_CREDENTIALS
+     */
+    401: ErrorResponse;
+    /**
+     * CSRF_FAILED
+     */
+    403: ErrorResponse;
+    /**
+     * RATE_LIMITED
+     */
+    429: ErrorResponse;
+};
+
+export type AuthLoginError = AuthLoginErrors[keyof AuthLoginErrors];
+
+export type AuthLoginResponses = {
+    /**
+     * Signed in
+     */
+    200: UserSummary;
+};
+
+export type AuthLoginResponse = AuthLoginResponses[keyof AuthLoginResponses];
+
+export type AuthLogoutData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/logout';
+};
+
+export type AuthLogoutResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type AuthLogoutResponse = AuthLogoutResponses[keyof AuthLogoutResponses];
+
+export type AuthLogoutAllData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/logout-all';
+};
+
+export type AuthLogoutAllResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type AuthLogoutAllResponse = AuthLogoutAllResponses[keyof AuthLogoutAllResponses];
+
+export type AuthPasswordChangeData = {
+    body: PasswordChange;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/password/change';
+};
+
+export type AuthPasswordChangeErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type AuthPasswordChangeError = AuthPasswordChangeErrors[keyof AuthPasswordChangeErrors];
+
+export type AuthPasswordChangeResponses = {
+    200: UserSummary;
+};
+
+export type AuthPasswordChangeResponse = AuthPasswordChangeResponses[keyof AuthPasswordChangeResponses];
+
+export type AuthPasswordResetConfirmData = {
+    body: ResetConfirm;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/password/reset-confirm';
+};
+
+export type AuthPasswordResetConfirmErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type AuthPasswordResetConfirmError = AuthPasswordResetConfirmErrors[keyof AuthPasswordResetConfirmErrors];
+
+export type AuthPasswordResetConfirmResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type AuthPasswordResetConfirmResponse = AuthPasswordResetConfirmResponses[keyof AuthPasswordResetConfirmResponses];
+
+export type AuthPasswordResetRequestData = {
+    body: ResetRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/password/reset-request';
+};
+
+export type AuthPasswordResetRequestErrors = {
+    /**
+     * NOT_FOUND when email is not configured
+     */
+    404: ErrorResponse;
+};
+
+export type AuthPasswordResetRequestError = AuthPasswordResetRequestErrors[keyof AuthPasswordResetRequestErrors];
+
+export type AuthPasswordResetRequestResponses = {
+    /**
+     * No response body
+     */
+    202: unknown;
+};
+
+export type AuthTokenData = {
+    body: TokenRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/token';
+};
+
+export type AuthTokenErrors = {
+    /**
+     * INVALID_CREDENTIALS
+     */
+    401: ErrorResponse;
+    /**
+     * RATE_LIMITED
+     */
+    429: ErrorResponse;
+};
+
+export type AuthTokenError = AuthTokenErrors[keyof AuthTokenErrors];
+
+export type AuthTokenResponses = {
+    200: TokenPair;
+};
+
+export type AuthTokenResponse = AuthTokenResponses[keyof AuthTokenResponses];
+
+export type AuthTokenRefreshData = {
+    body: RefreshRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/token/refresh';
+};
+
+export type AuthTokenRefreshErrors = {
+    /**
+     * NOT_AUTHENTICATED or SESSION_REVOKED
+     */
+    401: ErrorResponse;
+};
+
+export type AuthTokenRefreshError = AuthTokenRefreshErrors[keyof AuthTokenRefreshErrors];
+
+export type AuthTokenRefreshResponses = {
+    200: TokenPair;
+};
+
+export type AuthTokenRefreshResponse = AuthTokenRefreshResponses[keyof AuthTokenRefreshResponses];
 
 export type HealthData = {
     body?: never;
@@ -57,6 +317,19 @@ export type HealthResponses = {
 };
 
 export type HealthResponse = HealthResponses[keyof HealthResponses];
+
+export type MeData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/me';
+};
+
+export type MeResponses = {
+    200: Me;
+};
+
+export type MeResponse = MeResponses[keyof MeResponses];
 
 export type SystemInfoData = {
     body?: never;

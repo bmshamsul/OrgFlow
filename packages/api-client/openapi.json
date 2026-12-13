@@ -5,6 +5,387 @@
         "version": "0.1.0"
     },
     "paths": {
+        "/api/v1/auth/csrf": {
+            "get": {
+                "operationId": "authCsrf",
+                "description": "Sets the CSRF cookie and returns the token for ``X-CSRFToken`` (web only).",
+                "summary": "Get a CSRF token (web)",
+                "tags": [
+                    "auth"
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CsrfToken"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.auth",
+                "x-orgflow-access": "public"
+            }
+        },
+        "/api/v1/auth/login": {
+            "post": {
+                "operationId": "authLogin",
+                "description": "Credential endpoints read no session: a stale cookie must not block a new login.",
+                "summary": "Web login: sets the session cookie (CSRF required)",
+                "tags": [
+                    "auth"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Credentials"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UserSummary"
+                                }
+                            }
+                        },
+                        "description": "Signed in"
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "INVALID_CREDENTIALS"
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "CSRF_FAILED"
+                    },
+                    "429": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "RATE_LIMITED"
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.auth",
+                "x-orgflow-access": "public"
+            }
+        },
+        "/api/v1/auth/logout": {
+            "post": {
+                "operationId": "authLogout",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "End this session or token family",
+                "tags": [
+                    "auth"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.auth",
+                "x-orgflow-access": "authenticated"
+            }
+        },
+        "/api/v1/auth/logout-all": {
+            "post": {
+                "operationId": "authLogoutAll",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "End every session and token family",
+                "tags": [
+                    "auth"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.auth",
+                "x-orgflow-access": "authenticated"
+            }
+        },
+        "/api/v1/auth/password/change": {
+            "post": {
+                "operationId": "authPasswordChange",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Change your password; other sessions are revoked",
+                "tags": [
+                    "auth"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PasswordChange"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UserSummary"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.auth",
+                "x-orgflow-access": "authenticated"
+            }
+        },
+        "/api/v1/auth/password/reset-confirm": {
+            "post": {
+                "operationId": "authPasswordResetConfirm",
+                "description": "Credential endpoints read no session: a stale cookie must not block a new login.",
+                "summary": "Set a new password with an emailed reset token",
+                "tags": [
+                    "auth"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ResetConfirm"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.auth",
+                "x-orgflow-access": "public"
+            }
+        },
+        "/api/v1/auth/password/reset-request": {
+            "post": {
+                "operationId": "authPasswordResetRequest",
+                "description": "Credential endpoints read no session: a stale cookie must not block a new login.",
+                "summary": "Request a password reset email (only when the server has email configured)",
+                "tags": [
+                    "auth"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ResetRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "202": {
+                        "description": "No response body"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND when email is not configured"
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.auth",
+                "x-orgflow-access": "public"
+            }
+        },
+        "/api/v1/auth/token": {
+            "post": {
+                "operationId": "authToken",
+                "description": "Credential endpoints read no session: a stale cookie must not block a new login.",
+                "summary": "Mobile login: returns an access and refresh token pair",
+                "tags": [
+                    "auth"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TokenRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TokenPair"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "INVALID_CREDENTIALS"
+                    },
+                    "429": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "RATE_LIMITED"
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.auth",
+                "x-orgflow-access": "public"
+            }
+        },
+        "/api/v1/auth/token/refresh": {
+            "post": {
+                "operationId": "authTokenRefresh",
+                "description": "Credential endpoints read no session: a stale cookie must not block a new login.",
+                "summary": "Rotate a refresh token; reuse revokes the whole family",
+                "tags": [
+                    "auth"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RefreshRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TokenPair"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_AUTHENTICATED or SESSION_REVOKED"
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.auth",
+                "x-orgflow-access": "public"
+            }
+        },
         "/api/v1/health": {
             "get": {
                 "operationId": "health",
@@ -37,6 +418,38 @@
                 },
                 "x-orgflow-module": "system",
                 "x-orgflow-access": "public"
+            }
+        },
+        "/api/v1/me": {
+            "get": {
+                "operationId": "me",
+                "description": "Bootstrap for clients. Roles, effective permissions and enabled modules are added in P1-G.",
+                "summary": "The signed-in user and linked employee",
+                "tags": [
+                    "me"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Me"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-access": "authenticated"
             }
         },
         "/api/v1/system/info": {
@@ -76,6 +489,56 @@
     },
     "components": {
         "schemas": {
+            "Credentials": {
+                "type": "object",
+                "properties": {
+                    "email": {
+                        "type": "string"
+                    },
+                    "password": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "email",
+                    "password"
+                ]
+            },
+            "CsrfToken": {
+                "type": "object",
+                "properties": {
+                    "csrf_token": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "csrf_token"
+                ]
+            },
+            "EmployeeSummary": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "employee_code": {
+                        "type": "string"
+                    },
+                    "full_name": {
+                        "type": "string"
+                    },
+                    "job_title": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "employee_code",
+                    "full_name",
+                    "id",
+                    "job_title"
+                ]
+            },
             "ErrorBody": {
                 "type": "object",
                 "properties": {
@@ -145,6 +608,78 @@
                     "status"
                 ]
             },
+            "Me": {
+                "type": "object",
+                "properties": {
+                    "user": {
+                        "$ref": "#/components/schemas/UserSummary"
+                    },
+                    "employee": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/EmployeeSummary"
+                            }
+                        ],
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "employee",
+                    "user"
+                ]
+            },
+            "PasswordChange": {
+                "type": "object",
+                "properties": {
+                    "current_password": {
+                        "type": "string"
+                    },
+                    "new_password": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "current_password",
+                    "new_password"
+                ]
+            },
+            "RefreshRequest": {
+                "type": "object",
+                "properties": {
+                    "refresh_token": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "refresh_token"
+                ]
+            },
+            "ResetConfirm": {
+                "type": "object",
+                "properties": {
+                    "token": {
+                        "type": "string"
+                    },
+                    "new_password": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "new_password",
+                    "token"
+                ]
+            },
+            "ResetRequest": {
+                "type": "object",
+                "properties": {
+                    "email": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "email"
+                ]
+            },
             "SystemInfo": {
                 "type": "object",
                 "properties": {
@@ -177,6 +712,90 @@
                     "server_version",
                     "supported_api_versions"
                 ]
+            },
+            "TokenPair": {
+                "type": "object",
+                "properties": {
+                    "user": {
+                        "$ref": "#/components/schemas/UserSummary"
+                    },
+                    "access_token": {
+                        "type": "string"
+                    },
+                    "access_expires_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "refresh_token": {
+                        "type": "string"
+                    },
+                    "refresh_expires_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "access_expires_at",
+                    "access_token",
+                    "refresh_expires_at",
+                    "refresh_token",
+                    "user"
+                ]
+            },
+            "TokenRequest": {
+                "type": "object",
+                "properties": {
+                    "email": {
+                        "type": "string"
+                    },
+                    "password": {
+                        "type": "string"
+                    },
+                    "device_label": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "email",
+                    "password"
+                ]
+            },
+            "UserSummary": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "email": {
+                        "type": "string",
+                        "format": "email"
+                    },
+                    "display_name": {
+                        "type": "string"
+                    },
+                    "must_change_password": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "display_name",
+                    "email",
+                    "id",
+                    "must_change_password"
+                ]
+            }
+        },
+        "securitySchemes": {
+            "bearerToken": {
+                "type": "http",
+                "scheme": "bearer",
+                "description": "Opaque access token (mobile)."
+            },
+            "sessionCookie": {
+                "type": "apiKey",
+                "in": "cookie",
+                "name": "orgflow_session"
             }
         }
     }

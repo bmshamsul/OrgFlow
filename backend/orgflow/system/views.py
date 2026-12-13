@@ -28,8 +28,14 @@ _SystemInfoSerializer = inline_serializer(
 )
 
 SUPPORTED_API_VERSIONS = ["v1"]
-# Authentication arrives in P1-E; until then the server offers no authentication method.
-AUTH_METHODS: list[str] = []
+
+
+def auth_methods() -> list[str]:
+    """Web session and mobile token always; email reset only when SMTP is configured (DR-18)."""
+    methods = ["session", "token"]
+    if settings.ORGFLOW_EMAIL_CONFIGURED:
+        methods.append("password_reset_email")
+    return methods
 
 
 class HealthView(DeclaredAPIView):
@@ -78,6 +84,6 @@ class SystemInfoView(DeclaredAPIView):
                 "server_version": __version__,
                 "supported_api_versions": SUPPORTED_API_VERSIONS,
                 "minimum_app_version": settings.ORGFLOW_MIN_APP_VERSION,
-                "auth_methods": AUTH_METHODS,
+                "auth_methods": auth_methods(),
             }
         )

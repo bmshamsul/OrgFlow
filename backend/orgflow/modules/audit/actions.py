@@ -27,6 +27,7 @@ _ENTRIES: tuple[tuple[str, str], ...] = (
     ("user.link_employee", "A user account was linked to or unlinked from an employee."),
     ("user.reset_password", "An administrator reset a user's password."),
     ("user.change_password", "A user changed their own password."),
+    ("user.reset_password_self", "A user reset their password through the emailed link."),
     ("session.revoke_all", "All sessions and tokens of a user were revoked."),
     (
         "token.reuse_detected",

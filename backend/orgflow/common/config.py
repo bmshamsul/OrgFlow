@@ -8,6 +8,7 @@ Messages name the variable but never include its value.
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
+from urllib.parse import urlsplit
 
 from django.core.exceptions import ImproperlyConfigured
 
@@ -39,6 +40,17 @@ class Config:
     log_level: str
     minimum_app_version: str
     behind_proxy: bool
+    public_url: str
+    email_host: str
+    email_port: int
+    email_user: str
+    email_password: str
+    email_use_tls: bool
+    email_from: str
+
+    @property
+    def email_configured(self) -> bool:
+        return bool(self.email_host)
 
     @property
     def is_production(self) -> bool:
@@ -117,6 +129,31 @@ def load_config(env: Mapping[str, str]) -> Config:
 
     behind_proxy = _bool(env, "ORGFLOW_BEHIND_PROXY", production, problems)
 
+    default_url = "" if production else "http://localhost:5173"
+    public_url = env.get("ORGFLOW_PUBLIC_URL", default_url).strip().rstrip("/")
+    if not public_url:
+        problems.append("ORGFLOW_PUBLIC_URL is required when ORGFLOW_ENV is production")
+    else:
+        parts = urlsplit(public_url)
+        if parts.scheme not in ("http", "https") or not parts.hostname or parts.path or parts.query:
+            problems.append(
+                "ORGFLOW_PUBLIC_URL must be a base URL such as https://orgflow.example.org"
+            )
+        elif production and parts.scheme != "https":
+            problems.append("ORGFLOW_PUBLIC_URL must use https when ORGFLOW_ENV is production")
+        elif parts.username or parts.password:
+            problems.append("ORGFLOW_PUBLIC_URL must not contain credentials")
+
+    email_host = env.get("ORGFLOW_EMAIL_HOST", "").strip()
+    raw_port = env.get("ORGFLOW_EMAIL_PORT", "587").strip() or "587"
+    email_port = int(raw_port) if raw_port.isdigit() and 0 < int(raw_port) < 65536 else 0
+    if email_host and not email_port:
+        problems.append("ORGFLOW_EMAIL_PORT must be a port number")
+    email_from = env.get("ORGFLOW_EMAIL_FROM", "").strip()
+    if email_host and "@" not in email_from:
+        problems.append("ORGFLOW_EMAIL_FROM is required when ORGFLOW_EMAIL_HOST is set")
+    email_use_tls = _bool(env, "ORGFLOW_EMAIL_USE_TLS", True, problems)
+
     if problems:
         raise ImproperlyConfigured(
             "OrgFlow refuses to start; fix the environment:\n- " + "\n- ".join(problems)
@@ -135,4 +172,11 @@ def load_config(env: Mapping[str, str]) -> Config:
         log_level=log_level,
         minimum_app_version=minimum_app_version,
         behind_proxy=behind_proxy,
+        public_url=public_url,
+        email_host=email_host,
+        email_port=email_port,
+        email_user=env.get("ORGFLOW_EMAIL_USER", ""),
+        email_password=env.get("ORGFLOW_EMAIL_PASSWORD", ""),
+        email_use_tls=email_use_tls,
+        email_from=email_from,
     )

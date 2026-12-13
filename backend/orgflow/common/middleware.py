@@ -7,7 +7,7 @@ import time
 from collections.abc import Callable
 
 from django.conf import settings
-from django.http import HttpRequest, HttpResponseBase
+from django.http import HttpRequest, HttpResponseBase, JsonResponse
 
 from orgflow.common.request_context import (
     reset_client_ip,
@@ -25,11 +25,20 @@ access_logger = logging.getLogger("orgflow.request")
 Handler = Callable[[HttpRequest], HttpResponseBase]
 
 
+def _is_loopback(value: str) -> bool:
+    try:
+        return ipaddress.ip_address(value).is_loopback
+    except ValueError:
+        return False
+
+
 def client_ip(request: HttpRequest) -> str | None:
-    """The client address. Behind the trusted proxy (nginx) the rightmost ``X-Forwarded-For`` entry
-    is the address nginx saw; otherwise ``REMOTE_ADDR``. Invalid values give ``None``."""
+    """The client address. When ``ORGFLOW_BEHIND_PROXY`` is on and the request comes from the local
+    proxy (nginx on loopback), the rightmost ``X-Forwarded-For`` entry is used; otherwise
+    ``REMOTE_ADDR``. Invalid values give ``None``."""
     candidate = request.META.get("REMOTE_ADDR", "")
-    if getattr(settings, "ORGFLOW_BEHIND_PROXY", False):
+    # X-Forwarded-For is trusted only from the local reverse proxy (security-architecture.md 3a.4).
+    if getattr(settings, "ORGFLOW_BEHIND_PROXY", False) and _is_loopback(candidate):
         forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "")
         if forwarded.strip():
             candidate = forwarded.split(",")[-1].strip()
@@ -96,3 +105,37 @@ class AccessLogMiddleware:
             },
         )
         return response
+
+
+_VERSION = re.compile(r"([0-9]+)\.([0-9]+)\.([0-9]+)")
+VERSION_EXEMPT = ("/api/v1/health", "/api/v1/system/info")
+
+
+def _version(value: str) -> tuple[int, int, int] | None:
+    match = _VERSION.fullmatch(value.strip())
+    return (int(match[1]), int(match[2]), int(match[3])) if match else None
+
+
+class AppVersionMiddleware:
+    """Mobile apps send ``X-App-Version``; below ``ORGFLOW_MIN_APP_VERSION`` API calls get
+    ``426 APP_UPDATE_REQUIRED`` (api-standards.md 1). Discovery and health stay reachable."""
+
+    def __init__(self, get_response: Handler) -> None:
+        self.get_response = get_response
+
+    def __call__(self, request: HttpRequest) -> HttpResponseBase:
+        sent = request.headers.get("X-App-Version")
+        if (
+            sent is not None
+            and request.path.startswith("/api/")
+            and request.path not in VERSION_EXEMPT
+        ):
+            minimum = _version(settings.ORGFLOW_MIN_APP_VERSION) or (0, 0, 0)
+            version = _version(sent)
+            if version is None or version < minimum:
+                from orgflow.common.errors import error_body
+
+                return JsonResponse(
+                    error_body("APP_UPDATE_REQUIRED", "Update the app to continue."), status=426
+                )
+        return self.get_response(request)

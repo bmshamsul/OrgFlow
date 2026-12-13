@@ -29,6 +29,7 @@ INSTALLED_APPS = [
     "orgflow.modules.audit",
     "orgflow.modules.organization",
     "orgflow.modules.people",
+    "orgflow.modules.accounts",
 ]
 
 # Production registry: platform services and core capabilities (metadata only in P1-B).
@@ -53,6 +54,10 @@ MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    # Sets the CSRF cookie for GET /auth/csrf; DRF views are CSRF-exempt at this layer and the
+    # session authentication class enforces CSRF itself (security-architecture.md 3a.1).
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "orgflow.common.middleware.AppVersionMiddleware",
     "orgflow.common.middleware.ApiHeadersMiddleware",
 ]
 
@@ -71,17 +76,34 @@ DATABASES = {
     }
 }
 
-PASSWORD_HASHERS = ["django.contrib.auth.hashers.Argon2PasswordHasher"]
+# Argon2id with time cost above the library default (3a.8 item 5; benchmarked in P1-K).
+PASSWORD_HASHERS = ["orgflow.modules.accounts.passwords.OrgFlowArgon2Hasher"]
+AUTH_PASSWORD_VALIDATORS = [
+    {
+        "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
+        "OPTIONS": {"min_length": 12},
+    },
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {
+        "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator",
+        "OPTIONS": {"user_attributes": ("email", "display_name")},
+    },
+]
 
 REST_FRAMEWORK = {
-    "DEFAULT_AUTHENTICATION_CLASSES": [],
+    # Session first: a request presenting both a session cookie and a bearer token is treated as
+    # session-authenticated, so CSRF is enforced (3a.1).
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "orgflow.modules.accounts.authentication.SessionCookieAuthentication",
+        "orgflow.modules.accounts.authentication.BearerTokenAuthentication",
+    ],
     "DEFAULT_PERMISSION_CLASSES": ["orgflow.modules.modules.gates.GatePermission"],
     "UNAUTHENTICATED_USER": None,
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
     "DEFAULT_PAGINATION_CLASS": "orgflow.common.pagination.PagePagination",
     "PAGE_SIZE": 25,
-    "DEFAULT_THROTTLE_RATES": {"system_info": "60/min"},
+    "DEFAULT_THROTTLE_RATES": {"system_info": "60/min", "auth": "30/min"},
     "EXCEPTION_HANDLER": "orgflow.common.errors.exception_handler",
     "DEFAULT_SCHEMA_CLASS": "orgflow.modules.modules.schema.DeclaredAutoSchema",
 }
@@ -97,9 +119,43 @@ SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = "same-origin"
 SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin"
 X_FRAME_OPTIONS = "DENY"
-SESSION_COOKIE_SECURE = CONFIG.is_production
 CSRF_COOKIE_SECURE = CONFIG.is_production
-SESSION_COOKIE_HTTPONLY = True
+CSRF_COOKIE_SAMESITE = "Lax"
+CSRF_TRUSTED_ORIGINS = [CONFIG.public_url]
+CSRF_FAILURE_VIEW = "orgflow.common.errors.csrf_failure"
+
+# OrgFlow sessions and tokens (accounts.SessionService; security-architecture.md 3a.1, 3a.2).
+ORGFLOW_PUBLIC_URL = CONFIG.public_url
+ORGFLOW_SESSION_COOKIE = "__Host-orgflow_session" if CONFIG.is_production else "orgflow_session"
+ORGFLOW_SESSION_COOKIE_SECURE = CONFIG.is_production
+ORGFLOW_WEB_IDLE_SECONDS = 30 * 60
+ORGFLOW_WEB_ABSOLUTE_SECONDS = 12 * 60 * 60
+ORGFLOW_ACCESS_TOKEN_SECONDS = 15 * 60
+ORGFLOW_REFRESH_TOKEN_SECONDS = 30 * 24 * 60 * 60
+ORGFLOW_MOBILE_ABSOLUTE_SECONDS = 90 * 24 * 60 * 60
+ORGFLOW_RESET_TOKEN_SECONDS = 30 * 60
+# Login throttling from LoginEvent (3a.4): pair limit, per-IP ceiling, window and delays.
+ORGFLOW_LOGIN_PAIR_LIMIT = 5
+ORGFLOW_LOGIN_IP_LIMIT = 30
+ORGFLOW_LOGIN_WINDOW_SECONDS = 15 * 60
+ORGFLOW_LOGIN_DELAYS = (30, 60, 300, 900)
+
+# Optional SMTP (DR-18): self-service password reset is offered only when configured.
+ORGFLOW_EMAIL_CONFIGURED = CONFIG.email_configured
+MAILERS = {
+    "default": {
+        "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+        "OPTIONS": {
+            "host": CONFIG.email_host,
+            "port": CONFIG.email_port,
+            "username": CONFIG.email_user,
+            "password": CONFIG.email_password,
+            "use_tls": CONFIG.email_use_tls,
+            "timeout": 10,
+        },
+    }
+}
+DEFAULT_FROM_EMAIL = CONFIG.email_from or "no-reply@localhost"
 if CONFIG.behind_proxy:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 

@@ -30,6 +30,9 @@ ALWAYS_MASKED = re.compile(
     r"pass(word|wd|phrase)?|secret|token|api[_-]?key|otp|salary|bank|national[_-]?id|iban",
     re.IGNORECASE,
 )
+# Flags and timestamps such as ``must_change_password`` or ``password_changed_at`` hold no secret,
+# so the name pattern does not mask them (a caller can still list them in ``sensitive_fields``).
+_NOT_SECRET = re.compile(r"^(is|has|must)_|_(at|on|count)$")
 _FIELD_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_.]{0,99}")
 
 
@@ -68,7 +71,9 @@ def _plain(value: Any) -> Any:
 
 
 def _is_masked(name: str, sensitive: frozenset[str]) -> bool:
-    return name in sensitive or bool(ALWAYS_MASKED.search(name))
+    if name in sensitive:
+        return True
+    return bool(ALWAYS_MASKED.search(name)) and not _NOT_SECRET.search(name)
 
 
 def compute_changes(

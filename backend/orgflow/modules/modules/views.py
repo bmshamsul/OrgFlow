@@ -15,4 +15,5 @@ class DeclaredAPIView(APIView):
     module: ClassVar[str]
     feature: ClassVar[str | None] = None
     access: ClassVar[Access]
+    allowed_with_pending_password_change: ClassVar[bool] = False
     permission_classes = [GatePermission]

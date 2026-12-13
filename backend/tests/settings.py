@@ -9,3 +9,7 @@ os.environ.setdefault("ORGFLOW_ENV", "test")
 os.environ.setdefault("ORGFLOW_DB_USER", "orgflow_migrator")
 
 from orgflow.settings import *  # noqa: E402, F403
+
+# Faster Argon2 in tests; the production parameters are asserted in test_accounts_passwords.
+PASSWORD_HASHERS = ["tests.hashers.FastArgon2Hasher"]
+MAILERS = {"default": {"BACKEND": "django.core.mail.backends.locmem.EmailBackend"}}

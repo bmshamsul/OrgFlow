@@ -19,6 +19,7 @@ PRODUCTION = {
     "ORGFLOW_ALLOWED_HOSTS": "orgflow.example.org",
     "ORGFLOW_DB_NAME": "orgflow",
     "ORGFLOW_DB_USER": "orgflow_app",
+    "ORGFLOW_PUBLIC_URL": "https://orgflow.example.org",
 }
 
 
@@ -26,6 +27,18 @@ def problems(env: dict[str, str]) -> str:
     with pytest.raises(ImproperlyConfigured) as info:
         load_config(env)
     return str(info.value)
+
+
+def test_email_is_optional_and_validated() -> None:
+    assert not load_config(PRODUCTION).email_configured
+    config = load_config(
+        {
+            **PRODUCTION,
+            "ORGFLOW_EMAIL_HOST": "smtp.example.org",
+            "ORGFLOW_EMAIL_FROM": "no-reply@x.org",
+        }
+    )
+    assert config.email_configured and config.email_port == 587 and config.email_use_tls
 
 
 def test_valid_production_config() -> None:
@@ -74,6 +87,11 @@ def test_debug_allowed_in_development() -> None:
         ("ORGFLOW_LOG_LEVEL", "LOUD", "ORGFLOW_LOG_LEVEL must be one of"),
         ("ORGFLOW_MIN_APP_VERSION", "v1", "ORGFLOW_MIN_APP_VERSION"),
         ("ORGFLOW_DB_USER", "", "ORGFLOW_DB_USER is required"),
+        ("ORGFLOW_PUBLIC_URL", "", "ORGFLOW_PUBLIC_URL is required"),
+        ("ORGFLOW_PUBLIC_URL", "http://orgflow.example.org", "must use https"),
+        ("ORGFLOW_PUBLIC_URL", "https://orgflow.example.org/app", "must be a base URL"),
+        ("ORGFLOW_PUBLIC_URL", "https://u:p@orgflow.example.org", "must not contain credentials"),
+        ("ORGFLOW_EMAIL_HOST", "smtp.example.org", "ORGFLOW_EMAIL_FROM is required"),
     ],
 )
 def test_invalid_values_are_rejected(name: str, value: str, fragment: str) -> None:

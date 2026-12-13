@@ -23,7 +23,7 @@ def test_system_info_exposes_only_the_minimal_fields(settings: Any) -> None:
         "server_version": __version__,
         "supported_api_versions": ["v1"],
         "minimum_app_version": settings.ORGFLOW_MIN_APP_VERSION,
-        "auth_methods": [],
+        "auth_methods": ["session", "token"],
     }
 
 
@@ -35,3 +35,12 @@ def test_system_info_is_rate_limited(monkeypatch: pytest.MonkeyPatch) -> None:
     assert limited.status_code == 429
     assert limited.json()["error"]["code"] == "RATE_LIMITED"
     assert int(limited["Retry-After"]) > 0
+
+
+def test_system_info_advertises_email_reset_only_when_configured(settings: Any) -> None:
+    settings.ORGFLOW_EMAIL_CONFIGURED = True
+    assert APIClient().get("/api/v1/system/info").json()["auth_methods"] == [
+        "session",
+        "token",
+        "password_reset_email",
+    ]
