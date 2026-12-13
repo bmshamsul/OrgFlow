@@ -105,6 +105,83 @@ test("create an employee", async ({ page }) => {
   await expect(page.getByRole("alert").first()).toBeVisible();
 });
 
+test("create, rename and deactivate a department and a branch", async ({ page }) => {
+  await signInOk(page, OPERATOR);
+  await goTo(page, "Departments");
+  const name = `Journey dept ${run}`;
+  await page.getByRole("button", { name: "New department" }).click();
+  await page.getByLabel("Name", { exact: true }).fill(name);
+  await page.getByLabel("Code", { exact: true }).fill(`JD${run}`.toUpperCase());
+  await page.getByRole("button", { name: "Save" }).click();
+  const row = () => page.locator("li").filter({ hasText: name }).last();
+  await expect(row()).toBeVisible();
+  await row().getByRole("button", { name: "Edit" }).click();
+  await page.getByLabel("Name", { exact: true }).fill(`${name} renamed`);
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText(`${name} renamed`)).toBeVisible();
+  await expectAccessible(page);
+  await page
+    .locator("li")
+    .filter({ hasText: `${name} renamed` })
+    .last()
+    .getByRole("button", { name: "Deactivate" })
+    .click();
+  await expect(page.locator("li").filter({ hasText: `${name} renamed` })).toHaveCount(0);
+  await page.getByLabel("Show inactive").check();
+  await expect(
+    page
+      .locator("li")
+      .filter({ hasText: `${name} renamed` })
+      .last()
+      .getByText("Inactive"),
+  ).toBeVisible();
+
+  await goTo(page, "Branches");
+  const branch = `Journey branch ${run}`;
+  await page.getByRole("button", { name: "New branch" }).click();
+  await page.getByLabel("Name", { exact: true }).fill(branch);
+  await page.getByLabel("Code", { exact: true }).fill(`JB${run}`.toUpperCase());
+  await page.getByRole("button", { name: "Save" }).click();
+  const branchRow = page.getByRole("row").filter({ hasText: branch });
+  await expect(branchRow).toBeVisible();
+  await expectAccessible(page);
+  await branchRow.getByRole("button", { name: "Deactivate" }).click();
+  await expect(branchRow).toHaveCount(0);
+  await page.getByLabel("Show inactive").check();
+  await expect(branchRow.getByText("Inactive")).toBeVisible();
+});
+
+test("the layout works on a phone-sized screen without sideways scrolling", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  const overflows = () =>
+    page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    );
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Sign in to OrgFlow" })).toBeVisible();
+  expect(await overflows()).toBe(false);
+  await expectAccessible(page);
+  await signInOk(page, OPERATOR);
+  for (const link of ["Employees", "Users", "Roles", "Modules", "Audit log"]) {
+    await goTo(page, link);
+    await expect(
+      page.getByRole("heading", {
+        name: link === "Modules" ? "Module and feature configuration" : link,
+        exact: true,
+      }),
+    ).toBeVisible();
+    expect(await overflows(), `${link} overflows the page`).toBe(false);
+  }
+  await expectAccessible(page);
+  // The menu is reachable by scrolling it, and a long menu does not hide the page content.
+  await page
+    .getByRole("navigation", { name: "Main navigation" })
+    .getByRole("link", { name: "Login history" })
+    .scrollIntoViewIfNeeded();
+  await goTo(page, "Login history");
+  await expect(page.getByRole("heading", { name: "Login history", exact: true })).toBeVisible();
+});
+
 test("create a role and assign it with an access target", async ({ page }) => {
   await signInOk(page, OPERATOR);
   await page.goto("/roles/new");

@@ -193,3 +193,89 @@ def test_a_mail_failure_does_not_change_the_reset_answer(
             V + "auth/password/reset-request", {"email": "nobody@example.invalid"}, format="json"
         )
     assert existing.status_code == unknown.status_code == 202
+
+
+def test_an_out_of_scope_manager_is_not_revealed_in_an_employee_record(w: World) -> None:
+    """Z-07: Carol is in Backend; her manager Alice (Engineering) is outside a Backend-only view."""
+    give(
+        w.users["bob"],
+        make_role("Backend viewer", ("people.employee.view", "department")),
+        ("department", w.departments["Backend"], False),
+    )
+    client = as_user(w.users["bob"])
+    carol = client.get(f"{V}employees/{w.employees['carol'].pk}")
+    assert carol.status_code == 200
+    assert carol.json()["manager"] is None
+    assert client.get(f"{V}employees/{w.employees['alice'].pk}").status_code == 404
+    listed = client.get(V + "employees").json()["results"]
+    assert all(
+        row["manager"] is None for row in listed if row["id"] == str(w.employees["carol"].pk)
+    )
+    # An administrator-level viewer still sees the manager.
+    full = as_user(w.users["dan"]).get(f"{V}employees/{w.employees['carol'].pk}").json()
+    assert full["manager"]["employee_code"] == "E1"
+
+
+def test_a_transfer_records_the_implicit_range_change_of_the_linked_account(w: World) -> None:
+    """Z-09: authorization-model.md 6."""
+    old = w.employees["carol"].department_id
+    response = as_user(w.users["dan"]).post(
+        f"{V}employees/{w.employees['carol'].pk}/transfer",
+        {"department_id": str(w.departments["Finance"].pk)},
+        format="json",
+    )
+    assert response.status_code == 200, response.content
+    entry = AuditEntry.objects.filter(action="employee.transfer").latest("at")
+    assert entry.context["linked_user_id"] == str(w.users["carol"].pk)
+    assert entry.context["implicit_range"]["before"]["department_id"] == str(old)
+    assert entry.context["implicit_range"]["after"]["department_id"] == str(
+        w.departments["Finance"].pk
+    )
+
+
+def test_the_csrf_secret_changes_at_login_and_logout(w: World) -> None:
+    """A-03: a CSRF value known before sign-in must not stay valid for the new session."""
+    from django.conf import settings
+
+    from orgflow.modules.accounts.passwords import hash_password
+
+    User.objects.filter(pk=w.users["bob"].pk).update(password=hash_password("a long passphrase 1"))
+    client = APIClient(enforce_csrf_checks=True)
+    first = client.get(V + "auth/csrf").json()["csrf_token"]
+    cookie_before = client.cookies["csrftoken"].value
+    login = client.post(
+        V + "auth/login",
+        {"email": "bob@example.invalid", "password": "a long passphrase 1"},
+        format="json",
+        HTTP_X_CSRFTOKEN=first,
+    )
+    assert login.status_code == 200, login.content
+    cookie_after_login = client.cookies["csrftoken"].value
+    assert cookie_after_login != cookie_before
+    out = client.post(
+        V + "auth/logout", HTTP_X_CSRFTOKEN=client.get(V + "auth/csrf").json()["csrf_token"]
+    )
+    assert out.status_code == 204
+    assert client.cookies["csrftoken"].value != cookie_after_login
+    assert settings.ORGFLOW_SESSION_COOKIE in client.cookies
+
+
+def test_a_department_head_must_be_an_employee_the_caller_may_see(w: World) -> None:
+    """Z-08: an out-of-scope employee gets the same answer as one that does not exist."""
+    give(
+        w.users["bob"],
+        make_role(
+            "Department manager",
+            ("organization.department.manage", "organization"),
+            ("people.employee.view", "department"),
+        ),
+        ("department", w.departments["Backend"], False),
+    )
+    client = as_user(w.users["bob"])
+    path = f"{V}departments/{w.departments['Backend'].pk}"
+    outside = client.patch(path, {"head_id": str(w.employees["alice"].pk)}, format="json")
+    unknown = client.patch(path, {"head_id": "00000000-0000-4000-8000-000000000000"}, format="json")
+    assert outside.status_code == unknown.status_code == 400
+    assert outside.json()["error"]["details"] == unknown.json()["error"]["details"]
+    inside = client.patch(path, {"head_id": str(w.employees["carol"].pk)}, format="json")
+    assert inside.status_code == 200, inside.content

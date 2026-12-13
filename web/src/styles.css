@@ -41,6 +41,7 @@ a {
   z-index: 10;
 }
 .topbar {
+  flex-wrap: wrap;
   display: flex;
   gap: 16px;
   align-items: center;
@@ -78,10 +79,13 @@ a {
 }
 main {
   flex: 1;
+  min-width: 0; /* let wide tables scroll inside the content area, not the whole page */
+  overflow-x: auto;
   padding: 20px 28px;
   max-width: 1200px;
 }
 .page-header {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -247,4 +251,39 @@ pre {
 .badge-warn {
   background: #fef7e0;
   border-color: #f2c94c;
+}
+
+/* Narrow screens (phones, small windows, 400% zoom): the menu becomes a scrolling bar on top. */
+@media (max-width: 760px) {
+  .body {
+    flex-direction: column;
+  }
+  .sidebar {
+    width: auto;
+    padding: 0;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .sidebar ul {
+    display: flex;
+    overflow-x: auto;
+  }
+  .sidebar a {
+    white-space: nowrap;
+    padding: 12px 14px;
+  }
+  main {
+    padding: 16px;
+  }
+  .topbar {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  .filters .field {
+    min-width: 100%;
+  }
+  .auth {
+    margin: 4vh 12px;
+    padding: 16px;
+  }
 }

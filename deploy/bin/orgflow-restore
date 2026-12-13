@@ -6,15 +6,30 @@
 # PGPASSWORD in the environment for scripted rehearsals. Applies deploy/db-grants.sql afterwards.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
-FILE=""; TARGET=""; CONFIRM=""; IDENTITY=""; REPLACE=0
+FILE=""; TARGET=""; CONFIRM=""; IDENTITY=""; REPLACE=0; CONFIRM_REPLACE=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --file) FILE="$2"; shift 2;; --target-db) TARGET="$2"; shift 2;; --confirm-target) CONFIRM="$2"; shift 2;;
-    --identity) IDENTITY="$2"; shift 2;; --replace) REPLACE=1; shift;; *) echo "unknown option $1" >&2; exit 2;;
+    --identity) IDENTITY="$2"; shift 2;; --replace) REPLACE=1; shift;; --confirm-replace) CONFIRM_REPLACE="$2"; shift 2;; *) echo "unknown option $1" >&2; exit 2;;
   esac
 done
 [ -f "$FILE" ] && [ -n "$TARGET" ] || { echo "need --file and --target-db" >&2; exit 2; }
 [ "$TARGET" = "$CONFIRM" ] || { echo "--confirm-target must repeat the target database name" >&2; exit 2; }
+# The backup must match its checksum before anything is restored from it (review finding O-06).
+STEM="${FILE%.dump.*}"
+if [ -f "$STEM.sha256" ]; then
+  ( cd "$(dirname "$FILE")" && { sha256sum -c "$(basename "$STEM").sha256" || shasum -a 256 -c "$(basename "$STEM").sha256"; } >/dev/null 2>&1 ) \
+    || { echo "the backup does not match its checksum; refusing" >&2; exit 2; }
+else
+  echo "no checksum file next to the backup; refusing" >&2; exit 2
+fi
+if [ "$REPLACE" = 1 ]; then
+  # Replacing a database is the dangerous case: say so twice and never under a running service.
+  [ "$CONFIRM_REPLACE" = "REPLACE $TARGET" ] || { echo "--replace needs --confirm-replace \"REPLACE $TARGET\"" >&2; exit 2; }
+  if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet orgflow-web 2>/dev/null; then
+    echo "orgflow-web is running; stop it first (systemctl stop orgflow-web)" >&2; exit 2
+  fi
+fi
 HOST="${ORGFLOW_DB_HOST:-127.0.0.1}"; PORT="${ORGFLOW_DB_PORT:-5432}"; ROLE="${ORGFLOW_RESTORE_USER:-orgflow_migrator}"
 if [ -z "${PGPASSWORD:-}" ] && [ -t 0 ]; then read -r -s -p "Password of $ROLE: " PGPASSWORD; echo >&2; fi
 export PGPASSWORD="${PGPASSWORD:-}"  # secret-scan: allow (variable reference, no value)

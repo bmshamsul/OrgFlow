@@ -250,6 +250,25 @@ def _check_parent(request: Request, data: Any) -> None:
         )
 
 
+def _check_head(request: Request, data: Any) -> None:
+    """Write reference (rule 7): the head must be an employee the caller may see. An employee out
+    of scope gets the same answer as one that does not exist (no existence oracle)."""
+    head = data.get("head_id") if "head_id" in data else None
+    if head is None:
+        return
+    employee_model: Any = Department._meta.get_field("head").related_model
+    visible = (
+        _is_uuid(head)
+        and employee_model.objects.filter(pk=uuid.UUID(str(head)))
+        .filter(scope(request, "people.employee.view").employee_q())
+        .exists()
+    )
+    if not visible:
+        raise ValidationFailed(
+            details=[{"field": "head_id", "code": "NOT_FOUND", "message": "Employee not found."}]
+        )
+
+
 class DepartmentListView(_OrgView):
     feature = "organization.departments"
     access = {"GET": AUTHENTICATED, "POST": RequiresPermission(MANAGE_DEPARTMENT)}
@@ -288,6 +307,7 @@ class DepartmentListView(_OrgView):
         data = dict(body(request))
         data.setdefault("parent_id", None)
         _check_parent(request, data)
+        _check_head(request, data)
         department = services.create_department(data, actor=actor(request))
         return Response(department_body(department), status=201)
 
@@ -314,6 +334,7 @@ class DepartmentDetailView(_OrgView):
         department = _department_or_404(request, department_id, manage=True)
         data = body(request)
         _check_parent(request, data)
+        _check_head(request, data)
         return Response(
             department_body(services.update_department(department.pk, data, actor=actor(request)))
         )

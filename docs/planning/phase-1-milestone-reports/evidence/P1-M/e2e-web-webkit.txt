@@ -1,0 +1,22 @@
+== database and data (synthetic)
+users: operator, revoked, deactivated, target, forced
+== backend on :8100
+== journeys
+Running 14 tests using 1 worker
+  ✓   1 e2e/journeys.spec.ts:18:1 › served build carries a strict CSP, keeps no tokens in web storage, and the login page is accessible (695ms)
+  ✓   2 e2e/journeys.spec.ts:39:1 › login, wrong password, logout (547ms)
+  ✓   3 e2e/journeys.spec.ts:50:1 › forced password change before anything else (453ms)
+  ✓   4 e2e/journeys.spec.ts:63:1 › directory search, filters and detail (777ms)
+  ✓   5 e2e/journeys.spec.ts:85:1 › create an employee (870ms)
+  ✓   6 e2e/journeys.spec.ts:108:1 › create, rename and deactivate a department and a branch (1.6s)
+  ✓   7 e2e/journeys.spec.ts:154:1 › the layout works on a phone-sized screen without sideways scrolling (1.3s)
+  ✓   8 e2e/journeys.spec.ts:185:1 › create a role and assign it with an access target (1.2s)
+  ✓   9 e2e/journeys.spec.ts:209:1 › a session ended by an administrator returns the user to sign-in (951ms)
+  ✓  10 e2e/journeys.spec.ts:227:1 › a deactivated user is rejected at sign-in (724ms)
+  ✓  11 e2e/journeys.spec.ts:243:1 › a module toggle changes the home page and the API answer (985ms)
+  ✓  12 e2e/journeys.spec.ts:272:1 › audit log and login history show the journeys, and key pages are accessible (2.2s)
+  ✓  13 e2e/journeys.spec.ts:296:1 › a user without permission sees no admin navigation and gets the no-access page on a direct URL (538ms)
+  -  14 e2e/screenshots.spec.ts:6:1 › screenshots
+  1 skipped
+  13 passed (15.3s)
+logs: (temp dir)

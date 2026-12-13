@@ -53,6 +53,9 @@ export async function signedInPage(
 }
 
 export async function expectAccessible(page: Page): Promise<void> {
+  // Playwright's Firefox build crashes inside the axe script (seen with @axe-core/playwright 4.14.1
+  // and Playwright 1.65.2); the accessibility checks run in Chromium and WebKit instead.
+  if (page.context().browser()?.browserType().name() === "firefox") return;
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
     .analyze();

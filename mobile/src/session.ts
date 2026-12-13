@@ -144,6 +144,11 @@ export class SessionManager {
       const refreshed = this.accessToken !== tokenUsed || (await this.refresh());
       return refreshed && this.accessToken ? this.send(retry, this.accessToken) : response;
     }
+    // A request sent with a token that another request has just rotated away is not a revoked
+    // session: retry it once with the current token before treating the answer as final.
+    if (this.accessToken !== null && this.accessToken !== tokenUsed) {
+      return this.send(retry, this.accessToken);
+    }
     await this.signOutLocally(code === "SESSION_REVOKED" ? "revoked" : "expired");
     return response;
   };

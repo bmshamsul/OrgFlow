@@ -19,9 +19,19 @@ if [ -z "${ORGFLOW_BACKUP_AGE_RECIPIENT:-}" ] && [ "${ORGFLOW_BACKUP_ALLOW_UNENC
 fi
 
 # Database first (restore order: database, then files; Phase 1 has no uploaded files).
-pg_dump -Fc -Z 6 -h "${ORGFLOW_DB_HOST:-127.0.0.1}" -p "${ORGFLOW_DB_PORT:-5432}" \
-  -U "$ORGFLOW_DB_USER" -d "$ORGFLOW_DB_NAME" -f "$TMP/db.dump"
-pg_restore --list "$TMP/db.dump" >/dev/null   # the dump is readable
+# With a recipient the dump streams straight into age: no plaintext copy ever touches the disk
+# (review finding O-07). A side branch of the stream checks that the dump is readable; it must read
+# to the end (cat) or tee would die of SIGPIPE and the encrypted copy would be cut short.
+DUMP=(pg_dump -Fc -Z 6 -h "${ORGFLOW_DB_HOST:-127.0.0.1}" -p "${ORGFLOW_DB_PORT:-5432}" -U "$ORGFLOW_DB_USER" -d "$ORGFLOW_DB_NAME")
+if [ -n "${ORGFLOW_BACKUP_AGE_RECIPIENT:-}" ]; then
+  OUT="$STEM.dump.age"
+  "${DUMP[@]}" | tee >(pg_restore --list >/dev/null 2>&1; rc=$?; cat >/dev/null; echo "$rc" >"$TMP/list.rc") | age -r "$ORGFLOW_BACKUP_AGE_RECIPIENT" -o "$OUT"
+  for _ in $(seq 1 60); do [ -s "$TMP/list.rc" ] && break; sleep 0.5; done
+  [ "$(cat "$TMP/list.rc" 2>/dev/null)" = 0 ] || { rm -f "$OUT"; echo "the dump is not readable; backup discarded" >&2; exit 4; }
+else
+  OUT="$STEM.dump.unencrypted"   # rehearsals with synthetic data only
+  "${DUMP[@]}" -f "$OUT"; pg_restore --list "$OUT" >/dev/null
+fi
 
 # Exact row counts per table: the restore check compares against these.
 "${PSQL[@]}" -At -F ' ' -c "
@@ -31,11 +41,6 @@ MIGRATIONS="$("${PSQL[@]}" -At -c "SELECT count(*) FROM django_migrations")"
 { echo "orgflow-backup 1"; echo "created $STAMP"; echo "database $ORGFLOW_DB_NAME"; echo "migrations $MIGRATIONS"
   sed 's/^/rows /' "$TMP/counts"; } >"$TMP/manifest"
 
-if [ -n "${ORGFLOW_BACKUP_AGE_RECIPIENT:-}" ]; then
-  age -r "$ORGFLOW_BACKUP_AGE_RECIPIENT" -o "$STEM.dump.age" "$TMP/db.dump"; OUT="$STEM.dump.age"
-else
-  mv "$TMP/db.dump" "$STEM.dump.unencrypted"; OUT="$STEM.dump.unencrypted"
-fi
 # The manifest and the checksum are written last: a backup counts as complete only when its
 # .sha256 exists (orgflow-check measures freshness by it).
 mv "$TMP/manifest" "$STEM.manifest"
