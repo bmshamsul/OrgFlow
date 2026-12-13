@@ -1,0 +1,9 @@
+[importlinter]
+root_package = boundary_fixture
+contract_types =
+    module_interfaces: boundary_contracts.ModuleInterfacesContract
+
+[importlinter:contract:module-interfaces]
+name = Fixture: code outside a module imports only its interface
+type = module_interfaces
+modules_package = boundary_fixture

@@ -9,6 +9,7 @@ SCHEMA="$ROOT/packages/api-client/openapi.json"
 GENERATED="$ROOT/packages/api-client/src/generated"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 fail() { echo "contract check FAILED: $1" >&2; exit 1; }
+: "${ORGFLOW_ENV:=development}"; export ORGFLOW_ENV
 : "${ORGFLOW_SECRET_KEY:=$(python3 -c 'import secrets;print(secrets.token_urlsafe(50))')}"; export ORGFLOW_SECRET_KEY
 
 (cd "$ROOT/backend" && uv run python manage.py spectacular --validate --fail-on-warn \

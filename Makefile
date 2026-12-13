@@ -1,9 +1,12 @@
-# OrgFlow developer entry points (P1-A). Run from the repository root.
+# OrgFlow developer entry points. Run from the repository root.
 # The backend needs ORGFLOW_SECRET_KEY; a throwaway random value is generated per invocation.
+# Local commands run in the development environment as the runtime role orgflow_app;
+# migrations run as orgflow_migrator (role split, database-standards.md 5).
 SHELL := /bin/bash
 export ORGFLOW_SECRET_KEY ?= $(shell python3 -c 'import secrets;print(secrets.token_urlsafe(50))')
+export ORGFLOW_ENV ?= development
 
-.PHONY: setup dev-db lint typecheck check-boundaries test-backend test-web test-mobile test-contract \
+.PHONY: setup dev-db migrate dev-server lint typecheck check-boundaries test-backend test-web test-mobile test-contract \
         schema check-security check-lockfiles e2e-web pre-commit test-all
 
 setup:            ## frozen installs (uv.lock and pnpm-lock.yaml are the source of truth)
@@ -12,6 +15,12 @@ setup:            ## frozen installs (uv.lock and pnpm-lock.yaml are the source 
 
 dev-db:           ## local roles and development database (no passwords created)
 	./scripts/dev-db.sh
+
+migrate:          ## apply migrations to the local development database as the migrator role
+	cd backend && ORGFLOW_DB_USER=orgflow_migrator uv run python manage.py migrate
+
+dev-server:       ## local API server on 127.0.0.1:8000 as the runtime role (run make migrate first)
+	cd backend && uv run python manage.py runserver 127.0.0.1:8000
 
 lint:
 	cd backend && uv run ruff check . ../scripts --config pyproject.toml && uv run ruff format --check . ../scripts --config pyproject.toml

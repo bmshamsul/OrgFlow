@@ -1,7 +1,17 @@
 from django.urls import path
 
-from orgflow.health import HealthView
+from orgflow.modules.modules.interface import enforce_route_declarations
+from orgflow.system.views import HealthView, SystemInfoView
 
 urlpatterns = [
     path("api/v1/health", HealthView.as_view(), name="health"),
+    path("api/v1/system/info", SystemInfoView.as_view(), name="system-info"),
 ]
+
+# Every route must declare its module/feature and access; an undeclared route stops the process.
+enforce_route_declarations(urlpatterns)
+
+handler400 = "orgflow.common.errors.handler400"
+handler403 = "orgflow.common.errors.handler403"
+handler404 = "orgflow.common.errors.handler404"
+handler500 = "orgflow.common.errors.handler500"

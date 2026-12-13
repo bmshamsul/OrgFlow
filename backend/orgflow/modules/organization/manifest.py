@@ -1,0 +1,21 @@
+from orgflow.modules.modules.interface import FeatureSpec, ModuleManifest, PermissionSpec
+
+MANIFEST = ModuleManifest(
+    key="organization",
+    kind="core",
+    name="Organization",
+    description="Organization profile, departments, branches and hierarchy.",
+    consumes={"audit": ()},
+    features=(
+        FeatureSpec("profile", "Organization profile", configurable=False),
+        FeatureSpec("departments", "Departments", configurable=False),
+        FeatureSpec("branches", "Branches", configurable=False),
+    ),
+    permissions=(
+        PermissionSpec("organization.profile.view", "View the organization profile."),
+        PermissionSpec("organization.profile.update", "Update the organization profile."),
+        PermissionSpec("organization.settings.manage", "Manage organization settings."),
+        PermissionSpec("organization.department.manage", "Create and edit departments."),
+        PermissionSpec("organization.branch.manage", "Create and edit branches."),
+    ),
+)

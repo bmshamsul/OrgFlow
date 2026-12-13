@@ -4,8 +4,33 @@ export type ClientOptions = {
     baseUrl: `${string}://${string}` | (string & {});
 };
 
+export type ErrorBody = {
+    code: string;
+    message: string;
+    details: Array<ErrorDetail>;
+    request_id: string | null;
+};
+
+export type ErrorDetail = {
+    field: string | null;
+    code: string;
+    message: string;
+};
+
+export type ErrorResponse = {
+    error: ErrorBody;
+};
+
 export type Health = {
     status: string;
+};
+
+export type SystemInfo = {
+    product: string;
+    server_version: string;
+    supported_api_versions: Array<string>;
+    minimum_app_version: string;
+    auth_methods: Array<string>;
 };
 
 export type HealthData = {
@@ -15,6 +40,15 @@ export type HealthData = {
     url: '/api/v1/health';
 };
 
+export type HealthErrors = {
+    /**
+     * Internal error
+     */
+    500: ErrorResponse;
+};
+
+export type HealthError = HealthErrors[keyof HealthErrors];
+
 export type HealthResponses = {
     /**
      * Process is up
@@ -23,3 +57,28 @@ export type HealthResponses = {
 };
 
 export type HealthResponse = HealthResponses[keyof HealthResponses];
+
+export type SystemInfoData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/system/info';
+};
+
+export type SystemInfoErrors = {
+    /**
+     * Rate limited (RATE_LIMITED)
+     */
+    429: ErrorResponse;
+};
+
+export type SystemInfoError = SystemInfoErrors[keyof SystemInfoErrors];
+
+export type SystemInfoResponses = {
+    /**
+     * Server information
+     */
+    200: SystemInfo;
+};
+
+export type SystemInfoResponse = SystemInfoResponses[keyof SystemInfoResponses];

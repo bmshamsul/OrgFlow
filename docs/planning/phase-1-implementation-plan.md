@@ -1,13 +1,13 @@
 # Phase 1 Implementation Plan: Core Organization Platform
 
-Status: ACTIVE. Revised 2026-12-10 after the Phase 0 final review, after the PO's review of the decision brief (revision 2) and after the P1-A G1 approval (revision 3). **Phase 1 is under way: P1-A is approved at G1. P1-B is the next milestone and has not started.** Only milestones listed as authorized in the decision register Part H may be executed; no milestone after P1-A is authorized yet.
+Status: ACTIVE. Revised 2026-12-10 after the Phase 0 final review, after the PO's review of the decision brief (revision 2) and after the P1-A G1 approval (revision 3). **Phase 1 is under way: P1-A is approved at G1. On 2026-12-11 the PO authorized P1-B and the remaining Phase 1 milestones (decision-register.md Part H, "Phase 1 implementation authorization"), with gate reviews in a comprehensive review after Phase 1; nothing is merged into `main` without PO approval.** *(Status sentence updated 2026-12-12; it previously said no milestone after P1-A was authorized.)*
 
 **Revision 3 (2026-12-10, after the P1-A G1 approval):** P1-A is approved at G1 with a conditional exit for the unexecuted iOS checks. iOS is deferred beyond Phase 1 (not removed from the product direction); Phase 1 mobile means Android. Web and Android are both mandatory Phase 1 clients and Android has the higher implementation priority, so milestone P1-I (Android) now precedes P1-H (Web) (section 3.3). Nothing else in scope changed.
 
 | Milestone | Status (2026-12-10) |
 |---|---|
 | P1-A | **APPROVED at G1** (conditional exit: S5-iOS NOT RUN / DEFERRED). Report: phase-1-milestone-reports/P1-A.md |
-| P1-B | **Next milestone. NOT started.** Approval of P1-A does not authorize P1-B. P1-B may start only after (1) the PO has reviewed and committed the governance documentation updates and (2) the PO gives a separate, explicit written authorization of P1-B. |
+| P1-B | **Authorized by the PO on 2026-12-11 (decision-register.md Part H, "Phase 1 implementation authorization").** Implemented on branch `feature/orgflow-phase1-p1b`; report phase-1-milestone-reports/P1-B.md; awaiting PO review (not merged). |
 | P1-C to P1-G | Not started. |
 | P1-I (Android), then P1-H (Web) | Not started. Order: P1-I before P1-H. |
 | P1-J, P1-K, P1-L | Not started. P1-J needs both P1-H and P1-I approved. |
@@ -246,7 +246,7 @@ Commands are defined in P1-A and recorded in AGENTS.md. Until P1-A completes the
 #### P1-B Backend foundation and module framework (medium)
 | Field | Content |
 |---|---|
-| Status | **Next milestone. NOT started.** Approval of P1-A does not authorize P1-B. It starts only after the PO has reviewed and committed the governance documentation updates and has given a separate, explicit written authorization of P1-B. |
+| Status | **Authorized 2026-12-11; implemented 2026-12-12** on `feature/orgflow-phase1-p1b` (report P1-B.md). Gate G1 open for the PO. |
 | Scope | Django project; settings from environment with fail-fast validation; PostgreSQL connection (`orgflow_app`/`orgflow_migrator` split also in dev); structured logging with request ID and secret redaction; uniform error handler and error codes; pagination classes; UUIDv7 helper and base model; `GET /health`; `GET /system/info`; OpenAPI export. **Module framework**: manifests with `kind` (platform/core/optional), `requires`, `optional`, `consumes`, features, permissions (with `sensitive`); registry validation at startup; gate decorators and DRF permission class (API gate, service gate, job gate, consumer gate) driven by a `ModuleStateProvider` interface with an in-memory/test provider; route-declaration enforcement (every route declares module/feature and a permission or an explicit `public`/`authenticated` marker). Test-only dummy modules. |
 | Dependencies | P1-A approved; DR-40, DR-09. |
 | Deliverables | Backend skeleton and `common/` package; module framework package; manifests for platform and core modules (metadata only); `/health`, `/system/info`; committed OpenAPI file; module README. |

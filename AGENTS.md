@@ -12,11 +12,11 @@ Read this file first in every session. It applies to Kiro and any other coding a
 Phase 1 is in progress under strict milestone gates (`docs/planning/phase-1-implementation-plan.md` section 3). PO approvals are logged only in `docs/planning/decision-register.md` Part H.
 - **P1-A (repository, tooling, compatibility spikes) is APPROVED at G1** (2026-12-10), with a conditional exit: the iOS spike was NOT RUN / DEFERRED. Report: `docs/planning/phase-1-milestone-reports/P1-A.md`.
 - **P1-A was merged into `main` by PR #1 (merge commit `9d02342`, 2026-12-11).** The Part H record is the PO approval of record for P1-A.
-- **The next milestone is P1-B** (backend foundation and module framework). **It has not started and is NOT authorized.** Approval of P1-A and the maintenance pull requests do not authorize P1-B: it needs a separate, explicit written authorization from the PO. The PO-approved P1-B scope clarification (decisions D-5 and D-6, decision-register.md Part H; implementation plan section 3.6) excludes the database module-state tables, enable/disable services and organization-level module configuration, which stay in P1-G.
+- **P1-B and the remaining Phase 1 milestones were authorized by the PO on 2026-12-11** (decision-register.md Part H, "Phase 1 implementation authorization"). Each milestone still meets its exit criteria and gets a report; the PO reviews the gates in a comprehensive Phase 1 review. **Do not merge into `main` without the PO's approval**; build later milestones on stacked branches. Production deployment, DNS, production migrations, production secrets, external costs and signing or distribution credentials are **not** authorized. Open PO decisions (DR-12, DR-20, DR-21, DR-11, DR-05, DR-18, DR-10, DR-36, DR-06, DR-43) still gate their milestones. P1-B scope clarification D-5/D-6: database module-state tables, enable/disable services and organization-level module configuration stay in P1-G.
 - Milestone order: P1-A, B, C, D, E, F, G, **I (Android), then H (Web)**, J, K, L. P1-J needs both P1-H and P1-I approved.
 - **Web and Android are both mandatory Phase 1 clients. Android has the higher implementation priority**; this never permits omitting or reducing the web application's approved scope.
 - **iOS remains a future first-class client but is outside Phase 1.** Do not install, configure, build, test or otherwise begin iOS development in Phase 1; do not require Xcode selection for any Phase 1 milestone.
-- Until a milestone is authorized, do NOT implement it. Do not pull later-milestone work (authentication is P1-E, authorization is P1-F, organization and people domain is P1-D) into an earlier one.
+- Implement only approved Phase 1 scope (plan section 1); capabilities the roadmap places in later phases need a PO decision. Do not pull later-milestone work (authentication is P1-E, authorization is P1-F, organization and people domain is P1-D) into an earlier one.
 
 ## Phase 1 milestone discipline
 - Follow `docs/planning/phase-1-implementation-plan.md` section 3: milestones run strictly in the order listed under "Current phase" (A to G, then I, then H, then J, K, L).
@@ -65,7 +65,8 @@ mobile client; nginx + systemd on Ubuntu 24.04 LTS. Versions are verified in `do
 Final choices live in the ADRs.
 
 ## Commands (verified in P1-A, run from the repository root)
-Prerequisites: Python 3.12 via uv, Node 24, pnpm 9.15.4, a local PostgreSQL with the development roles (`make dev-db`, local only, no passwords created). The backend needs `ORGFLOW_SECRET_KEY`; the Makefile supplies a throwaway random value per run.
+Prerequisites: Python 3.12 via uv, Node 24, pnpm 9.15.4, a local PostgreSQL with the development roles (`make dev-db`, local only, no passwords created). The backend needs `ORGFLOW_SECRET_KEY` and defaults to `ORGFLOW_ENV=production` (refusing to start without production settings); the Makefile supplies a throwaway random key and `ORGFLOW_ENV=development` per run. Tests use `backend/tests/settings.py`.
+- `make migrate` (migrations as `orgflow_migrator`) and `make dev-server` (API on 127.0.0.1:8000 as `orgflow_app`).
 - `make setup`: frozen installs (`uv sync --frozen`, `pnpm install --frozen-lockfile`).
 - `make lint`, `make typecheck`, `make check-boundaries`.
 - `make test-backend`, `make test-web`, `make test-mobile`, `make e2e-web` (needs `pnpm exec playwright install chromium` once).
