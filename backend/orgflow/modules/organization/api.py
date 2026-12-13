@@ -162,6 +162,16 @@ _Confirm = inline_serializer(
 _CodeName = inline_serializer(
     "CodeName", {"code": serializers.CharField(), "name": serializers.CharField()}
 )
+_Country = inline_serializer(
+    "Country",
+    {
+        "code": serializers.CharField(),
+        "name": serializers.CharField(),
+        "calling_code": serializers.CharField(
+            required=False, help_text="International calling code, for example +880."
+        ),
+    },
+)
 
 
 class _OrgView(DeclaredAPIView):
@@ -183,7 +193,7 @@ class ReferenceDataView(_OrgView):
             200: inline_serializer(
                 "ReferenceData",
                 {
-                    "countries": _CodeName.__class__(many=True),
+                    "countries": _Country.__class__(many=True),
                     "currencies": _CodeName.__class__(many=True),
                     "timezones": serializers.ListField(child=serializers.CharField()),
                     "languages": _CodeName.__class__(many=True),

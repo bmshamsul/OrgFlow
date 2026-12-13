@@ -119,3 +119,41 @@ def test_joined_ordering(w: World) -> None:
     Employee.objects.filter(pk=w.employees["bob"].pk).update(joined_on=dt.date(2020, 1, 1))
     rows = as_user(w.users["dan"]).get(V + "employees?ordering=-joined").json()["results"]
     assert rows[0]["full_name"] == "Fin"
+
+
+def test_countries_carry_their_calling_code() -> None:
+    by_code = {c["code"]: c for c in reference()["countries"]}
+    assert by_code["BD"]["calling_code"] == "+880"
+    assert by_code["US"]["calling_code"] == "+1"
+    assert by_code["GB"]["calling_code"] == "+44"
+    assert "calling_code" not in by_code["AQ"]  # Antarctica has no country code
+
+
+@pytest.mark.parametrize(
+    ("typed", "stored"),
+    [("+880 1712-345678", "+8801712345678"), ("+1 (415) 555.0100", "+14155550100"), ("", "")],
+)
+def test_phones_are_stored_in_international_form(typed: str, stored: str) -> None:
+    org.create_organization({"name": "Example"})
+    assert org.update_organization({"phone": typed}).phone == stored
+    assert org.create_branch({"name": f"B{len(typed)}", "phone": typed}).phone == stored
+
+
+@pytest.mark.parametrize(
+    "bad", ["01712345678", "+0123456789", "+88", "+880 1712 345678 99999", "call me"]
+)
+def test_phones_without_a_country_code_are_refused(bad: str) -> None:
+    org.create_organization({"name": "Example"})
+    with pytest.raises(ValidationFailed) as error:
+        org.update_organization({"phone": bad})
+    assert error.value.details[0]["field"] == "phone"
+
+
+def test_employee_work_phone_needs_a_country_code(w: World) -> None:
+    client = as_user(w.users["dan"])
+    path = f"{V}employees/{w.employees['carol'].pk}"
+    refused = client.patch(path, {"work_phone": "01712345678"}, format="json")
+    assert refused.status_code == 400
+    assert refused.json()["error"]["details"][0]["field"] == "work_phone"
+    saved = client.patch(path, {"work_phone": "+880 1712 345678"}, format="json")
+    assert saved.status_code == 200 and saved.json()["work_phone"] == "+8801712345678"

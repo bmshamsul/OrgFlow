@@ -11,6 +11,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
 
 from orgflow.common.errors import DependencyViolation, NotFound, StateInvalid, ValidationFailed
+from orgflow.common.phone import PHONE_MESSAGE, normalize_phone
 from orgflow.modules.audit.interface import SYSTEM_ACTOR, Actor, record
 from orgflow.modules.organization.interface import branch as find_branch
 from orgflow.modules.organization.interface import department as find_department
@@ -96,8 +97,10 @@ def _profile(data: Mapping[str, Any], *, creating: bool) -> dict[str, Any]:
             name == "work_email" and value and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", value)
         ):
             errors.append(_error(name, "INVALID", "Enter a valid email address."))
+        elif name == "work_phone" and normalize_phone(value) is None:
+            errors.append(_error(name, "INVALID", PHONE_MESSAGE))
         else:
-            values[name] = value
+            values[name] = normalize_phone(value) if name == "work_phone" else value
     if "joined_on" in data:
         joined = _date(data, "joined_on")
         if data["joined_on"] not in (None, "") and joined is None:

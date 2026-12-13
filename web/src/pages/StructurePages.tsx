@@ -21,6 +21,7 @@ import { Link, useParams, useSearchParams } from "react-router";
 import { ApiError, call } from "../api";
 import { PersonCell } from "../components/Avatar";
 import { Combobox } from "../components/Combobox";
+import { PhoneField } from "../components/PhoneField";
 import { ConfirmDialog, Modal } from "../components/Dialog";
 import { EmployeePicker, type PersonRef } from "../components/EmployeePicker";
 import { Menu, MenuItem } from "../components/Menu";
@@ -40,6 +41,7 @@ import {
   fieldError,
 } from "../components/ui";
 import { countryOptions, departmentComboOptions, useDepartments, useReferenceData } from "../data";
+import { callingCountries, formatPhone } from "../phone";
 import { can, moduleOn } from "../permissions";
 import { useSession } from "../session";
 import { t } from "../strings";
@@ -518,7 +520,7 @@ export function BranchPage() {
   const countryName =
     reference.data?.countries.find((c) => c.code === b.country)?.name ?? b.country;
   const tab = params.get("tab") ?? (browse ? "people" : "details");
-  const fields = ["name", "code", "city", "address", "phone"] as const;
+  const fields = ["name", "code", "city", "address"] as const;
 
   const details = (
     <SectionCard
@@ -564,6 +566,13 @@ export function BranchPage() {
                 error={fieldError(save.error, key)}
               />
             ))}
+            <PhoneField
+              label={t("phone")}
+              value={form.phone}
+              defaultCountry={form.country}
+              onChange={(value) => setForm((f) => (f ? { ...f, phone: value } : f))}
+              error={fieldError(save.error, "phone")}
+            />
             <Combobox
               label={t("country")}
               value={form.country}
@@ -590,7 +599,14 @@ export function BranchPage() {
             { label: t("address"), value: b.address },
             { label: t("city"), value: b.city },
             { label: t("country"), value: countryName },
-            { label: t("phone"), value: b.phone },
+            {
+              label: t("phone"),
+              value: b.phone ? (
+                <a href={`tel:${b.phone}`}>
+                  {formatPhone(b.phone, callingCountries(reference.data))}
+                </a>
+              ) : null,
+            },
           ]}
         />
       )}

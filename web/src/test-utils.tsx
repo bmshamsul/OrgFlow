@@ -29,9 +29,11 @@ const emptyPage = (path: string) =>
 
 export const REFERENCE = {
   countries: [
-    { code: "BD", name: "Bangladesh" },
-    { code: "IN", name: "India" },
-    { code: "US", name: "United States" },
+    { code: "BD", name: "Bangladesh", calling_code: "+880" },
+    { code: "IN", name: "India", calling_code: "+91" },
+    { code: "CA", name: "Canada", calling_code: "+1" },
+    { code: "US", name: "United States", calling_code: "+1" },
+    { code: "AQ", name: "Antarctica" },
   ],
   currencies: [
     { code: "BDT", name: "Bangladeshi Taka" },
@@ -76,6 +78,7 @@ export const SUMMARY = {
 export const server = setupServer(
   http.get("*/api/v1/reference-data", () => HttpResponse.json(REFERENCE)),
   http.get("*/api/v1/employees/summary", () => HttpResponse.json(SUMMARY)),
+  http.get("*/api/v1/organization", () => HttpResponse.json({ country: "BD", phone: "" })),
   systemInfo,
   emptyPage("audit-entries"),
   emptyPage("departments"),

@@ -78,3 +78,16 @@ Single-client self-hosted; no multi-tenancy; no Docker; no microservices; Web+An
 ## 2026-12-13: Web rework to DESIGN.md revision 2 (web/, no ADR change)
 - Classic shell (white sidebar, Settings group), centred sign-in card. Every fixed or long list is a searchable ARIA combobox (components/Combobox.tsx; reference data from /reference-data; time zones grouped by region with UTC offset). Roles are "Access levels": plain-language editor with templates over the same grants API (src/access.ts maps answers to grants; unknown grants are kept unchanged). Profile has Personal/Job/Access tabs; Add employee is 3 steps with optional account and access level (employee, then user, then assignment; partial failure points to the Access tab). Dashboard uses /employees/summary with CSS/SVG charts and hidden data tables. New pages: /org-chart, /departments/:id, /branches/:id.
 - Link colour token --link (contrast on hover backgrounds). playwright.config honours E2E_WEB_PORT (default 4173) because a stale vite preview held 4173.
+
+## 2026-12-13: PO decisions after device testing (decision-register Part H)
+- Ubuntu/deployment/hosting work and tests postponed until the initial phases are finished; do not remind the PO before then. Test locally and on the PO's phone.
+- Mobile accepted for now; admin functions on mobile not built yet (scope to confirm). Phase 1 security accepted by the PO; human reviewer not pursued now.
+- Approved Phase 1 additions: step-by-step add-department flow; phone fields with country code; employee placement order Branch -> Department -> suggested Manager.
+
+## 2026-12-13: Web phone codes, add department/branch flows, placement order (web/, no ADR change)
+- PhoneField (components/PhoneField.tsx, phone.ts): country-code combobox + number; value is E.164, one leading 0 dropped; code defaults to the field's country (branch country) else the organization's country; existing values split by longest calling code. Reads show "+880 1712345678" with tel: links. Without a code the server rejects the number (field error).
+- Add department (/departments/new, 3 steps) and add branch (/branches/new, 2 steps) replace the create dialogs (pages/StructureCreate.tsx, shared components/Stepper.tsx); edit dialogs remain. Top level option only with organization-scope department manage.
+- Placement order is Branch, Department, Manager (add employee, transfer form). ManagerPicker suggests department head, then people of the department and branch, then same department in other branches, then search. Transfer saves a changed manager with it (transfer, then employee update).
+
+## 2026-12-13: Incident and fix: emulator scripts touched the PO's phone
+- While the emulator was booting, unaddressed adb commands in scripts/e2e-mobile.sh and e2e-cross.sh reached the PO's connected phone: they set the developer setting hide_error_dialogs=1 and Maestro installed its driver app (dev.mobile.maestro). Both were reverted the same evening (driver uninstalled, setting deleted; OrgFlow app untouched). Fix: every adb/Maestro call now names the emulator serial (ORGFLOW_EMULATOR_SERIAL, default emulator-5554), refuses non-emulator serials and checks ro.kernel.qemu=1. Verified by running both scripts with the phone attached.

@@ -1,5 +1,6 @@
 import {
   branchesList,
+  organizationGet,
   referenceData,
   rolesList,
   type ReferenceData,
@@ -17,6 +18,8 @@ import { useMemo } from "react";
 
 import type { ComboOption } from "./components/Combobox";
 import { call } from "./api";
+import { can } from "./permissions";
+import { useSession } from "./session";
 import { t } from "./strings";
 
 async function all<T>(
@@ -139,6 +142,20 @@ export function useReferenceData() {
     queryFn: () => call(referenceData()),
     staleTime: Infinity,
   });
+}
+
+/** The organization's country, used to pick the default phone country code (empty when unknown or
+ * when the user may not read the organization profile). */
+export function useOrganizationCountry(): string | undefined {
+  const { me } = useSession();
+  const query = useQuery({
+    queryKey: ["organization"],
+    queryFn: () => call(organizationGet()),
+    enabled: can(me, "organization.profile.view"),
+    staleTime: 60_000,
+    retry: false,
+  });
+  return query.data?.country || undefined;
 }
 
 export function useRoles(enabled = true) {

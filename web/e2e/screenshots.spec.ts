@@ -64,14 +64,21 @@ for (const size of SIZES) {
       await page
         .getByLabel("Work email")
         .fill(`nadia.${scheme}.${size.name}.${run}@example.invalid`);
-      await page.getByLabel("Work phone").fill("+880 1700 000000");
+      await pick(page, "Country code for Work phone", "Bangladesh", "bangla");
+      await page.getByRole("textbox", { name: "Work phone" }).fill("01700 000000");
       await page.getByRole("button", { name: "Continue" }).click();
       await page
         .getByLabel("Employee code")
         .fill(`S${scheme[0]}${size.name[0]}${run}`.toUpperCase());
       await page.getByLabel("Job title").fill("Product designer");
-      await pick(page, "Department");
       await pick(page, "Branch");
+      await pick(page, "Department");
+      // Manager suggestions: the department head, then people of the branch and department.
+      await page.getByRole("combobox", { name: "Manager", exact: true }).click();
+      await expect(page.getByRole("listbox", { name: "Manager" })).toBeVisible();
+      await expect(page.locator(".combo-group").first()).toBeVisible();
+      await shot("add-2-job-manager-suggestions", false);
+      await page.keyboard.press("Escape");
       await shot("add-2-job");
       await page.getByRole("button", { name: "Continue" }).click();
       await pick(page, "Access level", "E2E directory reader");
@@ -86,12 +93,46 @@ for (const size of SIZES) {
       ).toBeVisible();
       await shot("profile-access-account");
 
+      // Edit placement: branch, department, then manager.
+      await page.getByRole("button", { name: "Transfer" }).first().click();
+      await expect(page.getByRole("combobox", { name: "Manager", exact: true })).toBeVisible();
+      await page.getByRole("combobox", { name: "Manager", exact: true }).click();
+      await expect(page.locator(".combo-group").first()).toBeVisible();
+      await shot("profile-edit-placement", false);
+      await page.keyboard.press("Escape");
+
       await goTo(page, "Org chart");
       await expect(page.locator(".oc-card").first()).toBeVisible();
       const open = page.getByRole("button", { name: /^Show \d+ reports of / });
       if (await open.count()) await open.first().click();
       await page.waitForTimeout(300);
       await shot("org-chart");
+
+      // Add department: three steps and the result page.
+      await goTo(page, "Departments");
+      await page.getByRole("link", { name: "New department" }).click();
+      await expect(page.getByRole("list", { name: "Steps" })).toBeVisible();
+      await page.getByLabel("Name", { exact: true }).fill(`Design ${scheme}${size.name}${run}`);
+      await page
+        .getByLabel("Code", { exact: true })
+        .fill(`DS${scheme[0]}${size.name[0]}${run}`.toUpperCase());
+      await page.getByLabel("Description").fill("Product and brand design");
+      await shot("add-department-1-basics");
+      await page.getByRole("button", { name: "Continue" }).click();
+      await page.getByRole("combobox", { name: "Parent department" }).click();
+      await expect(page.getByRole("option").first()).toBeVisible();
+      await shot("add-department-2-place-open", false);
+      await page.getByRole("option").first().click();
+      await shot("add-department-2-place");
+      await page.getByRole("button", { name: "Continue" }).click();
+      await page.getByRole("combobox", { name: "Department head" }).click();
+      await expect(page.getByRole("option").first()).toBeVisible();
+      await shot("add-department-3-head-open", false);
+      await page.getByRole("option").first().click();
+      await shot("add-department-3-review");
+      await page.getByRole("button", { name: "Create department" }).click();
+      await expect(page.getByRole("heading", { name: "Department created" })).toBeVisible();
+      await shot("add-department-4-result");
 
       await goTo(page, "Departments");
       await expect(page.locator(".tree-name").first()).toBeVisible();
@@ -100,6 +141,24 @@ for (const size of SIZES) {
       await expect(page.getByRole("tab", { name: "People" })).toBeVisible();
       await expect(page.locator(".skeleton-row")).toHaveCount(0);
       await shot("department-page");
+
+      // Add branch: two steps and the result page.
+      await goTo(page, "Branches");
+      await page.getByRole("link", { name: "New branch" }).click();
+      await page.getByLabel("Name", { exact: true }).fill(`Sylhet ${scheme}${size.name}${run}`);
+      await page
+        .getByLabel("Code", { exact: true })
+        .fill(`SY${scheme[0]}${size.name[0]}${run}`.toUpperCase());
+      await shot("add-branch-1-basics");
+      await page.getByRole("button", { name: "Continue" }).click();
+      await pick(page, "Country", "Bangladesh", "bangla");
+      await page.getByLabel("City").fill("Sylhet");
+      await page.getByLabel("Address").fill("12 Zindabazar Road");
+      await page.getByRole("textbox", { name: "Phone", exact: true }).fill("01912 345678");
+      await shot("add-branch-2-location");
+      await page.getByRole("button", { name: "Create branch" }).click();
+      await expect(page.getByRole("heading", { name: "Branch created" })).toBeVisible();
+      await shot("add-branch-3-result");
 
       await goTo(page, "Branches");
       await page.getByRole("table").getByRole("link").first().click();
@@ -113,6 +172,10 @@ for (const size of SIZES) {
       await page.getByRole("combobox", { name: "Time zone" }).fill("as");
       await expect(page.getByRole("listbox", { name: "Time zone" })).toBeVisible();
       await shot("organization-timezone-open", false);
+      await page.keyboard.press("Escape");
+      await page.getByRole("combobox", { name: "Country code for Phone" }).click();
+      await expect(page.getByRole("listbox", { name: "Country code for Phone" })).toBeVisible();
+      await shot("organization-phone-code-open", false);
       await page.keyboard.press("Escape");
 
       await goTo(page, "Access levels");

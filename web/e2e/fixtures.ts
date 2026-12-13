@@ -59,6 +59,13 @@ export async function expectAccessible(page: Page): Promise<void> {
   // Playwright's Firefox build crashes inside the axe script (seen with @axe-core/playwright 4.14.1
   // and Playwright 1.65.2); the accessibility checks run in Chromium and WebKit instead.
   if (page.context().browser()?.browserType().name() === "firefox") return;
+  // A toast fades in over 200 ms and axe would measure its colours mid-fade: let finite animations end.
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+      .every((a) => a.playState !== "running"),
+  );
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
     .analyze();

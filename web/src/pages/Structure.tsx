@@ -1,9 +1,7 @@
 import {
-  branchesCreate,
   branchesDeactivate,
   branchesReactivate,
   branchesUpdate,
-  departmentsCreate,
   departmentsDeactivate,
   departmentsReactivate,
   departmentsUpdate,
@@ -28,12 +26,14 @@ import { Link } from "react-router";
 import { ApiError, call } from "../api";
 import { PersonCell } from "../components/Avatar";
 import { Combobox } from "../components/Combobox";
+import { PhoneField } from "../components/PhoneField";
 import { ConfirmDialog, Modal } from "../components/Dialog";
 import { Menu, MenuItem } from "../components/Menu";
 import { useToast } from "../components/Toast";
 import {
   ActivePill,
   Button,
+  ButtonLink,
   EmptyState,
   ErrorBanner,
   Loading,
@@ -66,8 +66,6 @@ type DepartmentForm = {
   parent_id: string;
 };
 
-const EMPTY_DEPARTMENT: DepartmentForm = { name: "", code: "", description: "", parent_id: "" };
-
 export function DepartmentsPage() {
   const { me } = useSession();
   const toast = useToast();
@@ -94,14 +92,12 @@ export function DepartmentsPage() {
         description: f.description,
         parent_id: f.parent_id || null,
       };
-      return f.id
-        ? call(departmentsUpdate({ path: { department_id: f.id }, body }))
-        : call(departmentsCreate({ body }));
+      return call(departmentsUpdate({ path: { department_id: f.id ?? "" }, body }));
     },
-    onSuccess: async (_data, f) => {
+    onSuccess: async () => {
       setForm(null);
       await refresh();
-      toast(f.id ? t("departmentSaved") : t("departmentCreated"));
+      toast(t("departmentSaved"));
     },
   });
 
@@ -229,9 +225,9 @@ export function DepartmentsPage() {
       description={t("departmentsDescription")}
       actions={
         manage ? (
-          <Button kind="primary" icon={Plus} onClick={() => setForm(EMPTY_DEPARTMENT)}>
+          <ButtonLink kind="primary" icon={Plus} to="/departments/new">
             {t("newDepartment")}
-          </Button>
+          </ButtonLink>
         ) : undefined
       }
     >
@@ -255,19 +251,15 @@ export function DepartmentsPage() {
             body={t("departmentsEmpty")}
             action={
               manage ? (
-                <Button kind="primary" icon={Plus} onClick={() => setForm(EMPTY_DEPARTMENT)}>
+                <ButtonLink kind="primary" icon={Plus} to="/departments/new">
                   {t("newDepartment")}
-                </Button>
+                </ButtonLink>
               ) : undefined
             }
           />
         )}
       </SectionCard>
-      <Modal
-        open={form !== null}
-        title={form?.id ? t("editDepartment") : t("newDepartment")}
-        onClose={() => setForm(null)}
-      >
+      <Modal open={form !== null} title={t("editDepartment")} onClose={() => setForm(null)}>
         {form ? (
           <form
             noValidate
@@ -337,14 +329,6 @@ type BranchForm = {
   address: string;
   phone: string;
 };
-const EMPTY_BRANCH: BranchForm = {
-  name: "",
-  code: "",
-  city: "",
-  country: "",
-  address: "",
-  phone: "",
-};
 
 export function BranchesPage() {
   const { me } = useSession();
@@ -359,11 +343,11 @@ export function BranchesPage() {
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["branches"] });
   const save = useMutation({
     mutationFn: ({ id, ...body }: BranchForm) =>
-      id ? call(branchesUpdate({ path: { branch_id: id }, body })) : call(branchesCreate({ body })),
-    onSuccess: async (_data, f) => {
+      call(branchesUpdate({ path: { branch_id: id ?? "" }, body })),
+    onSuccess: async () => {
       setForm(null);
       await refresh();
-      toast(f.id ? t("branchSaved") : t("branchCreated"));
+      toast(t("branchSaved"));
     },
   });
   async function setActive(b: Branch, active: boolean) {
@@ -389,9 +373,9 @@ export function BranchesPage() {
       description={t("branchesDescription")}
       actions={
         manage ? (
-          <Button kind="primary" icon={Plus} onClick={() => setForm(EMPTY_BRANCH)}>
+          <ButtonLink kind="primary" icon={Plus} to="/branches/new">
             {t("newBranch")}
-          </Button>
+          </ButtonLink>
         ) : undefined
       }
     >
@@ -494,12 +478,7 @@ export function BranchesPage() {
           ) : null}
         </TableWrap>
       </SectionCard>
-      <Modal
-        open={form !== null}
-        title={form?.id ? t("editBranch") : t("newBranch")}
-        onClose={() => setForm(null)}
-        wide
-      >
+      <Modal open={form !== null} title={t("editBranch")} onClose={() => setForm(null)} wide>
         {form ? (
           <form
             noValidate
@@ -522,6 +501,15 @@ export function BranchesPage() {
                     selected={form.country ? { value: form.country, label: form.country } : null}
                     placeholder={t("selectCountry")}
                     clearable
+                    error={fieldError(save.error, key)}
+                  />
+                ) : key === "phone" ? (
+                  <PhoneField
+                    key={key}
+                    label={t("phone")}
+                    value={form.phone}
+                    defaultCountry={form.country}
+                    onChange={(value) => setForm((f) => (f ? { ...f, phone: value } : f))}
                     error={fieldError(save.error, key)}
                   />
                 ) : (

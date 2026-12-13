@@ -3654,6 +3654,25 @@
                     "name"
                 ]
             },
+            "Country": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "calling_code": {
+                        "type": "string",
+                        "description": "International calling code, for example +880."
+                    }
+                },
+                "required": [
+                    "code",
+                    "name"
+                ]
+            },
             "Credentials": {
                 "type": "object",
                 "properties": {
@@ -4811,7 +4830,7 @@
                     "countries": {
                         "type": "array",
                         "items": {
-                            "$ref": "#/components/schemas/CodeName"
+                            "$ref": "#/components/schemas/Country"
                         }
                     },
                     "currencies": {

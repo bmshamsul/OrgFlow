@@ -17,6 +17,7 @@ from orgflow.common.errors import (
     StateInvalid,
     ValidationFailed,
 )
+from orgflow.common.phone import PHONE_MESSAGE, normalize_phone
 from orgflow.modules.audit.interface import SYSTEM_ACTOR, Actor, record
 from orgflow.modules.organization.models import WEEKDAYS, Branch, Department, Organization
 from orgflow.modules.organization.reference import country_codes, currency_codes
@@ -145,6 +146,11 @@ def _validate_profile(data: Mapping[str, Any], *, creating: bool) -> dict[str, A
             clean[name] = value
     if creating and "name" not in clean:
         raise ValidationFailed(details=[_error("name", "REQUIRED", "This field is required.")])
+    if "phone" in clean:
+        phone = normalize_phone(clean["phone"])
+        if phone is None:
+            raise ValidationFailed(details=[_error("phone", "INVALID", PHONE_MESSAGE)])
+        clean["phone"] = phone
     if clean.get("email") and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", clean["email"]):
         raise ValidationFailed(details=[_error("email", "INVALID", "Enter a valid email address.")])
     if clean.get("website") and not re.fullmatch(r"https?://\S+", clean["website"]):
@@ -448,6 +454,11 @@ def _branch_values(data: Mapping[str, Any], *, creating: bool) -> dict[str, Any]
             values[name] = value
     if creating and "name" not in values:
         raise ValidationFailed(details=[_error("name", "REQUIRED", "This field is required.")])
+    if "phone" in values:
+        phone = normalize_phone(values["phone"])
+        if phone is None:
+            raise ValidationFailed(details=[_error("phone", "INVALID", PHONE_MESSAGE)])
+        values["phone"] = phone
     if "country" in values:
         values["country"] = values["country"].upper()
         if values["country"] and values["country"] not in country_codes():

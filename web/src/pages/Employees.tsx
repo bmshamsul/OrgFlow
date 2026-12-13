@@ -13,7 +13,6 @@ import {
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeftRight,
-  Check,
   CircleCheck,
   Ellipsis,
   MapPin,
@@ -33,6 +32,9 @@ import { Avatar, PersonCell } from "../components/Avatar";
 import { Combobox } from "../components/Combobox";
 import { ConfirmDialog } from "../components/Dialog";
 import { EmployeePicker, type PersonRef } from "../components/EmployeePicker";
+import { ManagerPicker } from "../components/ManagerPicker";
+import { PhoneField } from "../components/PhoneField";
+import { Stepper } from "../components/Stepper";
 import { Menu, MenuItem } from "../components/Menu";
 import { OneTimePassword } from "../components/OneTimePassword";
 import { Tabs } from "../components/Tabs";
@@ -65,9 +67,11 @@ import {
   roleOptions,
   useBranches,
   useDepartments,
+  useReferenceData,
   useRoles,
 } from "../data";
 import { formatDate } from "../format";
+import { callingCountries, formatPhone } from "../phone";
 import { can } from "../permissions";
 import { useSession } from "../session";
 import { t } from "../strings";
@@ -273,25 +277,6 @@ type Outcome = {
   levelError?: string;
 };
 
-function Stepper({ step, labels }: { step: number; labels: string[] }) {
-  return (
-    <ol className="stepper" aria-label={t("steps")}>
-      {labels.map((label, index) => (
-        <li
-          key={label}
-          className={`step${index + 1 === step ? " step-current" : ""}${index + 1 < step ? " step-done" : ""}`}
-          aria-current={index + 1 === step ? "step" : undefined}
-        >
-          <span className="step-dot" aria-hidden="true">
-            {index + 1 < step ? <Check size={14} /> : index + 1}
-          </span>
-          <span className="step-label">{label}</span>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
 export function EmployeeCreate() {
   const [run, setRun] = useState(0);
   return <CreateFlow key={run} onAnother={() => setRun((n) => n + 1)} />;
@@ -331,7 +316,7 @@ function CreateFlow({ onAnother }: { onAnother: () => void }) {
   const defaultRole = roleList?.find((r) => r.is_active && r.name.toLowerCase() === "employee");
   const chosenRole = roleId || defaultRole?.id || "";
   const email = accessEmail ?? draft.work_email;
-  const set = (key: keyof Draft, value: string) => setDraft({ ...draft, [key]: value });
+  const set = (key: keyof Draft, value: string) => setDraft((d) => ({ ...d, [key]: value }));
   const labels = [t("stepPersonal"), t("stepJob"), ...(mayGiveAccess ? [t("stepAccess")] : [])];
   const fieldMsg = (field: string) => problem[field] ?? fieldError(error, field);
 
@@ -510,10 +495,10 @@ function CreateFlow({ onAnother }: { onAnother: () => void }) {
                 onChange={(e) => set("work_email", e.target.value)}
                 error={fieldMsg("work_email")}
               />
-              <TextField
+              <PhoneField
                 label={t("workPhone")}
                 value={draft.work_phone}
-                onChange={(e) => set("work_phone", e.target.value)}
+                onChange={(value) => set("work_phone", value)}
                 error={fieldMsg("work_phone")}
               />
             </div>
@@ -547,14 +532,6 @@ function CreateFlow({ onAnother }: { onAnother: () => void }) {
             <SectionCard title={t("sectionPlacement")}>
               <div className="form-grid">
                 <Combobox
-                  label={t("department")}
-                  value={department}
-                  onChange={setDepartment}
-                  options={departmentComboOptions(departments.data)}
-                  placeholder={t("selectDepartment")}
-                  error={fieldMsg("department_id")}
-                />
-                <Combobox
                   label={t("branch")}
                   value={branch}
                   onChange={setBranch}
@@ -562,10 +539,20 @@ function CreateFlow({ onAnother }: { onAnother: () => void }) {
                   placeholder={t("selectBranch")}
                   error={fieldMsg("branch_id")}
                 />
-                <EmployeePicker
+                <Combobox
+                  label={t("department")}
+                  value={department}
+                  onChange={setDepartment}
+                  options={departmentComboOptions(departments.data)}
+                  placeholder={t("selectDepartment")}
+                  error={fieldMsg("department_id")}
+                />
+                <ManagerPicker
                   label={t("manager")}
                   value={manager}
                   onChange={setManager}
+                  departmentId={department}
+                  branchId={branch}
                   error={fieldMsg("manager_id")}
                 />
               </div>
@@ -736,6 +723,8 @@ export function EmployeeDetail() {
   const queryClient = useQueryClient();
   const departments = useDepartments();
   const branches = useBranches();
+  const reference = useReferenceData();
+  const countries = callingCountries(reference.data);
   const [params, setParams] = useSearchParams();
   const query = useQuery({
     queryKey: ["employee", id],
@@ -746,6 +735,7 @@ export function EmployeeDetail() {
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [manager, setManager] = useState<PersonRef | null>(null);
   const [place, setPlace] = useState({ department: "", branch: "" });
+  const [placeManager, setPlaceManager] = useState<PersonRef | null>(null);
   const [replacement, setReplacement] = useState<PersonRef | null>(null);
   const [askReplacement, setAskReplacement] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -763,9 +753,34 @@ export function EmployeeDetail() {
       toast(t("employeeSaved"));
     },
   });
+  // A transfer changes the department and branch; the manager (chosen from people near the new
+  // placement) is saved with it. Each part is sent only when it changed.
   const move = useMutation({
-    mutationFn: (body: { department_id?: string; branch_id?: string }) =>
-      call(employeesTransfer({ path: { employee_id: id }, body })),
+    mutationFn: async (v: {
+      department_id?: string;
+      branch_id?: string;
+      manager?: { id: string | null };
+    }) => {
+      let data: Employee | null = null;
+      try {
+        if (v.department_id || v.branch_id)
+          data = await call(
+            employeesTransfer({
+              path: { employee_id: id },
+              body: { department_id: v.department_id, branch_id: v.branch_id },
+            }),
+          );
+        if (v.manager)
+          data = await call(
+            employeesUpdate({ path: { employee_id: id }, body: { manager_id: v.manager.id } }),
+          );
+      } catch (caught) {
+        // The transfer may have gone through before the manager failed: show the saved state.
+        await queryClient.invalidateQueries({ queryKey: ["employee", id] });
+        throw caught;
+      }
+      return data as Employee;
+    },
     onSuccess: async (data) => {
       setEditing(null);
       await done(data);
@@ -827,6 +842,12 @@ export function EmployeeDetail() {
       body[key] = key === "joined_on" ? draft[key] || null : (draft[key] ?? "");
     update.mutate(body);
   };
+  const startPlacement = () => {
+    move.reset();
+    setPlace({ department: e.department?.id ?? "", branch: e.branch?.id ?? "" });
+    setPlaceManager(e.manager);
+    setEditing("placement");
+  };
   const banner = <ErrorBanner error={update.error ?? move.error} />;
   const stop = () => {
     setEditing(null);
@@ -878,7 +899,9 @@ export function EmployeeDetail() {
               },
               {
                 label: t("workPhone"),
-                value: e.work_phone ? <a href={`tel:${e.work_phone}`}>{e.work_phone}</a> : null,
+                value: e.work_phone ? (
+                  <a href={`tel:${e.work_phone}`}>{formatPhone(e.work_phone, countries)}</a>
+                ) : null,
               },
             ]}
           />
@@ -886,7 +909,12 @@ export function EmployeeDetail() {
         form={
           <div className="form-grid">
             {field("work_email", t("workEmail"), "email")}
-            {field("work_phone", t("workPhone"))}
+            <PhoneField
+              label={t("workPhone")}
+              value={draft.work_phone ?? ""}
+              onChange={(value) => setDraft((d) => ({ ...d, work_phone: value }))}
+              error={fieldError(update.error, "work_phone")}
+            />
           </div>
         }
       />
@@ -934,35 +962,40 @@ export function EmployeeDetail() {
         editLabel={t("transfer")}
         editing={editing === "placement"}
         onEdit={() => {
-          move.reset();
-          setPlace({ department: e.department?.id ?? "", branch: e.branch?.id ?? "" });
-          setEditing("placement");
+          startPlacement();
         }}
         onCancel={stop}
-        onSave={() =>
-          move.mutate({
-            department_id: place.department !== e.department?.id ? place.department : undefined,
-            branch_id: place.branch !== e.branch?.id ? place.branch : undefined,
-          })
-        }
+        onSave={() => {
+          const department_id =
+            place.department !== e.department?.id ? place.department : undefined;
+          const branch_id = place.branch !== e.branch?.id ? place.branch : undefined;
+          const managerChanged = (placeManager?.id ?? null) !== (e.manager?.id ?? null);
+          if (!department_id && !branch_id && !managerChanged) stop();
+          else
+            move.mutate({
+              department_id,
+              branch_id,
+              manager: managerChanged ? { id: placeManager?.id ?? null } : undefined,
+            });
+        }}
         saving={move.isPending}
         error={banner}
         view={
           <DetailList
             rows={[
               {
-                label: t("department"),
-                value: e.department ? (
-                  <Link to={`/departments/${e.department.id}`}>{e.department.name}</Link>
-                ) : null,
-                icon: Network,
-              },
-              {
                 label: t("branch"),
                 value: e.branch ? (
                   <Link to={`/branches/${e.branch.id}`}>{e.branch.name}</Link>
                 ) : null,
                 icon: MapPin,
+              },
+              {
+                label: t("department"),
+                value: e.department ? (
+                  <Link to={`/departments/${e.department.id}`}>{e.department.name}</Link>
+                ) : null,
+                icon: Network,
               },
             ]}
           />
@@ -972,18 +1005,27 @@ export function EmployeeDetail() {
             <p className="muted">{t("transferHelp")}</p>
             <div className="form-grid">
               <Combobox
+                label={t("branch")}
+                value={place.branch}
+                onChange={(value) => setPlace({ ...place, branch: value })}
+                options={branchOptions(branches.data)}
+                placeholder={t("selectBranch")}
+              />
+              <Combobox
                 label={t("department")}
                 value={place.department}
                 onChange={(value) => setPlace({ ...place, department: value })}
                 options={departmentComboOptions(departments.data)}
                 placeholder={t("selectDepartment")}
               />
-              <Combobox
-                label={t("branch")}
-                value={place.branch}
-                onChange={(value) => setPlace({ ...place, branch: value })}
-                options={branchOptions(branches.data)}
-                placeholder={t("selectBranch")}
+              <ManagerPicker
+                label={t("manager")}
+                value={placeManager}
+                onChange={setPlaceManager}
+                departmentId={place.department}
+                branchId={place.branch}
+                exclude={e.id}
+                error={fieldError(move.error, "manager_id")}
               />
             </div>
           </>
@@ -1021,10 +1063,12 @@ export function EmployeeDetail() {
           </div>
         }
         form={
-          <EmployeePicker
+          <ManagerPicker
             label={t("manager")}
             value={manager}
             onChange={setManager}
+            departmentId={e.department?.id ?? ""}
+            branchId={e.branch?.id ?? ""}
             exclude={e.id}
             error={fieldError(update.error, "manager_id")}
           />
@@ -1081,9 +1125,7 @@ export function EmployeeDetail() {
                   icon={ArrowLeftRight}
                   onClick={() => {
                     setParams({ tab: "job" }, { replace: true });
-                    move.reset();
-                    setPlace({ department: e.department?.id ?? "", branch: e.branch?.id ?? "" });
-                    setEditing("placement");
+                    startPlacement();
                   }}
                 >
                   {t("transfer")}

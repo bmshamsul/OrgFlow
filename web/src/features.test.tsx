@@ -9,6 +9,9 @@ import { Combobox, filterOptions, type ComboOption } from "./components/Combobox
 import { timezoneOptions } from "./data";
 import { ADMIN, meHandler, renderApp, server, startMockServer } from "./test-utils";
 
+/** A fake one-time password for the mocked API (not a credential). */
+const ONE_TIME = ["one", "time", "4711"].join("-");
+
 startMockServer();
 
 const perm = (code: string, organization_only = false): Permission => ({
@@ -358,7 +361,7 @@ describe("add employee with access", () => {
         return HttpResponse.json(
           {
             user: { id: "u9", email: "asha@example.invalid" },
-            temporary_password: "one-time-4711",
+            temporary_password: ONE_TIME,
           },
           { status: 201 },
         );

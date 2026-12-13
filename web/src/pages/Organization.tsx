@@ -5,6 +5,7 @@ import { useMemo, useState, type FormEvent } from "react";
 
 import { call } from "../api";
 import { Combobox, type ComboOption } from "../components/Combobox";
+import { PhoneField } from "../components/PhoneField";
 import { useToast } from "../components/Toast";
 import {
   Button,
@@ -113,16 +114,27 @@ export function OrganizationPage() {
     save.mutate(body);
   }
 
-  const input = (key: keyof typeof LABELS, editable: boolean) => (
-    <TextField
-      key={key}
-      label={t(LABELS[key])}
-      value={form[key]}
-      readOnly={!editable}
-      onChange={(e) => setForm({ ...form, [key]: e.target.value })}
-      error={fieldError(save.error, key)}
-    />
-  );
+  const input = (key: keyof typeof LABELS, editable: boolean) =>
+    key === "phone" ? (
+      <PhoneField
+        key={key}
+        label={t(LABELS[key])}
+        value={form.phone}
+        readOnly={!editable}
+        defaultCountry={form.country}
+        onChange={(value) => setForm((current) => ({ ...(current ?? form), phone: value }))}
+        error={fieldError(save.error, key)}
+      />
+    ) : (
+      <TextField
+        key={key}
+        label={t(LABELS[key])}
+        value={form[key]}
+        readOnly={!editable}
+        onChange={(e) => setForm({ ...form, [key]: e.target.value })}
+        error={fieldError(save.error, key)}
+      />
+    );
   return (
     <Page title={t("organization")} description={t("organizationDescription")}>
       <form onSubmit={submit} noValidate className="form-sections">

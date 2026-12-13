@@ -95,8 +95,8 @@ test("create an employee in three steps", async ({ page }) => {
     await page.getByRole("button", { name: "Continue" }).click();
     await page.getByLabel("Employee code").fill(`T${run}`.toUpperCase());
     await page.getByLabel("Job title").fill("QA");
-    await pick(page, "Department");
     await pick(page, "Branch");
+    await pick(page, "Department");
   };
   await fillEmployee("Journey", `Tester ${run}`);
   await expectAccessible(page);
@@ -129,10 +129,13 @@ test("add an employee with access, then sign in as the new user", async ({
   await page.getByLabel("First name").fill("Access");
   await page.getByLabel("Last name").fill(`Newcomer ${run}`);
   await page.getByLabel("Work email").fill(`newcomer.${run}@example.invalid`);
+  // The work phone has a country code list; the number is written the local way.
+  await pick(page, "Country code for Work phone", "Bangladesh", "bangla");
+  await page.getByRole("textbox", { name: "Work phone" }).fill("01712 345678");
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByLabel("Employee code").fill(`N${run}`.toUpperCase());
-  await pick(page, "Department");
   await pick(page, "Branch");
+  await pick(page, "Department");
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByLabel("Give OrgFlow access now")).toBeChecked();
   await expect(page.getByLabel("Sign-in email")).toHaveValue(`newcomer.${run}@example.invalid`);
@@ -161,16 +164,40 @@ test("add an employee with access, then sign in as the new user", async ({
   await expect(page.getByText(`newcomer.${run}@example.invalid`).first()).toBeVisible();
   await expect(page.getByRole("strong").filter({ hasText: "E2E directory reader" })).toBeVisible();
   await expectAccessible(page);
+  // The phone was stored with its country code and is shown with a space after it.
+  await page.getByRole("tab", { name: "Personal" }).click();
+  await expect(page.getByRole("link", { name: "+880 1712345678" })).toHaveAttribute(
+    "href",
+    "tel:+8801712345678",
+  );
 });
 
 test("create, rename and deactivate a department and a branch", async ({ page }) => {
   await signInOk(page, OPERATOR);
   await goTo(page, "Departments");
   const name = `Journey dept ${run}`;
-  await page.getByRole("button", { name: "New department" }).click();
+  await page.getByRole("link", { name: "New department" }).click();
+  await expect(page.getByRole("list", { name: "Steps" }).getByRole("listitem")).toHaveCount(3);
+  // Step 1: basics. The name is required.
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByText("Enter a name for the department.")).toBeVisible();
   await page.getByLabel("Name", { exact: true }).fill(name);
   await page.getByLabel("Code", { exact: true }).fill(`JD${run}`.toUpperCase());
-  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByLabel("Description").fill("Made by the journey");
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Continue" }).click();
+  // Step 2: the operator may create top-level departments.
+  await pick(page, "Parent department", "Top level");
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Continue" }).click();
+  // Step 3: head (optional) and review.
+  await expect(page.getByRole("region", { name: "Review" })).toContainText(name);
+  await expect(page.getByRole("region", { name: "Review" })).toContainText("Top level");
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Create department" }).click();
+  await expect(page.getByRole("heading", { name: "Department created" })).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole("link", { name: "Back to departments" }).click();
   const row = () => page.locator("li").filter({ hasText: name }).last();
   await expect(row()).toBeVisible();
   await row()
@@ -200,10 +227,24 @@ test("create, rename and deactivate a department and a branch", async ({ page })
 
   await goTo(page, "Branches");
   const branch = `Journey branch ${run}`;
-  await page.getByRole("button", { name: "New branch" }).click();
+  await page.getByRole("link", { name: "New branch" }).click();
+  await expect(page.getByRole("list", { name: "Steps" }).getByRole("listitem")).toHaveCount(2);
   await page.getByLabel("Name", { exact: true }).fill(branch);
   await page.getByLabel("Code", { exact: true }).fill(`JB${run}`.toUpperCase());
-  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await pick(page, "Country", "Bangladesh", "bangla");
+  await page.getByLabel("City").fill("Dhaka");
+  // The phone starts with the code of the branch country.
+  await expect(page.getByRole("combobox", { name: "Country code for Phone" })).toHaveValue("+880");
+  await page.getByRole("textbox", { name: "Phone", exact: true }).fill("01912 345678");
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Create branch" }).click();
+  await expect(page.getByRole("heading", { name: "Branch created" })).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole("link", { name: "Open branch" }).click();
+  await page.getByRole("tab", { name: "Details" }).click();
+  await expect(page.getByRole("link", { name: "+880 1912345678" })).toBeVisible();
+  await goTo(page, "Branches");
   const branchRow = page.getByRole("row").filter({ hasText: branch });
   await expect(branchRow).toBeVisible();
   await expectAccessible(page);
@@ -478,11 +519,18 @@ test("organization settings are chosen from searchable lists", async ({ page }) 
     /Asia \/ Dhaka \(UTC\+06:00\)/,
   );
   await pick(page, "Language", "English");
+  // The phone is chosen with its country code and saved in international form.
+  await expect(page.getByRole("combobox", { name: "Country code for Phone" })).toHaveValue("+880");
+  await page.getByRole("textbox", { name: "Phone", exact: true }).fill("02 5551 2345");
   await expectAccessible(page);
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Organization saved")).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("combobox", { name: "Country" })).toHaveValue("Bangladesh");
+  await expect(page.getByRole("combobox", { name: "Country", exact: true })).toHaveValue(
+    "Bangladesh",
+  );
+  await expect(page.getByRole("combobox", { name: "Country code for Phone" })).toHaveValue("+880");
+  await expect(page.getByRole("textbox", { name: "Phone", exact: true })).toHaveValue("255512345");
   await expect(page.getByRole("combobox", { name: "Currency" })).toHaveValue(
     "Bangladeshi Taka (BDT)",
   );

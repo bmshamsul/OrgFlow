@@ -15,8 +15,8 @@ test("web creates an employee that Android then shows", async ({ page }) => {
   await page.getByLabel("Last name").fill("Client");
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByLabel("Employee code").fill("XCROSS01");
-  await pick(page, "Department");
   await pick(page, "Branch");
+  await pick(page, "Department");
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByLabel("Give OrgFlow access now").uncheck();
   await page.getByRole("button", { name: "Add employee" }).click();

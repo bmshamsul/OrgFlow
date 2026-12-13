@@ -15,6 +15,7 @@ import { Home } from "./pages/Home";
 import { OrgChart } from "./pages/OrgChart";
 import { Account, Forbidden, Interrupted, NotFound } from "./pages/Status";
 import { BranchesPage, DepartmentsPage } from "./pages/Structure";
+import { BranchCreate, DepartmentCreate } from "./pages/StructureCreate";
 import { BranchPage, DepartmentPage } from "./pages/StructurePages";
 import { UserCreate, UserDetail, UserList } from "./pages/Users";
 import { useSession } from "./session";
@@ -54,8 +55,24 @@ function AppRoutes() {
           }
         />
         <Route path="departments" element={<DepartmentsPage />} />
+        <Route
+          path="departments/new"
+          element={
+            <Guard permission="organization.department.manage">
+              <DepartmentCreate />
+            </Guard>
+          }
+        />
         <Route path="departments/:id" element={<DepartmentPage />} />
         <Route path="branches" element={<BranchesPage />} />
+        <Route
+          path="branches/new"
+          element={
+            <Guard permission="organization.branch.manage">
+              <BranchCreate />
+            </Guard>
+          }
+        />
         <Route path="branches/:id" element={<BranchPage />} />
         <Route
           path="org-chart"

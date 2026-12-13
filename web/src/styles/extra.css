@@ -754,3 +754,21 @@
     padding: 8px 16px;
   }
 }
+
+/* ---------------------------------------------------------------- phone field */
+
+.phone-row {
+  display: grid;
+  grid-template-columns: minmax(7.5rem, 9rem) minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+}
+.phone-row .combobox {
+  gap: 0;
+}
+.phone-field .combo-list {
+  min-width: min(300px, calc(100vw - 32px));
+}
+.form-grid .form-wide {
+  grid-column: 1 / -1;
+}

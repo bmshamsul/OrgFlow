@@ -90,6 +90,15 @@ export type CodeName = {
     name: string;
 };
 
+export type Country = {
+    code: string;
+    name: string;
+    /**
+     * International calling code, for example +880.
+     */
+    calling_code?: string;
+};
+
 export type Credentials = {
     email: string;
     password: string;
@@ -448,7 +457,7 @@ export type PermissionPage = {
 };
 
 export type ReferenceData = {
-    countries: Array<CodeName>;
+    countries: Array<Country>;
     currencies: Array<CodeName>;
     timezones: Array<string>;
     languages: Array<CodeName>;
