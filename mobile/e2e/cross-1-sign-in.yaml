@@ -1,0 +1,23 @@
+# Cross-client part 1 (P1-J): the user signs in on Android; the employee that the web client will
+# create does not exist yet.
+appId: dev.orgflow.mobile
+---
+- launchApp:
+    clearState: true
+- runFlow: connect-and-sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: "section-directory"
+    timeout: 15000
+- tapOn:
+    id: "section-directory"
+- tapOn:
+    id: "directory-search"
+- inputText: "XCROSS01"
+- hideKeyboard
+- extendedWaitUntil:
+    visible: "No employees found."
+    timeout: 10000
+- assertNotVisible:
+    id: "employee-XCROSS01"
+- back

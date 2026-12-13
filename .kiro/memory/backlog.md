@@ -34,3 +34,4 @@ Append status changes below with date.
 - 2026-12-12: P1-G implemented on feature/orgflow-phase1-p1g (652 backend tests; demo-modules.sh with 2 gunicorn workers). Next P1-I (Android).
 - 2026-12-12: P1-I implemented on feature/orgflow-phase1-p1i (51 mobile tests; Maestro E2E on emulator passed; release manifest INTERNET only). PO: expo-doctor patch drift (expo 58.1.3, expo-router 58.1.0). Next P1-H (web).
 - 2026-12-12: P1-H (web) implemented on feature/orgflow-phase1-p1h (654 backend, 20 web tests; 11 Playwright journeys with axe pass; CSP in served build). Default roles created at bootstrap (PO). Permissions API now returns organization_only. Next P1-J.
+- 2026-12-12: P1-J implemented on feature/orgflow-phase1-p1j (665 backend tests; scripts/ci.sh local pipeline, gate-proofs 7/7, perf all p95 < 15 ms on dev machine, cross-client E2E passed, N+1 fixed). Open: DR-23 (CI host), pytest-cov dependency (PO). Next P1-K (needs VM and DR-43).

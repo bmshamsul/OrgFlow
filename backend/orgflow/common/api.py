@@ -85,10 +85,18 @@ def body(request: Request) -> Mapping[str, Any]:
 
 
 def page(
-    request: Request, view: APIView, queryset: Any, serialize: Callable[[Any], Any]
+    request: Request,
+    view: APIView,
+    queryset: Any,
+    serialize: Callable[[Any], Any],
+    prepare: Callable[[list[Any]], None] | None = None,
 ) -> Response:
+    """One page of ``queryset``. ``prepare`` loads related data for the whole page in bulk (it
+    receives the rows before they are serialized) so serializing a row runs no query."""
     paginator = PagePagination()
     rows: list[Any] = paginator.paginate_queryset(queryset, request, view=view) or []
+    if prepare is not None:
+        prepare(rows)
     return paginator.get_paginated_response([serialize(r) for r in rows])
 
 

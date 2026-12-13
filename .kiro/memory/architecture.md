@@ -51,3 +51,6 @@ Detail: docs/architecture/. Everything below is PROPOSED until the matching ADR 
 ## 2026-12-12: Web client (P1-H)
 - web/src: api.ts (CSRF header + one retry, ApiError, 401/426/503 events), session.tsx (/me is the session state), permissions.ts (visibility only), strings.ts (i18n, English), pages/ and components/. No tokens in web storage; session cookie is HttpOnly. CSP injected into the build (meta) and sent by vite preview; nginx must send the same header plus frame-ancestors 'none' (P1-K). ORGFLOW_PUBLIC_URL must equal the browser origin or logins fail CSRF.
 - make e2e-web = scripts/e2e-web.sh (throwaway DB orgflow_e2e_web, API :8100 with tests.settings_with_dummies, preview :4173).
+
+## 2026-12-12: CI and test tooling (P1-J)
+- CI host undecided (DR-23): scripts/ci.sh is the pipeline; a hosted workflow should just call it. List endpoints use page(..., prepare=) to bulk-load related rows; tests/test_query_counts.py guards against N+1. *.log files are gitignored: keep evidence transcripts as .txt.

@@ -1,0 +1,12 @@
+
+| Break | Result (first matching line of the gate output) | Gate |
+|---|---|---|
+| route without a declaration | caught: SystemCheckError: System check identified some issues: | cd backend && uv run python manage.py check |
+| contract drift (schema not regenerated) | caught: contract check FAILED: OpenAPI schema drift: run `make schema` and commit | make test-contract |
+| boundary violation (module imports another module's model) | caught: Code outside a module imports only that module's interface BROKEN | make check-boundaries |
+| planted secret | caught: docs/gate-proof-secret.txt:1: possible AWS access key id | git ls-files -z | xargs -0 python3 scripts/secret_scan.py |
+| web type error | caught: src/permissions.ts(16,14): error TS2322: Type 'string' is not assignable to type 'number'. | make typecheck |
+| dangerouslySetInnerHTML | caught:   2:15  error  dangerouslySetInnerHTML is banned (security standard)  no-restricted-syntax | pnpm exec eslint web/src |
+| route missing from the authorization matrix | caught: >           raise RouteDeclarationError(problems) | cd backend && uv run pytest -q tests/test_authz_matrix.py tests/test_routes.py |
+all gates caught their break
+working tree restored

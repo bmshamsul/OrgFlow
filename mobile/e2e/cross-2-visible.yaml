@@ -1,0 +1,25 @@
+# Cross-client part 2: after the web client created employee XCROSS01, the Android directory shows it.
+appId: dev.orgflow.mobile
+---
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "section-directory"
+    timeout: 15000
+- tapOn:
+    id: "section-directory"
+- tapOn:
+    id: "directory-search"
+- inputText: "XCROSS01"
+- hideKeyboard
+- extendedWaitUntil:
+    visible:
+      id: "employee-XCROSS01"
+    timeout: 15000
+- tapOn:
+    id: "employee-XCROSS01"
+- extendedWaitUntil:
+    visible: "Employee code"
+    timeout: 10000
+- assertVisible: "Cross Client"
+- takeScreenshot: cross-android-sees-web-employee

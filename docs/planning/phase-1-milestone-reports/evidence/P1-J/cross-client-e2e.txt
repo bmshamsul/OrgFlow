@@ -1,0 +1,86 @@
+== emulator
+== database and data (synthetic)
+== servers
+== 1 android: signed in, employee XCROSS01 does not exist
+Running on emulator-5554
+ > Flow cross-1-sign-in
+Launch app "dev.orgflow.mobile" with clear state... COMPLETED
+Run connect-and-sign-in.yaml...
+  Assert that id: server-address is visible... COMPLETED
+  Tap on id: server-address... COMPLETED
+  Input text ${SERVER}... COMPLETED
+  Hide Keyboard... COMPLETED
+  Tap on id: check... COMPLETED
+  Assert that id: confirm-host is visible... COMPLETED
+  Assert that "You are connecting to ${HOST}.*" is visible... COMPLETED
+  Take screenshot 01-confirm-server... COMPLETED
+  Tap on id: confirm... COMPLETED
+  Assert that id: sign-in is visible... COMPLETED
+  Tap on id: email... COMPLETED
+  Input text ${EMAIL}... COMPLETED
+  Tap on id: password... COMPLETED
+  Input text ${PASSWORD}... COMPLETED
+  Hide Keyboard... COMPLETED
+  Tap on id: sign-in... COMPLETED
+Run connect-and-sign-in.yaml... COMPLETED
+Assert that id: section-directory is visible... COMPLETED
+Tap on id: section-directory... COMPLETED
+Tap on id: directory-search... COMPLETED
+Input text XCROSS01... COMPLETED
+Hide Keyboard... COMPLETED
+Assert that "No employees found." is visible... COMPLETED
+Assert that id: employee-XCROSS01 is not visible... COMPLETED
+Press back... COMPLETED
+== 2 web: operator creates XCROSS01
+
+Running 3 tests using 1 worker
+
+  ✓  1 e2e/cross.spec.ts:10:1 › web creates an employee that Android then shows (475ms)
+  -  2 e2e/cross.spec.ts:23:1 › the shared user signs in on the web too
+  -  3 e2e/cross.spec.ts:30:1 › deactivating the user on the web ends the web session as well
+
+  2 skipped
+  1 passed (2.8s)
+== 2b web: the same user signs in on the web
+
+Running 3 tests using 1 worker
+
+  -  1 e2e/cross.spec.ts:10:1 › web creates an employee that Android then shows
+  ✓  2 e2e/cross.spec.ts:23:1 › the shared user signs in on the web too (219ms)
+  -  3 e2e/cross.spec.ts:30:1 › deactivating the user on the web ends the web session as well
+
+  2 skipped
+  1 passed (2.5s)
+== 3 android: the web-created employee is visible
+Running on emulator-5554
+ > Flow cross-2-visible
+Launch app "dev.orgflow.mobile"... COMPLETED
+Assert that id: section-directory is visible... COMPLETED
+Tap on id: section-directory... COMPLETED
+Tap on id: directory-search... COMPLETED
+Input text XCROSS01... COMPLETED
+Hide Keyboard... COMPLETED
+Assert that id: employee-XCROSS01 is visible... COMPLETED
+Tap on id: employee-XCROSS01... COMPLETED
+Assert that "Employee code" is visible... COMPLETED
+Assert that "Cross Client" is visible... COMPLETED
+Take screenshot cross-android-sees-web-employee... COMPLETED
+== 4 web: operator deactivates the user; web session ends
+
+Running 3 tests using 1 worker
+
+  -  1 e2e/cross.spec.ts:10:1 › web creates an employee that Android then shows
+  -  2 e2e/cross.spec.ts:23:1 › the shared user signs in on the web too
+  ✓  3 e2e/cross.spec.ts:30:1 › deactivating the user on the web ends the web session as well (674ms)
+
+  2 skipped
+  1 passed (3.1s)
+== 5 android: the session ended
+Running on emulator-5554
+ > Flow cross-3-ended
+Launch app "dev.orgflow.mobile"... COMPLETED
+Assert that id: notice is visible... COMPLETED
+Assert that "Your session has ended. Sign in again." is visible... COMPLETED
+Take screenshot cross-android-session-ended... COMPLETED
+== cross-client E2E passed; screenshots in /Users/shamsul/Developments/OrgFlow/docs/planning/phase-1-milestone-reports/evidence/P1-J/screenshots
+logs: (temp dir)

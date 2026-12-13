@@ -65,6 +65,15 @@ def _summary(e: Employee | None) -> dict[str, Any] | None:
     )
 
 
+def attach_linked_users(rows: list[Employee]) -> None:
+    """The linked account of every row of a page in one query (no N+1)."""
+    linked = dict(
+        User.objects.filter(employee_id__in=[e.pk for e in rows]).values_list("employee_id", "pk")
+    )
+    for e in rows:
+        e.linked_user_id = linked.get(e.pk)  # type: ignore[attr-defined]
+
+
 def employee_body(e: Employee, *, show_user: bool) -> dict[str, Any]:
     data: dict[str, Any] = {
         "id": e.pk,
@@ -86,8 +95,10 @@ def employee_body(e: Employee, *, show_user: bool) -> dict[str, Any]:
     }
     if show_user:
         # Audience-specific field: only callers who manage user accounts see the linked account.
-        linked = User.objects.filter(employee=e).values_list("pk", flat=True).first()
-        data["user_id"] = linked
+        if hasattr(e, "linked_user_id"):  # loaded in bulk by attach_linked_users for list pages
+            data["user_id"] = e.linked_user_id
+        else:
+            data["user_id"] = User.objects.filter(employee=e).values_list("pk", flat=True).first()
     return data
 
 
@@ -263,6 +274,7 @@ class EmployeeListView(_PeopleView):
             self,
             queryset.order_by(*ORDERING[ordering]),
             lambda e: employee_body(e, show_user=show_user),
+            attach_linked_users if show_user else None,
         )
 
     @extend_schema(
