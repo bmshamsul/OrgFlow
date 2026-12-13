@@ -56,6 +56,18 @@ class Conflict(DomainError):
     default_message = "The request conflicts with the current state."
 
 
+class StateInvalid(DomainError):
+    status_code = 409
+    code = "STATE_INVALID"
+    default_message = "The record is not in a state that allows this action."
+
+
+class DependencyViolation(DomainError):
+    status_code = 409
+    code = "DEPENDENCY_VIOLATION"
+    default_message = "Other records depend on this record."
+
+
 class ModuleDisabled(DomainError):
     status_code = 403
     code = "MODULE_DISABLED"

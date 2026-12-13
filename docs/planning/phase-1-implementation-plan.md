@@ -9,7 +9,8 @@ Status: ACTIVE. Revised 2026-12-10 after the Phase 0 final review, after the PO'
 | P1-A | **APPROVED at G1** (conditional exit: S5-iOS NOT RUN / DEFERRED). Report: phase-1-milestone-reports/P1-A.md |
 | P1-B | **Authorized by the PO on 2026-12-11 (decision-register.md Part H, "Phase 1 implementation authorization").** Implemented on branch `feature/orgflow-phase1-p1b`; report phase-1-milestone-reports/P1-B.md; awaiting PO review (not merged). |
 | P1-C | Implemented 2026-12-12 on `feature/orgflow-phase1-p1c` (stacked on P1-B); report phase-1-milestone-reports/P1-C.md; awaiting PO review. |
-| P1-D to P1-G | Not started. P1-D needs DR-12, DR-20, DR-21 and DR-11 from the PO. |
+| P1-D | DR-12, DR-20, DR-21 and DR-11 approved 2026-12-12 (Part H). Implemented on `feature/orgflow-phase1-p1d` (stacked); report phase-1-milestone-reports/P1-D.md; awaiting PO review. |
+| P1-E to P1-G | Not started. Their decisions (DR-05, DR-18, DR-10, DR-36) were approved 2026-12-12. |
 | P1-I (Android), then P1-H (Web) | Not started. Order: P1-I before P1-H. |
 | P1-J, P1-K, P1-L | Not started. P1-J needs both P1-H and P1-I approved. |
 
