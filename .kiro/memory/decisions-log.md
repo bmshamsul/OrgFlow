@@ -110,3 +110,6 @@ Single-client self-hosted; no multi-tenancy; no Docker; no microservices; Web+An
 - Fixed lists (country, currency, time zone, language, weekdays, reach, module state, outcomes) are chosen, never extended. Differences from the web: read-only profile or settings show as detail rows instead of disabled inputs; the Action filter of the audit log appears once a record type is chosen; paging uses "Load more" buttons; the access-level summary and rights are one scrolling column. The web has no confirmation for module and feature switches, so neither has Android.
 - Found in web/src/access.ts `summarize`: with no people access the first sentence has no full stop ("...directory They have no other rights."). Android adds the stop; the web is unchanged (web/ was not in scope).
 - Maestro flows `admin-create-user.yaml` and `admin-organization-settings.yaml` exist and were NOT run.
+
+## 2026-12-14: Phase 1 work merged into main (PO "approve")
+- PRs #6 to #18 merged in milestone order (retargeted to main, merge commits) and PR #19 (p1o design round). main = 4153952, identical to the tested branch. No force-push, no branch deleted. Milestone approval fields, ADR statuses and the Phase 1 completion / Phase 2 start remain for the PO.
