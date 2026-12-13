@@ -50,6 +50,12 @@ class PermissionDenied(DomainError):
     default_message = "You do not have permission to perform this action."
 
 
+class InvalidFilter(DomainError):
+    status_code = 400
+    code = "INVALID_FILTER"
+    default_message = "Unknown or invalid query parameter."
+
+
 class Conflict(DomainError):
     status_code = 409
     code = "CONFLICT"

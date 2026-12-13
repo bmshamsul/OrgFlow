@@ -1,6 +1,6 @@
-# `accounts` core capability (authentication part, P1-E)
+# `accounts` core capability
 
-Purpose: users (DR-11, DR-18), web sessions and mobile token families, login history and throttling, password change and resets (security-architecture.md 3a). Roles and permissions are added in P1-F.
+Purpose: users (DR-11, DR-18), web sessions and mobile token families, login history and throttling, password change and resets (security-architecture.md 3a; P1-E), and roles, permissions and the authorization engine (authorization-model.md; P1-F).
 
 ## HTTP endpoints (`/api/v1`, module `accounts`, feature `accounts.auth`)
 | Method and path | Access | Notes |
@@ -30,3 +30,15 @@ From `LoginEvent`: after 5 failures for an (identifier, IP) pair in 15 minutes, 
 
 ## Development
 `manage.py create_dev_user --email x@example.invalid` (development/test only). `scripts/demo-auth.sh` walks the flows against a local dev server.
+
+## Authorization (P1-F)
+- **Permissions** are synced from module manifests at every `migrate` (`authorization.sync_permissions`); registering a permission never grants it (6a R2). Permissions marked `management` must be on the reviewed list in `baseline.py`, or startup fails (scenario 23).
+- **Administrator** is a system role whose grants are exactly `ADMINISTRATOR_BASELINE` at organization scope (6a.2, DR-10f f1/f2); it is re-seeded on migrate and cannot be edited, renamed, deactivated or deleted. It holds no business-data permission.
+- **Scope resolver** (`authorization.resolve(user, code) -> ScopeSet`): union over active assignments of active roles (DR-10a); `own`, transitive `reports` (10e), `department` (implicit: the user's primary department and sub-departments, 10b; or the assignment's explicit targets, 10c), `branch`, `organization`. A disabled module gives nothing. Cached per request on the user object. The same resolver backs the API gate, list filtering, 404 on out-of-scope objects, write-reference checks and the effective-access preview.
+- **Rules** (`roles.py`): role and assignment management need organization scope (10d); organization-only permissions cannot be granted at a narrower scope; sensitive permissions need `accounts.role.grant_sensitive` to grant or to assign a role containing them; privileged permissions (`accounts.admin_role.assign`, `accounts.role.grant_sensitive`) can be granted only by their holders; the Administrator role needs `accounts.admin_role.assign`; nobody changes their own assignments or targets (the attempt is audited at security severity); the last active administrator cannot be removed or deactivated (row lock on the system role). Every change audits; security-relevant ones at severity `security`.
+
+## Administration endpoints (`/api/v1`)
+`users` (list, create with a one-time password, detail, update display name, deactivate, activate, reset-password, link-employee, revoke-sessions, effective-access), `permissions`, `roles` (CRUD, deactivate, reactivate), `role-assignments` (list, create, detail, delete, targets add/remove), `sensitive-access`. Run `manage.py show_authorization_matrix` for every route with its access rule.
+
+## Bootstrap (DR-36)
+`manage.py bootstrap_organization --organization-name ... --admin-email ...` on an empty installation only: creates the organization and the first administrator with the Administrator role only, prints a one-time password, and refuses (changing nothing) if an organization or user exists. For business-data access, create a second account and give it a business role (DR-10f f3).

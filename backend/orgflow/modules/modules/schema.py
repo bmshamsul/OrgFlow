@@ -13,7 +13,7 @@ class DeclaredAutoSchema(AutoSchema):
         if operation is None:
             return None
         declaration = declaration_of(type(self.view))
-        access = declaration.access
+        access = declaration.for_method(self.method)
         operation["x-orgflow-module"] = declaration.module
         if declaration.feature:
             operation["x-orgflow-feature"] = declaration.feature

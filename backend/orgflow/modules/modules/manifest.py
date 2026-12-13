@@ -6,6 +6,10 @@ MANIFEST = ModuleManifest(
     name="Modules",
     description="Module registry, module and feature state, and the enforcement gates.",
     permissions=(
-        PermissionSpec("modules.config.manage", "Configure enabled modules and features."),
+        PermissionSpec(
+            "modules.config.manage",
+            "Configure enabled modules and features.",
+            category="management",
+        ),
     ),
 )

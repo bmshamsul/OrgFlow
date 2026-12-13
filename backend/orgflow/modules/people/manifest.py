@@ -9,10 +9,16 @@ MANIFEST = ModuleManifest(
     consumes={"audit": ()},
     features=(FeatureSpec("directory", "Employee directory", configurable=False),),
     permissions=(
-        PermissionSpec("people.employee.view", "View employees in scope."),
-        PermissionSpec("people.employee.create", "Create employees."),
-        PermissionSpec("people.employee.update", "Update employees."),
-        PermissionSpec("people.employee.deactivate", "Deactivate employees."),
-        PermissionSpec("people.employee.transfer", "Change an employee's department or branch."),
+        PermissionSpec("people.employee.view", "View employees in scope.", category="management"),
+        PermissionSpec("people.employee.create", "Create employees.", category="management"),
+        PermissionSpec("people.employee.update", "Update employees.", category="management"),
+        PermissionSpec(
+            "people.employee.deactivate", "Deactivate employees.", category="management"
+        ),
+        PermissionSpec(
+            "people.employee.transfer",
+            "Change an employee's department or branch.",
+            category="management",
+        ),
     ),
 )

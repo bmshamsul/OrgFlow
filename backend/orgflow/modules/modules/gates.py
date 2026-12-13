@@ -13,7 +13,7 @@ This module must not import ``rest_framework.views`` at runtime: DRF reads
 
 import functools
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, ParamSpec, TypeVar
 
@@ -51,6 +51,8 @@ class RequiresPermission:
 
 
 Access = Public | Authenticated | RequiresPermission
+AccessDeclaration = Access | Mapping[str, Access]
+"""A single rule for every method, or one rule per HTTP method (``{"GET": ..., "POST": ...}``)."""
 PUBLIC = Public()
 AUTHENTICATED = Authenticated()
 
@@ -63,7 +65,14 @@ class DeclarationError(Exception):
 class RouteDeclaration:
     module: str
     feature: str | None
-    access: Access
+    access: Mapping[str, Access]
+
+    def for_method(self, method: str) -> Access:
+        rule = self.access.get(method.upper())
+        if rule is None:
+            # Methods without a rule (HEAD, OPTIONS) follow GET, else the first declared rule.
+            rule = self.access.get("GET") or next(iter(self.access.values()))
+        return rule
 
 
 def declaration_of(view_cls: type[Any]) -> RouteDeclaration:
@@ -74,7 +83,23 @@ def declaration_of(view_cls: type[Any]) -> RouteDeclaration:
     name = view_cls.__qualname__
     if not isinstance(module, str) or not module:
         raise DeclarationError(f"{name} does not declare `module`")
-    if not isinstance(access, (Public, Authenticated, RequiresPermission)):
+    rules: dict[str, Any]
+    if isinstance(access, (Public, Authenticated, RequiresPermission)):
+        rules = {m: access for m in ("GET", "POST", "PUT", "PATCH", "DELETE")}
+    elif isinstance(access, Mapping) and access:
+        rules = {str(k).upper(): v for k, v in access.items()}
+        methods = {m.upper() for m in getattr(view_cls, "http_method_names", ())} - {
+            "OPTIONS",
+            "HEAD",
+        }
+        missing = sorted(m for m in methods if hasattr(view_cls, m.lower()) and m not in rules)
+        if missing:
+            raise DeclarationError(f"{name} declares no access for {', '.join(missing)}")
+    else:
+        rules = {}
+    if not rules or not all(
+        isinstance(r, (Public, Authenticated, RequiresPermission)) for r in rules.values()
+    ):
         raise DeclarationError(
             f"{name} does not declare `access` (PUBLIC, AUTHENTICATED or RequiresPermission)"
         )
@@ -88,15 +113,16 @@ def declaration_of(view_cls: type[Any]) -> RouteDeclaration:
             raise DeclarationError(
                 f"{name}: feature {feature!r} does not belong to module {module!r}"
             )
-    if isinstance(access, RequiresPermission):
-        if not registry.has_permission(access.code):
-            raise DeclarationError(f"{name} requires unknown permission {access.code!r}")
-        owner = registry.permission(access.code)[0].key
-        if module != SYSTEM and owner != module:
-            raise DeclarationError(
-                f"{name}: permission {access.code!r} belongs to module {owner!r}"
-            )
-    return RouteDeclaration(module=module, feature=feature, access=access)
+    for rule in rules.values():
+        if isinstance(rule, RequiresPermission):
+            if not registry.has_permission(rule.code):
+                raise DeclarationError(f"{name} requires unknown permission {rule.code!r}")
+            owner = registry.permission(rule.code)[0].key
+            if module != SYSTEM and owner != module:
+                raise DeclarationError(
+                    f"{name}: permission {rule.code!r} belongs to module {owner!r}"
+                )
+    return RouteDeclaration(module=module, feature=feature, access=rules)
 
 
 def ensure_enabled(module: str, feature: str | None = None) -> None:
@@ -119,7 +145,8 @@ class GatePermission(BasePermission):
 
     def has_permission(self, request: "Request", view: "APIView") -> bool:
         declaration = declaration_of(type(view))
-        if not isinstance(declaration.access, Public):
+        access = declaration.for_method(request.method or "GET")
+        if not isinstance(access, Public):
             if not _is_authenticated(request.user):
                 raise drf.NotAuthenticated()
             # A user with a pending forced password change may use only the views that allow it
@@ -129,9 +156,9 @@ class GatePermission(BasePermission):
             ):
                 raise PasswordChangeRequired()
         ensure_enabled(declaration.module, declaration.feature)
-        if isinstance(declaration.access, RequiresPermission):
+        if isinstance(access, RequiresPermission):
             checker = runtime.current().permissions
-            if not checker.has_permission(request.user, declaration.access.code):
+            if not checker.has_permission(request.user, access.code):
                 raise drf.PermissionDenied()
         return True
 

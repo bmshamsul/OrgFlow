@@ -62,3 +62,8 @@ def override(
         yield replacement
     finally:
         configure(previous)
+
+
+def install_permission_checker(checker: PermissionChecker) -> None:
+    """Called once at startup by the accounts module (P1-F) to replace the deny-all checker."""
+    configure(Runtime(registry=current().registry, state=current().state, permissions=checker))

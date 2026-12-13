@@ -14,6 +14,7 @@ _ENTRIES: tuple[tuple[str, str], ...] = (
     ("role.create", "A role was created."),
     ("role.update", "A role's name, description or permissions changed."),
     ("role.deactivate", "A role was deactivated."),
+    ("role.reactivate", "A role was reactivated."),
     ("role.delete", "A role was deleted (only when unassigned)."),
     ("role_assignment.add", "A role was assigned to a user."),
     ("role_assignment.remove", "A role assignment was removed."),

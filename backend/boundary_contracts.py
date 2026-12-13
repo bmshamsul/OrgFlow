@@ -1,7 +1,8 @@
 """Custom import-linter contract for module boundaries (module-architecture.md 3, rules 1 and 6).
 
 For every module package ``<modules_package>.<key>``, code outside that package may import only
-``<modules_package>.<key>.interface`` (or its submodules). Imports of ``models``, ``services``,
+``<modules_package>.<key>.interface`` (or its submodules), and the root URLconf may import
+``<modules_package>.<key>.urls`` to route requests. Imports of ``models``, ``services``,
 ``selectors``, ``api`` or any other internal module from outside the package break the contract.
 """
 
@@ -13,6 +14,7 @@ class ModuleInterfacesContract(Contract):
     type_name = "module_interfaces"
 
     modules_package = fields.StringField()
+    root_urlconf = fields.StringField(required=False, default="")
 
     def check(self, graph: ImportGraph, verbose: bool) -> ContractCheck:
         root = str(self.modules_package)
@@ -28,6 +30,9 @@ class ModuleInterfacesContract(Contract):
                     continue
                 interface = package + ".interface"
                 if imported == interface or imported.startswith(interface + "."):
+                    continue
+                root_urlconf = str(self.root_urlconf or "")
+                if root_urlconf and importer == root_urlconf and imported == package + ".urls":
                     continue
                 details = graph.get_import_details(importer=importer, imported=imported)
                 lines = sorted({d["line_number"] for d in details})

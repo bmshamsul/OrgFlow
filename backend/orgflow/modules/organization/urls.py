@@ -1,0 +1,35 @@
+from django.urls import path
+
+from orgflow.modules.organization import api
+
+urlpatterns = [
+    path("organization", api.OrganizationView.as_view(), name="organization"),
+    path("departments", api.DepartmentListView.as_view(), name="departments"),
+    path(
+        "departments/<str:department_id>",
+        api.DepartmentDetailView.as_view(),
+        name="department-detail",
+    ),
+    path(
+        "departments/<str:department_id>/deactivate",
+        api.DepartmentDeactivateView.as_view(),
+        name="department-deactivate",
+    ),
+    path(
+        "departments/<str:department_id>/reactivate",
+        api.DepartmentReactivateView.as_view(),
+        name="department-reactivate",
+    ),
+    path("branches", api.BranchListView.as_view(), name="branches"),
+    path("branches/<str:branch_id>", api.BranchDetailView.as_view(), name="branch-detail"),
+    path(
+        "branches/<str:branch_id>/deactivate",
+        api.BranchDeactivateView.as_view(),
+        name="branch-deactivate",
+    ),
+    path(
+        "branches/<str:branch_id>/reactivate",
+        api.BranchReactivateView.as_view(),
+        name="branch-reactivate",
+    ),
+]

@@ -146,3 +146,132 @@ class PasswordResetToken(BaseModel):
 
     def __str__(self) -> str:
         return f"reset token of {self.user_id}"
+
+
+# --- Authorization (P1-F; authorization-model.md) -----------------------------------------------
+
+SCOPES = ("own", "reports", "department", "branch", "organization")
+
+
+class Permission(BaseModel):
+    """A permission code registered from module manifests at migrate time. Rows are never granted
+    to anyone automatically (authorization-model.md 6a rule R2)."""
+
+    class Category(models.TextChoices):
+        BUSINESS = "business", "Business"
+        MANAGEMENT = "management", "Installation management"
+
+    code = models.CharField(max_length=150, unique=True)
+    module = models.CharField(max_length=50)
+    description = models.CharField(max_length=300, blank=True, default="")
+    category = models.CharField(max_length=12, choices=Category.choices, default=Category.BUSINESS)
+    sensitive = models.BooleanField(default=False)
+    is_registered = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ("code",)
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(category__in=["business", "management"]),
+                name="chk_permission_category",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return self.code
+
+
+class Role(BaseModel):
+    """A named set of (permission, scope) grants. ``system_key`` marks built-in roles whose grants
+    come only from the versioned baseline (6a R1, R9)."""
+
+    name = models.CharField(max_length=100)
+    description = models.CharField(max_length=500, blank=True, default="")
+    system_key = models.CharField(max_length=50, null=True, blank=True, unique=True)  # noqa: DJ001
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ("name",)
+        constraints = [models.UniqueConstraint(Lower("name"), name="uniq_role_name")]
+
+    @property
+    def is_system(self) -> bool:
+        return bool(self.system_key)
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class RolePermission(BaseModel):
+    role = models.ForeignKey(Role, on_delete=models.CASCADE, related_name="grants")
+    permission = models.ForeignKey(Permission, on_delete=models.PROTECT, related_name="grants")
+    scope = models.CharField(max_length=12)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["role", "permission", "scope"], name="uniq_role_permission_scope"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(scope__in=list(SCOPES)), name="chk_role_permission_scope"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.role_id}:{self.permission_id}:{self.scope}"
+
+
+class UserRole(BaseModel):
+    """A role assignment. Access targets belong to exactly one assignment (DR-10c)."""
+
+    user = models.ForeignKey(User, on_delete=models.PROTECT, related_name="role_assignments")
+    role = models.ForeignKey(Role, on_delete=models.PROTECT, related_name="assignments")
+    assigned_by = models.ForeignKey(
+        User, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["user", "role"], name="uniq_user_role")]
+
+    def __str__(self) -> str:
+        return f"{self.user_id} has {self.role_id}"
+
+
+class RoleAssignmentTarget(BaseModel):
+    """An explicit department or branch range for the department/branch grants of one assignment."""
+
+    class Kind(models.TextChoices):
+        DEPARTMENT = "department", "Department"
+        BRANCH = "branch", "Branch"
+
+    assignment = models.ForeignKey(UserRole, on_delete=models.CASCADE, related_name="targets")
+    kind = models.CharField(max_length=12, choices=Kind.choices)
+    department = models.ForeignKey(
+        "organization.Department", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    branch = models.ForeignKey(
+        "organization.Branch", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    include_descendants = models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(kind="department", department__isnull=False, branch__isnull=True)
+                | models.Q(kind="branch", branch__isnull=False, department__isnull=True),
+                name="chk_target_kind",
+            ),
+            models.UniqueConstraint(
+                fields=["assignment", "department"],
+                condition=models.Q(kind="department"),
+                name="uniq_target_department",
+            ),
+            models.UniqueConstraint(
+                fields=["assignment", "branch"],
+                condition=models.Q(kind="branch"),
+                name="uniq_target_branch",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.kind} target of {self.assignment_id}"

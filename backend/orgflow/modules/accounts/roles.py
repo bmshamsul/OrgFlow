@@ -1,0 +1,553 @@
+"""Role administration with the escalation controls of authorization-model.md 6 and 6a.
+
+Every command takes the acting ``User``. Role and assignment management needs the permission at
+organization scope (DR-10d). Writes audit in the same transaction; denied self-assignment attempts
+are audited and then refused.
+"""
+
+import uuid
+from collections.abc import Iterable, Mapping
+from typing import Any
+
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import IntegrityError, transaction
+
+from orgflow.common.errors import (
+    Conflict,
+    DependencyViolation,
+    NotFound,
+    PermissionDenied,
+    StateInvalid,
+    ValidationFailed,
+)
+from orgflow.modules.accounts.authorization import administrator_role, forget, resolve
+from orgflow.modules.accounts.baseline import (
+    ADMINISTRATOR_NAME,
+    ORGANIZATION_ONLY,
+    PRIVILEGED_PERMISSIONS,
+)
+from orgflow.modules.accounts.models import (
+    SCOPES,
+    Permission,
+    Role,
+    RoleAssignmentTarget,
+    RolePermission,
+    User,
+    UserRole,
+)
+from orgflow.modules.audit.interface import Actor, record
+from orgflow.modules.organization.interface import branch as find_branch
+from orgflow.modules.organization.interface import department as find_department
+
+MODULE = "accounts"
+
+
+def _error(field: str, code: str, message: str) -> dict[str, str]:
+    return {"field": field, "code": code, "message": message}
+
+
+def _holds_org(actor: User, code: str) -> bool:
+    return resolve(actor, code).all
+
+
+def require_org(actor: User, code: str) -> None:
+    if not _holds_org(actor, code):
+        raise PermissionDenied()
+
+
+def _role(role_id: uuid.UUID | str, *, lock: bool = False) -> Role:
+    queryset = Role.objects.select_for_update() if lock else Role.objects
+    try:
+        return queryset.get(pk=role_id)
+    except (Role.DoesNotExist, ValueError, DjangoValidationError) as exc:
+        raise NotFound("Role not found.") from exc
+
+
+def _user(user_id: uuid.UUID | str, *, lock: bool = False) -> User:
+    queryset = User.objects.select_for_update() if lock else User.objects
+    try:
+        return queryset.get(pk=user_id)
+    except (User.DoesNotExist, ValueError, DjangoValidationError) as exc:
+        raise NotFound("User not found.") from exc
+
+
+def _grant_set(role: Role) -> set[tuple[str, str]]:
+    return {(g.permission.code, g.scope) for g in role.grants.select_related("permission")}
+
+
+def _sensitive_codes(codes: Iterable[str]) -> set[str]:
+    return set(
+        Permission.objects.filter(code__in=list(codes), sensitive=True).values_list(
+            "code", flat=True
+        )
+    )
+
+
+def _active_holders(role: Role) -> int:
+    return role.assignments.filter(user__is_active=True).count()
+
+
+def _parse_grants(raw: Any) -> set[tuple[str, str]]:
+    if not isinstance(raw, list):
+        raise ValidationFailed(
+            details=[_error("grants", "INVALID", "Give a list of {permission, scope}.")]
+        )
+    grants: set[tuple[str, str]] = set()
+    errors = []
+    known = set(Permission.objects.filter(is_registered=True).values_list("code", flat=True))
+    for index, item in enumerate(raw):
+        if not isinstance(item, Mapping) or set(item) - {"permission", "scope"}:
+            errors.append(
+                _error(f"grants.{index}", "INVALID", "Each grant is {permission, scope}.")
+            )
+            continue
+        code, scope = item.get("permission"), item.get("scope")
+        if code not in known:
+            errors.append(_error(f"grants.{index}.permission", "NOT_FOUND", "Unknown permission."))
+        elif scope not in SCOPES:
+            errors.append(
+                _error(
+                    f"grants.{index}.scope",
+                    "INVALID",
+                    "Scope must be one of " + ", ".join(SCOPES) + ".",
+                )
+            )
+        elif code in ORGANIZATION_ONLY and scope != "organization":
+            errors.append(
+                _error(
+                    f"grants.{index}.scope",
+                    "ORGANIZATION_ONLY",
+                    "This permission applies to the whole organization only.",
+                )
+            )
+        else:
+            grants.add((str(code), str(scope)))
+    if errors:
+        raise ValidationFailed(details=errors)
+    return grants
+
+
+def _check_grant_rights(actor: User, codes: set[str]) -> bool:
+    """Returns whether a sensitive permission is involved. Sensitive permissions need
+    ``accounts.role.grant_sensitive`` (6a R4); privileged ones need the actor to hold them."""
+    sensitive = _sensitive_codes(codes)
+    if sensitive and not _holds_org(actor, "accounts.role.grant_sensitive"):
+        raise PermissionDenied(
+            "Granting sensitive permissions requires accounts.role.grant_sensitive."
+        )
+    for code in codes & PRIVILEGED_PERMISSIONS:
+        if not _holds_org(actor, code):
+            raise PermissionDenied(f"Only a holder of {code} can grant it.")
+    return bool(sensitive)
+
+
+def _clean_name(data: Mapping[str, Any], *, required: bool) -> str | None:
+    if "name" not in data:
+        if required:
+            raise ValidationFailed(details=[_error("name", "REQUIRED", "This field is required.")])
+        return None
+    name = str(data["name"] or "").strip()
+    if not name or len(name) > 100:
+        raise ValidationFailed(details=[_error("name", "INVALID", "1 to 100 characters.")])
+    if name.lower() == ADMINISTRATOR_NAME.lower():
+        raise ValidationFailed(
+            details=[_error("name", "RESERVED", "This name belongs to a system role.")]
+        )
+    return name
+
+
+def _save_role(role: Role) -> None:
+    try:
+        with transaction.atomic():
+            role.save()
+    except IntegrityError as exc:
+        raise ValidationFailed(
+            details=[_error("name", "DUPLICATE", "A role with this name exists.")]
+        ) from exc
+
+
+def _replace_grants(role: Role, grants: set[tuple[str, str]]) -> None:
+    role.grants.all().delete()
+    permissions = {p.code: p for p in Permission.objects.filter(code__in={c for c, _ in grants})}
+    RolePermission.objects.bulk_create(
+        [RolePermission(role=role, permission=permissions[c], scope=s) for c, s in sorted(grants)]
+    )
+
+
+def _diff(before: set[tuple[str, str]], after: set[tuple[str, str]]) -> dict[str, list[str]]:
+    return {
+        "added": sorted(f"{c}:{s}" for c, s in after - before),
+        "removed": sorted(f"{c}:{s}" for c, s in before - after),
+    }
+
+
+@transaction.atomic
+def create_role(data: Mapping[str, Any], *, actor: User) -> Role:
+    require_org(actor, "accounts.role.manage")
+    unknown = sorted(set(data) - {"name", "description", "grants"})
+    if unknown:
+        raise ValidationFailed(
+            details=[_error(n, "UNKNOWN_FIELD", "Unknown field.") for n in unknown]
+        )
+    name = _clean_name(data, required=True)
+    grants = _parse_grants(data.get("grants", []))
+    sensitive = _check_grant_rights(actor, {c for c, _ in grants})
+    role = Role(name=name or "", description=str(data.get("description") or "").strip()[:500])
+    _save_role(role)
+    _replace_grants(role, grants)
+    record(
+        module=MODULE,
+        action="role.create",
+        entity_type="accounts.role",
+        entity_id=role.pk,
+        actor=Actor(actor.pk),
+        after={"name": role.name, "description": role.description},
+        context={"grants": _diff(set(), grants), "affected_users": 0},
+        security=sensitive,
+    )
+    return role
+
+
+@transaction.atomic
+def update_role(role_id: uuid.UUID | str, data: Mapping[str, Any], *, actor: User) -> Role:
+    require_org(actor, "accounts.role.manage")
+    role = _role(role_id, lock=True)
+    if role.is_system:
+        raise PermissionDenied("System roles cannot be changed.")
+    unknown = sorted(set(data) - {"name", "description", "grants"})
+    if unknown:
+        raise ValidationFailed(
+            details=[_error(n, "UNKNOWN_FIELD", "Unknown field.") for n in unknown]
+        )
+    before_grants = _grant_set(role)
+    before = {"name": role.name, "description": role.description}
+    name = _clean_name(data, required=False)
+    if name is not None:
+        role.name = name
+    if "description" in data:
+        role.description = str(data["description"] or "").strip()[:500]
+    sensitive = False
+    after_grants = before_grants
+    if "grants" in data:
+        after_grants = _parse_grants(data["grants"])
+        changed = {c for c, _ in after_grants ^ before_grants}
+        sensitive = _check_grant_rights(actor, changed) if changed else False
+        if role.assignments.exists() and _sensitive_codes(
+            {c for c, _ in after_grants - before_grants}
+        ):
+            # Adding a sensitive permission to an assigned role grants it to every holder.
+            sensitive = True
+    _save_role(role)
+    if after_grants != before_grants:
+        _replace_grants(role, after_grants)
+    record(
+        module=MODULE,
+        action="role.update",
+        entity_type="accounts.role",
+        entity_id=role.pk,
+        actor=Actor(actor.pk),
+        before=before,
+        after={"name": role.name, "description": role.description},
+        context={
+            "grants": _diff(before_grants, after_grants),
+            "affected_users": _active_holders(role),
+        },
+        security=sensitive,
+    )
+    return role
+
+
+@transaction.atomic
+def set_role_active(role_id: uuid.UUID | str, active: bool, *, actor: User) -> Role:
+    require_org(actor, "accounts.role.manage")
+    role = _role(role_id, lock=True)
+    if role.is_system:
+        raise PermissionDenied("System roles cannot be deactivated.")
+    if role.is_active == active:
+        raise StateInvalid("The role is already " + ("active." if active else "inactive."))
+    role.is_active = active
+    role.save()
+    record(
+        module=MODULE,
+        action="role.reactivate" if active else "role.deactivate",
+        entity_type="accounts.role",
+        entity_id=role.pk,
+        actor=Actor(actor.pk),
+        before={"is_active": not active},
+        after={"is_active": active},
+        context={"affected_users": _active_holders(role)},
+        security=bool(_sensitive_codes(c for c, _ in _grant_set(role))),
+    )
+    return role
+
+
+@transaction.atomic
+def delete_role(role_id: uuid.UUID | str, *, actor: User) -> None:
+    require_org(actor, "accounts.role.manage")
+    role = _role(role_id, lock=True)
+    if role.is_system:
+        raise PermissionDenied("System roles cannot be deleted.")
+    if role.assignments.exists():
+        raise DependencyViolation("The role is assigned; remove the assignments first.")
+    grants = _grant_set(role)
+    record(
+        module=MODULE,
+        action="role.delete",
+        entity_type="accounts.role",
+        entity_id=role.pk,
+        actor=Actor(actor.pk),
+        before={"name": role.name, "description": role.description},
+        context={"grants": _diff(grants, set())},
+    )
+    role.delete()
+
+
+# --- assignments and targets --------------------------------------------------------------------
+
+
+def _deny_self(actor: User, user: User, action: str, entity_id: Any) -> None:
+    """R5: no self-assignment. The attempt is audited (committed) and then refused."""
+    if actor.pk == user.pk:
+        with transaction.atomic():
+            record(
+                module=MODULE,
+                action=action,
+                entity_type="accounts.user",
+                entity_id=entity_id,
+                actor=Actor(actor.pk),
+                context={"outcome": "denied", "reason": "self_assignment"},
+                security=True,
+            )
+        raise PermissionDenied("You cannot change your own role assignments.")
+
+
+def _parse_targets(raw: Any) -> list[tuple[str, uuid.UUID, bool]]:
+    if raw in (None, []):
+        return []
+    if not isinstance(raw, list):
+        raise ValidationFailed(details=[_error("targets", "INVALID", "Give a list of targets.")])
+    result: list[tuple[str, uuid.UUID, bool]] = []
+    errors = []
+    for index, item in enumerate(raw):
+        if not isinstance(item, Mapping) or set(item) - {"kind", "id", "include_descendants"}:
+            errors.append(
+                _error(
+                    f"targets.{index}", "INVALID", "Each target is {kind, id, include_descendants}."
+                )
+            )
+            continue
+        kind = item.get("kind")
+        target_id = str(item.get("id") or "")
+        found: Any = None
+        if kind == "department":
+            found = find_department(target_id)
+        elif kind == "branch":
+            found = find_branch(target_id)
+        if kind not in ("department", "branch"):
+            errors.append(
+                _error(f"targets.{index}.kind", "INVALID", "Kind is department or branch.")
+            )
+        elif found is None:
+            errors.append(_error(f"targets.{index}.id", "NOT_FOUND", f"Active {kind} not found."))
+        else:
+            include = item.get("include_descendants", True)
+            if not isinstance(include, bool):
+                errors.append(
+                    _error(
+                        f"targets.{index}.include_descendants", "INVALID", "Must be true or false."
+                    )
+                )
+            else:
+                result.append((str(kind), found.pk, include if kind == "department" else False))
+    if errors:
+        raise ValidationFailed(details=errors)
+    return result
+
+
+def _create_targets(assignment: UserRole, targets: list[tuple[str, uuid.UUID, bool]]) -> None:
+    for kind, target_id, include in targets:
+        try:
+            with transaction.atomic():
+                RoleAssignmentTarget.objects.create(
+                    assignment=assignment,
+                    kind=kind,
+                    department_id=target_id if kind == "department" else None,
+                    branch_id=target_id if kind == "branch" else None,
+                    include_descendants=include,
+                )
+        except IntegrityError as exc:
+            raise ValidationFailed(
+                details=[_error("targets", "DUPLICATE", "Duplicate target.")]
+            ) from exc
+
+
+def _assignment_rights(actor: User, role: Role) -> bool:
+    """Who may assign or remove ``role`` (6 and 6a). Returns whether it is security-relevant."""
+    require_org(actor, "accounts.user.assign_role")
+    if role.is_system and not _holds_org(actor, "accounts.admin_role.assign"):
+        raise PermissionDenied(
+            "Assigning the Administrator role requires accounts.admin_role.assign."
+        )
+    codes = {c for c, _ in _grant_set(role)}
+    sensitive = _check_grant_rights(
+        actor,
+        codes - {"accounts.admin_role.assign", "accounts.role.grant_sensitive"}
+        if role.is_system
+        else codes,
+    )
+    return sensitive or role.is_system
+
+
+def assign_role(
+    user_id: uuid.UUID | str, role_id: uuid.UUID | str, *, targets: Any = None, actor: User
+) -> UserRole:
+    user = _user(user_id)
+    _deny_self(actor, user, "role_assignment.add", user.pk)
+    return _assign_role(user, role_id, targets, actor)
+
+
+@transaction.atomic
+def _assign_role(user: User, role_id: uuid.UUID | str, targets: Any, actor: User) -> UserRole:
+    role = _role(role_id)
+    security = _assignment_rights(actor, role)
+    if not role.is_active:
+        raise StateInvalid("The role is inactive.")
+    if not user.is_active:
+        raise StateInvalid("The user is inactive.")
+    parsed = _parse_targets(targets)
+    try:
+        with transaction.atomic():
+            assignment = UserRole.objects.create(user=user, role=role, assigned_by=actor)
+    except IntegrityError as exc:
+        raise Conflict("The user already has this role.") from exc
+    _create_targets(assignment, parsed)
+    record(
+        module=MODULE,
+        action="role_assignment.add",
+        entity_type="accounts.userrole",
+        entity_id=assignment.pk,
+        actor=Actor(actor.pk),
+        after={"user_id": user.pk, "role_id": role.pk, "role_name": role.name},
+        context={"targets": [f"{k}:{t}" for k, t, _ in parsed]},
+        security=security,
+    )
+    forget(user)
+    return assignment
+
+
+def _assignment(assignment_id: uuid.UUID | str, *, lock: bool = False) -> UserRole:
+    try:
+        if lock:
+            UserRole.objects.select_for_update().filter(pk=assignment_id).first()
+        return UserRole.objects.select_related("role", "user").get(pk=assignment_id)
+    except (UserRole.DoesNotExist, ValueError, DjangoValidationError) as exc:
+        raise NotFound("Role assignment not found.") from exc
+
+
+def active_administrator_count(*, exclude_user: uuid.UUID | None = None) -> int:
+    queryset = UserRole.objects.filter(role=administrator_role(), user__is_active=True)
+    if exclude_user is not None:
+        queryset = queryset.exclude(user_id=exclude_user)
+    return queryset.count()
+
+
+def lock_administrators() -> None:
+    """Serialize changes that could remove the last administrator (row lock on the system role)."""
+    Role.objects.select_for_update().get(pk=administrator_role().pk)
+
+
+def remove_assignment(assignment_id: uuid.UUID | str, *, actor: User) -> None:
+    assignment = _assignment(assignment_id)
+    _deny_self(actor, assignment.user, "role_assignment.remove", assignment.user_id)
+    return _remove_assignment(assignment_id, actor=actor)
+
+
+@transaction.atomic
+def _remove_assignment(assignment_id: uuid.UUID | str, *, actor: User) -> None:
+    assignment = _assignment(assignment_id)
+    security = _assignment_rights(actor, assignment.role)
+    if assignment.role.is_system:
+        lock_administrators()
+        if (
+            assignment.user.is_active
+            and active_administrator_count(exclude_user=assignment.user_id) == 0
+        ):
+            raise DependencyViolation("This is the last active administrator.")
+    record(
+        module=MODULE,
+        action="role_assignment.remove",
+        entity_type="accounts.userrole",
+        entity_id=assignment.pk,
+        actor=Actor(actor.pk),
+        before={
+            "user_id": assignment.user_id,
+            "role_id": assignment.role_id,
+            "role_name": assignment.role.name,
+        },
+        security=security,
+    )
+    assignment.targets.all().delete()
+    assignment.delete()
+    forget(assignment.user)
+
+
+def add_targets(assignment_id: uuid.UUID | str, targets: Any, *, actor: User) -> UserRole:
+    assignment = _assignment(assignment_id)
+    _deny_self(actor, assignment.user, "role_assignment_target.add", assignment.user_id)
+    return _add_targets(assignment_id, targets, actor=actor)
+
+
+@transaction.atomic
+def _add_targets(assignment_id: uuid.UUID | str, targets: Any, *, actor: User) -> UserRole:
+    assignment = _assignment(assignment_id, lock=True)
+    security = _assignment_rights(actor, assignment.role)
+    parsed = _parse_targets(targets)
+    if not parsed:
+        raise ValidationFailed(details=[_error("targets", "REQUIRED", "Give at least one target.")])
+    _create_targets(assignment, parsed)
+    record(
+        module=MODULE,
+        action="role_assignment_target.add",
+        entity_type="accounts.userrole",
+        entity_id=assignment.pk,
+        actor=Actor(actor.pk),
+        context={"targets": [f"{k}:{t}" for k, t, _ in parsed]},
+        security=security,
+    )
+    return assignment
+
+
+def remove_target(
+    assignment_id: uuid.UUID | str, target_id: uuid.UUID | str, *, actor: User
+) -> None:
+    assignment = _assignment(assignment_id)
+    _deny_self(actor, assignment.user, "role_assignment_target.remove", assignment.user_id)
+    return _remove_target(assignment_id, target_id, actor=actor)
+
+
+@transaction.atomic
+def _remove_target(
+    assignment_id: uuid.UUID | str, target_id: uuid.UUID | str, *, actor: User
+) -> None:
+    assignment = _assignment(assignment_id, lock=True)
+    security = _assignment_rights(actor, assignment.role)
+    try:
+        target = assignment.targets.get(pk=target_id)
+    except (RoleAssignmentTarget.DoesNotExist, ValueError, DjangoValidationError) as exc:
+        raise NotFound("Target not found.") from exc
+    record(
+        module=MODULE,
+        action="role_assignment_target.remove",
+        entity_type="accounts.userrole",
+        entity_id=assignment.pk,
+        actor=Actor(actor.pk),
+        context={"target": f"{target.kind}:{target.department_id or target.branch_id}"},
+        security=security,
+    )
+    target.delete()
+
+
+def targets_referencing_department(department_id: uuid.UUID) -> int:
+    return RoleAssignmentTarget.objects.filter(
+        kind="department", department_id=department_id
+    ).count()

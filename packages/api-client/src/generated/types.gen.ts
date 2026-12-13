@@ -4,6 +4,75 @@ export type ClientOptions = {
     baseUrl: `${string}://${string}` | (string & {});
 };
 
+export type AccessTarget = {
+    id: string;
+    kind: string;
+    target_id: string;
+    include_descendants: boolean;
+};
+
+export type AccessTargetWrite = {
+    kind: KindEnum;
+    id: string;
+    include_descendants?: boolean;
+};
+
+export type AccessTargetsAdd = {
+    targets: Array<AccessTargetWrite>;
+};
+
+export type AuditEntry = {
+    id: string;
+    at: string;
+    actor_type: string;
+    actor_user_id: string | null;
+    module: string;
+    action: string;
+    entity_type: string;
+    entity_id: string;
+    changes: {
+        [key: string]: unknown;
+    };
+    context: {
+        [key: string]: unknown;
+    };
+    severity: string;
+    request_id: string | null;
+    ip: string | null;
+};
+
+export type AuditEntryFeed = {
+    next: string | null;
+    results: Array<AuditEntry>;
+};
+
+export type Branch = {
+    id: string;
+    name: string;
+    code: string;
+    address: string;
+    city: string;
+    country: string;
+    phone: string;
+    is_active: boolean;
+};
+
+export type BranchPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<Branch>;
+};
+
+export type BranchWrite = {
+    name?: string;
+    code?: string;
+    address?: string;
+    city?: string;
+    country?: string;
+    phone?: string;
+};
+
 export type Credentials = {
     email: string;
     password: string;
@@ -13,11 +82,108 @@ export type CsrfToken = {
     csrf_token: string;
 };
 
+export type DeactivateDepartment = {
+    confirm?: boolean;
+};
+
+export type Department = {
+    id: string;
+    name: string;
+    code: string;
+    description: string;
+    parent_id: string | null;
+    head_id: string | null;
+    is_active: boolean;
+};
+
+export type DepartmentPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<Department>;
+};
+
+export type DepartmentWrite = {
+    name?: string;
+    code?: string;
+    description?: string;
+    parent_id?: string | null;
+    head_id?: string | null;
+};
+
+export type EffectiveAccess = {
+    scope: ScopeSet;
+    permission: string;
+};
+
+export type Employee = {
+    id: string;
+    employee_code: string;
+    first_name: string;
+    last_name: string;
+    full_name: string;
+    job_title: string;
+    work_email: string;
+    work_phone: string;
+    department: NamedRef | null;
+    branch: NamedRef | null;
+    manager: EmployeeRef | null;
+    status: string;
+    joined_on: string | null;
+    left_on: string | null;
+    /**
+     * Only for holders of accounts.user.view at organization scope.
+     */
+    user_id?: string | null;
+};
+
+export type EmployeeDeactivate = {
+    left_on?: string | null;
+    replacement_manager_id?: string | null;
+};
+
+export type EmployeePage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<Employee>;
+};
+
+export type EmployeeRef = {
+    id: string;
+    employee_code: string;
+    full_name: string;
+};
+
 export type EmployeeSummary = {
     id: string;
     employee_code: string;
     full_name: string;
     job_title: string;
+};
+
+export type EmployeeTransfer = {
+    department_id?: string;
+    branch_id?: string;
+};
+
+export type EmployeeWrite = {
+    employee_code?: string;
+    first_name?: string;
+    last_name?: string;
+    job_title?: string;
+    work_email?: string;
+    work_phone?: string;
+    joined_on?: string | null;
+    /**
+     * Create only; use transfer to change.
+     */
+    department_id?: string;
+    /**
+     * Create only; use transfer to change.
+     */
+    branch_id?: string;
+    manager_id?: string | null;
 };
 
 export type ErrorBody = {
@@ -37,8 +203,39 @@ export type ErrorResponse = {
     error: ErrorBody;
 };
 
+export type Grant = {
+    permission: string;
+    scope: string;
+};
+
 export type Health = {
     status: string;
+};
+
+/**
+ * * `department` - department
+ * * `branch` - branch
+ */
+export type KindEnum = 'department' | 'branch';
+
+export type LinkEmployee = {
+    employee_id: string | null;
+};
+
+export type LoginEvent = {
+    id: number;
+    at: string;
+    user_id: string | null;
+    ip: string | null;
+    channel: string;
+    outcome: string;
+    reason: string;
+    user_agent: string;
+};
+
+export type LoginEventFeed = {
+    next: string | null;
+    results: Array<LoginEvent>;
 };
 
 export type Me = {
@@ -46,9 +243,105 @@ export type Me = {
     employee: EmployeeSummary | null;
 };
 
+export type NamedRef = {
+    id: string;
+    name: string;
+};
+
+export type Organization = {
+    id: string;
+    name: string;
+    legal_name: string;
+    email: string;
+    phone: string;
+    address: string;
+    website: string;
+    country: string;
+    base_currency: string;
+    timezone: string;
+    language: string;
+    weekly_off_days: Array<string>;
+    updated_at: string;
+};
+
 export type PasswordChange = {
     current_password: string;
     new_password: string;
+};
+
+export type PatchedBranchWrite = {
+    name?: string;
+    code?: string;
+    address?: string;
+    city?: string;
+    country?: string;
+    phone?: string;
+};
+
+export type PatchedDepartmentWrite = {
+    name?: string;
+    code?: string;
+    description?: string;
+    parent_id?: string | null;
+    head_id?: string | null;
+};
+
+export type PatchedEmployeeWrite = {
+    employee_code?: string;
+    first_name?: string;
+    last_name?: string;
+    job_title?: string;
+    work_email?: string;
+    work_phone?: string;
+    joined_on?: string | null;
+    /**
+     * Create only; use transfer to change.
+     */
+    department_id?: string;
+    /**
+     * Create only; use transfer to change.
+     */
+    branch_id?: string;
+    manager_id?: string | null;
+};
+
+export type PatchedOrganizationUpdate = {
+    name?: string;
+    legal_name?: string;
+    email?: string;
+    phone?: string;
+    address?: string;
+    website?: string;
+    country?: string;
+    base_currency?: string;
+    timezone?: string;
+    language?: string;
+    weekly_off_days?: Array<string>;
+};
+
+export type PatchedRoleWrite = {
+    name?: string;
+    description?: string;
+    grants?: Array<Grant>;
+};
+
+export type PatchedUserUpdate = {
+    display_name?: string;
+};
+
+export type Permission = {
+    code: string;
+    module: string;
+    description: string;
+    category: string;
+    sensitive: boolean;
+};
+
+export type PermissionPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<Permission>;
 };
 
 export type RefreshRequest = {
@@ -62,6 +355,77 @@ export type ResetConfirm = {
 
 export type ResetRequest = {
     email: string;
+};
+
+export type Revoked = {
+    revoked_sessions: number;
+};
+
+export type Role = {
+    id: string;
+    name: string;
+    description: string;
+    is_system: boolean;
+    is_active: boolean;
+    grants: Array<Grant>;
+    active_holders: number;
+};
+
+export type RoleAssignment = {
+    id: string;
+    user_id: string;
+    role: RoleRef;
+    targets: Array<AccessTarget>;
+    created_at: string;
+};
+
+export type RoleAssignmentCreate = {
+    user_id: string;
+    role_id: string;
+    targets?: Array<AccessTargetWrite>;
+};
+
+export type RoleAssignmentPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<RoleAssignment>;
+};
+
+export type RolePage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<Role>;
+};
+
+export type RoleRef = {
+    id: string;
+    name: string;
+    is_system: boolean;
+};
+
+export type RoleWrite = {
+    name?: string;
+    description?: string;
+    grants?: Array<Grant>;
+};
+
+export type ScopeSet = {
+    all: boolean;
+    own_account: boolean;
+    employee_ids: Array<string>;
+    department_ids: Array<string>;
+    branch_ids: Array<string>;
+};
+
+export type SensitiveAccess = {
+    results: Array<SensitiveHolders>;
+};
+
+export type SensitiveHolders = {
+    permission: string;
+    users: Array<User>;
 };
 
 export type SystemInfo = {
@@ -86,12 +450,72 @@ export type TokenRequest = {
     device_label?: string;
 };
 
+export type User = {
+    id: string;
+    email: string;
+    display_name: string;
+    is_active: boolean;
+    must_change_password: boolean;
+    employee: UserEmployeeRef | null;
+    last_login_at: string | null;
+    created_at: string;
+};
+
+export type UserCreate = {
+    email: string;
+    display_name?: string;
+    employee_id?: string | null;
+};
+
+export type UserEmployeeRef = {
+    id: string;
+    employee_code: string;
+    full_name: string;
+};
+
+export type UserPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<User>;
+};
+
 export type UserSummary = {
     id: string;
     email: string;
     display_name: string;
     must_change_password: boolean;
 };
+
+export type UserWithTemporaryPassword = {
+    user: User;
+    /**
+     * Shown once; the user must change it at first login.
+     */
+    temporary_password: string;
+};
+
+export type AuditEntriesListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Opaque cursor
+         */
+        cursor?: string;
+        /**
+         * Items (max 100)
+         */
+        limit?: number;
+    };
+    url: '/api/v1/audit-entries';
+};
+
+export type AuditEntriesListResponses = {
+    200: AuditEntryFeed;
+};
+
+export type AuditEntriesListResponse = AuditEntriesListResponses[keyof AuditEntriesListResponses];
 
 export type AuthCsrfData = {
     body?: never;
@@ -293,6 +717,387 @@ export type AuthTokenRefreshResponses = {
 
 export type AuthTokenRefreshResponse = AuthTokenRefreshResponses[keyof AuthTokenRefreshResponses];
 
+export type BranchesListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+    };
+    url: '/api/v1/branches';
+};
+
+export type BranchesListResponses = {
+    200: BranchPage;
+};
+
+export type BranchesListResponse = BranchesListResponses[keyof BranchesListResponses];
+
+export type BranchesCreateData = {
+    body?: BranchWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/branches';
+};
+
+export type BranchesCreateResponses = {
+    201: Branch;
+};
+
+export type BranchesCreateResponse = BranchesCreateResponses[keyof BranchesCreateResponses];
+
+export type BranchesGetData = {
+    body?: never;
+    path: {
+        branch_id: string;
+    };
+    query?: never;
+    url: '/api/v1/branches/{branch_id}';
+};
+
+export type BranchesGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type BranchesGetError = BranchesGetErrors[keyof BranchesGetErrors];
+
+export type BranchesGetResponses = {
+    200: Branch;
+};
+
+export type BranchesGetResponse = BranchesGetResponses[keyof BranchesGetResponses];
+
+export type BranchesUpdateData = {
+    body?: PatchedBranchWrite;
+    path: {
+        branch_id: string;
+    };
+    query?: never;
+    url: '/api/v1/branches/{branch_id}';
+};
+
+export type BranchesUpdateResponses = {
+    200: Branch;
+};
+
+export type BranchesUpdateResponse = BranchesUpdateResponses[keyof BranchesUpdateResponses];
+
+export type BranchesDeactivateData = {
+    body?: never;
+    path: {
+        branch_id: string;
+    };
+    query?: never;
+    url: '/api/v1/branches/{branch_id}/deactivate';
+};
+
+export type BranchesDeactivateResponses = {
+    200: Branch;
+};
+
+export type BranchesDeactivateResponse = BranchesDeactivateResponses[keyof BranchesDeactivateResponses];
+
+export type BranchesReactivateData = {
+    body?: never;
+    path: {
+        branch_id: string;
+    };
+    query?: never;
+    url: '/api/v1/branches/{branch_id}/reactivate';
+};
+
+export type BranchesReactivateResponses = {
+    200: Branch;
+};
+
+export type BranchesReactivateResponse = BranchesReactivateResponses[keyof BranchesReactivateResponses];
+
+export type DepartmentsListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+    };
+    url: '/api/v1/departments';
+};
+
+export type DepartmentsListResponses = {
+    200: DepartmentPage;
+};
+
+export type DepartmentsListResponse = DepartmentsListResponses[keyof DepartmentsListResponses];
+
+export type DepartmentsCreateData = {
+    body?: DepartmentWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/departments';
+};
+
+export type DepartmentsCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type DepartmentsCreateError = DepartmentsCreateErrors[keyof DepartmentsCreateErrors];
+
+export type DepartmentsCreateResponses = {
+    201: Department;
+};
+
+export type DepartmentsCreateResponse = DepartmentsCreateResponses[keyof DepartmentsCreateResponses];
+
+export type DepartmentsGetData = {
+    body?: never;
+    path: {
+        department_id: string;
+    };
+    query?: never;
+    url: '/api/v1/departments/{department_id}';
+};
+
+export type DepartmentsGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type DepartmentsGetError = DepartmentsGetErrors[keyof DepartmentsGetErrors];
+
+export type DepartmentsGetResponses = {
+    200: Department;
+};
+
+export type DepartmentsGetResponse = DepartmentsGetResponses[keyof DepartmentsGetResponses];
+
+export type DepartmentsUpdateData = {
+    body?: PatchedDepartmentWrite;
+    path: {
+        department_id: string;
+    };
+    query?: never;
+    url: '/api/v1/departments/{department_id}';
+};
+
+export type DepartmentsUpdateErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type DepartmentsUpdateError = DepartmentsUpdateErrors[keyof DepartmentsUpdateErrors];
+
+export type DepartmentsUpdateResponses = {
+    200: Department;
+};
+
+export type DepartmentsUpdateResponse = DepartmentsUpdateResponses[keyof DepartmentsUpdateResponses];
+
+export type DepartmentsDeactivateData = {
+    body?: DeactivateDepartment;
+    path: {
+        department_id: string;
+    };
+    query?: never;
+    url: '/api/v1/departments/{department_id}/deactivate';
+};
+
+export type DepartmentsDeactivateErrors = {
+    /**
+     * DEPENDENCY_VIOLATION or STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type DepartmentsDeactivateError = DepartmentsDeactivateErrors[keyof DepartmentsDeactivateErrors];
+
+export type DepartmentsDeactivateResponses = {
+    200: Department;
+};
+
+export type DepartmentsDeactivateResponse = DepartmentsDeactivateResponses[keyof DepartmentsDeactivateResponses];
+
+export type DepartmentsReactivateData = {
+    body?: never;
+    path: {
+        department_id: string;
+    };
+    query?: never;
+    url: '/api/v1/departments/{department_id}/reactivate';
+};
+
+export type DepartmentsReactivateResponses = {
+    200: Department;
+};
+
+export type DepartmentsReactivateResponse = DepartmentsReactivateResponses[keyof DepartmentsReactivateResponses];
+
+export type EmployeesListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+    };
+    url: '/api/v1/employees';
+};
+
+export type EmployeesListErrors = {
+    /**
+     * INVALID_FILTER
+     */
+    400: ErrorResponse;
+};
+
+export type EmployeesListError = EmployeesListErrors[keyof EmployeesListErrors];
+
+export type EmployeesListResponses = {
+    200: EmployeePage;
+};
+
+export type EmployeesListResponse = EmployeesListResponses[keyof EmployeesListResponses];
+
+export type EmployeesCreateData = {
+    body?: EmployeeWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/employees';
+};
+
+export type EmployeesCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type EmployeesCreateError = EmployeesCreateErrors[keyof EmployeesCreateErrors];
+
+export type EmployeesCreateResponses = {
+    201: Employee;
+};
+
+export type EmployeesCreateResponse = EmployeesCreateResponses[keyof EmployeesCreateResponses];
+
+export type EmployeesGetData = {
+    body?: never;
+    path: {
+        employee_id: string;
+    };
+    query?: never;
+    url: '/api/v1/employees/{employee_id}';
+};
+
+export type EmployeesGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type EmployeesGetError = EmployeesGetErrors[keyof EmployeesGetErrors];
+
+export type EmployeesGetResponses = {
+    200: Employee;
+};
+
+export type EmployeesGetResponse = EmployeesGetResponses[keyof EmployeesGetResponses];
+
+export type EmployeesUpdateData = {
+    body?: PatchedEmployeeWrite;
+    path: {
+        employee_id: string;
+    };
+    query?: never;
+    url: '/api/v1/employees/{employee_id}';
+};
+
+export type EmployeesUpdateResponses = {
+    200: Employee;
+};
+
+export type EmployeesUpdateResponse = EmployeesUpdateResponses[keyof EmployeesUpdateResponses];
+
+export type EmployeesDeactivateData = {
+    body?: EmployeeDeactivate;
+    path: {
+        employee_id: string;
+    };
+    query?: never;
+    url: '/api/v1/employees/{employee_id}/deactivate';
+};
+
+export type EmployeesDeactivateErrors = {
+    /**
+     * DEPENDENCY_VIOLATION
+     */
+    409: ErrorResponse;
+};
+
+export type EmployeesDeactivateError = EmployeesDeactivateErrors[keyof EmployeesDeactivateErrors];
+
+export type EmployeesDeactivateResponses = {
+    200: Employee;
+};
+
+export type EmployeesDeactivateResponse = EmployeesDeactivateResponses[keyof EmployeesDeactivateResponses];
+
+export type EmployeesReactivateData = {
+    body?: never;
+    path: {
+        employee_id: string;
+    };
+    query?: never;
+    url: '/api/v1/employees/{employee_id}/reactivate';
+};
+
+export type EmployeesReactivateResponses = {
+    200: Employee;
+};
+
+export type EmployeesReactivateResponse = EmployeesReactivateResponses[keyof EmployeesReactivateResponses];
+
+export type EmployeesTransferData = {
+    body?: EmployeeTransfer;
+    path: {
+        employee_id: string;
+    };
+    query?: never;
+    url: '/api/v1/employees/{employee_id}/transfer';
+};
+
+export type EmployeesTransferResponses = {
+    200: Employee;
+};
+
+export type EmployeesTransferResponse = EmployeesTransferResponses[keyof EmployeesTransferResponses];
+
 export type HealthData = {
     body?: never;
     path?: never;
@@ -318,6 +1123,28 @@ export type HealthResponses = {
 
 export type HealthResponse = HealthResponses[keyof HealthResponses];
 
+export type LoginEventsListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Opaque cursor
+         */
+        cursor?: string;
+        /**
+         * Items (max 100)
+         */
+        limit?: number;
+    };
+    url: '/api/v1/login-events';
+};
+
+export type LoginEventsListResponses = {
+    200: LoginEventFeed;
+};
+
+export type LoginEventsListResponse = LoginEventsListResponses[keyof LoginEventsListResponses];
+
 export type MeData = {
     body?: never;
     path?: never;
@@ -330,6 +1157,339 @@ export type MeResponses = {
 };
 
 export type MeResponse = MeResponses[keyof MeResponses];
+
+export type OrganizationGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/organization';
+};
+
+export type OrganizationGetResponses = {
+    200: Organization;
+};
+
+export type OrganizationGetResponse = OrganizationGetResponses[keyof OrganizationGetResponses];
+
+export type OrganizationUpdateData = {
+    body?: PatchedOrganizationUpdate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/organization';
+};
+
+export type OrganizationUpdateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+};
+
+export type OrganizationUpdateError = OrganizationUpdateErrors[keyof OrganizationUpdateErrors];
+
+export type OrganizationUpdateResponses = {
+    200: Organization;
+};
+
+export type OrganizationUpdateResponse = OrganizationUpdateResponses[keyof OrganizationUpdateResponses];
+
+export type PermissionsListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+    };
+    url: '/api/v1/permissions';
+};
+
+export type PermissionsListResponses = {
+    200: PermissionPage;
+};
+
+export type PermissionsListResponse = PermissionsListResponses[keyof PermissionsListResponses];
+
+export type RoleAssignmentsListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+    };
+    url: '/api/v1/role-assignments';
+};
+
+export type RoleAssignmentsListResponses = {
+    200: RoleAssignmentPage;
+};
+
+export type RoleAssignmentsListResponse = RoleAssignmentsListResponses[keyof RoleAssignmentsListResponses];
+
+export type RoleAssignmentsCreateData = {
+    body: RoleAssignmentCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/role-assignments';
+};
+
+export type RoleAssignmentsCreateErrors = {
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type RoleAssignmentsCreateError = RoleAssignmentsCreateErrors[keyof RoleAssignmentsCreateErrors];
+
+export type RoleAssignmentsCreateResponses = {
+    201: RoleAssignment;
+};
+
+export type RoleAssignmentsCreateResponse = RoleAssignmentsCreateResponses[keyof RoleAssignmentsCreateResponses];
+
+export type RoleAssignmentsDeleteData = {
+    body?: never;
+    path: {
+        assignment_id: string;
+    };
+    query?: never;
+    url: '/api/v1/role-assignments/{assignment_id}';
+};
+
+export type RoleAssignmentsDeleteErrors = {
+    /**
+     * DEPENDENCY_VIOLATION (last administrator)
+     */
+    409: ErrorResponse;
+};
+
+export type RoleAssignmentsDeleteError = RoleAssignmentsDeleteErrors[keyof RoleAssignmentsDeleteErrors];
+
+export type RoleAssignmentsDeleteResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type RoleAssignmentsDeleteResponse = RoleAssignmentsDeleteResponses[keyof RoleAssignmentsDeleteResponses];
+
+export type RoleAssignmentsGetData = {
+    body?: never;
+    path: {
+        assignment_id: string;
+    };
+    query?: never;
+    url: '/api/v1/role-assignments/{assignment_id}';
+};
+
+export type RoleAssignmentsGetResponses = {
+    200: RoleAssignment;
+};
+
+export type RoleAssignmentsGetResponse = RoleAssignmentsGetResponses[keyof RoleAssignmentsGetResponses];
+
+export type RoleAssignmentTargetsAddData = {
+    body: AccessTargetsAdd;
+    path: {
+        assignment_id: string;
+    };
+    query?: never;
+    url: '/api/v1/role-assignments/{assignment_id}/targets';
+};
+
+export type RoleAssignmentTargetsAddResponses = {
+    200: RoleAssignment;
+};
+
+export type RoleAssignmentTargetsAddResponse = RoleAssignmentTargetsAddResponses[keyof RoleAssignmentTargetsAddResponses];
+
+export type RoleAssignmentTargetsRemoveData = {
+    body?: never;
+    path: {
+        assignment_id: string;
+        target_id: string;
+    };
+    query?: never;
+    url: '/api/v1/role-assignments/{assignment_id}/targets/{target_id}';
+};
+
+export type RoleAssignmentTargetsRemoveResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type RoleAssignmentTargetsRemoveResponse = RoleAssignmentTargetsRemoveResponses[keyof RoleAssignmentTargetsRemoveResponses];
+
+export type RolesListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+    };
+    url: '/api/v1/roles';
+};
+
+export type RolesListResponses = {
+    200: RolePage;
+};
+
+export type RolesListResponse = RolesListResponses[keyof RolesListResponses];
+
+export type RolesCreateData = {
+    body?: RoleWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/roles';
+};
+
+export type RolesCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+};
+
+export type RolesCreateError = RolesCreateErrors[keyof RolesCreateErrors];
+
+export type RolesCreateResponses = {
+    201: Role;
+};
+
+export type RolesCreateResponse = RolesCreateResponses[keyof RolesCreateResponses];
+
+export type RolesDeleteData = {
+    body?: never;
+    path: {
+        role_id: string;
+    };
+    query?: never;
+    url: '/api/v1/roles/{role_id}';
+};
+
+export type RolesDeleteErrors = {
+    /**
+     * DEPENDENCY_VIOLATION
+     */
+    409: ErrorResponse;
+};
+
+export type RolesDeleteError = RolesDeleteErrors[keyof RolesDeleteErrors];
+
+export type RolesDeleteResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type RolesDeleteResponse = RolesDeleteResponses[keyof RolesDeleteResponses];
+
+export type RolesGetData = {
+    body?: never;
+    path: {
+        role_id: string;
+    };
+    query?: never;
+    url: '/api/v1/roles/{role_id}';
+};
+
+export type RolesGetResponses = {
+    200: Role;
+};
+
+export type RolesGetResponse = RolesGetResponses[keyof RolesGetResponses];
+
+export type RolesUpdateData = {
+    body?: PatchedRoleWrite;
+    path: {
+        role_id: string;
+    };
+    query?: never;
+    url: '/api/v1/roles/{role_id}';
+};
+
+export type RolesUpdateResponses = {
+    200: Role;
+};
+
+export type RolesUpdateResponse = RolesUpdateResponses[keyof RolesUpdateResponses];
+
+export type RolesDeactivateData = {
+    body?: never;
+    path: {
+        role_id: string;
+    };
+    query?: never;
+    url: '/api/v1/roles/{role_id}/deactivate';
+};
+
+export type RolesDeactivateResponses = {
+    200: Role;
+};
+
+export type RolesDeactivateResponse = RolesDeactivateResponses[keyof RolesDeactivateResponses];
+
+export type RolesReactivateData = {
+    body?: never;
+    path: {
+        role_id: string;
+    };
+    query?: never;
+    url: '/api/v1/roles/{role_id}/reactivate';
+};
+
+export type RolesReactivateResponses = {
+    200: Role;
+};
+
+export type RolesReactivateResponse = RolesReactivateResponses[keyof RolesReactivateResponses];
+
+export type SensitiveAccessData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/sensitive-access';
+};
+
+export type SensitiveAccessResponses = {
+    200: SensitiveAccess;
+};
+
+export type SensitiveAccessResponse = SensitiveAccessResponses[keyof SensitiveAccessResponses];
 
 export type SystemInfoData = {
     body?: never;
@@ -355,3 +1515,185 @@ export type SystemInfoResponses = {
 };
 
 export type SystemInfoResponse = SystemInfoResponses[keyof SystemInfoResponses];
+
+export type UsersListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+    };
+    url: '/api/v1/users';
+};
+
+export type UsersListResponses = {
+    200: UserPage;
+};
+
+export type UsersListResponse = UsersListResponses[keyof UsersListResponses];
+
+export type UsersCreateData = {
+    body: UserCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/users';
+};
+
+export type UsersCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type UsersCreateError = UsersCreateErrors[keyof UsersCreateErrors];
+
+export type UsersCreateResponses = {
+    201: UserWithTemporaryPassword;
+};
+
+export type UsersCreateResponse = UsersCreateResponses[keyof UsersCreateResponses];
+
+export type UsersGetData = {
+    body?: never;
+    path: {
+        user_id: string;
+    };
+    query?: never;
+    url: '/api/v1/users/{user_id}';
+};
+
+export type UsersGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type UsersGetError = UsersGetErrors[keyof UsersGetErrors];
+
+export type UsersGetResponses = {
+    200: User;
+};
+
+export type UsersGetResponse = UsersGetResponses[keyof UsersGetResponses];
+
+export type UsersUpdateData = {
+    body?: PatchedUserUpdate;
+    path: {
+        user_id: string;
+    };
+    query?: never;
+    url: '/api/v1/users/{user_id}';
+};
+
+export type UsersUpdateResponses = {
+    200: User;
+};
+
+export type UsersUpdateResponse = UsersUpdateResponses[keyof UsersUpdateResponses];
+
+export type UsersActivateData = {
+    body?: never;
+    path: {
+        user_id: string;
+    };
+    query?: never;
+    url: '/api/v1/users/{user_id}/activate';
+};
+
+export type UsersActivateResponses = {
+    200: User;
+};
+
+export type UsersActivateResponse = UsersActivateResponses[keyof UsersActivateResponses];
+
+export type UsersDeactivateData = {
+    body?: never;
+    path: {
+        user_id: string;
+    };
+    query?: never;
+    url: '/api/v1/users/{user_id}/deactivate';
+};
+
+export type UsersDeactivateErrors = {
+    /**
+     * DEPENDENCY_VIOLATION (last administrator)
+     */
+    409: ErrorResponse;
+};
+
+export type UsersDeactivateError = UsersDeactivateErrors[keyof UsersDeactivateErrors];
+
+export type UsersDeactivateResponses = {
+    200: User;
+};
+
+export type UsersDeactivateResponse = UsersDeactivateResponses[keyof UsersDeactivateResponses];
+
+export type UsersEffectiveAccessData = {
+    body?: never;
+    path: {
+        user_id: string;
+    };
+    query?: never;
+    url: '/api/v1/users/{user_id}/effective-access';
+};
+
+export type UsersEffectiveAccessResponses = {
+    200: EffectiveAccess;
+};
+
+export type UsersEffectiveAccessResponse = UsersEffectiveAccessResponses[keyof UsersEffectiveAccessResponses];
+
+export type UsersLinkEmployeeData = {
+    body: LinkEmployee;
+    path: {
+        user_id: string;
+    };
+    query?: never;
+    url: '/api/v1/users/{user_id}/link-employee';
+};
+
+export type UsersLinkEmployeeResponses = {
+    200: User;
+};
+
+export type UsersLinkEmployeeResponse = UsersLinkEmployeeResponses[keyof UsersLinkEmployeeResponses];
+
+export type UsersResetPasswordData = {
+    body?: never;
+    path: {
+        user_id: string;
+    };
+    query?: never;
+    url: '/api/v1/users/{user_id}/reset-password';
+};
+
+export type UsersResetPasswordResponses = {
+    200: UserWithTemporaryPassword;
+};
+
+export type UsersResetPasswordResponse = UsersResetPasswordResponses[keyof UsersResetPasswordResponses];
+
+export type UsersRevokeSessionsData = {
+    body?: never;
+    path: {
+        user_id: string;
+    };
+    query?: never;
+    url: '/api/v1/users/{user_id}/revoke-sessions';
+};
+
+export type UsersRevokeSessionsResponses = {
+    200: Revoked;
+};
+
+export type UsersRevokeSessionsResponse = UsersRevokeSessionsResponses[keyof UsersRevokeSessionsResponses];

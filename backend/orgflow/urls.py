@@ -1,13 +1,15 @@
 from django.urls import include, path
 
-from orgflow.modules.accounts.interface import urlpatterns as accounts_urls
 from orgflow.modules.modules.interface import enforce_route_declarations
 from orgflow.system.views import HealthView, SystemInfoView
 
 urlpatterns = [
     path("api/v1/health", HealthView.as_view(), name="health"),
     path("api/v1/system/info", SystemInfoView.as_view(), name="system-info"),
-    path("api/v1/", include(accounts_urls)),
+    path("api/v1/", include("orgflow.modules.accounts.urls")),
+    path("api/v1/", include("orgflow.modules.organization.urls")),
+    path("api/v1/", include("orgflow.modules.people.urls")),
+    path("api/v1/", include("orgflow.modules.audit.urls")),
 ]
 
 # Every route must declare its module/feature and access; an undeclared route stops the process.

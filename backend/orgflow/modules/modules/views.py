@@ -4,7 +4,7 @@ from typing import ClassVar
 
 from rest_framework.views import APIView
 
-from orgflow.modules.modules.gates import Access, GatePermission
+from orgflow.modules.modules.gates import AccessDeclaration, GatePermission
 
 
 class DeclaredAPIView(APIView):
@@ -14,6 +14,6 @@ class DeclaredAPIView(APIView):
 
     module: ClassVar[str]
     feature: ClassVar[str | None] = None
-    access: ClassVar[Access]
+    access: ClassVar[AccessDeclaration]
     allowed_with_pending_password_change: ClassVar[bool] = False
     permission_classes = [GatePermission]
