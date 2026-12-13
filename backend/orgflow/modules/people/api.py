@@ -34,13 +34,19 @@ from orgflow.modules.organization.interface import branch as find_branch
 from orgflow.modules.organization.interface import department as find_department
 from orgflow.modules.people import services
 from orgflow.modules.people.models import Employee
-from orgflow.modules.people.selectors import employees, job_titles, next_employee_code
+from orgflow.modules.people.selectors import (
+    employees,
+    job_titles,
+    manager_suggestions,
+    next_employee_code,
+)
 
 VIEW = "people.employee.view"
 CREATE = "people.employee.create"
 UPDATE = "people.employee.update"
 DEACTIVATE = "people.employee.deactivate"
 TRANSFER = "people.employee.transfer"
+VIEW_PERSONAL = "people.employee.view_personal"
 LIST_DOC = PAGE_DOC + params(
     ("q", str, "Search name, code, job title or email (up to five words)"),
     ("department", str, "Department ID"),
@@ -90,9 +96,25 @@ def with_reports_count(queryset: QuerySet[Employee], view: Any) -> QuerySet[Empl
     )
 
 
-def employee_body(e: Employee, *, show_user: bool, view: Any = None) -> dict[str, Any]:
+def _visible(person: Employee | None, view: Any) -> Employee | None:
+    return (
+        person if view is None or (person is not None and view.contains_employee(person)) else None
+    )
+
+
+def may_see_personal(request: Request, e: Employee) -> bool:
+    """Personal contact details: the employee themselves, or holders of
+    ``people.employee.view_personal`` (a sensitive permission) for this employee."""
+    own = getattr(request.user, "employee_id", None)
+    return own == e.pk or scope(request, VIEW_PERSONAL).contains_employee(e)
+
+
+def employee_body(
+    e: Employee, *, show_user: bool, view: Any = None, personal: bool = False
+) -> dict[str, Any]:
     """``view`` is the caller's ``people.employee.view`` scope: the manager is shown only when the
-    caller could open that employee themselves (an out-of-scope manager is 404 on its own)."""
+    caller could open that employee themselves (an out-of-scope manager is 404 on its own).
+    ``personal`` adds the private contact details (detail responses only)."""
     data: dict[str, Any] = {
         "id": e.pk,
         "employee_code": e.employee_code,
@@ -106,11 +128,8 @@ def employee_body(e: Employee, *, show_user: bool, view: Any = None) -> dict[str
         if e.department is None
         else {"id": e.department.pk, "name": e.department.name},
         "branch": None if e.branch is None else {"id": e.branch.pk, "name": e.branch.name},
-        "manager": _summary(
-            e.manager
-            if view is None or (e.manager is not None and view.contains_employee(e.manager))
-            else None
-        ),
+        "manager": _summary(_visible(e.manager, view)),
+        "dotted_line_manager": _summary(_visible(e.dotted_line_manager, view)),
         "status": e.status,
         "joined_on": e.joined_on,
         "left_on": e.left_on,
@@ -122,6 +141,9 @@ def employee_body(e: Employee, *, show_user: bool, view: Any = None) -> dict[str
             .count()
         ),
     }
+    if personal:
+        data["personal_email"] = e.personal_email
+        data["personal_phone"] = e.personal_phone
     if show_user:
         # Audience-specific field: only callers who manage user accounts see the linked account.
         if hasattr(e, "linked_user_id"):  # loaded in bulk by attach_linked_users for list pages
@@ -156,6 +178,14 @@ _Employee = inline_serializer(
         "department": _Ref.__class__(allow_null=True),
         "branch": _Ref.__class__(allow_null=True),
         "manager": _EmployeeRef.__class__(allow_null=True),
+        "dotted_line_manager": _EmployeeRef.__class__(
+            allow_null=True, help_text="Dotted-line (functional) manager; grants no access."
+        ),
+        "personal_email": serializers.CharField(
+            required=False,
+            help_text="Detail only, for the employee and holders of people.employee.view_personal.",
+        ),
+        "personal_phone": serializers.CharField(required=False, help_text="As personal_email."),
         "status": serializers.CharField(),
         "joined_on": serializers.DateField(allow_null=True),
         "left_on": serializers.DateField(allow_null=True),
@@ -180,6 +210,10 @@ _EmployeeWrite = inline_serializer(
         "job_title": serializers.CharField(required=False),
         "work_email": serializers.CharField(required=False),
         "work_phone": serializers.CharField(required=False),
+        "personal_email": serializers.CharField(required=False),
+        "personal_phone": serializers.CharField(
+            required=False, help_text="E.164, e.g. +8801712345678."
+        ),
         "joined_on": serializers.DateField(required=False, allow_null=True),
         "department_id": serializers.UUIDField(
             required=False, help_text="Create only; use transfer to change."
@@ -188,6 +222,7 @@ _EmployeeWrite = inline_serializer(
             required=False, help_text="Create only; use transfer to change."
         ),
         "manager_id": serializers.UUIDField(required=False, allow_null=True),
+        "dotted_line_manager_id": serializers.UUIDField(required=False, allow_null=True),
     },
 )
 _Transfer = inline_serializer(
@@ -208,6 +243,18 @@ _Deactivate = inline_serializer(
 
 def _show_user(request: Request) -> bool:
     return scope(request, "accounts.user.view").all
+
+
+def _detail(request: Request, employee_id: uuid.UUID) -> dict[str, Any]:
+    """One employee as a detail response, with personal contact details when the caller may see
+    them."""
+    e = employees(include_inactive=True).get(pk=employee_id)
+    return employee_body(
+        e,
+        show_user=_show_user(request),
+        view=scope(request, VIEW),
+        personal=may_see_personal(request, e),
+    )
 
 
 def _in(request: Request, code: str, employee_id: Any) -> Employee:
@@ -330,13 +377,10 @@ class EmployeeListView(_PeopleView):
         data = body(request)
         _check_placement(request, CREATE, data.get("department_id"), data.get("branch_id"))
         _check_manager(request, data.get("manager_id"))
+        _check_manager(request, data.get("dotted_line_manager_id"), "dotted_line_manager_id")
         employee = services.create_employee(data, actor=actor(request))
         return Response(
-            employee_body(
-                employees(include_inactive=True).get(pk=employee.pk),
-                show_user=_show_user(request),
-                view=scope(request, VIEW),
-            ),
+            _detail(request, employee.pk),
             status=201,
         )
 
@@ -507,6 +551,119 @@ class JobTitleListView(_PeopleView):
         return Response({"results": names})
 
 
+_Suggestion = inline_serializer(
+    "ManagerSuggestion",
+    {
+        "employee": inline_serializer(
+            "SuggestedPerson",
+            {
+                "id": serializers.UUIDField(),
+                "employee_code": serializers.CharField(),
+                "full_name": serializers.CharField(),
+                "job_title": serializers.CharField(),
+                "department": _Ref.__class__(allow_null=True),
+                "branch": _Ref.__class__(allow_null=True),
+            },
+        ),
+        "reason": serializers.ChoiceField(
+            choices=[
+                "team_manager",
+                "department_head_here",
+                "branch_head",
+                "department_head",
+                "parent_department_head",
+            ]
+        ),
+    },
+)
+
+
+def _suggested(pair: tuple[Employee, str]) -> dict[str, Any]:
+    person, reason = pair
+    return {
+        "employee": {
+            "id": person.pk,
+            "employee_code": person.employee_code,
+            "full_name": person.full_name,
+            "job_title": person.job_title,
+            "department": None
+            if person.department is None
+            else {"id": person.department.pk, "name": person.department.name},
+            "branch": None
+            if person.branch is None
+            else {"id": person.branch.pk, "name": person.branch.name},
+        },
+        "reason": reason,
+    }
+
+
+class ManagerSuggestionsView(_PeopleView):
+    """Who someone placed in a department and branch should report to, following the hierarchy
+    (see ``selectors.manager_suggestions``). Only employees the caller may see are offered."""
+
+    access = RequiresPermission(VIEW)
+
+    @extend_schema(
+        operation_id="employeesManagerSuggestions",
+        summary="Suggested line and dotted-line managers for a placement",
+        parameters=params(
+            ("department", str, "Department ID (required)"),
+            ("branch", str, "Branch ID (required)"),
+            (
+                "employee",
+                str,
+                "The employee being placed, when editing (excluded with their reports)",
+            ),
+        ),
+        responses={
+            200: inline_serializer(
+                "ManagerSuggestions",
+                {
+                    "line": _Suggestion.__class__(many=True),
+                    "dotted_line": _Suggestion.__class__(many=True),
+                    "recommended": inline_serializer(
+                        "RecommendedManagers",
+                        {
+                            "manager_id": serializers.UUIDField(),
+                            "dotted_line_manager_id": serializers.UUIDField(allow_null=True),
+                        },
+                    ).__class__(allow_null=True),
+                },
+            ),
+            400: error_response("INVALID_FILTER"),
+        },
+    )
+    def get(self, request: Request) -> Response:
+        filters = query(request, {"department", "branch", "employee"})
+        department_id = uuid_param(filters, "department")
+        branch_id = uuid_param(filters, "branch")
+        if department_id is None or branch_id is None:
+            raise ValidationFailed(
+                details=[
+                    {"field": f, "code": "REQUIRED", "message": "Required."}
+                    for f in ("department", "branch")
+                    if uuid_param(filters, f) is None
+                ]
+            )
+        employee_id = uuid_param(filters, "employee")
+        if employee_id is not None:
+            _in(request, VIEW, employee_id)
+        found = manager_suggestions(
+            department_id=department_id,
+            branch_id=branch_id,
+            employee_id=employee_id,
+            visible=scope(request, VIEW).employee_q(),
+        )
+        return Response(
+            {
+                "line": [_suggested(p) for p in found.line],
+                "dotted_line": [_suggested(p) for p in found.dotted_line],
+                "recommended": found.recommended,
+            },
+            headers={"Cache-Control": "no-store"},
+        )
+
+
 class EmployeeDetailView(_PeopleView):
     access = {"GET": RequiresPermission(VIEW), "PATCH": RequiresPermission(UPDATE)}
 
@@ -516,13 +673,7 @@ class EmployeeDetailView(_PeopleView):
         responses={200: _Employee, 404: error_response("NOT_FOUND")},
     )
     def get(self, request: Request, employee_id: str) -> Response:
-        return Response(
-            employee_body(
-                _in(request, VIEW, employee_id),
-                show_user=_show_user(request),
-                view=scope(request, VIEW),
-            )
-        )
+        return Response(_detail(request, _in(request, VIEW, employee_id).pk))
 
     @extend_schema(
         operation_id="employeesUpdate",
@@ -533,16 +684,23 @@ class EmployeeDetailView(_PeopleView):
     def patch(self, request: Request, employee_id: str) -> Response:
         target = _in(request, UPDATE, employee_id)
         data = body(request)
-        if "manager_id" in data:
-            _check_manager(request, data["manager_id"])
-        services.update_employee(target.pk, data, actor=actor(request))
-        return Response(
-            employee_body(
-                employees(include_inactive=True).get(pk=target.pk),
-                show_user=_show_user(request),
-                view=scope(request, VIEW),
+        for field in ("manager_id", "dotted_line_manager_id"):
+            if field in data:
+                _check_manager(request, data[field], field)
+        if any(f in data for f in services.PRIVATE_FIELDS) and not may_see_personal(
+            request, target
+        ):
+            # Personal details can be entered at onboarding; changing them later needs the right to
+            # see them (nobody overwrites what they cannot see).
+            raise ValidationFailed(
+                details=[
+                    {"field": f, "code": "FORBIDDEN", "message": "You cannot change this."}
+                    for f in services.PRIVATE_FIELDS
+                    if f in data
+                ]
             )
-        )
+        services.update_employee(target.pk, data, actor=actor(request))
+        return Response(_detail(request, target.pk))
 
 
 class EmployeeTransferView(_PeopleView):
@@ -569,13 +727,7 @@ class EmployeeTransferView(_PeopleView):
             branch_id=data.get("branch_id"),
             actor=actor(request),
         )
-        return Response(
-            employee_body(
-                employees(include_inactive=True).get(pk=target.pk),
-                show_user=_show_user(request),
-                view=scope(request, VIEW),
-            )
-        )
+        return Response(_detail(request, target.pk))
 
 
 class EmployeeDeactivateView(_PeopleView):
@@ -605,13 +757,7 @@ class EmployeeDeactivateView(_PeopleView):
         services.deactivate_employee(
             target.pk, left_on=left_on, replacement_manager_id=replacement, actor=actor(request)
         )
-        return Response(
-            employee_body(
-                employees(include_inactive=True).get(pk=target.pk),
-                show_user=_show_user(request),
-                view=scope(request, VIEW),
-            )
-        )
+        return Response(_detail(request, target.pk))
 
 
 class EmployeeReactivateView(_PeopleView):
@@ -626,10 +772,4 @@ class EmployeeReactivateView(_PeopleView):
     def post(self, request: Request, employee_id: str) -> Response:
         target = _in(request, DEACTIVATE, employee_id)
         services.reactivate_employee(target.pk, actor=actor(request))
-        return Response(
-            employee_body(
-                employees(include_inactive=True).get(pk=target.pk),
-                show_user=_show_user(request),
-                view=scope(request, VIEW),
-            )
-        )
+        return Response(_detail(request, target.pk))

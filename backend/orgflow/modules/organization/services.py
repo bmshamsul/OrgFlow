@@ -27,7 +27,7 @@ SUPPORTED_LANGUAGES = ("en",)  # DR-12: English first; strings are externalized 
 PROFILE_FIELDS = ("name", "legal_name", "email", "phone", "address", "website")
 SETTINGS_FIELDS = ("country", "base_currency", "timezone", "language", "weekly_off_days")
 DEPARTMENT_FIELDS = ("name", "code", "description", "parent_id", "head_id")
-BRANCH_FIELDS = ("name", "code", "address", "city", "country", "phone")
+BRANCH_FIELDS = ("name", "code", "address", "city", "country", "phone", "head_id")
 _TIMEZONES: frozenset[str] | None = None
 
 
@@ -465,6 +465,8 @@ def _branch_values(data: Mapping[str, Any], *, creating: bool) -> dict[str, Any]
             raise ValidationFailed(
                 details=[_error("country", "INVALID", "Choose a country from the list.")]
             )
+    if "head_id" in data:
+        values["head_id"] = _validate_head(data["head_id"])
     return values
 
 

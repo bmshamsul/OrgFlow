@@ -258,7 +258,11 @@ def test_sensitive_access_report(w: World, business: ModuleRegistry) -> None:
     rows = {
         row["permission"]: {u["id"] for u in row["users"]} for row in response.json()["results"]
     }
-    assert rows == {"dummy_pay.run.view": {str(w.users["carol"].pk)}}
+    # Every sensitive permission is listed, also those nobody holds.
+    assert rows == {
+        "dummy_pay.run.view": {str(w.users["carol"].pk)},
+        "people.employee.view_personal": set(),
+    }
 
 
 def test_unknown_query_parameters_are_rejected(w: World) -> None:

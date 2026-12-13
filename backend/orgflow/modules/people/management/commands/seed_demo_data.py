@@ -18,6 +18,8 @@ from orgflow.modules.organization.interface import (
     create_department,
     create_organization,
     organization,
+    update_branch,
+    update_department,
 )
 from orgflow.modules.people.interface import create_employee, employees
 
@@ -111,6 +113,16 @@ class Command(BaseCommand):
                         }
                     )
                 )
+            # The earliest employee of each department and branch heads it, so manager suggestions
+            # (which follow department and branch heads) have something to offer.
+            for department in departments:
+                first = next((e for e in created if e.department_id == department.pk), None)
+                if first is not None:
+                    update_department(department.pk, {"head_id": first.pk})
+            for branch in branches:
+                first = next((e for e in created if e.branch_id == branch.pk), None)
+                if first is not None:
+                    update_branch(branch.pk, {"head_id": first.pk})
         self.stdout.write(
             f"Created {len(departments)} departments, {len(branches)} branches, {count} employees."
         )

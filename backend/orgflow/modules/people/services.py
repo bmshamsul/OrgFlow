@@ -27,10 +27,15 @@ PROFILE_FIELDS = (
     "job_title",
     "work_email",
     "work_phone",
+    "personal_email",
+    "personal_phone",
     "joined_on",
 )
 PLACEMENT_FIELDS = ("department_id", "branch_id")
-AUDITED = PROFILE_FIELDS + PLACEMENT_FIELDS + ("manager_id", "status", "left_on")
+MANAGER_FIELDS = ("manager_id", "dotted_line_manager_id")
+AUDITED = PROFILE_FIELDS + PLACEMENT_FIELDS + MANAGER_FIELDS + ("status", "left_on")
+# Private contact details are audited as changed, never with their values.
+PRIVATE_FIELDS = ("personal_email", "personal_phone")
 _LIMITS = {
     "employee_code": 30,
     "first_name": 100,
@@ -38,7 +43,11 @@ _LIMITS = {
     "job_title": 150,
     "work_email": 254,
     "work_phone": 40,
+    "personal_email": 254,
+    "personal_phone": 40,
 }
+_EMAILS = ("work_email", "personal_email")
+_PHONES = ("work_phone", "personal_phone")
 
 
 def _error(field: str, code: str, message: str) -> dict[str, str]:
@@ -97,14 +106,12 @@ def _profile(data: Mapping[str, Any], *, creating: bool) -> dict[str, Any]:
             errors.append(_error(name, "MAX_LENGTH", f"At most {limit} characters."))
         elif name == "employee_code" and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]*", value):
             errors.append(_error(name, "INVALID", "Use letters, digits and . _ / - only."))
-        elif (
-            name == "work_email" and value and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", value)
-        ):
+        elif name in _EMAILS and value and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", value):
             errors.append(_error(name, "INVALID", "Enter a valid email address."))
-        elif name == "work_phone" and normalize_phone(value) is None:
+        elif name in _PHONES and normalize_phone(value) is None:
             errors.append(_error(name, "INVALID", PHONE_MESSAGE))
         else:
-            values[name] = normalize_phone(value) if name == "work_phone" else value
+            values[name] = normalize_phone(value) if name in _PHONES else value
     if "joined_on" in data:
         joined = _date(data, "joined_on")
         if data["joined_on"] not in (None, "") and joined is None:
@@ -139,19 +146,26 @@ def _placement(data: Mapping[str, Any], *, required: bool) -> dict[str, Any]:
     return values
 
 
-def _manager(employee: Employee | None, manager_id: Any) -> uuid.UUID | None:
+def _manager(
+    employee: Employee | None, manager_id: Any, field: str = "manager_id"
+) -> uuid.UUID | None:
     if manager_id is None:
         return None
     try:
         manager = Employee.objects.get(pk=manager_id)
     except (Employee.DoesNotExist, ValueError, DjangoValidationError) as exc:
-        raise ValidationFailed(
-            details=[_error("manager_id", "NOT_FOUND", "Manager not found.")]
-        ) from exc
+        raise ValidationFailed(details=[_error(field, "NOT_FOUND", "Manager not found.")]) from exc
     if manager.status != Employee.Status.ACTIVE:
         raise ValidationFailed(
-            details=[_error("manager_id", "INACTIVE", "The manager must be an active employee.")]
+            details=[_error(field, "INACTIVE", "The manager must be an active employee.")]
         )
+    if field == "dotted_line_manager_id":
+        # A dotted line grants nothing and drives no approval, so only "not oneself" applies.
+        if employee is not None and manager.pk == employee.pk:
+            raise ValidationFailed(
+                details=[_error(field, "INVALID", "An employee cannot report to themselves.")]
+            )
+        return manager.pk
     if employee is not None and (
         manager.pk == employee.pk or employee.pk in manager_chain(manager.pk)
     ):
@@ -180,6 +194,10 @@ def _save(employee: Employee) -> None:
         if "chk_employee_manager_acyclic" in text or "chk_employee_not_own_manager" in text:
             raise ValidationFailed(
                 details=[_error("manager_id", "CYCLE", "Reporting cycle.")]
+            ) from exc
+        if "chk_employee_not_own_dotted_manager" in text:
+            raise ValidationFailed(
+                details=[_error("dotted_line_manager_id", "INVALID", "Not oneself.")]
             ) from exc
         if "chk_employee_dates" in text:
             raise ValidationFailed(
@@ -221,9 +239,17 @@ def _reject_unknown(data: Mapping[str, Any], allowed: tuple[str, ...]) -> None:
 @transaction.atomic
 def create_employee(data: Mapping[str, Any], *, actor: Actor = SYSTEM_ACTOR) -> Employee:
     """Create an active employee with an active primary department and branch (BR-31)."""
-    _reject_unknown(data, PROFILE_FIELDS + PLACEMENT_FIELDS + ("manager_id",))
+    _reject_unknown(data, PROFILE_FIELDS + PLACEMENT_FIELDS + MANAGER_FIELDS)
     values = {**_profile(data, creating=True), **_placement(data, required=True)}
     values["manager_id"] = _manager(None, data.get("manager_id"))
+    values["dotted_line_manager_id"] = _manager(
+        None, data.get("dotted_line_manager_id"), "dotted_line_manager_id"
+    )
+    if (
+        values["dotted_line_manager_id"]
+        and values["dotted_line_manager_id"] == values["manager_id"]
+    ):
+        values["dotted_line_manager_id"] = None  # the same person twice is just the line manager
     automatic = not values.get("employee_code")
     if automatic:
         # One writer at a time picks the next code, so two onboardings never get the same one.
@@ -240,6 +266,7 @@ def create_employee(data: Mapping[str, Any], *, actor: Actor = SYSTEM_ACTOR) -> 
         entity_id=employee.pk,
         actor=actor,
         after=_snapshot(employee),
+        sensitive_fields=PRIVATE_FIELDS,
     )
     return employee
 
@@ -250,13 +277,17 @@ def update_employee(
 ) -> Employee:
     """Change profile fields and the reporting manager. Department and branch change only through
     :func:`transfer_employee`."""
-    _reject_unknown(data, PROFILE_FIELDS + ("manager_id",))
+    _reject_unknown(data, PROFILE_FIELDS + MANAGER_FIELDS)
     employee = _get(employee_id, lock=True)
     if employee.status != Employee.Status.ACTIVE:
         raise StateInvalid("Inactive employees cannot be changed; reactivate the employee first.")
     values = _profile(data, creating=False)
-    if "manager_id" in data:
-        values["manager_id"] = _manager(employee, data["manager_id"])
+    for field in MANAGER_FIELDS:
+        if field in data:
+            values[field] = _manager(employee, data[field], field)
+    line = values.get("manager_id", employee.manager_id)
+    if values.get("dotted_line_manager_id", employee.dotted_line_manager_id) == line and line:
+        values["dotted_line_manager_id"] = None
     before = _snapshot(employee)
     for name, value in values.items():
         setattr(employee, name, value)
@@ -270,6 +301,7 @@ def update_employee(
         actor=actor,
         before=before,
         after=_snapshot(employee),
+        sensitive_fields=PRIVATE_FIELDS,
     )
     return employee
 
@@ -311,6 +343,7 @@ def transfer_employee(
         before=before,
         after=_snapshot(employee),
         context=_access_context(employee, before),
+        sensitive_fields=PRIVATE_FIELDS,
     )
     return employee
 
@@ -395,8 +428,25 @@ def deactivate_employee(
                 actor=actor,
                 before=before,
                 after=_snapshot(report),
+                sensitive_fields=PRIVATE_FIELDS,
                 context={"reason": "manager_deactivated", "previous_manager_id": employee.pk},
             )
+    # A dotted line to someone who leaves ends with them (it carries no approvals to hand over).
+    for report in Employee.objects.select_for_update().filter(dotted_line_manager=employee):
+        before = _snapshot(report)
+        report.dotted_line_manager_id = None
+        _save(report)
+        record(
+            module=MODULE,
+            action="employee.update",
+            entity_type=ENTITY,
+            entity_id=report.pk,
+            actor=actor,
+            before=before,
+            after=_snapshot(report),
+            sensitive_fields=PRIVATE_FIELDS,
+            context={"reason": "manager_deactivated", "previous_manager_id": employee.pk},
+        )
     before = _snapshot(employee)
     employee.status = Employee.Status.INACTIVE
     employee.left_on = left_on
@@ -409,6 +459,7 @@ def deactivate_employee(
         actor=actor,
         before=before,
         after=_snapshot(employee),
+        sensitive_fields=PRIVATE_FIELDS,
     )
     return employee
 
@@ -433,6 +484,13 @@ def reactivate_employee(employee_id: uuid.UUID | str, *, actor: Actor = SYSTEM_A
         ).exists()
     ):
         employee.manager_id = None
+    if (
+        employee.dotted_line_manager_id is not None
+        and not Employee.objects.filter(
+            pk=employee.dotted_line_manager_id, status=Employee.Status.ACTIVE
+        ).exists()
+    ):
+        employee.dotted_line_manager_id = None
     _save(employee)
     record(
         module=MODULE,
@@ -442,5 +500,6 @@ def reactivate_employee(employee_id: uuid.UUID | str, *, actor: Actor = SYSTEM_A
         actor=actor,
         before=before,
         after=_snapshot(employee),
+        sensitive_fields=PRIVATE_FIELDS,
     )
     return employee

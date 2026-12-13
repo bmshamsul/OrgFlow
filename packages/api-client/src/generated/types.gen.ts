@@ -66,6 +66,7 @@ export type Branch = {
     city: string;
     country: string;
     phone: string;
+    head_id: string | null;
     is_active: boolean;
 };
 
@@ -83,6 +84,7 @@ export type BranchWrite = {
     city?: string;
     country?: string;
     phone?: string;
+    head_id?: string | null;
 };
 
 export type CodeName = {
@@ -154,6 +156,18 @@ export type Employee = {
     department: NamedRef | null;
     branch: NamedRef | null;
     manager: EmployeeRef | null;
+    /**
+     * Dotted-line (functional) manager; grants no access.
+     */
+    dotted_line_manager: EmployeeRef | null;
+    /**
+     * Detail only, for the employee and holders of people.employee.view_personal.
+     */
+    personal_email?: string;
+    /**
+     * As personal_email.
+     */
+    personal_phone?: string;
     status: string;
     joined_on: string | null;
     left_on: string | null;
@@ -207,6 +221,11 @@ export type EmployeeWrite = {
     job_title?: string;
     work_email?: string;
     work_phone?: string;
+    personal_email?: string;
+    /**
+     * E.164, e.g. +8801712345678.
+     */
+    personal_phone?: string;
     joined_on?: string | null;
     /**
      * Create only; use transfer to change.
@@ -217,6 +236,7 @@ export type EmployeeWrite = {
      */
     branch_id?: string;
     manager_id?: string | null;
+    dotted_line_manager_id?: string | null;
 };
 
 export type ErrorBody = {
@@ -267,6 +287,17 @@ export type LoginEvent = {
 export type LoginEventFeed = {
     next: string | null;
     results: Array<LoginEvent>;
+};
+
+export type ManagerSuggestion = {
+    employee: SuggestedPerson;
+    reason: ReasonEnum;
+};
+
+export type ManagerSuggestions = {
+    line: Array<ManagerSuggestion>;
+    dotted_line: Array<ManagerSuggestion>;
+    recommended: RecommendedManagers | null;
 };
 
 export type Me = {
@@ -395,6 +426,7 @@ export type PatchedBranchWrite = {
     city?: string;
     country?: string;
     phone?: string;
+    head_id?: string | null;
 };
 
 export type PatchedDepartmentWrite = {
@@ -415,6 +447,11 @@ export type PatchedEmployeeWrite = {
     job_title?: string;
     work_email?: string;
     work_phone?: string;
+    personal_email?: string;
+    /**
+     * E.164, e.g. +8801712345678.
+     */
+    personal_phone?: string;
     joined_on?: string | null;
     /**
      * Create only; use transfer to change.
@@ -425,6 +462,7 @@ export type PatchedEmployeeWrite = {
      */
     branch_id?: string;
     manager_id?: string | null;
+    dotted_line_manager_id?: string | null;
 };
 
 export type PatchedOrganizationUpdate = {
@@ -468,6 +506,20 @@ export type PermissionPage = {
     page: number;
     page_size: number;
     results: Array<Permission>;
+};
+
+/**
+ * * `team_manager` - team_manager
+ * * `department_head_here` - department_head_here
+ * * `branch_head` - branch_head
+ * * `department_head` - department_head
+ * * `parent_department_head` - parent_department_head
+ */
+export type ReasonEnum = 'team_manager' | 'department_head_here' | 'branch_head' | 'department_head' | 'parent_department_head';
+
+export type RecommendedManagers = {
+    manager_id: string;
+    dotted_line_manager_id: string | null;
 };
 
 export type ReferenceData = {
@@ -559,6 +611,15 @@ export type SensitiveAccess = {
 export type SensitiveHolders = {
     permission: string;
     users: Array<User>;
+};
+
+export type SuggestedPerson = {
+    id: string;
+    employee_code: string;
+    full_name: string;
+    job_title: string;
+    department: NamedRef | null;
+    branch: NamedRef | null;
 };
 
 export type SystemInfo = {
@@ -1315,6 +1376,41 @@ export type EmployeesTransferResponses = {
 };
 
 export type EmployeesTransferResponse = EmployeesTransferResponses[keyof EmployeesTransferResponses];
+
+export type EmployeesManagerSuggestionsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Branch ID (required)
+         */
+        branch?: string;
+        /**
+         * Department ID (required)
+         */
+        department?: string;
+        /**
+         * The employee being placed, when editing (excluded with their reports)
+         */
+        employee?: string;
+    };
+    url: '/api/v1/employees/manager-suggestions';
+};
+
+export type EmployeesManagerSuggestionsErrors = {
+    /**
+     * INVALID_FILTER
+     */
+    400: ErrorResponse;
+};
+
+export type EmployeesManagerSuggestionsError = EmployeesManagerSuggestionsErrors[keyof EmployeesManagerSuggestionsErrors];
+
+export type EmployeesManagerSuggestionsResponses = {
+    200: ManagerSuggestions;
+};
+
+export type EmployeesManagerSuggestionsResponse = EmployeesManagerSuggestionsResponses[keyof EmployeesManagerSuggestionsResponses];
 
 export type EmployeesNextCodeData = {
     body?: never;

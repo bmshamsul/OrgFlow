@@ -341,6 +341,14 @@ MATRIX: dict[tuple[str, str], Spec] = {
     ("GET", "api/v1/job-titles"): Spec(
         "list", "people.employee.view", path=lambda c, i: V + "job-titles"
     ),
+    ("GET", "api/v1/employees/manager-suggestions"): Spec(
+        "list",
+        "people.employee.view",
+        path=lambda c, i: (
+            f"{V}employees/manager-suggestions?department={c.w.departments['HR'].pk}"
+            f"&branch={c.w.branches['HQ'].pk}"
+        ),
+    ),
     ("POST", "api/v1/employees"): Spec(
         "record",
         "people.employee.create",
