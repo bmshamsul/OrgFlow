@@ -16,7 +16,8 @@ Status: ACTIVE. Revised 2026-12-10 after the Phase 0 final review, after the PO'
 | P1-I (Android) | Implemented on `feature/orgflow-phase1-p1i` (stacked); report phase-1-milestone-reports/P1-I.md; G2 (PO runs the app) pending. |
 | P1-H (Web) | Implemented on `feature/orgflow-phase1-p1h` (stacked on P1-I); report phase-1-milestone-reports/P1-H.md; G2 (PO runs the web app) pending. |
 | P1-J (Cross-client tests and CI) | Implemented on `feature/orgflow-phase1-p1j` (stacked on P1-H); report phase-1-milestone-reports/P1-J.md; started before the G2 approvals of P1-H and P1-I under the 2026-12-11 authorization (assumption flagged to the PO); G1 pending. |
-| P1-K, P1-L | Not started. |
+| P1-K (Installation and operations validation) | Built and rehearsed **locally** on `feature/orgflow-phase1-p1k` (stacked on P1-J); report phase-1-milestone-reports/P1-K.md. **Not complete:** the Ubuntu 24.04 VM run needs a PO-provided VM. |
+| P1-L | Not started. |
 
 **Approval record (2026-12-10, details in decision-register.md Part H, which is the authoritative record):** the PO approved DR-24, DR-02 (with the Django 5.2 LTS fallback if spike S1 fails), DR-01, DR-34, DR-42 and the section 2.4 dependency list (revision 2); authorized P1-A execution; and approved **P1-A at G1 ("Approve all")** with the conditional exit: **S5-iOS is NOT RUN / DEFERRED, not passed**. iOS is deferred beyond Phase 1, not removed from the long-term product direction, and **Xcode selection is not required for Phase 1**. The approvals above do not authorize P1-B or any later milestone.
 

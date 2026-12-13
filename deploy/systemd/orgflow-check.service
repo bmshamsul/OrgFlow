@@ -1,0 +1,15 @@
+[Unit]
+Description=OrgFlow health and housekeeping checks
+
+[Service]
+Type=oneshot
+User=orgflow
+Group=orgflow
+EnvironmentFile=/etc/orgflow/orgflow.env
+ExecStart=/opt/orgflow/current/deploy/bin/orgflow-check
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+CapabilityBoundingSet=

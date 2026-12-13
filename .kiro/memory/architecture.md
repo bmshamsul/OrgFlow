@@ -54,3 +54,6 @@ Detail: docs/architecture/. Everything below is PROPOSED until the matching ADR 
 
 ## 2026-12-12: CI and test tooling (P1-J)
 - CI host undecided (DR-23): scripts/ci.sh is the pipeline; a hosted workflow should just call it. List endpoints use page(..., prepare=) to bulk-load related rows; tests/test_query_counts.py guards against N+1. *.log files are gitignored: keep evidence transcripts as .txt.
+
+## 2026-12-12: Deployment layout (P1-K)
+- /opt/orgflow/releases/<version>/{backend,web,deploy,venv}; /opt/orgflow/current symlink; /etc/orgflow/orgflow.env (0640 root:orgflow); gunicorn on /run/orgflow/gunicorn.sock; nginx serves web/ and proxies /api. /api/v1/health is liveness only; use manage.py orgflow_verify_install for installation state. No worker unit and no media dir in Phase 1. Backups: age-encrypted pg_dump + manifest of exact row counts (deploy/bin). Upgrade switches back automatically on a failed smoke test; DB restore is never automatic. Only additive migrations are code-rollback safe.

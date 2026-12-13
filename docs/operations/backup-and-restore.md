@@ -1,12 +1,21 @@
 # Backup and Restore
 
-Status: PROPOSED. Not executed or validated yet; rehearsed in Phase 1 (task P1-K) and before each client go-live.
+Status: scripts written and drilled locally on 2026-12-12 (macOS, PostgreSQL 18, synthetic data, `scripts/drill-backup-restore.sh`; transcript in `docs/planning/phase-1-milestone-reports/evidence/P1-K/`). **Not yet drilled on the Ubuntu 24.04 VM** (P1-K, gate G2); the systemd timer is untested. A restore drill is repeated at install time and before each client go-live.
+
+## 0. Tools in the repository
+| Script | Purpose |
+|---|---|
+| `deploy/bin/orgflow-backup` | `pg_dump -Fc`, checks the dump is readable, encrypts it with `age` to the administrator's public key, writes a SHA-256 file and a manifest of exact row counts per table, prunes by retention, optionally runs `ORGFLOW_BACKUP_COPY_COMMAND` for the off-site copy. Refuses to write an unencrypted backup. Run nightly by `orgflow-backup.timer` as user `orgflow` with the runtime role. |
+| `deploy/bin/orgflow-restore` | Restores into an empty database as `orgflow_migrator`; the target must be named twice; refuses a database that already has tables unless `--replace`; applies `deploy/db-grants.sql`. |
+| `deploy/bin/orgflow-verify-restore` | Checks the file checksum, the manifest, exact row counts of every table and the migration records. Non-zero exit on any difference. |
+| `deploy/bin/orgflow-prune` | Retention: newest 14 daily, 8 weekly, 6 monthly (set by `ORGFLOW_BACKUP_KEEP_*`). |
+| `deploy/bin/orgflow-check` | Hourly: disk above 80%, failed `orgflow-*` units, newest backup older than 26 h, certificate expiry. |
 
 ## 1. What must be backed up
 | Asset | Method | Notes |
 |---|---|---|
 | PostgreSQL database | Nightly `pg_dump -Fc` (custom format) as the app/backup role | Contains data, audit log, job queue. |
-| Uploaded files | `/var/lib/orgflow/media` copied with `restic` or `rsync` snapshots | Keep file store and database in step (see consistency). |
+| Uploaded files | Not applicable in Phase 1 (no file storage yet). When files arrive: `restic` or `rsync` snapshots of the media directory | Keep file store and database in step (see consistency). |
 | Configuration | `/etc/orgflow/orgflow.env`, nginx config, systemd units | Env file contains secrets: encrypt, store separately from data backups with stricter access. |
 | Release artifacts | Keep the currently deployed and previous release tarballs | Needed for rollback/rebuild. |
 
@@ -14,9 +23,9 @@ TLS certificates can be reissued; they are not backed up as data.
 
 ## 2. Strategy (proposal)
 - **Nightly full database dump** by a systemd timer, written to `/var/lib/orgflow/backups/`, then encrypted
-  (`age` or `gpg`; key held by the administrator off-server) and copied off the server to storage the client controls
+  (`age`, as implemented; key held by the administrator off-server) and copied off the server to storage the client controls
   (second server, object storage, NAS). A backup that only exists on the same server does not count.
-- **Media**: incremental snapshots nightly (restic provides encryption and dedup; candidate; approve as a deployment tool).
+- **Media**: incremental snapshots nightly (restic provides encryption and dedup; candidate; approve as a deployment tool); not needed before file storage exists.
 - **Optional point-in-time recovery** (pgBackRest or WAL archiving) for clients needing RPO under 24 h. Not in baseline.
 - **Retention (proposal)**: 14 daily, 8 weekly, 6 monthly. Client may change.
 - **Integrity**: record a checksum with every backup; the backup job verifies the dump is readable (`pg_restore --list`).
@@ -29,12 +38,12 @@ TLS certificates can be reissued; they are not backed up as data.
 1. Prepare server per the deployment guide sections 1-3 (OS, PostgreSQL, release files). Do not start the application.
 2. Retrieve and decrypt the chosen backup set (database dump, media snapshot, env file).
 3. Create an empty database `orgflow` with the standard roles.
-4. `pg_restore --clean --if-exists --no-owner -d orgflow <dump>` as the migrator role, ONLY against the intended target database. Confirm the target before running (hard-to-reverse).
-5. Restore media into `/var/lib/orgflow/media`, set owner `orgflow`.
+4. `deploy/bin/orgflow-restore --file <backup> --target-db orgflow --confirm-target orgflow --identity <key file>` (runs `pg_restore --no-owner` as the migrator role, ONLY into the named, empty database; the key file is the administrator's private key, supplied for this command and removed afterwards).
+5. Restore uploaded files (none in Phase 1).
 6. Restore `/etc/orgflow/orgflow.env` (or recreate; the SECRET KEY must match for sessions/tokens to remain valid; if not, all users must log in again, which is acceptable).
-7. Apply role grants (`deploy/db-grants.sql`).
+7. Role grants are applied by `orgflow-restore`; `orgflow_verify_install` confirms them.
 8. If the dump is from an older release, install that release or run the new release's migrations after restore (check release notes).
-9. Start services; run `orgflow_verify_install` and the verification checklist; run `manage.py verify_files` to compare metadata with the file store.
+9. Start services; run `deploy/bin/orgflow-verify-restore` and `orgflow_verify_install`, then the verification checklist (file verification arrives with file storage).
 10. Record the restore (date, backup used, operator, result).
 
 ## 4. Restore drills
@@ -54,3 +63,11 @@ TLS certificates can be reissued; they are not backed up as data.
 | Failed upgrade | Rollback procedure in maintenance guide; DB restore if migrations incompatible. |
 | Server lost | Rebuild per deployment guide, restore latest backup set. |
 | Ransomware/compromise | Rebuild on a new host, rotate all secrets and tokens, restore from the last known-good offsite backup, review audit log. |
+
+## 7. What the local drill showed (2026-12-12)
+- Backup as the runtime role, encrypted: the file contains no readable data; an unencrypted backup is refused.
+- Restore: refused with a wrong confirmation, without a key, and into a database that already has tables. Restored into an empty database: file checksum, 20 tables' exact row counts and 14 migration records all matched.
+- The restored database enforces the same privileges (audit log append-only for the runtime role).
+- A modified backup file and a database that differs from the manifest were both reported as failures.
+- Retention keeps the expected daily, weekly and monthly backups (also unit-tested).
+- Not measured: restore time (RTO) and data age (RPO) on the target server; to be recorded in the maintenance log at the VM drill.

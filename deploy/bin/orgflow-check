@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Hourly checks (maintenance-guide.md section 2): disk, failed units, backup freshness, certificate
+# expiry. Output goes to the journal; exit status is non-zero when something needs attention.
+set -uo pipefail
+BAD=0
+note() { echo "$1"; BAD=1; }
+DISK_PATH="${ORGFLOW_CHECK_DISK_PATH:-/var/lib/orgflow}"; LIMIT="${ORGFLOW_CHECK_DISK_PERCENT:-80}"
+USED="$(df -P "$DISK_PATH" 2>/dev/null | awk 'NR==2 {gsub("%","",$5); print $5}')"
+if [ -z "$USED" ]; then note "WARN disk: cannot read $DISK_PATH"; elif [ "$USED" -ge "$LIMIT" ]; then note "WARN disk: $DISK_PATH is ${USED}% full (limit ${LIMIT}%)"; fi
+if command -v systemctl >/dev/null 2>&1 && [ -z "${ORGFLOW_CHECK_SKIP_SYSTEMD:-}" ]; then
+  FAILED="$(systemctl --failed --no-legend 'orgflow-*' 2>/dev/null | awk '{print $1}' | tr '\n' ' ')"
+  [ -z "$FAILED" ] || note "WARN systemd: failed units: $FAILED"
+fi
+BACKUPS="${ORGFLOW_BACKUP_DIR:-/var/lib/orgflow/backups}"; MAX_AGE="${ORGFLOW_CHECK_BACKUP_MAX_HOURS:-26}"
+NEWEST="$(ls -1t "$BACKUPS"/orgflow-*.manifest 2>/dev/null | head -1 || true)"
+if [ -z "$NEWEST" ]; then note "WARN backup: no backup found in $BACKUPS"
+else
+  AGE_HOURS=$(( ( $(date +%s) - $(stat -c %Y "$NEWEST" 2>/dev/null || stat -f %m "$NEWEST") ) / 3600 ))
+  [ "$AGE_HOURS" -le "$MAX_AGE" ] || note "WARN backup: newest backup is ${AGE_HOURS} h old (limit ${MAX_AGE} h)"
+fi
+CERT="${ORGFLOW_CHECK_CERT:-}"
+if [ -n "$CERT" ] && [ -f "$CERT" ]; then
+  openssl x509 -checkend $(( ${ORGFLOW_CHECK_CERT_DAYS:-14} * 86400 )) -noout -in "$CERT" >/dev/null || note "WARN certificate: expires within ${ORGFLOW_CHECK_CERT_DAYS:-14} days"
+fi
+[ "$BAD" = 0 ] && echo "OK all checks passed"
+exit "$BAD"

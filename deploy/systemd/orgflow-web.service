@@ -1,0 +1,46 @@
+[Unit]
+Description=OrgFlow API (gunicorn)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=notify
+User=orgflow
+Group=orgflow
+EnvironmentFile=/etc/orgflow/orgflow.env
+WorkingDirectory=/opt/orgflow/current/backend
+# nginx (user www-data, member of group orgflow) connects to this socket.
+RuntimeDirectory=orgflow
+RuntimeDirectoryMode=0750
+ExecStart=/opt/orgflow/current/venv/bin/gunicorn orgflow.wsgi:application \
+  --bind unix:/run/orgflow/gunicorn.sock --umask 007 \
+  --workers 3 --timeout 30 --graceful-timeout 30 --access-logfile - --error-logfile -
+ExecReload=/bin/kill -s HUP $MAINPID
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=35
+
+# Hardening. The application writes nothing to disk in Phase 1 (logs go to the journal).
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

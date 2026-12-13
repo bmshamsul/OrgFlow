@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""Retention for orgflow backups: keep the newest N daily backups, the newest backup of each of the
+last W ISO weeks and of each of the last M months; everything else is listed (and deleted with
+--delete). A backup is the set of files sharing the stem ``orgflow-YYYYmmddTHHMMSSZ``."""
+
+import argparse
+import re
+import sys
+from datetime import datetime
+from pathlib import Path
+
+STEM = re.compile(r"^(orgflow-(\d{8}T\d{6}Z))\.dump\.(age|unencrypted)$")
+
+
+def plan(stems: dict[str, datetime], daily: int, weekly: int, monthly: int) -> set[str]:
+    ordered = sorted(stems, key=lambda s: stems[s], reverse=True)
+    keep = set(ordered[:daily])
+    for bucket, count in ((lambda d: d.isocalendar()[:2], weekly), (lambda d: (d.year, d.month), monthly)):
+        seen: list[object] = []
+        for stem in ordered:
+            key = bucket(stems[stem])
+            if key not in seen:
+                seen.append(key)
+                if len(seen) <= count:
+                    keep.add(stem)
+    return keep
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("directory", type=Path)
+    parser.add_argument("--daily", type=int, default=14)
+    parser.add_argument("--weekly", type=int, default=8)
+    parser.add_argument("--monthly", type=int, default=6)
+    parser.add_argument("--delete", action="store_true")
+    args = parser.parse_args()
+    stems = {}
+    for path in args.directory.iterdir():
+        match = STEM.match(path.name)
+        if match:
+            stems[match.group(1)] = datetime.strptime(match.group(2), "%Y%m%dT%H%M%SZ")
+    keep = plan(stems, args.daily, args.weekly, args.monthly)
+    drop = sorted(set(stems) - keep)
+    for stem in drop:
+        files = sorted(args.directory.glob(stem + ".*"))
+        print("prune", stem, "(delete)" if args.delete else "(dry run)")
+        if args.delete:
+            for f in files:
+                f.unlink()
+    print(f"kept {len(keep)}, pruned {len(drop)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,6 +1,6 @@
 # Maintenance Guide
 
-Status: PROPOSED. Not executed yet; validated in Phase 1 (task P1-K).
+Status: the upgrade, rollback and automatic-rollback paths were rehearsed locally on 2026-12-12 with `scripts/rehearse-install.sh` (stand-in for systemd; transcript in `docs/planning/phase-1-milestone-reports/evidence/P1-K/`). **Not yet run on the Ubuntu 24.04 VM** (P1-K, gate G2). Items needing systemd, apt or certbot are marked **[VM]**.
 
 ## 1. Routine tasks
 | Frequency | Task |
@@ -23,16 +23,16 @@ Pre-checks: read release notes (supported PostgreSQL version, migration notes, m
 2. Download release tarball and checksum; verify.
 3. Extract to `/opt/orgflow/releases/<new>`; build virtualenv with locked dependencies (while the old release still serves).
 4. Add new/changed variables to `/etc/orgflow/orgflow.env`.
-5. Stop the worker: `systemctl stop orgflow-worker`.
+5. (There is no worker service in Phase 1.)
 6. Run migrations from the new release as migrator: `manage.py migrate` (check `manage.py showmigrations` and that the plan matches release notes first).
-7. Switch: `ln -sfn /opt/orgflow/releases/<new> /opt/orgflow/current`; `systemctl restart orgflow-web`; `systemctl start orgflow-worker`; reload nginx if config changed.
+7. Switch: `ln -sfn /opt/orgflow/releases/<new> /opt/orgflow/current`; `systemctl restart orgflow-web`; reload nginx if config changed.
 8. Run smoke tests (verification checklist subset): health, login, module list, one write in a safe test record, file download.
 9. Keep previous release directory for rollback; remove releases older than the last two after a week.
-Scripted version: `deploy/upgrade.sh` (Phase 1 deliverable) performs steps 1-8 with confirmation prompts and stops on error.
+Scripted version: `deploy/upgrade.sh --tarball <file>` performs steps 1-8: checksum, extract, hash-pinned virtualenv, `check`, backup, migration plan with a confirmation prompt, migrate and grants as the schema owner (password asked on the terminal), switch, restart, smoke test (`/api/v1/health` over the socket plus `orgflow_verify_install`). **If the smoke test fails after the switch, the script switches back to the previous release by itself** and prints the backup to restore if the migrations were not backward compatible. The database is never restored automatically.
 
 ## 4. Rollback
-- **Code only** (migrations were backward compatible, per release notes): switch symlink back to previous release, restart web and worker. Verify.
-- **Migrations not compatible**: restore the pre-upgrade database backup (see backup guide step 4; hard to reverse, confirm target) and switch symlink back. Data entered after the upgrade started is lost; announce accordingly.
+- **Code only** (migrations were backward compatible, per release notes): `deploy/rollback.sh` switches the symlink back to the previous release, restarts `orgflow-web` and waits for the health answer. Rehearsed: release 0.1.1 added a nullable column; after rolling back to 0.1.0 the old code served and passed `orgflow_verify_install` on the upgraded schema. **A release is only code-rollback safe if its migrations are additive (new nullable columns or tables, nothing dropped or renamed); release notes must say so.**
+- **Migrations not compatible**: restore the pre-upgrade database backup (`deploy/bin/orgflow-restore`, see the backup guide; hard to reverse, confirm the target) and switch symlink back. Data entered after the upgrade started is lost; announce accordingly.
 - Decide within the maintenance window; do not run indefinitely on a half-upgraded system.
 
 ## 5. Mobile app compatibility
