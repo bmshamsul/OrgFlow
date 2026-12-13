@@ -1,24 +1,32 @@
-import { client } from "@orgflow/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 
+import { configureApi } from "./api";
 import { App } from "./App";
+import { SessionProvider } from "./session";
+import "./styles.css";
 
 // Same-origin API: nginx proxies /api to the backend in production, Vite proxies it in development.
-client.setConfig({ baseUrl: window.location.origin });
+configureApi();
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: { retry: (count, error) => count < 1 && !(error as { status?: number }).status },
+  },
+});
 const container = document.getElementById("root");
 if (!container) throw new Error("Root element missing");
 
 createRoot(container).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <App />
-      </BrowserRouter>
+      <SessionProvider>
+        <BrowserRouter>
+          <App />
+        </BrowserRouter>
+      </SessionProvider>
     </QueryClientProvider>
   </StrictMode>,
 );

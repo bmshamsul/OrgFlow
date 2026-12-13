@@ -16,6 +16,7 @@ from orgflow.common.api import (
     date_param,
     feed,
     feed_of,
+    params,
     query,
     uuid_param,
 )
@@ -94,7 +95,17 @@ class AuditEntryListView(DeclaredAPIView):
     @extend_schema(
         operation_id="auditEntriesList",
         summary="Audit log (newest first; sensitive values are masked)",
-        parameters=FEED_DOC,
+        parameters=FEED_DOC
+        + params(
+            ("entity_type", str, "Entity type, for example people.employee"),
+            ("entity_id", str, "Entity ID"),
+            ("actor", str, "Acting user ID"),
+            ("action", str, "Action code"),
+            ("module", str, "Module key"),
+            ("severity", str, "info or security"),
+            ("from", str, "From date (YYYY-MM-DD)"),
+            ("to", str, "To date (YYYY-MM-DD)"),
+        ),
         responses={200: feed_of("AuditEntryFeed", _AuditEntry)},
     )
     def get(self, request: Request) -> Response:
@@ -134,7 +145,13 @@ class LoginEventListView(DeclaredAPIView):
     @extend_schema(
         operation_id="loginEventsList",
         summary="Login history (newest first)",
-        parameters=FEED_DOC,
+        parameters=FEED_DOC
+        + params(
+            ("user", str, "User ID"),
+            ("outcome", str, "success, failure, throttled, logout or password_reset"),
+            ("from", str, "From date (YYYY-MM-DD)"),
+            ("to", str, "To date (YYYY-MM-DD)"),
+        ),
         responses={200: feed_of("LoginEventFeed", _LoginEvent)},
     )
     def get(self, request: Request) -> Response:
