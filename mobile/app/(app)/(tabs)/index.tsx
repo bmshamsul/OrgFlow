@@ -1,24 +1,23 @@
 import {
-  branchesList,
-  departmentsList,
   employeesGet,
   employeesList,
+  employeesSummary,
   type Employee,
+  type WorkforceSummary,
 } from "@orgflow/api-client";
-import {
-  Banknote,
-  CalendarDays,
-  Clock,
-  Lock,
-  Network,
-  Search,
-  Settings2,
-} from "lucide-react-native";
+import { ListTree, Lock, Network, Search, Settings2 } from "lucide-react-native";
 import { router } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
-import { capitalize, dateLine, firstNameOf, fullNameOf, greetingFor } from "../../../src/format";
+import {
+  dateLine,
+  firstNameOf,
+  fullNameOf,
+  greetingFor,
+  monthParts,
+  shortDay,
+} from "../../../src/format";
 import { accessFor } from "../../../src/navigation";
 import { useSession } from "../../../src/SessionContext";
 import { t } from "../../../src/strings";
@@ -26,21 +25,31 @@ import { space, useTheme } from "../../../src/theme";
 import {
   Avatar,
   AvatarStack,
+  BarList,
   Chip,
+  ColumnChart,
   ListGroup,
   ListRow,
   Notice,
   PersonRow,
   Screen,
   SectionCard,
+  Skeleton,
+  StatStrip,
   Txt,
+  type BarRow,
 } from "../../../src/ui";
+
+const TOP_DEPARTMENTS = 5;
+const ANNIVERSARIES_SHOWN = 5;
 
 function openEmployee(id: string) {
   router.push({ pathname: "/employee/[id]", params: { id } });
 }
 
-/** Home: who you are, your reporting line and team, and the organization at a glance. */
+/** Home: for people who may see the directory, the workforce at a glance (headline numbers,
+ * headcount by department, new hires, upcoming anniversaries); then who you are, your reporting
+ * line and team, and shortcuts. */
 export default function Home() {
   const { me } = useSession();
   const theme = useTheme();
@@ -48,46 +57,41 @@ export default function Home() {
   const employeeId = me?.employee?.id;
   const [self, setSelf] = useState<Employee | null>(null);
   const [team, setTeam] = useState<{ people: Employee[]; count: number }>({ people: [], count: 0 });
+  const [summary, setSummary] = useState<WorkforceSummary | null>(null);
+  const [summaryFailed, setSummaryFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [facts, setFacts] = useState<{ people?: number; departments?: number; branches?: number }>(
-    {},
-  );
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
-    if (!employeeId || !access.directory) return undefined;
-    // Both calls are best effort: the page still works from /me when they fail.
-    const detail = employeesGet({ path: { employee_id: employeeId } })
-      .then((r) => active && setSelf(r.data ?? null))
-      .catch(() => undefined);
-    const reports = employeesList({ query: { manager: employeeId, page_size: 12 } })
-      .then((r) => active && setTeam({ people: r.data?.results ?? [], count: r.data?.count ?? 0 }))
-      .catch(() => undefined);
-    void Promise.all([detail, reports]).then(() => active && setRefreshing(false));
+    if (!access.directory) return undefined;
+    // Every call is best effort: the page still works from /me when one fails.
+    const jobs: Promise<unknown>[] = [
+      employeesSummary()
+        .then((r) => {
+          if (!active) return;
+          setSummary(r.data ?? null);
+          setSummaryFailed(!r.data);
+        })
+        .catch(() => active && setSummaryFailed(true)),
+    ];
+    if (employeeId) {
+      jobs.push(
+        employeesGet({ path: { employee_id: employeeId } })
+          .then((r) => active && setSelf(r.data ?? null))
+          .catch(() => undefined),
+        employeesList({ query: { manager: employeeId, page_size: 12 } })
+          .then(
+            (r) => active && setTeam({ people: r.data?.results ?? [], count: r.data?.count ?? 0 }),
+          )
+          .catch(() => undefined),
+      );
+    }
+    void Promise.all(jobs).then(() => active && setRefreshing(false));
     return () => {
       active = false;
     };
   }, [employeeId, access.directory, attempt]);
-
-  // The organization at a glance: counts only (page_size 1), each shown when the server allows it.
-  useEffect(() => {
-    let active = true;
-    const count = (promise: Promise<{ data?: { count: number } }>) =>
-      promise.then((r) => r.data?.count).catch(() => undefined);
-    void Promise.all([
-      access.directory
-        ? count(employeesList({ query: { page_size: 1 } }))
-        : Promise.resolve(undefined),
-      count(departmentsList({ query: { page_size: 1 } })),
-      count(branchesList({ query: { page_size: 1 } })),
-    ]).then(([people, departments, branches]) => {
-      if (active) setFacts({ people, departments, branches });
-    });
-    return () => {
-      active = false;
-    };
-  }, [access.directory, attempt]);
 
   const refresh = useCallback(() => {
     setRefreshing(true);
@@ -98,13 +102,12 @@ export default function Home() {
   const subtitle = [self?.job_title || me?.employee?.job_title, self?.department?.name]
     .filter(Boolean)
     .join(" · ");
-  const organization = me?.organization;
   const youId = me?.employee?.id ?? me?.user.id ?? "";
   const body = (
     <View style={styles.youRow}>
       <Avatar name={name} id={youId} size={56} />
       <View style={styles.flex}>
-        <Txt variant="sectionTitle" numberOfLines={2}>
+        <Txt variant="cardTitle" numberOfLines={2}>
           {name}
         </Txt>
         {subtitle ? (
@@ -134,7 +137,9 @@ export default function Home() {
       onRefresh={access.directory ? refresh : undefined}
       testID="home"
     >
-      <SectionCard padded={false}>
+      {access.directory ? <Dashboard summary={summary} failed={summaryFailed} /> : null}
+
+      <SectionCard title={t("you")} padded={false}>
         {employeeId && access.directory ? (
           <Pressable
             accessibilityRole="button"
@@ -146,7 +151,7 @@ export default function Home() {
             {body}
           </Pressable>
         ) : (
-          body
+          <View testID="home-you">{body}</View>
         )}
       </SectionCard>
 
@@ -176,53 +181,6 @@ export default function Home() {
         </SectionCard>
       ) : null}
 
-      {organization ? (
-        <SectionCard title={organization.name} padded={false}>
-          {facts.people !== undefined || facts.departments !== undefined ? (
-            <View style={[styles.facts, { borderColor: theme.border }]} testID="home-facts">
-              {(
-                [
-                  ["people", facts.people, t("factPeople")],
-                  ["departments", facts.departments, t("departments")],
-                  ["branches", facts.branches, t("branches")],
-                ] as const
-              )
-                .filter(([, value]) => value !== undefined)
-                .map(([key, value, label]) => (
-                  <View
-                    key={key}
-                    style={styles.fact}
-                    accessible
-                    accessibilityLabel={`${value} ${label}`}
-                  >
-                    <Txt variant="sectionTitle">{String(value)}</Txt>
-                    <Txt variant="caption" tone="secondary">
-                      {label}
-                    </Txt>
-                  </View>
-                ))}
-            </View>
-          ) : null}
-          <ListGroup>
-            <ListRow icon={Clock} title={t("timezone")} value={organization.timezone} />
-            {organization.base_currency ? (
-              <ListRow
-                icon={Banknote}
-                title={t("baseCurrency")}
-                value={organization.base_currency}
-              />
-            ) : null}
-            {organization.weekly_off_days.length ? (
-              <ListRow
-                icon={CalendarDays}
-                title={t("weeklyOffDays")}
-                value={organization.weekly_off_days.map(capitalize).join(", ")}
-              />
-            ) : null}
-          </ListGroup>
-        </SectionCard>
-      ) : null}
-
       {!access.directory && !access.organizationProfile ? (
         <Notice testID="no-sections" icon={Lock}>
           {t("noSections")}
@@ -231,6 +189,15 @@ export default function Home() {
 
       <SectionCard title={t("shortcuts")} padded={false}>
         <ListGroup>
+          {access.directory ? (
+            <ListRow
+              icon={ListTree}
+              title={t("orgChart")}
+              subtitle={t("orgChartHint")}
+              onPress={() => router.push("/org-chart")}
+              testID="shortcut-org-chart"
+            />
+          ) : null}
           {access.directory ? (
             <ListRow
               icon={Search}
@@ -258,28 +225,113 @@ export default function Home() {
           />
         </ListGroup>
       </SectionCard>
-      <View style={styles.spacer} />
     </Screen>
+  );
+}
+
+/** Headline numbers and charts for the people the viewer may see. */
+function Dashboard({ summary, failed }: { summary: WorkforceSummary | null; failed: boolean }) {
+  if (!summary) {
+    return failed ? (
+      <Notice testID="summary-failed">{t("summaryFailed")}</Notice>
+    ) : (
+      <View style={styles.gap} testID="summary-loading">
+        <Skeleton height={76} />
+        <Skeleton height={140} />
+      </View>
+    );
+  }
+
+  const departments = summary.by_department;
+  const top = departments.slice(0, TOP_DEPARTMENTS);
+  const rest = departments.slice(TOP_DEPARTMENTS).reduce((sum, d) => sum + d.count, 0);
+  const bars: BarRow[] = top.map((d, index) => ({
+    key: d.id ?? `none-${index}`,
+    label: d.name || t("noDepartment"),
+    value: d.count,
+    onPress: d.id
+      ? () => router.push({ pathname: "/department/[id]", params: { id: d.id ?? "" } })
+      : undefined,
+    testID: d.id ? `bar-department-${d.id}` : undefined,
+  }));
+  if (rest > 0) bars.push({ key: "others", label: t("others"), value: rest, muted: true });
+
+  const months = summary.hires_by_month.map((m) => ({ ...m, ...monthParts(m.month) }));
+  const hiresTotal = months.reduce((sum, m) => sum + m.count, 0);
+
+  return (
+    <>
+      <StatStrip
+        testID="home-facts"
+        stats={[
+          { key: "headcount", label: t("headcount"), value: summary.active },
+          { key: "new", label: t("newThisMonth"), value: summary.joined_this_month },
+          { key: "left", label: t("leftLast90"), value: summary.left_last_90_days },
+        ]}
+      />
+
+      {bars.length ? (
+        <SectionCard title={t("headcountByDepartment")} testID="chart-departments">
+          <BarList rows={bars} />
+        </SectionCard>
+      ) : null}
+
+      <SectionCard title={t("newHires")} testID="chart-hires">
+        <View style={styles.gap}>
+          <Txt variant="secondary" tone="secondary">
+            {t("newHiresTotal", { count: hiresTotal })}
+          </Txt>
+          <ColumnChart
+            testID="hires-chart"
+            label={t("newHiresBy", {
+              values: months.map((m) => `${m.name} ${m.count}`).join(", "),
+            })}
+            columns={months.map((m) => ({
+              key: m.month,
+              initial: m.initial,
+              value: m.count,
+              spoken: `${m.name} ${m.count}`,
+            }))}
+          />
+        </View>
+      </SectionCard>
+
+      <SectionCard title={t("upcomingAnniversaries")} padded={false} testID="anniversaries">
+        {summary.anniversaries.length ? (
+          <ListGroup>
+            {summary.anniversaries.slice(0, ANNIVERSARIES_SHOWN).map((a) => (
+              <PersonRow
+                key={a.employee.id}
+                id={a.employee.id}
+                name={a.employee.full_name}
+                detail={`${a.years === 1 ? t("yearsOne") : t("years", { count: a.years })} · ${shortDay(a.date)}`}
+                onPress={() => openEmployee(a.employee.id)}
+                testID={`anniversary-${a.employee.employee_code}`}
+              />
+            ))}
+          </ListGroup>
+        ) : (
+          <View style={styles.pad}>
+            <Txt variant="body" tone="secondary" testID="no-anniversaries">
+              {t("noAnniversaries")}
+            </Txt>
+          </View>
+        )}
+      </SectionCard>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  facts: {
-    flexDirection: "row",
-    marginHorizontal: space.xl,
-    marginBottom: space.sm,
-    paddingBottom: space.lg,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  fact: { flex: 1, gap: 2 },
-  youRow: { flexDirection: "row", alignItems: "center", gap: space.lg, padding: space.xl },
+  gap: { gap: space.md },
+  pad: { padding: space.lg },
+  youRow: { flexDirection: "row", alignItems: "center", gap: space.lg, padding: space.lg },
   chips: { flexDirection: "row", marginTop: space.sm },
   team: {
     gap: space.md,
-    paddingHorizontal: space.xl,
-    paddingBottom: space.xl,
-    paddingTop: space.xs,
+    paddingHorizontal: space.lg,
+    paddingBottom: space.lg,
+    paddingTop: space.md,
   },
-  spacer: { height: space.xs },
 });

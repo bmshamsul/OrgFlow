@@ -112,6 +112,9 @@ describe("organization and structure screens", () => {
     await fireEvent.press(await screen.findByTestId("section-organization"));
     expect(await screen.findByText("Example Limited")).toBeTruthy();
     expect(screen.getByText("Asia/Dhaka")).toBeTruthy();
+    // Fixed values read as names, not codes.
+    expect(await screen.findByText("Bangladesh")).toBeTruthy();
+    expect(screen.getByText("Bangladeshi Taka (BDT)")).toBeTruthy();
   });
 
   it("lists the direct reports the caller may see on an employee", async () => {
@@ -156,9 +159,9 @@ describe("Organization and Me tabs", () => {
     await signIn();
     await fireEvent.press(await screen.findByTestId("section-structure"));
     expect(await screen.findByTestId("department-ENG")).toBeTruthy();
-    await fireEvent.press(screen.getByTestId("department-CO"));
+    await fireEvent.press(screen.getByTestId("department-toggle-CO"));
     expect(screen.queryByTestId("department-ENG")).toBeNull();
-    await fireEvent.press(screen.getByTestId("department-CO"));
+    await fireEvent.press(screen.getByTestId("department-toggle-CO"));
     expect(screen.getByTestId("department-ENG")).toBeTruthy();
   });
 

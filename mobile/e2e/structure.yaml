@@ -34,6 +34,34 @@ appId: dev.orgflow.mobile
     timeout: 10000
 - assertVisible: "Warehouse"
 - takeScreenshot: 07-branches
+# The org chart (from the Organization tab) and a department page: nothing is a dead end.
+- tapOn:
+    id: "org-chart-link"
+- extendedWaitUntil:
+    visible:
+      id: "org-chart"
+    timeout: 15000
+- extendedWaitUntil:
+    visible:
+      id: "orgchart-E00001"
+    timeout: 10000
+- takeScreenshot: 09-org-chart
+- back
+- tapOn:
+    id: "segment-departments"
+- extendedWaitUntil:
+    visible: "Technology"
+    timeout: 10000
+- tapOn: "Technology"
+- extendedWaitUntil:
+    visible:
+      id: "department-page"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "People \\(.*"
+    timeout: 15000
+- takeScreenshot: 10-department
+- back
 - tapOn:
     id: "section-directory"
 - tapOn:

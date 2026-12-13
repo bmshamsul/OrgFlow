@@ -11,8 +11,11 @@ import { EmployeeCreate, EmployeeDetail, EmployeeList } from "./pages/Employees"
 import { ModulesPage } from "./pages/Modules";
 import { OrganizationPage } from "./pages/Organization";
 import { RoleEditor, RoleList } from "./pages/Roles";
-import { Account, Forbidden, Home, Interrupted, NotFound } from "./pages/Status";
+import { Home } from "./pages/Home";
+import { OrgChart } from "./pages/OrgChart";
+import { Account, Forbidden, Interrupted, NotFound } from "./pages/Status";
 import { BranchesPage, DepartmentsPage } from "./pages/Structure";
+import { BranchPage, DepartmentPage } from "./pages/StructurePages";
 import { UserCreate, UserDetail, UserList } from "./pages/Users";
 import { useSession } from "./session";
 
@@ -51,7 +54,17 @@ function AppRoutes() {
           }
         />
         <Route path="departments" element={<DepartmentsPage />} />
+        <Route path="departments/:id" element={<DepartmentPage />} />
         <Route path="branches" element={<BranchesPage />} />
+        <Route path="branches/:id" element={<BranchPage />} />
+        <Route
+          path="org-chart"
+          element={
+            <Guard permission="people.employee.view">
+              <OrgChart />
+            </Guard>
+          }
+        />
         <Route
           path="employees"
           element={

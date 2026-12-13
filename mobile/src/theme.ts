@@ -142,7 +142,8 @@ export const space = {
   x5: 48,
   x6: 64,
 } as const;
-export const radius = { control: 8, card: 12, dialog: 14, round: 999 } as const;
+/** DESIGN.md revision 2: small, classic corners (controls 6, cards 8, sheets and dialogs 12). */
+export const radius = { control: 6, card: 8, dialog: 12, round: 999 } as const;
 export const touch = 48;
 
 /** The active palette; follows the system light/dark setting. */

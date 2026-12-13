@@ -27,6 +27,12 @@ export type AccessTargetsAdd = {
     targets: Array<AccessTargetWrite>;
 };
 
+export type Anniversary = {
+    employee: EmployeeRef;
+    date: string;
+    years: number;
+};
+
 export type AuditEntry = {
     id: string;
     at: string;
@@ -77,6 +83,11 @@ export type BranchWrite = {
     city?: string;
     country?: string;
     phone?: string;
+};
+
+export type CodeName = {
+    code: string;
+    name: string;
 };
 
 export type Credentials = {
@@ -137,6 +148,10 @@ export type Employee = {
     status: string;
     joined_on: string | null;
     left_on: string | null;
+    /**
+     * Active direct reports the caller may see.
+     */
+    reports_count: number;
     /**
      * Only for holders of accounts.user.view at organization scope.
      */
@@ -316,6 +331,17 @@ export type ModuleList = {
     results: Array<Module>;
 };
 
+export type MonthCount = {
+    month: string;
+    count: number;
+};
+
+export type NamedCount = {
+    id: string | null;
+    name: string;
+    count: number;
+};
+
 export type NamedRef = {
     id: string;
     name: string;
@@ -419,6 +445,13 @@ export type PermissionPage = {
     page: number;
     page_size: number;
     results: Array<Permission>;
+};
+
+export type ReferenceData = {
+    countries: Array<CodeName>;
+    currencies: Array<CodeName>;
+    timezones: Array<string>;
+    languages: Array<CodeName>;
 };
 
 export type RefreshRequest = {
@@ -570,6 +603,19 @@ export type UserWithTemporaryPassword = {
      * Shown once; the user must change it at first login.
      */
     temporary_password: string;
+};
+
+export type WorkforceSummary = {
+    active: number;
+    inactive: number;
+    joined_this_month: number;
+    left_last_90_days: number;
+    without_manager: number;
+    by_department: Array<NamedCount>;
+    by_branch: Array<NamedCount>;
+    hires_by_month: Array<MonthCount>;
+    leavers_by_month: Array<MonthCount>;
+    anniversaries: Array<Anniversary>;
 };
 
 export type AuditEntriesListData = {
@@ -1090,11 +1136,11 @@ export type EmployeesListData = {
          */
         include_sub_departments?: boolean;
         /**
-         * Direct manager's employee ID
+         * Direct manager's employee ID, or top for the top of the org chart
          */
         manager?: string;
         /**
-         * name (default), -name, code or -code
+         * name (default), -name, code, -code, joined or -joined
          */
         ordering?: string;
         /**
@@ -1246,6 +1292,19 @@ export type EmployeesTransferResponses = {
 };
 
 export type EmployeesTransferResponse = EmployeesTransferResponses[keyof EmployeesTransferResponses];
+
+export type EmployeesSummaryData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/employees/summary';
+};
+
+export type EmployeesSummaryResponses = {
+    200: WorkforceSummary;
+};
+
+export type EmployeesSummaryResponse = EmployeesSummaryResponses[keyof EmployeesSummaryResponses];
 
 export type FeaturesDisableData = {
     body?: never;
@@ -1496,6 +1555,19 @@ export type PermissionsListResponses = {
 };
 
 export type PermissionsListResponse = PermissionsListResponses[keyof PermissionsListResponses];
+
+export type ReferenceDataData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/reference-data';
+};
+
+export type ReferenceDataResponses = {
+    200: ReferenceData;
+};
+
+export type ReferenceDataResponse = ReferenceDataResponses[keyof ReferenceDataResponses];
 
 export type RoleAssignmentsListData = {
     body?: never;

@@ -1,5 +1,9 @@
 import {
   branchesList,
+  referenceData,
+  rolesList,
+  type ReferenceData,
+  type Role,
   departmentsList,
   employeesList,
   usersList,
@@ -11,7 +15,9 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
+import type { ComboOption } from "./components/Combobox";
 import { call } from "./api";
+import { t } from "./strings";
 
 async function all<T>(
   load: (page: number) => Promise<{ results: T[]; count: number }>,
@@ -124,3 +130,92 @@ export function useKnownNames(employees: Employee[] | undefined) {
     return map;
   }, [departments.data, branches.data, employees]);
 }
+
+// --- choice lists (fixed data is chosen from a searchable list, never typed) -----------------------
+
+export function useReferenceData() {
+  return useQuery({
+    queryKey: ["reference-data"],
+    queryFn: () => call(referenceData()),
+    staleTime: Infinity,
+  });
+}
+
+export function useRoles(enabled = true) {
+  return useQuery({
+    enabled,
+    queryKey: ["roles"],
+    queryFn: () => call(rolesList({ query: { page_size: 100 } })),
+    select: (page): Role[] => page.results,
+  });
+}
+
+export const countryOptions = (data: ReferenceData | undefined): ComboOption[] =>
+  (data?.countries ?? []).map((c) => ({ value: c.code, label: c.name, keywords: c.code }));
+
+export const currencyOptions = (data: ReferenceData | undefined): ComboOption[] =>
+  (data?.currencies ?? []).map((c) => ({
+    value: c.code,
+    label: `${c.name} (${c.code})`,
+    keywords: c.code,
+  }));
+
+export const languageOptions = (data: ReferenceData | undefined): ComboOption[] =>
+  (data?.languages ?? []).map((l) => ({ value: l.code, label: l.name, keywords: l.code }));
+
+const offsetCache = new Map<string, string>();
+
+/** "+06:00" for a zone right now (daylight saving included); empty when the runtime cannot tell. */
+export function utcOffset(zone: string): string {
+  const cached = offsetCache.get(zone);
+  if (cached !== undefined) return cached;
+  let result: string;
+  try {
+    const part = new Intl.DateTimeFormat("en", { timeZone: zone, timeZoneName: "longOffset" })
+      .formatToParts(new Date())
+      .find((p) => p.type === "timeZoneName")?.value;
+    // "GMT+06:00", or just "GMT" for zero offset.
+    result = part ? part.replace("GMT", "") || "+00:00" : "";
+  } catch {
+    result = "";
+  }
+  offsetCache.set(zone, result);
+  return result;
+}
+
+/** "Asia/Dhaka" becomes label "Dhaka" in group "Asia", with its UTC offset as detail. */
+export function timezoneOptions(zones: string[] | undefined): ComboOption[] {
+  const options = (zones ?? []).map((zone) => {
+    const slash = zone.indexOf("/");
+    const group = slash > 0 ? zone.slice(0, slash) : t("other");
+    const city = (slash > 0 ? zone.slice(slash + 1) : zone)
+      .replace(/_/g, " ")
+      .replace(/\//g, " / ");
+    const offset = utcOffset(zone);
+    return {
+      value: zone,
+      label: city,
+      group,
+      detail: offset ? t("utcOffset", { offset }) : undefined,
+      keywords: zone,
+      display: `${group} / ${city}${offset ? ` (${t("utcOffset", { offset })})` : ""}`,
+    };
+  });
+  return options.sort(
+    (a, b) => (a.group ?? "").localeCompare(b.group ?? "") || a.label.localeCompare(b.label),
+  );
+}
+
+export const roleOptions = (roles: Role[] | undefined): ComboOption[] =>
+  (roles ?? [])
+    .filter((r) => r.is_active)
+    .map((r) => ({ value: r.id, label: r.name, detail: r.description || undefined }));
+
+export const branchOptions = (branches: Branch[] | undefined): ComboOption[] =>
+  (branches ?? [])
+    .filter((b) => b.is_active)
+    .map((b) => ({ value: b.id, label: b.name, detail: b.city || undefined }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+
+export const departmentComboOptions = (departments: Department[] | undefined): ComboOption[] =>
+  departmentOptions(departments).map((o) => ({ value: o.value, label: o.label }));

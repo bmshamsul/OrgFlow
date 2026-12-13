@@ -9,6 +9,7 @@ import datetime as dt
 import uuid
 from typing import Any
 
+from django.db.models import Count, F, Q, QuerySet
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers
 from rest_framework.request import Request
@@ -45,11 +46,14 @@ LIST_DOC = PAGE_DOC + params(
     ("department", str, "Department ID"),
     ("include_sub_departments", bool, "With department: include its sub-departments"),
     ("branch", str, "Branch ID"),
-    ("manager", str, "Direct manager's employee ID"),
+    ("manager", str, "Direct manager's employee ID, or top for the top of the org chart"),
     ("status", str, "active (default), inactive or all"),
-    ("ordering", str, "name (default), -name, code or -code"),
+    ("ordering", str, "name (default), -name, code, -code, joined or -joined"),
 )
-ORDERING = {
+ORDERING: dict[str, tuple[Any, ...]] = {
+    # Employees without a join date go last in both directions.
+    "joined": (F("joined_on").asc(nulls_last=True), "first_name", "id"),
+    "-joined": (F("joined_on").desc(nulls_last=True), "first_name", "id"),
     "name": ("first_name", "last_name", "id"),
     "-name": ("-first_name", "-last_name", "id"),
     "code": ("employee_code",),
@@ -72,6 +76,18 @@ def attach_linked_users(rows: list[Employee]) -> None:
     )
     for e in rows:
         e.linked_user_id = linked.get(e.pk)  # type: ignore[attr-defined]
+
+
+def with_reports_count(queryset: QuerySet[Employee], view: Any) -> QuerySet[Employee]:
+    """Annotate each row with its active direct reports that the caller may see (one query)."""
+    return queryset.annotate(
+        visible_reports=Count(
+            "direct_reports",
+            filter=Q(direct_reports__status=Employee.Status.ACTIVE)
+            & view.employee_q("direct_reports__"),
+            distinct=True,
+        )
+    )
 
 
 def employee_body(e: Employee, *, show_user: bool, view: Any = None) -> dict[str, Any]:
@@ -98,6 +114,13 @@ def employee_body(e: Employee, *, show_user: bool, view: Any = None) -> dict[str
         "status": e.status,
         "joined_on": e.joined_on,
         "left_on": e.left_on,
+        "reports_count": (
+            e.visible_reports  # annotated by with_reports_count
+            if hasattr(e, "visible_reports")
+            else Employee.objects.filter(manager=e, status=Employee.Status.ACTIVE)
+            .filter(view.employee_q() if view is not None else Q())
+            .count()
+        ),
     }
     if show_user:
         # Audience-specific field: only callers who manage user accounts see the linked account.
@@ -136,6 +159,9 @@ _Employee = inline_serializer(
         "status": serializers.CharField(),
         "joined_on": serializers.DateField(allow_null=True),
         "left_on": serializers.DateField(allow_null=True),
+        "reports_count": serializers.IntegerField(
+            help_text="Active direct reports the caller may see."
+        ),
         "user_id": serializers.UUIDField(
             required=False,
             allow_null=True,
@@ -271,11 +297,19 @@ class EmployeeListView(_PeopleView):
         ).filter(scope(request, VIEW).employee_q())
         if status != "all":
             queryset = queryset.filter(status=status)
-        manager = uuid_param(params, "manager")
-        if manager is not None:
-            queryset = queryset.filter(manager_id=manager)
-        show_user = _show_user(request)
         view = scope(request, VIEW)
+        if params.get("manager") == "top":
+            # Top of the caller's org chart: no manager, an inactive one, or one outside the scope.
+            top = Q(manager__isnull=True) | Q(manager__status=Employee.Status.INACTIVE)
+            if not view.all:
+                top |= ~view.employee_q("manager__")
+            queryset = queryset.filter(top)
+        else:
+            manager = uuid_param(params, "manager")
+            if manager is not None:
+                queryset = queryset.filter(manager_id=manager)
+        queryset = with_reports_count(queryset, view)
+        show_user = _show_user(request)
         return page(
             request,
             self,
@@ -302,6 +336,134 @@ class EmployeeListView(_PeopleView):
                 view=scope(request, VIEW),
             ),
             status=201,
+        )
+
+
+_Count = inline_serializer(
+    "NamedCount",
+    {
+        "id": serializers.UUIDField(allow_null=True),
+        "name": serializers.CharField(),
+        "count": serializers.IntegerField(),
+    },
+)
+_Month = inline_serializer(
+    "MonthCount", {"month": serializers.CharField(), "count": serializers.IntegerField()}
+)
+_Anniversary = inline_serializer(
+    "Anniversary",
+    {
+        "employee": _EmployeeRef.__class__(),
+        "date": serializers.DateField(),
+        "years": serializers.IntegerField(),
+    },
+)
+
+
+def _months_back(today: dt.date, count: int) -> list[dt.date]:
+    first = today.replace(day=1)
+    months = []
+    for _ in range(count):
+        months.append(first)
+        first = (first - dt.timedelta(days=1)).replace(day=1)
+    return list(reversed(months))
+
+
+def _anniversary(joined: dt.date, year: int) -> dt.date:
+    try:
+        return joined.replace(year=year)
+    except ValueError:  # 29 February in a common year
+        return joined.replace(year=year, day=28)
+
+
+class EmployeeSummaryView(_PeopleView):
+    """Workforce at a glance, counted only over employees the caller may see."""
+
+    access = RequiresPermission(VIEW)
+
+    @extend_schema(
+        operation_id="employeesSummary",
+        summary="Headcount, hires, leavers and anniversaries within the caller's scope",
+        responses={
+            200: inline_serializer(
+                "WorkforceSummary",
+                {
+                    "active": serializers.IntegerField(),
+                    "inactive": serializers.IntegerField(),
+                    "joined_this_month": serializers.IntegerField(),
+                    "left_last_90_days": serializers.IntegerField(),
+                    "without_manager": serializers.IntegerField(),
+                    "by_department": _Count.__class__(many=True),
+                    "by_branch": _Count.__class__(many=True),
+                    "hires_by_month": _Month.__class__(many=True),
+                    "leavers_by_month": _Month.__class__(many=True),
+                    "anniversaries": _Anniversary.__class__(many=True),
+                },
+            )
+        },
+    )
+    def get(self, request: Request) -> Response:
+        query(request, ())
+        today = dt.date.today()
+        visible = employees(include_inactive=True).filter(scope(request, VIEW).employee_q())
+        active = visible.filter(status=Employee.Status.ACTIVE)
+
+        def grouped(field: str) -> list[dict[str, Any]]:
+            rows = (
+                active.values(f"{field}_id", f"{field}__name")
+                .annotate(count=Count("id"))
+                .order_by("-count", f"{field}__name")
+            )
+            return [
+                {"id": r[f"{field}_id"], "name": r[f"{field}__name"] or "", "count": r["count"]}
+                for r in rows
+            ]
+
+        months = _months_back(today, 12)
+        start = months[0]
+
+        def per_month(field: str) -> list[dict[str, Any]]:
+            counts: dict[str, int] = {m.strftime("%Y-%m"): 0 for m in months}
+            for value in visible.filter(**{f"{field}__gte": start}).values_list(field, flat=True):
+                key = value.strftime("%Y-%m")
+                if key in counts:
+                    counts[key] += 1
+            return [{"month": k, "count": v} for k, v in counts.items()]
+
+        horizon = today + dt.timedelta(days=30)
+        upcoming = []
+        for e in (
+            active.exclude(joined_on__isnull=True)
+            .select_related(None)
+            .only("id", "employee_code", "first_name", "last_name", "joined_on")
+        ):
+            if e.joined_on is None:
+                continue
+            day = _anniversary(e.joined_on, today.year)
+            if day < today:
+                day = _anniversary(e.joined_on, today.year + 1)
+            years = day.year - e.joined_on.year
+            if years >= 1 and day <= horizon:
+                upcoming.append((day, e, years))
+        upcoming.sort(key=lambda item: (item[0], item[1].first_name))
+        return Response(
+            {
+                "active": active.count(),
+                "inactive": visible.filter(status=Employee.Status.INACTIVE).count(),
+                "joined_this_month": visible.filter(joined_on__gte=today.replace(day=1)).count(),
+                "left_last_90_days": visible.filter(
+                    left_on__gte=today - dt.timedelta(days=90)
+                ).count(),
+                "without_manager": active.filter(manager__isnull=True).count(),
+                "by_department": grouped("department"),
+                "by_branch": grouped("branch"),
+                "hires_by_month": per_month("joined_on"),
+                "leavers_by_month": per_month("left_on"),
+                "anniversaries": [
+                    {"employee": _summary(e), "date": day, "years": years}
+                    for day, e, years in upcoming[:10]
+                ],
+            }
         )
 
 

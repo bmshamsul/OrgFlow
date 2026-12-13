@@ -1,9 +1,10 @@
 import { organizationGet, organizationUpdate, type Organization } from "@orgflow/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Save } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 
 import { call } from "../api";
+import { Combobox, type ComboOption } from "../components/Combobox";
 import { useToast } from "../components/Toast";
 import {
   Button,
@@ -15,6 +16,13 @@ import {
   TextField,
   fieldError,
 } from "../components/ui";
+import {
+  countryOptions,
+  currencyOptions,
+  languageOptions,
+  timezoneOptions,
+  useReferenceData,
+} from "../data";
 import { can } from "../permissions";
 import { ME_KEY, useSession } from "../session";
 import { t } from "../strings";
@@ -39,6 +47,13 @@ const LABELS = {
   language: "language",
 } as const;
 
+const PLACEHOLDER = {
+  country: "selectCountry",
+  base_currency: "selectCurrency",
+  timezone: "selectTimezone",
+  language: "selectLanguage",
+} as const;
+
 function toForm(o: Organization): Form {
   return {
     name: o.name,
@@ -59,6 +74,16 @@ export function OrganizationPage() {
   const { me } = useSession();
   const toast = useToast();
   const queryClient = useQueryClient();
+  const reference = useReferenceData();
+  const choices = useMemo<Record<(typeof SETTINGS)[number], ComboOption[]>>(
+    () => ({
+      country: countryOptions(reference.data),
+      base_currency: currencyOptions(reference.data),
+      timezone: timezoneOptions(reference.data?.timezones),
+      language: languageOptions(reference.data),
+    }),
+    [reference.data],
+  );
   const query = useQuery({ queryKey: ["organization"], queryFn: () => call(organizationGet()) });
   const [edits, setForm] = useState<Form | null>(null);
   const form = edits ?? (query.data ? toForm(query.data) : null);
@@ -109,7 +134,21 @@ export function OrganizationPage() {
           title={t("settings")}
           description={canSettings ? t("settingsHelp") : t("settingsReadOnly")}
         >
-          <div className="form-grid">{SETTINGS.map((key) => input(key, canSettings))}</div>
+          <div className="form-grid">
+            {SETTINGS.map((key) => (
+              <Combobox
+                key={key}
+                label={t(LABELS[key])}
+                value={form[key]}
+                options={choices[key]}
+                selected={form[key] ? { value: form[key], label: form[key] } : null}
+                disabled={!canSettings}
+                placeholder={t(PLACEHOLDER[key])}
+                onChange={(value) => setForm({ ...form, [key]: value })}
+                error={fieldError(save.error, key)}
+              />
+            ))}
+          </div>
           <fieldset className="weekdays">
             <legend>{t("weeklyOffDays")}</legend>
             <div className="weekday-row">

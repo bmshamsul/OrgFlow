@@ -1,8 +1,15 @@
-import { employeesList, type Employee } from "@orgflow/api-client";
+import {
+  branchesList,
+  departmentsList,
+  employeesList,
+  type Branch,
+  type Department,
+  type Employee,
+} from "@orgflow/api-client";
 import { SearchX } from "lucide-react-native";
 import { router } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FlatList, RefreshControl, StyleSheet, View } from "react-native";
+import { FlatList, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 
 import { personDetail } from "../../../src/format";
 import { t } from "../../../src/strings";
@@ -11,10 +18,13 @@ import {
   Button,
   EmptyState,
   ErrorText,
+  FilterChip,
+  Picker,
   PersonRow,
   Screen,
   SearchField,
   SkeletonRows,
+  type PickerOption,
 } from "../../../src/ui";
 
 const PAGE_SIZE = 25;
@@ -29,37 +39,68 @@ export default function Directory() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
+  const [department, setDepartment] = useState<Department | null>(null);
+  const [branch, setBranch] = useState<Branch | null>(null);
+  const [departments, setDepartments] = useState<Department[]>([]);
+  const [branches, setBranches] = useState<Branch[]>([]);
+  const [picking, setPicking] = useState<"department" | "branch" | null>(null);
   const latest = useRef(0);
   const busy = useRef(false);
 
-  const load = useCallback(async (q: string, pageNumber: number) => {
-    const ticket = ++latest.current;
-    busy.current = true;
-    setLoading(true);
-    setError("");
-    try {
-      const result = await employeesList({
-        query: { q: q || undefined, page: pageNumber, page_size: PAGE_SIZE },
-      });
-      if (ticket !== latest.current) return;
-      if (result.data) {
-        const data = result.data;
-        setRows((previous) => (pageNumber === 1 ? data.results : [...previous, ...data.results]));
-        setCount(data.count);
-        setPage(pageNumber);
-      } else {
-        setError(t("loadFailed"));
-      }
-    } catch {
-      if (ticket === latest.current) setError(t("loadFailed"));
-    } finally {
-      if (ticket === latest.current) {
-        busy.current = false;
-        setLoading(false);
-        setRefreshing(false);
-      }
-    }
+  useEffect(() => {
+    let active = true;
+    // The choices for the filters; each filter still works if the other list fails to load.
+    departmentsList({ query: { page_size: 100 } })
+      .then((r) => active && setDepartments(r.data?.results ?? []))
+      .catch(() => undefined);
+    branchesList({ query: { page_size: 100 } })
+      .then((r) => active && setBranches(r.data?.results ?? []))
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
   }, []);
+
+  const departmentId = department?.id;
+  const branchId = branch?.id;
+  const load = useCallback(
+    async (q: string, pageNumber: number) => {
+      const ticket = ++latest.current;
+      busy.current = true;
+      setLoading(true);
+      setError("");
+      try {
+        const result = await employeesList({
+          query: {
+            q: q || undefined,
+            department: departmentId,
+            include_sub_departments: departmentId ? true : undefined,
+            branch: branchId,
+            page: pageNumber,
+            page_size: PAGE_SIZE,
+          },
+        });
+        if (ticket !== latest.current) return;
+        if (result.data) {
+          const data = result.data;
+          setRows((previous) => (pageNumber === 1 ? data.results : [...previous, ...data.results]));
+          setCount(data.count);
+          setPage(pageNumber);
+        } else {
+          setError(t("loadFailed"));
+        }
+      } catch {
+        if (ticket === latest.current) setError(t("loadFailed"));
+      } finally {
+        if (ticket === latest.current) {
+          busy.current = false;
+          setLoading(false);
+          setRefreshing(false);
+        }
+      }
+    },
+    [departmentId, branchId],
+  );
 
   useEffect(() => {
     const timer = setTimeout(() => void load(query, 1), query ? 300 : 0);
@@ -84,6 +125,37 @@ export default function Directory() {
           placeholder={t("search")}
           testID="directory-search"
         />
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.chips}
+        >
+          <FilterChip
+            label={t("department")}
+            value={department?.name}
+            onPress={() => setPicking("department")}
+            testID="filter-department"
+          />
+          <FilterChip
+            label={t("branch")}
+            value={branch?.name}
+            onPress={() => setPicking("branch")}
+            testID="filter-branch"
+          />
+          {department || branch ? (
+            <Button
+              label={t("clearFilters")}
+              kind="text"
+              fullWidth={false}
+              onPress={() => {
+                setDepartment(null);
+                setBranch(null);
+              }}
+              testID="filter-clear"
+            />
+          ) : null}
+        </ScrollView>
         <ErrorText>{error}</ErrorText>
       </View>
       {first ? (
@@ -145,12 +217,50 @@ export default function Directory() {
           }
         />
       )}
+      <Picker
+        visible={picking === "department"}
+        title={t("department")}
+        options={departments.map(toOption)}
+        selected={department?.id ?? null}
+        clearLabel={t("allDepartments")}
+        searchPlaceholder={t("searchDepartments")}
+        onClose={() => setPicking(null)}
+        onSelect={(key) => {
+          setDepartment(departments.find((d) => d.id === key) ?? null);
+          setPicking(null);
+        }}
+        testID="picker-department"
+      />
+      <Picker
+        visible={picking === "branch"}
+        title={t("branch")}
+        options={branches.map(toOption)}
+        selected={branch?.id ?? null}
+        clearLabel={t("allBranches")}
+        searchPlaceholder={t("searchBranches")}
+        onClose={() => setPicking(null)}
+        onSelect={(key) => {
+          setBranch(branches.find((b) => b.id === key) ?? null);
+          setPicking(null);
+        }}
+        testID="picker-branch"
+      />
     </Screen>
   );
 }
 
+function toOption(row: Department | Branch): PickerOption {
+  return { key: row.id, label: row.name, detail: row.code || undefined };
+}
+
 const styles = StyleSheet.create({
-  search: { paddingHorizontal: space.lg, paddingBottom: space.md, gap: space.sm },
+  search: {
+    paddingHorizontal: space.lg,
+    paddingTop: space.md,
+    paddingBottom: space.md,
+    gap: space.sm,
+  },
+  chips: { gap: space.sm, alignItems: "center", paddingRight: space.lg },
   list: { flex: 1, borderTopWidth: StyleSheet.hairlineWidth },
   separator: { height: StyleSheet.hairlineWidth, marginLeft: 72 },
   footer: { padding: space.lg },

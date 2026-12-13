@@ -4,6 +4,7 @@ from orgflow.modules.people import api
 
 urlpatterns = [
     path("employees", api.EmployeeListView.as_view(), name="employees"),
+    path("employees/summary", api.EmployeeSummaryView.as_view(), name="employees-summary"),
     path("employees/<str:employee_id>", api.EmployeeDetailView.as_view(), name="employee-detail"),
     path(
         "employees/<str:employee_id>/transfer",

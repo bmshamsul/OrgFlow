@@ -174,15 +174,19 @@ export function SectionCard({
   return (
     <View
       testID={testID}
-      style={[
-        styles.card,
-        { backgroundColor: theme.surface, borderColor: theme.border },
-        !theme.dark && styles.cardShadow,
-      ]}
+      style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}
     >
       {title ? (
-        <View style={[styles.cardHeader, !padded && styles.cardHeaderFlush]}>
-          <Txt variant="sectionTitle" accessibilityRole="header" style={styles.flex}>
+        <View
+          style={[
+            styles.cardHeader,
+            !padded && {
+              borderBottomWidth: StyleSheet.hairlineWidth,
+              borderBottomColor: theme.border,
+            },
+          ]}
+        >
+          <Txt variant="cardTitle" accessibilityRole="header" style={styles.flex}>
             {title}
           </Txt>
           {action ? (
@@ -451,6 +455,41 @@ export function SkeletonRows({
   );
 }
 
+/** The head of a detail page: an icon tile, the name, a secondary line and optional chips. */
+export function PageHeader({
+  icon: Icon,
+  title,
+  subtitle,
+  children,
+  testID,
+}: {
+  icon: LucideIcon;
+  title: string;
+  subtitle?: string;
+  children?: ReactNode;
+  testID?: string;
+}) {
+  const theme = useTheme();
+  return (
+    <View style={styles.pageHeader} testID={testID}>
+      <View style={[styles.headerTile, { backgroundColor: theme.primarySubtle }]}>
+        <Icon size={24} strokeWidth={1.75} color={theme.primary} />
+      </View>
+      <View style={styles.flex}>
+        <Txt variant="pageTitle" accessibilityRole="header" numberOfLines={3}>
+          {title}
+        </Txt>
+        {subtitle ? (
+          <Txt variant="secondary" tone="secondary">
+            {subtitle}
+          </Txt>
+        ) : null}
+        {children ? <View style={styles.headerChips}>{children}</View> : null}
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   avatar: { alignItems: "center", justifyContent: "center" },
@@ -485,29 +524,21 @@ const styles = StyleSheet.create({
   },
   chipText: { fontSize: 13 },
   card: { borderRadius: radius.card, borderWidth: 1, overflow: "hidden" },
-  cardShadow: {
-    shadowColor: "#0F1B33",
-    shadowOpacity: 0.06,
-    shadowRadius: 3,
-    shadowOffset: { width: 0, height: 1 },
-    elevation: 1,
-  },
   cardHeader: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: space.xl,
-    paddingTop: space.lg,
+    paddingLeft: space.lg,
+    paddingRight: space.sm,
     minHeight: touch,
   },
-  cardHeaderFlush: { paddingBottom: space.xs },
-  cardBody: { padding: space.xl, paddingTop: space.md },
+  cardBody: { padding: space.lg, paddingTop: space.xs },
   divider: { height: StyleSheet.hairlineWidth },
   listRow: {
-    minHeight: 56,
+    minHeight: 52,
     flexDirection: "row",
     alignItems: "center",
-    gap: space.lg,
-    paddingHorizontal: space.xl,
+    gap: space.md,
+    paddingHorizontal: space.lg,
     paddingVertical: space.md,
   },
   rowTitle: { fontFamily: fonts.medium },
@@ -525,6 +556,20 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   centerText: { textAlign: "center" },
+  pageHeader: {
+    flexDirection: "row",
+    gap: space.md,
+    alignItems: "flex-start",
+    paddingVertical: space.xs,
+  },
+  headerTile: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.card,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  headerChips: { flexDirection: "row", flexWrap: "wrap", gap: space.sm, marginTop: space.sm },
   notice: {
     flexDirection: "row",
     alignItems: "flex-start",

@@ -13,7 +13,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native";
-import { SafeAreaView, type Edge } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets, type Edge } from "react-native-safe-area-context";
 
 import MARK from "../../assets/brand/mark-1024.png";
 import WORDMARK_DARK from "../../assets/brand/wordmark-dark.png";
@@ -57,12 +57,15 @@ export function Screen({
   testID,
 }: ScreenProps) {
   const theme = useTheme();
-  const edges: Edge[] =
-    title && !insetTop
-      ? ["top", "left", "right"] // tab screens: the navigation bar handles the bottom inset
-      : insetTop
-        ? ["top", "bottom", "left", "right"]
-        : ["bottom", "left", "right"];
+  // A titled screen paints its own top inset inside the app bar (so the bar runs under the
+  // status bar). Tab screens leave the bottom inset to the navigation bar.
+  const edges: Edge[] = title
+    ? insetTop
+      ? ["bottom", "left", "right"]
+      : ["left", "right"]
+    : insetTop
+      ? ["top", "bottom", "left", "right"]
+      : ["bottom", "left", "right"];
   return (
     <SafeAreaView
       style={[styles.fill, { backgroundColor: theme.canvas }]}
@@ -111,10 +114,26 @@ export function AppBar({
   subtitle?: string;
   trailing?: ReactNode;
 }) {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
   return (
-    <View style={styles.appBar}>
+    <View
+      style={[
+        styles.appBar,
+        {
+          backgroundColor: theme.surface,
+          borderBottomColor: theme.border,
+          paddingTop: insets.top + space.md,
+        },
+      ]}
+    >
       <View style={styles.fill}>
-        <Txt variant="pageTitle" accessibilityRole="header" numberOfLines={2}>
+        <Txt
+          variant="sectionTitle"
+          style={styles.appBarTitle}
+          accessibilityRole="header"
+          numberOfLines={2}
+        >
           {title}
         </Txt>
         {subtitle ? (
@@ -161,13 +180,7 @@ export function AuthFrame({
           </Txt>
         ) : null}
       </View>
-      <View
-        style={[
-          styles.sheet,
-          { backgroundColor: theme.surface, borderColor: theme.border },
-          !theme.dark && styles.sheetShadow,
-        ]}
-      >
+      <View style={[styles.sheet, { backgroundColor: theme.surface, borderColor: theme.border }]}>
         {children}
       </View>
     </Screen>
@@ -244,17 +257,18 @@ export function Snackbar({
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  pinned: { paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: space.sm },
-  content: { padding: space.lg, paddingBottom: space.xxl, gap: space.lg },
+  pinned: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.xs },
+  content: { padding: space.lg, paddingBottom: space.xxl, gap: space.md },
   centered: { flexGrow: 1, justifyContent: "center" },
   appBar: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: space.xl,
-    paddingTop: space.md,
-    paddingBottom: space.sm,
+    paddingHorizontal: space.lg,
+    paddingBottom: space.md,
     minHeight: 56,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
+  appBarTitle: { fontSize: 20, lineHeight: 26 },
   authContent: { padding: space.xl, gap: space.xl, alignItems: "stretch" },
   lockup: { alignItems: "center", gap: space.sm },
   mark: { width: 72, height: 72 },
@@ -267,13 +281,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     padding: space.xl,
     gap: space.lg,
-  },
-  sheetShadow: {
-    shadowColor: "#0F1B33",
-    shadowOpacity: 0.06,
-    shadowRadius: 3,
-    shadowOffset: { width: 0, height: 1 },
-    elevation: 1,
   },
   loading: { alignItems: "center", justifyContent: "center", gap: space.lg },
   snackbar: {

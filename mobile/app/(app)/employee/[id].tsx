@@ -13,7 +13,9 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { Linking, StyleSheet, View } from "react-native";
 
-import { capitalize } from "../../../src/format";
+import { capitalize, longDay } from "../../../src/format";
+import { accessFor } from "../../../src/navigation";
+import { useSession } from "../../../src/SessionContext";
 import { t } from "../../../src/strings";
 import { space } from "../../../src/theme";
 import {
@@ -31,11 +33,14 @@ import {
   SkeletonRows,
   Snackbar,
   StatusPill,
+  TabsBar,
   Txt,
 } from "../../../src/ui";
 
-/** Read-only employee detail. The server returns only fields the caller may see and 404 for
- * employees outside the caller's scope. */
+type Tab = "job" | "contact";
+
+/** Read-only employee profile in two tabs, Job and Contact. The server returns only fields the
+ * caller may see and 404 for employees outside the caller's scope. */
 export default function EmployeeDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   // Keyed so that opening another employee from this screen starts from a clean state.
@@ -43,10 +48,13 @@ export default function EmployeeDetail() {
 }
 
 function EmployeeView({ id }: { id: string }) {
+  const { me } = useSession();
+  const access = accessFor(me);
   const [employee, setEmployee] = useState<Employee | null>(null);
   const [missing, setMissing] = useState(false);
   const [reports, setReports] = useState<Employee[] | null>(null);
   const [message, setMessage] = useState("");
+  const [tab, setTab] = useState<Tab>("job");
 
   useEffect(() => {
     let active = true;
@@ -91,14 +99,10 @@ function EmployeeView({ id }: { id: string }) {
   }
 
   const active = employee.status === "active";
-  const dayOf = (iso: string | null) =>
-    iso
-      ? new Date(`${iso}T00:00:00`).toLocaleDateString("en", {
-          day: "numeric",
-          month: "short",
-          year: "numeric",
-        })
-      : null;
+  const goDepartment = (departmentId: string) =>
+    router.push({ pathname: "/department/[id]", params: { id: departmentId } });
+  const goBranch = (branchId: string) =>
+    router.push({ pathname: "/branch/[id]", params: { id: branchId } });
 
   return (
     <Screen
@@ -152,59 +156,128 @@ function EmployeeView({ id }: { id: string }) {
         </View>
       ) : null}
 
-      <SectionCard title={t("workDetails")} padded={false}>
-        <ListGroup>
-          <ListRow icon={Briefcase} title={t("jobTitle")} value={employee.job_title} />
-          <ListRow icon={Hash} title={t("employeeCode")} value={employee.employee_code} />
-          <ListRow icon={Network} title={t("department")} value={employee.department?.name} />
-          <ListRow icon={MapPin} title={t("branch")} value={employee.branch?.name} />
-          <ListRow icon={Mail} title={t("workEmail")} value={employee.work_email} />
-          <ListRow icon={Phone} title={t("workPhone")} value={employee.work_phone} />
-          {employee.joined_on ? (
-            <ListRow icon={CalendarDays} title={t("joined")} value={dayOf(employee.joined_on)} />
-          ) : null}
-        </ListGroup>
-      </SectionCard>
+      <TabsBar
+        value={tab}
+        onChange={(key) => setTab(key as Tab)}
+        tabs={[
+          { key: "job", label: t("tabJob"), testID: "tab-job" },
+          { key: "contact", label: t("tabContact"), testID: "tab-contact" },
+        ]}
+      />
 
-      {employee.manager ? (
-        <SectionCard title={t("reportsTo")} padded={false}>
-          <PersonRow
-            id={employee.manager.id}
-            name={employee.manager.full_name}
-            detail={employee.manager.employee_code}
-            onPress={() =>
-              router.push({
-                pathname: "/employee/[id]",
-                params: { id: employee.manager?.id ?? "" },
-              })
-            }
-            testID={`manager-${employee.manager.employee_code}`}
-          />
-        </SectionCard>
-      ) : null}
-
-      <SectionCard title={t("directReports")} padded={reports !== null && reports.length === 0}>
-        {reports === null ? (
-          <SkeletonRows count={2} />
-        ) : reports.length ? (
-          <ListGroup>
-            {reports.map((r) => (
-              <PersonRow
-                key={r.id}
-                id={r.id}
-                name={r.full_name}
-                detail={r.job_title || r.employee_code}
-                onPress={() => router.push({ pathname: "/employee/[id]", params: { id: r.id } })}
-                testID={`report-${r.employee_code}`}
+      {tab === "job" ? (
+        <>
+          <SectionCard title={t("jobSection")} padded={false}>
+            <ListGroup>
+              <ListRow icon={Briefcase} title={t("jobTitle")} value={employee.job_title} />
+              <ListRow icon={Hash} title={t("employeeCode")} value={employee.employee_code} />
+              <ListRow
+                icon={Network}
+                title={t("department")}
+                value={employee.department?.name}
+                onPress={
+                  employee.department && access.structure
+                    ? () => goDepartment(employee.department?.id ?? "")
+                    : undefined
+                }
+                testID="profile-department"
               />
-            ))}
+              <ListRow
+                icon={MapPin}
+                title={t("branch")}
+                value={employee.branch?.name}
+                onPress={
+                  employee.branch && access.structure
+                    ? () => goBranch(employee.branch?.id ?? "")
+                    : undefined
+                }
+                testID="profile-branch"
+              />
+              {employee.joined_on ? (
+                <ListRow
+                  icon={CalendarDays}
+                  title={t("joined")}
+                  value={longDay(employee.joined_on)}
+                />
+              ) : null}
+            </ListGroup>
+          </SectionCard>
+
+          {employee.manager ? (
+            <SectionCard title={t("reportsTo")} padded={false}>
+              <PersonRow
+                id={employee.manager.id}
+                name={employee.manager.full_name}
+                detail={employee.manager.employee_code}
+                onPress={() =>
+                  router.push({
+                    pathname: "/employee/[id]",
+                    params: { id: employee.manager?.id ?? "" },
+                  })
+                }
+                testID={`manager-${employee.manager.employee_code}`}
+              />
+            </SectionCard>
+          ) : null}
+
+          <SectionCard
+            title={t("directReportsCount", {
+              count: employee.reports_count ?? reports?.length ?? 0,
+            })}
+            padded={reports !== null && reports.length === 0}
+          >
+            {reports === null ? (
+              <SkeletonRows count={2} />
+            ) : reports.length ? (
+              <ListGroup>
+                {reports.map((r) => (
+                  <PersonRow
+                    key={r.id}
+                    id={r.id}
+                    name={r.full_name}
+                    detail={r.job_title || r.employee_code}
+                    onPress={() =>
+                      router.push({ pathname: "/employee/[id]", params: { id: r.id } })
+                    }
+                    testID={`report-${r.employee_code}`}
+                  />
+                ))}
+              </ListGroup>
+            ) : (
+              <Body testID="no-reports" tone="secondary">
+                {t("noDirectReports")}
+              </Body>
+            )}
+          </SectionCard>
+        </>
+      ) : (
+        <SectionCard title={t("contactInformation")} padded={false}>
+          <ListGroup>
+            <ListRow
+              icon={Mail}
+              title={t("workEmail")}
+              value={employee.work_email}
+              onPress={
+                employee.work_email ? () => open(`mailto:${employee.work_email}`) : undefined
+              }
+              chevron={false}
+              testID="contact-email"
+            />
+            <ListRow
+              icon={Phone}
+              title={t("workPhone")}
+              value={employee.work_phone}
+              onPress={
+                employee.work_phone
+                  ? () => open(`tel:${employee.work_phone.replace(/\s+/g, "")}`)
+                  : undefined
+              }
+              chevron={false}
+              testID="contact-phone"
+            />
           </ListGroup>
-        ) : (
-          <Body testID="no-reports" tone="secondary">
-            {t("noDirectReports")}
-          </Body>
-        )}
-      </SectionCard>
+        </SectionCard>
+      )}
     </Screen>
   );
 }

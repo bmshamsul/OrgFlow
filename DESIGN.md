@@ -10,9 +10,26 @@ The single source of visual truth for the web app (`web/`) and the Android app (
 
 ## Direction
 
-**Thesis.** OrgFlow is the organization as people: every screen leads with faces, names and roles, framed by a confident navy and a clear brand blue. The category default it refuses is the grey admin console of tables and IDs.
+**Revision 2 (2026-12-13, PO feedback).** The PO's definition of premium: **standard, clean and classic, all three together.** The PO named BambooHR and Deel and allowed following their UI patterns. Nothing decorative: no navy frame, no gradients, no hero blocks. A calm white app with the brand in the logo, the primary blue and small accents.
 
-**World.** A deep navy frame (the web sidebar, the Android top area on brand moments) holding bright, airy content surfaces. Blue does the work (primary actions, selection, focus, links). Orange and green from the logo appear only as small, meaningful signals (new, success, attention), never as decoration. Generous whitespace, soft borders, quiet shadows, rounded but not bubbly shapes.
+**Thesis.** OrgFlow is the organization as people, presented the way established HR products do it: a white sidebar, a clear page title, people with faces, information grouped into labelled sections and tabs, and every fixed value chosen from a searchable list.
+
+**World.** White surfaces on a very light grey canvas, hairline borders, almost no shadow. Blue does the work (primary actions, selection, focus, links, the active navigation item). Navy is the text colour of headings and the logo. Orange and green appear only as small signals and in charts. Rounded corners are small (6 to 8). Density is comfortable, like BambooHR's tables and Deel's lists.
+
+### Patterns adopted from BambooHR and Deel
+- **Navigation:** white left sidebar with icons and plain labels, a light blue pill for the active item, settings-type areas (Users, Roles, Modules, Audit) grouped under "Settings".
+- **Employee profile:** header with avatar, name, job title and key facts in one row; content in **tabs** (Personal, Job, Access); each tab is a set of labelled sections with label/value rows and an Edit action per section.
+- **Access levels instead of permission grids:** a role is presented as an access level. Its editor asks one plain question per area ("People: who can they see?" None / Own record / Their team / Their department / Their branch / Everyone, plus checkboxes for what they can do). Templates start a new level (Employee, Manager, Department Head, HR Officer). Permission codes never appear.
+- **Access lives on the person:** the Access tab of a profile shows whether the person can sign in, the account, and their access levels with "Give access" / "Change access" (BambooHR manages access from the employee profile).
+- **Onboarding with access:** "Add employee" ends with an optional "OrgFlow access" step: create the sign-in account and choose the access level in the same flow.
+- **Home dashboard at a glance:** headline numbers (headcount, new hires this month, leavers in 90 days), headcount by department (bar chart), by branch (donut), new hires per month (12-month column chart), upcoming work anniversaries, recent changes. Everything counts only what the viewer may see.
+- **Org chart:** top-down tree of people cards (avatar, name, title, number of reports), expand/collapse per person, search to focus a person.
+- **Departments and branches have pages:** each shows its people (with count), its head, its sub-departments, and actions.
+
+### UX rules (binding)
+1. **Fixed data is chosen, never typed.** Countries (ISO 3166-1), currencies (ISO 4217), time zones (IANA), languages, departments, branches, managers, roles, access levels, weekdays: always a choice control. Values come from `GET /api/v1/reference-data` or the relevant list API.
+2. **Every choice list can be searched** once it has more than about seven options: a combobox that filters as you type (keyboard: arrows, Enter, Escape; screen readers: ARIA combobox/listbox). Short lists (status, outcome, scope) may be segmented controls or radio groups.
+3. Codes and IDs are never the primary label. Show names; show a code only as secondary text.
 
 **Scene.** HR staff at an office desk in daylight, most of the day in the app; employees checking a colleague on a phone between meetings, often outdoors. Light theme is the default on web; Android follows the system setting and ships a designed dark theme.
 
@@ -89,7 +106,7 @@ Letter spacing 0 except page titles (-0.01em). No uppercase tracked labels, no e
 
 ## Space, shape, depth
 - 4 px grid: 4, 8, 12, 16, 20, 24, 32, 40, 48, 64.
-- Radius: controls 8, cards 12, dialogs 14, chips and avatars fully round.
+- Radius: controls 6, cards 8, dialogs 12, chips and avatars fully round.
 - Shadow (light): `card` `0 1px 2px rgba(15,27,51,.05), 0 1px 3px rgba(15,27,51,.06)`; `raised` (menus, dialogs, toasts) `0 12px 32px rgba(15,27,51,.14), 0 2px 6px rgba(15,27,51,.06)`. Dark theme uses tonal surfaces instead of shadows.
 - Borders: 1 px `border`. Cards are never nested; inside a card, group with dividers and spacing.
 
@@ -115,16 +132,17 @@ Home `LayoutDashboard`, People `Users`, Organization `Building2`, Departments `N
 - **Section card**: white surface, 12 radius, 20–24 padding, title row with optional action.
 
 ## Web layout
-- **Sidebar** 248 px, navy, white text at 80% with the active item in white on `rgba(255,255,255,.12)` (full pill, no side stripe), the mark + wordmark (dark variant) at the top, grouped navigation (Workspace: Home, People, Organization; Administration: Users, Roles, Modules, Audit log, Login history), the organization name at the bottom. Below 960 px it becomes an off-canvas drawer opened from the top bar.
+- **Sidebar** 240 px, **white** with a right hairline border, the logo lockup (light variant) at the top, navigation items 40 px tall with an icon and label in `text-secondary`, the active item in `primary` on `primary-subtle` (full pill, no side stripe). Groups: Home, People, Org chart, Departments, Branches; then "Settings": Organization, Users, Access levels, Modules, Audit log, Login history. The organization name at the bottom. Below 960 px it becomes an off-canvas drawer.
 - **Top bar** 60 px on `surface` with a bottom border: page context on the left, a person search field ("Search people", jumps to a profile), the account menu (avatar, name, My account, Sign out) on the right.
 - **Content**: max 1200 px, 32 px padding (16 px on small screens). Page header: title, one-line description, actions on the right.
-- **Sign-in**: split screen. Left: navy-to-blue brand panel with the mark, the wordmark (dark), the tagline and one sentence about the product. Right: the form on `surface`. Below 960 px only the form shows, with the lockup above it.
+- **Sign-in**: centred card on the light canvas with the logo lockup and tagline above it (classic, no brand panel).
 
 ## Android layout (Material 3, brand-themed)
 - **Navigation bar** with four destinations: Home, People, Organization, Me. Active indicator pill in `primary-subtle`, icons from the list above, labels always shown.
 - **Top app bar** with the screen title; detail screens have the system back arrow.
 - **Edge-to-edge** with safe-area insets; lists pull to refresh.
-- **Home**: greeting with the person's first name and the date, "You" card (avatar, title, department), "Reports to" row, "Your team" avatars, organization facts, shortcuts.
+- **Home**: greeting and date; for people who may see the directory, the at-a-glance numbers and a compact headcount-by-department chart; "You" card, "Reports to", "Your team"; shortcuts (Org chart, Find a colleague).
+- **Org chart**: a screen reached from Home and Organization: the current person's chain upwards and their reports below, each a card that opens the profile and can be expanded.
 - **People**: search field pinned at the top, person rows (avatar 40, name, title · department), skeleton rows while loading, empty state for no matches.
 - **Profile (employee)**: header with avatar 80, name, title, chips; quick actions (Email, Call) when values exist; Work details list with icons; Reports to; Direct reports.
 - **Organization**: segmented control Departments / Branches / About; department tree with expand and collapse; branch cards with city.

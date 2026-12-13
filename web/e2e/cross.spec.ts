@@ -1,4 +1,4 @@
-import { chooseAction, expect, goTo, PASSWORD, signIn, signInOk, test } from "./fixtures";
+import { chooseAction, expect, goTo, PASSWORD, pick, signIn, signInOk, test } from "./fixtures";
 
 // Cross-client steps (P1-J), driven by scripts/e2e-cross.sh together with the Android Maestro flows.
 // Each test runs for exactly one CROSS_STEP; E2E_CROSS must be set (the regular journeys skip this file).
@@ -11,12 +11,16 @@ test("web creates an employee that Android then shows", async ({ page }) => {
   test.skip(step !== "create");
   await signInOk(page, OPERATOR);
   await page.goto("/employees/new");
-  await page.getByLabel("Employee code").fill("XCROSS01");
   await page.getByLabel("First name").fill("Cross");
   await page.getByLabel("Last name").fill("Client");
-  await page.getByLabel("Department", { exact: true }).selectOption({ index: 1 });
-  await page.getByLabel("Branch", { exact: true }).selectOption({ index: 1 });
-  await page.getByRole("button", { name: "Create" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByLabel("Employee code").fill("XCROSS01");
+  await pick(page, "Department");
+  await pick(page, "Branch");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByLabel("Give OrgFlow access now").uncheck();
+  await page.getByRole("button", { name: "Add employee" }).click();
+  await page.getByRole("link", { name: "Open profile" }).click();
   await expect(page.getByRole("heading", { name: "Cross Client" })).toBeVisible();
 });
 

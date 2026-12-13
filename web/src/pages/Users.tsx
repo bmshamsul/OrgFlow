@@ -4,7 +4,6 @@ import {
   roleAssignmentsList,
   roleAssignmentTargetsAdd,
   roleAssignmentTargetsRemove,
-  rolesList,
   usersActivate,
   usersCreate,
   usersDeactivate,
@@ -18,9 +17,7 @@ import {
 } from "@orgflow/api-client";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Check,
   ChevronLeft,
-  Copy,
   Ellipsis,
   KeyRound,
   Link2,
@@ -42,7 +39,9 @@ import { Link, useNavigate, useParams } from "react-router";
 import { ApiError, call } from "../api";
 import { Avatar, PersonCell } from "../components/Avatar";
 import { ConfirmDialog } from "../components/Dialog";
+import { Combobox } from "../components/Combobox";
 import { EffectiveAccess } from "../components/EffectiveAccess";
+import { OneTimePassword } from "../components/OneTimePassword";
 import { EmployeePicker, type PersonRef } from "../components/EmployeePicker";
 import { Menu, MenuItem } from "../components/Menu";
 import { useToast } from "../components/Toast";
@@ -62,7 +61,6 @@ import {
   SearchField,
   Segmented,
   SectionCard,
-  SelectField,
   SkeletonRows,
   StatusPill,
   TableWrap,
@@ -70,7 +68,14 @@ import {
   fieldError,
   rowOpener,
 } from "../components/ui";
-import { departmentOptions, useBranches, useDepartments } from "../data";
+import {
+  branchOptions,
+  departmentComboOptions,
+  roleOptions,
+  useBranches,
+  useDepartments,
+  useRoles,
+} from "../data";
 import { formatDateTime } from "../format";
 import { can } from "../permissions";
 import { useSession } from "../session";
@@ -190,33 +195,6 @@ export function UserList() {
   );
 }
 
-/** One-time password with a copy button. Shown once; nothing is stored. */
-function OneTimePassword({ password, title }: { password: string; title: string }) {
-  const toast = useToast();
-  const [copied, setCopied] = useState(false);
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(password);
-      setCopied(true);
-      toast(t("passwordCopied"));
-    } catch {
-      toast(t("copyFailed"), "error");
-    }
-  }
-  return (
-    <div className="callout" role="group" aria-label={title}>
-      <p className="callout-title">{title}</p>
-      <div className="callout-secret">
-        <code className="secret">{password}</code>
-        <Button icon={copied ? Check : Copy} onClick={() => void copy()}>
-          {copied ? t("copied") : t("copy")}
-        </Button>
-      </div>
-      <p className="callout-help">{t("oneTimePasswordHelp")}</p>
-    </div>
-  );
-}
-
 export function UserCreate() {
   const navigate = useNavigate();
   const toast = useToast();
@@ -305,7 +283,7 @@ export function UserCreate() {
   );
 }
 
-function Assignments({ userId, self }: { userId: string; self: boolean }) {
+export function Assignments({ userId, self }: { userId: string; self: boolean }) {
   const { me } = useSession();
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -314,11 +292,7 @@ function Assignments({ userId, self }: { userId: string; self: boolean }) {
     queryKey: ["assignments", userId],
     queryFn: () => call(roleAssignmentsList({ query: { user: userId, page_size: 100 } })),
   });
-  const roles = useQuery({
-    queryKey: ["roles"],
-    queryFn: () => call(rolesList({ query: { page_size: 100 } })),
-    enabled: manage,
-  });
+  const roles = useRoles(manage);
   const departments = useDepartments();
   const branches = useBranches();
   const [roleId, setRoleId] = useState("");
@@ -437,27 +411,28 @@ function Assignments({ userId, self }: { userId: string; self: boolean }) {
                           }, t("targetAdded"));
                         }}
                       >
-                        <SelectField
+                        <Segmented
                           label={t("kind")}
+                          name={`target-kind-${a.id}`}
                           value={target.kind}
-                          onChange={(e) => setTarget({ ...target, kind: e.target.value, id: "" })}
+                          onChange={(kind) => setTarget({ ...target, kind, id: "" })}
                           options={[
                             { value: "department", label: t("department") },
                             { value: "branch", label: t("branch") },
                           ]}
                         />
-                        <SelectField
+                        <Combobox
                           label={target.kind === "department" ? t("department") : t("branch")}
                           value={target.id}
-                          onChange={(e) => setTarget({ ...target, id: e.target.value })}
-                          options={[
-                            { value: "", label: "—" },
-                            ...(target.kind === "department"
-                              ? departmentOptions(departments.data)
-                              : (branches.data ?? [])
-                                  .filter((b) => b.is_active)
-                                  .map((b) => ({ value: b.id, label: b.name }))),
-                          ]}
+                          onChange={(id) => setTarget({ ...target, id })}
+                          options={
+                            target.kind === "department"
+                              ? departmentComboOptions(departments.data)
+                              : branchOptions(branches.data)
+                          }
+                          placeholder={t(
+                            target.kind === "department" ? "selectDepartment" : "selectBranch",
+                          )}
                         />
                         {target.kind === "department" ? (
                           <Checkbox
@@ -526,16 +501,12 @@ function Assignments({ userId, self }: { userId: string; self: boolean }) {
             }, t("roleAssigned"));
           }}
         >
-          <SelectField
-            label={t("assignRole")}
+          <Combobox
+            label={t("accessLevelPick")}
             value={roleId}
-            onChange={(e) => setRoleId(e.target.value)}
-            options={[
-              { value: "", label: "—" },
-              ...(roles.data?.results ?? [])
-                .filter((r) => r.is_active)
-                .map((r) => ({ value: r.id, label: r.name })),
-            ]}
+            onChange={setRoleId}
+            options={roleOptions(roles.data)}
+            placeholder={t("choose")}
           />
           <Button kind="primary" type="submit" icon={Plus} disabled={!roleId}>
             {t("assignRole")}

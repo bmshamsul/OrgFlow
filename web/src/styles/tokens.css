@@ -27,6 +27,8 @@
   --primary-hover: #0859cc;
   --primary-pressed: #074aaa;
   --primary-subtle: #eaf2fe;
+  --link: #0859cc;
+  --link-hover: #074aaa;
   --on-primary: #ffffff;
   --success: #237a10;
   --success-subtle: #e9f6e4;
@@ -52,13 +54,22 @@
   --tint-teal-fg: #0c6b63;
 
   /* depth */
-  --shadow-card: 0 1px 2px rgba(15, 27, 51, 0.05), 0 1px 3px rgba(15, 27, 51, 0.06);
+  --shadow-card: 0 1px 2px rgba(15, 27, 51, 0.04);
+
+  /* chart palette (DESIGN.md): blue, sky, navy, green, orange, teal */
+  --chart-1: #0a6cf5;
+  --chart-2: #0193f6;
+  --chart-3: #0f2a63;
+  --chart-4: #3da81a;
+  --chart-5: #fb6e07;
+  --chart-6: #14a89b;
+  --chart-other: #b4bfd0;
   --shadow-raised: 0 12px 32px rgba(15, 27, 51, 0.14), 0 2px 6px rgba(15, 27, 51, 0.06);
 
   /* type */
   --font: "Figtree Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --text-display: 30px;
-  --text-title: 24px;
+  --text-title: 22px;
   --text-section: 18px;
   --text-card: 15px;
   --text-body: 14px;
@@ -78,9 +89,9 @@
   --space-16: 64px;
 
   /* shape */
-  --radius-control: 8px;
-  --radius-card: 12px;
-  --radius-dialog: 14px;
+  --radius-control: 6px;
+  --radius-card: 8px;
+  --radius-dialog: 12px;
   --radius-full: 999px;
 
   /* motion */
@@ -88,7 +99,7 @@
   --duration: 160ms;
 
   /* layout */
-  --sidebar-width: 248px;
+  --sidebar-width: 240px;
   --topbar-height: 60px;
   --content-max: 1200px;
 }
@@ -108,6 +119,8 @@
     --primary-hover: #6aa6ff;
     --primary-pressed: #3a82f0;
     --primary-subtle: #13284a;
+    --link: #6aa6ff;
+    --link-hover: #8fbcff;
     --on-primary: #06122a;
     --success: #5fcb47;
     --success-subtle: #13301a;
@@ -132,6 +145,13 @@
     --tint-teal-fg: #7fddd2;
 
     --shadow-card: none;
+    --chart-1: #4d94ff;
+    --chart-2: #38aefc;
+    --chart-3: #8fa8e0;
+    --chart-4: #5fcb47;
+    --chart-5: #ff9a4d;
+    --chart-6: #3fd0c2;
+    --chart-other: #46546e;
     --shadow-raised: 0 0 0 1px #2c3a55, 0 12px 32px rgba(0, 0, 0, 0.5);
   }
 }

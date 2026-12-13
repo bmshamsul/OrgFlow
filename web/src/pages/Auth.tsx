@@ -29,7 +29,7 @@ function useResetByEmail(): boolean {
   return Boolean(info.data?.auth_methods.includes("password_reset_email"));
 }
 
-/** Split screen shared by sign-in, forced password change, forgot and reset password. */
+/** Centred card shared by sign-in, forced password change, forgot and reset password. */
 export function AuthFrame({
   title,
   subtitle,
@@ -41,19 +41,22 @@ export function AuthFrame({
 }) {
   return (
     <div className="auth-screen">
-      <aside className="auth-brand" aria-hidden="true">
-        <div className="auth-brand-inner">
-          <img src={markImage} alt="" className="auth-brand-mark" width={72} height={72} />
-          <img src={wordmarkDark} alt="" className="auth-brand-wordmark" />
-          <p className="auth-tagline">{t("tagline")}</p>
-          <p className="auth-sentence">{t("authBrandSentence")}</p>
-        </div>
-      </aside>
       <main id="main" className="auth-main" tabIndex={-1}>
-        <div className="auth-panel">
+        <div className="auth-card">
           <div className="auth-lockup">
-            <img src={markImage} alt="" width={40} height={40} />
-            <img src={wordmark} alt={t("appName")} className="auth-lockup-wordmark" />
+            <img src={markImage} alt="" className="auth-lockup-mark" width={56} height={56} />
+            <img
+              src={wordmark}
+              alt={t("appName")}
+              className="auth-lockup-wordmark wordmark-light"
+            />
+            <img
+              src={wordmarkDark}
+              alt=""
+              aria-hidden="true"
+              className="auth-lockup-wordmark wordmark-dark"
+            />
+            <p className="auth-tagline">{t("tagline")}</p>
           </div>
           <h1 className="auth-title">{title}</h1>
           {subtitle ? <p className="auth-subtitle">{subtitle}</p> : null}

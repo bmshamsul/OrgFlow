@@ -181,7 +181,7 @@ describe("navigation follows /me", () => {
     renderApp();
     const nav = await screen.findByRole("navigation", { name: "Main navigation" });
     expect(within(nav).getByRole("link", { name: "Users" })).toBeTruthy();
-    expect(within(nav).queryByRole("link", { name: "Roles" })).toBeNull();
+    expect(within(nav).queryByRole("link", { name: "Access levels" })).toBeNull();
     expect(within(nav).queryByRole("link", { name: "Audit log" })).toBeNull();
     expect(within(nav).queryByRole("link", { name: "Modules" })).toBeNull();
   });
@@ -326,35 +326,13 @@ describe("accounts", () => {
     expect(localStorage.length + sessionStorage.length).toBe(0);
   });
 
-  it("makes system roles read-only and offers only the organization scope for management permissions", async () => {
+  it("shows a built-in access level read-only, without the permission grid", async () => {
     server.use(
       meHandler({
         ...ADMIN,
         permissions: { ...ADMIN.permissions, "accounts.role.manage": ["organization"] },
       }),
-      http.get("*/api/v1/permissions", () =>
-        HttpResponse.json({
-          count: 2,
-          results: [
-            {
-              code: "accounts.user.view",
-              module: "accounts",
-              description: "View users",
-              category: "business",
-              sensitive: false,
-              organization_only: false,
-            },
-            {
-              code: "accounts.user.create",
-              module: "accounts",
-              description: "Create users",
-              category: "management",
-              sensitive: false,
-              organization_only: true,
-            },
-          ],
-        }),
-      ),
+      http.get("*/api/v1/permissions", () => HttpResponse.json({ count: 0, results: [] })),
       http.get("*/api/v1/roles/:id", () =>
         HttpResponse.json({
           id: "r1",
@@ -363,45 +341,17 @@ describe("accounts", () => {
           is_system: true,
           is_active: true,
           active_holders: 1,
-          grants: [],
+          grants: [{ permission: "accounts.user.view", scope: "organization" }],
         }),
       ),
     );
     renderApp("/roles/r1");
-    const select = (await screen.findByLabelText(
-      "Scope for accounts.user.view",
-    )) as HTMLSelectElement;
-    expect(select.disabled).toBe(true);
+    expect(await screen.findByText(/built in and managed by OrgFlow/)).toBeTruthy();
+    const view = screen.getByLabelText("View accounts") as HTMLInputElement;
+    expect(view.checked).toBe(true);
+    expect(view.disabled).toBe(true);
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
-  });
-
-  it("offers only the organization scope for an organization-only permission when editing", async () => {
-    server.use(
-      meHandler({
-        ...ADMIN,
-        permissions: { ...ADMIN.permissions, "accounts.role.manage": ["organization"] },
-      }),
-      http.get("*/api/v1/permissions", () =>
-        HttpResponse.json({
-          count: 1,
-          results: [
-            {
-              code: "accounts.user.create",
-              module: "accounts",
-              description: "Create users",
-              category: "management",
-              sensitive: false,
-              organization_only: true,
-            },
-          ],
-        }),
-      ),
-    );
-    renderApp("/roles/new");
-    const select = (await screen.findByLabelText(
-      "Scope for accounts.user.create",
-    )) as HTMLSelectElement;
-    expect([...select.options].map((o) => o.value)).toEqual(["", "organization"]);
+    expect(screen.queryByText("accounts.user.view", { selector: "label" })).toBeNull();
   });
 });
 

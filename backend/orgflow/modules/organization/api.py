@@ -25,6 +25,7 @@ from orgflow.modules.accounts.interface import actor, has, in_scope_or_404, requ
 from orgflow.modules.modules.interface import AUTHENTICATED, DeclaredAPIView, RequiresPermission
 from orgflow.modules.organization import services
 from orgflow.modules.organization.models import Branch, Department, Organization
+from orgflow.modules.organization.reference import reference
 from orgflow.modules.organization.selectors import branches, departments
 
 ORG = "organization"
@@ -158,11 +159,41 @@ _Confirm = inline_serializer(
 )
 
 
+_CodeName = inline_serializer(
+    "CodeName", {"code": serializers.CharField(), "name": serializers.CharField()}
+)
+
+
 class _OrgView(DeclaredAPIView):
     module = ORG
 
 
 # --- organization -------------------------------------------------------------------------------
+
+
+class ReferenceDataView(_OrgView):
+    """Fixed lists for choice fields (countries, currencies, time zones, languages)."""
+
+    access = AUTHENTICATED
+
+    @extend_schema(
+        operation_id="referenceData",
+        summary="Countries, currencies, time zones and languages to choose from",
+        responses={
+            200: inline_serializer(
+                "ReferenceData",
+                {
+                    "countries": _CodeName.__class__(many=True),
+                    "currencies": _CodeName.__class__(many=True),
+                    "timezones": serializers.ListField(child=serializers.CharField()),
+                    "languages": _CodeName.__class__(many=True),
+                },
+            )
+        },
+    )
+    def get(self, request: Request) -> Response:
+        query(request, ())
+        return Response(reference(), headers={"Cache-Control": "private, max-age=3600"})
 
 
 class OrganizationView(_OrgView):

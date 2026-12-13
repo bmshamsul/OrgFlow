@@ -10,6 +10,7 @@ import {
   MapPin,
   Menu as MenuIcon,
   Network,
+  Share2,
   ScrollText,
   ShieldCheck,
   UserCog,
@@ -22,6 +23,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 
 import { call } from "../api";
 import markImage from "../assets/brand/mark-128.png";
+import wordmark from "../assets/brand/wordmark.png";
 import wordmarkDark from "../assets/brand/wordmark-dark.png";
 import { can, moduleOn } from "../permissions";
 import { useSession } from "../session";
@@ -31,12 +33,12 @@ import { Menu, MenuItem, MenuLink, MenuSeparator } from "./Menu";
 import { SearchField } from "./ui";
 
 type Item = { to: string; label: MessageKey; icon: LucideIcon; visible: boolean };
-type Group = { label: MessageKey; items: Item[] };
+type Group = { label: MessageKey | null; items: Item[] };
 
 export function navigation(me: ReturnType<typeof useSession>["me"]): Group[] {
   return [
     {
-      label: "navWorkspace",
+      label: null,
       items: [
         { to: "/", label: "home", icon: LayoutDashboard, visible: true },
         {
@@ -46,10 +48,10 @@ export function navigation(me: ReturnType<typeof useSession>["me"]): Group[] {
           visible: moduleOn(me, "people") && can(me, "people.employee.view"),
         },
         {
-          to: "/organization",
-          label: "organization",
-          icon: Building2,
-          visible: can(me, "organization.profile.view"),
+          to: "/org-chart",
+          label: "orgChart",
+          icon: Share2,
+          visible: moduleOn(me, "people") && can(me, "people.employee.view"),
         },
         {
           to: "/departments",
@@ -68,6 +70,12 @@ export function navigation(me: ReturnType<typeof useSession>["me"]): Group[] {
     {
       label: "navAdministration",
       items: [
+        {
+          to: "/organization",
+          label: "organization",
+          icon: Building2,
+          visible: can(me, "organization.profile.view"),
+        },
         { to: "/users", label: "users", icon: UserCog, visible: can(me, "accounts.user.view") },
         { to: "/roles", label: "roles", icon: ShieldCheck, visible: can(me, "accounts.role.view") },
         {
@@ -128,7 +136,13 @@ export function Layout() {
       <aside className="sidebar" id="sidebar">
         <div className="sidebar-brand">
           <img src={markImage} alt="" width={32} height={32} className="sidebar-mark" />
-          <img src={wordmarkDark} alt={t("appName")} className="sidebar-wordmark" />
+          <img src={wordmark} alt={t("appName")} className="sidebar-wordmark wordmark-light" />
+          <img
+            src={wordmarkDark}
+            alt=""
+            aria-hidden="true"
+            className="sidebar-wordmark wordmark-dark"
+          />
           <button
             type="button"
             className="sidebar-close"
@@ -142,12 +156,17 @@ export function Layout() {
           </button>
         </div>
         <nav aria-label={t("mainNavigation")} className="sidebar-nav">
-          {groups.map((group) => (
-            <div key={group.label} className="nav-group">
-              <p className="nav-group-label" id={`nav-${group.label}`}>
-                {t(group.label)}
-              </p>
-              <ul aria-labelledby={`nav-${group.label}`}>
+          {groups.map((group, index) => (
+            <div key={group.label ?? "main"} className="nav-group">
+              {group.label ? (
+                <p className="nav-group-label" id={`nav-${group.label}`}>
+                  {t(group.label)}
+                </p>
+              ) : null}
+              <ul
+                aria-labelledby={group.label ? `nav-${group.label}` : undefined}
+                data-group={index}
+              >
                 {group.items.map((item) => (
                   <li key={item.to}>
                     <NavLink to={item.to} end={item.to === "/"}>

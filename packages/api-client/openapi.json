@@ -1159,7 +1159,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Direct manager's employee ID"
+                        "description": "Direct manager's employee ID, or top for the top of the org chart"
                     },
                     {
                         "in": "query",
@@ -1167,7 +1167,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "name (default), -name, code or -code"
+                        "description": "name (default), -name, code, -code, joined or -joined"
                     },
                     {
                         "in": "query",
@@ -1548,6 +1548,39 @@
                 "x-orgflow-module": "people",
                 "x-orgflow-feature": "people.directory",
                 "x-orgflow-access": "permission:people.employee.transfer"
+            }
+        },
+        "/api/v1/employees/summary": {
+            "get": {
+                "operationId": "employeesSummary",
+                "description": "Workforce at a glance, counted only over employees the caller may see.",
+                "summary": "Headcount, hires, leavers and anniversaries within the caller's scope",
+                "tags": [
+                    "employees"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/WorkforceSummary"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "people",
+                "x-orgflow-feature": "people.directory",
+                "x-orgflow-access": "permission:people.employee.view"
             }
         },
         "/api/v1/features/{key}/disable": {
@@ -2088,6 +2121,38 @@
                 "x-orgflow-module": "accounts",
                 "x-orgflow-feature": "accounts.roles",
                 "x-orgflow-access": "permission:accounts.role.view"
+            }
+        },
+        "/api/v1/reference-data": {
+            "get": {
+                "operationId": "referenceData",
+                "description": "Fixed lists for choice fields (countries, currencies, time zones, languages).",
+                "summary": "Countries, currencies, time zones and languages to choose from",
+                "tags": [
+                    "reference-data"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ReferenceData"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "organization",
+                "x-orgflow-access": "authenticated"
             }
         },
         "/api/v1/role-assignments": {
@@ -3379,6 +3444,26 @@
                     "targets"
                 ]
             },
+            "Anniversary": {
+                "type": "object",
+                "properties": {
+                    "employee": {
+                        "$ref": "#/components/schemas/EmployeeRef"
+                    },
+                    "date": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "years": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "date",
+                    "employee",
+                    "years"
+                ]
+            },
             "AuditEntry": {
                 "type": "object",
                 "properties": {
@@ -3553,6 +3638,21 @@
                         "type": "string"
                     }
                 }
+            },
+            "CodeName": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "code",
+                    "name"
+                ]
             },
             "Credentials": {
                 "type": "object",
@@ -3758,6 +3858,10 @@
                         "format": "date",
                         "nullable": true
                     },
+                    "reports_count": {
+                        "type": "integer",
+                        "description": "Active direct reports the caller may see."
+                    },
                     "user_id": {
                         "type": "string",
                         "format": "uuid",
@@ -3777,6 +3881,7 @@
                     "last_name",
                     "left_on",
                     "manager",
+                    "reports_count",
                     "status",
                     "work_email",
                     "work_phone"
@@ -4355,6 +4460,42 @@
                     "results"
                 ]
             },
+            "MonthCount": {
+                "type": "object",
+                "properties": {
+                    "month": {
+                        "type": "string"
+                    },
+                    "count": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "count",
+                    "month"
+                ]
+            },
+            "NamedCount": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "count": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "count",
+                    "id",
+                    "name"
+                ]
+            },
             "NamedRef": {
                 "type": "object",
                 "properties": {
@@ -4662,6 +4803,41 @@
                     "page",
                     "page_size",
                     "results"
+                ]
+            },
+            "ReferenceData": {
+                "type": "object",
+                "properties": {
+                    "countries": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/CodeName"
+                        }
+                    },
+                    "currencies": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/CodeName"
+                        }
+                    },
+                    "timezones": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "languages": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/CodeName"
+                        }
+                    }
+                },
+                "required": [
+                    "countries",
+                    "currencies",
+                    "languages",
+                    "timezones"
                 ]
             },
             "RefreshRequest": {
@@ -5201,6 +5377,68 @@
                 "required": [
                     "temporary_password",
                     "user"
+                ]
+            },
+            "WorkforceSummary": {
+                "type": "object",
+                "properties": {
+                    "active": {
+                        "type": "integer"
+                    },
+                    "inactive": {
+                        "type": "integer"
+                    },
+                    "joined_this_month": {
+                        "type": "integer"
+                    },
+                    "left_last_90_days": {
+                        "type": "integer"
+                    },
+                    "without_manager": {
+                        "type": "integer"
+                    },
+                    "by_department": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/NamedCount"
+                        }
+                    },
+                    "by_branch": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/NamedCount"
+                        }
+                    },
+                    "hires_by_month": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/MonthCount"
+                        }
+                    },
+                    "leavers_by_month": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/MonthCount"
+                        }
+                    },
+                    "anniversaries": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Anniversary"
+                        }
+                    }
+                },
+                "required": [
+                    "active",
+                    "anniversaries",
+                    "by_branch",
+                    "by_department",
+                    "hires_by_month",
+                    "inactive",
+                    "joined_this_month",
+                    "leavers_by_month",
+                    "left_last_90_days",
+                    "without_manager"
                 ]
             }
         },

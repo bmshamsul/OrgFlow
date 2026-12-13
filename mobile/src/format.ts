@@ -39,3 +39,25 @@ export function personDetail(person: {
   const line = [person.job_title, person.department?.name].filter(Boolean).join(" · ");
   return line || person.employee_code;
 }
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** "2026-03" gives its short name ("Mar") and one-letter initial ("M"). */
+export function monthParts(key: string): { name: string; initial: string } {
+  const index = Number(key.slice(5, 7)) - 1;
+  const name = MONTHS[index] ?? key;
+  return { name, initial: name.charAt(0) };
+}
+
+/** "2027-01-05" as "5 Jan" (no year; used for upcoming dates). */
+export function shortDay(iso: string): string {
+  const [, month, day] = iso.split("-");
+  return `${Number(day)} ${MONTHS[Number(month) - 1] ?? ""}`.trim();
+}
+
+/** "2024-03-18" as "18 Mar 2024". */
+export function longDay(iso: string | null): string | null {
+  if (!iso) return null;
+  const [year, month, day] = iso.split("-");
+  return `${Number(day)} ${MONTHS[Number(month) - 1] ?? ""} ${year}`;
+}

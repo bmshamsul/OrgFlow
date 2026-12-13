@@ -27,7 +27,55 @@ const emptyPage = (path: string) =>
     HttpResponse.json({ count: 0, page: 1, page_size: 100, results: [], next: null }),
   );
 
+export const REFERENCE = {
+  countries: [
+    { code: "BD", name: "Bangladesh" },
+    { code: "IN", name: "India" },
+    { code: "US", name: "United States" },
+  ],
+  currencies: [
+    { code: "BDT", name: "Bangladeshi Taka" },
+    { code: "USD", name: "US Dollar" },
+  ],
+  timezones: ["Asia/Dhaka", "Asia/Kolkata", "America/New_York", "UTC"],
+  languages: [
+    { code: "en", name: "English" },
+    { code: "bn", name: "Bengali" },
+  ],
+};
+
+export const SUMMARY = {
+  active: 42,
+  inactive: 3,
+  joined_this_month: 5,
+  left_last_90_days: 2,
+  without_manager: 1,
+  by_department: [
+    { id: "d1", name: "Engineering", count: 20 },
+    { id: "d2", name: "Sales", count: 12 },
+    { id: null, name: "No department", count: 10 },
+  ],
+  by_branch: [
+    { id: "b1", name: "Dhaka HQ", count: 30 },
+    { id: "b2", name: "Chattogram", count: 12 },
+  ],
+  hires_by_month: Array.from({ length: 12 }, (_, i) => ({
+    month: `2026-${String(i + 1).padStart(2, "0")}`,
+    count: i,
+  })),
+  leavers_by_month: [],
+  anniversaries: [
+    {
+      employee: { id: "e7", employee_code: "E7", full_name: "Mina Chowdhury" },
+      date: "2026-12-20",
+      years: 5,
+    },
+  ],
+};
+
 export const server = setupServer(
+  http.get("*/api/v1/reference-data", () => HttpResponse.json(REFERENCE)),
+  http.get("*/api/v1/employees/summary", () => HttpResponse.json(SUMMARY)),
   systemInfo,
   emptyPage("audit-entries"),
   emptyPage("departments"),

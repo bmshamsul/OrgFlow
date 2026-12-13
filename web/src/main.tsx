@@ -9,6 +9,7 @@ import { SessionProvider } from "./session";
 import "@fontsource-variable/figtree";
 import "./styles/tokens.css";
 import "./styles/app.css";
+import "./styles/extra.css";
 
 // Same-origin API: nginx proxies /api to the backend in production, Vite proxies it in development.
 configureApi();

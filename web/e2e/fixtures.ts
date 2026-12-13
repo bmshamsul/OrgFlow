@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test as base, type Browser, type Page } from "@playwright/test";
+import { expect, test as base, type Browser, type Locator, type Page } from "@playwright/test";
 
 export const PASSWORD = process.env.E2E_PASSWORD ?? "";
 
@@ -90,4 +90,19 @@ export async function goTo(page: Page, name: string): Promise<void> {
     .getByRole("navigation", { name: "Main navigation" })
     .getByRole("link", { name, exact: true })
     .click();
+}
+
+/** Chooses an option of a searchable list: open it, optionally type to filter, click the option. */
+export async function pick(
+  scope: Page | Locator,
+  label: string,
+  option?: string | RegExp,
+  search?: string,
+): Promise<void> {
+  const page = "page" in scope ? scope.page() : scope;
+  const box = scope.getByRole("combobox", { name: label, exact: true });
+  await box.click();
+  if (search !== undefined) await box.fill(search);
+  const options = page.getByRole("listbox", { name: label, exact: true }).getByRole("option");
+  await (option ? options.filter({ hasText: option }) : options).first().click();
 }

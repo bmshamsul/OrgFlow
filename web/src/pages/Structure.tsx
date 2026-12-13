@@ -23,9 +23,11 @@ import {
   PowerOff,
 } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
+import { Link } from "react-router";
 
 import { ApiError, call } from "../api";
 import { PersonCell } from "../components/Avatar";
+import { Combobox } from "../components/Combobox";
 import { ConfirmDialog, Modal } from "../components/Dialog";
 import { Menu, MenuItem } from "../components/Menu";
 import { useToast } from "../components/Toast";
@@ -37,13 +39,19 @@ import {
   Loading,
   Page,
   SectionCard,
-  SelectField,
   Switch,
   TableWrap,
   TextField,
   fieldError,
 } from "../components/ui";
-import { departmentOptions, useAllEmployees, useBranches, useDepartments } from "../data";
+import {
+  countryOptions,
+  departmentComboOptions,
+  useAllEmployees,
+  useBranches,
+  useDepartments,
+  useReferenceData,
+} from "../data";
 import { can, moduleOn } from "../permissions";
 import { useSession } from "../session";
 import { t } from "../strings";
@@ -165,7 +173,9 @@ export function DepartmentsPage() {
               <span className="icon-circle icon-circle-small" aria-hidden="true">
                 <Network size={14} />
               </span>
-              <span className="tree-name">{d.name}</span>
+              <Link className="tree-name" to={`/departments/${d.id}`}>
+                {d.name}
+              </Link>
               {d.code ? <code className="code-tag">{d.code}</code> : null}
               {!d.is_active ? <ActivePill active={false} /> : null}
               <span className="tree-head">
@@ -285,14 +295,13 @@ export function DepartmentsPage() {
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
             />
-            <SelectField
+            <Combobox
               label={t("parent")}
               value={form.parent_id}
-              onChange={(e) => setForm({ ...form, parent_id: e.target.value })}
-              options={[
-                { value: "", label: t("topLevel") },
-                ...departmentOptions(rows).filter((o) => o.value !== form.id),
-              ]}
+              onChange={(value) => setForm({ ...form, parent_id: value })}
+              options={departmentComboOptions(rows).filter((o) => o.value !== form.id)}
+              placeholder={t("noParent")}
+              clearable
               error={fieldError(save.error, "parent_id")}
             />
             <div className="dialog-actions">
@@ -343,6 +352,7 @@ export function BranchesPage() {
   const manage = can(me, "organization.branch.manage");
   const [showInactive, setShowInactive] = useState(false);
   const branches = useBranches(showInactive && manage);
+  const reference = useReferenceData();
   const queryClient = useQueryClient();
   const [form, setForm] = useState<BranchForm | null>(null);
   const [actionError, setActionError] = useState<unknown>(null);
@@ -419,7 +429,9 @@ export function BranchesPage() {
                       <span className="icon-circle icon-circle-small" aria-hidden="true">
                         <MapPin size={14} />
                       </span>
-                      <strong>{b.name}</strong>
+                      <Link to={`/branches/${b.id}`}>
+                        <strong>{b.name}</strong>
+                      </Link>
                     </span>
                   </td>
                   <td>
@@ -499,15 +511,29 @@ export function BranchesPage() {
           >
             <ErrorBanner error={save.error} />
             <div className="form-grid">
-              {fields.map((key) => (
-                <TextField
-                  key={key}
-                  label={t(key)}
-                  value={form[key]}
-                  onChange={(e) => setForm({ ...form, [key]: e.target.value })}
-                  error={fieldError(save.error, key)}
-                />
-              ))}
+              {fields.map((key) =>
+                key === "country" ? (
+                  <Combobox
+                    key={key}
+                    label={t("country")}
+                    value={form.country}
+                    onChange={(value) => setForm({ ...form, country: value })}
+                    options={countryOptions(reference.data)}
+                    selected={form.country ? { value: form.country, label: form.country } : null}
+                    placeholder={t("selectCountry")}
+                    clearable
+                    error={fieldError(save.error, key)}
+                  />
+                ) : (
+                  <TextField
+                    key={key}
+                    label={t(key)}
+                    value={form[key]}
+                    onChange={(e) => setForm({ ...form, [key]: e.target.value })}
+                    error={fieldError(save.error, key)}
+                  />
+                ),
+              )}
             </div>
             <div className="dialog-actions">
               <Button onClick={() => setForm(null)}>{t("cancel")}</Button>

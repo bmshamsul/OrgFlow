@@ -15,6 +15,7 @@ import {
   Clock,
   Flag,
   Globe,
+  ListTree,
   Mail,
   MapPin,
   Network,
@@ -23,6 +24,7 @@ import {
   Store,
 } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { router } from "expo-router";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { departmentTree } from "../../../src/departmentTree";
@@ -30,10 +32,10 @@ import { capitalize } from "../../../src/format";
 import { accessFor } from "../../../src/navigation";
 import { useSession } from "../../../src/SessionContext";
 import { t } from "../../../src/strings";
-import { space, useTheme } from "../../../src/theme";
+import { countryName, currencyName, useReferenceData } from "../../../src/referenceData";
+import { radius, space, touch, useTheme } from "../../../src/theme";
 import {
   Button,
-  Chip,
   EmptyState,
   ErrorText,
   ListGroup,
@@ -109,6 +111,17 @@ export default function OrganizationScreen() {
         />
       }
     >
+      {access.directory && mode !== "about" ? (
+        <SectionCard padded={false}>
+          <ListRow
+            icon={ListTree}
+            title={t("orgChart")}
+            subtitle={t("orgChartHint")}
+            onPress={() => router.push("/org-chart")}
+            testID="org-chart-link"
+          />
+        </SectionCard>
+      ) : null}
       {mode === "about" ? (
         <About />
       ) : error ? (
@@ -167,67 +180,66 @@ function Departments({ rows }: { rows: Department[] }) {
       <ListGroup>
         {visible.map(({ department, depth, childCount }) => {
           const open = !collapsed.has(department.id);
-          const label = department.is_active
-            ? department.name
-            : `${department.name} (${t("inactive")})`;
-          const content = (
-            <>
-              <View style={styles.toggle}>
-                {childCount > 0 ? (
-                  open ? (
+          const key = department.code || department.id;
+          return (
+            <View
+              key={department.id}
+              style={[styles.deptRow, { paddingLeft: space.xs + depth * 20 }]}
+            >
+              {childCount > 0 ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    open
+                      ? t("collapse", { name: department.name })
+                      : t("expand", { name: department.name })
+                  }
+                  accessibilityState={{ expanded: open }}
+                  onPress={() => toggle(department.id)}
+                  android_ripple={{ color: theme.ripple, borderless: true }}
+                  style={styles.toggle}
+                  testID={`department-toggle-${key}`}
+                >
+                  {open ? (
                     <ChevronDown size={20} strokeWidth={1.75} color={theme.textMuted} />
                   ) : (
                     <ChevronRight size={20} strokeWidth={1.75} color={theme.textMuted} />
-                  )
-                ) : (
+                  )}
+                </Pressable>
+              ) : (
+                <View style={styles.toggle}>
                   <View style={[styles.leaf, { backgroundColor: theme.borderStrong }]} />
-                )}
-              </View>
-              <View style={styles.flex}>
-                <Txt variant={depth === 0 ? "cardTitle" : "body"} numberOfLines={2}>
-                  {department.name}
-                </Txt>
-                {childCount > 0 ? (
-                  <Txt variant="caption" tone="muted">
-                    {childCount === 1
-                      ? t("subDepartmentsOne")
-                      : t("subDepartments", { count: childCount })}
-                  </Txt>
-                ) : null}
-              </View>
-              {department.is_active ? null : (
-                <StatusPill label={t("inactiveLabel")} tone="neutral" />
+                </View>
               )}
-            </>
-          );
-          const rowStyle = [styles.deptRow, { paddingLeft: space.sm + depth * 20 }];
-          return childCount > 0 ? (
-            <Pressable
-              key={department.id}
-              accessibilityRole="button"
-              accessibilityLabel={label}
-              accessibilityState={{ expanded: open }}
-              accessibilityHint={
-                open
-                  ? t("collapse", { name: department.name })
-                  : t("expand", { name: department.name })
-              }
-              onPress={() => toggle(department.id)}
-              android_ripple={{ color: theme.ripple }}
-              style={rowStyle}
-              testID={`department-${department.code || department.id}`}
-            >
-              {content}
-            </Pressable>
-          ) : (
-            <View
-              key={department.id}
-              accessible
-              accessibilityLabel={label}
-              style={rowStyle}
-              testID={`department-${department.code || department.id}`}
-            >
-              {content}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  department.is_active ? department.name : `${department.name} (${t("inactive")})`
+                }
+                onPress={() =>
+                  router.push({ pathname: "/department/[id]", params: { id: department.id } })
+                }
+                android_ripple={{ color: theme.ripple }}
+                style={styles.deptMain}
+                testID={`department-${key}`}
+              >
+                <View style={styles.flex}>
+                  <Txt variant={depth === 0 ? "cardTitle" : "body"} numberOfLines={2}>
+                    {department.name}
+                  </Txt>
+                  {childCount > 0 ? (
+                    <Txt variant="caption" tone="muted">
+                      {childCount === 1
+                        ? t("subDepartmentsOne")
+                        : t("subDepartments", { count: childCount })}
+                    </Txt>
+                  ) : null}
+                </View>
+                {department.is_active ? null : (
+                  <StatusPill label={t("inactiveLabel")} tone="neutral" />
+                )}
+                <ChevronRight size={18} strokeWidth={1.75} color={theme.textMuted} />
+              </Pressable>
             </View>
           );
         })}
@@ -238,35 +250,45 @@ function Departments({ rows }: { rows: Department[] }) {
 
 function Branches({ rows }: { rows: Branch[] }) {
   const theme = useTheme();
+  const reference = useReferenceData();
   if (!rows.length) return <EmptyState icon={MapPin} title={t("branchesEmpty")} />;
   return (
-    <View style={styles.gap}>
-      {rows.map((branch) => (
-        <SectionCard key={branch.id} testID={`branch-${branch.code || branch.id}`}>
-          <View
-            accessible
-            accessibilityLabel={`${branch.name}${branch.city ? `, ${branch.city}` : ""}`}
-            style={styles.branch}
-          >
-            <View style={[styles.branchIcon, { backgroundColor: theme.primarySubtle }]}>
-              <Store size={22} strokeWidth={1.75} color={theme.primary} />
-            </View>
-            <View style={styles.flex}>
-              <Txt variant="cardTitle">{branch.name}</Txt>
-              {branch.city ? (
-                <Txt variant="secondary" tone="secondary">
-                  {[branch.city, branch.country].filter(Boolean).join(", ")}
-                </Txt>
-              ) : null}
-              <View style={styles.chips}>
-                {branch.code ? <Chip label={branch.code} /> : null}
-                {branch.is_active ? null : <StatusPill label={t("inactiveLabel")} tone="neutral" />}
+    <SectionCard padded={false}>
+      <ListGroup>
+        {rows.map((branch) => {
+          const place = [branch.city, countryName(reference, branch.country)]
+            .filter(Boolean)
+            .join(", ");
+          return (
+            <Pressable
+              key={branch.id}
+              accessibilityRole="button"
+              accessibilityLabel={`${branch.name}${place ? `, ${place}` : ""}`}
+              onPress={() => router.push({ pathname: "/branch/[id]", params: { id: branch.id } })}
+              android_ripple={{ color: theme.ripple }}
+              style={styles.branch}
+              testID={`branch-${branch.code || branch.id}`}
+            >
+              <View style={[styles.branchIcon, { backgroundColor: theme.primarySubtle }]}>
+                <Store size={20} strokeWidth={1.75} color={theme.primary} />
               </View>
-            </View>
-          </View>
-        </SectionCard>
-      ))}
-    </View>
+              <View style={styles.flex}>
+                <Txt variant="cardTitle" numberOfLines={2}>
+                  {branch.name}
+                </Txt>
+                {place ? (
+                  <Txt variant="secondary" tone="secondary" numberOfLines={1}>
+                    {place}
+                  </Txt>
+                ) : null}
+              </View>
+              {branch.is_active ? null : <StatusPill label={t("inactiveLabel")} tone="neutral" />}
+              <ChevronRight size={18} strokeWidth={1.75} color={theme.textMuted} />
+            </Pressable>
+          );
+        })}
+      </ListGroup>
+    </SectionCard>
   );
 }
 
@@ -274,6 +296,7 @@ function Branches({ rows }: { rows: Branch[] }) {
 function About() {
   const [organization, setOrganization] = useState<Organization | null>(null);
   const [failed, setFailed] = useState(false);
+  const reference = useReferenceData();
 
   useEffect(() => {
     let active = true;
@@ -301,8 +324,16 @@ function About() {
         <ListRow icon={Phone} title={t("phone")} value={organization.phone} />
         <ListRow icon={MapPin} title={t("address")} value={organization.address} />
         <ListRow icon={Globe} title={t("website")} value={organization.website} />
-        <ListRow icon={Flag} title={t("country")} value={organization.country} />
-        <ListRow icon={Banknote} title={t("baseCurrency")} value={organization.base_currency} />
+        <ListRow
+          icon={Flag}
+          title={t("country")}
+          value={countryName(reference, organization.country)}
+        />
+        <ListRow
+          icon={Banknote}
+          title={t("baseCurrency")}
+          value={currencyName(reference, organization.base_currency)}
+        />
         <ListRow icon={Clock} title={t("timezone")} value={organization.timezone} />
         <ListRow
           icon={CalendarDays}
@@ -317,23 +348,31 @@ function About() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   gap: { gap: space.md },
-  deptRow: {
-    minHeight: 56,
+  deptRow: { minHeight: 52, flexDirection: "row", alignItems: "center" },
+  deptMain: {
+    flex: 1,
+    minHeight: 52,
     flexDirection: "row",
     alignItems: "center",
     gap: space.sm,
     paddingRight: space.lg,
     paddingVertical: space.sm,
   },
-  toggle: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
+  toggle: { width: touch, height: touch, alignItems: "center", justifyContent: "center" },
   leaf: { width: 6, height: 6, borderRadius: 3 },
-  branch: { flexDirection: "row", gap: space.lg },
+  branch: {
+    minHeight: 60,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.md,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.md,
+  },
   branchIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 40,
+    height: 40,
+    borderRadius: radius.card,
     alignItems: "center",
     justifyContent: "center",
   },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: space.sm, marginTop: space.sm },
 });

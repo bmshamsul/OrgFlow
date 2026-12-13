@@ -1,6 +1,6 @@
 /** Material 3 controls themed with the OrgFlow palette: buttons, text fields, search, segmented control. */
 import type { LucideIcon } from "lucide-react-native";
-import { Check, Eye, EyeOff, Search, X } from "lucide-react-native";
+import { ChevronDown, Eye, EyeOff, Search, X } from "lucide-react-native";
 import { useState } from "react";
 import {
   ActivityIndicator,
@@ -231,7 +231,7 @@ export function SegmentedControl({
   return (
     <View
       accessibilityRole="tablist"
-      style={[styles.segments, { borderColor: theme.borderStrong, backgroundColor: theme.surface }]}
+      style={[styles.segments, { borderColor: theme.border, backgroundColor: theme.surface }]}
     >
       {segments.map((segment, index) => {
         const selected = segment.key === value;
@@ -246,11 +246,13 @@ export function SegmentedControl({
             android_ripple={{ color: theme.ripple }}
             style={[
               styles.segment,
-              index > 0 && { borderLeftWidth: 1, borderLeftColor: theme.borderStrong },
+              index > 0 && {
+                borderLeftWidth: StyleSheet.hairlineWidth,
+                borderLeftColor: theme.border,
+              },
               selected && { backgroundColor: theme.primarySubtle },
             ]}
           >
-            {selected ? <Check size={16} strokeWidth={2.25} color={theme.primary} /> : null}
             <Txt variant="label" tone={selected ? "primary" : "secondary"} numberOfLines={1}>
               {segment.label}
             </Txt>
@@ -258,6 +260,85 @@ export function SegmentedControl({
         );
       })}
     </View>
+  );
+}
+
+/** Underlined tabs inside a screen (profile Job and Contact), the BambooHR mobile pattern. */
+export function TabsBar({
+  tabs,
+  value,
+  onChange,
+}: {
+  tabs: Segment[];
+  value: string;
+  onChange: (key: string) => void;
+}) {
+  const theme = useTheme();
+  return (
+    <View accessibilityRole="tablist" style={[styles.tabsBar, { borderBottomColor: theme.border }]}>
+      {tabs.map((tab) => {
+        const selected = tab.key === value;
+        return (
+          <Pressable
+            key={tab.key}
+            accessibilityRole="tab"
+            accessibilityLabel={tab.label}
+            accessibilityState={{ selected }}
+            onPress={() => onChange(tab.key)}
+            testID={tab.testID}
+            android_ripple={{ color: theme.ripple }}
+            style={[styles.tab, { borderBottomColor: selected ? theme.primary : "transparent" }]}
+          >
+            <Txt variant="label" tone={selected ? "primary" : "secondary"} numberOfLines={1}>
+              {tab.label}
+            </Txt>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** A filter that opens a picker: the label alone when unset, the chosen name when set. */
+export function FilterChip({
+  label,
+  value,
+  onPress,
+  testID,
+}: {
+  label: string;
+  value?: string | null;
+  onPress: () => void;
+  testID?: string;
+}) {
+  const theme = useTheme();
+  const active = Boolean(value);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={active ? `${label}: ${value}` : label}
+      onPress={onPress}
+      testID={testID}
+      hitSlop={{ top: 4, bottom: 4 }}
+      android_ripple={{ color: theme.ripple }}
+      style={[
+        styles.filterChip,
+        {
+          backgroundColor: active ? theme.primarySubtle : theme.surface,
+          borderColor: active ? theme.primary : theme.borderStrong,
+        },
+      ]}
+    >
+      <Txt
+        variant="label"
+        tone={active ? "primary" : "secondary"}
+        numberOfLines={1}
+        style={styles.filterText}
+      >
+        {active ? value : label}
+      </Txt>
+      <ChevronDown size={16} strokeWidth={1.75} color={active ? theme.primary : theme.textMuted} />
+    </Pressable>
   );
 }
 
@@ -293,9 +374,9 @@ const styles = StyleSheet.create({
   },
   iconButton: { width: touch, height: touch, alignItems: "center", justifyContent: "center" },
   search: {
-    minHeight: 52,
+    minHeight: 48,
     borderWidth: 1,
-    borderRadius: radius.card,
+    borderRadius: radius.control,
     flexDirection: "row",
     alignItems: "center",
     paddingLeft: 14,
@@ -310,9 +391,30 @@ const styles = StyleSheet.create({
   segments: {
     flexDirection: "row",
     borderWidth: 1,
-    borderRadius: radius.round,
+    borderRadius: radius.card,
     overflow: "hidden",
   },
+  tabsBar: { flexDirection: "row", borderBottomWidth: StyleSheet.hairlineWidth },
+  tab: {
+    flex: 1,
+    minHeight: touch,
+    alignItems: "center",
+    justifyContent: "center",
+    borderBottomWidth: 2,
+    paddingHorizontal: space.sm,
+  },
+  filterChip: {
+    minHeight: 40,
+    maxWidth: 200,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.xs,
+    paddingLeft: space.md,
+    paddingRight: space.sm,
+    borderWidth: 1,
+    borderRadius: radius.round,
+  },
+  filterText: { flexShrink: 1 },
   segment: {
     flex: 1,
     minHeight: touch,

@@ -4,6 +4,7 @@ import {
   expectAccessible,
   PASSWORD,
   chooseAction,
+  pick,
   signedInPage,
   signIn,
   signOut,
@@ -84,27 +85,82 @@ test("directory search, filters and detail", async ({ page }) => {
   await expect(page.getByText("Nothing to show.")).toBeVisible();
 });
 
-test("create an employee", async ({ page }) => {
+test("create an employee in three steps", async ({ page }) => {
+  await signInOk(page, OPERATOR);
+  const fillEmployee = async (first: string, last: string) => {
+    await page.goto("/employees/new");
+    await expect(page.getByRole("list", { name: "Steps" }).getByRole("listitem")).toHaveCount(3);
+    await page.getByLabel("First name").fill(first);
+    await page.getByLabel("Last name").fill(last);
+    await page.getByRole("button", { name: "Continue" }).click();
+    await page.getByLabel("Employee code").fill(`T${run}`.toUpperCase());
+    await page.getByLabel("Job title").fill("QA");
+    await pick(page, "Department");
+    await pick(page, "Branch");
+  };
+  await fillEmployee("Journey", `Tester ${run}`);
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Continue" }).click();
+  // Access is optional: this journey adds only the employee record.
+  await page.getByLabel("Give OrgFlow access now").uncheck();
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Add employee" }).click();
+  await page.getByRole("link", { name: "Open profile" }).click();
+  await expect(page.getByRole("heading", { name: `Journey Tester ${run}` })).toBeVisible();
+  await page.getByRole("tab", { name: "Access" }).click();
+  await expect(page.getByText("This person cannot sign in to OrgFlow")).toBeVisible();
+  await expectAccessible(page);
+  // A duplicate code is reported on the field, not as a crash.
+  await fillEmployee("Again", "Duplicate");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByLabel("Give OrgFlow access now").uncheck();
+  await page.getByRole("button", { name: "Add employee" }).click();
+  await expect(page.getByRole("alert").first()).toBeVisible();
+  await expect(page.getByLabel("Employee code")).toBeVisible();
+});
+
+test("add an employee with access, then sign in as the new user", async ({
+  page,
+  browser,
+  problems,
+}) => {
   await signInOk(page, OPERATOR);
   await page.goto("/employees/new");
-  await page.getByLabel("Employee code").fill(`T${run}`.toUpperCase());
-  await page.getByLabel("First name").fill("Journey");
-  await page.getByLabel("Last name").fill(`Tester ${run}`);
-  await page.getByLabel("Job title").fill("QA");
-  await page.getByLabel("Department", { exact: true }).selectOption({ index: 1 });
-  await page.getByLabel("Branch", { exact: true }).selectOption({ index: 1 });
+  await page.getByLabel("First name").fill("Access");
+  await page.getByLabel("Last name").fill(`Newcomer ${run}`);
+  await page.getByLabel("Work email").fill(`newcomer.${run}@example.invalid`);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByLabel("Employee code").fill(`N${run}`.toUpperCase());
+  await pick(page, "Department");
+  await pick(page, "Branch");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByLabel("Give OrgFlow access now")).toBeChecked();
+  await expect(page.getByLabel("Sign-in email")).toHaveValue(`newcomer.${run}@example.invalid`);
+  await pick(page, "Access level", "E2E directory reader");
   await expectAccessible(page);
-  await page.getByRole("button", { name: "Create" }).click();
-  await expect(page.getByRole("heading", { name: `Journey Tester ${run}` })).toBeVisible();
-  // A duplicate code is reported on the field, not as a crash.
-  await page.goto("/employees/new");
-  await page.getByLabel("Employee code").fill(`T${run}`.toUpperCase());
-  await page.getByLabel("First name").fill("Again");
-  await page.getByLabel("Last name").fill("Duplicate");
-  await page.getByLabel("Department", { exact: true }).selectOption({ index: 1 });
-  await page.getByLabel("Branch", { exact: true }).selectOption({ index: 1 });
-  await page.getByRole("button", { name: "Create" }).click();
-  await expect(page.getByRole("alert").first()).toBeVisible();
+  await page.getByRole("button", { name: "Add employee" }).click();
+  await expect(page.getByText("Sign-in account created for")).toHaveCount(0);
+  await expect(
+    page.getByText(`Account created for newcomer.${run}@example.invalid.`),
+  ).toBeVisible();
+  const password = (await page.locator("code.secret").textContent()) ?? "";
+  expect(password.length).toBeGreaterThan(8);
+  await expectAccessible(page);
+
+  const context = await browser.newContext();
+  const other = await context.newPage();
+  watch(other, problems);
+  await signIn(other, `newcomer.${run}@example.invalid`, password);
+  await expect(other.getByText("You must choose a new password")).toBeVisible();
+  await expect(other.getByRole("navigation", { name: "Main navigation" })).toHaveCount(0);
+  await context.close();
+
+  // The profile's Access tab shows the account and the access level that was given.
+  await page.getByRole("link", { name: "Open profile" }).click();
+  await page.getByRole("tab", { name: "Access" }).click();
+  await expect(page.getByText(`newcomer.${run}@example.invalid`).first()).toBeVisible();
+  await expect(page.getByRole("strong").filter({ hasText: "E2E directory reader" })).toBeVisible();
+  await expectAccessible(page);
 });
 
 test("create, rename and deactivate a department and a branch", async ({ page }) => {
@@ -169,7 +225,15 @@ test("the layout works on a phone-sized screen without sideways scrolling", asyn
   expect(await overflows()).toBe(false);
   await expectAccessible(page);
   await signInOk(page, OPERATOR);
-  for (const link of ["People", "Users", "Roles", "Modules", "Audit log"]) {
+  for (const link of [
+    "People",
+    "Org chart",
+    "Departments",
+    "Users",
+    "Access levels",
+    "Modules",
+    "Audit log",
+  ]) {
     await goTo(page, link);
     await expect(
       page.getByRole("heading", {
@@ -193,27 +257,28 @@ test("the layout works on a phone-sized screen without sideways scrolling", asyn
   await expect(page.getByRole("heading", { name: "Login history", exact: true })).toBeVisible();
 });
 
-test("create a role and assign it with an access target", async ({ page }) => {
+test("create an access level and give it to a user with an access target", async ({ page }) => {
   await signInOk(page, OPERATOR);
   await page.goto("/roles/new");
-  await page.getByLabel("Name", { exact: true }).fill(`Journey role ${run}`);
-  await page.getByLabel("Scope for people.employee.view").selectOption("department");
+  await page.getByRole("textbox", { name: "Name", exact: true }).fill(`Journey level ${run}`);
+  await page.getByLabel(/^Department head/).check();
+  await expect(page.getByRole("status").filter({ hasText: /their department/ })).toBeVisible();
   await expectAccessible(page);
-  await page.getByRole("button", { name: "Create" }).click();
-  await expect(page.getByRole("heading", { name: `Journey role ${run}` })).toBeVisible();
+  await page.getByRole("button", { name: "Create access level" }).click();
+  await expect(page.getByRole("heading", { name: `Journey level ${run}` })).toBeVisible();
 
   await page.goto("/users");
   await page.getByLabel("Search", { exact: true }).fill("target@");
   await page.getByRole("link", { name: "target@example.invalid" }).click();
-  await page.getByLabel("Assign role").selectOption({ label: `Journey role ${run}` });
-  await page.getByRole("button", { name: "Assign role" }).click();
-  const row = page.getByRole("row", { name: new RegExp(`Journey role ${run}`) });
+  await pick(page, "Access level", `Journey level ${run}`);
+  await page.getByRole("button", { name: "Give access level" }).click();
+  const row = page.getByRole("row", { name: new RegExp(`Journey level ${run}`) });
   await expect(row).toBeVisible();
   await row.getByRole("button", { name: "Add target" }).click();
-  await row.getByLabel("Department", { exact: true }).selectOption({ index: 1 });
+  await pick(row, "Department");
   await row.locator('button[type="submit"]').click();
   await expect(row.getByText(/Department:/)).toBeVisible();
-  await page.getByLabel("Permission", { exact: true }).selectOption("people.employee.view");
+  await pick(page, "What to check", "View employees in scope");
   await expect(page.getByRole("status").filter({ hasText: /department/i })).toBeVisible();
 });
 
@@ -318,7 +383,7 @@ test("audit log and login history show the journeys, and key pages are accessibl
   for (const [link, heading] of [
     ["Audit log", "Audit log"],
     ["Login history", "Login history"],
-    ["Roles", "Roles"],
+    ["Access levels", "Access levels"],
     ["Users", "Users"],
     ["Departments", "Departments"],
     ["Organization", "Organization"],
@@ -347,11 +412,78 @@ test("a user without permission sees no admin navigation and gets the no-access 
 }) => {
   const reader = await signedInPage(browser, "target@example.invalid", problems);
   const nav = reader.getByRole("navigation", { name: "Main navigation" });
-  await expect(nav.getByRole("link", { name: "Roles" })).toHaveCount(0);
+  await expect(nav.getByRole("link", { name: "Access levels" })).toHaveCount(0);
   await expect(nav.getByRole("link", { name: "Audit log" })).toHaveCount(0);
   await reader.goto("/audit");
   await expect(reader.getByRole("heading", { name: "No access" })).toBeVisible();
   await reader.goto("/nothing-here");
   await expect(reader.getByRole("heading", { name: "Page not found" })).toBeVisible();
   await reader.context().close();
+});
+
+test("home dashboard shows the numbers and charts", async ({ page }) => {
+  await signInOk(page, OPERATOR);
+  const stats = page.getByRole("group", { name: "Organization at a glance" });
+  await expect(stats.getByText("Headcount")).toBeVisible();
+  await expect(stats.getByText("New this month")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Headcount by department" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "By branch" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "New hires" })).toBeVisible();
+  await expect(page.getByRole("table", { name: /Headcount by department/ })).toBeAttached();
+  await expect(page.getByText("Loading…")).toHaveCount(0);
+  await expectAccessible(page);
+});
+
+test("org chart opens a team and finds a person", async ({ page }) => {
+  await signInOk(page, OPERATOR);
+  await goTo(page, "Org chart");
+  await expect(page.getByRole("heading", { name: "Org chart", exact: true })).toBeVisible();
+  const buttons = page.getByRole("button", { name: /^Show \d+ reports of / });
+  await expect(page.locator(".oc-card").first()).toBeVisible();
+  const before = await page.locator(".oc-card").count();
+  if (await buttons.count()) {
+    await buttons.first().click();
+    await expect.poll(() => page.locator(".oc-card").count()).toBeGreaterThan(before);
+  }
+  await expectAccessible(page);
+  await pick(page, "Find a person in the chart");
+  await expect(page.getByText(/Showing the reporting line of /)).toBeVisible();
+  await expect(page.locator(".oc-focused")).toHaveCount(1);
+});
+
+test("department and branch pages show their people and details", async ({ page }) => {
+  await signInOk(page, OPERATOR);
+  await goTo(page, "Departments");
+  await page.locator(".tree-name").first().click();
+  await expect(page.getByRole("tab", { name: "People" })).toBeVisible();
+  await expect(page.getByRole("table").first()).toBeVisible();
+  await page.getByRole("tab", { name: "Sub-departments" }).click();
+  await page.getByRole("tab", { name: "Details" }).click();
+  await expect(page.getByRole("button", { name: "Edit details" })).toBeVisible();
+  await expectAccessible(page);
+  await goTo(page, "Branches");
+  await page.getByRole("table").getByRole("link").first().click();
+  await expect(page.getByRole("tab", { name: "People" })).toBeVisible();
+  await expect(page.getByRole("table").first()).toBeVisible();
+  await expectAccessible(page);
+});
+
+test("organization settings are chosen from searchable lists", async ({ page }) => {
+  await signInOk(page, OPERATOR);
+  await goTo(page, "Organization");
+  await pick(page, "Country", "Bangladesh", "bangla");
+  await pick(page, "Currency", "Bangladeshi Taka (BDT)", "taka");
+  await pick(page, "Time zone", "Dhaka", "dhaka");
+  await expect(page.getByRole("combobox", { name: "Time zone" })).toHaveValue(
+    /Asia \/ Dhaka \(UTC\+06:00\)/,
+  );
+  await pick(page, "Language", "English");
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Organization saved")).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("combobox", { name: "Country" })).toHaveValue("Bangladesh");
+  await expect(page.getByRole("combobox", { name: "Currency" })).toHaveValue(
+    "Bangladeshi Taka (BDT)",
+  );
 });
