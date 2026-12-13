@@ -1,4 +1,4 @@
-import { authLogout, me as fetchMe, type Me } from "@orgflow/api-client";
+import { authLogout, authLogoutAll, me as fetchMe, type Me } from "@orgflow/api-client";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import {
   createContext,
@@ -21,6 +21,7 @@ type Session = {
   interruption: Interruption;
   refresh: () => Promise<void>;
   signOut: () => Promise<void>;
+  signOutEverywhere: () => Promise<void>;
   clearNotice: () => void;
 };
 
@@ -73,6 +74,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   }, [queryClient]);
 
+  const signOutEverywhere = useCallback(async () => {
+    try {
+      await authLogoutAll();
+    } finally {
+      forgetEverything(queryClient);
+    }
+  }, [queryClient]);
+
   const value = useMemo<Session>(
     () => ({
       me: query.data ?? null,
@@ -81,9 +90,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       interruption,
       refresh,
       signOut,
+      signOutEverywhere,
       clearNotice: () => setNotice(null),
     }),
-    [query.data, query.isPending, notice, interruption, refresh, signOut],
+    [query.data, query.isPending, notice, interruption, refresh, signOut, signOutEverywhere],
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

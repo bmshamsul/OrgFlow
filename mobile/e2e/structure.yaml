@@ -1,0 +1,52 @@
+# Organization, departments, branches and reporting lines, read-only (ORG-01, ORG-03, ORG-04, ORG-06).
+appId: dev.orgflow.mobile
+---
+- launchApp:
+    clearState: true
+- runFlow: connect-and-sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: "section-structure"
+    timeout: 15000
+- tapOn:
+    id: "section-organization"
+- extendedWaitUntil:
+    visible: "Example Organization"
+    timeout: 10000
+- assertVisible: "Weekly days off"
+- takeScreenshot: 06-organization
+- back
+- tapOn:
+    id: "section-structure"
+- extendedWaitUntil:
+    visible: "Technology"
+    timeout: 10000
+- assertVisible: "Engineering"
+- scrollUntilVisible:
+    element: "Head Office"
+    direction: DOWN
+- assertVisible: "Warehouse"
+- takeScreenshot: 07-structure
+- back
+- tapOn:
+    id: "section-directory"
+- tapOn:
+    id: "directory-search"
+- inputText: "E00001"
+- hideKeyboard
+- extendedWaitUntil:
+    visible:
+      id: "employee-E00001"
+    timeout: 10000
+- tapOn:
+    id: "employee-E00001"
+- scrollUntilVisible:
+    element:
+      id: "report-E00002"
+    direction: DOWN
+- takeScreenshot: 08-direct-reports
+- tapOn:
+    id: "report-E00002"
+- extendedWaitUntil:
+    visible: "E00002"
+    timeout: 10000

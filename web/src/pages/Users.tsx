@@ -13,6 +13,7 @@ import {
   usersList,
   usersResetPassword,
   usersRevokeSessions,
+  usersUpdate,
   type RoleAssignment,
 } from "@orgflow/api-client";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -383,6 +384,7 @@ export function UserDetail() {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [linking, setLinking] = useState(false);
+  const [name, setName] = useState<string | null>(null);
   async function run(action: () => Promise<string | null>) {
     setError(null);
     setMessage(null);
@@ -452,7 +454,40 @@ export function UserDetail() {
       {message ? <Notice>{message}</Notice> : null}
       <dl className="card">
         <dt className="muted">{t("displayName")}</dt>
-        <dd>{u.display_name || "—"}</dd>
+        <dd>
+          {name !== null ? (
+            <form
+              className="row-actions"
+              onSubmit={(e: FormEvent) => {
+                e.preventDefault();
+                void run(async () => {
+                  await call(
+                    usersUpdate({ path: { user_id: u.id }, body: { display_name: name } }),
+                  );
+                  setName(null);
+                  return t("saved");
+                });
+              }}
+            >
+              <Field
+                label={t("displayName")}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+              <Button kind="primary" type="submit">
+                {t("save")}
+              </Button>
+              <Button onClick={() => setName(null)}>{t("cancel")}</Button>
+            </form>
+          ) : (
+            <>
+              {u.display_name || "—"}{" "}
+              {can(me, "accounts.user.update") ? (
+                <Button onClick={() => setName(u.display_name)}>{t("edit")}</Button>
+              ) : null}
+            </>
+          )}
+        </dd>
         <dt className="muted">{t("status")}</dt>
         <dd>{u.is_active ? t("active") : t("inactive")}</dd>
         <dt className="muted">{t("mustChangePassword")}</dt>

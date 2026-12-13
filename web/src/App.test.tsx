@@ -403,3 +403,160 @@ describe("accounts", () => {
     expect([...select.options].map((o) => o.value)).toEqual(["", "organization"]);
   });
 });
+
+describe("password reset by email (DR-18 a)", () => {
+  const info = (methods: string[]) =>
+    http.get("*/api/v1/system/info", () =>
+      HttpResponse.json({
+        product: "OrgFlow",
+        server_version: "0.1.0",
+        supported_api_versions: ["v1"],
+        minimum_app_version: "0.0.0",
+        auth_methods: methods,
+      }),
+    );
+
+  it("tells the user to ask an administrator when the server has no email", async () => {
+    server.use(meHandler(null), info(["session", "token"]));
+    renderApp();
+    expect(await screen.findByText(/Ask your administrator/)).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Forgot your password?" })).toBeNull();
+  });
+
+  it("requests a link and gives the same answer for any address", async () => {
+    let asked: unknown = null;
+    server.use(
+      meHandler(null),
+      info(["session", "token", "password_reset_email"]),
+      http.get("*/api/v1/auth/csrf", () => HttpResponse.json({ csrf_token: "t" })),
+      http.post("*/api/v1/auth/password/reset-request", async ({ request }) => {
+        asked = await request.json();
+        return new HttpResponse(null, { status: 202 });
+      }),
+    );
+    renderApp("/forgot-password");
+    fireEvent.change(await screen.findByLabelText("Email"), {
+      target: { value: "nobody@example.invalid" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send reset link" }));
+    expect(await screen.findByText(/If an account exists/)).toBeTruthy();
+    expect(asked).toEqual({ email: "nobody@example.invalid" });
+  });
+
+  it("sets a new password from the emailed link and shows an expired link clearly", async () => {
+    let attempt = 0;
+    let sent: unknown = null;
+    server.use(
+      meHandler(null),
+      http.get("*/api/v1/auth/csrf", () => HttpResponse.json({ csrf_token: "t" })),
+      http.post("*/api/v1/auth/password/reset-confirm", async ({ request }) => {
+        sent = await request.json();
+        attempt += 1;
+        return attempt === 1
+          ? HttpResponse.json(
+              {
+                error: {
+                  code: "VALIDATION_ERROR",
+                  message: "x",
+                  details: [
+                    {
+                      field: "token",
+                      code: "INVALID",
+                      message: "The reset link is invalid or expired.",
+                    },
+                  ],
+                  request_id: "r",
+                },
+              },
+              { status: 400 },
+            )
+          : new HttpResponse(null, { status: 204 });
+      }),
+    );
+    window.history.replaceState(null, "", "/reset-password#token=abc123");
+    renderApp("/reset-password");
+    const fill = () => {
+      fireEvent.change(screen.getByLabelText("New password (at least 12 characters)"), {
+        target: { value: "a brand new passphrase" },
+      });
+      fireEvent.change(screen.getByLabelText("Repeat the new password"), {
+        target: { value: "a brand new passphrase" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    };
+    await screen.findByLabelText("New password (at least 12 characters)");
+    fill();
+    expect(await screen.findByText("The reset link is invalid or expired.")).toBeTruthy();
+    fill();
+    expect(await screen.findByText(/Sign in with the new password/)).toBeTruthy();
+    expect(sent).toEqual({ token: "abc123", new_password: "a brand new passphrase" });
+    expect(window.location.hash).toBe("");
+  });
+
+  it("explains an incomplete link", async () => {
+    server.use(meHandler(null));
+    window.history.replaceState(null, "", "/reset-password");
+    renderApp("/reset-password");
+    expect(await screen.findByText(/incomplete/)).toBeTruthy();
+  });
+});
+
+describe("account", () => {
+  it("signs out on all devices", async () => {
+    let signedIn = true;
+    let called = false;
+    server.use(
+      http.get("*/api/v1/me", () =>
+        signedIn ? HttpResponse.json(ADMIN) : apiError("NOT_AUTHENTICATED", 401),
+      ),
+      http.get("*/api/v1/auth/csrf", () => HttpResponse.json({ csrf_token: "t" })),
+      http.post("*/api/v1/auth/logout-all", () => {
+        called = true;
+        signedIn = false;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    renderApp("/account");
+    const section = await screen.findByRole("region", { name: "Sign out on all devices" });
+    fireEvent.click(within(section).getByRole("button", { name: "Sign out on all devices" }));
+    expect(await screen.findByRole("heading", { name: "Sign in to OrgFlow" })).toBeTruthy();
+    expect(called).toBe(true);
+  });
+
+  it("edits a user's display name", async () => {
+    let body: unknown = null;
+    const user = {
+      id: "u9",
+      email: "x@example.invalid",
+      display_name: "Old",
+      is_active: true,
+      must_change_password: false,
+      employee: null,
+      last_login_at: null,
+    };
+    server.use(
+      meHandler({
+        ...ADMIN,
+        permissions: {
+          "accounts.user.view": ["organization"],
+          "accounts.user.update": ["organization"],
+        },
+      }),
+      http.get("*/api/v1/auth/csrf", () => HttpResponse.json({ csrf_token: "t" })),
+      http.get("*/api/v1/users/u9", () => HttpResponse.json(user)),
+      http.get("*/api/v1/role-assignments", () => HttpResponse.json({ count: 0, results: [] })),
+      http.get("*/api/v1/departments", () => HttpResponse.json({ count: 0, results: [] })),
+      http.get("*/api/v1/branches", () => HttpResponse.json({ count: 0, results: [] })),
+      http.patch("*/api/v1/users/u9", async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ ...user, display_name: "New" });
+      }),
+    );
+    renderApp("/users/u9");
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    fireEvent.change(screen.getByLabelText("Display name"), { target: { value: "New" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Saved.")).toBeTruthy();
+    expect(body).toEqual({ display_name: "New" });
+  });
+});

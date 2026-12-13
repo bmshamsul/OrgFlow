@@ -49,10 +49,11 @@ from orgflow.modules.accounts.passwords import hash_password
 from orgflow.modules.people.interface import employees
 role = Role.objects.create(name='Directory reader')
 RolePermission.objects.create(role=role, permission=Permission.objects.get(code='people.employee.view'), scope='organization')
+RolePermission.objects.create(role=role, permission=Permission.objects.get(code='organization.profile.view'), scope='organization')
 user = User.objects.create(email='$EMAIL', password=hash_password(os.environ['E2E_PASSWORD']), employee=employees().get(employee_code='E00002'))
 UserRole.objects.create(user=user, role=role)
 "
-echo "user $EMAIL with role 'Directory reader' (people.employee.view: organization)"
+echo "user $EMAIL with role 'Directory reader' (people.employee.view and organization.profile.view: organization)"
 
 echo "== servers"
 (cd "$ROOT/backend" && exec uv run python manage.py runserver --noreload 127.0.0.1:8000 >"$LOGS/backend.log" 2>&1) & PIDS+=($!)
@@ -68,6 +69,8 @@ OUT="${ORGFLOW_E2E_OUT:-$LOGS/screenshots}"; mkdir -p "$OUT"
 ENVS=(-e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$EMAIL" -e PASSWORD="$PASSWORD")
 echo "== flow: smoke (connect, sign in, directory, detail, profile, sign out)"
 "$MAESTRO" test --test-output-dir "$OUT" "${ENVS[@]}" smoke.yaml
+echo "== flow: organization, departments, branches, direct reports (read-only)"
+"$MAESTRO" test --test-output-dir "$OUT" "${ENVS[@]}" structure.yaml
 echo "== flow: forced re-login after server-side deactivation"
 "$MAESTRO" test --test-output-dir "$OUT" "${ENVS[@]}" revoked-1-sign-in.yaml
 ORGFLOW_DB_USER=orgflow_migrator manage shell -v0 -c "
