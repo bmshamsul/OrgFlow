@@ -1,4 +1,4 @@
-# Smoke flow (P1-I): connect, sign in, directory search and detail, profile, sign out.
+# Smoke flow (P1-I): connect, sign in, directory search and detail, Me tab, sign out.
 appId: dev.orgflow.mobile
 ---
 - launchApp:
@@ -26,12 +26,16 @@ appId: dev.orgflow.mobile
     timeout: 10000
 - assertVisible: "E00003"
 - takeScreenshot: 03-employee-detail
-- back
+# Back from the detail screen returns to the People tab (a second Back would leave the app).
 - back
 - tapOn:
     id: "section-profile"
 - assertVisible: ${EMAIL}
 - takeScreenshot: 04-profile
+- scrollUntilVisible:
+    element:
+      id: "sign-out"
+    direction: DOWN
 - tapOn:
     id: "sign-out"
 - extendedWaitUntil:

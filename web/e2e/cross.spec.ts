@@ -1,4 +1,4 @@
-import { expect, goTo, PASSWORD, signIn, signInOk, test } from "./fixtures";
+import { chooseAction, expect, goTo, PASSWORD, signIn, signInOk, test } from "./fixtures";
 
 // Cross-client steps (P1-J), driven by scripts/e2e-cross.sh together with the Android Maestro flows.
 // Each test runs for exactly one CROSS_STEP; E2E_CROSS must be set (the regular journeys skip this file).
@@ -38,10 +38,11 @@ test("deactivating the user on the web ends the web session as well", async ({ p
   await page.goto("/users");
   await page.getByLabel("Search", { exact: true }).fill("shared@");
   await page.getByRole("link", { name: SHARED }).click();
-  await page.getByRole("button", { name: "Deactivate" }).click();
-  await expect(page.getByText("Saved.")).toBeVisible();
+  await chooseAction(page, "Deactivate");
+  await page.getByRole("dialog").getByRole("button", { name: "Deactivate" }).click();
+  await expect(page.getByText("Account deactivated")).toBeVisible();
 
-  await goTo(before, "Employees");
+  await goTo(before, "People");
   await expect(before.getByRole("heading", { name: "Sign in to OrgFlow" })).toBeVisible();
   await expect(before.getByText("Your session has ended")).toBeVisible();
   await alive.close();

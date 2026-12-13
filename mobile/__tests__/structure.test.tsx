@@ -2,9 +2,10 @@
  * ORG-04, ORG-06), and the email reset request (DR-18 a). */
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, screen } from "@testing-library/react-native";
+import { Linking } from "react-native";
 import { renderRouter } from "expo-router/testing-library";
 
-import { departmentTree } from "../app/(app)/structure";
+import { departmentTree } from "../src/departmentTree";
 import { SessionManager } from "../src/session";
 import { FakeServer, SYSTEM_INFO, memoryStorage, meBody } from "../test-support/fakeServer";
 
@@ -81,10 +82,11 @@ describe("organization and structure screens", () => {
     ];
     await app();
     await signIn();
-    expect(screen.queryByTestId("section-organization")).toBeNull();
     await fireEvent.press(await screen.findByTestId("section-structure"));
     expect(await screen.findByTestId("department-ENG")).toBeTruthy();
-    expect(screen.getByTestId("branch-HQ")).toHaveTextContent(/Head Office/);
+    expect(screen.queryByTestId("section-organization")).toBeNull();
+    await fireEvent.press(screen.getByTestId("segment-branches"));
+    expect(await screen.findByTestId("branch-HQ")).toHaveTextContent(/Head Office/);
   });
 
   it("shows the organization profile only with organization.profile.view", async () => {
@@ -106,6 +108,7 @@ describe("organization and structure screens", () => {
     };
     await app();
     await signIn();
+    await fireEvent.press(await screen.findByTestId("section-structure"));
     await fireEvent.press(await screen.findByTestId("section-organization"));
     expect(await screen.findByText("Example Limited")).toBeTruthy();
     expect(screen.getByText("Asia/Dhaka")).toBeTruthy();
@@ -142,6 +145,70 @@ describe("organization and structure screens", () => {
     await fireEvent.press(await screen.findByTestId("section-directory"));
     await fireEvent.press(await screen.findByTestId("employee-E1"));
     expect(await screen.findByTestId("report-E10")).toHaveTextContent(/Rafi/);
+  });
+});
+
+describe("Organization and Me tabs", () => {
+  it("collapses and expands a department with sub-departments", async () => {
+    server.me = meBody({ modules });
+    server.departments = [dept("c", "Company", null, "CO"), dept("e", "Engineering", "c", "ENG")];
+    await app();
+    await signIn();
+    await fireEvent.press(await screen.findByTestId("section-structure"));
+    expect(await screen.findByTestId("department-ENG")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("department-CO"));
+    expect(screen.queryByTestId("department-ENG")).toBeNull();
+    await fireEvent.press(screen.getByTestId("department-CO"));
+    expect(screen.getByTestId("department-ENG")).toBeTruthy();
+  });
+
+  it("shows roles, the server address and versions on Me", async () => {
+    server.me = meBody({ roles: [{ id: "r1", name: "Department Head", is_system: false }] });
+    await app();
+    await signIn();
+    await fireEvent.press(await screen.findByTestId("section-profile"));
+    expect(await screen.findByText("Department Head")).toBeTruthy();
+    expect(screen.getByTestId("section-server")).toHaveTextContent(/orgflow\.example\.org/);
+    expect(screen.getByTestId("section-server")).toHaveTextContent(/0\.1\.0/);
+    expect(screen.getByTestId("sign-out-all")).toBeTruthy();
+  });
+});
+
+describe("employee profile quick actions", () => {
+  it("offers Email and Call only when the values exist, and opens them with the system", async () => {
+    server.me = meBody({ modules, permissions: { "people.employee.view": ["organization"] } });
+    const person = (email: string, phone: string) => ({
+      id: "p1",
+      employee_code: "E7",
+      full_name: "Pia Rao",
+      first_name: "Pia",
+      last_name: "Rao",
+      job_title: "Lead",
+      work_email: email,
+      work_phone: phone,
+      status: "active",
+      department: { id: "d", name: "Engineering" },
+      branch: null,
+      manager: null,
+      joined_on: null,
+      left_on: null,
+    });
+    server.routes.employees = (r) =>
+      r.path.includes("manager=") ? [] : [person("pia@example.invalid", "")];
+    server.override = (r) =>
+      r.path === "/api/v1/employees/p1"
+        ? { status: 200, body: person("pia@example.invalid", "") }
+        : undefined;
+    const open = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined as never);
+    await app();
+    await signIn();
+    await fireEvent.press(await screen.findByTestId("section-directory"));
+    await fireEvent.press(await screen.findByTestId("employee-E7"));
+    await fireEvent.press(await screen.findByTestId("action-email"));
+    expect(open).toHaveBeenCalledWith("mailto:pia@example.invalid");
+    expect(screen.queryByTestId("action-call")).toBeNull();
+    expect(screen.getByTestId("no-reports")).toBeTruthy();
+    open.mockRestore();
   });
 });
 

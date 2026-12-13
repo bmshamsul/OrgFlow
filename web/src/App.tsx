@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Route, Routes, useLocation } from "react-router";
 
 import { Layout } from "./components/Layout";
+import { ToastProvider } from "./components/Toast";
 import { Loading } from "./components/ui";
 import { can } from "./permissions";
 import { AuditLog, LoginHistory } from "./pages/Audit";
@@ -21,14 +22,19 @@ function Guard({ permission, children }: { permission: string; children: ReactNo
   return can(me, permission) ? children : <Forbidden />;
 }
 
-export function App() {
+function AppRoutes() {
   const { me, loading, interruption } = useSession();
   const { pathname } = useLocation();
   if (interruption) return <Interrupted kind={interruption} />;
   // The reset pages work without a session (the emailed link is opened signed out).
   if (pathname === "/reset-password") return <ResetPassword />;
   if (pathname === "/forgot-password" && !me) return <ForgotPassword />;
-  if (loading) return <Loading />;
+  if (loading)
+    return (
+      <main id="main" className="boot">
+        <Loading />
+      </main>
+    );
   if (!me) return <Login />;
   if (me.user.must_change_password) return <ForcedPasswordChange />;
   return (
@@ -145,5 +151,13 @@ export function App() {
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
+  );
+}
+
+export function App() {
+  return (
+    <ToastProvider>
+      <AppRoutes />
+    </ToastProvider>
   );
 }

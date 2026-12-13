@@ -60,3 +60,13 @@ Single-client self-hosted; no multi-tenancy; no Docker; no microservices; Web+An
 
 ## 2026-12-12: P1-L review fixes (no ADR change)
 - Acting on an account that holds the Administrator role (reset password, deactivate, sign out everywhere) needs accounts.admin_role.assign; on an account with sensitive permissions needs accounts.role.grant_sensitive. A holder of a role may narrow but not widen it. Nobody links their own account to an employee. Open policy questions are in decision-register Part I (proposals, not decisions).
+
+## 2026-12-13: Android visual redesign (mobile/, no ADR change)
+- Android UI follows DESIGN.md: src/theme.ts (light/dark palettes, Figtree roles via useFonts in app/_layout.tsx), src/ui/* (Screen, AppBar, AuthFrame, Button, TextField, SearchField, SegmentedControl, Avatar, PersonRow, SectionCard, ListRow, Chip, StatusPill, EmptyState, Skeleton, Snackbar, Notice, NavigationBar). Session, discovery, serverUrl and secureStorage are unchanged.
+- Navigation: Material 3 bar with Home, People, Organization, Me (app/(app)/(tabs)); employee detail (/employee/[id]) and /password are stack screens. src/navigation.ts: accessFor and tabsFor replace sectionsFor. Organization profile is the About segment (testID section-organization). The server info page moved into Me.
+- No new dependencies. expo-splash-screen is not installed, so no splash config. `userInterfaceStyle: automatic` is set in app.json; expo prebuild warns it needs expo-system-ui, but the emulator still follows the system theme. Jest maps lucide-react-native to its CJS build (package.json moduleNameMapper).
+
+## 2026-12-13: Web visual redesign (web/, no ADR change)
+- Web follows DESIGN.md: src/styles/{tokens,app}.css (light + prefers-color-scheme dark), Figtree via @fontsource-variable, lucide-react icons. Components: components/{ui,Avatar,Menu,Dialog,Toast,Layout}.tsx; format.ts holds dates, relative time and audit sentences (strings `audit.verb.*`, `audit.noun.*`).
+- Nav label "Employees" is now "People"; Departments and Branches stay separate nav items. Sign out is in the account menu; deactivate/reset password/delete use native <dialog> confirms; saves use toasts; module and feature toggles are switches (accessible name = module name, e.g. "Dummy A").
+- Menus use the Popover API (top layer, fixed coordinates) and fall back to plain fixed positioning. Employee list "recently joined" is sorted client-side (API orders by name/code only). Table headers are not sticky (no inner scroll container).

@@ -8,6 +8,9 @@ appId: dev.orgflow.mobile
     visible:
       id: "section-structure"
     timeout: 15000
+# The Organization tab: About (organization profile), Departments and Branches segments.
+- tapOn:
+    id: "section-structure"
 - tapOn:
     id: "section-organization"
 - extendedWaitUntil:
@@ -15,19 +18,22 @@ appId: dev.orgflow.mobile
     timeout: 10000
 - assertVisible: "Weekly days off"
 - takeScreenshot: 06-organization
-- back
 - tapOn:
-    id: "section-structure"
+    id: "segment-departments"
 - extendedWaitUntil:
     visible: "Technology"
     timeout: 10000
-- assertVisible: "Engineering"
 - scrollUntilVisible:
-    element: "Head Office"
+    element: "Engineering"
     direction: DOWN
-- assertVisible: "Warehouse"
 - takeScreenshot: 07-structure
-- back
+- tapOn:
+    id: "segment-branches"
+- extendedWaitUntil:
+    visible: "Head Office"
+    timeout: 10000
+- assertVisible: "Warehouse"
+- takeScreenshot: 07-branches
 - tapOn:
     id: "section-directory"
 - tapOn:

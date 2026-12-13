@@ -116,7 +116,8 @@ describe("sign-in and session", () => {
       }),
     );
     renderApp();
-    fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Account menu" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Sign out" }));
     expect(await screen.findByRole("heading", { name: "Sign in to OrgFlow" })).toBeTruthy();
   });
 
@@ -185,11 +186,11 @@ describe("navigation follows /me", () => {
     expect(within(nav).queryByRole("link", { name: "Modules" })).toBeNull();
   });
 
-  it("hides employees when the people module is off, even with the permission", async () => {
+  it("hides people when the people module is off, even with the permission", async () => {
     server.use(meHandler({ ...ADMIN, permissions: { "people.employee.view": ["organization"] } }));
     renderApp();
     const nav = await screen.findByRole("navigation", { name: "Main navigation" });
-    expect(within(nav).queryByRole("link", { name: "Employees" })).toBeNull();
+    expect(within(nav).queryByRole("link", { name: "People" })).toBeNull();
   });
 
   it("shows the no-access page on a direct URL without permission", async () => {
@@ -245,8 +246,8 @@ describe("module configuration", () => {
       ),
     );
     renderApp("/modules");
-    const button = await screen.findByRole("button", { name: "Disable people" });
-    expect((button as HTMLButtonElement).disabled).toBe(true);
+    const toggle = await screen.findByRole("switch", { name: "People" });
+    expect((toggle as HTMLInputElement).disabled).toBe(true);
     expect(screen.getByText("Other modules depend on it.")).toBeTruthy();
   });
 });
@@ -556,7 +557,7 @@ describe("account", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
     fireEvent.change(screen.getByLabelText("Display name"), { target: { value: "New" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByText("Saved.")).toBeTruthy();
+    expect(await screen.findByText("Display name saved")).toBeTruthy();
     expect(body).toEqual({ display_name: "New" });
   });
 });

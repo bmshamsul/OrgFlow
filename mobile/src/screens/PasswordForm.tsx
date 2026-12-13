@@ -1,9 +1,10 @@
 import { useState } from "react";
+import { StyleSheet, View } from "react-native";
 
 import { useSessionManager } from "../SessionContext";
 import type { FieldError } from "../session";
 import { t } from "../strings";
-import { Body, Button, ErrorText, Field, Screen, Title } from "../ui";
+import { AuthFrame, Button, ErrorText, Screen, SectionCard, Snackbar, TextField } from "../ui";
 
 /** Change password; used for the forced change after a reset and from the profile. */
 export function PasswordForm({ forced, onDone }: { forced: boolean; onDone?: () => void }) {
@@ -39,30 +40,30 @@ export function PasswordForm({ forced, onDone }: { forced: boolean; onDone?: () 
     }
   }
 
-  return (
-    <Screen>
-      <Title>{t("changePasswordTitle")}</Title>
-      {forced ? <Body>{t("changePasswordRequired")}</Body> : null}
-      {done ? <Body testID="password-changed">{t("passwordChanged")}</Body> : null}
-      <Field
+  const form = (
+    <>
+      <TextField
         label={t("currentPassword")}
         value={current}
         onChangeText={setCurrent}
         secureTextEntry
+        autoComplete="current-password"
         testID="current-password"
       />
-      <Field
+      <TextField
         label={t("newPassword")}
         value={next}
         onChangeText={setNext}
         secureTextEntry
+        autoComplete="new-password"
         testID="new-password"
       />
-      <Field
+      <TextField
         label={t("confirmPassword")}
         value={repeat}
         onChangeText={setRepeat}
         secureTextEntry
+        autoComplete="new-password"
         testID="repeat-password"
       />
       <ErrorText>{errors.map((e) => e.message).join("\n")}</ErrorText>
@@ -73,9 +74,32 @@ export function PasswordForm({ forced, onDone }: { forced: boolean; onDone?: () 
         onPress={() => void submit()}
         testID="save-password"
       />
-      {forced ? (
-        <Button label={t("signOut")} kind="secondary" onPress={() => void manager.logout()} />
-      ) : null}
+    </>
+  );
+
+  if (forced) {
+    return (
+      <AuthFrame title={t("changePasswordTitle")} subtitle={t("changePasswordRequired")}>
+        {form}
+        <Button label={t("signOut")} kind="text" onPress={() => void manager.logout()} />
+      </AuthFrame>
+    );
+  }
+  return (
+    <Screen
+      overlay={
+        <Snackbar
+          message={done ? t("passwordChanged") : ""}
+          onDismiss={() => setDone(false)}
+          testID="password-changed"
+        />
+      }
+    >
+      <SectionCard>
+        <View style={styles.form}>{form}</View>
+      </SectionCard>
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({ form: { gap: 16 } });

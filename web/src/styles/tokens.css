@@ -1,0 +1,137 @@
+/* Design tokens (DESIGN.md). Light is primary; dark follows prefers-color-scheme. */
+:root {
+  color-scheme: light;
+
+  /* brand */
+  --navy: #0f2a63;
+  --navy-900: #0a1d47;
+  --blue: #0a6cf5;
+  --sky: #0193f6;
+  --orange: #fb6e07;
+  --green: #3da81a;
+
+  /* surfaces */
+  --canvas: #f5f7fb;
+  --surface: #ffffff;
+  --surface-muted: #f0f3f8;
+  --border: #e2e7ef;
+  --border-strong: #cdd5e1;
+
+  /* text */
+  --text: #0f1b33;
+  --text-secondary: #4b5873;
+  --text-muted: #647089;
+
+  /* semantic */
+  --primary: #0a6cf5;
+  --primary-hover: #0859cc;
+  --primary-pressed: #074aaa;
+  --primary-subtle: #eaf2fe;
+  --on-primary: #ffffff;
+  --success: #237a10;
+  --success-subtle: #e9f6e4;
+  --warning: #a14b00;
+  --warning-subtle: #fff1e5;
+  --danger: #c0261b;
+  --danger-subtle: #fdecea;
+  --focus-ring: 0 0 0 3px rgba(10, 108, 245, 0.35);
+  --overlay: rgba(10, 29, 71, 0.45);
+
+  /* avatar tints: background / foreground */
+  --tint-blue-bg: #e3eefe;
+  --tint-blue-fg: #0a55c4;
+  --tint-sky-bg: #e0f3fe;
+  --tint-sky-fg: #036c9e;
+  --tint-navy-bg: #e4e9f4;
+  --tint-navy-fg: #0f2a63;
+  --tint-green-bg: #e6f5e0;
+  --tint-green-fg: #2a7414;
+  --tint-orange-bg: #ffeedf;
+  --tint-orange-fg: #a24600;
+  --tint-teal-bg: #ddf3f1;
+  --tint-teal-fg: #0c6b63;
+
+  /* depth */
+  --shadow-card: 0 1px 2px rgba(15, 27, 51, 0.05), 0 1px 3px rgba(15, 27, 51, 0.06);
+  --shadow-raised: 0 12px 32px rgba(15, 27, 51, 0.14), 0 2px 6px rgba(15, 27, 51, 0.06);
+
+  /* type */
+  --font: "Figtree Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --text-display: 30px;
+  --text-title: 24px;
+  --text-section: 18px;
+  --text-card: 15px;
+  --text-body: 14px;
+  --text-small: 13px;
+  --text-caption: 12px;
+
+  /* space (4 px grid) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* shape */
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-dialog: 14px;
+  --radius-full: 999px;
+
+  /* motion */
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --duration: 160ms;
+
+  /* layout */
+  --sidebar-width: 248px;
+  --topbar-height: 60px;
+  --content-max: 1200px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --canvas: #0a1120;
+    --surface: #111b2e;
+    --surface-muted: #0e1727;
+    --border: #1f2b42;
+    --border-strong: #2c3a55;
+    --text: #e7ecf5;
+    --text-secondary: #aeb8cb;
+    --text-muted: #8b97ad;
+    --primary: #4d94ff;
+    --primary-hover: #6aa6ff;
+    --primary-pressed: #3a82f0;
+    --primary-subtle: #13284a;
+    --on-primary: #06122a;
+    --success: #5fcb47;
+    --success-subtle: #13301a;
+    --warning: #ff9a4d;
+    --warning-subtle: #3a2312;
+    --danger: #ff6b5e;
+    --danger-subtle: #3d1716;
+    --focus-ring: 0 0 0 3px rgba(77, 148, 255, 0.45);
+    --overlay: rgba(2, 6, 16, 0.65);
+
+    --tint-blue-bg: rgba(77, 148, 255, 0.22);
+    --tint-blue-fg: #8fbcff;
+    --tint-sky-bg: rgba(1, 147, 246, 0.22);
+    --tint-sky-fg: #7fcdfb;
+    --tint-navy-bg: rgba(120, 150, 220, 0.22);
+    --tint-navy-fg: #aebfe8;
+    --tint-green-bg: rgba(95, 203, 71, 0.22);
+    --tint-green-fg: #94dd82;
+    --tint-orange-bg: rgba(251, 110, 7, 0.22);
+    --tint-orange-fg: #ffb27a;
+    --tint-teal-bg: rgba(40, 190, 175, 0.22);
+    --tint-teal-fg: #7fddd2;
+
+    --shadow-card: none;
+    --shadow-raised: 0 0 0 1px #2c3a55, 0 12px 32px rgba(0, 0, 0, 0.5);
+  }
+}

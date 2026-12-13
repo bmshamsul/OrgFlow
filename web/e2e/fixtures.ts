@@ -37,7 +37,10 @@ export async function signIn(page: Page, email: string, password = PASSWORD): Pr
 
 export async function signInOk(page: Page, email: string): Promise<void> {
   await signIn(page, email);
-  await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeVisible();
+  // Below 960px the navigation is an off-canvas drawer: present in the page, not on screen.
+  // (A closed drawer is hidden from assistive technology, so look for the element itself.)
+  await expect(page.locator('nav[aria-label="Main navigation"]')).toBeAttached();
+  await expect(page.locator("#main")).toBeVisible();
 }
 
 export async function signedInPage(
@@ -64,7 +67,25 @@ export async function expectAccessible(page: Page): Promise<void> {
   ).toEqual([]);
 }
 
+/** Opens the drawer first when the layout is narrow. */
+export async function openNavigation(page: Page): Promise<void> {
+  const open = page.getByRole("button", { name: "Open menu" });
+  if (await open.isVisible()) await open.click();
+}
+
+export async function signOut(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Account menu" }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+}
+
+/** Opens the "More actions" menu of a record page and picks one item. */
+export async function chooseAction(page: Page, item: string): Promise<void> {
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: item }).click();
+}
+
 export async function goTo(page: Page, name: string): Promise<void> {
+  await openNavigation(page);
   await page
     .getByRole("navigation", { name: "Main navigation" })
     .getByRole("link", { name, exact: true })

@@ -4,6 +4,8 @@ import { useId, useState } from "react";
 
 import { call } from "../api";
 import { t } from "../strings";
+import { PersonCell } from "./Avatar";
+import { Button, SearchField } from "./ui";
 
 export type PersonRef = Pick<Employee, "id" | "employee_code" | "full_name">;
 
@@ -13,11 +15,13 @@ export function EmployeePicker({
   value,
   onChange,
   exclude,
+  error,
 }: {
   label: string;
   value: PersonRef | null;
   onChange: (employee: PersonRef | null) => void;
   exclude?: string;
+  error?: string;
 }) {
   const id = useId();
   const [q, setQ] = useState("");
@@ -26,41 +30,48 @@ export function EmployeePicker({
     queryFn: () => call(employeesList({ query: { q, page_size: 8 } })),
     enabled: q.trim().length > 0,
   });
+  const options = (results.data?.results ?? []).filter((e) => e.id !== exclude);
   return (
     <div className="field">
-      <label htmlFor={id}>{label}</label>
+      <span className="field-label">{label}</span>
       {value ? (
-        <div className="row-actions">
-          <span>
-            {value.full_name} ({value.employee_code})
-          </span>
-          <button type="button" className="button" onClick={() => onChange(null)}>
+        <div className="picker-value">
+          <PersonCell name={value.full_name} seed={value.id} secondary={value.employee_code} />
+          <Button kind="ghost" onClick={() => onChange(null)}>
             {t("unlink")}
-          </button>
+          </Button>
         </div>
       ) : (
         <>
-          <input
+          <SearchField
+            label={label}
             id={id}
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder={t("searchEmployees")}
+            autoComplete="off"
           />
           {q && results.data ? (
-            <ul role="listbox" aria-label={label} className="tree">
-              {results.data.results
-                .filter((e) => e.id !== exclude)
-                .map((e) => (
-                  <li key={e.id} role="option" aria-selected={false}>
-                    <button type="button" className="button" onClick={() => onChange(e)}>
-                      {e.full_name} ({e.employee_code})
-                    </button>
-                  </li>
-                ))}
+            <ul aria-label={label} className="picker-results">
+              {options.map((e) => (
+                <li key={e.id}>
+                  <button type="button" className="picker-option" onClick={() => onChange(e)}>
+                    <PersonCell
+                      name={e.full_name}
+                      seed={e.id}
+                      secondary={[e.employee_code, e.job_title].filter(Boolean).join(" · ")}
+                    />
+                  </button>
+                </li>
+              ))}
+              {options.length === 0 ? (
+                <li className="picker-empty">{t("searchNoMatches")}</li>
+              ) : null}
             </ul>
           ) : null}
         </>
       )}
+      {error ? <small className="field-error">{error}</small> : null}
     </div>
   );
 }

@@ -20,4 +20,3 @@ appId: dev.orgflow.mobile
     timeout: 10000
 - assertNotVisible:
     id: "employee-XCROSS01"
-- back

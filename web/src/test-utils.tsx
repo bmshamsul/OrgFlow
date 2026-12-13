@@ -21,7 +21,19 @@ const systemInfo = http.get("*/api/v1/system/info", () =>
   }),
 );
 
-export const server = setupServer(systemInfo);
+/** Lists the Home page and the audit feed load; empty unless a test installs its own handler. */
+const emptyPage = (path: string) =>
+  http.get(`*/api/v1/${path}`, () =>
+    HttpResponse.json({ count: 0, page: 1, page_size: 100, results: [], next: null }),
+  );
+
+export const server = setupServer(
+  systemInfo,
+  emptyPage("audit-entries"),
+  emptyPage("departments"),
+  emptyPage("branches"),
+  emptyPage("users"),
+);
 
 export function startMockServer() {
   beforeAll(() => {

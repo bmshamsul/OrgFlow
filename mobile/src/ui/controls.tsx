@@ -1,0 +1,325 @@
+/** Material 3 controls themed with the OrgFlow palette: buttons, text fields, search, segmented control. */
+import type { LucideIcon } from "lucide-react-native";
+import { Check, Eye, EyeOff, Search, X } from "lucide-react-native";
+import { useState } from "react";
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  TextInput,
+  View,
+  type TextInputProps,
+} from "react-native";
+
+import { t } from "../strings";
+import { fonts, radius, space, touch, useTheme } from "../theme";
+import { Txt } from "./text";
+
+export type ButtonKind = "filled" | "tonal" | "outlined" | "text" | "danger";
+
+export function Button({
+  label,
+  onPress,
+  disabled = false,
+  busy = false,
+  kind = "filled",
+  icon: Icon,
+  testID,
+  fullWidth = true,
+}: {
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  busy?: boolean;
+  kind?: ButtonKind;
+  icon?: LucideIcon;
+  testID?: string;
+  fullWidth?: boolean;
+}) {
+  const theme = useTheme();
+  const inactive = disabled || busy;
+  const palette = {
+    filled: { bg: theme.primary, fg: theme.onPrimary, border: theme.primary },
+    tonal: { bg: theme.primarySubtle, fg: theme.primary, border: theme.primarySubtle },
+    outlined: { bg: "transparent", fg: theme.primary, border: theme.borderStrong },
+    text: { bg: "transparent", fg: theme.primary, border: "transparent" },
+    danger: { bg: "transparent", fg: theme.danger, border: theme.borderStrong },
+  }[kind];
+  const disabledStyle =
+    disabled && !busy
+      ? kind === "filled" || kind === "tonal"
+        ? { backgroundColor: theme.surfaceMuted, borderColor: theme.surfaceMuted }
+        : { borderColor: theme.border }
+      : null;
+  const fg = disabled && !busy ? theme.textMuted : palette.fg;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: inactive, busy }}
+      disabled={inactive}
+      onPress={onPress}
+      testID={testID}
+      android_ripple={{ color: theme.ripple }}
+      style={({ pressed }) => [
+        styles.button,
+        { backgroundColor: palette.bg, borderColor: palette.border },
+        kind === "filled" && pressed && { backgroundColor: theme.primaryPressed },
+        kind !== "filled" && pressed && { backgroundColor: theme.primarySubtle },
+        !fullWidth && styles.inline,
+        disabledStyle,
+      ]}
+    >
+      {busy ? <ActivityIndicator size="small" color={fg} /> : null}
+      {!busy && Icon ? <Icon size={20} strokeWidth={1.75} color={fg} /> : null}
+      <Txt variant="label" style={{ color: fg, fontSize: 15 }} numberOfLines={2}>
+        {label}
+      </Txt>
+    </Pressable>
+  );
+}
+
+export function TextField({
+  label,
+  error,
+  errorTestID,
+  helper,
+  secureTextEntry,
+  ...input
+}: {
+  label: string;
+  error?: string;
+  errorTestID?: string;
+  helper?: string;
+} & TextInputProps) {
+  const theme = useTheme();
+  const [focused, setFocused] = useState(false);
+  const [revealed, setRevealed] = useState(false);
+  const hidden = Boolean(secureTextEntry) && !revealed;
+  const borderColor = error ? theme.danger : focused ? theme.primary : theme.borderStrong;
+  return (
+    <View style={styles.field}>
+      <Txt variant="label" tone="secondary">
+        {label}
+      </Txt>
+      <View
+        style={[
+          styles.inputBox,
+          { borderColor, backgroundColor: theme.surface },
+          focused && styles.inputFocused,
+        ]}
+      >
+        <TextInput
+          accessibilityLabel={label}
+          placeholderTextColor={theme.textMuted}
+          autoCorrect={false}
+          selectionColor={theme.primary}
+          cursorColor={theme.primary}
+          {...input}
+          secureTextEntry={hidden}
+          onFocus={(e) => {
+            setFocused(true);
+            input.onFocus?.(e);
+          }}
+          onBlur={(e) => {
+            setFocused(false);
+            input.onBlur?.(e);
+          }}
+          style={[styles.input, { color: theme.text }]}
+        />
+        {secureTextEntry ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={revealed ? t("hidePassword") : t("showPassword")}
+            onPress={() => setRevealed((v) => !v)}
+            hitSlop={4}
+            style={styles.iconButton}
+          >
+            {revealed ? (
+              <EyeOff size={20} strokeWidth={1.75} color={theme.textMuted} />
+            ) : (
+              <Eye size={20} strokeWidth={1.75} color={theme.textMuted} />
+            )}
+          </Pressable>
+        ) : null}
+      </View>
+      {error ? (
+        <Txt
+          variant="secondary"
+          tone="danger"
+          accessibilityLiveRegion="polite"
+          testID={errorTestID}
+        >
+          {error}
+        </Txt>
+      ) : helper ? (
+        <Txt variant="secondary" tone="muted">
+          {helper}
+        </Txt>
+      ) : null}
+    </View>
+  );
+}
+
+export function SearchField({
+  value,
+  onChangeText,
+  placeholder,
+  testID,
+}: {
+  value: string;
+  onChangeText: (text: string) => void;
+  placeholder: string;
+  testID?: string;
+}) {
+  const theme = useTheme();
+  const [focused, setFocused] = useState(false);
+  return (
+    <View
+      style={[
+        styles.search,
+        {
+          backgroundColor: theme.surface,
+          borderColor: focused ? theme.primary : theme.borderStrong,
+        },
+        focused && styles.inputFocused,
+      ]}
+    >
+      <Search size={20} strokeWidth={1.75} color={theme.textMuted} />
+      <TextInput
+        accessibilityLabel={placeholder}
+        placeholder={placeholder}
+        placeholderTextColor={theme.textMuted}
+        value={value}
+        onChangeText={onChangeText}
+        autoCapitalize="none"
+        autoCorrect={false}
+        returnKeyType="search"
+        selectionColor={theme.primary}
+        cursorColor={theme.primary}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        style={[styles.searchInput, { color: theme.text }]}
+        testID={testID}
+      />
+      {value ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t("clearSearch")}
+          onPress={() => onChangeText("")}
+          style={styles.iconButton}
+        >
+          <X size={20} strokeWidth={1.75} color={theme.textMuted} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+export type Segment = { key: string; label: string; testID?: string };
+
+export function SegmentedControl({
+  segments,
+  value,
+  onChange,
+}: {
+  segments: Segment[];
+  value: string;
+  onChange: (key: string) => void;
+}) {
+  const theme = useTheme();
+  return (
+    <View
+      accessibilityRole="tablist"
+      style={[styles.segments, { borderColor: theme.borderStrong, backgroundColor: theme.surface }]}
+    >
+      {segments.map((segment, index) => {
+        const selected = segment.key === value;
+        return (
+          <Pressable
+            key={segment.key}
+            accessibilityRole="tab"
+            accessibilityLabel={segment.label}
+            accessibilityState={{ selected }}
+            onPress={() => onChange(segment.key)}
+            testID={segment.testID}
+            android_ripple={{ color: theme.ripple }}
+            style={[
+              styles.segment,
+              index > 0 && { borderLeftWidth: 1, borderLeftColor: theme.borderStrong },
+              selected && { backgroundColor: theme.primarySubtle },
+            ]}
+          >
+            {selected ? <Check size={16} strokeWidth={2.25} color={theme.primary} /> : null}
+            <Txt variant="label" tone={selected ? "primary" : "secondary"} numberOfLines={1}>
+              {segment.label}
+            </Txt>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  button: {
+    minHeight: touch,
+    borderRadius: radius.control,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    flexDirection: "row",
+    gap: space.sm,
+    paddingHorizontal: space.xl,
+    paddingVertical: space.sm,
+    overflow: "hidden",
+  },
+  inline: { alignSelf: "flex-start" },
+  field: { gap: 6 },
+  inputBox: {
+    minHeight: 52,
+    borderWidth: 1,
+    borderRadius: radius.control,
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  inputFocused: { borderWidth: 2 },
+  input: {
+    flex: 1,
+    fontFamily: fonts.regular,
+    fontSize: 16,
+    paddingHorizontal: 14,
+    paddingVertical: space.md,
+  },
+  iconButton: { width: touch, height: touch, alignItems: "center", justifyContent: "center" },
+  search: {
+    minHeight: 52,
+    borderWidth: 1,
+    borderRadius: radius.card,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingLeft: 14,
+    gap: space.sm,
+  },
+  searchInput: {
+    flex: 1,
+    fontFamily: fonts.regular,
+    fontSize: 16,
+    paddingVertical: space.md,
+  },
+  segments: {
+    flexDirection: "row",
+    borderWidth: 1,
+    borderRadius: radius.round,
+    overflow: "hidden",
+  },
+  segment: {
+    flex: 1,
+    minHeight: touch,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: space.xs,
+    paddingHorizontal: space.sm,
+  },
+});

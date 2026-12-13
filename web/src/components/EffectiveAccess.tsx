@@ -8,8 +8,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { call } from "../api";
+import { permissionTitle } from "../format";
 import { t } from "../strings";
-import { ErrorBanner, Select } from "./ui";
+import { ErrorBanner, SectionCard, SelectField } from "./ui";
 
 export function describeScope(scope: ScopeSet): string {
   if (scope.all) return t("scopeAll");
@@ -43,11 +44,10 @@ export function EffectiveAccess({ userId }: { userId?: string }) {
     enabled: Boolean(selectedUser && permission),
   });
   return (
-    <section className="card" aria-label={t("effectiveAccess")}>
-      <h2>{t("effectiveAccess")}</h2>
-      <div className="filters">
+    <SectionCard title={t("effectiveAccess")} description={t("effectiveAccessHelp")}>
+      <div className="form-row">
         {userId ? null : (
-          <Select
+          <SelectField
             label={t("users")}
             value={selectedUser}
             onChange={(e) => setSelectedUser(e.target.value)}
@@ -57,18 +57,25 @@ export function EffectiveAccess({ userId }: { userId?: string }) {
             ]}
           />
         )}
-        <Select
+        <SelectField
           label={t("permission")}
           value={permission}
           onChange={(e) => setPermission(e.target.value)}
           options={[
             { value: "", label: "—" },
-            ...(permissions.data?.results ?? []).map((p) => ({ value: p.code, label: p.code })),
+            ...(permissions.data?.results ?? []).map((p) => ({
+              value: p.code,
+              label: `${permissionTitle(p.description, p.code)} (${p.code})`,
+            })),
           ]}
         />
       </div>
       <ErrorBanner error={result.error} />
-      {result.data ? <p role="status">{describeScope(result.data.scope)}</p> : null}
-    </section>
+      {result.data ? (
+        <p role="status" className="access-result">
+          {describeScope(result.data.scope)}
+        </p>
+      ) : null}
+    </SectionCard>
   );
 }

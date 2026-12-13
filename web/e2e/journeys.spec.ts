@@ -3,8 +3,10 @@ import {
   goTo,
   expectAccessible,
   PASSWORD,
+  chooseAction,
   signedInPage,
   signIn,
+  signOut,
   signInOk,
   test,
   watch,
@@ -40,8 +42,8 @@ test("login, wrong password, logout", async ({ page }) => {
   await signIn(page, OPERATOR, "not the password at all");
   await expect(page.getByRole("alert")).toContainText("not correct");
   await signIn(page, OPERATOR);
-  await expect(page.getByRole("heading", { name: /Welcome, E2E Operator/ })).toBeVisible();
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("heading", { name: /Welcome, E2E/ })).toBeVisible();
+  await signOut(page);
   await expect(page.getByRole("heading", { name: "Sign in to OrgFlow" })).toBeVisible();
   await page.goto("/employees");
   await expect(page.getByRole("heading", { name: "Sign in to OrgFlow" })).toBeVisible();
@@ -62,8 +64,8 @@ test("forced password change before anything else", async ({ page }) => {
 
 test("directory search, filters and detail", async ({ page }) => {
   await signInOk(page, OPERATOR);
-  await goTo(page, "Employees");
-  await expect(page.getByRole("heading", { name: "Employees" })).toBeVisible();
+  await goTo(page, "People");
+  await expect(page.getByRole("heading", { name: "People", exact: true })).toBeVisible();
   await expect(page.getByRole("table").getByRole("row")).not.toHaveCount(1);
   const first = await page
     .getByRole("table")
@@ -115,7 +117,10 @@ test("create, rename and deactivate a department and a branch", async ({ page })
   await page.getByRole("button", { name: "Save" }).click();
   const row = () => page.locator("li").filter({ hasText: name }).last();
   await expect(row()).toBeVisible();
-  await row().getByRole("button", { name: "Edit" }).click();
+  await row()
+    .getByRole("button", { name: /^Actions for/ })
+    .click();
+  await page.getByRole("menuitem", { name: "Edit" }).click();
   await page.getByLabel("Name", { exact: true }).fill(`${name} renamed`);
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText(`${name} renamed`)).toBeVisible();
@@ -124,8 +129,9 @@ test("create, rename and deactivate a department and a branch", async ({ page })
     .locator("li")
     .filter({ hasText: `${name} renamed` })
     .last()
-    .getByRole("button", { name: "Deactivate" })
+    .getByRole("button", { name: /^Actions for/ })
     .click();
+  await page.getByRole("menuitem", { name: "Deactivate" }).click();
   await expect(page.locator("li").filter({ hasText: `${name} renamed` })).toHaveCount(0);
   await page.getByLabel("Show inactive").check();
   await expect(
@@ -145,7 +151,8 @@ test("create, rename and deactivate a department and a branch", async ({ page })
   const branchRow = page.getByRole("row").filter({ hasText: branch });
   await expect(branchRow).toBeVisible();
   await expectAccessible(page);
-  await branchRow.getByRole("button", { name: "Deactivate" }).click();
+  await branchRow.getByRole("button", { name: /^Actions for/ }).click();
+  await page.getByRole("menuitem", { name: "Deactivate" }).click();
   await expect(branchRow).toHaveCount(0);
   await page.getByLabel("Show inactive").check();
   await expect(branchRow.getByText("Inactive")).toBeVisible();
@@ -162,7 +169,7 @@ test("the layout works on a phone-sized screen without sideways scrolling", asyn
   expect(await overflows()).toBe(false);
   await expectAccessible(page);
   await signInOk(page, OPERATOR);
-  for (const link of ["Employees", "Users", "Roles", "Modules", "Audit log"]) {
+  for (const link of ["People", "Users", "Roles", "Modules", "Audit log"]) {
     await goTo(page, link);
     await expect(
       page.getByRole("heading", {
@@ -173,11 +180,15 @@ test("the layout works on a phone-sized screen without sideways scrolling", asyn
     expect(await overflows(), `${link} overflows the page`).toBe(false);
   }
   await expectAccessible(page);
-  // The menu is reachable by scrolling it, and a long menu does not hide the page content.
-  await page
-    .getByRole("navigation", { name: "Main navigation" })
-    .getByRole("link", { name: "Login history" })
-    .scrollIntoViewIfNeeded();
+  // The menu is a drawer on a phone: it opens, lists every destination and closes again.
+  await page.getByRole("button", { name: "Open menu" }).click();
+  await expect(
+    page
+      .getByRole("navigation", { name: "Main navigation" })
+      .getByRole("link", { name: "Login history" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Open menu" })).toBeVisible();
   await goTo(page, "Login history");
   await expect(page.getByRole("heading", { name: "Login history", exact: true })).toBeVisible();
 });
@@ -201,7 +212,7 @@ test("create a role and assign it with an access target", async ({ page }) => {
   await row.getByRole("button", { name: "Add target" }).click();
   await row.getByLabel("Department", { exact: true }).selectOption({ index: 1 });
   await row.locator('button[type="submit"]').click();
-  await expect(row.getByText(/department:/)).toBeVisible();
+  await expect(row.getByText(/Department:/)).toBeVisible();
   await page.getByLabel("Permission", { exact: true }).selectOption("people.employee.view");
   await expect(page.getByRole("status").filter({ hasText: /department/i })).toBeVisible();
 });
@@ -216,9 +227,9 @@ test("a session ended by an administrator returns the user to sign-in", async ({
   await page.goto("/users");
   await page.getByLabel("Search", { exact: true }).fill("revoked@");
   await page.getByRole("link", { name: "revoked@example.invalid" }).click();
-  await page.getByRole("button", { name: "Sign out everywhere" }).click();
+  await chooseAction(page, "Sign out everywhere");
   await expect(page.getByText(/session\(s\) revoked/)).toBeVisible();
-  await goTo(victim, "Employees");
+  await goTo(victim, "People");
   await expect(victim.getByRole("heading", { name: "Sign in to OrgFlow" })).toBeVisible();
   await expect(victim.getByText("Your session has ended")).toBeVisible();
   await victim.context().close();
@@ -229,8 +240,9 @@ test("a deactivated user is rejected at sign-in", async ({ page, browser, proble
   await page.goto("/users");
   await page.getByLabel("Search", { exact: true }).fill("deactivated@");
   await page.getByRole("link", { name: "deactivated@example.invalid" }).click();
-  await page.getByRole("button", { name: "Deactivate" }).click();
-  await expect(page.getByText("Saved.")).toBeVisible();
+  await chooseAction(page, "Deactivate");
+  await page.getByRole("dialog").getByRole("button", { name: "Deactivate" }).click();
+  await expect(page.getByText("Account deactivated")).toBeVisible();
   const context = await browser.newContext();
   const other = await context.newPage();
   watch(other, problems);
@@ -252,8 +264,8 @@ test("edit a user's display name, and sign out on all devices", async ({
   await page.getByRole("button", { name: "Edit" }).click();
   await page.getByLabel("Display name").fill(`Target ${run}`);
   await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("Saved.")).toBeVisible();
-  await expect(page.getByText(`Target ${run}`)).toBeVisible();
+  await expect(page.getByText("Display name saved")).toBeVisible();
+  await expect(page.getByText(`Target ${run}`).first()).toBeVisible();
 
   // The same account is also signed in elsewhere; "all devices" ends that session too.
   const other = await signedInPage(browser, OPERATOR, problems);
@@ -262,37 +274,40 @@ test("edit a user's display name, and sign out on all devices", async ({
   const section = page.getByRole("region", { name: "Sign out on all devices" });
   await section.getByRole("button", { name: "Sign out on all devices" }).click();
   await expect(page.getByRole("heading", { name: "Sign in to OrgFlow" })).toBeVisible();
-  await goTo(other, "Employees");
+  await goTo(other, "People");
   await expect(other.getByRole("heading", { name: "Sign in to OrgFlow" })).toBeVisible();
   await other.context().close();
 });
 
-test("a module toggle changes the home page and the API answer", async ({ page }) => {
+test("a module toggle changes what the session sees and the API answer", async ({ page }) => {
   await signInOk(page, OPERATOR);
   // The dummy module routes live outside /api; cookies are shared across ports of one host.
   const list = () => page.request.get(`${process.env.ORGFLOW_API_URL}/t/a/items`);
   const before = await list();
   expect(before.status()).toBe(403);
   expect((await before.json()).error.code).toBe("MODULE_DISABLED");
-  await expect(page.getByRole("region", { name: "Modules turned on" })).not.toContainText(
-    "dummy_a",
-  );
+  // What the signed-in session sees: /me lists only enabled modules (navigation is built from it).
+  const enabled = async () =>
+    (
+      (await (await page.request.get("/api/v1/me")).json()) as { modules: { key: string }[] }
+    ).modules.map((m) => m.key);
+  expect(await enabled()).not.toContain("dummy_a");
 
   await goTo(page, "Modules");
   await expectAccessible(page);
-  await page.getByRole("button", { name: "Enable dummy_a", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Disable dummy_a", exact: true })).toBeVisible();
-  await goTo(page, "Home");
-  await expect(page.getByRole("region", { name: "Modules turned on" })).toContainText("dummy_a");
+  const toggle = page.getByRole("switch", { name: "Dummy A", exact: true });
+  await expect(toggle).not.toBeChecked();
+  await toggle.click();
+  await expect(toggle).toBeChecked();
+  expect(await enabled()).toContain("dummy_a");
   expect((await list()).status()).toBe(200);
+  await page.reload();
+  await expect(page.getByRole("switch", { name: "Dummy A", exact: true })).toBeChecked();
 
   await goTo(page, "Modules");
-  await page.getByRole("button", { name: "Disable dummy_a", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Enable dummy_a", exact: true })).toBeVisible();
-  await goTo(page, "Home");
-  await expect(page.getByRole("region", { name: "Modules turned on" })).not.toContainText(
-    "dummy_a",
-  );
+  await page.getByRole("switch", { name: "Dummy A", exact: true }).click();
+  await expect(page.getByRole("switch", { name: "Dummy A", exact: true })).not.toBeChecked();
+  expect(await enabled()).not.toContain("dummy_a");
   expect((await list()).status()).toBe(403);
 });
 
@@ -317,7 +332,13 @@ test("audit log and login history show the journeys, and key pages are accessibl
     await expectAccessible(page);
   }
   await goTo(page, "Audit log");
-  await expect(page.getByText("employee.create").first()).toBeVisible();
+  // Entries read as sentences, and the filters use plain words (no action codes).
+  await page.getByLabel("Record").selectOption({ label: "Employees" });
+  await page.getByLabel("Action").selectOption({ label: "Added" });
+  await expect(page.getByText(/ added employee /).first()).toBeVisible();
+  await expect(page.getByText(/ updated employee /)).toHaveCount(0);
+  await page.getByRole("button", { name: "Show details" }).first().click();
+  await expect(page.getByRole("button", { name: "Hide details" }).first()).toBeVisible();
 });
 
 test("a user without permission sees no admin navigation and gets the no-access page on a direct URL", async ({
