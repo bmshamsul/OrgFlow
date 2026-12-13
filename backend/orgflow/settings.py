@@ -19,12 +19,14 @@ DEBUG = CONFIG.debug
 ALLOWED_HOSTS = list(CONFIG.allowed_hosts)
 ORGFLOW_MIN_APP_VERSION = CONFIG.minimum_app_version
 ORGFLOW_DB_APP_ROLE = CONFIG.db_app_role
+ORGFLOW_BEHIND_PROXY = CONFIG.behind_proxy
 
 INSTALLED_APPS = [
     "django.contrib.contenttypes",
     "rest_framework",
     "drf_spectacular",
     "orgflow.modules.modules",
+    "orgflow.modules.audit",
 ]
 
 # Production registry: platform services and core capabilities (metadata only in P1-B).

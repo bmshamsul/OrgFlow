@@ -1,0 +1,54 @@
+"""Audit action codes (authorization-model.md section 7 and conceptual-data-model.md section 6).
+
+Codes are ``<entity>.<verb>`` in lowercase with underscores. ``KNOWN_ACTIONS`` documents the codes
+in use. ``record`` accepts any well-formed code, so a module can add codes for its own features; a
+module adding a code also adds it here (reviewed change).
+"""
+
+import re
+
+ACTION_CODE = re.compile(r"[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+")
+
+_ENTRIES: tuple[tuple[str, str], ...] = (
+    # Roles and assignments (P1-F)
+    ("role.create", "A role was created."),
+    ("role.update", "A role's name, description or permissions changed."),
+    ("role.deactivate", "A role was deactivated."),
+    ("role.delete", "A role was deleted (only when unassigned)."),
+    ("role_assignment.add", "A role was assigned to a user."),
+    ("role_assignment.remove", "A role assignment was removed."),
+    ("role_assignment_target.add", "An access target was added to a role assignment."),
+    ("role_assignment_target.remove", "An access target was removed from a role assignment."),
+    # Users and sessions (P1-E, P1-F)
+    ("user.create", "A user account was created."),
+    ("user.update", "A user account was changed."),
+    ("user.activate", "A user account was activated."),
+    ("user.deactivate", "A user account was deactivated."),
+    ("user.link_employee", "A user account was linked to or unlinked from an employee."),
+    ("user.reset_password", "An administrator reset a user's password."),
+    ("user.change_password", "A user changed their own password."),
+    ("session.revoke_all", "All sessions and tokens of a user were revoked."),
+    (
+        "token.reuse_detected",
+        "A rotated refresh token was presented again; its family was revoked.",
+    ),
+    # Module configuration (P1-G)
+    ("module.enable", "A module was enabled."),
+    ("module.disable", "A module was disabled."),
+    ("feature.enable", "A feature was enabled."),
+    ("feature.disable", "A feature was disabled."),
+    # Organization and people (P1-D)
+    ("organization.update", "The organization profile or settings changed."),
+    ("department.create", "A department was created."),
+    ("department.update", "A department was changed."),
+    ("department.deactivate", "A department was deactivated."),
+    ("branch.create", "A branch was created."),
+    ("branch.update", "A branch was changed."),
+    ("branch.deactivate", "A branch was deactivated."),
+    ("employee.create", "An employee record was created."),
+    ("employee.update", "An employee record was changed."),
+    ("employee.deactivate", "An employee record was deactivated."),
+    ("employee.transfer", "An employee's primary department or branch changed."),
+)
+
+KNOWN_ACTIONS: dict[str, str] = dict(_ENTRIES)

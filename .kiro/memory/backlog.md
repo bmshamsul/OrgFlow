@@ -27,3 +27,4 @@ Append status changes below with date.
 - 2026-12-11: PR #1 merged. Maintenance PRs authorized (docs reconciliation, F-02/F-03, F-12). P1-B still NOT started and NOT authorized; needs separate written authorization.
 - 2026-12-12: PRs #2, #3, #4 merged (761bfa5, 0c20f74, f562b2d). F-12 docs reconciled (remediation merged; closure awaits PO). P1-B still NOT started and NOT authorized.
 - 2026-12-12: P1-B implemented on feature/orgflow-phase1-p1b (report P1-B.md, 167 backend tests). Next: P1-C (audit). P1-D needs DR-12/20/21/11 from the PO.
+- 2026-12-12: P1-C implemented on feature/orgflow-phase1-p1c (stacked on P1-B; 191 backend tests). P1-D blocked on PO answers DR-12, DR-20, DR-21, DR-11.

@@ -1,13 +1,20 @@
 """Request ID, API response headers and access logging."""
 
+import ipaddress
 import logging
 import re
 import time
 from collections.abc import Callable
 
+from django.conf import settings
 from django.http import HttpRequest, HttpResponseBase
 
-from orgflow.common.request_context import reset_request_id, set_request_id
+from orgflow.common.request_context import (
+    reset_client_ip,
+    reset_request_id,
+    set_client_ip,
+    set_request_id,
+)
 from orgflow.common.uuid7 import uuid7
 
 REQUEST_ID_HEADER = "X-Request-ID"
@@ -18,8 +25,24 @@ access_logger = logging.getLogger("orgflow.request")
 Handler = Callable[[HttpRequest], HttpResponseBase]
 
 
+def client_ip(request: HttpRequest) -> str | None:
+    """The client address. Behind the trusted proxy (nginx) the rightmost ``X-Forwarded-For`` entry
+    is the address nginx saw; otherwise ``REMOTE_ADDR``. Invalid values give ``None``."""
+    candidate = request.META.get("REMOTE_ADDR", "")
+    if getattr(settings, "ORGFLOW_BEHIND_PROXY", False):
+        forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "")
+        if forwarded.strip():
+            candidate = forwarded.split(",")[-1].strip()
+    try:
+        return str(ipaddress.ip_address(candidate))
+    except ValueError:
+        return None
+
+
 class RequestIdMiddleware:
-    """Accept a well-formed incoming ``X-Request-ID`` or create one; echo it on the response."""
+    """Accept a well-formed incoming ``X-Request-ID`` or create one and echo it on the response.
+
+    Also records the client IP for audit entries."""
 
     def __init__(self, get_response: Handler) -> None:
         self.get_response = get_response
@@ -28,11 +51,13 @@ class RequestIdMiddleware:
         incoming = request.headers.get(REQUEST_ID_HEADER, "")
         request_id = incoming if _VALID_REQUEST_ID.fullmatch(incoming) else str(uuid7())
         token = set_request_id(request_id)
+        ip_token = set_client_ip(client_ip(request))
         try:
             response = self.get_response(request)
             response[REQUEST_ID_HEADER] = request_id
             return response
         finally:
+            reset_client_ip(ip_token)
             reset_request_id(token)
 
 

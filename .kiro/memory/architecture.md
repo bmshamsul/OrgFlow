@@ -41,3 +41,4 @@ Detail: docs/architecture/. Everything below is PROPOSED until the matching ADR 
 - backend/orgflow/common: config (fail-fast env), clock, uuid7 (stdlib), BaseModel (abstract), errors (single error shape + handler), logs (JSON, request ID, redaction), middleware (request ID, API headers, access log), pagination.
 - backend/orgflow/modules/<key>/manifest.py for 6 platform + 3 core modules; framework in modules/modules (registry validation, InMemoryModuleStateProvider, four gates, route enforcement, DeclaredAutoSchema with x-orgflow-* extensions). Permission checker denies all until P1-F.
 - Endpoints: /api/v1/health, /api/v1/system/info (public, throttled 60/min, minimal fields, no org name pending DR-06).
+- P1-C: audit.AuditEntry (append-only; app role SELECT/INSERT only via migration audit.0002 and deploy/db-grants.sql), audit.interface.record() in caller's transaction, consumer-gated, masking + truncation, request ID/IP from middleware context.
