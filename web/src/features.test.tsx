@@ -122,6 +122,7 @@ describe("access level mapping", () => {
       { permission: "people.employee.create", scope: "organization" },
       { permission: "people.employee.update", scope: "organization" },
       { permission: "people.employee.transfer", scope: "organization" },
+      { permission: "people.employee.view_personal", scope: "organization" },
     ]);
     expect(toGrants(modelFromTemplate("head"), permissions)).toEqual([
       { permission: "people.employee.view", scope: "department" },
@@ -374,13 +375,25 @@ describe("add employee with access", () => {
     renderApp("/employees/new");
     fireEvent.change(await screen.findByLabelText("First name"), { target: { value: "Asha" } });
     fireEvent.change(screen.getByLabelText("Last name"), { target: { value: "Rahman" } });
+    fireEvent.change(screen.getByLabelText("Personal email"), {
+      target: { value: "asha.home@example.invalid" },
+    });
+    await waitFor(() =>
+      expect(
+        screen.getByRole("combobox", { name: "Country code for Personal phone" }),
+      ).toHaveProperty("value", "+880"),
+    );
+    fireEvent.change(screen.getByRole("textbox", { name: "Personal phone" }), {
+      target: { value: "01712 345678" },
+    });
+    expect(screen.queryByLabelText("Work email")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    // The code is the next of the sequence, assigned by the server. Work contact is on this step.
+    expect(await screen.findByText("E00010")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Work email"), {
       target: { value: "asha@example.invalid" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-
-    // The code is the next of the sequence, assigned by the server.
-    expect(await screen.findByText("E00010")).toBeTruthy();
     fireEvent.focus(screen.getByRole("combobox", { name: "Department" }));
     fireEvent.click(await screen.findByRole("option", { name: "Engineering" }));
     fireEvent.focus(screen.getByRole("combobox", { name: "Branch" }));
@@ -405,10 +418,13 @@ describe("add employee with access", () => {
     expect(calls[0]?.body).toMatchObject({
       first_name: "Asha",
       last_name: "Rahman",
+      personal_email: "asha.home@example.invalid",
+      personal_phone: "+8801712345678",
       work_email: "asha@example.invalid",
       department_id: "d1",
       branch_id: "b1",
       manager_id: null,
+      dotted_line_manager_id: null,
     });
     expect(calls[0]?.body).not.toHaveProperty("employee_code");
     expect(calls[1]?.body).toEqual({
@@ -438,7 +454,7 @@ describe("add employee with access", () => {
     renderApp("/employees/new");
     fireEvent.change(await screen.findByLabelText("First name"), { target: { value: "Asha" } });
     fireEvent.change(screen.getByLabelText("Last name"), { target: { value: "Rahman" } });
-    fireEvent.change(screen.getByLabelText("Work email"), {
+    fireEvent.change(screen.getByLabelText("Personal email"), {
       target: { value: "asha@example.invalid" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));

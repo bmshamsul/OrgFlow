@@ -1,8 +1,11 @@
+import { adminEn } from "./strings.admin";
+import { manageEn } from "./strings.manage";
+
 /**
  * User-facing strings (coding-standards.md 4: an i18n layer from the start; DR-12: English first).
  * Add a language by adding a dictionary with the same keys.
  */
-const en = {
+const base = {
   appName: "OrgFlow",
   loading: "Loading…",
   retry: "Try again",
@@ -213,6 +216,10 @@ const en = {
   apiVersions: "API versions",
 } as const;
 
+export { base as baseEn };
+
+const en = { ...base, ...adminEn, ...manageEn } as const;
+
 export type MessageKey = keyof typeof en;
 const dictionaries: Record<string, Record<MessageKey, string>> = { en };
 let language = "en";
@@ -226,4 +233,8 @@ export function t(key: MessageKey, params: Record<string, string | number> = {})
   return template.replace(/\{(\w+)\}/g, (match, name: string) =>
     name in params ? String(params[name]) : match,
   );
+}
+
+export function hasMessage(key: string): key is MessageKey {
+  return key in en;
 }

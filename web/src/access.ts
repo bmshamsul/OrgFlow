@@ -16,6 +16,8 @@ export const PEOPLE_ACTIONS = [
   { code: "people.employee.update", label: "canEditEmployees" },
   { code: "people.employee.transfer", label: "canTransferEmployees" },
   { code: "people.employee.deactivate", label: "canDeactivateEmployees" },
+  // Sensitive: the server lets only holders of accounts.role.grant_sensitive give it.
+  { code: "people.employee.view_personal", label: "canSeePersonalContact" },
 ] as const satisfies readonly { code: string; label: MessageKey }[];
 
 export type Section = {
@@ -136,7 +138,12 @@ export const TEMPLATES: {
     title: "templateHr",
     help: "templateHrHelp",
     reach: "organization",
-    rights: ["people.employee.create", "people.employee.update", "people.employee.transfer"],
+    rights: [
+      "people.employee.create",
+      "people.employee.update",
+      "people.employee.transfer",
+      "people.employee.view_personal",
+    ],
   },
   { key: "blank", title: "templateBlank", help: "templateBlankHelp", reach: "none", rights: [] },
 ];
@@ -207,7 +214,7 @@ const REACH_PHRASE: Record<Exclude<Reach, "none">, MessageKey> = {
 export function summarize(model: AccessModel): string {
   const parts: string[] = [];
   if (model.reach === "none") {
-    parts.push(t("summaryNoPeople"));
+    parts.push(`${t("summaryNoPeople")}.`);
   } else {
     let sentence = t("summarySee", { reach: t(REACH_PHRASE[model.reach]) });
     const verbs: string[] = [];
@@ -225,6 +232,7 @@ export function summarize(model: AccessModel): string {
         }),
       );
     if (model.rights.has("people.employee.create")) doing.push(t("summaryAddNew"));
+    if (model.rights.has("people.employee.view_personal")) doing.push(t("summarySeePersonal"));
     if (doing.length) sentence += t("summaryAnd") + doing.join(t("summaryAnd"));
     parts.push(`${sentence}.`);
   }

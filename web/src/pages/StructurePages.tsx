@@ -21,6 +21,7 @@ import { Link, useParams, useSearchParams } from "react-router";
 import { ApiError, call } from "../api";
 import { PersonCell } from "../components/Avatar";
 import { Combobox } from "../components/Combobox";
+import { DepartmentSelect } from "../components/OrgChoice";
 import { PhoneField } from "../components/PhoneField";
 import { ConfirmDialog, Modal } from "../components/Dialog";
 import { EmployeePicker, type PersonRef } from "../components/EmployeePicker";
@@ -40,7 +41,7 @@ import {
   TextField,
   fieldError,
 } from "../components/ui";
-import { countryOptions, departmentComboOptions, useDepartments, useReferenceData } from "../data";
+import { countryOptions, useDepartments, useReferenceData } from "../data";
 import { callingCountries, formatPhone } from "../phone";
 import { can, moduleOn } from "../permissions";
 import { useSession } from "../session";
@@ -263,11 +264,11 @@ export function DepartmentPage() {
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
             />
-            <Combobox
+            <DepartmentSelect
               label={t("parent")}
               value={form.parent_id}
               onChange={(value) => setForm({ ...form, parent_id: value })}
-              options={departmentComboOptions(all.data).filter((o) => o.value !== d.id)}
+              exclude={d.id}
               placeholder={t("noParent")}
               clearable
               error={fieldError(save.error, "parent_id")}
@@ -485,14 +486,23 @@ export function BranchPage() {
     retry: false,
   });
   const people = useCount({ branch: id }, browse);
-  const [form, setForm] = useState<BranchForm | null>(null);
+  const head = useQuery({
+    queryKey: ["employee", query.data?.head_id],
+    queryFn: () => call(employeesGet({ path: { employee_id: query.data?.head_id ?? "" } })),
+    enabled: Boolean(query.data?.head_id) && browse,
+    retry: false,
+  });
+  const [form, setForm] = useState<(BranchForm & { head: PersonRef | null }) | null>(null);
   const [actionError, setActionError] = useState<unknown>(null);
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: ["branch", id] });
     await queryClient.invalidateQueries({ queryKey: ["branches"] });
   };
   const save = useMutation({
-    mutationFn: (body: BranchForm) => call(branchesUpdate({ path: { branch_id: id }, body })),
+    mutationFn: ({ head: chosen, ...rest }: BranchForm & { head: PersonRef | null }) =>
+      call(
+        branchesUpdate({ path: { branch_id: id }, body: { ...rest, head_id: chosen?.id ?? null } }),
+      ),
     onSuccess: async () => {
       setForm(null);
       await refresh();
@@ -538,6 +548,7 @@ export function BranchPage() {
                 country: b.country,
                 address: b.address,
                 phone: b.phone,
+                head: head.data ?? null,
               });
             }}
           >
@@ -583,6 +594,14 @@ export function BranchPage() {
               clearable
               error={fieldError(save.error, "country")}
             />
+            {browse ? (
+              <EmployeePicker
+                label={t("branchHeadPicker")}
+                value={form.head}
+                onChange={(person) => setForm({ ...form, head: person })}
+                error={fieldError(save.error, "head_id")}
+              />
+            ) : null}
           </div>
           <div className="form-actions form-actions-end">
             <Button onClick={() => setForm(null)}>{t("cancel")}</Button>
@@ -599,6 +618,14 @@ export function BranchPage() {
             { label: t("address"), value: b.address },
             { label: t("city"), value: b.city },
             { label: t("country"), value: countryName },
+            {
+              label: t("branchHead"),
+              value: head.data ? (
+                <Link to={`/employees/${head.data.id}`}>{head.data.full_name}</Link>
+              ) : b.head_id ? null : (
+                t("noBranchHead")
+              ),
+            },
             {
               label: t("phone"),
               value: b.phone ? (
@@ -642,6 +669,14 @@ export function BranchPage() {
             {browse ? <Chip>{t("peopleCountLabel", { count: people.data ?? 0 })}</Chip> : null}
             {b.city || countryName ? (
               <Chip icon={MapPin}>{[b.city, countryName].filter(Boolean).join(", ")}</Chip>
+            ) : null}
+            {head.data ? (
+              <PersonCell
+                name={head.data.full_name}
+                seed={head.data.id}
+                size={24}
+                secondary={t("branchHead")}
+              />
             ) : null}
           </>
         }

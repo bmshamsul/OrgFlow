@@ -83,6 +83,9 @@ export const server = setupServer(
     HttpResponse.json({ results: ["HR Officer", "Software Engineer"] }),
   ),
   http.get("*/api/v1/organization", () => HttpResponse.json({ country: "BD", phone: "" })),
+  http.get("*/api/v1/employees/manager-suggestions", () =>
+    HttpResponse.json({ line: [], dotted_line: [], recommended: null }),
+  ),
   systemInfo,
   emptyPage("audit-entries"),
   emptyPage("departments"),

@@ -61,3 +61,18 @@ export function longDay(iso: string | null): string | null {
   const [year, month, day] = iso.split("-");
   return `${Number(day)} ${MONTHS[Number(month) - 1] ?? ""} ${year}`;
 }
+
+/** "just now", "5 minutes ago", "3 days ago", else the date. */
+export function relativeTime(isoTime: string, now: Date = new Date()): string {
+  const then = new Date(isoTime);
+  const seconds = Math.round((now.getTime() - then.getTime()) / 1000);
+  if (Number.isNaN(seconds)) return isoTime;
+  if (seconds < 60) return t("justNow");
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return t(minutes === 1 ? "minuteAgo" : "minutesAgo", { count: minutes });
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return t(hours === 1 ? "hourAgo" : "hoursAgo", { count: hours });
+  const days = Math.floor(hours / 24);
+  if (days < 30) return t(days === 1 ? "dayAgo" : "daysAgo", { count: days });
+  return then.toISOString().slice(0, 10);
+}

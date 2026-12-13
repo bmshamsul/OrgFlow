@@ -1,18 +1,34 @@
-import { employeesGet, employeesList, type Employee } from "@orgflow/api-client";
+import {
+  employeesDeactivate,
+  employeesGet,
+  employeesList,
+  employeesReactivate,
+  type Employee,
+} from "@orgflow/api-client";
 import {
   Briefcase,
+  ArrowLeftRight,
   CalendarDays,
   Hash,
   Mail,
   MapPin,
   Network,
+  Pencil,
   Phone,
+  UserCheck,
   UserX,
 } from "lucide-react-native";
-import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Linking, StyleSheet, View } from "react-native";
 
+import { AccessTab } from "../../../src/admin/EmployeeAccess";
+import { call, errorText, type Outcome } from "../../../src/admin/api";
+import { takeFlash } from "../../../src/admin/flash";
+import { adminAccess } from "../../../src/admin/permissions";
+import { PersonPicker, type PersonRef } from "../../../src/admin/PersonPicker";
+import { callingCountries, formatPhone } from "../../../src/admin/phone";
+import { useReferenceData } from "../../../src/referenceData";
 import { capitalize, longDay } from "../../../src/format";
 import { accessFor } from "../../../src/navigation";
 import { useSession } from "../../../src/SessionContext";
@@ -23,6 +39,8 @@ import {
   Body,
   Button,
   Chip,
+  ConfirmDialog,
+  DateField,
   EmptyState,
   ListGroup,
   ListRow,
@@ -37,7 +55,7 @@ import {
   Txt,
 } from "../../../src/ui";
 
-type Tab = "job" | "contact";
+type Tab = "job" | "contact" | "access";
 
 /** Read-only employee profile in two tabs, Job and Contact. The server returns only fields the
  * caller may see and 404 for employees outside the caller's scope. */
@@ -50,11 +68,31 @@ export default function EmployeeDetail() {
 function EmployeeView({ id }: { id: string }) {
   const { me } = useSession();
   const access = accessFor(me);
+  const admin = adminAccess(me);
+  const countries = callingCountries(useReferenceData());
   const [employee, setEmployee] = useState<Employee | null>(null);
   const [missing, setMissing] = useState(false);
   const [reports, setReports] = useState<Employee[] | null>(null);
   const [message, setMessage] = useState("");
   const [tab, setTab] = useState<Tab>("job");
+  const [nonce, setNonce] = useState(0);
+  const [stopping, setStopping] = useState(false);
+  const [leftOn, setLeftOn] = useState("");
+  const [replacement, setReplacement] = useState<PersonRef | null>(null);
+  const [askReplacement, setAskReplacement] = useState(false);
+  const [statusBusy, setStatusBusy] = useState(false);
+  const [statusError, setStatusError] = useState("");
+  const first = useRef(true);
+
+  // Back from a form: reload the profile and show what the form saved.
+  useFocusEffect(
+    useCallback(() => {
+      const saved = takeFlash();
+      if (saved) setMessage(saved);
+      if (first.current) first.current = false;
+      else setNonce((n) => n + 1);
+    }, []),
+  );
 
   useEffect(() => {
     let active = true;
@@ -72,7 +110,34 @@ function EmployeeView({ id }: { id: string }) {
     return () => {
       active = false;
     };
-  }, [id]);
+  }, [id, nonce]);
+
+  async function setActive(active: boolean) {
+    setStatusBusy(true);
+    setStatusError("");
+    let result: Outcome<Employee>;
+    if (active) result = await call(employeesReactivate({ path: { employee_id: String(id) } }));
+    else
+      result = await call(
+        employeesDeactivate({
+          path: { employee_id: String(id) },
+          body: { left_on: leftOn || null, replacement_manager_id: replacement?.id ?? null },
+        }),
+      );
+    setStatusBusy(false);
+    if (result.ok) {
+      setStopping(false);
+      setAskReplacement(false);
+      setReplacement(null);
+      setLeftOn("");
+      setEmployee(result.data);
+      setNonce((n) => n + 1);
+      setMessage(active ? t("employeeReactivated") : t("employeeDeactivated"));
+    } else {
+      if (result.code === "DEPENDENCY_VIOLATION") setAskReplacement(true);
+      setStatusError(errorText(result));
+    }
+  }
 
   function open(url: string) {
     Linking.openURL(url).catch(() => setMessage(t("noActionApp")));
@@ -103,6 +168,8 @@ function EmployeeView({ id }: { id: string }) {
     router.push({ pathname: "/department/[id]", params: { id: departmentId } });
   const goBranch = (branchId: string) =>
     router.push({ pathname: "/branch/[id]", params: { id: branchId } });
+  const edit = (section: string) =>
+    router.push({ pathname: "/employee/edit", params: { id: employee.id, section } });
 
   return (
     <Screen
@@ -162,6 +229,9 @@ function EmployeeView({ id }: { id: string }) {
         tabs={[
           { key: "job", label: t("tabJob"), testID: "tab-job" },
           { key: "contact", label: t("tabContact"), testID: "tab-contact" },
+          ...(admin.viewAccess
+            ? [{ key: "access", label: t("tabAccess"), testID: "tab-access" }]
+            : []),
         ]}
       />
 
@@ -203,20 +273,79 @@ function EmployeeView({ id }: { id: string }) {
             </ListGroup>
           </SectionCard>
 
-          {employee.manager ? (
-            <SectionCard title={t("reportsTo")} padded={false}>
-              <PersonRow
-                id={employee.manager.id}
-                name={employee.manager.full_name}
-                detail={employee.manager.employee_code}
-                onPress={() =>
-                  router.push({
-                    pathname: "/employee/[id]",
-                    params: { id: employee.manager?.id ?? "" },
-                  })
-                }
-                testID={`manager-${employee.manager.employee_code}`}
-              />
+          {active && (admin.editEmployee || admin.transferEmployee) ? (
+            <View style={styles.actions}>
+              {admin.editEmployee ? (
+                <View style={styles.action}>
+                  <Button
+                    label={t("editJob")}
+                    icon={Pencil}
+                    kind="outlined"
+                    onPress={() => edit("job")}
+                    testID="edit-job"
+                  />
+                </View>
+              ) : null}
+              {admin.transferEmployee ? (
+                <View style={styles.action}>
+                  <Button
+                    label={t("transfer")}
+                    icon={ArrowLeftRight}
+                    kind="outlined"
+                    onPress={() => edit("transfer")}
+                    testID="transfer"
+                  />
+                </View>
+              ) : null}
+            </View>
+          ) : null}
+
+          {employee.manager || employee.dotted_line_manager || (active && admin.editEmployee) ? (
+            <SectionCard
+              title={t("reportingLine")}
+              padded={false}
+              action={
+                active && admin.editEmployee
+                  ? {
+                      label: t("change"),
+                      onPress: () => edit("reporting"),
+                      testID: "edit-reporting",
+                    }
+                  : undefined
+              }
+            >
+              <ListGroup>
+                {employee.manager ? (
+                  <PersonRow
+                    id={employee.manager.id}
+                    name={employee.manager.full_name}
+                    detail={`${t("reportsTo")} · ${employee.manager.employee_code}`}
+                    onPress={() =>
+                      router.push({
+                        pathname: "/employee/[id]",
+                        params: { id: employee.manager?.id ?? "" },
+                      })
+                    }
+                    testID={`manager-${employee.manager.employee_code}`}
+                  />
+                ) : (
+                  <ListRow title={t("reportsTo")} value={t("noManager")} testID="no-manager" />
+                )}
+                {employee.dotted_line_manager ? (
+                  <PersonRow
+                    id={employee.dotted_line_manager.id}
+                    name={employee.dotted_line_manager.full_name}
+                    detail={`${t("dottedLineManager")} · ${employee.dotted_line_manager.employee_code}`}
+                    onPress={() =>
+                      router.push({
+                        pathname: "/employee/[id]",
+                        params: { id: employee.dotted_line_manager?.id ?? "" },
+                      })
+                    }
+                    testID={`dotted-${employee.dotted_line_manager.employee_code}`}
+                  />
+                ) : null}
+              </ListGroup>
             </SectionCard>
           ) : null}
 
@@ -249,35 +378,148 @@ function EmployeeView({ id }: { id: string }) {
               </Body>
             )}
           </SectionCard>
+
+          {admin.deactivateEmployee ? (
+            <SectionCard padded={false}>
+              {active ? (
+                <ListRow
+                  icon={UserX}
+                  title={t("deactivate")}
+                  subtitle={t("deactivateEmployeeHint")}
+                  danger
+                  onPress={() => {
+                    setStatusError("");
+                    setAskReplacement((employee.reports_count ?? 0) > 0);
+                    setStopping(true);
+                  }}
+                  testID="deactivate-employee"
+                />
+              ) : (
+                <ListRow
+                  icon={UserCheck}
+                  title={t("reactivate")}
+                  onPress={() => void setActive(true)}
+                  testID="reactivate-employee"
+                />
+              )}
+            </SectionCard>
+          ) : null}
         </>
+      ) : tab === "access" && admin.viewAccess ? (
+        <AccessTab
+          employee={employee}
+          onChanged={() => setNonce((n) => n + 1)}
+          notify={setMessage}
+        />
       ) : (
-        <SectionCard title={t("contactInformation")} padded={false}>
-          <ListGroup>
-            <ListRow
-              icon={Mail}
-              title={t("workEmail")}
-              value={employee.work_email}
-              onPress={
-                employee.work_email ? () => open(`mailto:${employee.work_email}`) : undefined
-              }
-              chevron={false}
-              testID="contact-email"
-            />
-            <ListRow
-              icon={Phone}
-              title={t("workPhone")}
-              value={employee.work_phone}
-              onPress={
-                employee.work_phone
-                  ? () => open(`tel:${employee.work_phone.replace(/\s+/g, "")}`)
-                  : undefined
-              }
-              chevron={false}
-              testID="contact-phone"
-            />
-          </ListGroup>
-        </SectionCard>
+        <>
+          <SectionCard
+            title={t("personalDetails")}
+            padded={false}
+            action={
+              active && admin.editEmployee
+                ? { label: t("edit"), onPress: () => edit("personal"), testID: "edit-personal" }
+                : undefined
+            }
+          >
+            <ListGroup>
+              <ListRow title={t("firstName")} value={employee.first_name} />
+              <ListRow title={t("lastName")} value={employee.last_name} />
+              {employee.personal_email !== undefined ? (
+                <ListRow
+                  icon={Mail}
+                  title={t("personalEmail")}
+                  value={employee.personal_email}
+                  onPress={
+                    employee.personal_email
+                      ? () => open(`mailto:${employee.personal_email}`)
+                      : undefined
+                  }
+                  chevron={false}
+                  testID="personal-email"
+                />
+              ) : null}
+              {employee.personal_phone !== undefined ? (
+                <ListRow
+                  icon={Phone}
+                  title={t("personalPhone")}
+                  value={formatPhone(employee.personal_phone, countries)}
+                  onPress={
+                    employee.personal_phone
+                      ? () => open(`tel:${employee.personal_phone?.replace(/\s+/g, "")}`)
+                      : undefined
+                  }
+                  chevron={false}
+                  testID="personal-phone"
+                />
+              ) : null}
+            </ListGroup>
+          </SectionCard>
+          <SectionCard
+            title={t("contactInformation")}
+            padded={false}
+            action={
+              active && admin.editEmployee
+                ? { label: t("edit"), onPress: () => edit("contact"), testID: "edit-contact" }
+                : undefined
+            }
+          >
+            <ListGroup>
+              <ListRow
+                icon={Mail}
+                title={t("workEmail")}
+                value={employee.work_email}
+                onPress={
+                  employee.work_email ? () => open(`mailto:${employee.work_email}`) : undefined
+                }
+                chevron={false}
+                testID="contact-email"
+              />
+              <ListRow
+                icon={Phone}
+                title={t("workPhone")}
+                value={formatPhone(employee.work_phone, countries)}
+                onPress={
+                  employee.work_phone
+                    ? () => open(`tel:${employee.work_phone.replace(/\s+/g, "")}`)
+                    : undefined
+                }
+                chevron={false}
+                testID="contact-phone"
+              />
+            </ListGroup>
+          </SectionCard>
+        </>
       )}
+
+      <ConfirmDialog
+        visible={stopping}
+        danger
+        title={t("deactivateEmployeeTitle", { name: employee.full_name })}
+        body={askReplacement ? t("replacementManagerBody") : t("deactivateEmployeeBody")}
+        confirmLabel={t("deactivate")}
+        busy={statusBusy}
+        error={statusError}
+        confirmDisabled={askReplacement && !replacement}
+        onCancel={() => {
+          setStopping(false);
+          setAskReplacement(false);
+          setReplacement(null);
+        }}
+        onConfirm={() => void setActive(false)}
+        testID="confirm-deactivate"
+      >
+        <DateField label={t("leftOn")} value={leftOn} onChange={setLeftOn} testID="left-on" />
+        {askReplacement ? (
+          <PersonPicker
+            label={t("replacementManager")}
+            value={replacement}
+            onChange={setReplacement}
+            exclude={employee.id}
+            testID="replacement-field"
+          />
+        ) : null}
+      </ConfirmDialog>
     </Screen>
   );
 }

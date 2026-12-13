@@ -1,19 +1,25 @@
 import {
   ArrowLeftRight,
+  Blocks,
   Building2,
+  History,
   IdCard,
   Info,
   KeyRound,
   Layers,
   LogOut,
   Mail,
+  ScrollText,
   Server,
   ServerCog,
+  ShieldCheck,
   Smartphone,
+  UserCog,
 } from "lucide-react-native";
 import { router } from "expo-router";
 import { StyleSheet, View } from "react-native";
 
+import { adminAreas, hasAdminAreas } from "../../../src/admin/permissions";
 import { fullNameOf } from "../../../src/format";
 import { accessFor } from "../../../src/navigation";
 import { useSession, useSessionManager } from "../../../src/SessionContext";
@@ -36,6 +42,7 @@ export default function Profile() {
   const manager = useSessionManager();
   const { me, serverUrl, info } = useSession();
   const access = accessFor(me);
+  const areas = adminAreas(me);
   const name = fullNameOf(me);
   const employee = me?.employee;
   return (
@@ -77,6 +84,67 @@ export default function Profile() {
           <ListRow icon={Building2} title={t("organization")} value={me?.organization?.name} />
         </ListGroup>
       </SectionCard>
+
+      {hasAdminAreas(me) ? (
+        <SectionCard title={t("administration")} padded={false} testID="section-administration">
+          <ListGroup>
+            {areas.organization ? (
+              <ListRow
+                icon={Building2}
+                title={t("adminOrganization")}
+                subtitle={t("adminOrganizationHint")}
+                onPress={() => router.push("/admin/organization")}
+                testID="admin-organization"
+              />
+            ) : null}
+            {areas.users ? (
+              <ListRow
+                icon={UserCog}
+                title={t("adminUsers")}
+                subtitle={t("adminUsersHint")}
+                onPress={() => router.push("/admin/users")}
+                testID="admin-users"
+              />
+            ) : null}
+            {areas.accessLevels ? (
+              <ListRow
+                icon={ShieldCheck}
+                title={t("adminAccessLevels")}
+                subtitle={t("adminAccessLevelsHint")}
+                onPress={() => router.push("/admin/roles")}
+                testID="admin-roles"
+              />
+            ) : null}
+            {areas.modules ? (
+              <ListRow
+                icon={Blocks}
+                title={t("adminModules")}
+                subtitle={t("adminModulesHint")}
+                onPress={() => router.push("/admin/modules")}
+                testID="admin-modules"
+              />
+            ) : null}
+            {areas.audit ? (
+              <ListRow
+                icon={ScrollText}
+                title={t("adminAudit")}
+                subtitle={t("adminAuditHint")}
+                onPress={() => router.push("/admin/audit")}
+                testID="admin-audit"
+              />
+            ) : null}
+            {areas.logins ? (
+              <ListRow
+                icon={History}
+                title={t("adminLogins")}
+                subtitle={t("adminLoginsHint")}
+                onPress={() => router.push("/admin/logins")}
+                testID="admin-logins"
+              />
+            ) : null}
+          </ListGroup>
+        </SectionCard>
+      ) : null}
 
       <SectionCard title={t("security")} padded={false}>
         <ListGroup>

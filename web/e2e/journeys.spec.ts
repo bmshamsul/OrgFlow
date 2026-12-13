@@ -155,11 +155,17 @@ test("add an employee with access, then sign in as the new user", async ({
   await page.goto("/employees/new");
   await page.getByLabel("First name").fill("Access");
   await page.getByLabel("Last name").fill(`Newcomer ${run}`);
+  // Step 1 holds the person's own contact details; work contact is assigned in step 2.
+  await expect(page.getByLabel("Work email")).toHaveCount(0);
+  await page.getByLabel("Personal email").fill(`home.${run}@example.invalid`);
+  await pick(page, "Country code for Personal phone", "Bangladesh", "bangla");
+  await page.getByRole("textbox", { name: "Personal phone" }).fill("01811 111111");
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Continue" }).click();
   await page.getByLabel("Work email").fill(`newcomer.${run}@example.invalid`);
   // The work phone has a country code list; the number is written the local way.
   await pick(page, "Country code for Work phone", "Bangladesh", "bangla");
   await page.getByRole("textbox", { name: "Work phone" }).fill("01712 345678");
-  await page.getByRole("button", { name: "Continue" }).click();
   await pick(page, "Branch");
   await pick(page, "Department");
   await page.getByRole("button", { name: "Continue" }).click();
@@ -196,6 +202,11 @@ test("add an employee with access, then sign in as the new user", async ({
     "href",
     "tel:+8801712345678",
   );
+  // The operator may see personal contact details: they are in their own section.
+  const personal = page.getByRole("region", { name: "Personal contact" });
+  await expect(personal.getByRole("link", { name: `home.${run}@example.invalid` })).toBeVisible();
+  await expect(personal.getByRole("link", { name: "+880 1811111111" })).toBeVisible();
+  await expectAccessible(page);
 });
 
 test("create, rename and deactivate a department and a branch", async ({ page }) => {
@@ -280,6 +291,136 @@ test("create, rename and deactivate a department and a branch", async ({ page })
   await page.getByLabel("Show inactive").check();
   await expect(branchRow.getByText("Inactive")).toBeVisible();
 });
+
+test("a branch head and a department head give a new employee a line and a dotted line", async ({
+  page,
+}) => {
+  await signInOk(page, OPERATOR);
+  const dept = `Journey HQ ${run}`;
+  const branch = `Journey Chittagong ${run}`;
+  const hana = `Head ${run}`;
+  const noAccess = async () => {
+    await page.getByRole("button", { name: "Continue" }).click();
+    await page.getByLabel("Give OrgFlow access now").uncheck();
+    await page.getByRole("button", { name: "Add employee" }).click();
+  };
+
+  // A new top-level department; its head is set after someone works in it.
+  await page.goto("/departments/new");
+  await page.getByLabel("Name", { exact: true }).fill(dept);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await pick(page, "Parent department", "Top level");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Create department" }).click();
+  await page.getByRole("link", { name: "Open department" }).click();
+  await expect(page.getByRole("heading", { name: dept })).toBeVisible();
+  const departmentUrl = page.url();
+
+  // The department head works at head office (an existing branch) in that department.
+  await page.goto("/employees/new");
+  await page.getByLabel("First name").fill("Hana");
+  await page.getByLabel("Last name").fill(hana);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await pick(page, "Branch");
+  await pick(page, "Department", dept);
+  await noAccess();
+  await expect(page.getByRole("link", { name: "Open profile" })).toBeVisible();
+  await page.goto(`${departmentUrl.split("?")[0]}?tab=details`);
+  await page.getByRole("button", { name: "Edit details" }).click();
+  await pick(page, "Department head", new RegExp(`Hana ${hana}`), `Hana ${hana}`);
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("link", { name: `Hana ${hana}` })).toBeVisible();
+
+  // A branch whose head is somebody from another department.
+  await page.goto("/branches/new");
+  await page.getByLabel("Name", { exact: true }).fill(branch);
+  await page.getByRole("button", { name: "Continue" }).click();
+  const headBox = page.getByRole("combobox", { name: "Branch head", exact: true });
+  await headBox.click();
+  await page
+    .getByRole("listbox", { name: "Branch head", exact: true })
+    .getByRole("option")
+    .filter({ hasNotText: "Hana" })
+    .first()
+    .click();
+  const branchHead = await headBox.inputValue();
+  expect(branchHead).not.toBe("");
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Create branch" }).click();
+  await expect(page.getByRole("heading", { name: "Branch created" })).toBeVisible();
+
+  // Onboarding into that department at that branch: the branch head, with a dotted line to the
+  // department head, is preselected and explained.
+  await page.goto("/employees/new");
+  await page.getByLabel("First name").fill("Nila");
+  await page.getByLabel("Last name").fill(`Newcomer ${run}`);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await pick(page, "Branch", branch);
+  await pick(page, "Department", dept);
+  await expect(page.getByRole("combobox", { name: "Reports to", exact: true })).toHaveValue(
+    branchHead,
+  );
+  await expect(
+    page.getByRole("combobox", { name: "Dotted-line manager (optional)", exact: true }),
+  ).toHaveValue(`Hana ${hana}`);
+  await expect(page.getByText("Suggested from the organization's hierarchy")).toHaveCount(2);
+  await page.getByRole("combobox", { name: "Reports to", exact: true }).click();
+  await expect(
+    page.getByRole("listbox", { name: "Reports to", exact: true }).getByText(/^Branch head, /),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expectAccessible(page);
+  await noAccess();
+  await page.getByRole("link", { name: "Open profile" }).click();
+  await expect(page.getByRole("link", { name: `Dotted line to Hana ${hana}` })).toBeVisible();
+  await expect(page.getByRole("link", { name: `Reports to ${branchHead}` })).toBeVisible();
+  await page.getByRole("tab", { name: "Job" }).click();
+  await expect(page.getByRole("heading", { name: "Dotted-line manager" })).toBeVisible();
+  await expectAccessible(page);
+});
+
+test("a department and a branch can be added while onboarding", async ({ page }) => {
+  await signInOk(page, OPERATOR);
+  const dept = `Inline dept ${run}`;
+  const branch = `Inline branch ${run}`;
+  await page.goto("/employees/new");
+  await page.getByLabel("First name").fill("Inline");
+  await page.getByLabel("Last name").fill(`Adder ${run}`);
+  await page.getByRole("button", { name: "Continue" }).click();
+
+  // Department: type a new name, add it in the small form, it is selected.
+  await pick(page, "Department", `Add "${dept}" as a new department`, dept);
+  const deptDialog = page.getByRole("dialog", { name: "New department" });
+  await expect(deptDialog.getByLabel("Name")).toHaveValue(dept);
+  await expectAccessible(page);
+  await deptDialog.getByRole("button", { name: "Add and use" }).click();
+  await expect(deptDialog).toHaveCount(0);
+  await expect(page.getByRole("combobox", { name: "Department", exact: true })).toHaveValue(dept);
+
+  // Branch: name, city and the organization's country (preselected).
+  await pick(page, "Branch", `Add "${branch}" as a new branch`, branch);
+  const branchDialog = page.getByRole("dialog", { name: "New branch" });
+  await branchDialog.getByLabel("City").fill("Sylhet");
+  // The country starts as the organization's when it has one; here it is chosen from the list.
+  await pick(branchDialog, "Country", "Bangladesh", "bangla");
+  await expectAccessible(page);
+  await branchDialog.getByRole("button", { name: "Add and use" }).click();
+  await expect(branchDialog).toHaveCount(0);
+  await expect(page.getByRole("combobox", { name: "Branch", exact: true })).toHaveValue(branch);
+
+  // The page form was not submitted by the dialogs: still on step 2, and the new items exist.
+  await expect(page.getByText("Step 2 of 3")).toBeVisible();
+  await noAccessSave(page);
+  await goTo(page, "Departments");
+  await expect(page.getByText(dept).first()).toBeVisible();
+});
+
+async function noAccessSave(page: import("@playwright/test").Page) {
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByLabel("Give OrgFlow access now").uncheck();
+  await page.getByRole("button", { name: "Add employee" }).click();
+  await expect(page.getByRole("link", { name: "Open profile" })).toBeVisible();
+}
 
 test("the layout works on a phone-sized screen without sideways scrolling", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });

@@ -1,8 +1,8 @@
 /** A searchable choice list in a bottom sheet. Fixed data is chosen, never typed (DESIGN.md UX
  * rule 1); lists longer than seven options get a search field (rule 2). */
-import { Check, X } from "lucide-react-native";
+import { Check, Plus, X } from "lucide-react-native";
 import { useMemo, useState } from "react";
-import { FlatList, Modal, Pressable, StyleSheet, View } from "react-native";
+import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { t } from "../strings";
@@ -10,7 +10,13 @@ import { radius, space, touch, useTheme } from "../theme";
 import { SearchField } from "./controls";
 import { Txt } from "./text";
 
-export type PickerOption = { key: string; label: string; detail?: string };
+export type PickerOption = {
+  key: string;
+  label: string;
+  detail?: string;
+  /** A heading shown above the first option of each run with the same group. */
+  group?: string;
+};
 
 const SEARCH_THRESHOLD = 7;
 
@@ -26,6 +32,18 @@ type PickerProps = {
   /** Text of the row that clears the choice (for example "All departments"); omit for required choices. */
   clearLabel?: string;
   searchPlaceholder?: string;
+  /** Always show the search field (default: only above seven options). */
+  searchable?: boolean;
+  /** The list is filtered by the caller (a server search): no local filtering, and the caller is
+   * told about every change of the search text. */
+  onSearch?: (query: string) => void;
+  /** Offer "add a new value" for the typed text when no option has exactly that text. The label
+   * function turns the typed text into the row text (for example `Add "Sales" as a new job title`). */
+  createLabel?: (text: string) => string;
+  onCreate?: (text: string) => void;
+  loading?: boolean;
+  /** Text when the list is empty and nothing is typed. */
+  emptyText?: string;
   testID?: string;
 };
 
@@ -52,18 +70,27 @@ function Sheet({
   onClose,
   clearLabel,
   searchPlaceholder,
+  searchable: forceSearch = false,
+  onSearch,
+  createLabel,
+  onCreate,
+  loading = false,
+  emptyText,
   testID = "picker",
 }: PickerProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const [query, setQuery] = useState("");
-  const searchable = options.length > SEARCH_THRESHOLD;
+  const searchable = forceSearch || Boolean(onSearch) || options.length > SEARCH_THRESHOLD;
+  const typed = query.trim();
   const shown = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    if (!needle) return options;
+    const needle = typed.toLowerCase();
+    if (!needle || onSearch) return options;
     return options.filter((o) => `${o.label} ${o.detail ?? ""}`.toLowerCase().includes(needle));
-  }, [options, query]);
-  const rows: (PickerOption | null)[] = clearLabel && !query.trim() ? [null, ...shown] : shown;
+  }, [options, typed, onSearch]);
+  const exists = options.some((o) => o.label.trim().toLowerCase() === typed.toLowerCase());
+  const create = Boolean(onCreate && createLabel && typed && !exists);
+  const rows: (PickerOption | null)[] = clearLabel && !typed ? [null, ...shown] : shown;
 
   return (
     <View style={styles.root} testID={testID}>
@@ -102,7 +129,10 @@ function Sheet({
           <View style={styles.search}>
             <SearchField
               value={query}
-              onChangeText={setQuery}
+              onChangeText={(text) => {
+                setQuery(text);
+                onSearch?.(text);
+              }}
               placeholder={searchPlaceholder ?? t("search")}
               testID={`${testID}-search`}
             />
@@ -116,37 +146,72 @@ function Sheet({
           ItemSeparatorComponent={() => (
             <View style={[styles.separator, { backgroundColor: theme.border }]} />
           )}
-          ListEmptyComponent={
-            <Txt variant="body" tone="secondary" style={styles.empty} testID={`${testID}-empty`}>
-              {t("noMatches")}
-            </Txt>
+          ListHeaderComponent={
+            create && onCreate && createLabel ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={createLabel(typed)}
+                onPress={() => onCreate(typed)}
+                android_ripple={{ color: theme.ripple }}
+                style={[styles.row, { backgroundColor: theme.primarySubtle }]}
+                testID={`${testID}-create`}
+              >
+                <Plus size={20} strokeWidth={2} color={theme.primary} />
+                <Txt variant="body" tone="primary" style={styles.rowText} numberOfLines={2}>
+                  {createLabel(typed)}
+                </Txt>
+              </Pressable>
+            ) : undefined
           }
-          renderItem={({ item }) => {
+          ListEmptyComponent={
+            loading ? (
+              <ActivityIndicator style={styles.empty} color={theme.primary} />
+            ) : (
+              <Txt variant="body" tone="secondary" style={styles.empty} testID={`${testID}-empty`}>
+                {typed || !emptyText ? t("noMatches") : emptyText}
+              </Txt>
+            )
+          }
+          renderItem={({ item, index }) => {
             const key = item?.key ?? null;
             const label = item?.label ?? clearLabel ?? "";
             const active = key === selected;
+            const previous = index > 0 ? rows[index - 1] : undefined;
+            const heading = item?.group && item.group !== previous?.group ? item.group : null;
             return (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={item?.detail ? `${label}, ${item.detail}` : label}
-                accessibilityState={{ selected: active }}
-                onPress={() => onSelect(key)}
-                android_ripple={{ color: theme.ripple }}
-                style={[styles.row, active && { backgroundColor: theme.primarySubtle }]}
-                testID={`${testID}-option-${key ?? "clear"}`}
-              >
-                <View style={styles.rowText}>
-                  <Txt variant="body" tone={active ? "primary" : "text"} numberOfLines={2}>
-                    {label}
+              <View>
+                {heading ? (
+                  <Txt
+                    variant="caption"
+                    tone="muted"
+                    style={styles.group}
+                    accessibilityRole="header"
+                  >
+                    {heading}
                   </Txt>
-                  {item?.detail ? (
-                    <Txt variant="caption" tone="muted" numberOfLines={1}>
-                      {item.detail}
+                ) : null}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={item?.detail ? `${label}, ${item.detail}` : label}
+                  accessibilityState={{ selected: active }}
+                  onPress={() => onSelect(key)}
+                  android_ripple={{ color: theme.ripple }}
+                  style={[styles.row, active && { backgroundColor: theme.primarySubtle }]}
+                  testID={`${testID}-option-${key ?? "clear"}`}
+                >
+                  <View style={styles.rowText}>
+                    <Txt variant="body" tone={active ? "primary" : "text"} numberOfLines={2}>
+                      {label}
                     </Txt>
-                  ) : null}
-                </View>
-                {active ? <Check size={20} strokeWidth={2} color={theme.primary} /> : null}
-              </Pressable>
+                    {item?.detail ? (
+                      <Txt variant="caption" tone="muted" numberOfLines={1}>
+                        {item.detail}
+                      </Txt>
+                    ) : null}
+                  </View>
+                  {active ? <Check size={20} strokeWidth={2} color={theme.primary} /> : null}
+                </Pressable>
+              </View>
             );
           }}
         />
@@ -187,5 +252,6 @@ const styles = StyleSheet.create({
     paddingVertical: space.sm,
   },
   rowText: { flex: 1 },
+  group: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.xs },
   empty: { textAlign: "center", padding: space.x3 },
 });

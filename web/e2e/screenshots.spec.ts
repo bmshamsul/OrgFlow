@@ -62,18 +62,20 @@ for (const size of SIZES) {
       await page.getByLabel("First name").fill("Nadia");
       await page.getByLabel("Last name").fill(`Karim ${scheme}${size.name}${run}`);
       await page
-        .getByLabel("Work email")
+        .getByLabel("Personal email")
         .fill(`nadia.${scheme}.${size.name}.${run}@example.invalid`);
-      await pick(page, "Country code for Work phone", "Bangladesh", "bangla");
-      await page.getByRole("textbox", { name: "Work phone" }).fill("01700 000000");
+      await pick(page, "Country code for Personal phone", "Bangladesh", "bangla");
+      await page.getByRole("textbox", { name: "Personal phone" }).fill("01700 000000");
       await page.getByRole("button", { name: "Continue" }).click();
+      await page
+        .getByLabel("Work email")
+        .fill(`nadia.work.${scheme}.${size.name}.${run}@example.invalid`);
       await pick(page, "Job title", /Product designer/, "Product designer");
       await pick(page, "Branch");
       await pick(page, "Department");
       // Manager suggestions: the department head, then people of the branch and department.
-      await page.getByRole("combobox", { name: "Manager", exact: true }).click();
-      await expect(page.getByRole("listbox", { name: "Manager" })).toBeVisible();
-      await expect(page.locator(".combo-group").first()).toBeVisible();
+      await page.getByRole("combobox", { name: "Reports to", exact: true }).click();
+      await expect(page.getByRole("listbox", { name: "Reports to" })).toBeVisible();
       await shot("add-2-job-manager-suggestions", false);
       await page.keyboard.press("Escape");
       await shot("add-2-job");
@@ -92,9 +94,9 @@ for (const size of SIZES) {
 
       // Edit placement: branch, department, then manager.
       await page.getByRole("button", { name: "Transfer" }).first().click();
-      await expect(page.getByRole("combobox", { name: "Manager", exact: true })).toBeVisible();
-      await page.getByRole("combobox", { name: "Manager", exact: true }).click();
-      await expect(page.locator(".combo-group").first()).toBeVisible();
+      await expect(page.getByRole("combobox", { name: "Reports to", exact: true })).toBeVisible();
+      await page.getByRole("combobox", { name: "Reports to", exact: true }).click();
+      await expect(page.getByRole("listbox", { name: "Reports to" })).toBeVisible();
       await shot("profile-edit-placement", false);
       await page.keyboard.press("Escape");
 

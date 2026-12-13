@@ -1,15 +1,56 @@
-import { departmentsGet, employeesGet, employeesList, type Employee } from "@orgflow/api-client";
+import {
+  employeesManagerSuggestions,
+  type ManagerSuggestion,
+  type ManagerSuggestions,
+} from "@orgflow/api-client";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
 import { call } from "../api";
-import { t } from "../strings";
+import { useBranches, useDepartments } from "../data";
+import { t, type MessageKey } from "../strings";
 import { EmployeePicker, type PersonRef, type SuggestionGroup } from "./EmployeePicker";
 
+/** Suggested managers for a placement, from the server (it knows the hierarchy and what the caller
+ * may see). ``employee`` is the person being edited: they and their reports are left out. */
+export function useManagerSuggestions(departmentId: string, branchId: string, employee?: string) {
+  return useQuery({
+    queryKey: ["manager-suggestions", { departmentId, branchId, employee: employee ?? null }],
+    queryFn: () =>
+      call(
+        employeesManagerSuggestions({
+          query: { department: departmentId, branch: branchId, employee },
+        }),
+      ),
+    enabled: Boolean(departmentId && branchId),
+    retry: false,
+    staleTime: 30_000,
+  });
+}
+
+const REASONS: Record<ManagerSuggestion["reason"], MessageKey> = {
+  team_manager: "reasonTeamManager",
+  department_head_here: "reasonDepartmentHeadHere",
+  branch_head: "reasonBranchHead",
+  department_head: "reasonDepartmentHead",
+  parent_department_head: "reasonParentDepartmentHead",
+};
+
+/** The person the server recommends, as a picker value. */
+export function recommendedPerson(
+  data: ManagerSuggestions | undefined,
+  kind: "line" | "dotted_line",
+): PersonRef | null {
+  const id =
+    kind === "line" ? data?.recommended?.manager_id : data?.recommended?.dotted_line_manager_id;
+  if (!id) return null;
+  return data?.[kind].find((s) => s.employee.id === id)?.employee ?? null;
+}
+
 /**
- * Manager chooser for an employee being placed. Once a branch and a department are chosen it offers,
- * first, the department head and the active people of that department and branch, then the rest of
- * the department in other branches, then anyone the user can search. Nothing is restricted.
+ * Chooser for the person an employee reports to (``kind="line"``) or the optional dotted-line
+ * manager. Once a branch and a department are chosen the server's suggestions come first, each with
+ * the reason; anyone the user can see can still be found by search.
  */
 export function ManagerPicker({
   label,
@@ -19,68 +60,47 @@ export function ManagerPicker({
   branchId,
   exclude,
   error,
+  kind = "line",
+  hint,
+  note,
 }: {
   label: string;
   value: PersonRef | null;
   onChange: (employee: PersonRef | null) => void;
   departmentId: string;
   branchId: string;
-  /** The employee being placed (never offered as their own manager). */
+  /** The employee being placed (never offered, nor their reports). */
   exclude?: string;
   error?: string;
+  kind?: "line" | "dotted_line";
+  hint?: string;
+  /** Shown under the field, for example that the value is a suggestion. */
+  note?: string;
 }) {
-  const ready = Boolean(departmentId && branchId);
-  const department = useQuery({
-    queryKey: ["department", departmentId],
-    queryFn: () => call(departmentsGet({ path: { department_id: departmentId } })),
-    enabled: ready,
-    retry: false,
-    staleTime: 30_000,
-  });
-  const headId = department.data?.head_id ?? "";
-  const head = useQuery({
-    queryKey: ["employee", headId],
-    queryFn: () => call(employeesGet({ path: { employee_id: headId } })),
-    enabled: ready && Boolean(headId),
-    retry: false,
-    staleTime: 30_000,
-  });
-  const here = useQuery({
-    queryKey: ["employees", { suggest: "department-branch", departmentId, branchId }],
-    queryFn: () =>
-      call(employeesList({ query: { department: departmentId, branch: branchId, page_size: 50 } })),
-    enabled: ready,
-    retry: false,
-    staleTime: 30_000,
-  });
-  const elsewhere = useQuery({
-    queryKey: ["employees", { suggest: "department", departmentId }],
-    queryFn: () => call(employeesList({ query: { department: departmentId, page_size: 50 } })),
-    enabled: ready,
-    retry: false,
-    staleTime: 30_000,
-  });
+  const suggestions = useManagerSuggestions(departmentId, branchId, exclude);
+  const departments = useDepartments();
+  const branches = useBranches();
+  const departmentName = departments.data?.find((d) => d.id === departmentId)?.name ?? "";
+  const branchName = branches.data?.find((b) => b.id === branchId)?.name ?? "";
 
   const groups = useMemo<SuggestionGroup[] | undefined>(() => {
-    if (!ready) return undefined;
-    const active = (e: Employee) => e.status === "active" && e.id !== exclude;
-    const lead: Employee[] = head.data && active(head.data) ? [head.data] : [];
-    const leadIds = new Set(lead.map((p) => p.id));
-    const sameBoth = (here.data?.results ?? []).filter((e) => active(e) && !leadIds.has(e.id));
-    const taken = new Set([...leadIds, ...sameBoth.map((p) => p.id)]);
-    const others = (elsewhere.data?.results ?? []).filter(
-      (e) => active(e) && !taken.has(e.id) && e.branch?.id !== branchId,
-    );
+    const list = suggestions.data?.[kind];
+    if (!list || list.length === 0) return undefined;
     return [
       {
         label: t("suggested"),
-        people: [...lead, ...sameBoth],
-        note: Object.fromEntries(lead.map((p) => [p.id, t("departmentHeadSuggestion")])),
+        people: list.map((s) => s.employee),
+        note: Object.fromEntries(
+          list.map((s) => [
+            s.employee.id,
+            t(REASONS[s.reason], { department: departmentName, branch: branchName }),
+          ]),
+        ),
       },
-      { label: t("sameDepartmentOtherBranches"), people: others },
     ];
-  }, [ready, head.data, here.data, elsewhere.data, exclude, branchId]);
+  }, [suggestions.data, kind, departmentName, branchName]);
 
+  const shownHint = [hint, note].filter(Boolean).join(" ") || undefined;
   return (
     <EmployeePicker
       label={label}
@@ -89,7 +109,7 @@ export function ManagerPicker({
       exclude={exclude}
       error={error}
       groups={groups}
-      hint={ready ? t("managerSuggestHint") : undefined}
+      hint={shownHint}
     />
   );
 }

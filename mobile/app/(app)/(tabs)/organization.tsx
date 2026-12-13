@@ -16,6 +16,7 @@ import {
   Flag,
   Globe,
   ListTree,
+  Plus,
   Mail,
   MapPin,
   Network,
@@ -23,10 +24,11 @@ import {
   Scale,
   Store,
 } from "lucide-react-native";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { router } from "expo-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { router, useFocusEffect } from "expo-router";
 import { Pressable, StyleSheet, View } from "react-native";
 
+import { adminAccess } from "../../../src/admin/permissions";
 import { departmentTree } from "../../../src/departmentTree";
 import { capitalize } from "../../../src/format";
 import { accessFor } from "../../../src/navigation";
@@ -38,6 +40,7 @@ import {
   Button,
   EmptyState,
   ErrorText,
+  Fab,
   ListGroup,
   ListRow,
   Screen,
@@ -50,11 +53,13 @@ import {
 
 type Mode = "departments" | "branches" | "about";
 
-/** Organization: the department tree, branches and (with permission) the organization profile,
- * all read-only. Changes are made on the web. */
+/** Organization: the department tree, branches and (with permission) the organization profile.
+ * Adding departments and branches (with the matching permission) starts here; changes to one are
+ * made on its page. */
 export default function OrganizationScreen() {
   const { me } = useSession();
   const access = accessFor(me);
+  const admin = adminAccess(me);
   const [mode, setMode] = useState<Mode>("departments");
   const [departments, setDepartments] = useState<Department[] | null>(null);
   const [branches, setBranches] = useState<Branch[] | null>(null);
@@ -87,6 +92,15 @@ export default function OrganizationScreen() {
     setAttempt((n) => n + 1);
   }, []);
 
+  // Back from an add or edit form: show the change.
+  const seen = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (seen.current) reload();
+      seen.current = true;
+    }, [reload]),
+  );
+
   const segments = [
     { key: "departments", label: t("departments"), testID: "segment-departments" },
     { key: "branches", label: t("branches"), testID: "segment-branches" },
@@ -98,6 +112,26 @@ export default function OrganizationScreen() {
   return (
     <Screen
       title={t("organization")}
+      overlay={
+        mode === "departments" && admin.manageDepartments ? (
+          <Fab
+            label={t("newDepartment")}
+            icon={Plus}
+            onPress={() => router.push("/department/new")}
+            testID="add-department"
+          />
+        ) : mode === "branches" && admin.manageBranches ? (
+          <Fab
+            label={t("newBranch")}
+            icon={Plus}
+            onPress={() => router.push("/branch/new")}
+            testID="add-branch"
+          />
+        ) : undefined
+      }
+      contentStyle={
+        admin.manageDepartments || admin.manageBranches ? { paddingBottom: 96 } : undefined
+      }
       refreshing={refreshing}
       onRefresh={() => {
         setRefreshing(true);

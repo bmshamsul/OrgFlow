@@ -10,6 +10,7 @@ import {
 } from "@orgflow/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  CircleAlert,
   Ellipsis,
   Lock,
   Plus,
@@ -221,6 +222,12 @@ export function RoleEditor() {
     },
   });
 
+  // A sensitive right (personal contact) can be given only by someone who may grant sensitive rights.
+  const refusedSensitive =
+    save.error instanceof ApiError &&
+    (save.error.status === 403 || save.error.code === "FORBIDDEN") &&
+    grants.some((g) => g.permission === "people.employee.view_personal");
+
   async function act(action: () => Promise<unknown>, message: string, after?: () => void) {
     setActionError(null);
     try {
@@ -282,7 +289,14 @@ export function RoleEditor() {
         <Notice>{t("readOnlyAccess")}</Notice>
       ) : null}
       {stored?.aligned && !readOnly ? <Notice>{t("alignedNotice")}</Notice> : null}
-      <ErrorBanner error={actionError ?? save.error ?? permissions.error} />
+      {refusedSensitive ? (
+        <div role="alert" className="banner banner-error">
+          <CircleAlert size={18} aria-hidden="true" />
+          <span>{t("sensitiveGrantRefused")}</span>
+        </div>
+      ) : (
+        <ErrorBanner error={actionError ?? save.error ?? permissions.error} />
+      )}
       <form
         noValidate
         className="editor-layout"

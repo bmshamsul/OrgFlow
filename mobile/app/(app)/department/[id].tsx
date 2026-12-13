@@ -1,21 +1,31 @@
 import {
+  departmentsDeactivate,
   departmentsGet,
   departmentsList,
+  departmentsReactivate,
   employeesGet,
   type Department,
 } from "@orgflow/api-client";
 import type { Employee } from "@orgflow/api-client";
-import { Network, Workflow } from "lucide-react-native";
-import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
+import { Network, Pencil, Plus, Power, PowerOff, Workflow } from "lucide-react-native";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { StyleSheet, View } from "react-native";
 
+import { call, errorText, type Outcome } from "../../../src/admin/api";
+import { takeFlash } from "../../../src/admin/flash";
+import { adminAccess } from "../../../src/admin/permissions";
 import { PeopleList } from "../../../src/PeopleList";
 import { accessFor } from "../../../src/navigation";
 import { useSession } from "../../../src/SessionContext";
 import { t } from "../../../src/strings";
+import { space } from "../../../src/theme";
 import {
+  Button,
   Chip,
+  ConfirmDialog,
   EmptyState,
+  ErrorText,
   ListGroup,
   ListRow,
   Notice,
@@ -24,6 +34,7 @@ import {
   Screen,
   SectionCard,
   Skeleton,
+  Snackbar,
   StatusPill,
 } from "../../../src/ui";
 
@@ -37,6 +48,22 @@ export default function DepartmentPage() {
 function DepartmentView({ id }: { id: string }) {
   const { me } = useSession();
   const access = accessFor(me);
+  const admin = adminAccess(me);
+  const [nonce, setNonce] = useState(0);
+  const [message, setMessage] = useState("");
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState("");
+  const first = useRef(true);
+  // Back from the edit form: reload and show what it saved.
+  useFocusEffect(
+    useCallback(() => {
+      const saved = takeFlash();
+      if (saved) setMessage(saved);
+      if (first.current) first.current = false;
+      else setNonce((n) => n + 1);
+    }, []),
+  );
   const [department, setDepartment] = useState<Department | null>(null);
   const [all, setAll] = useState<Department[]>([]);
   const [head, setHead] = useState<Employee | null>(null);
@@ -58,7 +85,33 @@ function DepartmentView({ id }: { id: string }) {
     return () => {
       active = false;
     };
-  }, [id]);
+  }, [id, nonce]);
+
+  async function setActive(active: boolean, confirmed = false) {
+    setBusy(true);
+    setActionError("");
+    const result: Outcome<unknown> = active
+      ? await call(departmentsReactivate({ path: { department_id: id } }))
+      : await call(
+          departmentsDeactivate({
+            path: { department_id: id },
+            body: confirmed ? { confirm: true } : {},
+          }),
+        );
+    setBusy(false);
+    if (result.ok) {
+      setConfirming(false);
+      setMessage(active ? t("departmentReactivated") : t("departmentDeactivated"));
+      setNonce((n) => n + 1);
+      return;
+    }
+    const needs = result.details.some((d) => d.code === "CONFIRMATION_REQUIRED");
+    if (needs && !confirmed) setConfirming(true);
+    else {
+      setConfirming(false);
+      setActionError(errorText(result));
+    }
+  }
 
   const headId = department?.head_id ?? null;
   useEffect(() => {
@@ -108,11 +161,46 @@ function DepartmentView({ id }: { id: string }) {
     .join(" · ");
 
   return (
-    <Screen testID="department-page">
+    <Screen
+      testID="department-page"
+      overlay={<Snackbar message={message} onDismiss={() => setMessage("")} />}
+    >
       <PageHeader icon={Network} title={department.name} subtitle={counts || undefined}>
         {department.code ? <Chip label={department.code} /> : null}
         {department.is_active ? null : <StatusPill label={t("inactiveLabel")} tone="neutral" />}
       </PageHeader>
+
+      <ErrorText testID="department-action-error">{actionError}</ErrorText>
+      {admin.manageDepartments ? (
+        <View style={styles.actions}>
+          {department.is_active ? (
+            <>
+              <View style={styles.action}>
+                <Button
+                  label={t("edit")}
+                  icon={Pencil}
+                  kind="outlined"
+                  onPress={() =>
+                    router.push({ pathname: "/department/edit", params: { id: department.id } })
+                  }
+                  testID="edit-department"
+                />
+              </View>
+              <View style={styles.action}>
+                <Button
+                  label={t("addSubDepartment")}
+                  icon={Plus}
+                  kind="outlined"
+                  onPress={() =>
+                    router.push({ pathname: "/department/new", params: { parent: department.id } })
+                  }
+                  testID="add-sub-department"
+                />
+              </View>
+            </>
+          ) : null}
+        </View>
+      ) : null}
 
       {parent || head || headId ? (
         <SectionCard padded={false}>
@@ -168,6 +256,42 @@ function DepartmentView({ id }: { id: string }) {
       ) : (
         <Notice>{t("peopleHidden")}</Notice>
       )}
+      {admin.manageDepartments ? (
+        <SectionCard padded={false}>
+          {department.is_active ? (
+            <ListRow
+              icon={PowerOff}
+              title={t("deactivate")}
+              danger
+              onPress={() => void setActive(false)}
+              testID="deactivate-department"
+            />
+          ) : (
+            <ListRow
+              icon={Power}
+              title={t("reactivate")}
+              onPress={() => void setActive(true)}
+              testID="reactivate-department"
+            />
+          )}
+        </SectionCard>
+      ) : null}
+      <ConfirmDialog
+        visible={confirming}
+        danger
+        title={t("deactivateDepartmentTitle", { name: department.name })}
+        body={t("confirmDeactivate")}
+        confirmLabel={t("deactivate")}
+        busy={busy}
+        onCancel={() => setConfirming(false)}
+        onConfirm={() => void setActive(false, true)}
+        testID="confirm-deactivate-department"
+      />
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  actions: { flexDirection: "row", gap: space.md },
+  action: { flex: 1 },
+});

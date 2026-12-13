@@ -6,11 +6,13 @@ import {
   type Department,
   type Employee,
 } from "@orgflow/api-client";
-import { SearchX } from "lucide-react-native";
-import { router } from "expo-router";
+import { SearchX, UserPlus } from "lucide-react-native";
+import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FlatList, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 
+import { adminAccess } from "../../../src/admin/permissions";
+import { useSession } from "../../../src/SessionContext";
 import { personDetail } from "../../../src/format";
 import { t } from "../../../src/strings";
 import { space, useTheme } from "../../../src/theme";
@@ -18,6 +20,7 @@ import {
   Button,
   EmptyState,
   ErrorText,
+  Fab,
   FilterChip,
   Picker,
   PersonRow,
@@ -32,6 +35,8 @@ const PAGE_SIZE = 25;
 /** Read-only employee directory; the server filters it to the caller's scope. */
 export default function Directory() {
   const theme = useTheme();
+  const { me } = useSession();
+  const admin = adminAccess(me);
   const [query, setQuery] = useState("");
   const [rows, setRows] = useState<Employee[]>([]);
   const [page, setPage] = useState(1);
@@ -102,10 +107,20 @@ export default function Directory() {
     [departmentId, branchId],
   );
 
+  // Back from the add-employee form: reload so the new person shows.
+  const seen = useRef(false);
+  const [focusTick, setFocusTick] = useState(0);
+  useFocusEffect(
+    useCallback(() => {
+      if (seen.current) setFocusTick((n) => n + 1);
+      seen.current = true;
+    }, []),
+  );
+
   useEffect(() => {
     const timer = setTimeout(() => void load(query, 1), query ? 300 : 0);
     return () => clearTimeout(timer);
-  }, [query, load]);
+  }, [query, load, focusTick]);
 
   const more = () => {
     if (!busy.current && rows.length < count) void load(query, page + 1);
@@ -115,6 +130,16 @@ export default function Directory() {
   return (
     <Screen
       title={t("tabPeople")}
+      overlay={
+        admin.addEmployee ? (
+          <Fab
+            label={t("newEmployee")}
+            icon={UserPlus}
+            onPress={() => router.push("/employee/new")}
+            testID="add-employee"
+          />
+        ) : undefined
+      }
       subtitle={count && !first ? t("peopleCount", { count }) : undefined}
       scroll={false}
     >
@@ -165,6 +190,7 @@ export default function Directory() {
           data={rows}
           keyExtractor={(item) => item.id}
           keyboardShouldPersistTaps="handled"
+          contentContainerStyle={admin.addEmployee ? styles.fabSpace : undefined}
           style={[styles.list, { backgroundColor: theme.surface, borderTopColor: theme.border }]}
           refreshControl={
             <RefreshControl
@@ -264,4 +290,5 @@ const styles = StyleSheet.create({
   list: { flex: 1, borderTopWidth: StyleSheet.hairlineWidth },
   separator: { height: StyleSheet.hairlineWidth, marginLeft: 72 },
   footer: { padding: space.lg },
+  fabSpace: { paddingBottom: 96 },
 });

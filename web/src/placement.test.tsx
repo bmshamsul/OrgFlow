@@ -308,64 +308,6 @@ describe("add department", () => {
 // --- manager suggestions --------------------------------------------------------------------------
 
 describe("manager suggestions", () => {
-  it("lists the department head, then the department and branch, then the rest of the department", async () => {
-    const asked: string[] = [];
-    const head = person("h1", "Hana Head", "b2");
-    server.use(
-      http.get("*/api/v1/departments/d1", () =>
-        HttpResponse.json({ ...department, head_id: "h1" }),
-      ),
-      http.get("*/api/v1/employees/h1", () => HttpResponse.json(head)),
-      http.get("*/api/v1/employees", ({ request }) => {
-        const url = new URL(request.url);
-        asked.push(url.search);
-        if (url.searchParams.get("branch"))
-          return listOf([person("self", "Sam Self"), person("e1", "Asha Rahman")]);
-        if (url.searchParams.get("department"))
-          return listOf([
-            head,
-            person("e1", "Asha Rahman"),
-            person("e2", "Bilal Khan", "b2"),
-            person("self", "Sam Self"),
-          ]);
-        return listOf([person("e1", "Asha Rahman"), person("e9", "Zed Outsider", "b2")]);
-      }),
-    );
-    inProviders(
-      <ManagerPicker
-        label="Manager"
-        value={null}
-        onChange={() => undefined}
-        departmentId="d1"
-        branchId="b1"
-        exclude="self"
-      />,
-    );
-    expect(screen.getByText("Suggested from the branch and department you chose.")).toBeTruthy();
-    fireEvent.focus(screen.getByRole("combobox", { name: "Manager" }));
-    await screen.findByRole("option", { name: /Hana Head/ });
-    await screen.findByRole("option", { name: /Zed Outsider/ });
-    const list = screen.getByRole("listbox", { name: "Manager" });
-    const order = Array.from(list.querySelectorAll(".combo-group, .combo-label")).map(
-      (node) => node.textContent,
-    );
-    expect(order).toEqual([
-      "Suggested",
-      "Hana Head",
-      "Asha Rahman",
-      "Same department, other branches",
-      "Bilal Khan",
-      "Everyone else",
-      "Zed Outsider",
-    ]);
-    expect(within(list).getByText("Department head")).toBeTruthy();
-    expect(
-      asked.some(
-        (q) => q.includes("department=d1") && q.includes("branch=b1") && q.includes("page_size=50"),
-      ),
-    ).toBe(true);
-  });
-
   it("offers no suggestions until a branch and a department are chosen", async () => {
     server.use(http.get("*/api/v1/employees", () => listOf([person("e1", "Asha Rahman")])));
     inProviders(
@@ -377,7 +319,6 @@ describe("manager suggestions", () => {
         branchId=""
       />,
     );
-    expect(screen.queryByText("Suggested from the branch and department you chose.")).toBeNull();
     fireEvent.focus(screen.getByRole("combobox", { name: "Manager" }));
     await screen.findByRole("option", { name: /Asha Rahman/ });
     expect(screen.queryByText("Suggested")).toBeNull();

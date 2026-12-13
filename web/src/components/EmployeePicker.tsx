@@ -8,8 +8,14 @@ import { Combobox, type ComboOption } from "./Combobox";
 
 export type PersonRef = Pick<Employee, "id" | "employee_code" | "full_name">;
 
+type Person = PersonRef & { job_title?: string };
+
 /** People offered before (and above) the search results, in this order, under a group heading. */
-export type SuggestionGroup = { label: string; people: Employee[]; note?: Record<string, string> };
+export type SuggestionGroup = {
+  label: string;
+  people: Person[];
+  note?: Record<string, string>;
+};
 
 /** Pick an employee by searching the directory (only employees the user can see are offered).
  * ``groups`` put suggested people first; nothing is restricted, anyone found by search can be chosen. */
@@ -53,7 +59,7 @@ export function EmployeePicker({
   const suggested = groups?.some((g) => g.people.length > 0) ?? false;
   const { options, pool } = useMemo(() => {
     const seen = new Set<string>();
-    const found: Employee[] = [];
+    const found: Person[] = [];
     const place = new Map<string, { group: number; at: number }>();
     (groups ?? []).forEach((g, group) =>
       g.people.forEach((p, at) => {
@@ -66,14 +72,16 @@ export function EmployeePicker({
       .flatMap((g) => g.people)
       .filter((p) => {
         if (!searched) return true;
-        return `${p.full_name} ${p.employee_code} ${p.job_title}`.toLowerCase().includes(searched);
+        return `${p.full_name} ${p.employee_code} ${p.job_title ?? ""}`
+          .toLowerCase()
+          .includes(searched);
       });
     for (const p of [...fromGroups, ...(people ?? [])]) {
       if (p.id === exclude || seen.has(p.id)) continue;
       seen.add(p.id);
       found.push(p);
     }
-    const rank = (p: Employee) => {
+    const rank = (p: Person) => {
       const at = place.get(p.id);
       return at ? at.group * 1000 + at.at : Number.MAX_SAFE_INTEGER;
     };

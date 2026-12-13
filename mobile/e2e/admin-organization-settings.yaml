@@ -1,0 +1,56 @@
+# Change the organization name and a setting on the phone, save, and see the confirmation.
+# Run by scripts/e2e-mobile.sh as the Administrator account. Needs: organization.profile.view, organization.profile.update
+# and organization.settings.manage. Env: SERVER, HOST, EMAIL, PASSWORD.
+appId: dev.orgflow.mobile
+---
+- launchApp:
+    clearState: true
+- runFlow: connect-and-sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: "section-profile"
+    timeout: 15000
+- tapOn:
+    id: "section-profile"
+- scrollUntilVisible:
+    element:
+      id: "admin-organization"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "admin-organization"
+- extendedWaitUntil:
+    visible:
+      id: "org-name"
+    timeout: 10000
+- takeScreenshot: admin-30-organization
+- tapOn:
+    id: "org-name"
+- eraseText: 60
+- inputText: "Maestro Organization"
+- hideKeyboard
+# Fixed lists are chosen from a searchable sheet.
+- scrollUntilVisible:
+    element:
+      id: "org-timezone"
+- tapOn:
+    id: "org-timezone"
+- extendedWaitUntil:
+    visible:
+      id: "picker-org-timezone-search"
+    timeout: 10000
+- tapOn:
+    id: "picker-org-timezone-search"
+- inputText: "Dhaka"
+- takeScreenshot: admin-31-timezone-picker
+- tapOn:
+    id: "picker-org-timezone-option-Asia/Dhaka"
+- scrollUntilVisible:
+    element:
+      id: "org-save"
+- takeScreenshot: admin-32-organization-settings
+- tapOn:
+    id: "org-save"
+- extendedWaitUntil:
+    visible: "Organization saved"
+    timeout: 10000

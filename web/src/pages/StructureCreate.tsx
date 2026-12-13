@@ -12,6 +12,7 @@ import { useMemo, useState, type FormEvent } from "react";
 
 import { ApiError, call } from "../api";
 import { Combobox } from "../components/Combobox";
+import { DepartmentSelect } from "../components/OrgChoice";
 import { EmployeePicker, type PersonRef, type SuggestionGroup } from "../components/EmployeePicker";
 import { PhoneField } from "../components/PhoneField";
 import { Stepper } from "../components/Stepper";
@@ -111,10 +112,6 @@ function DepartmentFlow({ onAnother }: { onAnother: () => void }) {
   const fieldMsg = (field: string) => problem[field] ?? fieldError(error, field);
 
   const parentId = parent === TOP ? "" : parent;
-  const options = useMemo(() => {
-    const list = departmentComboOptions(departments.data);
-    return mayTop ? [{ value: TOP, label: t("topLevel") }, ...list] : list;
-  }, [departments.data, mayTop]);
   const parentName = parentId
     ? departmentComboOptions(departments.data).find((o) => o.value === parentId)?.label
     : undefined;
@@ -247,15 +244,14 @@ function DepartmentFlow({ onAnother }: { onAnother: () => void }) {
         {step === 2 ? (
           <SectionCard title={t("sectionPlaceDepartment")}>
             <div className="form-grid">
-              <Combobox
+              <DepartmentSelect
                 label={t("parent")}
                 value={parent}
                 onChange={(value) => {
                   setParent(value);
                   setProblem({});
                 }}
-                options={options}
-                placeholder={t("selectDepartment")}
+                extra={mayTop ? [{ value: TOP, label: t("topLevel") }] : []}
                 hint={t("parentHelp")}
                 error={fieldMsg("parent_id")}
               />
@@ -317,6 +313,7 @@ const BRANCH_STEP: Record<string, number> = {
   city: 2,
   address: 2,
   phone: 2,
+  head_id: 2,
 };
 
 export function BranchCreate() {
@@ -337,6 +334,9 @@ function BranchFlow({ onAnother }: { onAnother: () => void }) {
     address: "",
     phone: "",
   });
+  const { me } = useSession();
+  const mayPickHead = moduleOn(me, "people") && can(me, "people.employee.view");
+  const [head, setHead] = useState<PersonRef | null>(null);
   const [problem, setProblem] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -360,7 +360,12 @@ function BranchFlow({ onAnother }: { onAnother: () => void }) {
     try {
       const made = await call(
         branchesCreate({
-          body: { ...draft, name: draft.name.trim(), code: draft.code.trim() },
+          body: {
+            ...draft,
+            name: draft.name.trim(),
+            code: draft.code.trim(),
+            head_id: head?.id ?? null,
+          },
         }),
       );
       await queryClient.invalidateQueries({ queryKey: ["branches"] });
@@ -435,38 +440,52 @@ function BranchFlow({ onAnother }: { onAnother: () => void }) {
             </div>
           </SectionCard>
         ) : (
-          <SectionCard title={t("sectionLocation")}>
-            <div className="form-grid">
-              <Combobox
-                label={t("country")}
-                value={draft.country}
-                onChange={(value) => setDraft((d) => ({ ...d, country: value }))}
-                options={countryOptions(reference.data)}
-                placeholder={t("selectCountry")}
-                clearable
-                error={fieldMsg("country")}
-              />
-              <TextField
-                label={t("city")}
-                value={draft.city}
-                onChange={(e) => setDraft({ ...draft, city: e.target.value })}
-                error={fieldMsg("city")}
-              />
-              <TextField
-                label={t("address")}
-                value={draft.address}
-                onChange={(e) => setDraft({ ...draft, address: e.target.value })}
-                error={fieldMsg("address")}
-              />
-              <PhoneField
-                label={t("phone")}
-                value={draft.phone}
-                defaultCountry={draft.country}
-                onChange={(value) => setDraft((d) => ({ ...d, phone: value }))}
-                error={fieldMsg("phone")}
-              />
-            </div>
-          </SectionCard>
+          <>
+            <SectionCard title={t("sectionLocation")}>
+              <div className="form-grid">
+                <Combobox
+                  label={t("country")}
+                  value={draft.country}
+                  onChange={(value) => setDraft((d) => ({ ...d, country: value }))}
+                  options={countryOptions(reference.data)}
+                  placeholder={t("selectCountry")}
+                  clearable
+                  error={fieldMsg("country")}
+                />
+                <TextField
+                  label={t("city")}
+                  value={draft.city}
+                  onChange={(e) => setDraft({ ...draft, city: e.target.value })}
+                  error={fieldMsg("city")}
+                />
+                <TextField
+                  label={t("address")}
+                  value={draft.address}
+                  onChange={(e) => setDraft({ ...draft, address: e.target.value })}
+                  error={fieldMsg("address")}
+                />
+                <PhoneField
+                  label={t("phone")}
+                  value={draft.phone}
+                  defaultCountry={draft.country}
+                  onChange={(value) => setDraft((d) => ({ ...d, phone: value }))}
+                  error={fieldMsg("phone")}
+                />
+              </div>
+            </SectionCard>
+            {mayPickHead ? (
+              <SectionCard title={t("branchHead")} description={t("branchHeadOptionalHelp")}>
+                <div className="form-grid">
+                  <EmployeePicker
+                    label={t("branchHeadPicker")}
+                    value={head}
+                    onChange={setHead}
+                    error={fieldMsg("head_id")}
+                  />
+                </div>
+              </SectionCard>
+            ) : null}
+          </>
         )}
         <Navigation
           step={step}

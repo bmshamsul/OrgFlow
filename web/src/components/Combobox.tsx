@@ -80,6 +80,9 @@ type Props = {
   emptyText?: string;
   /** Lets people choose text that is not in the list yet; returns the label of that row. */
   createLabel?: (text: string) => string;
+  /** With ``createLabel``: choosing the "add" row calls this with the typed text (to open a form)
+   * instead of setting the value. The text is not kept when the field loses focus. */
+  onCreate?: (text: string) => void;
 };
 
 export function Combobox({
@@ -101,6 +104,7 @@ export function Combobox({
   onOpen,
   emptyText,
   createLabel,
+  onCreate,
 }: Props) {
   const generated = useId();
   const inputId = id ?? `${generated}-input`;
@@ -170,6 +174,11 @@ export function Combobox({
   }, [onQueryChange]);
 
   function choose(option: ComboOption) {
+    if (option.isNew && onCreate) {
+      close();
+      onCreate(option.value);
+      return;
+    }
     onChange(option.value);
     close();
   }
@@ -276,7 +285,7 @@ export function Combobox({
           onBlur={() => {
             // Leaving a field that accepts new values keeps typed text that matches nothing.
             const only = shown.length === 1 ? shown[0] : undefined;
-            if (only?.isNew) choose(only);
+            if (only?.isNew && !onCreate) choose(only);
             else close();
           }}
           onKeyDown={onKeyDown}

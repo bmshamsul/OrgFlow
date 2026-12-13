@@ -34,7 +34,12 @@ import { ConfirmDialog } from "../components/Dialog";
 import { EmployeeCodeField } from "../components/EmployeeCodeField";
 import { JobTitleField } from "../components/JobTitleField";
 import { EmployeePicker, type PersonRef } from "../components/EmployeePicker";
-import { ManagerPicker } from "../components/ManagerPicker";
+import {
+  ManagerPicker,
+  recommendedPerson,
+  useManagerSuggestions,
+} from "../components/ManagerPicker";
+import { BranchSelect, DepartmentSelect } from "../components/OrgChoice";
 import { PhoneField } from "../components/PhoneField";
 import { Stepper } from "../components/Stepper";
 import { Menu, MenuItem } from "../components/Menu";
@@ -260,6 +265,8 @@ export function EmployeeList() {
 type Draft = {
   first_name: string;
   last_name: string;
+  personal_email: string;
+  personal_phone: string;
   work_email: string;
   work_phone: string;
   employee_code: string;
@@ -268,8 +275,18 @@ type Draft = {
 };
 
 const STEP_FIELDS: Record<number, string[]> = {
-  1: ["first_name", "last_name", "work_email", "work_phone"],
-  2: ["employee_code", "job_title", "joined_on", "department_id", "branch_id", "manager_id"],
+  1: ["first_name", "last_name", "personal_email", "personal_phone"],
+  2: [
+    "work_email",
+    "work_phone",
+    "employee_code",
+    "job_title",
+    "joined_on",
+    "department_id",
+    "branch_id",
+    "manager_id",
+    "dotted_line_manager_id",
+  ],
 };
 
 type Outcome = {
@@ -288,8 +305,6 @@ function CreateFlow({ onAnother }: { onAnother: () => void }) {
   const { me } = useSession();
   const toast = useToast();
   const queryClient = useQueryClient();
-  const departments = useDepartments();
-  const branches = useBranches();
   const mayGiveAccess = can(me, "accounts.user.create") && can(me, "accounts.user.assign_role");
   const roles = useRoles(mayGiveAccess);
   const total = mayGiveAccess ? 3 : 2;
@@ -297,6 +312,8 @@ function CreateFlow({ onAnother }: { onAnother: () => void }) {
   const [draft, setDraft] = useState<Draft>({
     first_name: "",
     last_name: "",
+    personal_email: "",
+    personal_phone: "",
     work_email: "",
     work_phone: "",
     employee_code: "",
@@ -307,7 +324,15 @@ function CreateFlow({ onAnother }: { onAnother: () => void }) {
   const [manualCode, setManualCode] = useState(false);
   const [department, setDepartment] = useState("");
   const [branch, setBranch] = useState("");
-  const [manager, setManager] = useState<PersonRef | null>(null);
+  // What the user picked; ``undefined`` means "not chosen yet", so the server's recommendation
+  // applies and follows the placement. A choice (even "nobody") is never overwritten.
+  const [managerChoice, setManagerChoice] = useState<PersonRef | null | undefined>(undefined);
+  const [dottedChoice, setDottedChoice] = useState<PersonRef | null | undefined>(undefined);
+  const suggestions = useManagerSuggestions(department, branch);
+  const manager =
+    managerChoice !== undefined ? managerChoice : recommendedPerson(suggestions.data, "line");
+  const dotted =
+    dottedChoice !== undefined ? dottedChoice : recommendedPerson(suggestions.data, "dotted_line");
   const [giveAccess, setGiveAccess] = useState(true);
   const [accessEmail, setAccessEmail] = useState<string | null>(null);
   const [roleId, setRoleId] = useState("");
@@ -319,7 +344,7 @@ function CreateFlow({ onAnother }: { onAnother: () => void }) {
   const roleList = roles.data;
   const defaultRole = roleList?.find((r) => r.is_active && r.name.toLowerCase() === "employee");
   const chosenRole = roleId || defaultRole?.id || "";
-  const email = accessEmail ?? draft.work_email;
+  const email = accessEmail ?? (draft.work_email || draft.personal_email);
   const set = (key: keyof Draft, value: string) => setDraft((d) => ({ ...d, [key]: value }));
   const labels = [t("stepPersonal"), t("stepJob"), ...(mayGiveAccess ? [t("stepAccess")] : [])];
   const fieldMsg = (field: string) => problem[field] ?? fieldError(error, field);
@@ -353,12 +378,15 @@ function CreateFlow({ onAnother }: { onAnother: () => void }) {
         employeesCreate({
           body: {
             ...draft,
+            personal_email: draft.personal_email.trim() || undefined,
+            personal_phone: draft.personal_phone || undefined,
             // No code: the server assigns the next one of the sequence.
             employee_code: manualCode ? draft.employee_code.trim() || undefined : undefined,
             joined_on: draft.joined_on || null,
             department_id: department,
             branch_id: branch,
             manager_id: manager?.id ?? null,
+            dotted_line_manager_id: dotted?.id ?? null,
           },
         }),
       );
@@ -482,7 +510,7 @@ function CreateFlow({ onAnother }: { onAnother: () => void }) {
         <ErrorBanner error={error} />
         <p className="step-count muted">{t("stepOf", { step, total })}</p>
         {step === 1 ? (
-          <SectionCard title={t("sectionPersonal")}>
+          <SectionCard title={t("sectionPersonal")} description={t("personalContactHelp")}>
             <div className="form-grid">
               <TextField
                 label={t("firstName")}
@@ -497,25 +525,39 @@ function CreateFlow({ onAnother }: { onAnother: () => void }) {
                 error={fieldMsg("last_name")}
               />
               <TextField
-                label={t("workEmail")}
+                label={t("personalEmail")}
                 type="email"
-                value={draft.work_email}
-                onChange={(e) => set("work_email", e.target.value)}
-                error={fieldMsg("work_email")}
+                autoComplete="off"
+                value={draft.personal_email}
+                onChange={(e) => set("personal_email", e.target.value)}
+                error={fieldMsg("personal_email")}
               />
               <PhoneField
-                label={t("workPhone")}
-                value={draft.work_phone}
-                onChange={(value) => set("work_phone", value)}
-                error={fieldMsg("work_phone")}
+                label={t("personalPhone")}
+                value={draft.personal_phone}
+                onChange={(value) => set("personal_phone", value)}
+                error={fieldMsg("personal_phone")}
               />
             </div>
           </SectionCard>
         ) : null}
         {step === 2 ? (
           <>
-            <SectionCard title={t("sectionWork")}>
+            <SectionCard title={t("sectionWork")} description={t("workContactHint")}>
               <div className="form-grid">
+                <TextField
+                  label={t("workEmail")}
+                  type="email"
+                  value={draft.work_email}
+                  onChange={(e) => set("work_email", e.target.value)}
+                  error={fieldMsg("work_email")}
+                />
+                <PhoneField
+                  label={t("workPhone")}
+                  value={draft.work_phone}
+                  onChange={(value) => set("work_phone", value)}
+                  error={fieldMsg("work_phone")}
+                />
                 <EmployeeCodeField
                   value={draft.employee_code}
                   manual={manualCode}
@@ -539,29 +581,41 @@ function CreateFlow({ onAnother }: { onAnother: () => void }) {
             </SectionCard>
             <SectionCard title={t("sectionPlacement")}>
               <div className="form-grid">
-                <Combobox
+                <BranchSelect
                   label={t("branch")}
                   value={branch}
                   onChange={setBranch}
-                  options={branchOptions(branches.data)}
-                  placeholder={t("selectBranch")}
                   error={fieldMsg("branch_id")}
                 />
-                <Combobox
+                <DepartmentSelect
                   label={t("department")}
                   value={department}
                   onChange={setDepartment}
-                  options={departmentComboOptions(departments.data)}
-                  placeholder={t("selectDepartment")}
                   error={fieldMsg("department_id")}
                 />
                 <ManagerPicker
-                  label={t("manager")}
+                  label={t("reportsTo")}
                   value={manager}
-                  onChange={setManager}
+                  onChange={setManagerChoice}
                   departmentId={department}
                   branchId={branch}
+                  note={
+                    managerChoice === undefined && manager ? t("suggestedFromHierarchy") : undefined
+                  }
                   error={fieldMsg("manager_id")}
+                />
+                <ManagerPicker
+                  label={t("dottedLineManager")}
+                  kind="dotted_line"
+                  value={dotted}
+                  onChange={setDottedChoice}
+                  departmentId={department}
+                  branchId={branch}
+                  hint={t("dottedLineHint")}
+                  note={
+                    dottedChoice === undefined && dotted ? t("suggestedFromHierarchy") : undefined
+                  }
+                  error={fieldMsg("dotted_line_manager_id")}
                 />
               </div>
             </SectionCard>
@@ -630,7 +684,7 @@ function CreateFlow({ onAnother }: { onAnother: () => void }) {
 
 // --- profile -------------------------------------------------------------------------------------
 
-type SectionKey = "personal" | "contact" | "job" | "manager" | "placement";
+type SectionKey = "personal" | "contact" | "private" | "job" | "manager" | "placement";
 
 function ProfileSection({
   title,
@@ -729,8 +783,6 @@ export function EmployeeDetail() {
   const { me } = useSession();
   const toast = useToast();
   const queryClient = useQueryClient();
-  const departments = useDepartments();
-  const branches = useBranches();
   const reference = useReferenceData();
   const countries = callingCountries(reference.data);
   const [params, setParams] = useSearchParams();
@@ -742,6 +794,7 @@ export function EmployeeDetail() {
   const [editing, setEditing] = useState<SectionKey | null>(null);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [manager, setManager] = useState<PersonRef | null>(null);
+  const [dottedManager, setDottedManager] = useState<PersonRef | null>(null);
   const [place, setPlace] = useState({ department: "", branch: "" });
   const [placeManager, setPlaceManager] = useState<PersonRef | null>(null);
   const [replacement, setReplacement] = useState<PersonRef | null>(null);
@@ -827,6 +880,7 @@ export function EmployeeDetail() {
   const canEdit = active && can(me, "people.employee.update");
   const canTransfer = active && can(me, "people.employee.transfer");
   const canStatus = can(me, "people.employee.deactivate");
+  const hasPersonal = e.personal_email !== undefined || e.personal_phone !== undefined;
   const showAccess = can(me, "accounts.user.view");
   const tab = params.get("tab") ?? "personal";
   const begin = (key: SectionKey, values: Record<string, string>) => {
@@ -927,6 +981,54 @@ export function EmployeeDetail() {
           </div>
         }
       />
+      {hasPersonal ? (
+        <ProfileSection
+          title={t("personalContact")}
+          canEdit={canEdit}
+          editing={editing === "private"}
+          onEdit={() =>
+            begin("private", {
+              personal_email: e.personal_email ?? "",
+              personal_phone: e.personal_phone ?? "",
+            })
+          }
+          onCancel={stop}
+          onSave={() => saveFields(["personal_email", "personal_phone"])}
+          saving={update.isPending}
+          error={banner}
+          view={
+            <DetailList
+              rows={[
+                {
+                  label: t("personalEmail"),
+                  value: e.personal_email ? (
+                    <a href={`mailto:${e.personal_email}`}>{e.personal_email}</a>
+                  ) : null,
+                },
+                {
+                  label: t("personalPhone"),
+                  value: e.personal_phone ? (
+                    <a href={`tel:${e.personal_phone}`}>
+                      {formatPhone(e.personal_phone, countries)}
+                    </a>
+                  ) : null,
+                },
+              ]}
+            />
+          }
+          form={
+            <div className="form-grid">
+              {field("personal_email", t("personalEmail"), "email")}
+              <PhoneField
+                label={t("personalPhone")}
+                value={draft.personal_phone ?? ""}
+                onChange={(value) => setDraft((d) => ({ ...d, personal_phone: value }))}
+                error={fieldError(update.error, "personal_phone")}
+              />
+            </div>
+          }
+        />
+      ) : null}
     </div>
   );
 
@@ -1017,22 +1119,18 @@ export function EmployeeDetail() {
           <>
             <p className="muted">{t("transferHelp")}</p>
             <div className="form-grid">
-              <Combobox
+              <BranchSelect
                 label={t("branch")}
                 value={place.branch}
                 onChange={(value) => setPlace({ ...place, branch: value })}
-                options={branchOptions(branches.data)}
-                placeholder={t("selectBranch")}
               />
-              <Combobox
+              <DepartmentSelect
                 label={t("department")}
                 value={place.department}
                 onChange={(value) => setPlace({ ...place, department: value })}
-                options={departmentComboOptions(departments.data)}
-                placeholder={t("selectDepartment")}
               />
               <ManagerPicker
-                label={t("manager")}
+                label={t("reportsTo")}
                 value={placeManager}
                 onChange={setPlaceManager}
                 departmentId={place.department}
@@ -1051,40 +1149,81 @@ export function EmployeeDetail() {
         onEdit={() => {
           update.reset();
           setManager(e.manager);
+          setDottedManager(e.dotted_line_manager);
           setEditing("manager");
         }}
         onCancel={stop}
-        onSave={() => update.mutate({ manager_id: manager?.id ?? null })}
+        onSave={() =>
+          update.mutate({
+            manager_id: manager?.id ?? null,
+            dotted_line_manager_id: dottedManager?.id ?? null,
+          })
+        }
         saving={update.isPending}
         error={banner}
         view={
-          <div className="subsection">
-            <h3 className="subsection-title">
-              <UserRoundCheck size={16} aria-hidden="true" />
-              {t("reportsTo")}
-            </h3>
-            {e.manager ? (
-              <PersonCell
-                name={e.manager.full_name}
-                seed={e.manager.id}
-                secondary={e.manager.employee_code}
-                link={<Link to={`/employees/${e.manager.id}`}>{e.manager.full_name}</Link>}
-              />
-            ) : (
-              <p className="muted">{t("noManager")}</p>
-            )}
-          </div>
+          <>
+            <div className="subsection">
+              <h3 className="subsection-title">
+                <UserRoundCheck size={16} aria-hidden="true" />
+                {t("reportsTo")}
+              </h3>
+              {e.manager ? (
+                <PersonCell
+                  name={e.manager.full_name}
+                  seed={e.manager.id}
+                  secondary={e.manager.employee_code}
+                  link={<Link to={`/employees/${e.manager.id}`}>{e.manager.full_name}</Link>}
+                />
+              ) : (
+                <p className="muted">{t("noManager")}</p>
+              )}
+            </div>
+            <div className="subsection">
+              <h3 className="subsection-title">
+                <Network size={16} aria-hidden="true" />
+                {t("dottedLineManagerShort")}
+              </h3>
+              {e.dotted_line_manager ? (
+                <PersonCell
+                  name={e.dotted_line_manager.full_name}
+                  seed={e.dotted_line_manager.id}
+                  secondary={e.dotted_line_manager.employee_code}
+                  link={
+                    <Link to={`/employees/${e.dotted_line_manager.id}`}>
+                      {e.dotted_line_manager.full_name}
+                    </Link>
+                  }
+                />
+              ) : (
+                <p className="muted">{t("noDottedLine")}</p>
+              )}
+            </div>
+          </>
         }
         form={
-          <ManagerPicker
-            label={t("manager")}
-            value={manager}
-            onChange={setManager}
-            departmentId={e.department?.id ?? ""}
-            branchId={e.branch?.id ?? ""}
-            exclude={e.id}
-            error={fieldError(update.error, "manager_id")}
-          />
+          <div className="form-grid">
+            <ManagerPicker
+              label={t("reportsTo")}
+              value={manager}
+              onChange={setManager}
+              departmentId={e.department?.id ?? ""}
+              branchId={e.branch?.id ?? ""}
+              exclude={e.id}
+              error={fieldError(update.error, "manager_id")}
+            />
+            <ManagerPicker
+              label={t("dottedLineManager")}
+              kind="dotted_line"
+              value={dottedManager}
+              onChange={setDottedManager}
+              departmentId={e.department?.id ?? ""}
+              branchId={e.branch?.id ?? ""}
+              exclude={e.id}
+              hint={t("dottedLineHint")}
+              error={fieldError(update.error, "dotted_line_manager_id")}
+            />
+          </div>
         }
       />
       <DirectReports id={e.id} />
@@ -1126,6 +1265,15 @@ export function EmployeeDetail() {
                 <Link className="chip chip-quiet chip-link" to={`/employees/${e.manager.id}`}>
                   <UserRoundCheck size={14} aria-hidden="true" />
                   {t("reportsTo")} {e.manager.full_name}
+                </Link>
+              ) : null}
+              {e.dotted_line_manager ? (
+                <Link
+                  className="chip chip-quiet chip-link"
+                  to={`/employees/${e.dotted_line_manager.id}`}
+                >
+                  <Network size={14} aria-hidden="true" />
+                  {t("dottedLineTo", { name: e.dotted_line_manager.full_name })}
                 </Link>
               ) : null}
               <ActivePill active={active} />
