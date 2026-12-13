@@ -22,6 +22,7 @@ from orgflow.common.errors import (
 )
 from orgflow.modules.accounts.authorization import administrator_role, forget, resolve
 from orgflow.modules.accounts.baseline import (
+    ADMINISTRATOR_KEY,
     ADMINISTRATOR_NAME,
     ORGANIZATION_ONLY,
     PRIVILEGED_PERMISSIONS,
@@ -208,9 +209,20 @@ def create_role(data: Mapping[str, Any], *, actor: User) -> Role:
     return role
 
 
-@transaction.atomic
 def update_role(role_id: uuid.UUID | str, data: Mapping[str, Any], *, actor: User) -> Role:
     require_org(actor, "accounts.role.manage")
+    role = _role(role_id)
+    if "grants" in data and UserRole.objects.filter(user=actor, role=role).exists():
+        # R5: a holder of a role may narrow it but never widen it (their own access would grow).
+        # Checked outside the transaction so the audited denial is committed.
+        if not _parse_grants(data["grants"]) <= _grant_set(role):
+            _audit_denial(actor, "role.update", "accounts.role", role.pk, "own_role_widened")
+            raise PermissionDenied("You cannot add permissions to a role you hold.")
+    return _update_role(role_id, data, actor)
+
+
+@transaction.atomic
+def _update_role(role_id: uuid.UUID | str, data: Mapping[str, Any], actor: User) -> Role:
     role = _role(role_id, lock=True)
     if role.is_system:
         raise PermissionDenied("System roles cannot be changed.")
@@ -305,20 +317,53 @@ def delete_role(role_id: uuid.UUID | str, *, actor: User) -> None:
 # --- assignments and targets --------------------------------------------------------------------
 
 
+def _audit_denial(actor: User, action: str, entity_type: str, entity_id: Any, reason: str) -> None:
+    """A refused attempt is audited at security level (committed on its own), then refused."""
+    with transaction.atomic():
+        record(
+            module=MODULE,
+            action=action,
+            entity_type=entity_type,
+            entity_id=entity_id,
+            actor=Actor(actor.pk),
+            context={"outcome": "denied", "reason": reason},
+            security=True,
+        )
+
+
 def _deny_self(actor: User, user: User, action: str, entity_id: Any) -> None:
     """R5: no self-assignment. The attempt is audited (committed) and then refused."""
     if actor.pk == user.pk:
-        with transaction.atomic():
-            record(
-                module=MODULE,
-                action=action,
-                entity_type="accounts.user",
-                entity_id=entity_id,
-                actor=Actor(actor.pk),
-                context={"outcome": "denied", "reason": "self_assignment"},
-                security=True,
-            )
+        _audit_denial(actor, action, "accounts.user", entity_id, "self_assignment")
         raise PermissionDenied("You cannot change your own role assignments.")
+
+
+def deny_self_link(actor: User, user: User) -> None:
+    """Linking an account to an employee changes the account's implicit department and branch
+    ranges (authorization-model.md 6), so nobody may do it to their own account (R5)."""
+    if actor.pk == user.pk:
+        _audit_denial(actor, "user.link_employee", "accounts.user", user.pk, "self_link")
+        raise PermissionDenied("You cannot change which employee your own account is linked to.")
+
+
+def require_manageable_target(actor: User, target: User, action: str) -> None:
+    """Resetting the password of, deactivating or signing out a privileged account would let the
+    caller take over or lock out that privilege. It needs the same right as granting it: the
+    Administrator role needs ``accounts.admin_role.assign``, a role with sensitive permissions
+    needs ``accounts.role.grant_sensitive``. Acting on one's own account is not an escalation."""
+    if actor.pk == target.pk:
+        return
+    held = UserRole.objects.filter(user=target, role__is_active=True)
+    needed: str | None = None
+    if held.filter(role__system_key=ADMINISTRATOR_KEY).exists():
+        needed = "accounts.admin_role.assign"
+    elif held.filter(role__grants__permission__sensitive=True).exists():
+        needed = "accounts.role.grant_sensitive"
+    if needed is not None and not _holds_org(actor, needed):
+        _audit_denial(actor, action, "accounts.user", target.pk, "privileged_target")
+        raise PermissionDenied(
+            f"This account holds privileged access; acting on it needs {needed}."
+        )
 
 
 def _parse_targets(raw: Any) -> list[tuple[str, uuid.UUID, bool]]:

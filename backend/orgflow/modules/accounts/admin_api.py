@@ -179,7 +179,10 @@ class UserListView(_AccountsView):
             # Narrower creators must link the new account to an employee in their range.
             target = data.get("employee_id")
             create = scope(request, "accounts.user.create")
-            found = employees().filter(pk=target).first() if target else None
+            try:
+                found = employees().filter(pk=uuid.UUID(str(target))).first() if target else None
+            except ValueError:
+                found = None
             if found is None or not create.contains_employee(found):
                 raise ValidationFailed(
                     details=[
@@ -267,6 +270,7 @@ class UserDeactivateView(_UserAction):
     )
     def post(self, request: Request, user_id: str) -> Response:
         target = self.target(request, "accounts.user.activate", user_id)
+        roles.require_manageable_target(acting_user(request), target, "user.deactivate")
         services.deactivate_user(target.pk, actor=actor(request))
         return Response(user_body(User.objects.select_related("employee").get(pk=target.pk)))
 
@@ -297,6 +301,7 @@ class UserResetPasswordView(_UserAction):
     )
     def post(self, request: Request, user_id: str) -> Response:
         target = self.target(request, "accounts.user.reset_password", user_id)
+        roles.require_manageable_target(acting_user(request), target, "user.reset_password")
         result = services.admin_reset_password(target.pk, actor=actor(request))
         user = User.objects.select_related("employee").get(pk=target.pk)
         return Response(
@@ -318,6 +323,7 @@ class UserLinkEmployeeView(_UserAction):
     )
     def post(self, request: Request, user_id: str) -> Response:
         target = self.target(request, "accounts.user.link_employee", user_id)
+        roles.deny_self_link(acting_user(request), target)
         employee_id = body(request).get("employee_id")
         _check_employee_ref(request, employee_id)
         services.link_employee(target.pk, employee_id, actor=actor(request))
@@ -337,6 +343,7 @@ class UserRevokeSessionsView(_UserAction):
     )
     def post(self, request: Request, user_id: str) -> Response:
         target = self.target(request, "accounts.session.revoke", user_id)
+        roles.require_manageable_target(acting_user(request), target, "session.revoke_all")
         with transaction.atomic():
             count = sessions.revoke_all(target, reason="revoked_by_administrator")
             record(

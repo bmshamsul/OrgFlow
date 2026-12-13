@@ -17,7 +17,7 @@ Status: ACTIVE. Revised 2026-12-10 after the Phase 0 final review, after the PO'
 | P1-H (Web) | Implemented on `feature/orgflow-phase1-p1h` (stacked on P1-I); report phase-1-milestone-reports/P1-H.md; G2 (PO runs the web app) pending. |
 | P1-J (Cross-client tests and CI) | Implemented on `feature/orgflow-phase1-p1j` (stacked on P1-H); report phase-1-milestone-reports/P1-J.md; started before the G2 approvals of P1-H and P1-I under the 2026-12-11 authorization (assumption flagged to the PO); G1 pending. |
 | P1-K (Installation and operations validation) | Built and rehearsed **locally** on `feature/orgflow-phase1-p1k` (stacked on P1-J); report phase-1-milestone-reports/P1-K.md. **Not complete:** the Ubuntu 24.04 VM run needs a PO-provided VM. |
-| P1-L | Not started. |
+| P1-L (Review and sign-off) | Review done on `feature/orgflow-phase1-p1l` (stacked on P1-K); report phase-1-milestone-reports/P1-L.md and phase-1-security-review.md. **Phase 1 is not ready for sign-off**: criterion 11 (VM install) is unmet and the human review is pending. |
 
 **Approval record (2026-12-10, details in decision-register.md Part H, which is the authoritative record):** the PO approved DR-24, DR-02 (with the Django 5.2 LTS fallback if spike S1 fails), DR-01, DR-34, DR-42 and the section 2.4 dependency list (revision 2); authorized P1-A execution; and approved **P1-A at G1 ("Approve all")** with the conditional exit: **S5-iOS is NOT RUN / DEFERRED, not passed**. iOS is deferred beyond Phase 1, not removed from the long-term product direction, and **Xcode selection is not required for Phase 1**. The approvals above do not authorize P1-B or any later milestone.
 
@@ -457,4 +457,7 @@ Phase 1 is accepted when ALL hold, each with recorded evidence:
 | No Linux VM available for P1-K | Operations unverified | PO provides a VM before P1-J ends; otherwise Phase 1 cannot close (criterion 11). |
 | Scope creep into HR/features | Delay | Anything not on a card is out of scope unless the PO adds it (rule 3.1.4). |
 | Team size unknown | Unreliable estimates | DR-25; sizing stays relative. |
+| **Realized (P1-K, P1-L):** no Ubuntu VM was provided | Install criterion 11 is unmet; the scripts and documents are only rehearsed on a Mac | The PO provides a VM and access arrangement; until then Phase 1 cannot be signed off (P1-L report). |
+| Escalation gaps in account administration (found in the P1-L review) | A helpdesk role could take over an Administrator | Fixed (Z-01, Z-03, Z-04) with tests; policy items Z-02 and Z-05 await the PO. |
+| Upgrade restarts old code on a migrated schema | Data written by old code on an incompatible schema | Additive-only migrations declared in release notes (O-04, PO decision); the backup is taken before every upgrade. |
 | Singleton Organization assumptions leak into code | Harder SaaS conversion later | Access through the `organization` interface only; no global reads scattered across modules. |

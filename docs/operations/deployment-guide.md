@@ -21,7 +21,7 @@ This guide may be called "verified on Ubuntu 24.04" only after the PO-supplied V
 3. Firewall: `ufw allow OpenSSH`, `ufw allow 80,443/tcp`, `ufw enable`.
 4. SSH hardening: key-only login, no root login. Install `fail2ban`.
 5. Packages: `apt install postgresql-18 nginx python3.12 python3.12-venv age curl` (PostgreSQL 18 comes from the PGDG repository, not Ubuntu's own).
-6. Service user: `adduser --system --group --home /opt/orgflow --shell /usr/sbin/nologin orgflow`; add nginx's user to its group so it can reach the socket: `usermod -aG orgflow www-data`.
+6. Service user: `adduser --system --group --home /opt/orgflow --shell /usr/sbin/nologin orgflow`; add nginx's user to its group so it can reach the socket: `usermod -aG orgflow www-data`. That group owns nothing but the socket (the environment file is root-only), so this gives nginx no access to secrets.
 
 ## 2. PostgreSQL **[VM]** (the SQL itself was run on PostgreSQL 18 locally)
 1. `listen_addresses = 'localhost'` (nothing external); `pg_hba.conf` allows local `scram-sha-256` only.
@@ -34,10 +34,10 @@ This guide may be called "verified on Ubuntu 24.04" only after the PO-supplied V
 2. `mkdir -p /opt/orgflow/releases && tar -xzf orgflow-<version>.tar.gz -C /opt/orgflow/releases && mv /opt/orgflow/releases/orgflow-<version> /opt/orgflow/releases/<version>`.
 3. `python3.12 -m venv /opt/orgflow/releases/<version>/venv` then `/opt/orgflow/releases/<version>/venv/bin/pip install --require-hashes --no-deps -r /opt/orgflow/releases/<version>/requirements.lock` (every package is pinned by hash; no compiler is needed because the lock selects wheels).
 4. `ln -sfn /opt/orgflow/releases/<version> /opt/orgflow/current`.
-5. `install -d -o orgflow -g orgflow -m 0700 /var/lib/orgflow/backups` and `install -d -o root -g orgflow -m 0750 /etc/orgflow`. Phase 1 stores no uploaded files, so there is no media directory yet.
+5. `install -d -o orgflow -g orgflow -m 0700 /var/lib/orgflow/backups` and `install -d -o root -g root -m 0750 /etc/orgflow`. Phase 1 stores no uploaded files, so there is no media directory yet.
 
 ## 4. Configuration
-Copy `deploy/orgflow.env.example` to `/etc/orgflow/orgflow.env` (mode 0640, owner root:orgflow) and fill in the empty values: secret key (50+ characters from a secure generator), allowed host, public URL (`https://<domain>`, exactly what the browser shows; a mismatch makes every login fail the CSRF check), database password, backup public key. Never commit this file. The application refuses to start on an unsafe value and says which one.
+Copy `deploy/orgflow.env.example` to `/etc/orgflow/orgflow.env` (mode 0600, owner root:root; systemd and the administrator read it as root, the service user never does) and fill in the empty values: secret key (50+ characters from a secure generator), allowed host, public URL (`https://<domain>`, exactly what the browser shows; a mismatch makes every login fail the CSRF check), database password, backup public key. Values must be plain (no spaces, quotes, `$` or backticks; generate passwords from letters and digits) because the scripts source the file in a shell. Never commit this file. The application refuses to start on an unsafe value and says which one.
 
 ## 5. Initialize the installation
 1. Migrations as the schema owner: `deploy/bin/orgflow-manage --as-migrator migrate` (asks for the `orgflow_migrator` password on the terminal).
@@ -66,7 +66,7 @@ Local rehearsal result in brackets; every item is repeated on the VM.
 - [ ] `systemctl status orgflow-web orgflow-backup.timer orgflow-check.timer` active; `journalctl -u orgflow-web` shows JSON log lines with request IDs. **[VM]**
 - [ ] `deploy/bin/orgflow-backup` ran once by hand, the backup was restored into a scratch database and `orgflow-verify-restore` passed (see the backup guide). [local drill passed]
 - [ ] `ss -ltnp`: only 22, 80 and 443 listen externally; PostgreSQL listens on localhost only. **[VM]**
-- [ ] `ufw status`, `ls -l /etc/orgflow/orgflow.env` (0640 root:orgflow), `ps -o user -C gunicorn` (orgflow, not root). **[VM]**
+- [ ] `ufw status`, `ls -l /etc/orgflow/orgflow.env` (0600 root:root), `ps -o user -C gunicorn` (orgflow, not root). **[VM]**
 - [ ] TLS grade acceptable (external scanner run by the administrator). **[VM]**
 - [ ] `systemd-analyze security orgflow-web` recorded. **[VM]**
 

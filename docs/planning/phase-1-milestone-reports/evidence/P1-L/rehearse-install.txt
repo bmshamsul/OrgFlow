@@ -1,0 +1,109 @@
+
+== release tarballs: 0.1.0 (this tree), 0.1.1 (adds a nullable column), 0.1.2 (fails at start-up)
+built <tmp>/tarballs/orgflow-0.1.0.tar.gz (260311 bytes, 181 files)
+built <tmp>/tarballs/orgflow-0.1.1.tar.gz (260585 bytes, 182 files)
+built <tmp>/tarballs/orgflow-0.1.2.tar.gz (260368 bytes, 181 files)
+
+== first installation of 0.1.0 as the deployment guide describes (production settings)
+NOTICE:  database "orgflow_rehearse" does not exist, skipping
+  env file: -rw-------@
+  installed packages: 22 (hash-verified)
+
+  grants applied
+  bootstrap ran as the runtime role; one-time password captured (not printed)
+  /api/v1/health answers over the unix socket
+  PASS  environment: production
+  PASS  debug is off
+  PASS  allowed hosts are explicit
+  PASS  public URL
+  WARN  django check --deploy: 2 warning(s): ?: (security.W004) You have not set a value for the SECURE_HSTS_SECONDS setting. If your entire site is served only over SSL, you may want to consider setting a value and enabling HTTP Strict Transport Security. Be sure to read the documentation first; enabling HSTS carelessly can cause serious, irr
+  PASS  database connection: as orgflow_app; PostgreSQL 18.3 (Homebrew) on aarch64-apple-darwin25.2.0
+  PASS  migrations applied
+  PASS  runtime role is not privileged: orgflow_app (no superuser, createrole or createdb)
+  PASS  runtime role cannot create schema objects
+  PASS  audit log is append-only for the runtime role
+  PASS  runtime role can write audit entries
+  PASS  module registry: 23 modules
+  PASS  organization exists
+  PASS  an active user exists
+  PASS  web client present
+  PASS  web client carries a CSP
+  PASS  environment file permissions: -rw-------
+  Installation verification passed (0 failed, 1 warnings).
+  signed in as admin@example.invalid | must change password: True | roles: ['Administrator']
+
+== upgrade 0.1.0 -> 0.1.1 with a forward-compatible migration
+  [upgrade] 1/9 verify the checksum
+  [upgrade] installing 0.1.1 (current: <tmp>/opt/orgflow/releases/0.1.0)
+  [upgrade] 2/9 extract and build the virtualenv (the running release keeps serving)
+  [upgrade] 3/9 load the environment and check the new release
+  System check identified no issues (0 silenced).
+  [upgrade] 4/9 backup
+  backup written: orgflow-20261212T095533Z.dump.age (79695 bytes)
+  kept 1, pruned 0
+  [upgrade] 5/9 migration plan
+  [ ]  organization.0900_rehearsal_column
+  [upgrade] 6/9 migrate as the schema owner, apply grants
+  Operations to perform:
+    Apply all migrations: accounts, audit, contenttypes, modules, organization, people
+  Running migrations:
+    Applying organization.0900_rehearsal_column... OK
+  [upgrade] 7/9 switch and restart
+  [upgrade] 8/9 smoke test
+  [upgrade] smoke test passed
+  [upgrade] 9/9 keep the current and the previous release; older ones can be removed after a week
+  [upgrade] upgraded to 0.1.1; backup before the upgrade: orgflow-20261212T095533Z.dump.age
+  column rehearsal_note exists: 1
+  backups taken by the upgrade: 1
+
+== code rollback to 0.1.0 (the database keeps the new column; the old code must still work)
+  [rollback] <tmp>/opt/orgflow/releases/0.1.1 -> <tmp>/opt/orgflow/releases/0.1.0
+  [rollback] previous release answers
+  server answers as version 0.1.0
+  PASS  migrations applied
+  PASS  audit log is append-only for the runtime role
+  Installation verification passed (0 failed, 1 warnings).
+
+== a release that fails at start-up is rolled back automatically
+  [upgrade] 1/9 verify the checksum
+  [upgrade] installing 0.1.2 (current: <tmp>/opt/orgflow/releases/0.1.0)
+  [upgrade] 2/9 extract and build the virtualenv (the running release keeps serving)
+  [upgrade] 3/9 load the environment and check the new release
+  [upgrade] 4/9 backup
+  [upgrade] 5/9 migration plan
+  [upgrade] 6/9 migrate as the schema owner, apply grants
+  [upgrade] 7/9 switch and restart
+  [upgrade] 8/9 smoke test
+  [upgrade] SMOKE TEST FAILED: switching back to <tmp>/opt/orgflow/releases/0.1.0
+  upgrade exit status 1; the previous release answers again
+
+== nginx in front: TLS with a throwaway self-signed certificate, ports 8443 and 8080 instead of 443 and 80
+  nginx: the configuration file <tmp>/nginx/nginx.conf syntax is ok
+  nginx: configuration file <tmp>/nginx/nginx.conf test is successful
+  PASS  HTTP redirects to HTTPS (301)
+  PASS  web client index (200)
+  PASS  single-page fallback for an unknown path (200)
+  PASS  the API through the proxy (200)
+  PASS  a missing build asset is a 404, not index.html (404)
+  PASS  header content-security-policy:.*frame-ancestors 'none'
+  PASS  header strict-transport-security
+  PASS  header x-content-type-options: nosniff
+  PASS  header x-frame-options: DENY
+  PASS  server version is hidden
+  PASS  API responses are not cached
+  PASS  web login with CSRF over HTTPS (200)
+  PASS  session cookie has the __Host- prefix
+  PASS  session cookie is HttpOnly
+  PASS  signed-in /me with the cookie (200)
+  PASS  a state-changing call without the CSRF header is refused (403)
+  PASS  nginx rate-limits the sign-in endpoints (42 of 60 rapid requests got 429)
+
+== failure injection
+  after kill -9 the API does not answer (systemd Restart=on-failure would restart it: VM only)
+  restarted: the API answers again
+  orgflow-check with a 1% disk limit:
+    WARN disk: <tmp> is 87% full (limit 1%)
+  orgflow-check with a backup that is years old:
+    OK all checks passed
+
+rehearsal passed

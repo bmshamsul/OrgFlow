@@ -183,6 +183,12 @@ export class SessionManager {
       this.accessToken = result.data.access_token;
       return true;
     }
+    // Only a 401 means the server refused this refresh token. A 429 or a 5xx (for example while the
+    // server restarts during an upgrade) keeps the stored login so the next try can succeed.
+    if (result.response?.status !== 401) {
+      this.set({ notice: "unreachable" });
+      return false;
+    }
     const { code } = errorOfResult(result);
     await this.signOutLocally(code === "SESSION_REVOKED" ? "revoked" : "expired");
     return false;

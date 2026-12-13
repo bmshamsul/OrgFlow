@@ -140,6 +140,22 @@ describe("tokens and transport (3a.2)", () => {
     expect(manager.getState()).toMatchObject({ phase: "signed_out", notice: "revoked" });
   });
 
+  it("keeps the stored login when the refresh fails with a server error (upgrade in progress)", async () => {
+    const manager = await signedIn();
+    server.expired.add(server.access);
+    server.override = (r) =>
+      r.path === "/api/v1/auth/token/refresh"
+        ? {
+            status: 503,
+            body: { error: { code: "MAINTENANCE", message: "", details: [], request_id: null } },
+          }
+        : undefined;
+    await me();
+    expect(store.data.get("refresh")).toBeTruthy();
+    expect(manager.getState().phase).toBe("ready");
+    expect(manager.getState().notice).toBe("unreachable");
+  });
+
   it("switches to update required on 426", async () => {
     const manager = await signedIn();
     server.override = (r) =>

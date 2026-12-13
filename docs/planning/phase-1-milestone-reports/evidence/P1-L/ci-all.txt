@@ -1,0 +1,16 @@
+scripts/ci.sh --all
+base: origin/main; logs: (temp dir)
+| Job | Result | Time |
+|---|---|---|
+| lint | passed | 3 s |
+| typecheck | passed | 4 s |
+| boundaries | passed | 0 s |
+| authz | passed | 11 s |
+| backend | passed | 24 s |
+| web | passed | 2 s |
+| mobile | passed | 2 s |
+| contract | passed | 3 s |
+| security | passed | 4 s |
+| lockfiles | passed | 1 s |
+| e2e-web | skipped (no matching changes) | - |
+pipeline passed

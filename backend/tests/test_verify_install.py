@@ -83,7 +83,7 @@ def test_web_client_and_file_permission_checks(tmp_path: Path) -> None:
     assert "FAIL  environment file permissions" in out
     assert "FAIL  backup directory permissions" in out
     (web / "index.html").write_text('<meta http-equiv="Content-Security-Policy" content="x">')
-    env.chmod(0o640)
+    env.chmod(0o600)
     backups.chmod(0o700)
     out, error = run("--web-root", str(web), "--env-file", str(env), "--backup-dir", str(backups))
     assert error is None, out

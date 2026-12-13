@@ -38,7 +38,10 @@ def client_ip(request: HttpRequest) -> str | None:
     ``REMOTE_ADDR``. Invalid values give ``None``."""
     candidate = request.META.get("REMOTE_ADDR", "")
     # X-Forwarded-For is trusted only from the local reverse proxy (security-architecture.md 3a.4).
-    if getattr(settings, "ORGFLOW_BEHIND_PROXY", False) and _is_loopback(candidate):
+    # Behind gunicorn on a unix socket (the deployed layout) REMOTE_ADDR is empty; only local
+    # processes can reach that socket, so it counts as the proxy too (review finding O-02).
+    local_proxy = candidate == "" or _is_loopback(candidate)
+    if getattr(settings, "ORGFLOW_BEHIND_PROXY", False) and local_proxy:
         forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "")
         if forwarded.strip():
             candidate = forwarded.split(",")[-1].strip()

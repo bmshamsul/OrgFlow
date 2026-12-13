@@ -40,7 +40,12 @@ MODULE = "accounts"
 ENTITY = "accounts.user"
 AUDITED = ("email", "display_name", "is_active", "must_change_password", "employee_id")
 _EMAIL = re.compile(r"[^@\s]{1,64}@[^@\s]+\.[^@\s]+")
-INVALID_CREDENTIALS = AuthenticationError("INVALID_CREDENTIALS", "Invalid email or password.")
+
+
+def invalid_credentials() -> AuthenticationError:
+    """A NEW exception for every failure: a shared instance would keep growing its traceback and,
+    through the frames, the plaintext passwords of every failed attempt (review finding A-01)."""
+    return AuthenticationError("INVALID_CREDENTIALS", "Invalid email or password.")
 
 
 class LoginThrottled(Exception):
@@ -268,7 +273,7 @@ def check_credentials(email: Any, password: Any, *, channel: str, user_agent: st
             reason="unknown_account",
             user_agent=user_agent,
         )
-        raise INVALID_CREDENTIALS
+        raise invalid_credentials()
 
     def rehash(raw: str) -> None:
         User.objects.filter(pk=user.pk).update(password=hash_password(raw))
@@ -286,7 +291,7 @@ def check_credentials(email: Any, password: Any, *, channel: str, user_agent: st
             reason=reason,
             user_agent=user_agent,
         )
-        raise INVALID_CREDENTIALS
+        raise invalid_credentials()
     now = clock.now()
     User.objects.filter(pk=user.pk).update(last_login_at=now)
     _login_event(
@@ -417,7 +422,9 @@ def request_password_reset(email: Any) -> None:
                 "If you did not ask for this, ignore this email.",
                 None,
                 [user.email],
-            )
+            ),
+            # A mail failure must not change the answer: it would reveal that the account exists.
+            robust=True,
         )
 
 

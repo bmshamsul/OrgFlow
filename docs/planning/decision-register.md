@@ -417,3 +417,19 @@ Recorded by Kiro from the PO's written messages of 2026-12-10 and 2026-12-11. Qu
 | A-08 | No Redis, no Celery in the baseline. |
 | A-09 | No additional work assignments in Phase 1 (DR-21 option a). |
 | A-10 | Taxonomy per DR-40: platform services are consumer-gated and not configurable; `notifications.push` is configurable. |
+
+## Part I. Questions raised by the P1-H to P1-L work (PROPOSED by Kiro; none is a decision)
+
+These need a PO answer. Recommendations are not decisions until recorded in Part H.
+
+| Ref | Question | Recommendation | Needed by |
+|---|---|---|---|
+| I-1 | Z-02: may a role manager grant a permission they do not hold? | No: require the granter to hold every permission they add (grant ceiling). | Before Phase 2 |
+| I-2 | Z-05: is a department-scoped actor allowed to place an employee in a branch outside their scope? | Check each reference against its own dimension (scenario 10). | Before Phase 2 |
+| I-3 | Z-10: which audit-severity rule governs (authorization-model sections 6 and 7)? | Section 7 (security level for sensitive and Administrator changes). | Before Phase 2 |
+| I-4 | A-08: should temporary passwords expire? | Yes, after 7 days. | Before go-live |
+| I-5 | O-04: require release notes to declare additive-only migrations? | Yes; upgrade.sh then refuses the automatic switch-back otherwise. | P1-K on the VM |
+| I-6 | O-14 / DR-22: sign release tarballs? | Yes (minisign or age signature), key held by the publisher. | Before go-live |
+| I-7 | Backup encryption tool: `age` (apt package on Ubuntu 24.04). | Approve `age`. | P1-K on the VM |
+| I-8 | Add `pytest-cov` (new dependency) to measure the 85% coverage target? | Yes, as a development dependency. | P1-J follow-up |
+| I-9 | Who is the human reviewer for the independent review? | PO to name. | P1-L |

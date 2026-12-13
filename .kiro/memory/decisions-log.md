@@ -57,3 +57,6 @@ Single-client self-hosted; no multi-tenancy; no Docker; no microservices; Web+An
 
 ## 2026-12-12: PO approved the recommended options (log in decision-register.md Part H)
 - DR-12 configurable org settings (English first, no hard-coded values); DR-20 tree + one manager; DR-21 (a) one primary dept/branch, no EmployeeAssignment; DR-11 separate employee/user; DR-05 web session + mobile rotating tokens; DR-18 email login, SMTP optional, admin reset always; DR-10 a-f as recommended (union, sub-depts, targets on assignment, org-scope admin, transitive reports, Administrator baseline A/f1/f2 baseline/f3 second account); DR-36 CLI bootstrap; DR-06 shared app (org name on /system/info still open, not exposed). Phase 1 scope unchanged. DR-43 open.
+
+## 2026-12-12: P1-L review fixes (no ADR change)
+- Acting on an account that holds the Administrator role (reset password, deactivate, sign out everywhere) needs accounts.admin_role.assign; on an account with sensitive permissions needs accounts.role.grant_sensitive. A holder of a role may narrow but not widen it. Nobody links their own account to an employee. Open policy questions are in decision-register Part I (proposals, not decisions).
