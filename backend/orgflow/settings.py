@@ -32,7 +32,7 @@ INSTALLED_APPS = [
     "orgflow.modules.accounts",
 ]
 
-# Production registry: platform services and core capabilities (metadata only in P1-B).
+# Production registry: platform services, core capabilities and the optional business modules.
 ORGFLOW_MODULE_MANIFESTS = [
     f"orgflow.modules.{key}.manifest"
     for key in (
@@ -45,8 +45,24 @@ ORGFLOW_MODULE_MANIFESTS = [
         "organization",
         "accounts",
         "people",
+        # Optional business modules: metadata only in Phase 1 (listed, cannot be enabled yet).
+        "hr",
+        "attendance",
+        "leave",
+        "payroll",
+        "requisitions",
+        "tasks",
+        "projects",
+        "finance",
+        "sales",
+        "announcements",
+        "messaging",
+        "documents",
+        "calendar",
+        "forms",
     )
 ]
+ORGFLOW_MODULE_STATE_TTL_SECONDS = CONFIG.module_state_ttl
 
 MIDDLEWARE = [
     "orgflow.common.middleware.RequestIdMiddleware",

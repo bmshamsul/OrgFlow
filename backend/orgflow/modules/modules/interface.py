@@ -1,5 +1,6 @@
 """Public interface of the ``modules`` platform service. Other modules import only from here."""
 
+from orgflow.modules.modules.events import dispatch, publish, subscribe, unsubscribe
 from orgflow.modules.modules.gates import (
     AUTHENTICATED,
     PUBLIC,
@@ -27,7 +28,11 @@ from orgflow.modules.modules.runtime import (
     install_permission_checker,
     override,
 )
-from orgflow.modules.modules.state import InMemoryModuleStateProvider, ModuleStateProvider
+from orgflow.modules.modules.state import (
+    DatabaseModuleStateProvider,
+    InMemoryModuleStateProvider,
+    ModuleStateProvider,
+)
 from orgflow.modules.modules.types import FeatureSpec, ModuleManifest, PermissionSpec
 from orgflow.modules.modules.views import DeclaredAPIView
 
@@ -40,6 +45,7 @@ __all__ = [
     "Authenticated",
     "Consumer",
     "ConsumerNotDeclared",
+    "DatabaseModuleStateProvider",
     "DeclaredAPIView",
     "FeatureSpec",
     "GatePermission",
@@ -56,11 +62,15 @@ __all__ = [
     "RouteDeclarationError",
     "check_consumer",
     "declaration_of",
+    "dispatch",
     "current",
     "enforce_route_declarations",
     "ensure_enabled",
     "install_permission_checker",
     "module_task",
     "override",
+    "publish",
     "requires_module",
+    "subscribe",
+    "unsubscribe",
 ]

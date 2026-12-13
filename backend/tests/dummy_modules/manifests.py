@@ -12,6 +12,7 @@ DUMMY_A = ModuleManifest(
     name="Dummy A",
     description="Test-only optional module.",
     consumes={"dummy_platform": ("dummy_a.attachment",)},
+    events_published=("dummy_a.item_created",),
     features=(
         FeatureSpec("alpha", "Alpha", default_enabled=True),
         FeatureSpec("beta", "Beta", default_enabled=False),
@@ -28,9 +29,20 @@ DUMMY_B = ModuleManifest(
     name="Dummy B",
     description="Test-only optional module.",
     consumes={"dummy_platform": ("dummy_b.attachment",)},
+    # Soft dependency (payroll-style): dummy_b uses dummy_a when it is on and works without it.
+    optional=("dummy_a",),
+    events_consumed=("dummy_a.item_created",),
     permissions=(PermissionSpec("dummy_b.item.view", "View items."),),
 )
-DUMMY_MANIFESTS = (DUMMY_PLATFORM, DUMMY_A, DUMMY_B)
+# Hard dependency on another optional module (allowed in tests through ALLOWED_OPTIONAL_REQUIRES).
+DUMMY_C = ModuleManifest(
+    key="dummy_c",
+    kind="optional",
+    name="Dummy C",
+    description="Test-only module that requires dummy_a.",
+    requires=("dummy_a",),
+)
+DUMMY_MANIFESTS = (DUMMY_PLATFORM, DUMMY_A, DUMMY_B, DUMMY_C)
 
 # A business module with a sensitive permission (payroll-like), for authorization tests.
 DUMMY_PAY = ModuleManifest(

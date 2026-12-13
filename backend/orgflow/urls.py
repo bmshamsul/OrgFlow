@@ -10,6 +10,7 @@ urlpatterns = [
     path("api/v1/", include("orgflow.modules.organization.urls")),
     path("api/v1/", include("orgflow.modules.people.urls")),
     path("api/v1/", include("orgflow.modules.audit.urls")),
+    path("api/v1/", include("orgflow.modules.modules.urls")),
 ]
 
 # Every route must declare its module/feature and access; an undeclared route stops the process.

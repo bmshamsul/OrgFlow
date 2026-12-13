@@ -1406,6 +1406,110 @@
                 "x-orgflow-access": "permission:people.employee.transfer"
             }
         },
+        "/api/v1/features/{key}/disable": {
+            "post": {
+                "operationId": "featuresDisable",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Disable a configurable feature",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "key",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "features"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Module"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "DEPENDENCY_VIOLATION or STATE_INVALID"
+                    }
+                },
+                "x-orgflow-module": "modules",
+                "x-orgflow-access": "permission:modules.config.manage"
+            }
+        },
+        "/api/v1/features/{key}/enable": {
+            "post": {
+                "operationId": "featuresEnable",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Enable a configurable feature",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "key",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "features"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Module"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "DEPENDENCY_VIOLATION or STATE_INVALID"
+                    }
+                },
+                "x-orgflow-module": "modules",
+                "x-orgflow-access": "permission:modules.config.manage"
+            }
+        },
         "/api/v1/health": {
             "get": {
                 "operationId": "health",
@@ -1493,7 +1597,7 @@
         "/api/v1/me": {
             "get": {
                 "operationId": "me",
-                "description": "Bootstrap for clients. Roles, effective permissions and enabled modules are added in P1-G.",
+                "description": "Bootstrap for clients (api-standards.md 12).\n\nUser, employee, roles, effective permissions with scopes, enabled modules and features,\norganization basics and the minimum app version. Usability only: the server rechecks every\nrequest.",
                 "summary": "The signed-in user and linked employee",
                 "tags": [
                     "me"
@@ -1520,6 +1624,142 @@
                 },
                 "x-orgflow-module": "accounts",
                 "x-orgflow-access": "authenticated"
+            }
+        },
+        "/api/v1/modules": {
+            "get": {
+                "operationId": "modulesList",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "All modules and features with state and the reasons a change is blocked",
+                "tags": [
+                    "modules"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ModuleList"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "modules",
+                "x-orgflow-access": "permission:modules.config.manage"
+            }
+        },
+        "/api/v1/modules/{key}/disable": {
+            "post": {
+                "operationId": "modulesDisable",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Disable an optional module (blocked while others require it); data is kept",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "key",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "modules"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Module"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "DEPENDENCY_VIOLATION or STATE_INVALID"
+                    }
+                },
+                "x-orgflow-module": "modules",
+                "x-orgflow-access": "permission:modules.config.manage"
+            }
+        },
+        "/api/v1/modules/{key}/enable": {
+            "post": {
+                "operationId": "modulesEnable",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Enable an optional module (its hard dependencies must be on)",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "key",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "modules"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Module"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "DEPENDENCY_VIOLATION or STATE_INVALID"
+                    }
+                },
+                "x-orgflow-module": "modules",
+                "x-orgflow-access": "permission:modules.config.manage"
             }
         },
         "/api/v1/organization": {
@@ -2878,7 +3118,7 @@
                 "type": "object",
                 "properties": {
                     "kind": {
-                        "$ref": "#/components/schemas/KindEnum"
+                        "$ref": "#/components/schemas/AccessTargetWriteKindEnum"
                     },
                     "id": {
                         "type": "string",
@@ -2892,6 +3132,14 @@
                     "id",
                     "kind"
                 ]
+            },
+            "AccessTargetWriteKindEnum": {
+                "enum": [
+                    "department",
+                    "branch"
+                ],
+                "type": "string",
+                "description": "* `department` - department\n* `branch` - branch"
             },
             "AccessTargetsAdd": {
                 "type": "object",
@@ -3535,14 +3783,6 @@
                     "status"
                 ]
             },
-            "KindEnum": {
-                "enum": [
-                    "department",
-                    "branch"
-                ],
-                "type": "string",
-                "description": "* `department` - department\n* `branch` - branch"
-            },
             "LinkEmployee": {
                 "type": "object",
                 "properties": {
@@ -3631,11 +3871,264 @@
                             }
                         ],
                         "nullable": true
+                    },
+                    "roles": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/MeRole"
+                        }
+                    },
+                    "permissions": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        },
+                        "description": "Permission code -> scopes held (own, reports, department, branch, ...)."
+                    },
+                    "modules": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/MeModule"
+                        }
+                    },
+                    "organization": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/MeOrganization"
+                            }
+                        ],
+                        "nullable": true
+                    },
+                    "minimum_app_version": {
+                        "type": "string"
                     }
                 },
                 "required": [
                     "employee",
+                    "minimum_app_version",
+                    "modules",
+                    "organization",
+                    "permissions",
+                    "roles",
                     "user"
+                ]
+            },
+            "MeModule": {
+                "type": "object",
+                "properties": {
+                    "key": {
+                        "type": "string"
+                    },
+                    "features": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "required": [
+                    "features",
+                    "key"
+                ]
+            },
+            "MeOrganization": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "timezone": {
+                        "type": "string"
+                    },
+                    "language": {
+                        "type": "string"
+                    },
+                    "base_currency": {
+                        "type": "string"
+                    },
+                    "weekly_off_days": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "required": [
+                    "base_currency",
+                    "language",
+                    "name",
+                    "timezone",
+                    "weekly_off_days"
+                ]
+            },
+            "MeRole": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "is_system": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "id",
+                    "is_system",
+                    "name"
+                ]
+            },
+            "Module": {
+                "type": "object",
+                "properties": {
+                    "key": {
+                        "type": "string"
+                    },
+                    "kind": {
+                        "$ref": "#/components/schemas/ModuleKindEnum"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "available": {
+                        "type": "boolean"
+                    },
+                    "enabled": {
+                        "type": "boolean"
+                    },
+                    "configurable": {
+                        "type": "boolean"
+                    },
+                    "requires": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "optional": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "enable_blockers": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "disable_blockers": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "features": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ModuleFeature"
+                        }
+                    }
+                },
+                "required": [
+                    "available",
+                    "configurable",
+                    "description",
+                    "disable_blockers",
+                    "enable_blockers",
+                    "enabled",
+                    "features",
+                    "key",
+                    "kind",
+                    "name",
+                    "optional",
+                    "requires"
+                ]
+            },
+            "ModuleFeature": {
+                "type": "object",
+                "properties": {
+                    "key": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "enabled": {
+                        "type": "boolean",
+                        "description": "Effective: module on and feature on."
+                    },
+                    "setting": {
+                        "type": "boolean",
+                        "description": "The stored setting (applies while the module is on)."
+                    },
+                    "configurable": {
+                        "type": "boolean"
+                    },
+                    "default_enabled": {
+                        "type": "boolean"
+                    },
+                    "requires_features": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "enable_blockers": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "disable_blockers": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "required": [
+                    "configurable",
+                    "default_enabled",
+                    "disable_blockers",
+                    "enable_blockers",
+                    "enabled",
+                    "key",
+                    "name",
+                    "requires_features",
+                    "setting"
+                ]
+            },
+            "ModuleKindEnum": {
+                "enum": [
+                    "platform",
+                    "core",
+                    "optional"
+                ],
+                "type": "string",
+                "description": "* `platform` - platform\n* `core` - core\n* `optional` - optional"
+            },
+            "ModuleList": {
+                "type": "object",
+                "properties": {
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Module"
+                        }
+                    }
+                },
+                "required": [
+                    "results"
                 ]
             },
             "NamedRef": {

@@ -69,7 +69,7 @@ Prerequisites: Python 3.12 via uv, Node 24, pnpm 9.15.4, a local PostgreSQL with
 - `make migrate` (migrations as `orgflow_migrator`) and `make dev-server` (API on 127.0.0.1:8000 as `orgflow_app`).
 - Synthetic data (development or test database only, refuses otherwise): `cd backend && ORGFLOW_ENV=development uv run python manage.py seed_demo_data`. Grants report: `scripts/show-db-grants.sh [db] [role]`.
 - Auth demo against a local dev server: `scripts/demo-auth.sh` (creates a throwaway user with `create_dev_user`, development only).
-- First administrator on an empty installation: `cd backend && uv run python manage.py bootstrap_organization --organization-name ... --admin-email ...` (DR-36). Route access list: `manage.py show_authorization_matrix`. Authorization walkthrough on a new scratch database: `scripts/demo-admin.sh orgflow_demo_<name>`.
+- First administrator on an empty installation: `cd backend && uv run python manage.py bootstrap_organization --organization-name ... --admin-email ...` (DR-36). Route access list: `manage.py show_authorization_matrix`. Authorization walkthrough on a new scratch database: `scripts/demo-admin.sh orgflow_demo_<name>`. Module toggling across two gunicorn workers: `scripts/demo-modules.sh orgflow_demo_<name>`.
 - `make setup`: frozen installs (`uv sync --frozen`, `pnpm install --frozen-lockfile`).
 - `make lint`, `make typecheck`, `make check-boundaries`.
 - `make test-backend`, `make test-web`, `make test-mobile`, `make e2e-web` (needs `pnpm exec playwright install chromium` once).

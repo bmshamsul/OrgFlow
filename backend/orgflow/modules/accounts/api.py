@@ -18,9 +18,11 @@ from orgflow.common.errors import ValidationFailed, error_body
 from orgflow.common.schema import error_response
 from orgflow.modules.accounts import services, sessions
 from orgflow.modules.accounts.authentication import enforce_csrf
+from orgflow.modules.accounts.authorization import effective_permissions, role_names
 from orgflow.modules.accounts.models import AuthSession, User
 from orgflow.modules.accounts.tokens import digest
-from orgflow.modules.modules.interface import AUTHENTICATED, PUBLIC, DeclaredAPIView
+from orgflow.modules.modules.interface import AUTHENTICATED, PUBLIC, DeclaredAPIView, current
+from orgflow.modules.organization.interface import organization as find_organization
 
 FEATURE = "accounts.auth"
 NO_STORE = {"Cache-Control": "no-store"}
@@ -352,12 +354,61 @@ _Me = inline_serializer(
             },
             allow_null=True,
         ),
+        "roles": inline_serializer(
+            "MeRole",
+            {
+                "id": serializers.UUIDField(),
+                "name": serializers.CharField(),
+                "is_system": serializers.BooleanField(),
+            },
+            many=True,
+        ),
+        "permissions": serializers.DictField(
+            child=serializers.ListField(child=serializers.CharField()),
+            help_text="Permission code -> scopes held (own, reports, department, branch, ...).",
+        ),
+        "modules": inline_serializer(
+            "MeModule",
+            {
+                "key": serializers.CharField(),
+                "features": serializers.ListField(child=serializers.CharField()),
+            },
+            many=True,
+        ),
+        "organization": inline_serializer(
+            "MeOrganization",
+            {
+                "name": serializers.CharField(),
+                "timezone": serializers.CharField(),
+                "language": serializers.CharField(),
+                "base_currency": serializers.CharField(),
+                "weekly_off_days": serializers.ListField(child=serializers.CharField()),
+            },
+            allow_null=True,
+        ),
+        "minimum_app_version": serializers.CharField(),
     },
 )
 
 
+def enabled_modules() -> list[dict[str, Any]]:
+    runtime = current()
+    return [
+        {
+            "key": m.key,
+            "features": [k for k in m.feature_keys() if runtime.state.is_feature_enabled(k)],
+        }
+        for m in runtime.registry
+        if runtime.state.is_module_enabled(m.key)
+    ]
+
+
 class MeView(_AuthView):
-    """Bootstrap for clients. Roles, effective permissions and enabled modules are added in P1-G."""
+    """Bootstrap for clients (api-standards.md 12).
+
+    User, employee, roles, effective permissions with scopes, enabled modules and features,
+    organization basics and the minimum app version. Usability only: the server rechecks every
+    request."""
 
     access = AUTHENTICATED
     feature = None
@@ -383,6 +434,24 @@ class MeView(_AuthView):
                     if employee is not None
                     else None
                 ),
+                "roles": role_names(user),
+                "permissions": effective_permissions(user),
+                "modules": enabled_modules(),
+                "organization": _organization_basics(),
+                "minimum_app_version": settings.ORGFLOW_MIN_APP_VERSION,
             },
             headers=NO_STORE,
         )
+
+
+def _organization_basics() -> dict[str, Any] | None:
+    found = find_organization()
+    if found is None:
+        return None
+    return {
+        "name": found.name,
+        "timezone": found.timezone,
+        "language": found.language,
+        "base_currency": found.base_currency,
+        "weekly_off_days": found.weekly_off_days,
+    }

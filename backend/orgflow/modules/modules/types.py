@@ -44,6 +44,9 @@ class ModuleManifest:
     events_published: tuple[str, ...] = ()
     events_consumed: tuple[str, ...] = ()
     provides: tuple[str, ...] = ()
+    # False for modules that exist only as metadata in this release (their behavior arrives in a
+    # later phase). Such modules are listed but cannot be enabled.
+    available: bool = True
 
     def feature_keys(self) -> tuple[str, ...]:
         return tuple(f"{self.key}.{feature.key}" for feature in self.features)

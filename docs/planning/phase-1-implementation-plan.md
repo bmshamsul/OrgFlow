@@ -12,7 +12,7 @@ Status: ACTIVE. Revised 2026-12-10 after the Phase 0 final review, after the PO'
 | P1-D | DR-12, DR-20, DR-21 and DR-11 approved 2026-12-12 (Part H). Implemented on `feature/orgflow-phase1-p1d` (stacked); report phase-1-milestone-reports/P1-D.md; awaiting PO review. |
 | P1-E | Implemented on `feature/orgflow-phase1-p1e` (stacked); report phase-1-milestone-reports/P1-E.md; G2 demonstration pending. |
 | P1-F | F.1 and F.2 implemented on `feature/orgflow-phase1-p1f` (stacked); report phase-1-milestone-reports/P1-F.md; two G2 reviews pending (example roles). |
-| P1-G | Not started. |
+| P1-G | Implemented on `feature/orgflow-phase1-p1g` (stacked); report phase-1-milestone-reports/P1-G.md; G2 demonstration pending. |
 | P1-I (Android), then P1-H (Web) | Not started. Order: P1-I before P1-H. |
 | P1-J, P1-K, P1-L | Not started. P1-J needs both P1-H and P1-I approved. |
 
