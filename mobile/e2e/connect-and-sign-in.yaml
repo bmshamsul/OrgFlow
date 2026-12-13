@@ -1,0 +1,34 @@
+# Sub-flow: connect to ${SERVER} (confirming the host) and sign in as ${EMAIL}.
+appId: dev.orgflow.mobile
+---
+- extendedWaitUntil:
+    visible:
+      id: "server-address"
+    timeout: 60000
+- tapOn:
+    id: "server-address"
+- inputText: ${SERVER}
+- hideKeyboard
+- tapOn:
+    id: "check"
+- extendedWaitUntil:
+    visible:
+      id: "confirm-host"
+    timeout: 15000
+- assertVisible: "You are connecting to ${HOST}.*"
+- takeScreenshot: 01-confirm-server
+- tapOn:
+    id: "confirm"
+- extendedWaitUntil:
+    visible:
+      id: "sign-in"
+    timeout: 15000
+- tapOn:
+    id: "email"
+- inputText: ${EMAIL}
+- tapOn:
+    id: "password"
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn:
+    id: "sign-in"

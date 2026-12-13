@@ -1,0 +1,10 @@
+# Part 1 of the forced re-login flow: sign in and reach the home screen.
+appId: dev.orgflow.mobile
+---
+- launchApp:
+    clearState: true
+- runFlow: connect-and-sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: "section-directory"
+    timeout: 15000

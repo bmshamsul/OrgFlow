@@ -21,6 +21,7 @@ from orgflow.common.api import (
     choice_param,
     page,
     paged,
+    params,
     query,
     uuid_param,
 )
@@ -39,6 +40,15 @@ CREATE = "people.employee.create"
 UPDATE = "people.employee.update"
 DEACTIVATE = "people.employee.deactivate"
 TRANSFER = "people.employee.transfer"
+LIST_DOC = PAGE_DOC + params(
+    ("q", str, "Search name, code, job title or email (up to five words)"),
+    ("department", str, "Department ID"),
+    ("include_sub_departments", bool, "With department: include its sub-departments"),
+    ("branch", str, "Branch ID"),
+    ("manager", str, "Direct manager's employee ID"),
+    ("status", str, "active (default), inactive or all"),
+    ("ordering", str, "name (default), -name, code or -code"),
+)
 ORDERING = {
     "name": ("first_name", "last_name", "id"),
     "-name": ("-first_name", "-last_name", "id"),
@@ -216,7 +226,7 @@ class EmployeeListView(_PeopleView):
     @extend_schema(
         operation_id="employeesList",
         summary="Employee directory (filtered to the caller's scope)",
-        parameters=PAGE_DOC,
+        parameters=LIST_DOC,
         responses={200: paged("EmployeePage", _Employee), 400: error_response("INVALID_FILTER")},
     )
     def get(self, request: Request) -> Response:

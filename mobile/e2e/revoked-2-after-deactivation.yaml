@@ -1,0 +1,24 @@
+# Part 2, after the account was deactivated on the server: the next request returns the app to
+# sign-in with the "session has ended" notice, and the old password no longer works.
+appId: dev.orgflow.mobile
+---
+- tapOn:
+    id: "section-directory"
+- extendedWaitUntil:
+    visible:
+      id: "notice"
+    timeout: 15000
+- assertVisible: "Your session has ended. Sign in again."
+- takeScreenshot: 05-session-ended
+- tapOn:
+    id: "email"
+- inputText: ${EMAIL}
+- tapOn:
+    id: "password"
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn:
+    id: "sign-in"
+- extendedWaitUntil:
+    visible: "The email or password is not correct."
+    timeout: 10000

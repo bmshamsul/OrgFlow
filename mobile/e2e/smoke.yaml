@@ -1,0 +1,40 @@
+# Smoke flow (P1-I): connect, sign in, directory search and detail, profile, sign out.
+appId: dev.orgflow.mobile
+---
+- launchApp:
+    clearState: true
+- runFlow: connect-and-sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: "section-directory"
+    timeout: 15000
+- takeScreenshot: 02-home
+- tapOn:
+    id: "section-directory"
+- tapOn:
+    id: "directory-search"
+- inputText: "E00003"
+- hideKeyboard
+- extendedWaitUntil:
+    visible:
+      id: "employee-E00003"
+    timeout: 10000
+- tapOn:
+    id: "employee-E00003"
+- extendedWaitUntil:
+    visible: "Employee code"
+    timeout: 10000
+- assertVisible: "E00003"
+- takeScreenshot: 03-employee-detail
+- back
+- back
+- tapOn:
+    id: "section-profile"
+- assertVisible: ${EMAIL}
+- takeScreenshot: 04-profile
+- tapOn:
+    id: "sign-out"
+- extendedWaitUntil:
+    visible:
+      id: "sign-in"
+    timeout: 10000

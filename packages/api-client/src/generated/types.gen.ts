@@ -1030,6 +1030,26 @@ export type EmployeesListData = {
     path?: never;
     query?: {
         /**
+         * Branch ID
+         */
+        branch?: string;
+        /**
+         * Department ID
+         */
+        department?: string;
+        /**
+         * With department: include its sub-departments
+         */
+        include_sub_departments?: boolean;
+        /**
+         * Direct manager's employee ID
+         */
+        manager?: string;
+        /**
+         * name (default), -name, code or -code
+         */
+        ordering?: string;
+        /**
          * Page number
          */
         page?: number;
@@ -1037,6 +1057,14 @@ export type EmployeesListData = {
          * Page size (max 100)
          */
         page_size?: number;
+        /**
+         * Search name, code, job title or email (up to five words)
+         */
+        q?: string;
+        /**
+         * active (default), inactive or all
+         */
+        status?: string;
     };
     url: '/api/v1/employees';
 };
