@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AuditEntriesListData, AuditEntriesListResponses, AuthCsrfData, AuthCsrfResponses, AuthLoginData, AuthLoginErrors, AuthLoginResponses, AuthLogoutAllData, AuthLogoutAllResponses, AuthLogoutData, AuthLogoutResponses, AuthPasswordChangeData, AuthPasswordChangeErrors, AuthPasswordChangeResponses, AuthPasswordResetConfirmData, AuthPasswordResetConfirmErrors, AuthPasswordResetConfirmResponses, AuthPasswordResetRequestData, AuthPasswordResetRequestErrors, AuthPasswordResetRequestResponses, AuthTokenData, AuthTokenErrors, AuthTokenRefreshData, AuthTokenRefreshErrors, AuthTokenRefreshResponses, AuthTokenResponses, BranchesCreateData, BranchesCreateResponses, BranchesDeactivateData, BranchesDeactivateResponses, BranchesGetData, BranchesGetErrors, BranchesGetResponses, BranchesListData, BranchesListResponses, BranchesReactivateData, BranchesReactivateResponses, BranchesUpdateData, BranchesUpdateResponses, DepartmentsCreateData, DepartmentsCreateErrors, DepartmentsCreateResponses, DepartmentsDeactivateData, DepartmentsDeactivateErrors, DepartmentsDeactivateResponses, DepartmentsGetData, DepartmentsGetErrors, DepartmentsGetResponses, DepartmentsListData, DepartmentsListResponses, DepartmentsReactivateData, DepartmentsReactivateResponses, DepartmentsUpdateData, DepartmentsUpdateErrors, DepartmentsUpdateResponses, EmployeesCreateData, EmployeesCreateErrors, EmployeesCreateResponses, EmployeesDeactivateData, EmployeesDeactivateErrors, EmployeesDeactivateResponses, EmployeesGetData, EmployeesGetErrors, EmployeesGetResponses, EmployeesListData, EmployeesListErrors, EmployeesListResponses, EmployeesReactivateData, EmployeesReactivateResponses, EmployeesSummaryData, EmployeesSummaryResponses, EmployeesTransferData, EmployeesTransferResponses, EmployeesUpdateData, EmployeesUpdateResponses, FeaturesDisableData, FeaturesDisableErrors, FeaturesDisableResponses, FeaturesEnableData, FeaturesEnableErrors, FeaturesEnableResponses, HealthData, HealthErrors, HealthResponses, LoginEventsListData, LoginEventsListResponses, MeData, MeResponses, ModulesDisableData, ModulesDisableErrors, ModulesDisableResponses, ModulesEnableData, ModulesEnableErrors, ModulesEnableResponses, ModulesListData, ModulesListResponses, OrganizationGetData, OrganizationGetResponses, OrganizationUpdateData, OrganizationUpdateErrors, OrganizationUpdateResponses, PermissionsListData, PermissionsListResponses, ReferenceDataData, ReferenceDataResponses, RoleAssignmentsCreateData, RoleAssignmentsCreateErrors, RoleAssignmentsCreateResponses, RoleAssignmentsDeleteData, RoleAssignmentsDeleteErrors, RoleAssignmentsDeleteResponses, RoleAssignmentsGetData, RoleAssignmentsGetResponses, RoleAssignmentsListData, RoleAssignmentsListResponses, RoleAssignmentTargetsAddData, RoleAssignmentTargetsAddResponses, RoleAssignmentTargetsRemoveData, RoleAssignmentTargetsRemoveResponses, RolesCreateData, RolesCreateErrors, RolesCreateResponses, RolesDeactivateData, RolesDeactivateResponses, RolesDeleteData, RolesDeleteErrors, RolesDeleteResponses, RolesGetData, RolesGetResponses, RolesListData, RolesListResponses, RolesReactivateData, RolesReactivateResponses, RolesUpdateData, RolesUpdateResponses, SensitiveAccessData, SensitiveAccessResponses, SystemInfoData, SystemInfoErrors, SystemInfoResponses, UsersActivateData, UsersActivateResponses, UsersCreateData, UsersCreateErrors, UsersCreateResponses, UsersDeactivateData, UsersDeactivateErrors, UsersDeactivateResponses, UsersEffectiveAccessData, UsersEffectiveAccessResponses, UsersGetData, UsersGetErrors, UsersGetResponses, UsersLinkEmployeeData, UsersLinkEmployeeResponses, UsersListData, UsersListResponses, UsersResetPasswordData, UsersResetPasswordResponses, UsersRevokeSessionsData, UsersRevokeSessionsResponses, UsersUpdateData, UsersUpdateResponses } from './types.gen';
+import type { AuditEntriesListData, AuditEntriesListResponses, AuthCsrfData, AuthCsrfResponses, AuthLoginData, AuthLoginErrors, AuthLoginResponses, AuthLogoutAllData, AuthLogoutAllResponses, AuthLogoutData, AuthLogoutResponses, AuthPasswordChangeData, AuthPasswordChangeErrors, AuthPasswordChangeResponses, AuthPasswordResetConfirmData, AuthPasswordResetConfirmErrors, AuthPasswordResetConfirmResponses, AuthPasswordResetRequestData, AuthPasswordResetRequestErrors, AuthPasswordResetRequestResponses, AuthTokenData, AuthTokenErrors, AuthTokenRefreshData, AuthTokenRefreshErrors, AuthTokenRefreshResponses, AuthTokenResponses, BranchesCreateData, BranchesCreateResponses, BranchesDeactivateData, BranchesDeactivateResponses, BranchesGetData, BranchesGetErrors, BranchesGetResponses, BranchesListData, BranchesListResponses, BranchesReactivateData, BranchesReactivateResponses, BranchesUpdateData, BranchesUpdateResponses, DepartmentsCreateData, DepartmentsCreateErrors, DepartmentsCreateResponses, DepartmentsDeactivateData, DepartmentsDeactivateErrors, DepartmentsDeactivateResponses, DepartmentsGetData, DepartmentsGetErrors, DepartmentsGetResponses, DepartmentsListData, DepartmentsListResponses, DepartmentsReactivateData, DepartmentsReactivateResponses, DepartmentsUpdateData, DepartmentsUpdateErrors, DepartmentsUpdateResponses, EmployeesCreateData, EmployeesCreateErrors, EmployeesCreateResponses, EmployeesDeactivateData, EmployeesDeactivateErrors, EmployeesDeactivateResponses, EmployeesGetData, EmployeesGetErrors, EmployeesGetResponses, EmployeesListData, EmployeesListErrors, EmployeesListResponses, EmployeesNextCodeData, EmployeesNextCodeResponses, EmployeesReactivateData, EmployeesReactivateResponses, EmployeesSummaryData, EmployeesSummaryResponses, EmployeesTransferData, EmployeesTransferResponses, EmployeesUpdateData, EmployeesUpdateResponses, FeaturesDisableData, FeaturesDisableErrors, FeaturesDisableResponses, FeaturesEnableData, FeaturesEnableErrors, FeaturesEnableResponses, HealthData, HealthErrors, HealthResponses, JobTitlesListData, JobTitlesListResponses, LoginEventsListData, LoginEventsListResponses, MeData, MeResponses, ModulesDisableData, ModulesDisableErrors, ModulesDisableResponses, ModulesEnableData, ModulesEnableErrors, ModulesEnableResponses, ModulesListData, ModulesListResponses, OrganizationGetData, OrganizationGetResponses, OrganizationUpdateData, OrganizationUpdateErrors, OrganizationUpdateResponses, PermissionsListData, PermissionsListResponses, ReferenceDataData, ReferenceDataResponses, RoleAssignmentsCreateData, RoleAssignmentsCreateErrors, RoleAssignmentsCreateResponses, RoleAssignmentsDeleteData, RoleAssignmentsDeleteErrors, RoleAssignmentsDeleteResponses, RoleAssignmentsGetData, RoleAssignmentsGetResponses, RoleAssignmentsListData, RoleAssignmentsListResponses, RoleAssignmentTargetsAddData, RoleAssignmentTargetsAddResponses, RoleAssignmentTargetsRemoveData, RoleAssignmentTargetsRemoveResponses, RolesCreateData, RolesCreateErrors, RolesCreateResponses, RolesDeactivateData, RolesDeactivateResponses, RolesDeleteData, RolesDeleteErrors, RolesDeleteResponses, RolesGetData, RolesGetResponses, RolesListData, RolesListResponses, RolesReactivateData, RolesReactivateResponses, RolesUpdateData, RolesUpdateResponses, SensitiveAccessData, SensitiveAccessResponses, SystemInfoData, SystemInfoErrors, SystemInfoResponses, UsersActivateData, UsersActivateResponses, UsersCreateData, UsersCreateErrors, UsersCreateResponses, UsersDeactivateData, UsersDeactivateErrors, UsersDeactivateResponses, UsersEffectiveAccessData, UsersEffectiveAccessResponses, UsersGetData, UsersGetErrors, UsersGetResponses, UsersLinkEmployeeData, UsersLinkEmployeeResponses, UsersListData, UsersListResponses, UsersResetPasswordData, UsersResetPasswordResponses, UsersRevokeSessionsData, UsersRevokeSessionsResponses, UsersUpdateData, UsersUpdateResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -527,6 +527,22 @@ export const employeesTransfer = <ThrowOnError extends boolean = false>(options:
 });
 
 /**
+ * Next automatic employee code
+ *
+ * The code the next new employee will get when none is given (a preview: the code is
+ * assigned when the employee is saved).
+ */
+export const employeesNextCode = <ThrowOnError extends boolean = false>(options?: Options<EmployeesNextCodeData, ThrowOnError>): RequestResult<EmployeesNextCodeResponses, unknown, ThrowOnError> => (options?.client ?? client).get<EmployeesNextCodeResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/employees/next-code',
+    ...options
+});
+
+/**
  * Headcount, hires, leavers and anniversaries within the caller's scope
  *
  * Workforce at a glance, counted only over employees the caller may see.
@@ -581,6 +597,21 @@ export const featuresEnable = <ThrowOnError extends boolean = false>(options: Op
  * Liveness: the process is up. Public; module-independent.
  */
 export const health = <ThrowOnError extends boolean = false>(options?: Options<HealthData, ThrowOnError>): RequestResult<HealthResponses, HealthErrors, ThrowOnError> => (options?.client ?? client).get<HealthResponses, HealthErrors, ThrowOnError>({ url: '/api/v1/health', ...options });
+
+/**
+ * Job titles to choose from
+ *
+ * Job titles in use in the organization; a new one is added when an employee first gets it.
+ */
+export const jobTitlesList = <ThrowOnError extends boolean = false>(options?: Options<JobTitlesListData, ThrowOnError>): RequestResult<JobTitlesListResponses, unknown, ThrowOnError> => (options?.client ?? client).get<JobTitlesListResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/job-titles',
+    ...options
+});
 
 /**
  * Login history (newest first)

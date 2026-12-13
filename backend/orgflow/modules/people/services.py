@@ -8,15 +8,15 @@ from collections.abc import Mapping
 from typing import Any
 
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 
 from orgflow.common.errors import DependencyViolation, NotFound, StateInvalid, ValidationFailed
 from orgflow.common.phone import PHONE_MESSAGE, normalize_phone
 from orgflow.modules.audit.interface import SYSTEM_ACTOR, Actor, record
 from orgflow.modules.organization.interface import branch as find_branch
 from orgflow.modules.organization.interface import department as find_department
-from orgflow.modules.people.models import Employee
-from orgflow.modules.people.selectors import manager_chain
+from orgflow.modules.people.models import Employee, JobTitle
+from orgflow.modules.people.selectors import manager_chain, next_employee_code
 
 MODULE = "people"
 ENTITY = "people.employee"
@@ -78,7 +78,7 @@ def _profile(data: Mapping[str, Any], *, creating: bool) -> dict[str, Any]:
     errors: list[dict[str, str]] = []
     for name, limit in _LIMITS.items():
         if name not in data:
-            if creating and name in ("employee_code", "first_name"):
+            if creating and name == "first_name":
                 errors.append(_error(name, "REQUIRED", "This field is required."))
             continue
         raw = data[name]
@@ -87,8 +87,12 @@ def _profile(data: Mapping[str, Any], *, creating: bool) -> dict[str, Any]:
             errors.append(_error(name, "INVALID", "Must be text."))
             continue
         value = value.strip()
-        if name in ("employee_code", "first_name") and not value:
+        if name == "first_name" and not value:
             errors.append(_error(name, "REQUIRED", "This field is required."))
+        elif name == "employee_code" and not value:
+            if not creating:
+                errors.append(_error(name, "REQUIRED", "This field is required."))
+            # creating: an empty code means "assign the next one"
         elif len(value) > limit:
             errors.append(_error(name, "MAX_LENGTH", f"At most {limit} characters."))
         elif name == "employee_code" and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]*", value):
@@ -186,6 +190,26 @@ def _save(employee: Employee) -> None:
         raise
 
 
+def _remember_job_title(title: str, actor: Actor) -> None:
+    """A title used for the first time becomes a choice for everyone (case-insensitive)."""
+    name = title.strip()
+    if not name or JobTitle.objects.filter(name__iexact=name).exists():
+        return
+    try:
+        with transaction.atomic():
+            job_title = JobTitle.objects.create(name=name)
+    except IntegrityError:  # added at the same moment by someone else
+        return
+    record(
+        module=MODULE,
+        action="job_title.create",
+        entity_type="people.jobtitle",
+        entity_id=job_title.pk,
+        actor=actor,
+        after={"name": job_title.name},
+    )
+
+
 def _reject_unknown(data: Mapping[str, Any], allowed: tuple[str, ...]) -> None:
     unknown = sorted(set(data) - set(allowed))
     if unknown:
@@ -200,8 +224,15 @@ def create_employee(data: Mapping[str, Any], *, actor: Actor = SYSTEM_ACTOR) -> 
     _reject_unknown(data, PROFILE_FIELDS + PLACEMENT_FIELDS + ("manager_id",))
     values = {**_profile(data, creating=True), **_placement(data, required=True)}
     values["manager_id"] = _manager(None, data.get("manager_id"))
+    automatic = not values.get("employee_code")
+    if automatic:
+        # One writer at a time picks the next code, so two onboardings never get the same one.
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT pg_advisory_xact_lock(hashtext('people_employee_code'))")
+        values["employee_code"] = next_employee_code()
     employee = Employee(**values)
     _save(employee)
+    _remember_job_title(employee.job_title, actor)
     record(
         module=MODULE,
         action="employee.create",
@@ -230,6 +261,7 @@ def update_employee(
     for name, value in values.items():
         setattr(employee, name, value)
     _save(employee)
+    _remember_job_title(employee.job_title, actor)
     record(
         module=MODULE,
         action="employee.update",

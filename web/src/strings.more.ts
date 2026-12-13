@@ -1,5 +1,13 @@
 /** Strings of the second web design pass (combobox, dashboard, access levels, profile tabs, org chart). */
 export const more = {
+  // employee code and job title (PO, 2026-12-13)
+  codeAssignedAutomatically: "assigned automatically when you save",
+  enterCodeMyself: "Enter a code myself",
+  useAutomaticCode: "Use the automatic code",
+  jobTitlePlaceholder: "Choose or type a job title",
+  jobTitleHint: "Choose from your organization's titles, or type a new one to add it.",
+  addJobTitle: 'Add "{name}" as a new job title',
+  jobTitleEmpty: "No job titles yet. Type one to add it.",
   // shell
   navHome: "Home",
   orgChart: "Org chart",

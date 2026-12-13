@@ -14,6 +14,7 @@ test("web creates an employee that Android then shows", async ({ page }) => {
   await page.getByLabel("First name").fill("Cross");
   await page.getByLabel("Last name").fill("Client");
   await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Enter a code myself" }).click();
   await page.getByLabel("Employee code").fill("XCROSS01");
   await pick(page, "Branch");
   await pick(page, "Department");

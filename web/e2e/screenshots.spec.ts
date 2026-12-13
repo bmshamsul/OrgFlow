@@ -67,10 +67,7 @@ for (const size of SIZES) {
       await pick(page, "Country code for Work phone", "Bangladesh", "bangla");
       await page.getByRole("textbox", { name: "Work phone" }).fill("01700 000000");
       await page.getByRole("button", { name: "Continue" }).click();
-      await page
-        .getByLabel("Employee code")
-        .fill(`S${scheme[0]}${size.name[0]}${run}`.toUpperCase());
-      await page.getByLabel("Job title").fill("Product designer");
+      await pick(page, "Job title", /Product designer/, "Product designer");
       await pick(page, "Branch");
       await pick(page, "Department");
       // Manager suggestions: the department head, then people of the branch and department.

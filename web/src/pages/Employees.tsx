@@ -31,6 +31,8 @@ import { ApiError, call } from "../api";
 import { Avatar, PersonCell } from "../components/Avatar";
 import { Combobox } from "../components/Combobox";
 import { ConfirmDialog } from "../components/Dialog";
+import { EmployeeCodeField } from "../components/EmployeeCodeField";
+import { JobTitleField } from "../components/JobTitleField";
 import { EmployeePicker, type PersonRef } from "../components/EmployeePicker";
 import { ManagerPicker } from "../components/ManagerPicker";
 import { PhoneField } from "../components/PhoneField";
@@ -301,6 +303,8 @@ function CreateFlow({ onAnother }: { onAnother: () => void }) {
     job_title: "",
     joined_on: "",
   });
+  // The employee code is automatic unless the user chooses to type one.
+  const [manualCode, setManualCode] = useState(false);
   const [department, setDepartment] = useState("");
   const [branch, setBranch] = useState("");
   const [manager, setManager] = useState<PersonRef | null>(null);
@@ -349,6 +353,8 @@ function CreateFlow({ onAnother }: { onAnother: () => void }) {
         employeesCreate({
           body: {
             ...draft,
+            // No code: the server assigns the next one of the sequence.
+            employee_code: manualCode ? draft.employee_code.trim() || undefined : undefined,
             joined_on: draft.joined_on || null,
             department_id: department,
             branch_id: branch,
@@ -397,7 +403,9 @@ function CreateFlow({ onAnother }: { onAnother: () => void }) {
     }
     await queryClient.invalidateQueries({ queryKey: ["employees"] });
     await queryClient.invalidateQueries({ queryKey: ["workforce-summary"] });
+    await queryClient.invalidateQueries({ queryKey: ["job-titles"] });
     await queryClient.invalidateQueries({ queryKey: ["users"] });
+    await queryClient.invalidateQueries({ queryKey: ["employees-next-code"] });
     toast(t("employeeCreated"));
     setOutcome(result);
     setBusy(false);
@@ -508,16 +516,16 @@ function CreateFlow({ onAnother }: { onAnother: () => void }) {
           <>
             <SectionCard title={t("sectionWork")}>
               <div className="form-grid">
-                <TextField
-                  label={t("employeeCode")}
+                <EmployeeCodeField
                   value={draft.employee_code}
-                  onChange={(e) => set("employee_code", e.target.value)}
+                  manual={manualCode}
+                  onChange={(value) => set("employee_code", value)}
+                  onManualChange={setManualCode}
                   error={fieldMsg("employee_code")}
                 />
-                <TextField
-                  label={t("jobTitle")}
+                <JobTitleField
                   value={draft.job_title}
-                  onChange={(e) => set("job_title", e.target.value)}
+                  onChange={(value) => set("job_title", value)}
                   error={fieldMsg("job_title")}
                 />
                 <TextField
@@ -743,6 +751,7 @@ export function EmployeeDetail() {
     queryClient.setQueryData(["employee", id], data);
     await queryClient.invalidateQueries({ queryKey: ["employees"] });
     await queryClient.invalidateQueries({ queryKey: ["workforce-summary"] });
+    await queryClient.invalidateQueries({ queryKey: ["job-titles"] });
   };
   const update = useMutation({
     mutationFn: (body: Record<string, unknown>) =>
@@ -951,7 +960,11 @@ export function EmployeeDetail() {
         form={
           <div className="form-grid">
             {field("employee_code", t("employeeCode"))}
-            {field("job_title", t("jobTitle"))}
+            <JobTitleField
+              value={draft.job_title ?? ""}
+              onChange={(value) => setDraft({ ...draft, job_title: value })}
+              error={fieldError(update.error, "job_title")}
+            />
             {field("joined_on", t("joinedOn"), "date")}
           </div>
         }

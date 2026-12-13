@@ -1,14 +1,16 @@
 """Read queries for the employee directory. Inactive employees are excluded unless asked for.
 Authorization scope filtering is applied by the API layer from P1-F."""
 
+import re
 import uuid
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import connection
 from django.db.models import Q, QuerySet
+from django.db.models.functions import Lower
 
 from orgflow.modules.organization.interface import subtree_ids
-from orgflow.modules.people.models import Employee
+from orgflow.modules.people.models import Employee, JobTitle
 
 MAX_DEPTH = 1000
 _REPORTS = """
@@ -105,3 +107,34 @@ def manager_chain(employee_id: uuid.UUID) -> list[uuid.UUID]:
             [employee_id, MAX_DEPTH],
         )
         return [row[0] for row in cursor.fetchall()]
+
+
+_CODE = re.compile(r"^(.*?)(\d+)$")
+
+
+def next_employee_code() -> str:
+    """The next code in the organization's own sequence: the most used prefix, its highest number
+    plus one, padded to the same width (E00009 -> E00010). ``E00001`` when there is none yet."""
+    counts: dict[str, int] = {}
+    best: dict[str, tuple[int, int]] = {}  # prefix -> (highest number, digit width)
+    for code in Employee.objects.values_list("employee_code", flat=True):
+        match = _CODE.match(code)
+        if not match:
+            continue
+        prefix, digits = match.group(1), match.group(2)
+        counts[prefix] = counts.get(prefix, 0) + 1
+        number = int(digits)
+        if prefix not in best or number > best[prefix][0]:
+            best[prefix] = (number, len(digits))
+    if not counts:
+        return "E00001"
+    prefix = max(counts, key=lambda p: (counts[p], best[p][0]))
+    number, width = best[prefix]
+    return f"{prefix}{number + 1:0{width}d}"
+
+
+def job_titles(q: str | None = None) -> QuerySet[JobTitle]:
+    queryset = JobTitle.objects.all()
+    if q:
+        queryset = queryset.filter(name__icontains=q.strip())
+    return queryset.order_by(Lower("name"))

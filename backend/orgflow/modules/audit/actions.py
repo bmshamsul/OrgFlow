@@ -55,6 +55,7 @@ _ENTRIES: tuple[tuple[str, str], ...] = (
     ("employee.deactivate", "An employee record was deactivated."),
     ("employee.reactivate", "An employee record was reactivated."),
     ("employee.transfer", "An employee's primary department or branch changed."),
+    ("job_title.create", "A job title was used for the first time and added to the list."),
 )
 
 KNOWN_ACTIONS: dict[str, str] = dict(_ENTRIES)

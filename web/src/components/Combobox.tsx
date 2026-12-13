@@ -4,7 +4,7 @@
  * the field is clearable). Options may be grouped. Fixed lists are filtered here; long or remote
  * lists pass ``onQueryChange`` and the options for the current text (then no local filtering).
  */
-import { ChevronDown, X } from "lucide-react";
+import { ChevronDown, Plus, X } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -31,6 +31,8 @@ export type ComboOption = {
   display?: string;
   /** Shows an avatar tinted from this seed (for people). */
   seed?: string;
+  /** The row that adds the typed text as a new value. */
+  isNew?: boolean;
 };
 
 const fold = (text: string) =>
@@ -76,6 +78,8 @@ type Props = {
   /** Called when the list opens (remote lists load their first page then). */
   onOpen?: () => void;
   emptyText?: string;
+  /** Lets people choose text that is not in the list yet; returns the label of that row. */
+  createLabel?: (text: string) => string;
 };
 
 export function Combobox({
@@ -96,6 +100,7 @@ export function Combobox({
   onQueryChange,
   onOpen,
   emptyText,
+  createLabel,
 }: Props) {
   const generated = useId();
   const inputId = id ?? `${generated}-input`;
@@ -114,10 +119,15 @@ export function Combobox({
     () => options.find((o) => o.value === value) ?? (selected?.value === value ? selected : null),
     [options, value, selected],
   );
-  const shown = useMemo(
-    () => (onQueryChange || query === null ? options : filterOptions(options, query)),
-    [options, query, onQueryChange],
-  );
+  const shown = useMemo(() => {
+    const matches = onQueryChange || query === null ? options : filterOptions(options, query);
+    const typed = (query ?? "").trim();
+    // A value that is not in the list yet can be chosen as itself ("Add ... as a new ...").
+    if (createLabel && typed && !options.some((o) => fold(o.label) === fold(typed))) {
+      return [...matches, { value: typed, label: createLabel(typed), display: typed, isNew: true }];
+    }
+    return matches;
+  }, [options, query, onQueryChange, createLabel]);
   const text = query ?? (current ? (current.display ?? current.label) : "");
 
   const place = useCallback(() => {
@@ -263,7 +273,12 @@ export function Combobox({
             setOpen(true);
             onOpen?.();
           }}
-          onBlur={() => close()}
+          onBlur={() => {
+            // Leaving a field that accepts new values keeps typed text that matches nothing.
+            const only = shown.length === 1 ? shown[0] : undefined;
+            if (only?.isNew) choose(only);
+            else close();
+          }}
           onKeyDown={onKeyDown}
         />
         {clearable && value && !disabled ? (
@@ -317,6 +332,7 @@ export function Combobox({
                 onMouseMove={() => index !== active && setCursor(index)}
                 onClick={() => choose(option)}
               >
+                {option.isNew ? <Plus size={16} className="combo-new" aria-hidden="true" /> : null}
                 {option.seed ? <Avatar name={option.label} seed={option.seed} size={24} /> : null}
                 <span className="combo-label">{option.label}</span>
                 {option.detail ? <span className="combo-detail">{option.detail}</span> : null}

@@ -1550,6 +1550,39 @@
                 "x-orgflow-access": "permission:people.employee.transfer"
             }
         },
+        "/api/v1/employees/next-code": {
+            "get": {
+                "operationId": "employeesNextCode",
+                "description": "The code the next new employee will get when none is given (a preview: the code is\nassigned when the employee is saved).",
+                "summary": "Next automatic employee code",
+                "tags": [
+                    "employees"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/NextCode"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "people",
+                "x-orgflow-feature": "people.directory",
+                "x-orgflow-access": "permission:people.employee.create"
+            }
+        },
         "/api/v1/employees/summary": {
             "get": {
                 "operationId": "employeesSummary",
@@ -1719,6 +1752,49 @@
                 },
                 "x-orgflow-module": "system",
                 "x-orgflow-access": "public"
+            }
+        },
+        "/api/v1/job-titles": {
+            "get": {
+                "operationId": "jobTitlesList",
+                "description": "Job titles in use in the organization; a new one is added when an employee first gets it.",
+                "summary": "Job titles to choose from",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "q",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Part of the title"
+                    }
+                ],
+                "tags": [
+                    "job-titles"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/JobTitleList"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "people",
+                "x-orgflow-feature": "people.directory",
+                "x-orgflow-access": "permission:people.employee.view"
             }
         },
         "/api/v1/login-events": {
@@ -4008,7 +4084,8 @@
                 "type": "object",
                 "properties": {
                     "employee_code": {
-                        "type": "string"
+                        "type": "string",
+                        "description": "Leave out when creating to get the next automatic code."
                     },
                     "first_name": {
                         "type": "string"
@@ -4129,6 +4206,20 @@
                 },
                 "required": [
                     "status"
+                ]
+            },
+            "JobTitleList": {
+                "type": "object",
+                "properties": {
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "required": [
+                    "results"
                 ]
             },
             "LinkEmployee": {
@@ -4531,6 +4622,17 @@
                     "name"
                 ]
             },
+            "NextCode": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "code"
+                ]
+            },
             "Organization": {
                 "type": "object",
                 "properties": {
@@ -4661,7 +4763,8 @@
                 "type": "object",
                 "properties": {
                     "employee_code": {
-                        "type": "string"
+                        "type": "string",
+                        "description": "Leave out when creating to get the next automatic code."
                     },
                     "first_name": {
                         "type": "string"

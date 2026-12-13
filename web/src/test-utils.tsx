@@ -78,6 +78,10 @@ export const SUMMARY = {
 export const server = setupServer(
   http.get("*/api/v1/reference-data", () => HttpResponse.json(REFERENCE)),
   http.get("*/api/v1/employees/summary", () => HttpResponse.json(SUMMARY)),
+  http.get("*/api/v1/employees/next-code", () => HttpResponse.json({ code: "E00010" })),
+  http.get("*/api/v1/job-titles", () =>
+    HttpResponse.json({ results: ["HR Officer", "Software Engineer"] }),
+  ),
   http.get("*/api/v1/organization", () => HttpResponse.json({ country: "BD", phone: "" })),
   systemInfo,
   emptyPage("audit-entries"),

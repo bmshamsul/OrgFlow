@@ -87,34 +87,61 @@ test("directory search, filters and detail", async ({ page }) => {
 
 test("create an employee in three steps", async ({ page }) => {
   await signInOk(page, OPERATOR);
+  const title = `QA lead ${run}`;
   const fillEmployee = async (first: string, last: string) => {
     await page.goto("/employees/new");
     await expect(page.getByRole("list", { name: "Steps" }).getByRole("listitem")).toHaveCount(3);
     await page.getByLabel("First name").fill(first);
     await page.getByLabel("Last name").fill(last);
     await page.getByRole("button", { name: "Continue" }).click();
-    await page.getByLabel("Employee code").fill(`T${run}`.toUpperCase());
-    await page.getByLabel("Job title").fill("QA");
     await pick(page, "Branch");
     await pick(page, "Department");
   };
+  const nextCode = async () => {
+    const preview = page.locator(".code-auto strong");
+    await expect(preview).toHaveText(/^[A-Z]*\d+$/);
+    return (await preview.textContent()) ?? "";
+  };
+  const save = async () => {
+    await page.getByRole("button", { name: "Continue" }).click();
+    // Access is optional: this journey adds only the employee record.
+    await page.getByLabel("Give OrgFlow access now").uncheck();
+    await page.getByRole("button", { name: "Add employee" }).click();
+  };
+
+  // First employee: the code is automatic and the job title is new to the organization.
   await fillEmployee("Journey", `Tester ${run}`);
+  const first = await nextCode();
+  await pick(page, "Job title", `Add "${title}" as a new job title`, title);
+  await expect(page.getByRole("combobox", { name: "Job title" })).toHaveValue(title);
   await expectAccessible(page);
-  await page.getByRole("button", { name: "Continue" }).click();
-  // Access is optional: this journey adds only the employee record.
-  await page.getByLabel("Give OrgFlow access now").uncheck();
-  await expectAccessible(page);
-  await page.getByRole("button", { name: "Add employee" }).click();
+  await save();
   await page.getByRole("link", { name: "Open profile" }).click();
   await expect(page.getByRole("heading", { name: `Journey Tester ${run}` })).toBeVisible();
+  await page.getByRole("tab", { name: "Job" }).click();
+  await expect(page.getByText(first, { exact: true }).first()).toBeVisible();
+  await expect(page.getByText(title, { exact: true }).first()).toBeVisible();
   await page.getByRole("tab", { name: "Access" }).click();
   await expect(page.getByText("This person cannot sign in to OrgFlow")).toBeVisible();
   await expectAccessible(page);
-  // A duplicate code is reported on the field, not as a crash.
+
+  // Second employee: the next code of the sequence, and the new title is now on the list.
+  await fillEmployee("Second", `Tester ${run}`);
+  const second = await nextCode();
+  const digits = (code: string) => Number(code.replace(/\D/g, ""));
+  expect(digits(second)).toBe(digits(first) + 1);
+  await pick(page, "Job title", title, title.slice(0, 8));
+  await expect(page.getByRole("option", { name: /as a new job title/ })).toHaveCount(0);
+  await save();
+  await page.getByRole("link", { name: "Open profile" }).click();
+  await page.getByRole("tab", { name: "Job" }).click();
+  await expect(page.getByText(second, { exact: true }).first()).toBeVisible();
+
+  // A code typed by hand that is already taken is reported on the field, not as a crash.
   await fillEmployee("Again", "Duplicate");
-  await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByLabel("Give OrgFlow access now").uncheck();
-  await page.getByRole("button", { name: "Add employee" }).click();
+  await page.getByRole("button", { name: "Enter a code myself" }).click();
+  await page.getByLabel("Employee code").fill(first);
+  await save();
   await expect(page.getByRole("alert").first()).toBeVisible();
   await expect(page.getByLabel("Employee code")).toBeVisible();
 });
@@ -133,7 +160,6 @@ test("add an employee with access, then sign in as the new user", async ({
   await pick(page, "Country code for Work phone", "Bangladesh", "bangla");
   await page.getByRole("textbox", { name: "Work phone" }).fill("01712 345678");
   await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByLabel("Employee code").fill(`N${run}`.toUpperCase());
   await pick(page, "Branch");
   await pick(page, "Department");
   await page.getByRole("button", { name: "Continue" }).click();

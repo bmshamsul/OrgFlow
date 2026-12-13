@@ -34,7 +34,7 @@ from orgflow.modules.organization.interface import branch as find_branch
 from orgflow.modules.organization.interface import department as find_department
 from orgflow.modules.people import services
 from orgflow.modules.people.models import Employee
-from orgflow.modules.people.selectors import employees
+from orgflow.modules.people.selectors import employees, job_titles, next_employee_code
 
 VIEW = "people.employee.view"
 CREATE = "people.employee.create"
@@ -172,7 +172,9 @@ _Employee = inline_serializer(
 _EmployeeWrite = inline_serializer(
     "EmployeeWrite",
     {
-        "employee_code": serializers.CharField(required=False),
+        "employee_code": serializers.CharField(
+            required=False, help_text="Leave out when creating to get the next automatic code."
+        ),
         "first_name": serializers.CharField(required=False),
         "last_name": serializers.CharField(required=False),
         "job_title": serializers.CharField(required=False),
@@ -465,6 +467,44 @@ class EmployeeSummaryView(_PeopleView):
                 ],
             }
         )
+
+
+class NextEmployeeCodeView(_PeopleView):
+    """The code the next new employee will get when none is given (a preview: the code is
+    assigned when the employee is saved)."""
+
+    access = RequiresPermission(CREATE)
+
+    @extend_schema(
+        operation_id="employeesNextCode",
+        summary="Next automatic employee code",
+        responses={200: inline_serializer("NextCode", {"code": serializers.CharField()})},
+    )
+    def get(self, request: Request) -> Response:
+        query(request, ())
+        return Response({"code": next_employee_code()}, headers={"Cache-Control": "no-store"})
+
+
+class JobTitleListView(_PeopleView):
+    """Job titles in use in the organization; a new one is added when an employee first gets it."""
+
+    access = RequiresPermission(VIEW)
+
+    @extend_schema(
+        operation_id="jobTitlesList",
+        summary="Job titles to choose from",
+        parameters=params(("q", str, "Part of the title")),
+        responses={
+            200: inline_serializer(
+                "JobTitleList",
+                {"results": serializers.ListField(child=serializers.CharField())},
+            )
+        },
+    )
+    def get(self, request: Request) -> Response:
+        filters = query(request, {"q"})
+        names = list(job_titles(filters.get("q") or None).values_list("name", flat=True)[:500])
+        return Response({"results": names})
 
 
 class EmployeeDetailView(_PeopleView):

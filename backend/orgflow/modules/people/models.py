@@ -77,3 +77,17 @@ class Employee(BaseModel):
 
     def __str__(self) -> str:
         return f"{self.full_name} ({self.employee_code})"
+
+
+class JobTitle(BaseModel):
+    """The organization's job titles. An employee keeps the title as text; a title typed for the
+    first time is added here, so it is offered on the next onboarding (PO, 2026-12-13)."""
+
+    name = models.CharField(max_length=150)
+
+    class Meta:
+        ordering = ("name",)
+        constraints = [models.UniqueConstraint(Lower("name"), name="uniq_job_title_name")]
+
+    def __str__(self) -> str:
+        return self.name

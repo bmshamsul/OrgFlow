@@ -379,7 +379,8 @@ describe("add employee with access", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
-    fireEvent.change(await screen.findByLabelText("Employee code"), { target: { value: "E100" } });
+    // The code is the next of the sequence, assigned by the server.
+    expect(await screen.findByText("E00010")).toBeTruthy();
     fireEvent.focus(screen.getByRole("combobox", { name: "Department" }));
     fireEvent.click(await screen.findByRole("option", { name: "Engineering" }));
     fireEvent.focus(screen.getByRole("combobox", { name: "Branch" }));
@@ -404,12 +405,12 @@ describe("add employee with access", () => {
     expect(calls[0]?.body).toMatchObject({
       first_name: "Asha",
       last_name: "Rahman",
-      employee_code: "E100",
       work_email: "asha@example.invalid",
       department_id: "d1",
       branch_id: "b1",
       manager_id: null,
     });
+    expect(calls[0]?.body).not.toHaveProperty("employee_code");
     expect(calls[1]?.body).toEqual({
       email: "asha@example.invalid",
       display_name: "Asha Rahman",
@@ -467,5 +468,84 @@ describe("add employee with access", () => {
     const steps = screen.getByRole("list", { name: "Steps" });
     expect(within(steps).getAllByRole("listitem")).toHaveLength(2);
     expect(within(steps).queryByText("OrgFlow access")).toBeNull();
+  });
+
+  describe("employee code and job title", () => {
+    async function toStepTwo(created: { body: unknown }[]) {
+      server.use(
+        meHandler(admin),
+        http.get("*/api/v1/auth/csrf", () => HttpResponse.json({ csrf_token: "t" })),
+        http.get("*/api/v1/departments", () => page([department])),
+        http.get("*/api/v1/branches", () => page([branch])),
+        http.get("*/api/v1/roles", () => page([role({ id: "r-emp", name: "Employee" })])),
+        // Manager suggestions for the chosen placement.
+        http.get("*/api/v1/departments/d1", () => HttpResponse.json(department)),
+        http.get("*/api/v1/employees", () => page([])),
+        http.post("*/api/v1/employees", async ({ request }) => {
+          created.push({ body: await request.json() });
+          return HttpResponse.json(person, { status: 201 });
+        }),
+      );
+      renderApp("/employees/new");
+      fireEvent.change(await screen.findByLabelText("First name"), { target: { value: "Asha" } });
+      fireEvent.change(screen.getByLabelText("Last name"), { target: { value: "Rahman" } });
+      fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+      expect(await screen.findByText("E00010")).toBeTruthy();
+    }
+
+    async function finish() {
+      fireEvent.focus(screen.getByRole("combobox", { name: "Department" }));
+      fireEvent.click(await screen.findByRole("option", { name: "Engineering" }));
+      fireEvent.focus(screen.getByRole("combobox", { name: "Branch" }));
+      fireEvent.click(await screen.findByRole("option", { name: /Dhaka HQ/ }));
+      fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+      fireEvent.click(await screen.findByRole("checkbox", { name: /Give OrgFlow access/ }));
+      fireEvent.click(screen.getByRole("button", { name: "Add employee" }));
+    }
+
+    it("sends a typed code only after choosing to enter one, and can go back to automatic", async () => {
+      const created: { body: unknown }[] = [];
+      await toStepTwo(created);
+      fireEvent.click(screen.getByRole("button", { name: "Enter a code myself" }));
+      fireEvent.change(screen.getByLabelText("Employee code"), { target: { value: "HR-7" } });
+      fireEvent.click(screen.getByRole("button", { name: "Use the automatic code" }));
+      expect(screen.getByText("E00010")).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Enter a code myself" }));
+      expect(screen.getByLabelText("Employee code")).toHaveProperty("value", "");
+      fireEvent.change(screen.getByLabelText("Employee code"), { target: { value: "HR-7" } });
+      await finish();
+      await waitFor(() => expect(created).toHaveLength(1));
+      expect(created[0]?.body).toMatchObject({ employee_code: "HR-7" });
+    });
+
+    it("offers the organization's job titles and adds a typed new one", async () => {
+      const created: { body: unknown }[] = [];
+      await toStepTwo(created);
+      const title = screen.getByRole("combobox", { name: "Job title" });
+      fireEvent.focus(title);
+      expect(await screen.findByRole("option", { name: "Software Engineer" })).toBeTruthy();
+      fireEvent.change(title, { target: { value: "software engineer" } });
+      // An existing title, typed in other letter case, is not offered again as new.
+      expect(screen.queryByRole("option", { name: /as a new job title/ })).toBeNull();
+      fireEvent.change(title, { target: { value: "Payroll Analyst" } });
+      fireEvent.click(
+        screen.getByRole("option", { name: 'Add "Payroll Analyst" as a new job title' }),
+      );
+      expect(title).toHaveProperty("value", "Payroll Analyst");
+      await finish();
+      await waitFor(() => expect(created).toHaveLength(1));
+      expect(created[0]?.body).toMatchObject({ job_title: "Payroll Analyst" });
+      expect(created[0]?.body).not.toHaveProperty("employee_code");
+    });
+
+    it("keeps a new title typed into the field when focus moves on", async () => {
+      const created: { body: unknown }[] = [];
+      await toStepTwo(created);
+      const title = screen.getByRole("combobox", { name: "Job title" });
+      fireEvent.focus(title);
+      fireEvent.change(title, { target: { value: "Driver" } });
+      fireEvent.blur(title);
+      expect(title).toHaveProperty("value", "Driver");
+    });
   });
 });

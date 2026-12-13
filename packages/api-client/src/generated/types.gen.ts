@@ -198,6 +198,9 @@ export type EmployeeTransfer = {
 };
 
 export type EmployeeWrite = {
+    /**
+     * Leave out when creating to get the next automatic code.
+     */
     employee_code?: string;
     first_name?: string;
     last_name?: string;
@@ -240,6 +243,10 @@ export type Grant = {
 
 export type Health = {
     status: string;
+};
+
+export type JobTitleList = {
+    results: Array<string>;
 };
 
 export type LinkEmployee = {
@@ -356,6 +363,10 @@ export type NamedRef = {
     name: string;
 };
 
+export type NextCode = {
+    code: string;
+};
+
 export type Organization = {
     id: string;
     name: string;
@@ -395,6 +406,9 @@ export type PatchedDepartmentWrite = {
 };
 
 export type PatchedEmployeeWrite = {
+    /**
+     * Leave out when creating to get the next automatic code.
+     */
     employee_code?: string;
     first_name?: string;
     last_name?: string;
@@ -1302,6 +1316,19 @@ export type EmployeesTransferResponses = {
 
 export type EmployeesTransferResponse = EmployeesTransferResponses[keyof EmployeesTransferResponses];
 
+export type EmployeesNextCodeData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/employees/next-code';
+};
+
+export type EmployeesNextCodeResponses = {
+    200: NextCode;
+};
+
+export type EmployeesNextCodeResponse = EmployeesNextCodeResponses[keyof EmployeesNextCodeResponses];
+
 export type EmployeesSummaryData = {
     body?: never;
     path?: never;
@@ -1387,6 +1414,24 @@ export type HealthResponses = {
 };
 
 export type HealthResponse = HealthResponses[keyof HealthResponses];
+
+export type JobTitlesListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Part of the title
+         */
+        q?: string;
+    };
+    url: '/api/v1/job-titles';
+};
+
+export type JobTitlesListResponses = {
+    200: JobTitleList;
+};
+
+export type JobTitlesListResponse = JobTitlesListResponses[keyof JobTitlesListResponses];
 
 export type LoginEventsListData = {
     body?: never;

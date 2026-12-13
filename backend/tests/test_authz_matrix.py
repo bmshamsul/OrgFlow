@@ -335,6 +335,12 @@ MATRIX: dict[tuple[str, str], Spec] = {
     ("GET", "api/v1/employees/summary"): Spec(
         "list", "people.employee.view", path=lambda c, i: V + "employees/summary"
     ),
+    ("GET", "api/v1/employees/next-code"): Spec(
+        "list", "people.employee.create", path=lambda c, i: V + "employees/next-code"
+    ),
+    ("GET", "api/v1/job-titles"): Spec(
+        "list", "people.employee.view", path=lambda c, i: V + "job-titles"
+    ),
     ("POST", "api/v1/employees"): Spec(
         "record",
         "people.employee.create",
