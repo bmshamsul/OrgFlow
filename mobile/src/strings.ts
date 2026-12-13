@@ -1,8 +1,11 @@
+import { adminEn } from "./strings.admin";
+import { manageEn } from "./strings.manage";
+
 /**
  * User-facing strings (coding-standards.md 4: an i18n layer from the start; DR-12: English first).
  * Add a language by adding a dictionary with the same keys.
  */
-const en = {
+const base = {
   appName: "OrgFlow",
   loading: "Loading…",
   retry: "Try again",
@@ -59,6 +62,50 @@ const en = {
   incompatibleTitle: "Server upgrade required",
   incompatibleBody:
     "Your organization's server is older than this app supports. Ask your administrator to upgrade the server.",
+  // navigation and shared controls
+  tabHome: "Home",
+  tabPeople: "People",
+  tabMe: "Me",
+  employeeTitle: "Profile",
+  joined: "Joined",
+  inactiveLabel: "Inactive",
+  showPassword: "Show password",
+  hidePassword: "Hide password",
+  goodMorning: "Good morning, {name}",
+  goodAfternoon: "Good afternoon, {name}",
+  goodEvening: "Good evening, {name}",
+  you: "You",
+  reportsTo: "Reports to",
+  yourTeam: "Your team",
+  yourTeamEmpty: "No one reports to you yet.",
+  organizationFacts: "Organization",
+  shortcuts: "Shortcuts",
+  findPeople: "Find a colleague",
+  findPeopleHint: "Search the employee directory",
+  viewStructure: "Departments and branches",
+  viewStructureHint: "See how the organization is arranged",
+  openMyAccount: "My account",
+  openMyAccountHint: "Password, sign-in and server",
+  noEmployeeLinked: "Your account is not linked to an employee record.",
+  peopleEmptyTitle: "No people found",
+  peopleEmptyBody: "Try a different name, code or job title.",
+  peopleCount: "{count} people",
+  peopleCountOne: "1 person",
+  call: "Call",
+  workDetails: "Work details",
+  noActionApp: "No app is available for this action.",
+  aboutOrganization: "About",
+  departmentsEmpty: "No departments yet.",
+  branchesEmpty: "No branches yet.",
+  expand: "Expand {name}",
+  collapse: "Collapse {name}",
+  subDepartments: "{count} sub-departments",
+  subDepartmentsOne: "1 sub-department",
+  active: "Active",
+  security: "Security",
+  server: "Server",
+  me: "Me",
+  signOutEverywhereHint: "Ends the session on every phone and browser",
   // home
   hello: "Hello, {name}",
   directory: "Employee directory",
@@ -66,7 +113,8 @@ const en = {
   serverInfo: "Server information",
   noSections: "No sections are available to your account yet. Ask your administrator for access.",
   // directory
-  search: "Search by name, code or title",
+  search: "Search people",
+  clearSearch: "Clear search",
   noResults: "No employees found.",
   loadMore: "Load more",
   loadFailed: "Could not load. Try again.",
@@ -90,6 +138,7 @@ const en = {
   organization: "Organization",
   // organization and structure (read-only)
   structure: "Departments and branches",
+  factPeople: "People",
   departments: "Departments",
   branches: "Branches",
   inactive: "inactive",
@@ -108,12 +157,68 @@ const en = {
   forgotPassword: "Email me a reset link",
   resetSent: "If an account exists for this address, an email with a reset link is on its way.",
   enterEmailFirst: "Enter your email address first.",
+  // dashboard, org chart, pickers, department and branch pages (revision 2)
+  close: "Close",
+  noMatches: "No matches.",
+  allDepartments: "All departments",
+  allBranches: "All branches",
+  searchDepartments: "Search departments",
+  searchBranches: "Search branches",
+  clearFilters: "Clear filters",
+  orgChart: "Org chart",
+  orgChartHint: "See who reports to whom",
+  showMyPlace: "Show my place",
+  placeUnavailable: "Your place is not available in this chart.",
+  reportsCount: "{count} reports",
+  reportsCountOne: "1 report",
+  showReports: "Show reports of {name}",
+  hideReports: "Hide reports of {name}",
+  orgChartEmpty: "No one is at the top of the chart yet.",
+  showingSome: "Showing {shown} of {count}.",
+  headcount: "Headcount",
+  newThisMonth: "New this month",
+  leftLast90: "Left in 90 days",
+  headcountByDepartment: "Headcount by department",
+  others: "Others",
+  noDepartment: "No department",
+  newHires: "New hires",
+  newHiresBy: "New hires per month, last 12 months. {values}",
+  newHiresTotal: "{count} in the last 12 months",
+  upcomingAnniversaries: "Upcoming anniversaries",
+  noAnniversaries: "No work anniversaries in the next 30 days.",
+  yearsOne: "1 year",
+  years: "{count} years",
+  summaryFailed: "The workforce numbers could not be loaded.",
+  tabJob: "Job",
+  tabContact: "Contact",
+  contactInformation: "Contact information",
+  jobSection: "Job",
+  reportingLine: "Reporting line",
+  directReportsCount: "Direct reports ({count})",
+  statusLabel: "Status",
+  departmentHead: "Head",
+  subDepartmentsTitle: "Sub-departments",
+  partOf: "Part of",
+  peopleHeading: "People ({count})",
+  peopleNone: "No one is assigned here yet.",
+  departmentTitle: "Department",
+  branchTitle: "Branch",
+  orgChartTitle: "Org chart",
+  codeLabel: "Code",
+  cityLabel: "City",
+  countryLabel: "Country",
+  parentDepartment: "Parent department",
+  peopleHidden: "The people list is not available to your account.",
   // server
   serverAddressLabel: "Address",
   serverVersion: "Server version",
   appVersion: "App version",
   apiVersions: "API versions",
 } as const;
+
+export { base as baseEn };
+
+const en = { ...base, ...adminEn, ...manageEn } as const;
 
 export type MessageKey = keyof typeof en;
 const dictionaries: Record<string, Record<MessageKey, string>> = { en };
@@ -128,4 +233,8 @@ export function t(key: MessageKey, params: Record<string, string | number> = {})
   return template.replace(/\{(\w+)\}/g, (match, name: string) =>
     name in params ? String(params[name]) : match,
   );
+}
+
+export function hasMessage(key: string): key is MessageKey {
+  return key in en;
 }

@@ -1,0 +1,2286 @@
+{
+ "source": "ICU 78.2, CLDR 48.0, tz 2026a; libphonenumber 9.0.45",
+ "countries": [
+  {
+   "code": "AF",
+   "name": "Afghanistan",
+   "calling_code": "+93"
+  },
+  {
+   "code": "AX",
+   "name": "Åland Islands",
+   "calling_code": "+358"
+  },
+  {
+   "code": "AL",
+   "name": "Albania",
+   "calling_code": "+355"
+  },
+  {
+   "code": "DZ",
+   "name": "Algeria",
+   "calling_code": "+213"
+  },
+  {
+   "code": "AS",
+   "name": "American Samoa",
+   "calling_code": "+1"
+  },
+  {
+   "code": "AD",
+   "name": "Andorra",
+   "calling_code": "+376"
+  },
+  {
+   "code": "AO",
+   "name": "Angola",
+   "calling_code": "+244"
+  },
+  {
+   "code": "AI",
+   "name": "Anguilla",
+   "calling_code": "+1"
+  },
+  {
+   "code": "AQ",
+   "name": "Antarctica"
+  },
+  {
+   "code": "AG",
+   "name": "Antigua & Barbuda",
+   "calling_code": "+1"
+  },
+  {
+   "code": "AR",
+   "name": "Argentina",
+   "calling_code": "+54"
+  },
+  {
+   "code": "AM",
+   "name": "Armenia",
+   "calling_code": "+374"
+  },
+  {
+   "code": "AW",
+   "name": "Aruba",
+   "calling_code": "+297"
+  },
+  {
+   "code": "AU",
+   "name": "Australia",
+   "calling_code": "+61"
+  },
+  {
+   "code": "AT",
+   "name": "Austria",
+   "calling_code": "+43"
+  },
+  {
+   "code": "AZ",
+   "name": "Azerbaijan",
+   "calling_code": "+994"
+  },
+  {
+   "code": "BS",
+   "name": "Bahamas",
+   "calling_code": "+1"
+  },
+  {
+   "code": "BH",
+   "name": "Bahrain",
+   "calling_code": "+973"
+  },
+  {
+   "code": "BD",
+   "name": "Bangladesh",
+   "calling_code": "+880"
+  },
+  {
+   "code": "BB",
+   "name": "Barbados",
+   "calling_code": "+1"
+  },
+  {
+   "code": "BY",
+   "name": "Belarus",
+   "calling_code": "+375"
+  },
+  {
+   "code": "BE",
+   "name": "Belgium",
+   "calling_code": "+32"
+  },
+  {
+   "code": "BZ",
+   "name": "Belize",
+   "calling_code": "+501"
+  },
+  {
+   "code": "BJ",
+   "name": "Benin",
+   "calling_code": "+229"
+  },
+  {
+   "code": "BM",
+   "name": "Bermuda",
+   "calling_code": "+1"
+  },
+  {
+   "code": "BT",
+   "name": "Bhutan",
+   "calling_code": "+975"
+  },
+  {
+   "code": "BO",
+   "name": "Bolivia",
+   "calling_code": "+591"
+  },
+  {
+   "code": "BA",
+   "name": "Bosnia & Herzegovina",
+   "calling_code": "+387"
+  },
+  {
+   "code": "BW",
+   "name": "Botswana",
+   "calling_code": "+267"
+  },
+  {
+   "code": "BV",
+   "name": "Bouvet Island"
+  },
+  {
+   "code": "BR",
+   "name": "Brazil",
+   "calling_code": "+55"
+  },
+  {
+   "code": "IO",
+   "name": "British Indian Ocean Territory",
+   "calling_code": "+246"
+  },
+  {
+   "code": "VG",
+   "name": "British Virgin Islands",
+   "calling_code": "+1"
+  },
+  {
+   "code": "BN",
+   "name": "Brunei",
+   "calling_code": "+673"
+  },
+  {
+   "code": "BG",
+   "name": "Bulgaria",
+   "calling_code": "+359"
+  },
+  {
+   "code": "BF",
+   "name": "Burkina Faso",
+   "calling_code": "+226"
+  },
+  {
+   "code": "BI",
+   "name": "Burundi",
+   "calling_code": "+257"
+  },
+  {
+   "code": "KH",
+   "name": "Cambodia",
+   "calling_code": "+855"
+  },
+  {
+   "code": "CM",
+   "name": "Cameroon",
+   "calling_code": "+237"
+  },
+  {
+   "code": "CA",
+   "name": "Canada",
+   "calling_code": "+1"
+  },
+  {
+   "code": "CV",
+   "name": "Cape Verde",
+   "calling_code": "+238"
+  },
+  {
+   "code": "BQ",
+   "name": "Caribbean Netherlands",
+   "calling_code": "+599"
+  },
+  {
+   "code": "KY",
+   "name": "Cayman Islands",
+   "calling_code": "+1"
+  },
+  {
+   "code": "CF",
+   "name": "Central African Republic",
+   "calling_code": "+236"
+  },
+  {
+   "code": "TD",
+   "name": "Chad",
+   "calling_code": "+235"
+  },
+  {
+   "code": "CL",
+   "name": "Chile",
+   "calling_code": "+56"
+  },
+  {
+   "code": "CN",
+   "name": "China",
+   "calling_code": "+86"
+  },
+  {
+   "code": "CX",
+   "name": "Christmas Island",
+   "calling_code": "+61"
+  },
+  {
+   "code": "CC",
+   "name": "Cocos (Keeling) Islands",
+   "calling_code": "+61"
+  },
+  {
+   "code": "CO",
+   "name": "Colombia",
+   "calling_code": "+57"
+  },
+  {
+   "code": "KM",
+   "name": "Comoros",
+   "calling_code": "+269"
+  },
+  {
+   "code": "CG",
+   "name": "Congo - Brazzaville",
+   "calling_code": "+242"
+  },
+  {
+   "code": "CD",
+   "name": "Congo - Kinshasa",
+   "calling_code": "+243"
+  },
+  {
+   "code": "CK",
+   "name": "Cook Islands",
+   "calling_code": "+682"
+  },
+  {
+   "code": "CR",
+   "name": "Costa Rica",
+   "calling_code": "+506"
+  },
+  {
+   "code": "CI",
+   "name": "Côte d’Ivoire",
+   "calling_code": "+225"
+  },
+  {
+   "code": "HR",
+   "name": "Croatia",
+   "calling_code": "+385"
+  },
+  {
+   "code": "CU",
+   "name": "Cuba",
+   "calling_code": "+53"
+  },
+  {
+   "code": "CW",
+   "name": "Curaçao",
+   "calling_code": "+599"
+  },
+  {
+   "code": "CY",
+   "name": "Cyprus",
+   "calling_code": "+357"
+  },
+  {
+   "code": "CZ",
+   "name": "Czechia",
+   "calling_code": "+420"
+  },
+  {
+   "code": "DK",
+   "name": "Denmark",
+   "calling_code": "+45"
+  },
+  {
+   "code": "DJ",
+   "name": "Djibouti",
+   "calling_code": "+253"
+  },
+  {
+   "code": "DM",
+   "name": "Dominica",
+   "calling_code": "+1"
+  },
+  {
+   "code": "DO",
+   "name": "Dominican Republic",
+   "calling_code": "+1"
+  },
+  {
+   "code": "EC",
+   "name": "Ecuador",
+   "calling_code": "+593"
+  },
+  {
+   "code": "EG",
+   "name": "Egypt",
+   "calling_code": "+20"
+  },
+  {
+   "code": "SV",
+   "name": "El Salvador",
+   "calling_code": "+503"
+  },
+  {
+   "code": "GQ",
+   "name": "Equatorial Guinea",
+   "calling_code": "+240"
+  },
+  {
+   "code": "ER",
+   "name": "Eritrea",
+   "calling_code": "+291"
+  },
+  {
+   "code": "EE",
+   "name": "Estonia",
+   "calling_code": "+372"
+  },
+  {
+   "code": "SZ",
+   "name": "Eswatini",
+   "calling_code": "+268"
+  },
+  {
+   "code": "ET",
+   "name": "Ethiopia",
+   "calling_code": "+251"
+  },
+  {
+   "code": "FK",
+   "name": "Falkland Islands",
+   "calling_code": "+500"
+  },
+  {
+   "code": "FO",
+   "name": "Faroe Islands",
+   "calling_code": "+298"
+  },
+  {
+   "code": "FJ",
+   "name": "Fiji",
+   "calling_code": "+679"
+  },
+  {
+   "code": "FI",
+   "name": "Finland",
+   "calling_code": "+358"
+  },
+  {
+   "code": "FR",
+   "name": "France",
+   "calling_code": "+33"
+  },
+  {
+   "code": "GF",
+   "name": "French Guiana",
+   "calling_code": "+594"
+  },
+  {
+   "code": "PF",
+   "name": "French Polynesia",
+   "calling_code": "+689"
+  },
+  {
+   "code": "TF",
+   "name": "French Southern Territories"
+  },
+  {
+   "code": "GA",
+   "name": "Gabon",
+   "calling_code": "+241"
+  },
+  {
+   "code": "GM",
+   "name": "Gambia",
+   "calling_code": "+220"
+  },
+  {
+   "code": "GE",
+   "name": "Georgia",
+   "calling_code": "+995"
+  },
+  {
+   "code": "DE",
+   "name": "Germany",
+   "calling_code": "+49"
+  },
+  {
+   "code": "GH",
+   "name": "Ghana",
+   "calling_code": "+233"
+  },
+  {
+   "code": "GI",
+   "name": "Gibraltar",
+   "calling_code": "+350"
+  },
+  {
+   "code": "GR",
+   "name": "Greece",
+   "calling_code": "+30"
+  },
+  {
+   "code": "GL",
+   "name": "Greenland",
+   "calling_code": "+299"
+  },
+  {
+   "code": "GD",
+   "name": "Grenada",
+   "calling_code": "+1"
+  },
+  {
+   "code": "GP",
+   "name": "Guadeloupe",
+   "calling_code": "+590"
+  },
+  {
+   "code": "GU",
+   "name": "Guam",
+   "calling_code": "+1"
+  },
+  {
+   "code": "GT",
+   "name": "Guatemala",
+   "calling_code": "+502"
+  },
+  {
+   "code": "GG",
+   "name": "Guernsey",
+   "calling_code": "+44"
+  },
+  {
+   "code": "GN",
+   "name": "Guinea",
+   "calling_code": "+224"
+  },
+  {
+   "code": "GW",
+   "name": "Guinea-Bissau",
+   "calling_code": "+245"
+  },
+  {
+   "code": "GY",
+   "name": "Guyana",
+   "calling_code": "+592"
+  },
+  {
+   "code": "HT",
+   "name": "Haiti",
+   "calling_code": "+509"
+  },
+  {
+   "code": "HM",
+   "name": "Heard & McDonald Islands"
+  },
+  {
+   "code": "HN",
+   "name": "Honduras",
+   "calling_code": "+504"
+  },
+  {
+   "code": "HK",
+   "name": "Hong Kong SAR China",
+   "calling_code": "+852"
+  },
+  {
+   "code": "HU",
+   "name": "Hungary",
+   "calling_code": "+36"
+  },
+  {
+   "code": "IS",
+   "name": "Iceland",
+   "calling_code": "+354"
+  },
+  {
+   "code": "IN",
+   "name": "India",
+   "calling_code": "+91"
+  },
+  {
+   "code": "ID",
+   "name": "Indonesia",
+   "calling_code": "+62"
+  },
+  {
+   "code": "IR",
+   "name": "Iran",
+   "calling_code": "+98"
+  },
+  {
+   "code": "IQ",
+   "name": "Iraq",
+   "calling_code": "+964"
+  },
+  {
+   "code": "IE",
+   "name": "Ireland",
+   "calling_code": "+353"
+  },
+  {
+   "code": "IM",
+   "name": "Isle of Man",
+   "calling_code": "+44"
+  },
+  {
+   "code": "IL",
+   "name": "Israel",
+   "calling_code": "+972"
+  },
+  {
+   "code": "IT",
+   "name": "Italy",
+   "calling_code": "+39"
+  },
+  {
+   "code": "JM",
+   "name": "Jamaica",
+   "calling_code": "+1"
+  },
+  {
+   "code": "JP",
+   "name": "Japan",
+   "calling_code": "+81"
+  },
+  {
+   "code": "JE",
+   "name": "Jersey",
+   "calling_code": "+44"
+  },
+  {
+   "code": "JO",
+   "name": "Jordan",
+   "calling_code": "+962"
+  },
+  {
+   "code": "KZ",
+   "name": "Kazakhstan",
+   "calling_code": "+7"
+  },
+  {
+   "code": "KE",
+   "name": "Kenya",
+   "calling_code": "+254"
+  },
+  {
+   "code": "KI",
+   "name": "Kiribati",
+   "calling_code": "+686"
+  },
+  {
+   "code": "KW",
+   "name": "Kuwait",
+   "calling_code": "+965"
+  },
+  {
+   "code": "KG",
+   "name": "Kyrgyzstan",
+   "calling_code": "+996"
+  },
+  {
+   "code": "LA",
+   "name": "Laos",
+   "calling_code": "+856"
+  },
+  {
+   "code": "LV",
+   "name": "Latvia",
+   "calling_code": "+371"
+  },
+  {
+   "code": "LB",
+   "name": "Lebanon",
+   "calling_code": "+961"
+  },
+  {
+   "code": "LS",
+   "name": "Lesotho",
+   "calling_code": "+266"
+  },
+  {
+   "code": "LR",
+   "name": "Liberia",
+   "calling_code": "+231"
+  },
+  {
+   "code": "LY",
+   "name": "Libya",
+   "calling_code": "+218"
+  },
+  {
+   "code": "LI",
+   "name": "Liechtenstein",
+   "calling_code": "+423"
+  },
+  {
+   "code": "LT",
+   "name": "Lithuania",
+   "calling_code": "+370"
+  },
+  {
+   "code": "LU",
+   "name": "Luxembourg",
+   "calling_code": "+352"
+  },
+  {
+   "code": "MO",
+   "name": "Macao SAR China",
+   "calling_code": "+853"
+  },
+  {
+   "code": "MG",
+   "name": "Madagascar",
+   "calling_code": "+261"
+  },
+  {
+   "code": "MW",
+   "name": "Malawi",
+   "calling_code": "+265"
+  },
+  {
+   "code": "MY",
+   "name": "Malaysia",
+   "calling_code": "+60"
+  },
+  {
+   "code": "MV",
+   "name": "Maldives",
+   "calling_code": "+960"
+  },
+  {
+   "code": "ML",
+   "name": "Mali",
+   "calling_code": "+223"
+  },
+  {
+   "code": "MT",
+   "name": "Malta",
+   "calling_code": "+356"
+  },
+  {
+   "code": "MH",
+   "name": "Marshall Islands",
+   "calling_code": "+692"
+  },
+  {
+   "code": "MQ",
+   "name": "Martinique",
+   "calling_code": "+596"
+  },
+  {
+   "code": "MR",
+   "name": "Mauritania",
+   "calling_code": "+222"
+  },
+  {
+   "code": "MU",
+   "name": "Mauritius",
+   "calling_code": "+230"
+  },
+  {
+   "code": "YT",
+   "name": "Mayotte",
+   "calling_code": "+262"
+  },
+  {
+   "code": "MX",
+   "name": "Mexico",
+   "calling_code": "+52"
+  },
+  {
+   "code": "FM",
+   "name": "Micronesia",
+   "calling_code": "+691"
+  },
+  {
+   "code": "MD",
+   "name": "Moldova",
+   "calling_code": "+373"
+  },
+  {
+   "code": "MC",
+   "name": "Monaco",
+   "calling_code": "+377"
+  },
+  {
+   "code": "MN",
+   "name": "Mongolia",
+   "calling_code": "+976"
+  },
+  {
+   "code": "ME",
+   "name": "Montenegro",
+   "calling_code": "+382"
+  },
+  {
+   "code": "MS",
+   "name": "Montserrat",
+   "calling_code": "+1"
+  },
+  {
+   "code": "MA",
+   "name": "Morocco",
+   "calling_code": "+212"
+  },
+  {
+   "code": "MZ",
+   "name": "Mozambique",
+   "calling_code": "+258"
+  },
+  {
+   "code": "MM",
+   "name": "Myanmar (Burma)",
+   "calling_code": "+95"
+  },
+  {
+   "code": "NA",
+   "name": "Namibia",
+   "calling_code": "+264"
+  },
+  {
+   "code": "NR",
+   "name": "Nauru",
+   "calling_code": "+674"
+  },
+  {
+   "code": "NP",
+   "name": "Nepal",
+   "calling_code": "+977"
+  },
+  {
+   "code": "NL",
+   "name": "Netherlands",
+   "calling_code": "+31"
+  },
+  {
+   "code": "NC",
+   "name": "New Caledonia",
+   "calling_code": "+687"
+  },
+  {
+   "code": "NZ",
+   "name": "New Zealand",
+   "calling_code": "+64"
+  },
+  {
+   "code": "NI",
+   "name": "Nicaragua",
+   "calling_code": "+505"
+  },
+  {
+   "code": "NE",
+   "name": "Niger",
+   "calling_code": "+227"
+  },
+  {
+   "code": "NG",
+   "name": "Nigeria",
+   "calling_code": "+234"
+  },
+  {
+   "code": "NU",
+   "name": "Niue",
+   "calling_code": "+683"
+  },
+  {
+   "code": "NF",
+   "name": "Norfolk Island",
+   "calling_code": "+672"
+  },
+  {
+   "code": "KP",
+   "name": "North Korea",
+   "calling_code": "+850"
+  },
+  {
+   "code": "MK",
+   "name": "North Macedonia",
+   "calling_code": "+389"
+  },
+  {
+   "code": "MP",
+   "name": "Northern Mariana Islands",
+   "calling_code": "+1"
+  },
+  {
+   "code": "NO",
+   "name": "Norway",
+   "calling_code": "+47"
+  },
+  {
+   "code": "OM",
+   "name": "Oman",
+   "calling_code": "+968"
+  },
+  {
+   "code": "PK",
+   "name": "Pakistan",
+   "calling_code": "+92"
+  },
+  {
+   "code": "PW",
+   "name": "Palau",
+   "calling_code": "+680"
+  },
+  {
+   "code": "PS",
+   "name": "Palestinian Territories",
+   "calling_code": "+970"
+  },
+  {
+   "code": "PA",
+   "name": "Panama",
+   "calling_code": "+507"
+  },
+  {
+   "code": "PG",
+   "name": "Papua New Guinea",
+   "calling_code": "+675"
+  },
+  {
+   "code": "PY",
+   "name": "Paraguay",
+   "calling_code": "+595"
+  },
+  {
+   "code": "PE",
+   "name": "Peru",
+   "calling_code": "+51"
+  },
+  {
+   "code": "PH",
+   "name": "Philippines",
+   "calling_code": "+63"
+  },
+  {
+   "code": "PN",
+   "name": "Pitcairn Islands"
+  },
+  {
+   "code": "PL",
+   "name": "Poland",
+   "calling_code": "+48"
+  },
+  {
+   "code": "PT",
+   "name": "Portugal",
+   "calling_code": "+351"
+  },
+  {
+   "code": "PR",
+   "name": "Puerto Rico",
+   "calling_code": "+1"
+  },
+  {
+   "code": "QA",
+   "name": "Qatar",
+   "calling_code": "+974"
+  },
+  {
+   "code": "RE",
+   "name": "Réunion",
+   "calling_code": "+262"
+  },
+  {
+   "code": "RO",
+   "name": "Romania",
+   "calling_code": "+40"
+  },
+  {
+   "code": "RU",
+   "name": "Russia",
+   "calling_code": "+7"
+  },
+  {
+   "code": "RW",
+   "name": "Rwanda",
+   "calling_code": "+250"
+  },
+  {
+   "code": "WS",
+   "name": "Samoa",
+   "calling_code": "+685"
+  },
+  {
+   "code": "SM",
+   "name": "San Marino",
+   "calling_code": "+378"
+  },
+  {
+   "code": "ST",
+   "name": "São Tomé & Príncipe",
+   "calling_code": "+239"
+  },
+  {
+   "code": "SA",
+   "name": "Saudi Arabia",
+   "calling_code": "+966"
+  },
+  {
+   "code": "SN",
+   "name": "Senegal",
+   "calling_code": "+221"
+  },
+  {
+   "code": "RS",
+   "name": "Serbia",
+   "calling_code": "+381"
+  },
+  {
+   "code": "SC",
+   "name": "Seychelles",
+   "calling_code": "+248"
+  },
+  {
+   "code": "SL",
+   "name": "Sierra Leone",
+   "calling_code": "+232"
+  },
+  {
+   "code": "SG",
+   "name": "Singapore",
+   "calling_code": "+65"
+  },
+  {
+   "code": "SX",
+   "name": "Sint Maarten",
+   "calling_code": "+1"
+  },
+  {
+   "code": "SK",
+   "name": "Slovakia",
+   "calling_code": "+421"
+  },
+  {
+   "code": "SI",
+   "name": "Slovenia",
+   "calling_code": "+386"
+  },
+  {
+   "code": "SB",
+   "name": "Solomon Islands",
+   "calling_code": "+677"
+  },
+  {
+   "code": "SO",
+   "name": "Somalia",
+   "calling_code": "+252"
+  },
+  {
+   "code": "ZA",
+   "name": "South Africa",
+   "calling_code": "+27"
+  },
+  {
+   "code": "GS",
+   "name": "South Georgia & South Sandwich Islands"
+  },
+  {
+   "code": "KR",
+   "name": "South Korea",
+   "calling_code": "+82"
+  },
+  {
+   "code": "SS",
+   "name": "South Sudan",
+   "calling_code": "+211"
+  },
+  {
+   "code": "ES",
+   "name": "Spain",
+   "calling_code": "+34"
+  },
+  {
+   "code": "LK",
+   "name": "Sri Lanka",
+   "calling_code": "+94"
+  },
+  {
+   "code": "BL",
+   "name": "St. Barthélemy",
+   "calling_code": "+590"
+  },
+  {
+   "code": "SH",
+   "name": "St. Helena",
+   "calling_code": "+290"
+  },
+  {
+   "code": "KN",
+   "name": "St. Kitts & Nevis",
+   "calling_code": "+1"
+  },
+  {
+   "code": "LC",
+   "name": "St. Lucia",
+   "calling_code": "+1"
+  },
+  {
+   "code": "MF",
+   "name": "St. Martin",
+   "calling_code": "+590"
+  },
+  {
+   "code": "PM",
+   "name": "St. Pierre & Miquelon",
+   "calling_code": "+508"
+  },
+  {
+   "code": "VC",
+   "name": "St. Vincent & Grenadines",
+   "calling_code": "+1"
+  },
+  {
+   "code": "SD",
+   "name": "Sudan",
+   "calling_code": "+249"
+  },
+  {
+   "code": "SR",
+   "name": "Suriname",
+   "calling_code": "+597"
+  },
+  {
+   "code": "SJ",
+   "name": "Svalbard & Jan Mayen",
+   "calling_code": "+47"
+  },
+  {
+   "code": "SE",
+   "name": "Sweden",
+   "calling_code": "+46"
+  },
+  {
+   "code": "CH",
+   "name": "Switzerland",
+   "calling_code": "+41"
+  },
+  {
+   "code": "SY",
+   "name": "Syria",
+   "calling_code": "+963"
+  },
+  {
+   "code": "TW",
+   "name": "Taiwan",
+   "calling_code": "+886"
+  },
+  {
+   "code": "TJ",
+   "name": "Tajikistan",
+   "calling_code": "+992"
+  },
+  {
+   "code": "TZ",
+   "name": "Tanzania",
+   "calling_code": "+255"
+  },
+  {
+   "code": "TH",
+   "name": "Thailand",
+   "calling_code": "+66"
+  },
+  {
+   "code": "TL",
+   "name": "Timor-Leste",
+   "calling_code": "+670"
+  },
+  {
+   "code": "TG",
+   "name": "Togo",
+   "calling_code": "+228"
+  },
+  {
+   "code": "TK",
+   "name": "Tokelau",
+   "calling_code": "+690"
+  },
+  {
+   "code": "TO",
+   "name": "Tonga",
+   "calling_code": "+676"
+  },
+  {
+   "code": "TT",
+   "name": "Trinidad & Tobago",
+   "calling_code": "+1"
+  },
+  {
+   "code": "TN",
+   "name": "Tunisia",
+   "calling_code": "+216"
+  },
+  {
+   "code": "TR",
+   "name": "Türkiye",
+   "calling_code": "+90"
+  },
+  {
+   "code": "TM",
+   "name": "Turkmenistan",
+   "calling_code": "+993"
+  },
+  {
+   "code": "TC",
+   "name": "Turks & Caicos Islands",
+   "calling_code": "+1"
+  },
+  {
+   "code": "TV",
+   "name": "Tuvalu",
+   "calling_code": "+688"
+  },
+  {
+   "code": "UM",
+   "name": "U.S. Outlying Islands"
+  },
+  {
+   "code": "VI",
+   "name": "U.S. Virgin Islands",
+   "calling_code": "+1"
+  },
+  {
+   "code": "UG",
+   "name": "Uganda",
+   "calling_code": "+256"
+  },
+  {
+   "code": "UA",
+   "name": "Ukraine",
+   "calling_code": "+380"
+  },
+  {
+   "code": "AE",
+   "name": "United Arab Emirates",
+   "calling_code": "+971"
+  },
+  {
+   "code": "GB",
+   "name": "United Kingdom",
+   "calling_code": "+44"
+  },
+  {
+   "code": "US",
+   "name": "United States",
+   "calling_code": "+1"
+  },
+  {
+   "code": "UY",
+   "name": "Uruguay",
+   "calling_code": "+598"
+  },
+  {
+   "code": "UZ",
+   "name": "Uzbekistan",
+   "calling_code": "+998"
+  },
+  {
+   "code": "VU",
+   "name": "Vanuatu",
+   "calling_code": "+678"
+  },
+  {
+   "code": "VA",
+   "name": "Vatican City",
+   "calling_code": "+39"
+  },
+  {
+   "code": "VE",
+   "name": "Venezuela",
+   "calling_code": "+58"
+  },
+  {
+   "code": "VN",
+   "name": "Vietnam",
+   "calling_code": "+84"
+  },
+  {
+   "code": "WF",
+   "name": "Wallis & Futuna",
+   "calling_code": "+681"
+  },
+  {
+   "code": "EH",
+   "name": "Western Sahara",
+   "calling_code": "+212"
+  },
+  {
+   "code": "YE",
+   "name": "Yemen",
+   "calling_code": "+967"
+  },
+  {
+   "code": "ZM",
+   "name": "Zambia",
+   "calling_code": "+260"
+  },
+  {
+   "code": "ZW",
+   "name": "Zimbabwe",
+   "calling_code": "+263"
+  }
+ ],
+ "currencies": [
+  {
+   "code": "AFN",
+   "name": "Afghan Afghani"
+  },
+  {
+   "code": "ALL",
+   "name": "Albanian Lek"
+  },
+  {
+   "code": "DZD",
+   "name": "Algerian Dinar"
+  },
+  {
+   "code": "AOA",
+   "name": "Angolan Kwanza"
+  },
+  {
+   "code": "ARS",
+   "name": "Argentine Peso"
+  },
+  {
+   "code": "AMD",
+   "name": "Armenian Dram"
+  },
+  {
+   "code": "AWG",
+   "name": "Aruban Florin"
+  },
+  {
+   "code": "AUD",
+   "name": "Australian Dollar"
+  },
+  {
+   "code": "AZN",
+   "name": "Azerbaijani Manat"
+  },
+  {
+   "code": "BSD",
+   "name": "Bahamian Dollar"
+  },
+  {
+   "code": "BHD",
+   "name": "Bahraini Dinar"
+  },
+  {
+   "code": "BDT",
+   "name": "Bangladeshi Taka"
+  },
+  {
+   "code": "BBD",
+   "name": "Barbadian Dollar"
+  },
+  {
+   "code": "BYN",
+   "name": "Belarusian Ruble"
+  },
+  {
+   "code": "BZD",
+   "name": "Belize Dollar"
+  },
+  {
+   "code": "BMD",
+   "name": "Bermudan Dollar"
+  },
+  {
+   "code": "BTN",
+   "name": "Bhutanese Ngultrum"
+  },
+  {
+   "code": "BOB",
+   "name": "Bolivian Boliviano"
+  },
+  {
+   "code": "BAM",
+   "name": "Bosnia-Herzegovina Convertible Mark"
+  },
+  {
+   "code": "BWP",
+   "name": "Botswanan Pula"
+  },
+  {
+   "code": "BRL",
+   "name": "Brazilian Real"
+  },
+  {
+   "code": "GBP",
+   "name": "British Pound"
+  },
+  {
+   "code": "BND",
+   "name": "Brunei Dollar"
+  },
+  {
+   "code": "BGN",
+   "name": "Bulgarian Lev"
+  },
+  {
+   "code": "BIF",
+   "name": "Burundian Franc"
+  },
+  {
+   "code": "KHR",
+   "name": "Cambodian Riel"
+  },
+  {
+   "code": "CAD",
+   "name": "Canadian Dollar"
+  },
+  {
+   "code": "CVE",
+   "name": "Cape Verdean Escudo"
+  },
+  {
+   "code": "KYD",
+   "name": "Cayman Islands Dollar"
+  },
+  {
+   "code": "CLP",
+   "name": "Chilean Peso"
+  },
+  {
+   "code": "CNY",
+   "name": "Chinese Yuan"
+  },
+  {
+   "code": "COP",
+   "name": "Colombian Peso"
+  },
+  {
+   "code": "KMF",
+   "name": "Comorian Franc"
+  },
+  {
+   "code": "CDF",
+   "name": "Congolese Franc"
+  },
+  {
+   "code": "CRC",
+   "name": "Costa Rican Colón"
+  },
+  {
+   "code": "HRK",
+   "name": "Croatian Kuna"
+  },
+  {
+   "code": "CUC",
+   "name": "Cuban Convertible Peso"
+  },
+  {
+   "code": "CUP",
+   "name": "Cuban Peso"
+  },
+  {
+   "code": "CZK",
+   "name": "Czech Koruna"
+  },
+  {
+   "code": "DKK",
+   "name": "Danish Krone"
+  },
+  {
+   "code": "DJF",
+   "name": "Djiboutian Franc"
+  },
+  {
+   "code": "DOP",
+   "name": "Dominican Peso"
+  },
+  {
+   "code": "EGP",
+   "name": "Egyptian Pound"
+  },
+  {
+   "code": "ERN",
+   "name": "Eritrean Nakfa"
+  },
+  {
+   "code": "ETB",
+   "name": "Ethiopian Birr"
+  },
+  {
+   "code": "EUR",
+   "name": "Euro"
+  },
+  {
+   "code": "FKP",
+   "name": "Falkland Islands Pound"
+  },
+  {
+   "code": "FJD",
+   "name": "Fijian Dollar"
+  },
+  {
+   "code": "GMD",
+   "name": "Gambian Dalasi"
+  },
+  {
+   "code": "GEL",
+   "name": "Georgian Lari"
+  },
+  {
+   "code": "GHS",
+   "name": "Ghanaian Cedi"
+  },
+  {
+   "code": "GIP",
+   "name": "Gibraltar Pound"
+  },
+  {
+   "code": "GTQ",
+   "name": "Guatemalan Quetzal"
+  },
+  {
+   "code": "GNF",
+   "name": "Guinean Franc"
+  },
+  {
+   "code": "GYD",
+   "name": "Guyanaese Dollar"
+  },
+  {
+   "code": "HTG",
+   "name": "Haitian Gourde"
+  },
+  {
+   "code": "HNL",
+   "name": "Honduran Lempira"
+  },
+  {
+   "code": "HKD",
+   "name": "Hong Kong Dollar"
+  },
+  {
+   "code": "HUF",
+   "name": "Hungarian Forint"
+  },
+  {
+   "code": "ISK",
+   "name": "Icelandic Króna"
+  },
+  {
+   "code": "INR",
+   "name": "Indian Rupee"
+  },
+  {
+   "code": "IDR",
+   "name": "Indonesian Rupiah"
+  },
+  {
+   "code": "IRR",
+   "name": "Iranian Rial"
+  },
+  {
+   "code": "IQD",
+   "name": "Iraqi Dinar"
+  },
+  {
+   "code": "ILS",
+   "name": "Israeli New Shekel"
+  },
+  {
+   "code": "JMD",
+   "name": "Jamaican Dollar"
+  },
+  {
+   "code": "JPY",
+   "name": "Japanese Yen"
+  },
+  {
+   "code": "JOD",
+   "name": "Jordanian Dinar"
+  },
+  {
+   "code": "KZT",
+   "name": "Kazakhstani Tenge"
+  },
+  {
+   "code": "KES",
+   "name": "Kenyan Shilling"
+  },
+  {
+   "code": "KWD",
+   "name": "Kuwaiti Dinar"
+  },
+  {
+   "code": "KGS",
+   "name": "Kyrgyz Som"
+  },
+  {
+   "code": "LAK",
+   "name": "Laotian Kip"
+  },
+  {
+   "code": "LBP",
+   "name": "Lebanese Pound"
+  },
+  {
+   "code": "LSL",
+   "name": "Lesotho Loti"
+  },
+  {
+   "code": "LRD",
+   "name": "Liberian Dollar"
+  },
+  {
+   "code": "LYD",
+   "name": "Libyan Dinar"
+  },
+  {
+   "code": "MOP",
+   "name": "Macanese Pataca"
+  },
+  {
+   "code": "MKD",
+   "name": "Macedonian Denar"
+  },
+  {
+   "code": "MGA",
+   "name": "Malagasy Ariary"
+  },
+  {
+   "code": "MWK",
+   "name": "Malawian Kwacha"
+  },
+  {
+   "code": "MYR",
+   "name": "Malaysian Ringgit"
+  },
+  {
+   "code": "MVR",
+   "name": "Maldivian Rufiyaa"
+  },
+  {
+   "code": "MRU",
+   "name": "Mauritanian Ouguiya"
+  },
+  {
+   "code": "MUR",
+   "name": "Mauritian Rupee"
+  },
+  {
+   "code": "MXN",
+   "name": "Mexican Peso"
+  },
+  {
+   "code": "MDL",
+   "name": "Moldovan Leu"
+  },
+  {
+   "code": "MNT",
+   "name": "Mongolian Tugrik"
+  },
+  {
+   "code": "MAD",
+   "name": "Moroccan Dirham"
+  },
+  {
+   "code": "MZN",
+   "name": "Mozambican Metical"
+  },
+  {
+   "code": "MMK",
+   "name": "Myanmar Kyat"
+  },
+  {
+   "code": "NAD",
+   "name": "Namibian Dollar"
+  },
+  {
+   "code": "NPR",
+   "name": "Nepalese Rupee"
+  },
+  {
+   "code": "ANG",
+   "name": "Netherlands Antillean Guilder"
+  },
+  {
+   "code": "TWD",
+   "name": "New Taiwan Dollar"
+  },
+  {
+   "code": "NZD",
+   "name": "New Zealand Dollar"
+  },
+  {
+   "code": "NIO",
+   "name": "Nicaraguan Córdoba"
+  },
+  {
+   "code": "NGN",
+   "name": "Nigerian Naira"
+  },
+  {
+   "code": "KPW",
+   "name": "North Korean Won"
+  },
+  {
+   "code": "NOK",
+   "name": "Norwegian Krone"
+  },
+  {
+   "code": "OMR",
+   "name": "Omani Rial"
+  },
+  {
+   "code": "PKR",
+   "name": "Pakistani Rupee"
+  },
+  {
+   "code": "PAB",
+   "name": "Panamanian Balboa"
+  },
+  {
+   "code": "PGK",
+   "name": "Papua New Guinean Kina"
+  },
+  {
+   "code": "PYG",
+   "name": "Paraguayan Guarani"
+  },
+  {
+   "code": "PEN",
+   "name": "Peruvian Sol"
+  },
+  {
+   "code": "PHP",
+   "name": "Philippine Peso"
+  },
+  {
+   "code": "PLN",
+   "name": "Polish Zloty"
+  },
+  {
+   "code": "QAR",
+   "name": "Qatari Riyal"
+  },
+  {
+   "code": "RON",
+   "name": "Romanian Leu"
+  },
+  {
+   "code": "RUB",
+   "name": "Russian Ruble"
+  },
+  {
+   "code": "RWF",
+   "name": "Rwandan Franc"
+  },
+  {
+   "code": "SVC",
+   "name": "Salvadoran Colón"
+  },
+  {
+   "code": "WST",
+   "name": "Samoan Tala"
+  },
+  {
+   "code": "STN",
+   "name": "São Tomé & Príncipe Dobra"
+  },
+  {
+   "code": "SAR",
+   "name": "Saudi Riyal"
+  },
+  {
+   "code": "RSD",
+   "name": "Serbian Dinar"
+  },
+  {
+   "code": "SCR",
+   "name": "Seychellois Rupee"
+  },
+  {
+   "code": "SLE",
+   "name": "Sierra Leonean Leone"
+  },
+  {
+   "code": "SLL",
+   "name": "Sierra Leonean Leone (1964—2022)"
+  },
+  {
+   "code": "SGD",
+   "name": "Singapore Dollar"
+  },
+  {
+   "code": "SBD",
+   "name": "Solomon Islands Dollar"
+  },
+  {
+   "code": "SOS",
+   "name": "Somali Shilling"
+  },
+  {
+   "code": "ZAR",
+   "name": "South African Rand"
+  },
+  {
+   "code": "KRW",
+   "name": "South Korean Won"
+  },
+  {
+   "code": "SSP",
+   "name": "South Sudanese Pound"
+  },
+  {
+   "code": "LKR",
+   "name": "Sri Lankan Rupee"
+  },
+  {
+   "code": "SHP",
+   "name": "St. Helena Pound"
+  },
+  {
+   "code": "SDG",
+   "name": "Sudanese Pound"
+  },
+  {
+   "code": "SRD",
+   "name": "Surinamese Dollar"
+  },
+  {
+   "code": "SZL",
+   "name": "Swazi Lilangeni"
+  },
+  {
+   "code": "SEK",
+   "name": "Swedish Krona"
+  },
+  {
+   "code": "CHF",
+   "name": "Swiss Franc"
+  },
+  {
+   "code": "SYP",
+   "name": "Syrian Pound"
+  },
+  {
+   "code": "TJS",
+   "name": "Tajikistani Somoni"
+  },
+  {
+   "code": "TZS",
+   "name": "Tanzanian Shilling"
+  },
+  {
+   "code": "THB",
+   "name": "Thai Baht"
+  },
+  {
+   "code": "TOP",
+   "name": "Tongan Paʻanga"
+  },
+  {
+   "code": "TTD",
+   "name": "Trinidad & Tobago Dollar"
+  },
+  {
+   "code": "TND",
+   "name": "Tunisian Dinar"
+  },
+  {
+   "code": "TRY",
+   "name": "Turkish Lira"
+  },
+  {
+   "code": "TMT",
+   "name": "Turkmenistani Manat"
+  },
+  {
+   "code": "UGX",
+   "name": "Ugandan Shilling"
+  },
+  {
+   "code": "UAH",
+   "name": "Ukrainian Hryvnia"
+  },
+  {
+   "code": "AED",
+   "name": "United Arab Emirates Dirham"
+  },
+  {
+   "code": "UYU",
+   "name": "Uruguayan Peso"
+  },
+  {
+   "code": "USD",
+   "name": "US Dollar"
+  },
+  {
+   "code": "UZS",
+   "name": "Uzbekistani Som"
+  },
+  {
+   "code": "VUV",
+   "name": "Vanuatu Vatu"
+  },
+  {
+   "code": "VES",
+   "name": "Venezuelan Bolívar"
+  },
+  {
+   "code": "VND",
+   "name": "Vietnamese Dong"
+  },
+  {
+   "code": "YER",
+   "name": "Yemeni Rial"
+  },
+  {
+   "code": "ZMW",
+   "name": "Zambian Kwacha"
+  },
+  {
+   "code": "ZWL",
+   "name": "Zimbabwean Dollar (2009–2024)"
+  },
+  {
+   "code": "ZWG",
+   "name": "Zimbabwean Gold"
+  }
+ ],
+ "timezones": [
+  "UTC",
+  "Africa/Abidjan",
+  "Africa/Accra",
+  "Africa/Addis_Ababa",
+  "Africa/Algiers",
+  "Africa/Asmera",
+  "Africa/Bamako",
+  "Africa/Bangui",
+  "Africa/Banjul",
+  "Africa/Bissau",
+  "Africa/Blantyre",
+  "Africa/Brazzaville",
+  "Africa/Bujumbura",
+  "Africa/Cairo",
+  "Africa/Casablanca",
+  "Africa/Ceuta",
+  "Africa/Conakry",
+  "Africa/Dakar",
+  "Africa/Dar_es_Salaam",
+  "Africa/Djibouti",
+  "Africa/Douala",
+  "Africa/El_Aaiun",
+  "Africa/Freetown",
+  "Africa/Gaborone",
+  "Africa/Harare",
+  "Africa/Johannesburg",
+  "Africa/Juba",
+  "Africa/Kampala",
+  "Africa/Khartoum",
+  "Africa/Kigali",
+  "Africa/Kinshasa",
+  "Africa/Lagos",
+  "Africa/Libreville",
+  "Africa/Lome",
+  "Africa/Luanda",
+  "Africa/Lubumbashi",
+  "Africa/Lusaka",
+  "Africa/Malabo",
+  "Africa/Maputo",
+  "Africa/Maseru",
+  "Africa/Mbabane",
+  "Africa/Mogadishu",
+  "Africa/Monrovia",
+  "Africa/Nairobi",
+  "Africa/Ndjamena",
+  "Africa/Niamey",
+  "Africa/Nouakchott",
+  "Africa/Ouagadougou",
+  "Africa/Porto-Novo",
+  "Africa/Sao_Tome",
+  "Africa/Tripoli",
+  "Africa/Tunis",
+  "Africa/Windhoek",
+  "America/Adak",
+  "America/Anchorage",
+  "America/Anguilla",
+  "America/Antigua",
+  "America/Araguaina",
+  "America/Argentina/La_Rioja",
+  "America/Argentina/Rio_Gallegos",
+  "America/Argentina/Salta",
+  "America/Argentina/San_Juan",
+  "America/Argentina/San_Luis",
+  "America/Argentina/Tucuman",
+  "America/Argentina/Ushuaia",
+  "America/Aruba",
+  "America/Asuncion",
+  "America/Bahia",
+  "America/Bahia_Banderas",
+  "America/Barbados",
+  "America/Belem",
+  "America/Belize",
+  "America/Blanc-Sablon",
+  "America/Boa_Vista",
+  "America/Bogota",
+  "America/Boise",
+  "America/Buenos_Aires",
+  "America/Cambridge_Bay",
+  "America/Campo_Grande",
+  "America/Cancun",
+  "America/Caracas",
+  "America/Catamarca",
+  "America/Cayenne",
+  "America/Cayman",
+  "America/Chicago",
+  "America/Chihuahua",
+  "America/Ciudad_Juarez",
+  "America/Coral_Harbour",
+  "America/Cordoba",
+  "America/Costa_Rica",
+  "America/Coyhaique",
+  "America/Creston",
+  "America/Cuiaba",
+  "America/Curacao",
+  "America/Danmarkshavn",
+  "America/Dawson",
+  "America/Dawson_Creek",
+  "America/Denver",
+  "America/Detroit",
+  "America/Dominica",
+  "America/Edmonton",
+  "America/Eirunepe",
+  "America/El_Salvador",
+  "America/Fort_Nelson",
+  "America/Fortaleza",
+  "America/Glace_Bay",
+  "America/Godthab",
+  "America/Goose_Bay",
+  "America/Grand_Turk",
+  "America/Grenada",
+  "America/Guadeloupe",
+  "America/Guatemala",
+  "America/Guayaquil",
+  "America/Guyana",
+  "America/Halifax",
+  "America/Havana",
+  "America/Hermosillo",
+  "America/Indiana/Knox",
+  "America/Indiana/Marengo",
+  "America/Indiana/Petersburg",
+  "America/Indiana/Tell_City",
+  "America/Indiana/Vevay",
+  "America/Indiana/Vincennes",
+  "America/Indiana/Winamac",
+  "America/Indianapolis",
+  "America/Inuvik",
+  "America/Iqaluit",
+  "America/Jamaica",
+  "America/Jujuy",
+  "America/Juneau",
+  "America/Kentucky/Monticello",
+  "America/Kralendijk",
+  "America/La_Paz",
+  "America/Lima",
+  "America/Los_Angeles",
+  "America/Louisville",
+  "America/Lower_Princes",
+  "America/Maceio",
+  "America/Managua",
+  "America/Manaus",
+  "America/Marigot",
+  "America/Martinique",
+  "America/Matamoros",
+  "America/Mazatlan",
+  "America/Mendoza",
+  "America/Menominee",
+  "America/Merida",
+  "America/Metlakatla",
+  "America/Mexico_City",
+  "America/Miquelon",
+  "America/Moncton",
+  "America/Monterrey",
+  "America/Montevideo",
+  "America/Montserrat",
+  "America/Nassau",
+  "America/New_York",
+  "America/Nome",
+  "America/Noronha",
+  "America/North_Dakota/Beulah",
+  "America/North_Dakota/Center",
+  "America/North_Dakota/New_Salem",
+  "America/Ojinaga",
+  "America/Panama",
+  "America/Paramaribo",
+  "America/Phoenix",
+  "America/Port-au-Prince",
+  "America/Port_of_Spain",
+  "America/Porto_Velho",
+  "America/Puerto_Rico",
+  "America/Punta_Arenas",
+  "America/Rankin_Inlet",
+  "America/Recife",
+  "America/Regina",
+  "America/Resolute",
+  "America/Rio_Branco",
+  "America/Santarem",
+  "America/Santiago",
+  "America/Santo_Domingo",
+  "America/Sao_Paulo",
+  "America/Scoresbysund",
+  "America/Sitka",
+  "America/St_Barthelemy",
+  "America/St_Johns",
+  "America/St_Kitts",
+  "America/St_Lucia",
+  "America/St_Thomas",
+  "America/St_Vincent",
+  "America/Swift_Current",
+  "America/Tegucigalpa",
+  "America/Thule",
+  "America/Tijuana",
+  "America/Toronto",
+  "America/Tortola",
+  "America/Vancouver",
+  "America/Whitehorse",
+  "America/Winnipeg",
+  "America/Yakutat",
+  "Antarctica/Casey",
+  "Antarctica/Davis",
+  "Antarctica/DumontDUrville",
+  "Antarctica/Macquarie",
+  "Antarctica/Mawson",
+  "Antarctica/McMurdo",
+  "Antarctica/Palmer",
+  "Antarctica/Rothera",
+  "Antarctica/Syowa",
+  "Antarctica/Troll",
+  "Antarctica/Vostok",
+  "Arctic/Longyearbyen",
+  "Asia/Aden",
+  "Asia/Almaty",
+  "Asia/Amman",
+  "Asia/Anadyr",
+  "Asia/Aqtau",
+  "Asia/Aqtobe",
+  "Asia/Ashgabat",
+  "Asia/Atyrau",
+  "Asia/Baghdad",
+  "Asia/Bahrain",
+  "Asia/Baku",
+  "Asia/Bangkok",
+  "Asia/Barnaul",
+  "Asia/Beirut",
+  "Asia/Bishkek",
+  "Asia/Brunei",
+  "Asia/Calcutta",
+  "Asia/Chita",
+  "Asia/Colombo",
+  "Asia/Damascus",
+  "Asia/Dhaka",
+  "Asia/Dili",
+  "Asia/Dubai",
+  "Asia/Dushanbe",
+  "Asia/Famagusta",
+  "Asia/Gaza",
+  "Asia/Hebron",
+  "Asia/Hong_Kong",
+  "Asia/Hovd",
+  "Asia/Irkutsk",
+  "Asia/Jakarta",
+  "Asia/Jayapura",
+  "Asia/Jerusalem",
+  "Asia/Kabul",
+  "Asia/Kamchatka",
+  "Asia/Karachi",
+  "Asia/Katmandu",
+  "Asia/Khandyga",
+  "Asia/Krasnoyarsk",
+  "Asia/Kuala_Lumpur",
+  "Asia/Kuching",
+  "Asia/Kuwait",
+  "Asia/Macau",
+  "Asia/Magadan",
+  "Asia/Makassar",
+  "Asia/Manila",
+  "Asia/Muscat",
+  "Asia/Nicosia",
+  "Asia/Novokuznetsk",
+  "Asia/Novosibirsk",
+  "Asia/Omsk",
+  "Asia/Oral",
+  "Asia/Phnom_Penh",
+  "Asia/Pontianak",
+  "Asia/Pyongyang",
+  "Asia/Qatar",
+  "Asia/Qostanay",
+  "Asia/Qyzylorda",
+  "Asia/Rangoon",
+  "Asia/Riyadh",
+  "Asia/Saigon",
+  "Asia/Sakhalin",
+  "Asia/Samarkand",
+  "Asia/Seoul",
+  "Asia/Shanghai",
+  "Asia/Singapore",
+  "Asia/Srednekolymsk",
+  "Asia/Taipei",
+  "Asia/Tashkent",
+  "Asia/Tbilisi",
+  "Asia/Tehran",
+  "Asia/Thimphu",
+  "Asia/Tokyo",
+  "Asia/Tomsk",
+  "Asia/Ulaanbaatar",
+  "Asia/Urumqi",
+  "Asia/Ust-Nera",
+  "Asia/Vientiane",
+  "Asia/Vladivostok",
+  "Asia/Yakutsk",
+  "Asia/Yekaterinburg",
+  "Asia/Yerevan",
+  "Atlantic/Azores",
+  "Atlantic/Bermuda",
+  "Atlantic/Canary",
+  "Atlantic/Cape_Verde",
+  "Atlantic/Faeroe",
+  "Atlantic/Madeira",
+  "Atlantic/Reykjavik",
+  "Atlantic/South_Georgia",
+  "Atlantic/St_Helena",
+  "Atlantic/Stanley",
+  "Australia/Adelaide",
+  "Australia/Brisbane",
+  "Australia/Broken_Hill",
+  "Australia/Darwin",
+  "Australia/Eucla",
+  "Australia/Hobart",
+  "Australia/Lindeman",
+  "Australia/Lord_Howe",
+  "Australia/Melbourne",
+  "Australia/Perth",
+  "Australia/Sydney",
+  "Europe/Amsterdam",
+  "Europe/Andorra",
+  "Europe/Astrakhan",
+  "Europe/Athens",
+  "Europe/Belgrade",
+  "Europe/Berlin",
+  "Europe/Bratislava",
+  "Europe/Brussels",
+  "Europe/Bucharest",
+  "Europe/Budapest",
+  "Europe/Busingen",
+  "Europe/Chisinau",
+  "Europe/Copenhagen",
+  "Europe/Dublin",
+  "Europe/Gibraltar",
+  "Europe/Guernsey",
+  "Europe/Helsinki",
+  "Europe/Isle_of_Man",
+  "Europe/Istanbul",
+  "Europe/Jersey",
+  "Europe/Kaliningrad",
+  "Europe/Kiev",
+  "Europe/Kirov",
+  "Europe/Lisbon",
+  "Europe/Ljubljana",
+  "Europe/London",
+  "Europe/Luxembourg",
+  "Europe/Madrid",
+  "Europe/Malta",
+  "Europe/Mariehamn",
+  "Europe/Minsk",
+  "Europe/Monaco",
+  "Europe/Moscow",
+  "Europe/Oslo",
+  "Europe/Paris",
+  "Europe/Podgorica",
+  "Europe/Prague",
+  "Europe/Riga",
+  "Europe/Rome",
+  "Europe/Samara",
+  "Europe/San_Marino",
+  "Europe/Sarajevo",
+  "Europe/Saratov",
+  "Europe/Simferopol",
+  "Europe/Skopje",
+  "Europe/Sofia",
+  "Europe/Stockholm",
+  "Europe/Tallinn",
+  "Europe/Tirane",
+  "Europe/Ulyanovsk",
+  "Europe/Vaduz",
+  "Europe/Vatican",
+  "Europe/Vienna",
+  "Europe/Vilnius",
+  "Europe/Volgograd",
+  "Europe/Warsaw",
+  "Europe/Zagreb",
+  "Europe/Zurich",
+  "Indian/Antananarivo",
+  "Indian/Chagos",
+  "Indian/Christmas",
+  "Indian/Cocos",
+  "Indian/Comoro",
+  "Indian/Kerguelen",
+  "Indian/Mahe",
+  "Indian/Maldives",
+  "Indian/Mauritius",
+  "Indian/Mayotte",
+  "Indian/Reunion",
+  "Pacific/Apia",
+  "Pacific/Auckland",
+  "Pacific/Bougainville",
+  "Pacific/Chatham",
+  "Pacific/Easter",
+  "Pacific/Efate",
+  "Pacific/Enderbury",
+  "Pacific/Fakaofo",
+  "Pacific/Fiji",
+  "Pacific/Funafuti",
+  "Pacific/Galapagos",
+  "Pacific/Gambier",
+  "Pacific/Guadalcanal",
+  "Pacific/Guam",
+  "Pacific/Honolulu",
+  "Pacific/Kiritimati",
+  "Pacific/Kosrae",
+  "Pacific/Kwajalein",
+  "Pacific/Majuro",
+  "Pacific/Marquesas",
+  "Pacific/Midway",
+  "Pacific/Nauru",
+  "Pacific/Niue",
+  "Pacific/Norfolk",
+  "Pacific/Noumea",
+  "Pacific/Pago_Pago",
+  "Pacific/Palau",
+  "Pacific/Pitcairn",
+  "Pacific/Ponape",
+  "Pacific/Port_Moresby",
+  "Pacific/Rarotonga",
+  "Pacific/Saipan",
+  "Pacific/Tahiti",
+  "Pacific/Tarawa",
+  "Pacific/Tongatapu",
+  "Pacific/Truk",
+  "Pacific/Wake",
+  "Pacific/Wallis"
+ ]
+}

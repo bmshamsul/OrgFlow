@@ -1,10 +1,11 @@
 import { authPasswordResetRequest } from "@orgflow/api-client";
+import { Info, MailCheck, WifiOff } from "lucide-react-native";
 import { useState } from "react";
 
 import { messageForCode } from "../src/messages";
 import { useSession, useSessionManager } from "../src/SessionContext";
 import { t } from "../src/strings";
-import { Body, Button, ErrorText, Field, Screen, Title } from "../src/ui";
+import { AuthFrame, Button, ErrorText, Notice, TextField } from "../src/ui";
 
 const NOTICES = {
   revoked: "revokedNotice",
@@ -51,13 +52,20 @@ export default function Login() {
   }
 
   return (
-    <Screen>
-      <Title>{t("signInTo", { host: serverHost ?? "" })}</Title>
-      {notice ? <Body testID="notice">{t(NOTICES[notice])}</Body> : null}
-      {notice === "unreachable" ? (
-        <Button label={t("retry")} kind="secondary" onPress={() => void manager.start()} />
+    <AuthFrame title={t("signInTitle")} subtitle={t("signInTo", { host: serverHost ?? "" })}>
+      {notice ? (
+        <Notice
+          testID="notice"
+          tone={notice === "unreachable" ? "danger" : "info"}
+          icon={notice === "unreachable" ? WifiOff : Info}
+        >
+          {t(NOTICES[notice])}
+        </Notice>
       ) : null}
-      <Field
+      {notice === "unreachable" ? (
+        <Button label={t("retry")} kind="outlined" onPress={() => void manager.start()} />
+      ) : null}
+      <TextField
         label={t("email")}
         value={email}
         onChangeText={setEmail}
@@ -66,7 +74,7 @@ export default function Login() {
         autoComplete="email"
         testID="email"
       />
-      <Field
+      <TextField
         label={t("password")}
         value={password}
         onChangeText={setPassword}
@@ -86,18 +94,22 @@ export default function Login() {
       {resetByEmail ? (
         <Button
           label={t("forgotPassword")}
-          kind="secondary"
+          kind="text"
           onPress={() => void requestReset()}
           testID="forgot-password"
         />
       ) : null}
-      {resetMessage ? <Body testID="reset-sent">{resetMessage}</Body> : null}
+      {resetMessage ? (
+        <Notice testID="reset-sent" icon={MailCheck}>
+          {resetMessage}
+        </Notice>
+      ) : null}
       <Button
         label={t("changeServer")}
-        kind="secondary"
+        kind="text"
         onPress={() => void manager.changeServer()}
         testID="change-server"
       />
-    </Screen>
+    </AuthFrame>
   );
 }

@@ -4,6 +4,14 @@ from orgflow.modules.people import api
 
 urlpatterns = [
     path("employees", api.EmployeeListView.as_view(), name="employees"),
+    path("employees/summary", api.EmployeeSummaryView.as_view(), name="employees-summary"),
+    path("employees/next-code", api.NextEmployeeCodeView.as_view(), name="employees-next-code"),
+    path("job-titles", api.JobTitleListView.as_view(), name="job-titles"),
+    path(
+        "employees/manager-suggestions",
+        api.ManagerSuggestionsView.as_view(),
+        name="employees-manager-suggestions",
+    ),
     path("employees/<str:employee_id>", api.EmployeeDetailView.as_view(), name="employee-detail"),
     path(
         "employees/<str:employee_id>/transfer",

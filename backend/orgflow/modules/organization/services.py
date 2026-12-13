@@ -17,15 +17,17 @@ from orgflow.common.errors import (
     StateInvalid,
     ValidationFailed,
 )
+from orgflow.common.phone import PHONE_MESSAGE, normalize_phone
 from orgflow.modules.audit.interface import SYSTEM_ACTOR, Actor, record
 from orgflow.modules.organization.models import WEEKDAYS, Branch, Department, Organization
+from orgflow.modules.organization.reference import country_codes, currency_codes
 
 MODULE = "organization"
 SUPPORTED_LANGUAGES = ("en",)  # DR-12: English first; strings are externalized for later languages
 PROFILE_FIELDS = ("name", "legal_name", "email", "phone", "address", "website")
 SETTINGS_FIELDS = ("country", "base_currency", "timezone", "language", "weekly_off_days")
 DEPARTMENT_FIELDS = ("name", "code", "description", "parent_id", "head_id")
-BRANCH_FIELDS = ("name", "code", "address", "city", "country", "phone")
+BRANCH_FIELDS = ("name", "code", "address", "city", "country", "phone", "head_id")
 _TIMEZONES: frozenset[str] | None = None
 
 
@@ -87,22 +89,18 @@ def _validate_settings(data: Mapping[str, Any]) -> dict[str, Any]:
     errors: list[dict[str, str]] = []
     if "country" in data:
         country = str(data["country"] or "").strip().upper()
-        if country and not re.fullmatch(r"[A-Z]{2}", country):
-            errors.append(_error("country", "INVALID", "Use a two-letter ISO 3166-1 country code."))
+        if country and country not in country_codes():
+            errors.append(_error("country", "INVALID", "Choose a country from the list."))
         clean["country"] = country
     if "base_currency" in data:
         currency = str(data["base_currency"] or "").strip().upper()
-        if currency and not re.fullmatch(r"[A-Z]{3}", currency):
-            errors.append(
-                _error("base_currency", "INVALID", "Use a three-letter ISO 4217 currency code.")
-            )
+        if currency and currency not in currency_codes():
+            errors.append(_error("base_currency", "INVALID", "Choose a currency from the list."))
         clean["base_currency"] = currency
     if "timezone" in data:
         tz = str(data["timezone"] or "").strip()
         if tz not in _timezones():
-            errors.append(
-                _error("timezone", "INVALID", "Use an IANA time zone name, for example UTC.")
-            )
+            errors.append(_error("timezone", "INVALID", "Choose a time zone from the list."))
         clean["timezone"] = tz
     if "language" in data:
         language = str(data["language"] or "").strip().lower()
@@ -148,6 +146,11 @@ def _validate_profile(data: Mapping[str, Any], *, creating: bool) -> dict[str, A
             clean[name] = value
     if creating and "name" not in clean:
         raise ValidationFailed(details=[_error("name", "REQUIRED", "This field is required.")])
+    if "phone" in clean:
+        phone = normalize_phone(clean["phone"])
+        if phone is None:
+            raise ValidationFailed(details=[_error("phone", "INVALID", PHONE_MESSAGE)])
+        clean["phone"] = phone
     if clean.get("email") and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", clean["email"]):
         raise ValidationFailed(details=[_error("email", "INVALID", "Enter a valid email address.")])
     if clean.get("website") and not re.fullmatch(r"https?://\S+", clean["website"]):
@@ -451,12 +454,19 @@ def _branch_values(data: Mapping[str, Any], *, creating: bool) -> dict[str, Any]
             values[name] = value
     if creating and "name" not in values:
         raise ValidationFailed(details=[_error("name", "REQUIRED", "This field is required.")])
+    if "phone" in values:
+        phone = normalize_phone(values["phone"])
+        if phone is None:
+            raise ValidationFailed(details=[_error("phone", "INVALID", PHONE_MESSAGE)])
+        values["phone"] = phone
     if "country" in values:
         values["country"] = values["country"].upper()
-        if values["country"] and not re.fullmatch(r"[A-Z]{2}", values["country"]):
+        if values["country"] and values["country"] not in country_codes():
             raise ValidationFailed(
-                details=[_error("country", "INVALID", "Use a two-letter ISO 3166-1 code.")]
+                details=[_error("country", "INVALID", "Choose a country from the list.")]
             )
+    if "head_id" in data:
+        values["head_id"] = _validate_head(data["head_id"])
     return values
 
 

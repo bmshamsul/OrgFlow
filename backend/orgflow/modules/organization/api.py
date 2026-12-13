@@ -25,6 +25,7 @@ from orgflow.modules.accounts.interface import actor, has, in_scope_or_404, requ
 from orgflow.modules.modules.interface import AUTHENTICATED, DeclaredAPIView, RequiresPermission
 from orgflow.modules.organization import services
 from orgflow.modules.organization.models import Branch, Department, Organization
+from orgflow.modules.organization.reference import reference
 from orgflow.modules.organization.selectors import branches, departments
 
 ORG = "organization"
@@ -71,6 +72,7 @@ def branch_body(b: Branch) -> dict[str, Any]:
         "city": b.city,
         "country": b.country,
         "phone": b.phone,
+        "head_id": b.head_id,
         "is_active": b.is_active,
     }
 
@@ -143,18 +145,37 @@ _Branch = inline_serializer(
         "city": serializers.CharField(),
         "country": serializers.CharField(),
         "phone": serializers.CharField(),
+        "head_id": serializers.UUIDField(allow_null=True),
         "is_active": serializers.BooleanField(),
     },
 )
 _BranchWrite = inline_serializer(
     "BranchWrite",
     {
-        n: serializers.CharField(required=False)
-        for n in ("name", "code", "address", "city", "country", "phone")
+        **{
+            n: serializers.CharField(required=False)
+            for n in ("name", "code", "address", "city", "country", "phone")
+        },
+        "head_id": serializers.UUIDField(required=False, allow_null=True),
     },
 )
 _Confirm = inline_serializer(
     "DeactivateDepartment", {"confirm": serializers.BooleanField(required=False)}
+)
+
+
+_CodeName = inline_serializer(
+    "CodeName", {"code": serializers.CharField(), "name": serializers.CharField()}
+)
+_Country = inline_serializer(
+    "Country",
+    {
+        "code": serializers.CharField(),
+        "name": serializers.CharField(),
+        "calling_code": serializers.CharField(
+            required=False, help_text="International calling code, for example +880."
+        ),
+    },
 )
 
 
@@ -163,6 +184,31 @@ class _OrgView(DeclaredAPIView):
 
 
 # --- organization -------------------------------------------------------------------------------
+
+
+class ReferenceDataView(_OrgView):
+    """Fixed lists for choice fields (countries, currencies, time zones, languages)."""
+
+    access = AUTHENTICATED
+
+    @extend_schema(
+        operation_id="referenceData",
+        summary="Countries, currencies, time zones and languages to choose from",
+        responses={
+            200: inline_serializer(
+                "ReferenceData",
+                {
+                    "countries": _Country.__class__(many=True),
+                    "currencies": _CodeName.__class__(many=True),
+                    "timezones": serializers.ListField(child=serializers.CharField()),
+                    "languages": _CodeName.__class__(many=True),
+                },
+            )
+        },
+    )
+    def get(self, request: Request) -> Response:
+        query(request, ())
+        return Response(reference(), headers={"Cache-Control": "private, max-age=3600"})
 
 
 class OrganizationView(_OrgView):
@@ -267,6 +313,12 @@ def _check_head(request: Request, data: Any) -> None:
         raise ValidationFailed(
             details=[{"field": "head_id", "code": "NOT_FOUND", "message": "Employee not found."}]
         )
+
+
+def _with_head(request: Request) -> Any:
+    data = body(request)
+    _check_head(request, data)
+    return data
 
 
 class DepartmentListView(_OrgView):
@@ -427,7 +479,8 @@ class BranchListView(_OrgView):
     def post(self, request: Request) -> Response:
         require_all(request, MANAGE_BRANCH)  # a new branch is outside every narrower range
         return Response(
-            branch_body(services.create_branch(body(request), actor=actor(request))), status=201
+            branch_body(services.create_branch(_with_head(request), actor=actor(request))),
+            status=201,
         )
 
 
@@ -452,7 +505,9 @@ class BranchDetailView(_OrgView):
     def patch(self, request: Request, branch_id: str) -> Response:
         branch = _branch_or_404(request, branch_id, manage=True)
         return Response(
-            branch_body(services.update_branch(branch.pk, body(request), actor=actor(request)))
+            branch_body(
+                services.update_branch(branch.pk, _with_head(request), actor=actor(request))
+            )
         )
 
 

@@ -14,7 +14,11 @@ AVD="${ORGFLOW_AVD:-Medium_Phone_API_37.0}"
 DB=orgflow_e2e_cross
 MAESTRO="${ORGFLOW_MAESTRO:-$HOME/.cache/orgflow/maestro-2.13.0/maestro/bin/maestro}"
 APK="$ROOT/mobile/android/app/build/outputs/apk/debug/app-debug.apk"
-ADB="$ANDROID_HOME/platform-tools/adb"
+# Every adb and Maestro command names the emulator: a connected phone is never touched.
+SERIAL="${ORGFLOW_EMULATOR_SERIAL:-emulator-5554}"
+case "$SERIAL" in emulator-*) ;; *) echo "ORGFLOW_EMULATOR_SERIAL must name an emulator (emulator-NNNN)" >&2; exit 2;; esac
+ADB_BIN="$ANDROID_HOME/platform-tools/adb"
+ADB=("$ADB_BIN" -s "$SERIAL")
 export ORGFLOW_ENV=development ORGFLOW_DB_NAME=$DB MAESTRO_CLI_NO_ANALYTICS=1 \
   ORGFLOW_API_URL=http://127.0.0.1:8000 ORGFLOW_PUBLIC_URL=http://127.0.0.1:4173 E2E_CROSS=1
 : "${ORGFLOW_SECRET_KEY:=$(python3 -c 'import secrets;print(secrets.token_urlsafe(50))')}"; export ORGFLOW_SECRET_KEY
@@ -34,20 +38,22 @@ trap cleanup EXIT
 manage() { (cd "$ROOT/backend" && uv run python manage.py "$@"); }
 
 echo "== emulator"
-if ! "$ADB" devices | grep -q "emulator-.*device$"; then
+if ! "$ADB_BIN" devices | grep -q "^$SERIAL[[:space:]]*device$"; then
   "$ANDROID_HOME/emulator/emulator" -avd "$AVD" -no-window -no-audio -no-boot-anim -no-snapshot-save >"$LOGS/emulator.log" 2>&1 &
   PIDS+=($!)
 fi
-"$ADB" wait-for-device
-until [ "$("$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do sleep 2; done
+"${ADB[@]}" wait-for-device
+# Refuse anything that is not an emulator, even if the serial was reused.
+[ "$("${ADB[@]}" shell getprop ro.kernel.qemu 2>/dev/null | tr -d '\r')" = "1" ] || { echo "$SERIAL is not an emulator; stopping" >&2; exit 2; }
+until [ "$("${ADB[@]}" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do sleep 2; done
 # A freshly booted emulator often shows "System UI isn't responding" over the app for a while.
 # Wait until no such dialog has been seen for three checks in a row (15 s), choosing "Wait" on it.
 # Test emulator only: suppress system "not responding" and crash dialogs (Android developer setting).
-"$ADB" shell settings put global hide_error_dialogs 1 >/dev/null 2>&1 || true
+"${ADB[@]}" shell settings put global hide_error_dialogs 1 >/dev/null 2>&1 || true
 SETTLED=0
 for _ in $(seq 1 36); do
-  if "$ADB" shell dumpsys window 2>/dev/null | grep -q "mCurrentFocus=.*Application Not Responding"; then
-    "$ADB" shell input keyevent KEYCODE_DPAD_DOWN >/dev/null; "$ADB" shell input keyevent KEYCODE_ENTER >/dev/null
+  if "${ADB[@]}" shell dumpsys window 2>/dev/null | grep -q "mCurrentFocus=.*Application Not Responding"; then
+    "${ADB[@]}" shell input keyevent KEYCODE_DPAD_DOWN >/dev/null; "${ADB[@]}" shell input keyevent KEYCODE_ENTER >/dev/null
     SETTLED=0
   else
     SETTLED=$((SETTLED + 1)); [ "$SETTLED" -ge 3 ] && break
@@ -82,15 +88,15 @@ echo "== servers"
 (cd "$ROOT/backend" && ORGFLOW_DB_USER=orgflow_app exec uv run python manage.py runserver --noreload 127.0.0.1:8000 >"$LOGS/backend.log" 2>&1) & PIDS+=($!)
 (cd "$ROOT/mobile" && CI=1 exec npx expo start --port 8081 >"$LOGS/metro.log" 2>&1) & PIDS+=($!)
 for _ in $(seq 1 120); do curl -s -o /dev/null "http://127.0.0.1:8000/api/v1/health" && curl -s -o /dev/null "http://127.0.0.1:8081/status" && break; sleep 1; done
-"$ADB" reverse tcp:8000 tcp:8000 >/dev/null; "$ADB" reverse tcp:8081 tcp:8081 >/dev/null
-"$ADB" install -r "$APK" >/dev/null
+"${ADB[@]}" reverse tcp:8000 tcp:8000 >/dev/null; "${ADB[@]}" reverse tcp:8081 tcp:8081 >/dev/null
+"${ADB[@]}" install -r "$APK" >/dev/null
 curl -s -o /dev/null "http://127.0.0.1:8081/node_modules/expo-router/entry.bundle?platform=android&dev=true&minify=false" || true
 
 OUT="${ORGFLOW_E2E_OUT:-$LOGS/screenshots}"; mkdir -p "$OUT"
 PW="$E2E_PASSWORD"
 ENVS=(-e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL=shared@example.invalid -e PASSWORD="$PW")
 web() { (cd "$ROOT/web" && CROSS_STEP="$1" CROSS_STATE="$STATE" pnpm exec playwright test cross.spec.ts); }
-android() { (cd "$ROOT/mobile/e2e" && "$MAESTRO" test --test-output-dir "$OUT" "${ENVS[@]}" "$1"); }
+android() { (cd "$ROOT/mobile/e2e" && "$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" "${ENVS[@]}" "$1"); }
 
 echo "== 1 android: signed in, employee XCROSS01 does not exist";  android cross-1-sign-in.yaml
 echo "== 2 web: operator creates XCROSS01";                        web create

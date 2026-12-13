@@ -1,60 +1,344 @@
-import { NavLink, Outlet } from "react-router";
+import { employeesList } from "@orgflow/api-client";
+import { useQuery } from "@tanstack/react-query";
+import {
+  Blocks,
+  Building2,
+  CircleUser,
+  History,
+  LayoutDashboard,
+  LogOut,
+  MapPin,
+  Menu as MenuIcon,
+  Network,
+  Share2,
+  ScrollText,
+  ShieldCheck,
+  UserCog,
+  Users,
+  X,
+  type LucideIcon,
+} from "lucide-react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 
+import { call } from "../api";
+import markImage from "../assets/brand/mark-128.png";
+import wordmark from "../assets/brand/wordmark.png";
+import wordmarkDark from "../assets/brand/wordmark-dark.png";
 import { can, moduleOn } from "../permissions";
 import { useSession } from "../session";
 import { t, type MessageKey } from "../strings";
-import { Button } from "./ui";
+import { Avatar, PersonCell } from "./Avatar";
+import { Menu, MenuItem, MenuLink, MenuSeparator } from "./Menu";
+import { SearchField } from "./ui";
 
-type Item = { to: string; label: MessageKey; visible: boolean };
+type Item = { to: string; label: MessageKey; icon: LucideIcon; visible: boolean };
+type Group = { label: MessageKey | null; items: Item[] };
+
+export function navigation(me: ReturnType<typeof useSession>["me"]): Group[] {
+  return [
+    {
+      label: null,
+      items: [
+        { to: "/", label: "home", icon: LayoutDashboard, visible: true },
+        {
+          to: "/employees",
+          label: "people",
+          icon: Users,
+          visible: moduleOn(me, "people") && can(me, "people.employee.view"),
+        },
+        {
+          to: "/org-chart",
+          label: "orgChart",
+          icon: Share2,
+          visible: moduleOn(me, "people") && can(me, "people.employee.view"),
+        },
+        {
+          to: "/departments",
+          label: "departments",
+          icon: Network,
+          visible: moduleOn(me, "organization"),
+        },
+        {
+          to: "/branches",
+          label: "branches",
+          icon: MapPin,
+          visible: moduleOn(me, "organization"),
+        },
+      ],
+    },
+    {
+      label: "navAdministration",
+      items: [
+        {
+          to: "/organization",
+          label: "organization",
+          icon: Building2,
+          visible: can(me, "organization.profile.view"),
+        },
+        { to: "/users", label: "users", icon: UserCog, visible: can(me, "accounts.user.view") },
+        { to: "/roles", label: "roles", icon: ShieldCheck, visible: can(me, "accounts.role.view") },
+        {
+          to: "/modules",
+          label: "modules",
+          icon: Blocks,
+          visible: can(me, "modules.config.manage"),
+        },
+        { to: "/audit", label: "auditLog", icon: ScrollText, visible: can(me, "audit.log.view") },
+        {
+          to: "/login-history",
+          label: "loginHistory",
+          icon: History,
+          visible: can(me, "audit.login_history.view"),
+        },
+      ],
+    },
+  ];
+}
 
 /** Shell and navigation built from ``/me`` (visibility only; every call is enforced by the server). */
 export function Layout() {
   const { me, signOut } = useSession();
-  const items: Item[] = [
-    { to: "/", label: "home", visible: true },
-    { to: "/organization", label: "organization", visible: can(me, "organization.profile.view") },
-    { to: "/departments", label: "departments", visible: moduleOn(me, "organization") },
-    { to: "/branches", label: "branches", visible: moduleOn(me, "organization") },
-    {
-      to: "/employees",
-      label: "employees",
-      visible: moduleOn(me, "people") && can(me, "people.employee.view"),
-    },
-    { to: "/users", label: "users", visible: can(me, "accounts.user.view") },
-    { to: "/roles", label: "roles", visible: can(me, "accounts.role.view") },
-    { to: "/modules", label: "modules", visible: can(me, "modules.config.manage") },
-    { to: "/audit", label: "auditLog", visible: can(me, "audit.log.view") },
-    { to: "/login-history", label: "loginHistory", visible: can(me, "audit.login_history.view") },
-  ];
+  const { pathname } = useLocation();
+  const [open, setOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const groups = navigation(me)
+    .map((group) => ({ ...group, items: group.items.filter((item) => item.visible) }))
+    .filter((group) => group.items.length > 0);
+  const current = groups
+    .flatMap((group) => group.items)
+    .find((item) => (item.to === "/" ? pathname === "/" : pathname.startsWith(item.to)));
+  const context = current ? t(current.label) : pathname.startsWith("/account") ? t("account") : "";
+  const name = me?.employee?.full_name || me?.user.display_name || me?.user.email || "";
+
+  const [seenPath, setSeenPath] = useState(pathname);
+  if (seenPath !== pathname) {
+    setSeenPath(pathname);
+    setOpen(false);
+  }
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        menuButton.current?.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
+
   return (
-    <div className="shell">
+    <div className="shell" data-nav-open={open || undefined}>
       <a href="#main" className="skip-link">
         {t("skipToContent")}
       </a>
-      <header className="topbar">
-        <span className="brand">{me?.organization?.name ?? t("appName")}</span>
-        <span className="muted">{t("signedInAs", { email: me?.user.email ?? "" })}</span>
-        <NavLink to="/account">{t("account")}</NavLink>
-        <Button onClick={() => void signOut()}>{t("signOut")}</Button>
-      </header>
-      <div className="body">
-        <nav aria-label={t("mainNavigation")} className="sidebar">
-          <ul>
-            {items
-              .filter((item) => item.visible)
-              .map((item) => (
-                <li key={item.to}>
-                  <NavLink to={item.to} end={item.to === "/"}>
-                    {t(item.label)}
-                  </NavLink>
-                </li>
-              ))}
-          </ul>
+      <aside className="sidebar" id="sidebar">
+        <div className="sidebar-brand">
+          <img src={markImage} alt="" width={32} height={32} className="sidebar-mark" />
+          <img src={wordmark} alt={t("appName")} className="sidebar-wordmark wordmark-light" />
+          <img
+            src={wordmarkDark}
+            alt=""
+            aria-hidden="true"
+            className="sidebar-wordmark wordmark-dark"
+          />
+          <button
+            type="button"
+            className="sidebar-close"
+            aria-label={t("closeMenu")}
+            onClick={() => {
+              setOpen(false);
+              menuButton.current?.focus();
+            }}
+          >
+            <X size={20} aria-hidden="true" />
+          </button>
+        </div>
+        <nav aria-label={t("mainNavigation")} className="sidebar-nav">
+          {groups.map((group, index) => (
+            <div key={group.label ?? "main"} className="nav-group">
+              {group.label ? (
+                <p className="nav-group-label" id={`nav-${group.label}`}>
+                  {t(group.label)}
+                </p>
+              ) : null}
+              <ul
+                aria-labelledby={group.label ? `nav-${group.label}` : undefined}
+                data-group={index}
+              >
+                {group.items.map((item) => (
+                  <li key={item.to}>
+                    <NavLink to={item.to} end={item.to === "/"}>
+                      <item.icon size={20} aria-hidden="true" />
+                      {t(item.label)}
+                    </NavLink>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </nav>
+        {me?.organization ? (
+          <div className="sidebar-org">
+            <Building2 size={16} aria-hidden="true" />
+            <span title={me.organization.name}>{me.organization.name}</span>
+          </div>
+        ) : null}
+      </aside>
+      {/* Pointer-only backdrop: keyboard and screen-reader users close the drawer with its own
+          Close button or Escape, so this layer is not announced. */}
+      <div className="scrim" aria-hidden="true" onClick={() => setOpen(false)} />
+      <div className="workspace">
+        <header className="topbar">
+          <button
+            ref={menuButton}
+            type="button"
+            className="icon-button topbar-menu"
+            aria-label={t("openMenu")}
+            aria-controls="sidebar"
+            aria-expanded={open}
+            onClick={() => setOpen(true)}
+          >
+            <MenuIcon size={20} aria-hidden="true" />
+          </button>
+          <span className="topbar-context">{context}</span>
+          {moduleOn(me, "people") && can(me, "people.employee.view") ? <PeopleSearch /> : null}
+          <Menu
+            label={t("accountMenu")}
+            triggerClassName="account-button"
+            caret
+            trigger={
+              <>
+                <Avatar name={name} seed={me?.user.id} size={32} />
+                <span className="account-name">{name}</span>
+              </>
+            }
+            header={
+              <PersonCell name={name} seed={me?.user.id} size={40} secondary={me?.user.email} />
+            }
+          >
+            <MenuLink to="/account" icon={CircleUser}>
+              {t("account")}
+            </MenuLink>
+            <MenuSeparator />
+            <MenuItem icon={LogOut} onSelect={() => void signOut()}>
+              {t("signOut")}
+            </MenuItem>
+          </Menu>
+        </header>
         <main id="main" tabIndex={-1}>
           <Outlet />
         </main>
       </div>
+    </div>
+  );
+}
+
+/** Top-bar person search: results with avatars, Enter or click opens the profile. */
+function PeopleSearch() {
+  const navigate = useNavigate();
+  const listId = useId();
+  const [text, setText] = useState("");
+  const [debounced, setDebounced] = useState("");
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebounced(text.trim()), 200);
+    return () => window.clearTimeout(timer);
+  }, [text]);
+  const results = useQuery({
+    queryKey: ["people-search", debounced],
+    queryFn: () => call(employeesList({ query: { q: debounced, page_size: 6 } })),
+    enabled: debounced.length >= 2,
+  });
+  const rows = debounced.length >= 2 ? (results.data?.results ?? []) : [];
+  useEffect(() => {
+    const away = (event: PointerEvent) => {
+      if (!box.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, []);
+
+  function go(id: string) {
+    setOpen(false);
+    setText("");
+    setDebounced("");
+    navigate(`/employees/${id}`);
+  }
+  function onKey(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      setOpen(true);
+      setActive((i) => Math.min(rows.length - 1, i + 1));
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      setActive((i) => Math.max(0, i - 1));
+    } else if (event.key === "Escape") {
+      setOpen(false);
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      const target = rows[active] ?? (rows.length === 1 ? rows[0] : undefined);
+      if (target) go(target.id);
+      else if (text.trim()) {
+        setOpen(false);
+        navigate(`/employees?q=${encodeURIComponent(text.trim())}`);
+      }
+    }
+  }
+  const showPanel = open && debounced.length >= 2 && !results.isPending;
+  return (
+    <div className="people-search" ref={box}>
+      <SearchField
+        label={t("searchPeople")}
+        placeholder={t("searchPeople")}
+        value={text}
+        role="combobox"
+        aria-expanded={showPanel}
+        aria-controls={listId}
+        aria-autocomplete="list"
+        aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
+        autoComplete="off"
+        onChange={(event) => {
+          setText(event.target.value);
+          setOpen(true);
+          setActive(-1);
+        }}
+        onFocus={() => setOpen(true)}
+        onKeyDown={onKey}
+      />
+      <ul
+        id={listId}
+        role="listbox"
+        aria-label={t("searchResults")}
+        hidden={!showPanel}
+        className="search-results"
+      >
+        {rows.map((person, index) => (
+          <li
+            key={person.id}
+            id={`${listId}-${index}`}
+            role="option"
+            aria-selected={index === active}
+            className="search-result"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => go(person.id)}
+          >
+            <PersonCell
+              name={person.full_name}
+              seed={person.id}
+              secondary={[person.job_title, person.department?.name].filter(Boolean).join(" · ")}
+            />
+          </li>
+        ))}
+        {showPanel && rows.length === 0 ? (
+          <li role="presentation" className="search-empty">
+            {t("searchNoMatches")}
+          </li>
+        ) : null}
+      </ul>
     </div>
   );
 }

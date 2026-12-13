@@ -8,6 +8,9 @@ appId: dev.orgflow.mobile
     visible:
       id: "section-structure"
     timeout: 15000
+# The Organization tab: About (organization profile), Departments and Branches segments.
+- tapOn:
+    id: "section-structure"
 - tapOn:
     id: "section-organization"
 - extendedWaitUntil:
@@ -15,18 +18,49 @@ appId: dev.orgflow.mobile
     timeout: 10000
 - assertVisible: "Weekly days off"
 - takeScreenshot: 06-organization
-- back
 - tapOn:
-    id: "section-structure"
+    id: "segment-departments"
 - extendedWaitUntil:
     visible: "Technology"
     timeout: 10000
-- assertVisible: "Engineering"
 - scrollUntilVisible:
-    element: "Head Office"
+    element: "Engineering"
     direction: DOWN
-- assertVisible: "Warehouse"
 - takeScreenshot: 07-structure
+- tapOn:
+    id: "segment-branches"
+- extendedWaitUntil:
+    visible: "Head Office"
+    timeout: 10000
+- assertVisible: "Warehouse"
+- takeScreenshot: 07-branches
+# The org chart (from the Organization tab) and a department page: nothing is a dead end.
+- tapOn:
+    id: "org-chart-link"
+- extendedWaitUntil:
+    visible:
+      id: "org-chart"
+    timeout: 15000
+- extendedWaitUntil:
+    visible:
+      id: "orgchart-E00001"
+    timeout: 10000
+- takeScreenshot: 09-org-chart
+- back
+- tapOn:
+    id: "segment-departments"
+- extendedWaitUntil:
+    visible: "Technology"
+    timeout: 10000
+- tapOn: "Technology"
+- extendedWaitUntil:
+    visible:
+      id: "department-page"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "People \\(.*"
+    timeout: 15000
+- takeScreenshot: 10-department
 - back
 - tapOn:
     id: "section-directory"

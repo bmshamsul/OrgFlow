@@ -8,8 +8,10 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { call } from "../api";
+import { permissionTitle } from "../format";
 import { t } from "../strings";
-import { ErrorBanner, Select } from "./ui";
+import { Combobox } from "./Combobox";
+import { ErrorBanner, SectionCard } from "./ui";
 
 export function describeScope(scope: ScopeSet): string {
   if (scope.all) return t("scopeAll");
@@ -43,32 +45,40 @@ export function EffectiveAccess({ userId }: { userId?: string }) {
     enabled: Boolean(selectedUser && permission),
   });
   return (
-    <section className="card" aria-label={t("effectiveAccess")}>
-      <h2>{t("effectiveAccess")}</h2>
-      <div className="filters">
+    <SectionCard title={t("effectiveAccess")} description={t("effectiveAccessHelp")}>
+      <div className="form-row">
         {userId ? null : (
-          <Select
-            label={t("users")}
+          <Combobox
+            label={t("chooseAccount")}
             value={selectedUser}
-            onChange={(e) => setSelectedUser(e.target.value)}
-            options={[
-              { value: "", label: "—" },
-              ...(users.data?.results ?? []).map((u) => ({ value: u.id, label: u.email })),
-            ]}
+            onChange={setSelectedUser}
+            options={(users.data?.results ?? []).map((u) => ({
+              value: u.id,
+              label: u.display_name || u.email,
+              detail: u.display_name ? u.email : undefined,
+              seed: u.id,
+            }))}
+            placeholder={t("choose")}
           />
         )}
-        <Select
+        <Combobox
           label={t("permission")}
           value={permission}
-          onChange={(e) => setPermission(e.target.value)}
-          options={[
-            { value: "", label: "—" },
-            ...(permissions.data?.results ?? []).map((p) => ({ value: p.code, label: p.code })),
-          ]}
+          onChange={setPermission}
+          options={(permissions.data?.results ?? []).map((p) => ({
+            value: p.code,
+            label: permissionTitle(p.description, p.code),
+            keywords: p.code,
+          }))}
+          placeholder={t("choose")}
         />
       </div>
       <ErrorBanner error={result.error} />
-      {result.data ? <p role="status">{describeScope(result.data.scope)}</p> : null}
-    </section>
+      {result.data ? (
+        <p role="status" className="access-result">
+          {describeScope(result.data.scope)}
+        </p>
+      ) : null}
+    </SectionCard>
   );
 }

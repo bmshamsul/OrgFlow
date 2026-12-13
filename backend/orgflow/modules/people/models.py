@@ -21,6 +21,10 @@ class Employee(BaseModel):
     job_title = models.CharField(max_length=150, blank=True, default="")
     work_email = models.EmailField(max_length=254, blank=True, default="")
     work_phone = models.CharField(max_length=40, blank=True, default="")
+    # The person's own contact details (given at onboarding, before work ones are assigned).
+    # Private: shown only with people.employee.view_personal or to the employee themselves.
+    personal_email = models.EmailField(max_length=254, blank=True, default="")
+    personal_phone = models.CharField(max_length=40, blank=True, default="")
     department = models.ForeignKey(
         "organization.Department",
         null=True,
@@ -37,6 +41,16 @@ class Employee(BaseModel):
     )
     manager = models.ForeignKey(
         "self", null=True, blank=True, on_delete=models.PROTECT, related_name="direct_reports"
+    )
+    # Dotted-line (functional) manager, for example the head-office sales manager of a branch
+    # sales manager whose line manager is the branch head. Informational: approvals and the
+    # "reports" access scope follow only ``manager`` (DR-20).
+    dotted_line_manager = models.ForeignKey(
+        "self",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="dotted_line_reports",
     )
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.ACTIVE)
     joined_on = models.DateField(null=True, blank=True)
@@ -64,6 +78,10 @@ class Employee(BaseModel):
                 condition=~models.Q(manager=models.F("id")), name="chk_employee_not_own_manager"
             ),
             models.CheckConstraint(
+                condition=~models.Q(dotted_line_manager=models.F("id")),
+                name="chk_employee_not_own_dotted_manager",
+            ),
+            models.CheckConstraint(
                 condition=models.Q(left_on__isnull=True)
                 | models.Q(joined_on__isnull=True)
                 | models.Q(left_on__gte=models.F("joined_on")),
@@ -77,3 +95,17 @@ class Employee(BaseModel):
 
     def __str__(self) -> str:
         return f"{self.full_name} ({self.employee_code})"
+
+
+class JobTitle(BaseModel):
+    """The organization's job titles. An employee keeps the title as text; a title typed for the
+    first time is added here, so it is offered on the next onboarding (PO, 2026-12-13)."""
+
+    name = models.CharField(max_length=150)
+
+    class Meta:
+        ordering = ("name",)
+        constraints = [models.UniqueConstraint(Lower("name"), name="uniq_job_title_name")]
+
+    def __str__(self) -> str:
+        return self.name

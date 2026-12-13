@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test as base, type Browser, type Page } from "@playwright/test";
+import { expect, test as base, type Browser, type Locator, type Page } from "@playwright/test";
 
 export const PASSWORD = process.env.E2E_PASSWORD ?? "";
 
@@ -37,7 +37,10 @@ export async function signIn(page: Page, email: string, password = PASSWORD): Pr
 
 export async function signInOk(page: Page, email: string): Promise<void> {
   await signIn(page, email);
-  await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeVisible();
+  // Below 960px the navigation is an off-canvas drawer: present in the page, not on screen.
+  // (A closed drawer is hidden from assistive technology, so look for the element itself.)
+  await expect(page.locator('nav[aria-label="Main navigation"]')).toBeAttached();
+  await expect(page.locator("#main")).toBeVisible();
 }
 
 export async function signedInPage(
@@ -56,6 +59,13 @@ export async function expectAccessible(page: Page): Promise<void> {
   // Playwright's Firefox build crashes inside the axe script (seen with @axe-core/playwright 4.14.1
   // and Playwright 1.65.2); the accessibility checks run in Chromium and WebKit instead.
   if (page.context().browser()?.browserType().name() === "firefox") return;
+  // A toast fades in over 200 ms and axe would measure its colours mid-fade: let finite animations end.
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+      .every((a) => a.playState !== "running"),
+  );
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
     .analyze();
@@ -64,9 +74,42 @@ export async function expectAccessible(page: Page): Promise<void> {
   ).toEqual([]);
 }
 
+/** Opens the drawer first when the layout is narrow. */
+export async function openNavigation(page: Page): Promise<void> {
+  const open = page.getByRole("button", { name: "Open menu" });
+  if (await open.isVisible()) await open.click();
+}
+
+export async function signOut(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Account menu" }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+}
+
+/** Opens the "More actions" menu of a record page and picks one item. */
+export async function chooseAction(page: Page, item: string): Promise<void> {
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: item }).click();
+}
+
 export async function goTo(page: Page, name: string): Promise<void> {
+  await openNavigation(page);
   await page
     .getByRole("navigation", { name: "Main navigation" })
     .getByRole("link", { name, exact: true })
     .click();
+}
+
+/** Chooses an option of a searchable list: open it, optionally type to filter, click the option. */
+export async function pick(
+  scope: Page | Locator,
+  label: string,
+  option?: string | RegExp,
+  search?: string,
+): Promise<void> {
+  const page = "page" in scope ? scope.page() : scope;
+  const box = scope.getByRole("combobox", { name: label, exact: true });
+  await box.click();
+  if (search !== undefined) await box.fill(search);
+  const options = page.getByRole("listbox", { name: label, exact: true }).getByRole("option");
+  await (option ? options.filter({ hasText: option }) : options).first().click();
 }

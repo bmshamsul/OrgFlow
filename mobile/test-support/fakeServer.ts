@@ -59,6 +59,18 @@ export class FakeServer {
   branches: Record<string, unknown>[] = [];
   organization: Record<string, unknown> | null = null;
   routes: { employees?: (r: Recorded) => Record<string, unknown>[] } = {};
+  /** Employee detail by ID (GET /employees/<id>). */
+  employeeDetails: Record<string, Record<string, unknown>> = {};
+  summary: Record<string, unknown> | null = null;
+  referenceData: Record<string, unknown> = {
+    countries: [
+      { code: "BD", name: "Bangladesh" },
+      { code: "IN", name: "India" },
+    ],
+    currencies: [{ code: "BDT", name: "Bangladeshi Taka" }],
+    timezones: ["Asia/Dhaka", "UTC"],
+    languages: [{ code: "en", name: "English" }],
+  };
 
   fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     if (this.fail) throw new TypeError("Network request failed");
@@ -128,9 +140,27 @@ export class FakeServer {
     if (!token) return this.error(401, "NOT_AUTHENTICATED");
     if (this.expired.has(token) || token !== this.access) return this.error(401, "TOKEN_EXPIRED");
     if (r.path === "/api/v1/me") return { status: 200, body: this.me };
+    if (r.path === "/api/v1/reference-data") return { status: 200, body: this.referenceData };
+    if (r.path === "/api/v1/employees/summary")
+      return this.summary
+        ? { status: 200, body: this.summary }
+        : this.error(403, "PERMISSION_DENIED");
+    const employeeId = /^\/api\/v1\/employees\/([^/?]+)$/.exec(r.path)?.[1];
+    if (employeeId && this.employeeDetails[employeeId])
+      return { status: 200, body: this.employeeDetails[employeeId] };
     if (r.path.startsWith("/api/v1/employees")) {
       const rows = this.routes.employees?.(r) ?? [];
       return { status: 200, body: { count: rows.length, page: 1, page_size: 25, results: rows } };
+    }
+    const departmentId = /^\/api\/v1\/departments\/([^/?]+)$/.exec(r.path)?.[1];
+    if (departmentId) {
+      const found = this.departments.find((d) => d.id === departmentId);
+      return found ? { status: 200, body: found } : this.error(404, "NOT_FOUND");
+    }
+    const branchId = /^\/api\/v1\/branches\/([^/?]+)$/.exec(r.path)?.[1];
+    if (branchId) {
+      const found = this.branches.find((b) => b.id === branchId);
+      return found ? { status: 200, body: found } : this.error(404, "NOT_FOUND");
     }
     if (r.path.startsWith("/api/v1/departments"))
       return {

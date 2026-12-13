@@ -6,39 +6,94 @@ import {
   employeesReactivate,
   employeesTransfer,
   employeesUpdate,
+  roleAssignmentsCreate,
+  usersCreate,
   type Employee,
 } from "@orgflow/api-client";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import {
+  ArrowLeftRight,
+  CircleCheck,
+  Ellipsis,
+  MapPin,
+  Network,
+  Pencil,
+  UserCheck,
+  UserPlus,
+  UserRoundCheck,
+  UserX,
+  Users,
+} from "lucide-react";
+import { useState, type FormEvent, type ReactNode } from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
 import { ApiError, call } from "../api";
+import { Avatar, PersonCell } from "../components/Avatar";
+import { Combobox } from "../components/Combobox";
+import { ConfirmDialog } from "../components/Dialog";
+import { EmployeeCodeField } from "../components/EmployeeCodeField";
+import { JobTitleField } from "../components/JobTitleField";
 import { EmployeePicker, type PersonRef } from "../components/EmployeePicker";
 import {
+  ManagerPicker,
+  recommendedPerson,
+  useManagerSuggestions,
+} from "../components/ManagerPicker";
+import { BranchSelect, DepartmentSelect } from "../components/OrgChoice";
+import { PhoneField } from "../components/PhoneField";
+import { Stepper } from "../components/Stepper";
+import { Menu, MenuItem } from "../components/Menu";
+import { OneTimePassword } from "../components/OneTimePassword";
+import { Tabs } from "../components/Tabs";
+import { useToast } from "../components/Toast";
+import {
+  ActivePill,
   Button,
+  ButtonLink,
   Checkbox,
+  Chip,
+  DetailList,
+  EmptyState,
   ErrorBanner,
-  Field,
   Loading,
   Notice,
   Page,
   Pager,
-  Select,
+  SearchField,
+  Segmented,
+  SectionCard,
+  SkeletonRows,
+  TableWrap,
+  TextField,
   fieldError,
+  rowOpener,
 } from "../components/ui";
-import { departmentOptions, useBranches, useDepartments } from "../data";
+import {
+  branchOptions,
+  departmentComboOptions,
+  roleOptions,
+  useBranches,
+  useDepartments,
+  useReferenceData,
+  useRoles,
+} from "../data";
+import { formatDate } from "../format";
+import { callingCountries, formatPhone } from "../phone";
 import { can } from "../permissions";
 import { useSession } from "../session";
 import { t } from "../strings";
+import { AccessTab } from "./EmployeeAccess";
 import { NotFound } from "./Status";
 
 const PAGE_SIZE = 25;
 
 export function EmployeeList() {
   const { me } = useSession();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
   const departments = useDepartments();
   const branches = useBranches();
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(params.get("q") ?? "");
   const [department, setDepartment] = useState("");
   const [subDepartments, setSubDepartments] = useState(false);
   const [branch, setBranch] = useState("");
@@ -66,265 +121,732 @@ export function EmployeeList() {
     apply();
     setPage(1);
   };
+  const filtered = Boolean(q || department || branch || status !== "active");
+  const rows = query.data?.results ?? [];
   return (
     <Page
-      title={t("employees")}
+      title={t("people")}
+      description={t("peopleDescription")}
       actions={
         can(me, "people.employee.create") ? (
-          <Link className="button button-primary" to="/employees/new">
+          <ButtonLink kind="primary" icon={UserPlus} to="/employees/new">
             {t("newEmployee")}
-          </Link>
+          </ButtonLink>
         ) : undefined
       }
     >
-      <div className="filters" role="search">
-        <Field
-          label={t("search")}
-          placeholder={t("searchEmployees")}
-          value={q}
-          onChange={(e) => reset(() => setQ(e.target.value))}
-        />
-        <Select
-          label={t("department")}
-          value={department}
-          onChange={(e) => reset(() => setDepartment(e.target.value))}
-          options={[
-            { value: "", label: t("anyDepartment") },
-            ...departmentOptions(departments.data),
-          ]}
-        />
-        <Checkbox
-          label={t("includeSubDepartments")}
-          checked={subDepartments}
-          onChange={(e) => reset(() => setSubDepartments(e.target.checked))}
-        />
-        <Select
-          label={t("branch")}
-          value={branch}
-          onChange={(e) => reset(() => setBranch(e.target.value))}
-          options={[
-            { value: "", label: t("anyBranch") },
-            ...(branches.data ?? []).map((b) => ({ value: b.id, label: b.name })),
-          ]}
-        />
-        <Select
-          label={t("status")}
-          value={status}
-          onChange={(e) => reset(() => setStatus(e.target.value))}
-          options={[
-            { value: "active", label: t("active") },
-            { value: "inactive", label: t("inactive") },
-            { value: "all", label: t("all") },
-          ]}
-        />
-      </div>
-      <ErrorBanner error={query.error} />
-      {query.isPending ? (
-        <Loading />
-      ) : (
-        <>
-          <table>
+      <SectionCard flush>
+        <div className="toolbar" role="search">
+          <SearchField
+            label={t("search")}
+            placeholder={t("searchEmployees")}
+            value={q}
+            onChange={(e) => reset(() => setQ(e.target.value))}
+          />
+          <Combobox
+            className="toolbar-combo"
+            label={t("department")}
+            hideLabel
+            placeholder={t("anyDepartment")}
+            clearable
+            value={department}
+            onChange={(value) => reset(() => setDepartment(value))}
+            options={departmentComboOptions(departments.data)}
+          />
+          <Combobox
+            className="toolbar-combo"
+            label={t("branch")}
+            hideLabel
+            placeholder={t("anyBranch")}
+            clearable
+            value={branch}
+            onChange={(value) => reset(() => setBranch(value))}
+            options={branchOptions(branches.data)}
+          />
+          <Segmented
+            label={t("status")}
+            name="status"
+            value={status}
+            onChange={(value) => reset(() => setStatus(value))}
+            options={[
+              { value: "active", label: t("active") },
+              { value: "inactive", label: t("inactive") },
+              { value: "all", label: t("all") },
+            ]}
+          />
+          {department ? (
+            <Checkbox
+              label={t("includeSubDepartments")}
+              checked={subDepartments}
+              onChange={(e) => reset(() => setSubDepartments(e.target.checked))}
+            />
+          ) : null}
+          <p className="toolbar-count" role="status">
+            {query.data ? t("peopleCount", { count: query.data.count }) : ""}
+          </p>
+        </div>
+        <ErrorBanner error={query.error} />
+        <TableWrap label={t("people")}>
+          <table className="data-table table-clickable">
             <thead>
               <tr>
-                <th>{t("name")}</th>
-                <th>{t("employeeCode")}</th>
-                <th>{t("jobTitle")}</th>
-                <th>{t("department")}</th>
-                <th>{t("branch")}</th>
-                <th>{t("manager")}</th>
-                <th>{t("status")}</th>
+                <th scope="col">{t("person")}</th>
+                <th scope="col">{t("jobTitle")}</th>
+                <th scope="col">{t("department")}</th>
+                <th scope="col">{t("branch")}</th>
+                <th scope="col">{t("manager")}</th>
+                <th scope="col">{t("status")}</th>
               </tr>
             </thead>
             <tbody>
-              {query.data?.results.map((e) => (
-                <tr key={e.id}>
+              {query.isPending ? <SkeletonRows columns={6} /> : null}
+              {rows.map((e) => (
+                <tr key={e.id} onClick={rowOpener(() => navigate(`/employees/${e.id}`))}>
                   <td>
-                    <Link to={`/employees/${e.id}`}>{e.full_name}</Link>
+                    <PersonCell
+                      name={e.full_name}
+                      seed={e.id}
+                      size={40}
+                      secondary={e.work_email}
+                      link={<Link to={`/employees/${e.id}`}>{e.full_name}</Link>}
+                    />
                   </td>
-                  <td>{e.employee_code}</td>
-                  <td>{e.job_title}</td>
-                  <td>{e.department?.name}</td>
-                  <td>{e.branch?.name}</td>
-                  <td>{e.manager?.full_name}</td>
-                  <td>{e.status === "active" ? t("active") : t("inactive")}</td>
+                  <td>{e.job_title || <span className="muted">—</span>}</td>
+                  <td>
+                    {e.department ? (
+                      <Chip>{e.department.name}</Chip>
+                    ) : (
+                      <span className="muted">—</span>
+                    )}
+                  </td>
+                  <td>{e.branch?.name ?? <span className="muted">—</span>}</td>
+                  <td>
+                    {e.manager ? (
+                      <span className="person person-inline">
+                        <Avatar name={e.manager.full_name} seed={e.manager.id} size={24} />
+                        {e.manager.full_name}
+                      </span>
+                    ) : (
+                      <span className="muted">—</span>
+                    )}
+                  </td>
+                  <td>
+                    <ActivePill active={e.status === "active"} />
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
-          {query.data?.results.length ? null : <p className="muted">{t("noResults")}</p>}
+          {!query.isPending && rows.length === 0 ? (
+            <EmptyState
+              icon={Users}
+              title={t("noResults")}
+              body={filtered ? t("peopleEmptyFiltered") : t("peopleEmpty")}
+              action={
+                !filtered && can(me, "people.employee.create") ? (
+                  <ButtonLink kind="primary" icon={UserPlus} to="/employees/new">
+                    {t("newEmployee")}
+                  </ButtonLink>
+                ) : undefined
+              }
+            />
+          ) : null}
+        </TableWrap>
+        {rows.length > 0 ? (
           <Pager page={page} pageSize={PAGE_SIZE} count={query.data?.count ?? 0} onPage={setPage} />
-        </>
-      )}
+        ) : null}
+      </SectionCard>
     </Page>
   );
 }
 
-type ProfileForm = {
-  employee_code: string;
+// --- add employee: three steps -------------------------------------------------------------------
+
+type Draft = {
   first_name: string;
   last_name: string;
-  job_title: string;
+  personal_email: string;
+  personal_phone: string;
   work_email: string;
   work_phone: string;
+  employee_code: string;
+  job_title: string;
   joined_on: string;
 };
-const PROFILE_KEYS = [
-  "employee_code",
-  "first_name",
-  "last_name",
-  "job_title",
-  "work_email",
-  "work_phone",
-  "joined_on",
-] as const;
-const PROFILE_LABELS = {
-  employee_code: "employeeCode",
-  first_name: "firstName",
-  last_name: "lastName",
-  job_title: "jobTitle",
-  work_email: "workEmail",
-  work_phone: "workPhone",
-  joined_on: "joinedOn",
-} as const;
 
-function ProfileFields({
-  form,
-  setForm,
-  error,
-}: {
-  form: ProfileForm;
-  setForm: (f: ProfileForm) => void;
-  error: unknown;
-}) {
-  return (
-    <div className="grid">
-      {PROFILE_KEYS.map((key) => (
-        <Field
-          key={key}
-          label={t(PROFILE_LABELS[key])}
-          type={key === "joined_on" ? "date" : key === "work_email" ? "email" : "text"}
-          value={form[key]}
-          onChange={(e) => setForm({ ...form, [key]: e.target.value })}
-          error={fieldError(error, key)}
-        />
-      ))}
-    </div>
-  );
-}
+const STEP_FIELDS: Record<number, string[]> = {
+  1: ["first_name", "last_name", "personal_email", "personal_phone"],
+  2: [
+    "work_email",
+    "work_phone",
+    "employee_code",
+    "job_title",
+    "joined_on",
+    "department_id",
+    "branch_id",
+    "manager_id",
+    "dotted_line_manager_id",
+  ],
+};
+
+type Outcome = {
+  employee: Employee;
+  account?: { id: string; email: string; password: string };
+  accessError?: string;
+  levelError?: string;
+};
 
 export function EmployeeCreate() {
-  const navigate = useNavigate();
-  const departments = useDepartments();
-  const branches = useBranches();
-  const [form, setForm] = useState<ProfileForm>({
-    employee_code: "",
+  const [run, setRun] = useState(0);
+  return <CreateFlow key={run} onAnother={() => setRun((n) => n + 1)} />;
+}
+
+function CreateFlow({ onAnother }: { onAnother: () => void }) {
+  const { me } = useSession();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const mayGiveAccess = can(me, "accounts.user.create") && can(me, "accounts.user.assign_role");
+  const roles = useRoles(mayGiveAccess);
+  const total = mayGiveAccess ? 3 : 2;
+  const [step, setStep] = useState(1);
+  const [draft, setDraft] = useState<Draft>({
     first_name: "",
     last_name: "",
-    job_title: "",
+    personal_email: "",
+    personal_phone: "",
     work_email: "",
     work_phone: "",
+    employee_code: "",
+    job_title: "",
     joined_on: "",
   });
+  // The employee code is automatic unless the user chooses to type one.
+  const [manualCode, setManualCode] = useState(false);
   const [department, setDepartment] = useState("");
   const [branch, setBranch] = useState("");
-  const [manager, setManager] = useState<PersonRef | null>(null);
-  const create = useMutation({
-    mutationFn: () =>
-      call(
+  // What the user picked; ``undefined`` means "not chosen yet", so the server's recommendation
+  // applies and follows the placement. A choice (even "nobody") is never overwritten.
+  const [managerChoice, setManagerChoice] = useState<PersonRef | null | undefined>(undefined);
+  const [dottedChoice, setDottedChoice] = useState<PersonRef | null | undefined>(undefined);
+  const suggestions = useManagerSuggestions(department, branch);
+  const manager =
+    managerChoice !== undefined ? managerChoice : recommendedPerson(suggestions.data, "line");
+  const dotted =
+    dottedChoice !== undefined ? dottedChoice : recommendedPerson(suggestions.data, "dotted_line");
+  const [giveAccess, setGiveAccess] = useState(true);
+  const [accessEmail, setAccessEmail] = useState<string | null>(null);
+  const [roleId, setRoleId] = useState("");
+  const [problem, setProblem] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
+
+  const roleList = roles.data;
+  const defaultRole = roleList?.find((r) => r.is_active && r.name.toLowerCase() === "employee");
+  const chosenRole = roleId || defaultRole?.id || "";
+  const email = accessEmail ?? (draft.work_email || draft.personal_email);
+  const set = (key: keyof Draft, value: string) => setDraft((d) => ({ ...d, [key]: value }));
+  const labels = [t("stepPersonal"), t("stepJob"), ...(mayGiveAccess ? [t("stepAccess")] : [])];
+  const fieldMsg = (field: string) => problem[field] ?? fieldError(error, field);
+
+  function next() {
+    const issues: Record<string, string> = {};
+    if (step === 1) {
+      if (!draft.first_name.trim()) issues.first_name = t("firstNameRequired");
+      if (!draft.last_name.trim()) issues.last_name = t("lastNameRequired");
+    }
+    setProblem(issues);
+    if (Object.keys(issues).length === 0) {
+      setError(null);
+      setStep(step + 1);
+    }
+  }
+
+  async function submit() {
+    const issues: Record<string, string> = {};
+    if (mayGiveAccess && giveAccess) {
+      if (!email.trim()) issues.access_email = t("emailRequired");
+      if (!chosenRole) issues.access_role = t("accessLevelRequired");
+    }
+    setProblem(issues);
+    if (Object.keys(issues).length > 0) return;
+    setBusy(true);
+    setError(null);
+    let employee: Employee;
+    try {
+      employee = await call(
         employeesCreate({
           body: {
-            ...form,
-            joined_on: form.joined_on || null,
+            ...draft,
+            personal_email: draft.personal_email.trim() || undefined,
+            personal_phone: draft.personal_phone || undefined,
+            // No code: the server assigns the next one of the sequence.
+            employee_code: manualCode ? draft.employee_code.trim() || undefined : undefined,
+            joined_on: draft.joined_on || null,
             department_id: department,
             branch_id: branch,
             manager_id: manager?.id ?? null,
+            dotted_line_manager_id: dotted?.id ?? null,
           },
         }),
-      ),
-    onSuccess: (employee) => navigate(`/employees/${employee.id}`),
-  });
+      );
+    } catch (caught) {
+      setError(caught);
+      // Show the step that holds the field the server complained about.
+      if (caught instanceof ApiError) {
+        const fields = Object.keys(caught.fieldErrors());
+        const hit = [1, 2].find((s) => fields.some((f) => STEP_FIELDS[s]?.includes(f)));
+        if (hit) setStep(hit);
+      }
+      setBusy(false);
+      return;
+    }
+    const result: Outcome = { employee };
+    if (mayGiveAccess && giveAccess) {
+      try {
+        const made = await call(
+          usersCreate({
+            body: {
+              email: email.trim(),
+              display_name: employee.full_name,
+              employee_id: employee.id,
+            },
+          }),
+        );
+        result.account = {
+          id: made.user.id,
+          email: made.user.email,
+          password: made.temporary_password,
+        };
+        try {
+          await call(
+            roleAssignmentsCreate({ body: { user_id: made.user.id, role_id: chosenRole } }),
+          );
+        } catch (caught) {
+          result.levelError = caught instanceof ApiError ? caught.text : t("error.UNKNOWN");
+        }
+      } catch (caught) {
+        result.accessError = caught instanceof ApiError ? caught.text : t("error.UNKNOWN");
+      }
+    }
+    await queryClient.invalidateQueries({ queryKey: ["employees"] });
+    await queryClient.invalidateQueries({ queryKey: ["workforce-summary"] });
+    await queryClient.invalidateQueries({ queryKey: ["job-titles"] });
+    await queryClient.invalidateQueries({ queryKey: ["users"] });
+    await queryClient.invalidateQueries({ queryKey: ["employees-next-code"] });
+    toast(t("employeeCreated"));
+    setOutcome(result);
+    setBusy(false);
+  }
+
+  if (outcome) {
+    const { employee, account } = outcome;
+    return (
+      <Page
+        title={t("employeeAdded", { name: employee.full_name })}
+        description={t("employeeAddedBody")}
+      >
+        <SectionCard>
+          <ul className="result-list">
+            <li className="result-ok">
+              <CircleCheck size={18} aria-hidden="true" />
+              {t("employeeCreated")}
+            </li>
+            {account ? (
+              <li className="result-ok">
+                <CircleCheck size={18} aria-hidden="true" />
+                {t("accountCreatedFor", { email: account.email })}
+              </li>
+            ) : null}
+          </ul>
+          {outcome.accessError ? (
+            <Notice>
+              <strong>{t("accessNotCreated")}.</strong>{" "}
+              {t("accessNotCreatedBody", { reason: outcome.accessError })}
+            </Notice>
+          ) : null}
+          {outcome.levelError ? (
+            <Notice>
+              <strong>{t("accessLevelNotGiven")}.</strong>{" "}
+              {t("accessLevelNotGivenBody", { reason: outcome.levelError })}
+            </Notice>
+          ) : null}
+          {account ? (
+            <OneTimePassword password={account.password} title={t("oneTimePassword")} />
+          ) : null}
+          <div className="form-actions form-actions-end">
+            {outcome.accessError || outcome.levelError ? (
+              <ButtonLink kind="secondary" to={`/employees/${employee.id}?tab=access`}>
+                {t("tabAccess")}
+              </ButtonLink>
+            ) : (
+              <Button onClick={onAnother}>{t("addAnother")}</Button>
+            )}
+            <ButtonLink kind="primary" to={`/employees/${employee.id}`}>
+              {t("openProfile")}
+            </ButtonLink>
+          </div>
+        </SectionCard>
+      </Page>
+    );
+  }
+
   return (
-    <Page title={t("newEmployee")}>
+    <Page
+      title={t("newEmployee")}
+      description={t("newEmployeeDescription")}
+      back={{ to: "/employees", label: t("people") }}
+    >
+      <Stepper step={step} labels={labels} />
       <form
-        className="card"
         noValidate
+        className="form-sections"
         onSubmit={(e: FormEvent) => {
           e.preventDefault();
-          create.mutate();
+          if (step < total) next();
+          else void submit();
         }}
       >
-        <ErrorBanner error={create.error} />
-        <ProfileFields form={form} setForm={setForm} error={create.error} />
-        <div className="grid">
-          <Select
-            label={t("department")}
-            value={department}
-            onChange={(e) => setDepartment(e.target.value)}
-            options={[{ value: "", label: "—" }, ...departmentOptions(departments.data)]}
-            error={fieldError(create.error, "department_id")}
-          />
-          <Select
-            label={t("branch")}
-            value={branch}
-            onChange={(e) => setBranch(e.target.value)}
-            options={[
-              { value: "", label: "—" },
-              ...(branches.data ?? [])
-                .filter((b) => b.is_active)
-                .map((b) => ({ value: b.id, label: b.name })),
-            ]}
-            error={fieldError(create.error, "branch_id")}
-          />
-        </div>
-        <EmployeePicker label={t("manager")} value={manager} onChange={setManager} />
-        <div className="row-actions">
-          <Button kind="primary" type="submit" busy={create.isPending}>
-            {t("create")}
-          </Button>
-          <Link className="button" to="/employees">
-            {t("cancel")}
-          </Link>
+        <ErrorBanner error={error} />
+        <p className="step-count muted">{t("stepOf", { step, total })}</p>
+        {step === 1 ? (
+          <SectionCard title={t("sectionPersonal")} description={t("personalContactHelp")}>
+            <div className="form-grid">
+              <TextField
+                label={t("firstName")}
+                value={draft.first_name}
+                onChange={(e) => set("first_name", e.target.value)}
+                error={fieldMsg("first_name")}
+              />
+              <TextField
+                label={t("lastName")}
+                value={draft.last_name}
+                onChange={(e) => set("last_name", e.target.value)}
+                error={fieldMsg("last_name")}
+              />
+              <TextField
+                label={t("personalEmail")}
+                type="email"
+                autoComplete="off"
+                value={draft.personal_email}
+                onChange={(e) => set("personal_email", e.target.value)}
+                error={fieldMsg("personal_email")}
+              />
+              <PhoneField
+                label={t("personalPhone")}
+                value={draft.personal_phone}
+                onChange={(value) => set("personal_phone", value)}
+                error={fieldMsg("personal_phone")}
+              />
+            </div>
+          </SectionCard>
+        ) : null}
+        {step === 2 ? (
+          <>
+            <SectionCard title={t("sectionWork")} description={t("workContactHint")}>
+              <div className="form-grid">
+                <TextField
+                  label={t("workEmail")}
+                  type="email"
+                  value={draft.work_email}
+                  onChange={(e) => set("work_email", e.target.value)}
+                  error={fieldMsg("work_email")}
+                />
+                <PhoneField
+                  label={t("workPhone")}
+                  value={draft.work_phone}
+                  onChange={(value) => set("work_phone", value)}
+                  error={fieldMsg("work_phone")}
+                />
+                <EmployeeCodeField
+                  value={draft.employee_code}
+                  manual={manualCode}
+                  onChange={(value) => set("employee_code", value)}
+                  onManualChange={setManualCode}
+                  error={fieldMsg("employee_code")}
+                />
+                <JobTitleField
+                  value={draft.job_title}
+                  onChange={(value) => set("job_title", value)}
+                  error={fieldMsg("job_title")}
+                />
+                <TextField
+                  label={t("joinedOn")}
+                  type="date"
+                  value={draft.joined_on}
+                  onChange={(e) => set("joined_on", e.target.value)}
+                  error={fieldMsg("joined_on")}
+                />
+              </div>
+            </SectionCard>
+            <SectionCard title={t("sectionPlacement")}>
+              <div className="form-grid">
+                <BranchSelect
+                  label={t("branch")}
+                  value={branch}
+                  onChange={setBranch}
+                  error={fieldMsg("branch_id")}
+                />
+                <DepartmentSelect
+                  label={t("department")}
+                  value={department}
+                  onChange={setDepartment}
+                  error={fieldMsg("department_id")}
+                />
+                <ManagerPicker
+                  label={t("reportsTo")}
+                  value={manager}
+                  onChange={setManagerChoice}
+                  departmentId={department}
+                  branchId={branch}
+                  note={
+                    managerChoice === undefined && manager ? t("suggestedFromHierarchy") : undefined
+                  }
+                  error={fieldMsg("manager_id")}
+                />
+                <ManagerPicker
+                  label={t("dottedLineManager")}
+                  kind="dotted_line"
+                  value={dotted}
+                  onChange={setDottedChoice}
+                  departmentId={department}
+                  branchId={branch}
+                  hint={t("dottedLineHint")}
+                  note={
+                    dottedChoice === undefined && dotted ? t("suggestedFromHierarchy") : undefined
+                  }
+                  error={fieldMsg("dotted_line_manager_id")}
+                />
+              </div>
+            </SectionCard>
+          </>
+        ) : null}
+        {step === 3 && mayGiveAccess ? (
+          <SectionCard title={t("stepAccess")}>
+            <div className="form-stack">
+              <Checkbox
+                label={t("giveAccessNow")}
+                checked={giveAccess}
+                onChange={(e) => setGiveAccess(e.target.checked)}
+              />
+              <p className="muted">{t("giveAccessNowHelp")}</p>
+              {giveAccess ? (
+                <div className="form-grid">
+                  <TextField
+                    label={t("accountEmail")}
+                    type="email"
+                    value={email}
+                    hint={t("accessEmailHint")}
+                    onChange={(e) => setAccessEmail(e.target.value)}
+                    error={problem.access_email ?? fieldError(error, "email")}
+                  />
+                  <Combobox
+                    label={t("accessLevelPick")}
+                    value={chosenRole}
+                    onChange={setRoleId}
+                    options={roleOptions(roleList)}
+                    placeholder={t("choose")}
+                    hint={t("accessLevelPickHelp")}
+                    error={problem.access_role}
+                  />
+                </div>
+              ) : null}
+            </div>
+          </SectionCard>
+        ) : null}
+        <div className="form-actions form-actions-end">
+          {step > 1 ? (
+            <Button
+              onClick={() => {
+                setProblem({});
+                setStep(step - 1);
+              }}
+            >
+              {t("back")}
+            </Button>
+          ) : (
+            <ButtonLink to="/employees">{t("cancel")}</ButtonLink>
+          )}
+          {step < total ? (
+            <Button kind="primary" type="submit">
+              {t("continue")}
+            </Button>
+          ) : (
+            <Button kind="primary" type="submit" icon={UserPlus} busy={busy}>
+              {t("addEmployeeFinish")}
+            </Button>
+          )}
         </div>
       </form>
     </Page>
   );
 }
 
+// --- profile -------------------------------------------------------------------------------------
+
+type SectionKey = "personal" | "contact" | "private" | "job" | "manager" | "placement";
+
+function ProfileSection({
+  title,
+  canEdit,
+  editing,
+  editLabel,
+  onEdit,
+  onCancel,
+  onSave,
+  saving,
+  error,
+  view,
+  form,
+}: {
+  title: string;
+  canEdit: boolean;
+  editing: boolean;
+  editLabel?: string;
+  onEdit: () => void;
+  onCancel: () => void;
+  onSave: () => void;
+  saving: boolean;
+  error?: ReactNode;
+  view: ReactNode;
+  form: ReactNode;
+}) {
+  return (
+    <SectionCard
+      title={title}
+      actions={
+        canEdit && !editing ? (
+          <Button kind="ghost" icon={Pencil} onClick={onEdit}>
+            {editLabel ?? t("edit")}
+            <span className="sr-only"> {title}</span>
+          </Button>
+        ) : undefined
+      }
+    >
+      {editing ? (
+        <form
+          noValidate
+          className="form-stack"
+          onSubmit={(e: FormEvent) => {
+            e.preventDefault();
+            onSave();
+          }}
+        >
+          {error}
+          {form}
+          <div className="form-actions form-actions-end">
+            <Button onClick={onCancel}>{t("cancel")}</Button>
+            <Button kind="primary" type="submit" busy={saving}>
+              {t("save")}
+            </Button>
+          </div>
+        </form>
+      ) : (
+        view
+      )}
+    </SectionCard>
+  );
+}
+
+function DirectReports({ id }: { id: string }) {
+  const reports = useQuery({
+    queryKey: ["employees", { manager: id }],
+    queryFn: () => call(employeesList({ query: { manager: id, page_size: 50 } })),
+    retry: false,
+  });
+  const rows = reports.data?.results ?? [];
+  if (reports.isPending || reports.isError) return null;
+  return (
+    <SectionCard title={`${t("directReports")} (${reports.data?.count ?? 0})`}>
+      {rows.length === 0 ? (
+        <p className="muted">{t("noDirectReports")}</p>
+      ) : (
+        <ul className="list">
+          {rows.map((r) => (
+            <li key={r.id}>
+              <PersonCell
+                name={r.full_name}
+                seed={r.id}
+                secondary={r.job_title}
+                link={<Link to={`/employees/${r.id}`}>{r.full_name}</Link>}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+    </SectionCard>
+  );
+}
+
 export function EmployeeDetail() {
   const { id = "" } = useParams();
   const { me } = useSession();
+  const toast = useToast();
   const queryClient = useQueryClient();
-  const departments = useDepartments();
-  const branches = useBranches();
+  const reference = useReferenceData();
+  const countries = callingCountries(reference.data);
+  const [params, setParams] = useSearchParams();
   const query = useQuery({
     queryKey: ["employee", id],
     queryFn: () => call(employeesGet({ path: { employee_id: id } })),
     retry: false,
   });
-  const [edit, setEdit] = useState<ProfileForm | null>(null);
-  const [manager, setManager] = useState<PersonRef | null | undefined>(undefined);
-  const [transfer, setTransfer] = useState<{ department: string; branch: string } | null>(null);
+  const [editing, setEditing] = useState<SectionKey | null>(null);
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  const [manager, setManager] = useState<PersonRef | null>(null);
+  const [dottedManager, setDottedManager] = useState<PersonRef | null>(null);
+  const [place, setPlace] = useState({ department: "", branch: "" });
+  const [placeManager, setPlaceManager] = useState<PersonRef | null>(null);
   const [replacement, setReplacement] = useState<PersonRef | null>(null);
   const [askReplacement, setAskReplacement] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const done = async (data: Employee) => {
     queryClient.setQueryData(["employee", id], data);
     await queryClient.invalidateQueries({ queryKey: ["employees"] });
+    await queryClient.invalidateQueries({ queryKey: ["workforce-summary"] });
+    await queryClient.invalidateQueries({ queryKey: ["job-titles"] });
   };
   const update = useMutation({
     mutationFn: (body: Record<string, unknown>) =>
       call(employeesUpdate({ path: { employee_id: id }, body })),
     onSuccess: async (data) => {
-      setEdit(null);
-      setManager(undefined);
+      setEditing(null);
       await done(data);
+      toast(t("employeeSaved"));
     },
   });
+  // A transfer changes the department and branch; the manager (chosen from people near the new
+  // placement) is saved with it. Each part is sent only when it changed.
   const move = useMutation({
-    mutationFn: (body: { department_id?: string; branch_id?: string }) =>
-      call(employeesTransfer({ path: { employee_id: id }, body })),
+    mutationFn: async (v: {
+      department_id?: string;
+      branch_id?: string;
+      manager?: { id: string | null };
+    }) => {
+      let data: Employee | null = null;
+      try {
+        if (v.department_id || v.branch_id)
+          data = await call(
+            employeesTransfer({
+              path: { employee_id: id },
+              body: { department_id: v.department_id, branch_id: v.branch_id },
+            }),
+          );
+        if (v.manager)
+          data = await call(
+            employeesUpdate({ path: { employee_id: id }, body: { manager_id: v.manager.id } }),
+          );
+      } catch (caught) {
+        // The transfer may have gone through before the manager failed: show the saved state.
+        await queryClient.invalidateQueries({ queryKey: ["employee", id] });
+        throw caught;
+      }
+      return data as Employee;
+    },
     onSuccess: async (data) => {
-      setTransfer(null);
+      setEditing(null);
       await done(data);
+      toast(t("employeeTransferred"));
     },
   });
   const status = useMutation({
@@ -339,7 +861,10 @@ export function EmployeeDetail() {
       ),
     onSuccess: async (data) => {
       setAskReplacement(false);
+      setConfirming(false);
+      setReplacement(null);
       await done(data);
+      toast(data.status === "active" ? t("employeeReactivated") : t("employeeDeactivated"));
     },
     onError: (error) => {
       if (error instanceof ApiError && error.code === "DEPENDENCY_VIOLATION")
@@ -352,154 +877,475 @@ export function EmployeeDetail() {
   if (!query.data) return <ErrorBanner error={query.error} />;
   const e = query.data;
   const active = e.status === "active";
-  const rows: [string, string | null | undefined][] = [
-    [t("employeeCode"), e.employee_code],
-    [t("jobTitle"), e.job_title],
-    [t("department"), e.department?.name],
-    [t("branch"), e.branch?.name],
-    [t("manager"), e.manager?.full_name],
-    [t("workEmail"), e.work_email],
-    [t("workPhone"), e.work_phone],
-    [t("joinedOn"), e.joined_on],
-    [t("leftOn"), e.left_on],
-    [t("status"), active ? t("active") : t("inactive")],
+  const canEdit = active && can(me, "people.employee.update");
+  const canTransfer = active && can(me, "people.employee.transfer");
+  const canStatus = can(me, "people.employee.deactivate");
+  const hasPersonal = e.personal_email !== undefined || e.personal_phone !== undefined;
+  const showAccess = can(me, "accounts.user.view");
+  const tab = params.get("tab") ?? "personal";
+  const begin = (key: SectionKey, values: Record<string, string>) => {
+    update.reset();
+    move.reset();
+    setDraft(values);
+    setEditing(key);
+  };
+  const field = (key: string, label: string, type = "text") => (
+    <TextField
+      key={key}
+      label={label}
+      type={type}
+      value={draft[key] ?? ""}
+      onChange={(ev) => setDraft({ ...draft, [key]: ev.target.value })}
+      error={fieldError(update.error, key)}
+    />
+  );
+  const saveFields = (keys: string[]) => {
+    const body: Record<string, unknown> = {};
+    for (const key of keys)
+      body[key] = key === "joined_on" ? draft[key] || null : (draft[key] ?? "");
+    update.mutate(body);
+  };
+  const startPlacement = () => {
+    move.reset();
+    setPlace({ department: e.department?.id ?? "", branch: e.branch?.id ?? "" });
+    setPlaceManager(e.manager);
+    setEditing("placement");
+  };
+  const banner = <ErrorBanner error={update.error ?? move.error} />;
+  const stop = () => {
+    setEditing(null);
+    update.reset();
+    move.reset();
+  };
+
+  const personal = (
+    <div className="tab-stack">
+      <ProfileSection
+        title={t("personalDetails")}
+        canEdit={canEdit}
+        editing={editing === "personal"}
+        onEdit={() => begin("personal", { first_name: e.first_name, last_name: e.last_name })}
+        onCancel={stop}
+        onSave={() => saveFields(["first_name", "last_name"])}
+        saving={update.isPending}
+        error={banner}
+        view={
+          <DetailList
+            rows={[
+              { label: t("firstName"), value: e.first_name },
+              { label: t("lastName"), value: e.last_name },
+            ]}
+          />
+        }
+        form={
+          <div className="form-grid">
+            {field("first_name", t("firstName"))}
+            {field("last_name", t("lastName"))}
+          </div>
+        }
+      />
+      <ProfileSection
+        title={t("contactDetails")}
+        canEdit={canEdit}
+        editing={editing === "contact"}
+        onEdit={() => begin("contact", { work_email: e.work_email, work_phone: e.work_phone })}
+        onCancel={stop}
+        onSave={() => saveFields(["work_email", "work_phone"])}
+        saving={update.isPending}
+        error={banner}
+        view={
+          <DetailList
+            rows={[
+              {
+                label: t("workEmail"),
+                value: e.work_email ? <a href={`mailto:${e.work_email}`}>{e.work_email}</a> : null,
+              },
+              {
+                label: t("workPhone"),
+                value: e.work_phone ? (
+                  <a href={`tel:${e.work_phone}`}>{formatPhone(e.work_phone, countries)}</a>
+                ) : null,
+              },
+            ]}
+          />
+        }
+        form={
+          <div className="form-grid">
+            {field("work_email", t("workEmail"), "email")}
+            <PhoneField
+              label={t("workPhone")}
+              value={draft.work_phone ?? ""}
+              onChange={(value) => setDraft((d) => ({ ...d, work_phone: value }))}
+              error={fieldError(update.error, "work_phone")}
+            />
+          </div>
+        }
+      />
+      {hasPersonal ? (
+        <ProfileSection
+          title={t("personalContact")}
+          canEdit={canEdit}
+          editing={editing === "private"}
+          onEdit={() =>
+            begin("private", {
+              personal_email: e.personal_email ?? "",
+              personal_phone: e.personal_phone ?? "",
+            })
+          }
+          onCancel={stop}
+          onSave={() => saveFields(["personal_email", "personal_phone"])}
+          saving={update.isPending}
+          error={banner}
+          view={
+            <DetailList
+              rows={[
+                {
+                  label: t("personalEmail"),
+                  value: e.personal_email ? (
+                    <a href={`mailto:${e.personal_email}`}>{e.personal_email}</a>
+                  ) : null,
+                },
+                {
+                  label: t("personalPhone"),
+                  value: e.personal_phone ? (
+                    <a href={`tel:${e.personal_phone}`}>
+                      {formatPhone(e.personal_phone, countries)}
+                    </a>
+                  ) : null,
+                },
+              ]}
+            />
+          }
+          form={
+            <div className="form-grid">
+              {field("personal_email", t("personalEmail"), "email")}
+              <PhoneField
+                label={t("personalPhone")}
+                value={draft.personal_phone ?? ""}
+                onChange={(value) => setDraft((d) => ({ ...d, personal_phone: value }))}
+                error={fieldError(update.error, "personal_phone")}
+              />
+            </div>
+          }
+        />
+      ) : null}
+    </div>
+  );
+
+  const job = (
+    <div className="tab-stack">
+      <ProfileSection
+        title={t("jobDetails")}
+        canEdit={canEdit}
+        editing={editing === "job"}
+        onEdit={() =>
+          begin("job", {
+            employee_code: e.employee_code,
+            job_title: e.job_title,
+            joined_on: e.joined_on ?? "",
+          })
+        }
+        onCancel={stop}
+        onSave={() => saveFields(["employee_code", "job_title", "joined_on"])}
+        saving={update.isPending}
+        error={banner}
+        view={
+          <DetailList
+            rows={[
+              { label: t("employeeCode"), value: e.employee_code },
+              { label: t("jobTitle"), value: e.job_title },
+              { label: t("joinedOn"), value: e.joined_on ? formatDate(e.joined_on) : null },
+              ...(e.left_on ? [{ label: t("leftOn"), value: formatDate(e.left_on) }] : []),
+            ]}
+          />
+        }
+        form={
+          <div className="form-grid">
+            {field("employee_code", t("employeeCode"))}
+            <JobTitleField
+              value={draft.job_title ?? ""}
+              onChange={(value) => setDraft({ ...draft, job_title: value })}
+              error={fieldError(update.error, "job_title")}
+            />
+            {field("joined_on", t("joinedOn"), "date")}
+          </div>
+        }
+      />
+      <ProfileSection
+        title={t("placement")}
+        canEdit={canTransfer}
+        editLabel={t("transfer")}
+        editing={editing === "placement"}
+        onEdit={() => {
+          startPlacement();
+        }}
+        onCancel={stop}
+        onSave={() => {
+          const department_id =
+            place.department !== e.department?.id ? place.department : undefined;
+          const branch_id = place.branch !== e.branch?.id ? place.branch : undefined;
+          const managerChanged = (placeManager?.id ?? null) !== (e.manager?.id ?? null);
+          if (!department_id && !branch_id && !managerChanged) stop();
+          else
+            move.mutate({
+              department_id,
+              branch_id,
+              manager: managerChanged ? { id: placeManager?.id ?? null } : undefined,
+            });
+        }}
+        saving={move.isPending}
+        error={banner}
+        view={
+          <DetailList
+            rows={[
+              {
+                label: t("branch"),
+                value: e.branch ? (
+                  <Link to={`/branches/${e.branch.id}`}>{e.branch.name}</Link>
+                ) : null,
+                icon: MapPin,
+              },
+              {
+                label: t("department"),
+                value: e.department ? (
+                  <Link to={`/departments/${e.department.id}`}>{e.department.name}</Link>
+                ) : null,
+                icon: Network,
+              },
+            ]}
+          />
+        }
+        form={
+          <>
+            <p className="muted">{t("transferHelp")}</p>
+            <div className="form-grid">
+              <BranchSelect
+                label={t("branch")}
+                value={place.branch}
+                onChange={(value) => setPlace({ ...place, branch: value })}
+              />
+              <DepartmentSelect
+                label={t("department")}
+                value={place.department}
+                onChange={(value) => setPlace({ ...place, department: value })}
+              />
+              <ManagerPicker
+                label={t("reportsTo")}
+                value={placeManager}
+                onChange={setPlaceManager}
+                departmentId={place.department}
+                branchId={place.branch}
+                exclude={e.id}
+                error={fieldError(move.error, "manager_id")}
+              />
+            </div>
+          </>
+        }
+      />
+      <ProfileSection
+        title={t("reportingLine")}
+        canEdit={canEdit}
+        editing={editing === "manager"}
+        onEdit={() => {
+          update.reset();
+          setManager(e.manager);
+          setDottedManager(e.dotted_line_manager);
+          setEditing("manager");
+        }}
+        onCancel={stop}
+        onSave={() =>
+          update.mutate({
+            manager_id: manager?.id ?? null,
+            dotted_line_manager_id: dottedManager?.id ?? null,
+          })
+        }
+        saving={update.isPending}
+        error={banner}
+        view={
+          <>
+            <div className="subsection">
+              <h3 className="subsection-title">
+                <UserRoundCheck size={16} aria-hidden="true" />
+                {t("reportsTo")}
+              </h3>
+              {e.manager ? (
+                <PersonCell
+                  name={e.manager.full_name}
+                  seed={e.manager.id}
+                  secondary={e.manager.employee_code}
+                  link={<Link to={`/employees/${e.manager.id}`}>{e.manager.full_name}</Link>}
+                />
+              ) : (
+                <p className="muted">{t("noManager")}</p>
+              )}
+            </div>
+            <div className="subsection">
+              <h3 className="subsection-title">
+                <Network size={16} aria-hidden="true" />
+                {t("dottedLineManagerShort")}
+              </h3>
+              {e.dotted_line_manager ? (
+                <PersonCell
+                  name={e.dotted_line_manager.full_name}
+                  seed={e.dotted_line_manager.id}
+                  secondary={e.dotted_line_manager.employee_code}
+                  link={
+                    <Link to={`/employees/${e.dotted_line_manager.id}`}>
+                      {e.dotted_line_manager.full_name}
+                    </Link>
+                  }
+                />
+              ) : (
+                <p className="muted">{t("noDottedLine")}</p>
+              )}
+            </div>
+          </>
+        }
+        form={
+          <div className="form-grid">
+            <ManagerPicker
+              label={t("reportsTo")}
+              value={manager}
+              onChange={setManager}
+              departmentId={e.department?.id ?? ""}
+              branchId={e.branch?.id ?? ""}
+              exclude={e.id}
+              error={fieldError(update.error, "manager_id")}
+            />
+            <ManagerPicker
+              label={t("dottedLineManager")}
+              kind="dotted_line"
+              value={dottedManager}
+              onChange={setDottedManager}
+              departmentId={e.department?.id ?? ""}
+              branchId={e.branch?.id ?? ""}
+              exclude={e.id}
+              hint={t("dottedLineHint")}
+              error={fieldError(update.error, "dotted_line_manager_id")}
+            />
+          </div>
+        }
+      />
+      <DirectReports id={e.id} />
+    </div>
+  );
+
+  const tabs = [
+    { key: "personal", label: t("tabPersonal"), panel: personal },
+    { key: "job", label: t("tabJob"), panel: job },
+    ...(showAccess
+      ? [{ key: "access", label: t("tabAccess"), panel: <AccessTab employee={e} /> }]
+      : []),
   ];
+
   return (
-    <Page
-      title={e.full_name}
-      actions={
-        <>
-          {active && can(me, "people.employee.update") && !edit ? (
-            <Button
-              onClick={() =>
-                setEdit({
-                  employee_code: e.employee_code,
-                  first_name: e.first_name,
-                  last_name: e.last_name,
-                  job_title: e.job_title,
-                  work_email: e.work_email,
-                  work_phone: e.work_phone,
-                  joined_on: e.joined_on ?? "",
-                })
-              }
-            >
-              {t("edit")}
-            </Button>
+    <section className="page" aria-labelledby="page-title">
+      <div className="profile-card card">
+        <div className="profile-header">
+          <Avatar name={e.full_name} seed={e.id} size={80} />
+          <div className="profile-heading">
+            <h1 id="page-title" className="profile-name">
+              {e.full_name}
+            </h1>
+            <p className="profile-sub">{e.job_title || t("noJobTitle")}</p>
+            <div className="chip-row">
+              {e.department ? (
+                <Link className="chip chip-quiet chip-link" to={`/departments/${e.department.id}`}>
+                  <Network size={14} aria-hidden="true" />
+                  {e.department.name}
+                </Link>
+              ) : null}
+              {e.branch ? (
+                <Link className="chip chip-quiet chip-link" to={`/branches/${e.branch.id}`}>
+                  <MapPin size={14} aria-hidden="true" />
+                  {e.branch.name}
+                </Link>
+              ) : null}
+              {e.manager ? (
+                <Link className="chip chip-quiet chip-link" to={`/employees/${e.manager.id}`}>
+                  <UserRoundCheck size={14} aria-hidden="true" />
+                  {t("reportsTo")} {e.manager.full_name}
+                </Link>
+              ) : null}
+              {e.dotted_line_manager ? (
+                <Link
+                  className="chip chip-quiet chip-link"
+                  to={`/employees/${e.dotted_line_manager.id}`}
+                >
+                  <Network size={14} aria-hidden="true" />
+                  {t("dottedLineTo", { name: e.dotted_line_manager.full_name })}
+                </Link>
+              ) : null}
+              <ActivePill active={active} />
+            </div>
+          </div>
+          {canTransfer || canStatus ? (
+            <div className="page-actions">
+              {canTransfer ? (
+                <Button
+                  icon={ArrowLeftRight}
+                  onClick={() => {
+                    setParams({ tab: "job" }, { replace: true });
+                    startPlacement();
+                  }}
+                >
+                  {t("transfer")}
+                </Button>
+              ) : null}
+              {canStatus ? (
+                <Menu label={t("moreActions")} trigger={<Ellipsis size={18} aria-hidden="true" />}>
+                  {active ? (
+                    <MenuItem icon={UserX} danger onSelect={() => setConfirming(true)}>
+                      {t("deactivate")}
+                    </MenuItem>
+                  ) : (
+                    <MenuItem icon={UserCheck} onSelect={() => status.mutate(true)}>
+                      {t("reactivate")}
+                    </MenuItem>
+                  )}
+                </Menu>
+              ) : null}
+            </div>
           ) : null}
-          {active && can(me, "people.employee.transfer") && !transfer ? (
-            <Button
-              onClick={() =>
-                setTransfer({ department: e.department?.id ?? "", branch: e.branch?.id ?? "" })
-              }
-            >
-              {t("transfer")}
-            </Button>
-          ) : null}
-          {can(me, "people.employee.deactivate") ? (
-            <Button
-              kind={active ? "danger" : "secondary"}
-              busy={status.isPending}
-              onClick={() => status.mutate(!active)}
-            >
-              {active ? t("deactivate") : t("reactivate")}
-            </Button>
-          ) : null}
-        </>
-      }
-    >
-      <ErrorBanner error={status.error ?? update.error ?? move.error} />
-      {askReplacement ? (
-        <div className="card">
+        </div>
+      </div>
+      <ErrorBanner error={askReplacement ? null : status.error} />
+      <Tabs
+        label={t("profileTabs")}
+        tabs={tabs}
+        active={tab}
+        onChange={(key) => {
+          stop();
+          setParams(key === "personal" ? {} : { tab: key }, { replace: true });
+        }}
+      />
+      <ConfirmDialog
+        open={confirming}
+        danger
+        title={t("deactivateEmployeeTitle", { name: e.full_name })}
+        body={askReplacement ? t("replacementManagerBody") : t("deactivateEmployeeBody")}
+        confirmLabel={t("deactivate")}
+        busy={status.isPending}
+        error={<ErrorBanner error={askReplacement ? null : status.error} />}
+        onCancel={() => {
+          setConfirming(false);
+          setAskReplacement(false);
+          setReplacement(null);
+        }}
+        onConfirm={() => {
+          if (askReplacement && !replacement) return;
+          status.mutate(false);
+        }}
+      >
+        {askReplacement ? (
           <EmployeePicker
             label={t("replacementManager")}
             value={replacement}
             onChange={setReplacement}
             exclude={e.id}
           />
-          <Button kind="danger" disabled={!replacement} onClick={() => status.mutate(false)}>
-            {t("deactivate")}
-          </Button>
-        </div>
-      ) : null}
-      {edit ? (
-        <form
-          className="card"
-          noValidate
-          onSubmit={(ev: FormEvent) => {
-            ev.preventDefault();
-            const body: Record<string, unknown> = { ...edit, joined_on: edit.joined_on || null };
-            if (manager !== undefined) body.manager_id = manager?.id ?? null;
-            update.mutate(body);
-          }}
-        >
-          <ProfileFields form={edit} setForm={setEdit} error={update.error} />
-          <EmployeePicker
-            label={t("manager")}
-            value={manager === undefined ? (e.manager ?? null) : manager}
-            onChange={setManager}
-            exclude={e.id}
-          />
-          <div className="row-actions">
-            <Button kind="primary" type="submit" busy={update.isPending}>
-              {t("save")}
-            </Button>
-            <Button onClick={() => setEdit(null)}>{t("cancel")}</Button>
-          </div>
-        </form>
-      ) : null}
-      {transfer ? (
-        <form
-          className="card"
-          onSubmit={(ev: FormEvent) => {
-            ev.preventDefault();
-            move.mutate({
-              department_id:
-                transfer.department !== e.department?.id ? transfer.department : undefined,
-              branch_id: transfer.branch !== e.branch?.id ? transfer.branch : undefined,
-            });
-          }}
-        >
-          <div className="grid">
-            <Select
-              label={t("department")}
-              value={transfer.department}
-              onChange={(ev) => setTransfer({ ...transfer, department: ev.target.value })}
-              options={departmentOptions(departments.data)}
-            />
-            <Select
-              label={t("branch")}
-              value={transfer.branch}
-              onChange={(ev) => setTransfer({ ...transfer, branch: ev.target.value })}
-              options={(branches.data ?? [])
-                .filter((b) => b.is_active)
-                .map((b) => ({ value: b.id, label: b.name }))}
-            />
-          </div>
-          <div className="row-actions">
-            <Button kind="primary" type="submit" busy={move.isPending}>
-              {t("transfer")}
-            </Button>
-            <Button onClick={() => setTransfer(null)}>{t("cancel")}</Button>
-          </div>
-        </form>
-      ) : null}
-      {update.isSuccess || move.isSuccess ? <Notice>{t("saved")}</Notice> : null}
-      <dl className="card">
-        {rows.map(([label, value]) => (
-          <div key={label}>
-            <dt className="muted">{label}</dt>
-            <dd>{value || "—"}</dd>
-          </div>
-        ))}
-        {e.user_id ? (
-          <div>
-            <dt className="muted">{t("users")}</dt>
-            <dd>
-              <Link to={`/users/${e.user_id}`}>{t("users")}</Link>
-            </dd>
-          </div>
         ) : null}
-      </dl>
-    </Page>
+      </ConfirmDialog>
+    </section>
   );
 }

@@ -98,6 +98,14 @@ class Branch(BaseModel):
     city = models.CharField(max_length=100, blank=True, default="")
     country = models.CharField(max_length=2, blank=True, default="")
     phone = models.CharField(max_length=40, blank=True, default="")
+    # The person in charge of the branch (branch manager); suggested as a manager for its staff.
+    head = models.ForeignKey(
+        "people.Employee",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="headed_branches",
+    )
     is_active = models.BooleanField(default=True)
 
     class Meta:

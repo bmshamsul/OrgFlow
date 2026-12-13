@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Route, Routes, useLocation } from "react-router";
 
 import { Layout } from "./components/Layout";
+import { ToastProvider } from "./components/Toast";
 import { Loading } from "./components/ui";
 import { can } from "./permissions";
 import { AuditLog, LoginHistory } from "./pages/Audit";
@@ -10,8 +11,12 @@ import { EmployeeCreate, EmployeeDetail, EmployeeList } from "./pages/Employees"
 import { ModulesPage } from "./pages/Modules";
 import { OrganizationPage } from "./pages/Organization";
 import { RoleEditor, RoleList } from "./pages/Roles";
-import { Account, Forbidden, Home, Interrupted, NotFound } from "./pages/Status";
+import { Home } from "./pages/Home";
+import { OrgChart } from "./pages/OrgChart";
+import { Account, Forbidden, Interrupted, NotFound } from "./pages/Status";
 import { BranchesPage, DepartmentsPage } from "./pages/Structure";
+import { BranchCreate, DepartmentCreate } from "./pages/StructureCreate";
+import { BranchPage, DepartmentPage } from "./pages/StructurePages";
 import { UserCreate, UserDetail, UserList } from "./pages/Users";
 import { useSession } from "./session";
 
@@ -21,14 +26,19 @@ function Guard({ permission, children }: { permission: string; children: ReactNo
   return can(me, permission) ? children : <Forbidden />;
 }
 
-export function App() {
+function AppRoutes() {
   const { me, loading, interruption } = useSession();
   const { pathname } = useLocation();
   if (interruption) return <Interrupted kind={interruption} />;
   // The reset pages work without a session (the emailed link is opened signed out).
   if (pathname === "/reset-password") return <ResetPassword />;
   if (pathname === "/forgot-password" && !me) return <ForgotPassword />;
-  if (loading) return <Loading />;
+  if (loading)
+    return (
+      <main id="main" className="boot">
+        <Loading />
+      </main>
+    );
   if (!me) return <Login />;
   if (me.user.must_change_password) return <ForcedPasswordChange />;
   return (
@@ -45,7 +55,33 @@ export function App() {
           }
         />
         <Route path="departments" element={<DepartmentsPage />} />
+        <Route
+          path="departments/new"
+          element={
+            <Guard permission="organization.department.manage">
+              <DepartmentCreate />
+            </Guard>
+          }
+        />
+        <Route path="departments/:id" element={<DepartmentPage />} />
         <Route path="branches" element={<BranchesPage />} />
+        <Route
+          path="branches/new"
+          element={
+            <Guard permission="organization.branch.manage">
+              <BranchCreate />
+            </Guard>
+          }
+        />
+        <Route path="branches/:id" element={<BranchPage />} />
+        <Route
+          path="org-chart"
+          element={
+            <Guard permission="people.employee.view">
+              <OrgChart />
+            </Guard>
+          }
+        />
         <Route
           path="employees"
           element={
@@ -145,5 +181,13 @@ export function App() {
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
+  );
+}
+
+export function App() {
+  return (
+    <ToastProvider>
+      <AppRoutes />
+    </ToastProvider>
   );
 }

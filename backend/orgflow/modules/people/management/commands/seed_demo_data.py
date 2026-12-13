@@ -5,6 +5,7 @@ that already has employees. All data is synthetic; every record is created throu
 every write is audited.
 """
 
+import datetime as dt
 import random
 from typing import Any
 
@@ -17,6 +18,8 @@ from orgflow.modules.organization.interface import (
     create_department,
     create_organization,
     organization,
+    update_branch,
+    update_department,
 )
 from orgflow.modules.people.interface import create_employee, employees
 
@@ -86,7 +89,11 @@ class Command(BaseCommand):
                 )
             branches = [create_branch({"name": name, "code": code}) for name, code in BRANCHES]
             created: list[Any] = []
+            today = dt.date.today()
             for index in range(count):
+                # Earlier employees joined earlier (managers before their reports); the newest
+                # few joined within the last months, so dashboards have recent hires to show.
+                days_ago = int((1 - index / max(count, 1)) ** 1.6 * 6 * 365) + rng.randint(0, 20)
                 # A balanced reporting tree: each employee reports to one of the earlier ones.
                 manager = created[(index - 1) // 6] if index else None
                 created.append(
@@ -102,9 +109,20 @@ class Command(BaseCommand):
                             "department_id": rng.choice(departments).pk,
                             "branch_id": rng.choice(branches).pk,
                             "manager_id": manager.pk if manager else None,
+                            "joined_on": (today - dt.timedelta(days=days_ago)).isoformat(),
                         }
                     )
                 )
+            # The earliest employee of each department and branch heads it, so manager suggestions
+            # (which follow department and branch heads) have something to offer.
+            for department in departments:
+                first = next((e for e in created if e.department_id == department.pk), None)
+                if first is not None:
+                    update_department(department.pk, {"head_id": first.pk})
+            for branch in branches:
+                first = next((e for e in created if e.branch_id == branch.pk), None)
+                if first is not None:
+                    update_branch(branch.pk, {"head_id": first.pk})
         self.stdout.write(
             f"Created {len(departments)} departments, {len(branches)} branches, {count} employees."
         )

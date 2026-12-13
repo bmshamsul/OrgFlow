@@ -1,17 +1,21 @@
+import { Server } from "lucide-react-native";
 import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
+import { StyleSheet, View } from "react-native";
 
 import { problemMessage } from "../src/messages";
 import { useSessionManager } from "../src/SessionContext";
 import type { ServerCheck } from "../src/session";
 import { serverFromInvite } from "../src/serverUrl";
 import { t } from "../src/strings";
-import { Body, Button, ErrorText, Field, Screen, Title } from "../src/ui";
+import { radius, space, useTheme } from "../src/theme";
+import { AuthFrame, Body, Button, Txt, TextField } from "../src/ui";
 
 /** Server connection (DR-06, security-architecture.md 3a.6). An invite link
  * ``orgflow://connect?server=...`` only pre-fills the address; the user always confirms the host. */
 export default function Connect() {
   const manager = useSessionManager();
+  const theme = useTheme();
   const params = useLocalSearchParams<{ server?: string }>();
   const [address, setAddress] = useState(() => serverFromInvite(params.server));
   const [checking, setChecking] = useState(false);
@@ -29,23 +33,28 @@ export default function Connect() {
 
   if (candidate) {
     return (
-      <Screen>
-        <Title>{t("confirmTitle")}</Title>
-        <Body testID="confirm-host">{t("confirmBody", { host: candidate.host })}</Body>
+      <AuthFrame title={t("confirmTitle")}>
+        <View style={[styles.host, { backgroundColor: theme.surfaceMuted }]}>
+          <Server size={20} strokeWidth={1.75} color={theme.primary} />
+          <Txt variant="cardTitle" style={styles.hostName} numberOfLines={2}>
+            {candidate.host}
+          </Txt>
+        </View>
+        <Body testID="confirm-host" tone="secondary">
+          {t("confirmBody", { host: candidate.host })}
+        </Body>
         <Button
           label={t("confirm")}
           onPress={() => void manager.useServer(candidate)}
           testID="confirm"
         />
-        <Button label={t("changeAddress")} kind="secondary" onPress={() => setCandidate(null)} />
-      </Screen>
+        <Button label={t("changeAddress")} kind="text" onPress={() => setCandidate(null)} />
+      </AuthFrame>
     );
   }
   return (
-    <Screen>
-      <Title>{t("connectTitle")}</Title>
-      <Body>{t("connectHelp")}</Body>
-      <Field
+    <AuthFrame title={t("connectTitle")} subtitle={t("connectHelp")}>
+      <TextField
         label={t("serverAddress")}
         value={address}
         onChangeText={setAddress}
@@ -54,14 +63,26 @@ export default function Connect() {
         placeholder="https://orgflow.example.org"
         testID="server-address"
         onSubmitEditing={() => void check()}
+        error={error}
+        errorTestID="error"
       />
-      <ErrorText>{error}</ErrorText>
       <Button
         label={checking ? t("checking") : t("check")}
         busy={checking}
         onPress={() => void check()}
         testID="check"
       />
-    </Screen>
+    </AuthFrame>
   );
 }
+
+const styles = StyleSheet.create({
+  host: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.md,
+    padding: space.lg,
+    borderRadius: radius.control,
+  },
+  hostName: { flex: 1 },
+});

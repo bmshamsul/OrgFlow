@@ -1,0 +1,110 @@
+# Add an employee on the phone (three steps) as an administrator: personal contact first, automatic
+# code, inline new job title, branch and department, suggested reporting line, then the account.
+# Run by scripts/e2e-mobile.sh as the Administrator account. Needs: the signed-in user needs people.employee.view/create,
+# organization.branch.manage/department.manage and accounts.user.create/assign_role, and the
+# throwaway database needs at least one branch, one department and an access level named "Employee".
+# Env: SERVER, HOST, EMAIL, PASSWORD (as for connect-and-sign-in.yaml).
+appId: dev.orgflow.mobile
+---
+- launchApp:
+    clearState: true
+- runFlow: connect-and-sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: "section-directory"
+    timeout: 15000
+- tapOn:
+    id: "section-directory"
+- tapOn:
+    id: "add-employee"
+# Step 1: personal.
+- extendedWaitUntil:
+    visible:
+      id: "employee-create"
+    timeout: 10000
+- tapOn:
+    id: "first-name"
+- inputText: "Maestro"
+- tapOn:
+    id: "last-name"
+- inputText: "Tester"
+- tapOn:
+    id: "personal-email"
+- inputText: "maestro.home@example.invalid"
+- hideKeyboard
+- tapOn:
+    id: "personal-phone-code"
+- tapOn:
+    id: "personal-phone-picker-search"
+- inputText: "Bangladesh"
+- hideKeyboard
+- tapOn:
+    id: "personal-phone-picker-option-BD"
+- tapOn:
+    id: "personal-phone"
+- inputText: "01712345678"
+- hideKeyboard
+- takeScreenshot: admin-01-personal
+- tapOn:
+    id: "step-next"
+# Step 2: job and placement. The code is only previewed.
+- extendedWaitUntil:
+    visible:
+      id: "code-preview"
+    timeout: 10000
+- assertVisible: "assigned automatically when you save"
+- tapOn:
+    id: "job-title"
+- tapOn:
+    id: "job-title-picker-search"
+- inputText: "Maestro Test Engineer"
+- tapOn:
+    id: "job-title-picker-create"
+- scrollUntilVisible:
+    element:
+      id: "branch-field"
+    direction: DOWN
+- tapOn:
+    id: "branch-field"
+- tapOn:
+    id: "picker-branch-option-.*"
+    index: 0
+- scrollUntilVisible:
+    element:
+      id: "department-field"
+    direction: DOWN
+- tapOn:
+    id: "department-field"
+- tapOn:
+    id: "picker-department-option-.*"
+    index: 0
+- takeScreenshot: admin-02-job-placement
+- scrollUntilVisible:
+    element:
+      id: "step-next"
+    direction: DOWN
+- tapOn:
+    id: "step-next"
+# Step 3: OrgFlow access (shown to users who may create accounts).
+- extendedWaitUntil:
+    visible:
+      id: "access-email"
+    timeout: 10000
+- takeScreenshot: admin-03-access
+- tapOn:
+    id: "step-finish"
+- extendedWaitUntil:
+    visible:
+      id: "employee-created"
+    timeout: 20000
+- assertVisible: "Maestro Tester was added"
+- assertVisible:
+    id: "one-time-password-value"
+- takeScreenshot: admin-04-created
+- tapOn:
+    id: "open-profile"
+- extendedWaitUntil:
+    visible:
+      id: "employee-detail"
+    timeout: 10000
+- assertVisible: "Maestro Tester"

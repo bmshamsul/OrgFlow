@@ -1,0 +1,62 @@
+# Create a sign-in account on the phone and read its one-time password, then open the account page.
+# Run by scripts/e2e-mobile.sh as the Administrator account. Needs: accounts.user.view and accounts.user.create.
+# Env: SERVER, HOST, EMAIL, PASSWORD; NEW_EMAIL is the address of the account to create.
+appId: dev.orgflow.mobile
+---
+- launchApp:
+    clearState: true
+- runFlow: connect-and-sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: "section-profile"
+    timeout: 15000
+- tapOn:
+    id: "section-profile"
+- scrollUntilVisible:
+    element:
+      id: "admin-users"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "admin-users"
+- extendedWaitUntil:
+    visible:
+      id: "add-user"
+    timeout: 10000
+- takeScreenshot: admin-20-users
+- tapOn:
+    id: "add-user"
+# The email is required.
+- extendedWaitUntil:
+    visible:
+      id: "user-create"
+    timeout: 10000
+- tapOn:
+    id: "user-create"
+- assertVisible: "Enter the email address."
+- tapOn:
+    id: "user-email"
+- inputText: ${NEW_EMAIL}
+- tapOn:
+    id: "user-display-name"
+- inputText: "Maestro User"
+- hideKeyboard
+- takeScreenshot: admin-21-user-new
+- tapOn:
+    id: "user-create"
+# The one-time password is shown once.
+- extendedWaitUntil:
+    visible:
+      id: "one-time-password-value"
+    timeout: 15000
+- takeScreenshot: admin-22-user-password
+- tapOn:
+    id: "user-created-close"
+- extendedWaitUntil:
+    visible:
+      id: "user-email-row"
+    timeout: 10000
+- assertVisible: "Maestro User"
+- assertNotVisible:
+    id: "one-time-password-value"
+- takeScreenshot: admin-23-user-page

@@ -1159,7 +1159,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Direct manager's employee ID"
+                        "description": "Direct manager's employee ID, or top for the top of the org chart"
                     },
                     {
                         "in": "query",
@@ -1167,7 +1167,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "name (default), -name, code or -code"
+                        "description": "name (default), -name, code, -code, joined or -joined"
                     },
                     {
                         "in": "query",
@@ -1550,6 +1550,141 @@
                 "x-orgflow-access": "permission:people.employee.transfer"
             }
         },
+        "/api/v1/employees/manager-suggestions": {
+            "get": {
+                "operationId": "employeesManagerSuggestions",
+                "description": "Who someone placed in a department and branch should report to, following the hierarchy\n(see ``selectors.manager_suggestions``). Only employees the caller may see are offered.",
+                "summary": "Suggested line and dotted-line managers for a placement",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "branch",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Branch ID (required)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "department",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Department ID (required)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "employee",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "The employee being placed, when editing (excluded with their reports)"
+                    }
+                ],
+                "tags": [
+                    "employees"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ManagerSuggestions"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "INVALID_FILTER"
+                    }
+                },
+                "x-orgflow-module": "people",
+                "x-orgflow-feature": "people.directory",
+                "x-orgflow-access": "permission:people.employee.view"
+            }
+        },
+        "/api/v1/employees/next-code": {
+            "get": {
+                "operationId": "employeesNextCode",
+                "description": "The code the next new employee will get when none is given (a preview: the code is\nassigned when the employee is saved).",
+                "summary": "Next automatic employee code",
+                "tags": [
+                    "employees"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/NextCode"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "people",
+                "x-orgflow-feature": "people.directory",
+                "x-orgflow-access": "permission:people.employee.create"
+            }
+        },
+        "/api/v1/employees/summary": {
+            "get": {
+                "operationId": "employeesSummary",
+                "description": "Workforce at a glance, counted only over employees the caller may see.",
+                "summary": "Headcount, hires, leavers and anniversaries within the caller's scope",
+                "tags": [
+                    "employees"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/WorkforceSummary"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "people",
+                "x-orgflow-feature": "people.directory",
+                "x-orgflow-access": "permission:people.employee.view"
+            }
+        },
         "/api/v1/features/{key}/disable": {
             "post": {
                 "operationId": "featuresDisable",
@@ -1686,6 +1821,49 @@
                 },
                 "x-orgflow-module": "system",
                 "x-orgflow-access": "public"
+            }
+        },
+        "/api/v1/job-titles": {
+            "get": {
+                "operationId": "jobTitlesList",
+                "description": "Job titles in use in the organization; a new one is added when an employee first gets it.",
+                "summary": "Job titles to choose from",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "q",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Part of the title"
+                    }
+                ],
+                "tags": [
+                    "job-titles"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/JobTitleList"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "people",
+                "x-orgflow-feature": "people.directory",
+                "x-orgflow-access": "permission:people.employee.view"
             }
         },
         "/api/v1/login-events": {
@@ -2088,6 +2266,38 @@
                 "x-orgflow-module": "accounts",
                 "x-orgflow-feature": "accounts.roles",
                 "x-orgflow-access": "permission:accounts.role.view"
+            }
+        },
+        "/api/v1/reference-data": {
+            "get": {
+                "operationId": "referenceData",
+                "description": "Fixed lists for choice fields (countries, currencies, time zones, languages).",
+                "summary": "Countries, currencies, time zones and languages to choose from",
+                "tags": [
+                    "reference-data"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ReferenceData"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "organization",
+                "x-orgflow-access": "authenticated"
             }
         },
         "/api/v1/role-assignments": {
@@ -3379,6 +3589,26 @@
                     "targets"
                 ]
             },
+            "Anniversary": {
+                "type": "object",
+                "properties": {
+                    "employee": {
+                        "$ref": "#/components/schemas/EmployeeRef"
+                    },
+                    "date": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "years": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "date",
+                    "employee",
+                    "years"
+                ]
+            },
             "AuditEntry": {
                 "type": "object",
                 "properties": {
@@ -3490,6 +3720,11 @@
                     "phone": {
                         "type": "string"
                     },
+                    "head_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    },
                     "is_active": {
                         "type": "boolean"
                     }
@@ -3499,6 +3734,7 @@
                     "city",
                     "code",
                     "country",
+                    "head_id",
                     "id",
                     "is_active",
                     "name",
@@ -3551,8 +3787,47 @@
                     },
                     "phone": {
                         "type": "string"
+                    },
+                    "head_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
                     }
                 }
+            },
+            "CodeName": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "code",
+                    "name"
+                ]
+            },
+            "Country": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "calling_code": {
+                        "type": "string",
+                        "description": "International calling code, for example +880."
+                    }
+                },
+                "required": [
+                    "code",
+                    "name"
+                ]
             },
             "Credentials": {
                 "type": "object",
@@ -3745,6 +4020,23 @@
                         ],
                         "nullable": true
                     },
+                    "dotted_line_manager": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/EmployeeRef"
+                            }
+                        ],
+                        "nullable": true,
+                        "description": "Dotted-line (functional) manager; grants no access."
+                    },
+                    "personal_email": {
+                        "type": "string",
+                        "description": "Detail only, for the employee and holders of people.employee.view_personal."
+                    },
+                    "personal_phone": {
+                        "type": "string",
+                        "description": "As personal_email."
+                    },
                     "status": {
                         "type": "string"
                     },
@@ -3758,6 +4050,10 @@
                         "format": "date",
                         "nullable": true
                     },
+                    "reports_count": {
+                        "type": "integer",
+                        "description": "Active direct reports the caller may see."
+                    },
                     "user_id": {
                         "type": "string",
                         "format": "uuid",
@@ -3768,6 +4064,7 @@
                 "required": [
                     "branch",
                     "department",
+                    "dotted_line_manager",
                     "employee_code",
                     "first_name",
                     "full_name",
@@ -3777,6 +4074,7 @@
                     "last_name",
                     "left_on",
                     "manager",
+                    "reports_count",
                     "status",
                     "work_email",
                     "work_phone"
@@ -3884,7 +4182,8 @@
                 "type": "object",
                 "properties": {
                     "employee_code": {
-                        "type": "string"
+                        "type": "string",
+                        "description": "Leave out when creating to get the next automatic code."
                     },
                     "first_name": {
                         "type": "string"
@@ -3900,6 +4199,13 @@
                     },
                     "work_phone": {
                         "type": "string"
+                    },
+                    "personal_email": {
+                        "type": "string"
+                    },
+                    "personal_phone": {
+                        "type": "string",
+                        "description": "E.164, e.g. +8801712345678."
                     },
                     "joined_on": {
                         "type": "string",
@@ -3917,6 +4223,11 @@
                         "description": "Create only; use transfer to change."
                     },
                     "manager_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    },
+                    "dotted_line_manager_id": {
                         "type": "string",
                         "format": "uuid",
                         "nullable": true
@@ -4007,6 +4318,20 @@
                     "status"
                 ]
             },
+            "JobTitleList": {
+                "type": "object",
+                "properties": {
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "required": [
+                    "results"
+                ]
+            },
             "LinkEmployee": {
                 "type": "object",
                 "properties": {
@@ -4080,6 +4405,51 @@
                 "required": [
                     "next",
                     "results"
+                ]
+            },
+            "ManagerSuggestion": {
+                "type": "object",
+                "properties": {
+                    "employee": {
+                        "$ref": "#/components/schemas/SuggestedPerson"
+                    },
+                    "reason": {
+                        "$ref": "#/components/schemas/ReasonEnum"
+                    }
+                },
+                "required": [
+                    "employee",
+                    "reason"
+                ]
+            },
+            "ManagerSuggestions": {
+                "type": "object",
+                "properties": {
+                    "line": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ManagerSuggestion"
+                        }
+                    },
+                    "dotted_line": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ManagerSuggestion"
+                        }
+                    },
+                    "recommended": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/RecommendedManagers"
+                            }
+                        ],
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "dotted_line",
+                    "line",
+                    "recommended"
                 ]
             },
             "Me": {
@@ -4355,6 +4725,42 @@
                     "results"
                 ]
             },
+            "MonthCount": {
+                "type": "object",
+                "properties": {
+                    "month": {
+                        "type": "string"
+                    },
+                    "count": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "count",
+                    "month"
+                ]
+            },
+            "NamedCount": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "count": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "count",
+                    "id",
+                    "name"
+                ]
+            },
             "NamedRef": {
                 "type": "object",
                 "properties": {
@@ -4369,6 +4775,17 @@
                 "required": [
                     "id",
                     "name"
+                ]
+            },
+            "NextCode": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "code"
                 ]
             },
             "Organization": {
@@ -4470,6 +4887,11 @@
                     },
                     "phone": {
                         "type": "string"
+                    },
+                    "head_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
                     }
                 }
             },
@@ -4501,7 +4923,8 @@
                 "type": "object",
                 "properties": {
                     "employee_code": {
-                        "type": "string"
+                        "type": "string",
+                        "description": "Leave out when creating to get the next automatic code."
                     },
                     "first_name": {
                         "type": "string"
@@ -4517,6 +4940,13 @@
                     },
                     "work_phone": {
                         "type": "string"
+                    },
+                    "personal_email": {
+                        "type": "string"
+                    },
+                    "personal_phone": {
+                        "type": "string",
+                        "description": "E.164, e.g. +8801712345678."
                     },
                     "joined_on": {
                         "type": "string",
@@ -4534,6 +4964,11 @@
                         "description": "Create only; use transfer to change."
                     },
                     "manager_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    },
+                    "dotted_line_manager_id": {
                         "type": "string",
                         "format": "uuid",
                         "nullable": true
@@ -4662,6 +5097,70 @@
                     "page",
                     "page_size",
                     "results"
+                ]
+            },
+            "ReasonEnum": {
+                "enum": [
+                    "team_manager",
+                    "department_head_here",
+                    "branch_head",
+                    "department_head",
+                    "parent_department_head"
+                ],
+                "type": "string",
+                "description": "* `team_manager` - team_manager\n* `department_head_here` - department_head_here\n* `branch_head` - branch_head\n* `department_head` - department_head\n* `parent_department_head` - parent_department_head"
+            },
+            "RecommendedManagers": {
+                "type": "object",
+                "properties": {
+                    "manager_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "dotted_line_manager_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "dotted_line_manager_id",
+                    "manager_id"
+                ]
+            },
+            "ReferenceData": {
+                "type": "object",
+                "properties": {
+                    "countries": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Country"
+                        }
+                    },
+                    "currencies": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/CodeName"
+                        }
+                    },
+                    "timezones": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "languages": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/CodeName"
+                        }
+                    }
+                },
+                "required": [
+                    "countries",
+                    "currencies",
+                    "languages",
+                    "timezones"
                 ]
             },
             "RefreshRequest": {
@@ -4967,6 +5466,48 @@
                     "users"
                 ]
             },
+            "SuggestedPerson": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "employee_code": {
+                        "type": "string"
+                    },
+                    "full_name": {
+                        "type": "string"
+                    },
+                    "job_title": {
+                        "type": "string"
+                    },
+                    "department": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/NamedRef"
+                            }
+                        ],
+                        "nullable": true
+                    },
+                    "branch": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/NamedRef"
+                            }
+                        ],
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "branch",
+                    "department",
+                    "employee_code",
+                    "full_name",
+                    "id",
+                    "job_title"
+                ]
+            },
             "SystemInfo": {
                 "type": "object",
                 "properties": {
@@ -5201,6 +5742,68 @@
                 "required": [
                     "temporary_password",
                     "user"
+                ]
+            },
+            "WorkforceSummary": {
+                "type": "object",
+                "properties": {
+                    "active": {
+                        "type": "integer"
+                    },
+                    "inactive": {
+                        "type": "integer"
+                    },
+                    "joined_this_month": {
+                        "type": "integer"
+                    },
+                    "left_last_90_days": {
+                        "type": "integer"
+                    },
+                    "without_manager": {
+                        "type": "integer"
+                    },
+                    "by_department": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/NamedCount"
+                        }
+                    },
+                    "by_branch": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/NamedCount"
+                        }
+                    },
+                    "hires_by_month": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/MonthCount"
+                        }
+                    },
+                    "leavers_by_month": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/MonthCount"
+                        }
+                    },
+                    "anniversaries": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Anniversary"
+                        }
+                    }
+                },
+                "required": [
+                    "active",
+                    "anniversaries",
+                    "by_branch",
+                    "by_department",
+                    "hires_by_month",
+                    "inactive",
+                    "joined_this_month",
+                    "leavers_by_month",
+                    "left_last_90_days",
+                    "without_manager"
                 ]
             }
         },

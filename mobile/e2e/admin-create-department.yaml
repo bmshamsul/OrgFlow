@@ -1,0 +1,67 @@
+# Add a department on the phone (three steps): basics, where it sits, head and review.
+# Run by scripts/e2e-mobile.sh as the Administrator account. Needs: organization.department.manage (organization-wide to
+# see "Top level"). Env: SERVER, HOST, EMAIL, PASSWORD.
+appId: dev.orgflow.mobile
+---
+- launchApp:
+    clearState: true
+- runFlow: connect-and-sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: "section-structure"
+    timeout: 15000
+- tapOn:
+    id: "section-structure"
+- tapOn:
+    id: "segment-departments"
+- extendedWaitUntil:
+    visible:
+      id: "add-department"
+    timeout: 10000
+- tapOn:
+    id: "add-department"
+# Step 1: basics. A name is required.
+- extendedWaitUntil:
+    visible:
+      id: "department-create"
+    timeout: 10000
+- tapOn:
+    id: "step-next"
+- assertVisible: "Enter a name for the department."
+- tapOn:
+    id: "dept-name"
+- inputText: "Maestro Support"
+- tapOn:
+    id: "dept-code"
+- inputText: "MSUP"
+- hideKeyboard
+- takeScreenshot: admin-10-department-basics
+- tapOn:
+    id: "step-next"
+# Step 2: the parent.
+- tapOn:
+    id: "parent-field"
+- tapOn:
+    id: "picker-parent-option-.*"
+    index: 0
+- takeScreenshot: admin-11-department-parent
+- tapOn:
+    id: "step-next"
+# Step 3: head (optional) and review, then create.
+- assertVisible: "Maestro Support"
+- takeScreenshot: admin-12-department-review
+- tapOn:
+    id: "step-finish"
+- extendedWaitUntil:
+    visible:
+      id: "department-created"
+    timeout: 15000
+- assertVisible: "Maestro Support is now part of your organization."
+- tapOn:
+    id: "open-created"
+- extendedWaitUntil:
+    visible:
+      id: "department-page"
+    timeout: 10000
+- assertVisible: "Maestro Support"
+- takeScreenshot: admin-13-department-page

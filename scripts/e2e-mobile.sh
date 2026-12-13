@@ -10,12 +10,19 @@ AVD="${ORGFLOW_AVD:-Medium_Phone_API_37.0}"
 DB=orgflow_e2e_mobile
 MAESTRO="${ORGFLOW_MAESTRO:-$HOME/.cache/orgflow/maestro-2.13.0/maestro/bin/maestro}"
 APK="$ROOT/mobile/android/app/build/outputs/apk/debug/app-debug.apk"
-ADB="$ANDROID_HOME/platform-tools/adb"
+# Every adb and Maestro command names the emulator: a connected phone is never touched.
+SERIAL="${ORGFLOW_EMULATOR_SERIAL:-emulator-5554}"
+# Host port of the throwaway API. The emulator always reaches it as localhost:8000 (adb reverse), so
+# another server may keep 8000 on the host (ORGFLOW_E2E_API_PORT=8200, for example).
+API_PORT="${ORGFLOW_E2E_API_PORT:-8000}"
+case "$SERIAL" in emulator-*) ;; *) echo "ORGFLOW_EMULATOR_SERIAL must name an emulator (emulator-NNNN)" >&2; exit 2;; esac
+ADB_BIN="$ANDROID_HOME/platform-tools/adb"
+ADB=("$ADB_BIN" -s "$SERIAL")
 export ORGFLOW_ENV=development ORGFLOW_DB_NAME=$DB MAESTRO_CLI_NO_ANALYTICS=1
 : "${ORGFLOW_SECRET_KEY:=$(python3 -c 'import secrets;print(secrets.token_urlsafe(50))')}"; export ORGFLOW_SECRET_KEY
 [ -x "$MAESTRO" ] || { echo "Maestro CLI not found at $MAESTRO" >&2; exit 2; }
 [ -f "$APK" ] || { echo "debug APK not found: $APK" >&2; exit 2; }
-for port in 8000 8081; do
+for port in $API_PORT 8081; do
   if lsof -nP -iTCP:$port -sTCP:LISTEN >/dev/null 2>&1; then echo "port $port is in use" >&2; exit 2; fi
 done
 LOGS="$(mktemp -d)"; PIDS=()
@@ -29,27 +36,29 @@ trap cleanup EXIT
 manage() { (cd "$ROOT/backend" && uv run python manage.py "$@"); }
 
 echo "== emulator"
-if ! "$ADB" devices | grep -q "emulator-.*device$"; then
+if ! "$ADB_BIN" devices | grep -q "^$SERIAL[[:space:]]*device$"; then
   "$ANDROID_HOME/emulator/emulator" -avd "$AVD" -no-window -no-audio -no-boot-anim -no-snapshot-save >"$LOGS/emulator.log" 2>&1 &
   PIDS+=($!)
 fi
-"$ADB" wait-for-device
-until [ "$("$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do sleep 2; done
+"${ADB[@]}" wait-for-device
+# Refuse anything that is not an emulator, even if the serial was reused.
+[ "$("${ADB[@]}" shell getprop ro.kernel.qemu 2>/dev/null | tr -d '\r')" = "1" ] || { echo "$SERIAL is not an emulator; stopping" >&2; exit 2; }
+until [ "$("${ADB[@]}" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do sleep 2; done
 # A freshly booted emulator often shows "System UI isn't responding" over the app for a while.
 # Wait until no such dialog has been seen for three checks in a row (15 s), choosing "Wait" on it.
 # Test emulator only: suppress system "not responding" and crash dialogs (Android developer setting).
-"$ADB" shell settings put global hide_error_dialogs 1 >/dev/null 2>&1 || true
+"${ADB[@]}" shell settings put global hide_error_dialogs 1 >/dev/null 2>&1 || true
 SETTLED=0
 for _ in $(seq 1 36); do
-  if "$ADB" shell dumpsys window 2>/dev/null | grep -q "mCurrentFocus=.*Application Not Responding"; then
-    "$ADB" shell input keyevent KEYCODE_DPAD_DOWN >/dev/null; "$ADB" shell input keyevent KEYCODE_ENTER >/dev/null
+  if "${ADB[@]}" shell dumpsys window 2>/dev/null | grep -q "mCurrentFocus=.*Application Not Responding"; then
+    "${ADB[@]}" shell input keyevent KEYCODE_DPAD_DOWN >/dev/null; "${ADB[@]}" shell input keyevent KEYCODE_ENTER >/dev/null
     SETTLED=0
   else
     SETTLED=$((SETTLED + 1)); [ "$SETTLED" -ge 3 ] && break
   fi
   sleep 5
 done
-echo "booted: $("$ADB" shell getprop ro.build.version.release | tr -d '\r') (API $("$ADB" shell getprop ro.build.version.sdk | tr -d '\r'))"
+echo "booted: $("${ADB[@]}" shell getprop ro.build.version.release | tr -d '\r') (API $("${ADB[@]}" shell getprop ro.build.version.sdk | tr -d '\r'))"
 
 echo "== database and data (synthetic)"
 dropdb --if-exists "$DB"; createdb -O orgflow_migrator "$DB"
@@ -69,13 +78,26 @@ user = User.objects.create(email='$EMAIL', password=hash_password(os.environ['E2
 UserRole.objects.create(user=user, role=role)
 "
 echo "user $EMAIL with role 'Directory reader' (people.employee.view and organization.profile.view: organization)"
+ADMIN_EMAIL=e2e-admin@example.invalid
+ORGFLOW_DB_USER=orgflow_migrator E2E_PASSWORD="$PASSWORD" manage shell -v0 -c "
+import os
+from orgflow.modules.accounts.models import Permission, Role, RolePermission, User, UserRole
+from orgflow.modules.accounts.passwords import hash_password
+from orgflow.modules.accounts.authorization import administrator_role
+from orgflow.modules.people.interface import employees
+employee = Role.objects.create(name='Employee', description='Own record')
+RolePermission.objects.create(role=employee, permission=Permission.objects.get(code='people.employee.view'), scope='own')
+user = User.objects.create(email='$ADMIN_EMAIL', password=hash_password(os.environ['E2E_PASSWORD']), employee=employees().get(employee_code='E00001'))
+UserRole.objects.create(user=user, role=administrator_role())
+"
+echo "user $ADMIN_EMAIL with the Administrator role; access level 'Employee' exists"
 
 echo "== servers"
-(cd "$ROOT/backend" && exec uv run python manage.py runserver --noreload 127.0.0.1:8000 >"$LOGS/backend.log" 2>&1) & PIDS+=($!)
+(cd "$ROOT/backend" && exec uv run python manage.py runserver --noreload 127.0.0.1:$API_PORT >"$LOGS/backend.log" 2>&1) & PIDS+=($!)
 (cd "$ROOT/mobile" && CI=1 exec npx expo start --port 8081 >"$LOGS/metro.log" 2>&1) & PIDS+=($!)
-for _ in $(seq 1 120); do curl -s -o /dev/null "http://127.0.0.1:8000/api/v1/health" && curl -s -o /dev/null "http://127.0.0.1:8081/status" && break; sleep 1; done
-"$ADB" reverse tcp:8000 tcp:8000 >/dev/null; "$ADB" reverse tcp:8081 tcp:8081 >/dev/null
-"$ADB" install -r "$APK" >/dev/null && echo "installed $(basename "$APK")"
+for _ in $(seq 1 120); do curl -s -o /dev/null "http://127.0.0.1:$API_PORT/api/v1/health" && curl -s -o /dev/null "http://127.0.0.1:8081/status" && break; sleep 1; done
+"${ADB[@]}" reverse tcp:8000 tcp:$API_PORT >/dev/null; "${ADB[@]}" reverse tcp:8081 tcp:8081 >/dev/null
+"${ADB[@]}" install -r "$APK" >/dev/null && echo "installed $(basename "$APK")"
 # Warm the JS bundle so the first launch does not time out.
 curl -s -o /dev/null "http://127.0.0.1:8081/node_modules/expo-router/entry.bundle?platform=android&dev=true&minify=false" || true
 
@@ -83,14 +105,23 @@ cd "$ROOT/mobile/e2e"
 OUT="${ORGFLOW_E2E_OUT:-$LOGS/screenshots}"; mkdir -p "$OUT"
 ENVS=(-e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$EMAIL" -e PASSWORD="$PASSWORD")
 echo "== flow: smoke (connect, sign in, directory, detail, profile, sign out)"
-"$MAESTRO" test --test-output-dir "$OUT" "${ENVS[@]}" smoke.yaml
+"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" "${ENVS[@]}" smoke.yaml
 echo "== flow: organization, departments, branches, direct reports (read-only)"
-"$MAESTRO" test --test-output-dir "$OUT" "${ENVS[@]}" structure.yaml
+"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" "${ENVS[@]}" structure.yaml
 echo "== flow: forced re-login after server-side deactivation"
-"$MAESTRO" test --test-output-dir "$OUT" "${ENVS[@]}" revoked-1-sign-in.yaml
+"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" "${ENVS[@]}" revoked-1-sign-in.yaml
 ORGFLOW_DB_USER=orgflow_migrator manage shell -v0 -c "
 from orgflow.modules.accounts.interface import User, deactivate_user
 deactivate_user(User.objects.get(email='$EMAIL').pk)
 print('deactivated on the server: $EMAIL')"
-"$MAESTRO" test --test-output-dir "$OUT" "${ENVS[@]}" revoked-2-after-deactivation.yaml
+"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" "${ENVS[@]}" revoked-2-after-deactivation.yaml
+ADMIN=(-e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$ADMIN_EMAIL" -e PASSWORD="$PASSWORD")
+echo "== flow: administration: add an employee (personal contact, automatic code, reporting line, access)"
+"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" "${ADMIN[@]}" admin-create-employee.yaml
+echo "== flow: administration: add a department"
+"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" "${ADMIN[@]}" admin-create-department.yaml
+echo "== flow: administration: add a sign-in account"
+"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" "${ADMIN[@]}" -e NEW_EMAIL=new.account@example.invalid admin-create-user.yaml
+echo "== flow: administration: organization settings"
+"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" "${ADMIN[@]}" admin-organization-settings.yaml
 echo "== all mobile E2E flows passed; screenshots in $OUT"

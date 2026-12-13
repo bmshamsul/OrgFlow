@@ -59,7 +59,8 @@ def test_employee_code_is_unique_case_insensitively(place: dict[str, Any]) -> No
 @pytest.mark.parametrize(
     ("data", "field", "code"),
     [
-        ({"employee_code": ""}, "employee_code", "REQUIRED"),
+        # An empty code on create now means "assign the next one" (PO, 2026-12-13); see
+        # tests/test_codes_and_titles.py. Emptying it on edit is still refused there.
         ({"employee_code": "bad code!"}, "employee_code", "INVALID"),
         ({"first_name": ""}, "first_name", "REQUIRED"),
         ({"work_email": "nope"}, "work_email", "INVALID"),

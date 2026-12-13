@@ -19,10 +19,16 @@
         "android.permission.USE_BIOMETRIC",
         "android.permission.USE_FINGERPRINT"
       ],
-      "permissions": []
+      "permissions": [],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/brand/adaptive-foreground.png",
+        "backgroundColor": "#FFFFFF"
+      }
     },
     "experiments": {
       "typedRoutes": false
-    }
+    },
+    "icon": "./assets/brand/icon.png",
+    "userInterfaceStyle": "automatic"
   }
 }

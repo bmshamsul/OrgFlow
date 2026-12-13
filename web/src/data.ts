@@ -1,7 +1,26 @@
-import { branchesList, departmentsList, type Branch, type Department } from "@orgflow/api-client";
+import {
+  branchesList,
+  organizationGet,
+  referenceData,
+  rolesList,
+  type ReferenceData,
+  type Role,
+  departmentsList,
+  employeesList,
+  usersList,
+  type Branch,
+  type Department,
+  type Employee,
+  type User,
+} from "@orgflow/api-client";
 import { useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
 
+import type { ComboOption } from "./components/Combobox";
 import { call } from "./api";
+import { can } from "./permissions";
+import { useSession } from "./session";
+import { t } from "./strings";
 
 async function all<T>(
   load: (page: number) => Promise<{ results: T[]; count: number }>,
@@ -15,8 +34,9 @@ async function all<T>(
   return rows;
 }
 
-export function useDepartments(includeInactive = false) {
+export function useDepartments(includeInactive = false, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ["departments", { includeInactive }],
     queryFn: () =>
       all<Department>((page) =>
@@ -29,8 +49,9 @@ export function useDepartments(includeInactive = false) {
   });
 }
 
-export function useBranches(includeInactive = false) {
+export function useBranches(includeInactive = false, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ["branches", { includeInactive }],
     queryFn: () =>
       all<Branch>((page) =>
@@ -62,3 +83,156 @@ export function departmentOptions(
     .map((d) => ({ value: d.id, label: path(d) }))
     .sort((a, b) => a.label.localeCompare(b.label));
 }
+
+/** Active employees visible to the user: up to five pages of 100 (enough for the Home summaries). */
+export function useAllEmployees(enabled = true) {
+  return useQuery({
+    queryKey: ["employees-all"],
+    enabled,
+    queryFn: async () => {
+      const rows: Employee[] = [];
+      let count = 0;
+      for (let page = 1; page <= 5; page += 1) {
+        const result = await call(employeesList({ query: { page, page_size: 100 } }));
+        count = result.count;
+        rows.push(...result.results);
+        if (rows.length >= result.count || result.results.length === 0) break;
+      }
+      return { rows, count };
+    },
+  });
+}
+
+/** Accounts by id, for showing who did something (only for holders of accounts.user.view). */
+export function useAccountDirectory(enabled: boolean) {
+  return useQuery({
+    queryKey: ["users-directory"],
+    enabled,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const rows: User[] = [];
+      for (let page = 1; page <= 5; page += 1) {
+        const result = await call(usersList({ query: { page, page_size: 100 } }));
+        rows.push(...result.results);
+        if (rows.length >= result.count || result.results.length === 0) break;
+      }
+      return new Map(rows.map((u) => [u.id, u] as const));
+    },
+  });
+}
+
+/** Names for the ids in audit entries, from lists the user is already allowed to load. */
+export function useKnownNames(employees: Employee[] | undefined) {
+  const departments = useDepartments(true);
+  const branches = useBranches(true);
+  return useMemo(() => {
+    const map = new Map<string, string>();
+    for (const d of departments.data ?? []) map.set(d.id, d.name);
+    for (const b of branches.data ?? []) map.set(b.id, b.name);
+    for (const e of employees ?? []) map.set(e.id, e.full_name);
+    return map;
+  }, [departments.data, branches.data, employees]);
+}
+
+// --- choice lists (fixed data is chosen from a searchable list, never typed) -----------------------
+
+export function useReferenceData() {
+  return useQuery({
+    queryKey: ["reference-data"],
+    queryFn: () => call(referenceData()),
+    staleTime: Infinity,
+  });
+}
+
+/** The organization's country, used to pick the default phone country code (empty when unknown or
+ * when the user may not read the organization profile). */
+export function useOrganizationCountry(): string | undefined {
+  const { me } = useSession();
+  const query = useQuery({
+    queryKey: ["organization"],
+    queryFn: () => call(organizationGet()),
+    enabled: can(me, "organization.profile.view"),
+    staleTime: 60_000,
+    retry: false,
+  });
+  return query.data?.country || undefined;
+}
+
+export function useRoles(enabled = true) {
+  return useQuery({
+    enabled,
+    queryKey: ["roles"],
+    queryFn: () => call(rolesList({ query: { page_size: 100 } })),
+    select: (page): Role[] => page.results,
+  });
+}
+
+export const countryOptions = (data: ReferenceData | undefined): ComboOption[] =>
+  (data?.countries ?? []).map((c) => ({ value: c.code, label: c.name, keywords: c.code }));
+
+export const currencyOptions = (data: ReferenceData | undefined): ComboOption[] =>
+  (data?.currencies ?? []).map((c) => ({
+    value: c.code,
+    label: `${c.name} (${c.code})`,
+    keywords: c.code,
+  }));
+
+export const languageOptions = (data: ReferenceData | undefined): ComboOption[] =>
+  (data?.languages ?? []).map((l) => ({ value: l.code, label: l.name, keywords: l.code }));
+
+const offsetCache = new Map<string, string>();
+
+/** "+06:00" for a zone right now (daylight saving included); empty when the runtime cannot tell. */
+export function utcOffset(zone: string): string {
+  const cached = offsetCache.get(zone);
+  if (cached !== undefined) return cached;
+  let result: string;
+  try {
+    const part = new Intl.DateTimeFormat("en", { timeZone: zone, timeZoneName: "longOffset" })
+      .formatToParts(new Date())
+      .find((p) => p.type === "timeZoneName")?.value;
+    // "GMT+06:00", or just "GMT" for zero offset.
+    result = part ? part.replace("GMT", "") || "+00:00" : "";
+  } catch {
+    result = "";
+  }
+  offsetCache.set(zone, result);
+  return result;
+}
+
+/** "Asia/Dhaka" becomes label "Dhaka" in group "Asia", with its UTC offset as detail. */
+export function timezoneOptions(zones: string[] | undefined): ComboOption[] {
+  const options = (zones ?? []).map((zone) => {
+    const slash = zone.indexOf("/");
+    const group = slash > 0 ? zone.slice(0, slash) : t("other");
+    const city = (slash > 0 ? zone.slice(slash + 1) : zone)
+      .replace(/_/g, " ")
+      .replace(/\//g, " / ");
+    const offset = utcOffset(zone);
+    return {
+      value: zone,
+      label: city,
+      group,
+      detail: offset ? t("utcOffset", { offset }) : undefined,
+      keywords: zone,
+      display: `${group} / ${city}${offset ? ` (${t("utcOffset", { offset })})` : ""}`,
+    };
+  });
+  return options.sort(
+    (a, b) => (a.group ?? "").localeCompare(b.group ?? "") || a.label.localeCompare(b.label),
+  );
+}
+
+export const roleOptions = (roles: Role[] | undefined): ComboOption[] =>
+  (roles ?? [])
+    .filter((r) => r.is_active)
+    .map((r) => ({ value: r.id, label: r.name, detail: r.description || undefined }));
+
+export const branchOptions = (branches: Branch[] | undefined): ComboOption[] =>
+  (branches ?? [])
+    .filter((b) => b.is_active)
+    .map((b) => ({ value: b.id, label: b.name, detail: b.city || undefined }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+
+export const departmentComboOptions = (departments: Department[] | undefined): ComboOption[] =>
+  departmentOptions(departments).map((o) => ({ value: o.value, label: o.label }));

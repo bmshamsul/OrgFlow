@@ -27,6 +27,12 @@ export type AccessTargetsAdd = {
     targets: Array<AccessTargetWrite>;
 };
 
+export type Anniversary = {
+    employee: EmployeeRef;
+    date: string;
+    years: number;
+};
+
 export type AuditEntry = {
     id: string;
     at: string;
@@ -60,6 +66,7 @@ export type Branch = {
     city: string;
     country: string;
     phone: string;
+    head_id: string | null;
     is_active: boolean;
 };
 
@@ -77,6 +84,21 @@ export type BranchWrite = {
     city?: string;
     country?: string;
     phone?: string;
+    head_id?: string | null;
+};
+
+export type CodeName = {
+    code: string;
+    name: string;
+};
+
+export type Country = {
+    code: string;
+    name: string;
+    /**
+     * International calling code, for example +880.
+     */
+    calling_code?: string;
 };
 
 export type Credentials = {
@@ -134,9 +156,25 @@ export type Employee = {
     department: NamedRef | null;
     branch: NamedRef | null;
     manager: EmployeeRef | null;
+    /**
+     * Dotted-line (functional) manager; grants no access.
+     */
+    dotted_line_manager: EmployeeRef | null;
+    /**
+     * Detail only, for the employee and holders of people.employee.view_personal.
+     */
+    personal_email?: string;
+    /**
+     * As personal_email.
+     */
+    personal_phone?: string;
     status: string;
     joined_on: string | null;
     left_on: string | null;
+    /**
+     * Active direct reports the caller may see.
+     */
+    reports_count: number;
     /**
      * Only for holders of accounts.user.view at organization scope.
      */
@@ -174,12 +212,20 @@ export type EmployeeTransfer = {
 };
 
 export type EmployeeWrite = {
+    /**
+     * Leave out when creating to get the next automatic code.
+     */
     employee_code?: string;
     first_name?: string;
     last_name?: string;
     job_title?: string;
     work_email?: string;
     work_phone?: string;
+    personal_email?: string;
+    /**
+     * E.164, e.g. +8801712345678.
+     */
+    personal_phone?: string;
     joined_on?: string | null;
     /**
      * Create only; use transfer to change.
@@ -190,6 +236,7 @@ export type EmployeeWrite = {
      */
     branch_id?: string;
     manager_id?: string | null;
+    dotted_line_manager_id?: string | null;
 };
 
 export type ErrorBody = {
@@ -218,6 +265,10 @@ export type Health = {
     status: string;
 };
 
+export type JobTitleList = {
+    results: Array<string>;
+};
+
 export type LinkEmployee = {
     employee_id: string | null;
 };
@@ -236,6 +287,17 @@ export type LoginEvent = {
 export type LoginEventFeed = {
     next: string | null;
     results: Array<LoginEvent>;
+};
+
+export type ManagerSuggestion = {
+    employee: SuggestedPerson;
+    reason: ReasonEnum;
+};
+
+export type ManagerSuggestions = {
+    line: Array<ManagerSuggestion>;
+    dotted_line: Array<ManagerSuggestion>;
+    recommended: RecommendedManagers | null;
 };
 
 export type Me = {
@@ -316,9 +378,24 @@ export type ModuleList = {
     results: Array<Module>;
 };
 
+export type MonthCount = {
+    month: string;
+    count: number;
+};
+
+export type NamedCount = {
+    id: string | null;
+    name: string;
+    count: number;
+};
+
 export type NamedRef = {
     id: string;
     name: string;
+};
+
+export type NextCode = {
+    code: string;
 };
 
 export type Organization = {
@@ -349,6 +426,7 @@ export type PatchedBranchWrite = {
     city?: string;
     country?: string;
     phone?: string;
+    head_id?: string | null;
 };
 
 export type PatchedDepartmentWrite = {
@@ -360,12 +438,20 @@ export type PatchedDepartmentWrite = {
 };
 
 export type PatchedEmployeeWrite = {
+    /**
+     * Leave out when creating to get the next automatic code.
+     */
     employee_code?: string;
     first_name?: string;
     last_name?: string;
     job_title?: string;
     work_email?: string;
     work_phone?: string;
+    personal_email?: string;
+    /**
+     * E.164, e.g. +8801712345678.
+     */
+    personal_phone?: string;
     joined_on?: string | null;
     /**
      * Create only; use transfer to change.
@@ -376,6 +462,7 @@ export type PatchedEmployeeWrite = {
      */
     branch_id?: string;
     manager_id?: string | null;
+    dotted_line_manager_id?: string | null;
 };
 
 export type PatchedOrganizationUpdate = {
@@ -419,6 +506,27 @@ export type PermissionPage = {
     page: number;
     page_size: number;
     results: Array<Permission>;
+};
+
+/**
+ * * `team_manager` - team_manager
+ * * `department_head_here` - department_head_here
+ * * `branch_head` - branch_head
+ * * `department_head` - department_head
+ * * `parent_department_head` - parent_department_head
+ */
+export type ReasonEnum = 'team_manager' | 'department_head_here' | 'branch_head' | 'department_head' | 'parent_department_head';
+
+export type RecommendedManagers = {
+    manager_id: string;
+    dotted_line_manager_id: string | null;
+};
+
+export type ReferenceData = {
+    countries: Array<Country>;
+    currencies: Array<CodeName>;
+    timezones: Array<string>;
+    languages: Array<CodeName>;
 };
 
 export type RefreshRequest = {
@@ -505,6 +613,15 @@ export type SensitiveHolders = {
     users: Array<User>;
 };
 
+export type SuggestedPerson = {
+    id: string;
+    employee_code: string;
+    full_name: string;
+    job_title: string;
+    department: NamedRef | null;
+    branch: NamedRef | null;
+};
+
 export type SystemInfo = {
     product: string;
     server_version: string;
@@ -570,6 +687,19 @@ export type UserWithTemporaryPassword = {
      * Shown once; the user must change it at first login.
      */
     temporary_password: string;
+};
+
+export type WorkforceSummary = {
+    active: number;
+    inactive: number;
+    joined_this_month: number;
+    left_last_90_days: number;
+    without_manager: number;
+    by_department: Array<NamedCount>;
+    by_branch: Array<NamedCount>;
+    hires_by_month: Array<MonthCount>;
+    leavers_by_month: Array<MonthCount>;
+    anniversaries: Array<Anniversary>;
 };
 
 export type AuditEntriesListData = {
@@ -1090,11 +1220,11 @@ export type EmployeesListData = {
          */
         include_sub_departments?: boolean;
         /**
-         * Direct manager's employee ID
+         * Direct manager's employee ID, or top for the top of the org chart
          */
         manager?: string;
         /**
-         * name (default), -name, code or -code
+         * name (default), -name, code, -code, joined or -joined
          */
         ordering?: string;
         /**
@@ -1247,6 +1377,67 @@ export type EmployeesTransferResponses = {
 
 export type EmployeesTransferResponse = EmployeesTransferResponses[keyof EmployeesTransferResponses];
 
+export type EmployeesManagerSuggestionsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Branch ID (required)
+         */
+        branch?: string;
+        /**
+         * Department ID (required)
+         */
+        department?: string;
+        /**
+         * The employee being placed, when editing (excluded with their reports)
+         */
+        employee?: string;
+    };
+    url: '/api/v1/employees/manager-suggestions';
+};
+
+export type EmployeesManagerSuggestionsErrors = {
+    /**
+     * INVALID_FILTER
+     */
+    400: ErrorResponse;
+};
+
+export type EmployeesManagerSuggestionsError = EmployeesManagerSuggestionsErrors[keyof EmployeesManagerSuggestionsErrors];
+
+export type EmployeesManagerSuggestionsResponses = {
+    200: ManagerSuggestions;
+};
+
+export type EmployeesManagerSuggestionsResponse = EmployeesManagerSuggestionsResponses[keyof EmployeesManagerSuggestionsResponses];
+
+export type EmployeesNextCodeData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/employees/next-code';
+};
+
+export type EmployeesNextCodeResponses = {
+    200: NextCode;
+};
+
+export type EmployeesNextCodeResponse = EmployeesNextCodeResponses[keyof EmployeesNextCodeResponses];
+
+export type EmployeesSummaryData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/employees/summary';
+};
+
+export type EmployeesSummaryResponses = {
+    200: WorkforceSummary;
+};
+
+export type EmployeesSummaryResponse = EmployeesSummaryResponses[keyof EmployeesSummaryResponses];
+
 export type FeaturesDisableData = {
     body?: never;
     path: {
@@ -1319,6 +1510,24 @@ export type HealthResponses = {
 };
 
 export type HealthResponse = HealthResponses[keyof HealthResponses];
+
+export type JobTitlesListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Part of the title
+         */
+        q?: string;
+    };
+    url: '/api/v1/job-titles';
+};
+
+export type JobTitlesListResponses = {
+    200: JobTitleList;
+};
+
+export type JobTitlesListResponse = JobTitlesListResponses[keyof JobTitlesListResponses];
 
 export type LoginEventsListData = {
     body?: never;
@@ -1496,6 +1705,19 @@ export type PermissionsListResponses = {
 };
 
 export type PermissionsListResponse = PermissionsListResponses[keyof PermissionsListResponses];
+
+export type ReferenceDataData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/reference-data';
+};
+
+export type ReferenceDataResponses = {
+    200: ReferenceData;
+};
+
+export type ReferenceDataResponse = ReferenceDataResponses[keyof ReferenceDataResponses];
 
 export type RoleAssignmentsListData = {
     body?: never;

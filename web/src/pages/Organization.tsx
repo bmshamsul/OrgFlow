@@ -1,18 +1,29 @@
 import { organizationGet, organizationUpdate, type Organization } from "@orgflow/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { Save } from "lucide-react";
+import { useMemo, useState, type FormEvent } from "react";
 
 import { call } from "../api";
+import { Combobox, type ComboOption } from "../components/Combobox";
+import { PhoneField } from "../components/PhoneField";
+import { useToast } from "../components/Toast";
 import {
   Button,
   Checkbox,
   ErrorBanner,
-  Field,
   Loading,
-  Notice,
   Page,
+  SectionCard,
+  TextField,
   fieldError,
 } from "../components/ui";
+import {
+  countryOptions,
+  currencyOptions,
+  languageOptions,
+  timezoneOptions,
+  useReferenceData,
+} from "../data";
 import { can } from "../permissions";
 import { ME_KEY, useSession } from "../session";
 import { t } from "../strings";
@@ -37,6 +48,13 @@ const LABELS = {
   language: "language",
 } as const;
 
+const PLACEHOLDER = {
+  country: "selectCountry",
+  base_currency: "selectCurrency",
+  timezone: "selectTimezone",
+  language: "selectLanguage",
+} as const;
+
 function toForm(o: Organization): Form {
   return {
     name: o.name,
@@ -55,7 +73,18 @@ function toForm(o: Organization): Form {
 
 export function OrganizationPage() {
   const { me } = useSession();
+  const toast = useToast();
   const queryClient = useQueryClient();
+  const reference = useReferenceData();
+  const choices = useMemo<Record<(typeof SETTINGS)[number], ComboOption[]>>(
+    () => ({
+      country: countryOptions(reference.data),
+      base_currency: currencyOptions(reference.data),
+      timezone: timezoneOptions(reference.data?.timezones),
+      language: languageOptions(reference.data),
+    }),
+    [reference.data],
+  );
   const query = useQuery({ queryKey: ["organization"], queryFn: () => call(organizationGet()) });
   const [edits, setForm] = useState<Form | null>(null);
   const form = edits ?? (query.data ? toForm(query.data) : null);
@@ -67,6 +96,7 @@ export function OrganizationPage() {
       queryClient.setQueryData(["organization"], data);
       setForm(null);
       await queryClient.invalidateQueries({ queryKey: ME_KEY });
+      toast(t("organizationSaved"));
     },
   });
   if (query.isPending || !form)
@@ -84,53 +114,81 @@ export function OrganizationPage() {
     save.mutate(body);
   }
 
-  const input = (key: keyof typeof LABELS, editable: boolean) => (
-    <Field
-      key={key}
-      label={t(LABELS[key])}
-      value={form[key]}
-      readOnly={!editable}
-      onChange={(e) => setForm({ ...form, [key]: e.target.value })}
-      error={fieldError(save.error, key)}
-    />
-  );
+  const input = (key: keyof typeof LABELS, editable: boolean) =>
+    key === "phone" ? (
+      <PhoneField
+        key={key}
+        label={t(LABELS[key])}
+        value={form.phone}
+        readOnly={!editable}
+        defaultCountry={form.country}
+        onChange={(value) => setForm((current) => ({ ...(current ?? form), phone: value }))}
+        error={fieldError(save.error, key)}
+      />
+    ) : (
+      <TextField
+        key={key}
+        label={t(LABELS[key])}
+        value={form[key]}
+        readOnly={!editable}
+        onChange={(e) => setForm({ ...form, [key]: e.target.value })}
+        error={fieldError(save.error, key)}
+      />
+    );
   return (
-    <Page title={t("organization")}>
-      <form onSubmit={submit} noValidate>
+    <Page title={t("organization")} description={t("organizationDescription")}>
+      <form onSubmit={submit} noValidate className="form-sections">
         <ErrorBanner error={save.error} />
-        {save.isSuccess ? <Notice>{t("saved")}</Notice> : null}
-        <fieldset className="card">
-          <legend>{t("profile")}</legend>
-          <div className="grid">{PROFILE.map((key) => input(key, canEdit))}</div>
-        </fieldset>
-        <fieldset className="card">
-          <legend>{t("settings")}</legend>
-          {!canSettings ? <p className="muted">{t("settingsReadOnly")}</p> : null}
-          <div className="grid">{SETTINGS.map((key) => input(key, canSettings))}</div>
-          <p>{t("weeklyOffDays")}</p>
-          <div className="filters">
-            {WEEKDAYS.map((day) => (
-              <Checkbox
-                key={day}
-                label={day}
-                checked={form.weekly_off_days.includes(day)}
+        <SectionCard title={t("profile")} description={t("profileHelp")}>
+          <div className="form-grid">{PROFILE.map((key) => input(key, canEdit))}</div>
+        </SectionCard>
+        <SectionCard
+          title={t("settings")}
+          description={canSettings ? t("settingsHelp") : t("settingsReadOnly")}
+        >
+          <div className="form-grid">
+            {SETTINGS.map((key) => (
+              <Combobox
+                key={key}
+                label={t(LABELS[key])}
+                value={form[key]}
+                options={choices[key]}
+                selected={form[key] ? { value: form[key], label: form[key] } : null}
                 disabled={!canSettings}
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    weekly_off_days: e.target.checked
-                      ? [...form.weekly_off_days, day]
-                      : form.weekly_off_days.filter((d) => d !== day),
-                  })
-                }
+                placeholder={t(PLACEHOLDER[key])}
+                onChange={(value) => setForm({ ...form, [key]: value })}
+                error={fieldError(save.error, key)}
               />
             ))}
           </div>
-        </fieldset>
+          <fieldset className="weekdays">
+            <legend>{t("weeklyOffDays")}</legend>
+            <div className="weekday-row">
+              {WEEKDAYS.map((day) => (
+                <Checkbox
+                  key={day}
+                  label={day.charAt(0).toUpperCase() + day.slice(1)}
+                  checked={form.weekly_off_days.includes(day)}
+                  disabled={!canSettings}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      weekly_off_days: e.target.checked
+                        ? [...form.weekly_off_days, day]
+                        : form.weekly_off_days.filter((d) => d !== day),
+                    })
+                  }
+                />
+              ))}
+            </div>
+          </fieldset>
+        </SectionCard>
         {canEdit ? (
-          <Button kind="primary" type="submit" busy={save.isPending}>
-            {t("save")}
-          </Button>
+          <div className="form-actions form-actions-end">
+            <Button kind="primary" type="submit" icon={Save} busy={save.isPending}>
+              {t("save")}
+            </Button>
+          </div>
         ) : null}
       </form>
     </Page>

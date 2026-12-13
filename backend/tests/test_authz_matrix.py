@@ -266,6 +266,7 @@ MATRIX: dict[tuple[str, str], Spec] = {
         writes=True,
     ),
     ("GET", "api/v1/departments"): Spec("authenticated", path=lambda c, i: V + "departments"),
+    ("GET", "api/v1/reference-data"): Spec("authenticated", path=lambda c, i: V + "reference-data"),
     ("POST", "api/v1/departments"): Spec(
         "record",
         "organization.department.manage",
@@ -330,6 +331,23 @@ MATRIX: dict[tuple[str, str], Spec] = {
     # people
     ("GET", "api/v1/employees"): Spec(
         "list", "people.employee.view", path=lambda c, i: V + "employees"
+    ),
+    ("GET", "api/v1/employees/summary"): Spec(
+        "list", "people.employee.view", path=lambda c, i: V + "employees/summary"
+    ),
+    ("GET", "api/v1/employees/next-code"): Spec(
+        "list", "people.employee.create", path=lambda c, i: V + "employees/next-code"
+    ),
+    ("GET", "api/v1/job-titles"): Spec(
+        "list", "people.employee.view", path=lambda c, i: V + "job-titles"
+    ),
+    ("GET", "api/v1/employees/manager-suggestions"): Spec(
+        "list",
+        "people.employee.view",
+        path=lambda c, i: (
+            f"{V}employees/manager-suggestions?department={c.w.departments['HR'].pk}"
+            f"&branch={c.w.branches['HQ'].pk}"
+        ),
     ),
     ("POST", "api/v1/employees"): Spec(
         "record",

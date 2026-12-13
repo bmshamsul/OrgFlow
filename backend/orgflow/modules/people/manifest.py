@@ -16,6 +16,11 @@ MANIFEST = ModuleManifest(
             "people.employee.deactivate", "Deactivate employees.", category="management"
         ),
         PermissionSpec(
+            "people.employee.view_personal",
+            "View employees' personal email and phone.",
+            sensitive=True,
+        ),
+        PermissionSpec(
             "people.employee.transfer",
             "Change an employee's department or branch.",
             category="management",

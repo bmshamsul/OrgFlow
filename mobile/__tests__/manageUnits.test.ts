@@ -1,0 +1,134 @@
+/** Pure helpers of the administration screens: strings, access model, audit sentences. */
+import { describe, expect, it } from "@jest/globals";
+import type { AuditEntry } from "@orgflow/api-client";
+
+import {
+  PEOPLE_ACTIONS,
+  fromGrants,
+  modelFromTemplate,
+  summarize,
+  toGrants,
+} from "../src/admin/access";
+import { auditSentence, dayLabel, fieldChanges, humanize } from "../src/admin/auditFormat";
+import { timezoneChoices } from "../src/admin/refOptions";
+import { baseEn } from "../src/strings";
+import { adminEn } from "../src/strings.admin";
+import { manageEn } from "../src/strings.manage";
+
+describe("strings", () => {
+  it("never repeat a key across the dictionaries", () => {
+    const seen = new Map<string, string>();
+    const dictionaries = {
+      "strings.ts": baseEn,
+      "strings.admin.ts": adminEn,
+      "strings.manage.ts": manageEn,
+    };
+    for (const [file, dictionary] of Object.entries(dictionaries))
+      for (const key of Object.keys(dictionary)) {
+        expect({ key, file: seen.get(key) ?? file }).toEqual({ key, file });
+        seen.set(key, file);
+      }
+    expect(seen.size).toBeGreaterThan(600);
+  });
+});
+
+describe("access model", () => {
+  const permissions = [
+    { code: "accounts.role.view", organization_only: true },
+    { code: "people.employee.view", organization_only: false },
+  ] as never;
+
+  it("offers the sensitive personal-contact right with the people actions", () => {
+    expect(PEOPLE_ACTIONS.map((a) => a.code)).toContain("people.employee.view_personal");
+  });
+
+  it("turns the HR template into grants and back", () => {
+    const model = modelFromTemplate("hr");
+    const grants = toGrants(model, permissions);
+    expect(grants).toContainEqual({ permission: "people.employee.view", scope: "organization" });
+    expect(grants).toContainEqual({
+      permission: "people.employee.view_personal",
+      scope: "organization",
+    });
+    const back = fromGrants(grants);
+    expect(back.aligned).toBe(false);
+    expect(back.model.reach).toBe("organization");
+    expect([...back.model.rights].sort()).toEqual([...model.rights].sort());
+    expect(summarize(back.model)).toMatch(/see their personal email and phone/);
+  });
+
+  it("keeps grants the form does not show", () => {
+    const { model } = fromGrants([
+      { permission: "people.employee.view", scope: "own" },
+      { permission: "payroll.run.view", scope: "organization" },
+    ]);
+    expect(model.kept).toEqual([{ permission: "payroll.run.view", scope: "organization" }]);
+    expect(toGrants(model, permissions)).toContainEqual({
+      permission: "payroll.run.view",
+      scope: "organization",
+    });
+  });
+
+  it("describes an access level without any people rights", () => {
+    expect(summarize(modelFromTemplate("blank"))).toBe(
+      "People with this access level cannot see the people directory. They have no other rights.",
+    );
+  });
+});
+
+describe("audit text", () => {
+  const entry = (extra: Partial<AuditEntry> = {}): AuditEntry => ({
+    id: "a1",
+    at: "2026-12-13T08:30:00Z",
+    actor_type: "user",
+    actor_user_id: "u2",
+    module: "people",
+    action: "employee.transfer",
+    entity_type: "people.employee",
+    entity_id: "e1",
+    changes: {},
+    context: {},
+    severity: "info",
+    request_id: null,
+    ip: null,
+    ...extra,
+  });
+
+  it("writes one sentence with the known name of the record", () => {
+    expect(auditSentence(entry(), "Omar", new Map([["e1", "Eve Nine"]]))).toBe(
+      "Omar transferred employee Eve Nine",
+    );
+    expect(auditSentence(entry(), "Omar", new Map())).toBe("Omar transferred an employee");
+  });
+
+  it("shows names instead of ids in field changes", () => {
+    const changes = fieldChanges(
+      entry({ changes: { department_id: { old: "d1", new: "d2" } } }),
+      new Map([
+        ["d1", "Sales"],
+        ["d2", "Support"],
+      ]),
+    );
+    expect(changes).toEqual([{ field: "department", before: "Sales", after: "Support" }]);
+  });
+
+  it("labels days and codes", () => {
+    const now = new Date(2026, 11, 14, 12);
+    expect(dayLabel(new Date(2026, 11, 14, 8).toISOString(), now)).toBe("Today");
+    expect(dayLabel(new Date(2026, 11, 13, 8).toISOString(), now)).toBe("Yesterday");
+    expect(dayLabel(new Date(2026, 11, 1, 8).toISOString(), now)).toBe("Tuesday 1 Dec 2026");
+    expect(humanize("password_reset")).toBe("Password reset");
+  });
+});
+
+describe("time zones", () => {
+  it("groups by region and sorts by city", () => {
+    const choices = timezoneChoices(["Europe/London", "Asia/Dhaka", "UTC", "Asia/Colombo"]);
+    expect(choices.map((c) => `${c.group}/${c.label}`)).toEqual([
+      "Asia/Colombo",
+      "Asia/Dhaka",
+      "Europe/London",
+      "Other/UTC",
+    ]);
+  });
+});

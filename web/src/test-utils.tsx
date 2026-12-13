@@ -21,7 +21,77 @@ const systemInfo = http.get("*/api/v1/system/info", () =>
   }),
 );
 
-export const server = setupServer(systemInfo);
+/** Lists the Home page and the audit feed load; empty unless a test installs its own handler. */
+const emptyPage = (path: string) =>
+  http.get(`*/api/v1/${path}`, () =>
+    HttpResponse.json({ count: 0, page: 1, page_size: 100, results: [], next: null }),
+  );
+
+export const REFERENCE = {
+  countries: [
+    { code: "BD", name: "Bangladesh", calling_code: "+880" },
+    { code: "IN", name: "India", calling_code: "+91" },
+    { code: "CA", name: "Canada", calling_code: "+1" },
+    { code: "US", name: "United States", calling_code: "+1" },
+    { code: "AQ", name: "Antarctica" },
+  ],
+  currencies: [
+    { code: "BDT", name: "Bangladeshi Taka" },
+    { code: "USD", name: "US Dollar" },
+  ],
+  timezones: ["Asia/Dhaka", "Asia/Kolkata", "America/New_York", "UTC"],
+  languages: [
+    { code: "en", name: "English" },
+    { code: "bn", name: "Bengali" },
+  ],
+};
+
+export const SUMMARY = {
+  active: 42,
+  inactive: 3,
+  joined_this_month: 5,
+  left_last_90_days: 2,
+  without_manager: 1,
+  by_department: [
+    { id: "d1", name: "Engineering", count: 20 },
+    { id: "d2", name: "Sales", count: 12 },
+    { id: null, name: "No department", count: 10 },
+  ],
+  by_branch: [
+    { id: "b1", name: "Dhaka HQ", count: 30 },
+    { id: "b2", name: "Chattogram", count: 12 },
+  ],
+  hires_by_month: Array.from({ length: 12 }, (_, i) => ({
+    month: `2026-${String(i + 1).padStart(2, "0")}`,
+    count: i,
+  })),
+  leavers_by_month: [],
+  anniversaries: [
+    {
+      employee: { id: "e7", employee_code: "E7", full_name: "Mina Chowdhury" },
+      date: "2026-12-20",
+      years: 5,
+    },
+  ],
+};
+
+export const server = setupServer(
+  http.get("*/api/v1/reference-data", () => HttpResponse.json(REFERENCE)),
+  http.get("*/api/v1/employees/summary", () => HttpResponse.json(SUMMARY)),
+  http.get("*/api/v1/employees/next-code", () => HttpResponse.json({ code: "E00010" })),
+  http.get("*/api/v1/job-titles", () =>
+    HttpResponse.json({ results: ["HR Officer", "Software Engineer"] }),
+  ),
+  http.get("*/api/v1/organization", () => HttpResponse.json({ country: "BD", phone: "" })),
+  http.get("*/api/v1/employees/manager-suggestions", () =>
+    HttpResponse.json({ line: [], dotted_line: [], recommended: null }),
+  ),
+  systemInfo,
+  emptyPage("audit-entries"),
+  emptyPage("departments"),
+  emptyPage("branches"),
+  emptyPage("users"),
+);
 
 export function startMockServer() {
   beforeAll(() => {

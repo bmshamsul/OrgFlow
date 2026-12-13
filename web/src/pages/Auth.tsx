@@ -6,11 +6,16 @@ import {
   systemInfo,
 } from "@orgflow/api-client";
 import { useQuery } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { ArrowLeft, CircleCheck, KeyRound, LogIn, Mail } from "lucide-react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router";
 
 import { call } from "../api";
-import { Button, ErrorBanner, Field, Notice, fieldError } from "../components/ui";
+import markImage from "../assets/brand/mark-512.png";
+import wordmark from "../assets/brand/wordmark.png";
+import wordmarkDark from "../assets/brand/wordmark-dark.png";
+import { useToast } from "../components/Toast";
+import { Button, ErrorBanner, Notice, SectionCard, TextField, fieldError } from "../components/ui";
 import { useSession } from "../session";
 import { t } from "../strings";
 
@@ -22,6 +27,44 @@ function useResetByEmail(): boolean {
     staleTime: 60_000,
   });
   return Boolean(info.data?.auth_methods.includes("password_reset_email"));
+}
+
+/** Centred card shared by sign-in, forced password change, forgot and reset password. */
+export function AuthFrame({
+  title,
+  subtitle,
+  children,
+}: {
+  title: string;
+  subtitle?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="auth-screen">
+      <main id="main" className="auth-main" tabIndex={-1}>
+        <div className="auth-card">
+          <div className="auth-lockup">
+            <img src={markImage} alt="" className="auth-lockup-mark" width={56} height={56} />
+            <img
+              src={wordmark}
+              alt={t("appName")}
+              className="auth-lockup-wordmark wordmark-light"
+            />
+            <img
+              src={wordmarkDark}
+              alt=""
+              aria-hidden="true"
+              className="auth-lockup-wordmark wordmark-dark"
+            />
+            <p className="auth-tagline">{t("tagline")}</p>
+          </div>
+          <h1 className="auth-title">{title}</h1>
+          {subtitle ? <p className="auth-subtitle">{subtitle}</p> : null}
+          {children}
+        </div>
+      </main>
+    </div>
+  );
 }
 
 export function Login() {
@@ -49,12 +92,11 @@ export function Login() {
   }
 
   return (
-    <main id="main" className="auth">
-      <h1>{t("signInTitle")}</h1>
+    <AuthFrame title={t("signInTitle")} subtitle={t("signInSubtitle")}>
       {notice === "sessionEnded" ? <Notice>{t("sessionEnded")}</Notice> : null}
       <ErrorBanner error={error} />
-      <form onSubmit={(e) => void submit(e)} noValidate>
-        <Field
+      <form onSubmit={(e) => void submit(e)} noValidate className="form-stack">
+        <TextField
           label={t("email")}
           type="email"
           autoComplete="username"
@@ -62,7 +104,7 @@ export function Login() {
           onChange={(e) => setEmail(e.target.value)}
           required
         />
-        <Field
+        <TextField
           label={t("password")}
           type="password"
           autoComplete="current-password"
@@ -70,30 +112,74 @@ export function Login() {
           onChange={(e) => setPassword(e.target.value)}
           required
         />
-        <Button kind="primary" type="submit" busy={busy} disabled={!email || !password}>
+        <Button
+          kind="primary"
+          type="submit"
+          icon={LogIn}
+          className="button-block"
+          busy={busy}
+          disabled={!email || !password}
+        >
           {busy ? t("signingIn") : t("signIn")}
         </Button>
       </form>
       {resetByEmail ? (
-        <p>
+        <p className="auth-footnote">
           <Link to="/forgot-password">{t("forgotPasswordEmail")}</Link>
         </p>
       ) : (
-        <p className="muted">{t("forgotPassword")}</p>
+        <p className="auth-footnote muted">{t("forgotPassword")}</p>
       )}
-    </main>
+    </AuthFrame>
+  );
+}
+
+function PasswordFields({
+  next,
+  repeat,
+  setNext,
+  setRepeat,
+  error,
+  mismatch,
+}: {
+  next: string;
+  repeat: string;
+  setNext: (value: string) => void;
+  setRepeat: (value: string) => void;
+  error: unknown;
+  mismatch: boolean;
+}) {
+  return (
+    <>
+      <TextField
+        label={t("newPassword")}
+        type="password"
+        autoComplete="new-password"
+        value={next}
+        onChange={(e) => setNext(e.target.value)}
+        error={fieldError(error, "new_password")}
+      />
+      <TextField
+        label={t("repeatPassword")}
+        type="password"
+        autoComplete="new-password"
+        value={repeat}
+        onChange={(e) => setRepeat(e.target.value)}
+        error={mismatch ? t("passwordMismatch") : undefined}
+      />
+    </>
   );
 }
 
 export function PasswordForm({ forced }: { forced: boolean }) {
   const { refresh } = useSession();
+  const toast = useToast();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [repeat, setRepeat] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [mismatch, setMismatch] = useState(false);
-  const [done, setDone] = useState(false);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -103,7 +189,7 @@ export function PasswordForm({ forced }: { forced: boolean }) {
     setError(null);
     try {
       await call(authPasswordChange({ body: { current_password: current, new_password: next } }));
-      setDone(true);
+      toast(t("passwordChanged"));
       setCurrent("");
       setNext("");
       setRepeat("");
@@ -115,13 +201,11 @@ export function PasswordForm({ forced }: { forced: boolean }) {
     }
   }
 
-  return (
-    <form onSubmit={(e) => void submit(e)} noValidate className="card">
-      <h2>{t("changePasswordTitle")}</h2>
+  const form = (
+    <form onSubmit={(e) => void submit(e)} noValidate className="form-stack">
       {forced ? <Notice>{t("changePasswordRequired")}</Notice> : null}
-      {done ? <Notice>{t("passwordChanged")}</Notice> : null}
       <ErrorBanner error={error} />
-      <Field
+      <TextField
         label={t("currentPassword")}
         type="password"
         autoComplete="current-password"
@@ -129,36 +213,46 @@ export function PasswordForm({ forced }: { forced: boolean }) {
         onChange={(e) => setCurrent(e.target.value)}
         error={fieldError(error, "current_password")}
       />
-      <Field
-        label={t("newPassword")}
-        type="password"
-        autoComplete="new-password"
-        value={next}
-        onChange={(e) => setNext(e.target.value)}
-        error={fieldError(error, "new_password")}
+      <PasswordFields
+        next={next}
+        repeat={repeat}
+        setNext={setNext}
+        setRepeat={setRepeat}
+        error={error}
+        mismatch={mismatch}
       />
-      <Field
-        label={t("repeatPassword")}
-        type="password"
-        autoComplete="new-password"
-        value={repeat}
-        onChange={(e) => setRepeat(e.target.value)}
-        error={mismatch ? t("passwordMismatch") : undefined}
-      />
-      <Button kind="primary" type="submit" busy={busy} disabled={!current || !next || !repeat}>
-        {busy ? t("saving") : t("save")}
-      </Button>
+      <div className="form-actions">
+        <Button
+          kind="primary"
+          type="submit"
+          icon={KeyRound}
+          busy={busy}
+          disabled={!current || !next || !repeat}
+        >
+          {busy ? t("saving") : t("save")}
+        </Button>
+      </div>
     </form>
+  );
+  if (forced) return form;
+  return (
+    <SectionCard title={t("changePasswordTitle")} description={t("changePasswordHelp")}>
+      {form}
+    </SectionCard>
   );
 }
 
 export function ForcedPasswordChange() {
   const { signOut } = useSession();
   return (
-    <main id="main" className="auth">
+    <AuthFrame title={t("changePasswordTitle")}>
       <PasswordForm forced />
-      <Button onClick={() => void signOut()}>{t("signOut")}</Button>
-    </main>
+      <p className="auth-footnote">
+        <Button kind="ghost" onClick={() => void signOut()}>
+          {t("signOut")}
+        </Button>
+      </p>
+    </AuthFrame>
   );
 }
 
@@ -183,30 +277,38 @@ export function ForgotPassword() {
   }
 
   return (
-    <main id="main" className="auth">
-      <h1>{t("resetRequestTitle")}</h1>
+    <AuthFrame title={t("resetRequestTitle")} subtitle={sent ? undefined : t("resetRequestHelp")}>
       {sent ? (
         <Notice>{t("resetSent")}</Notice>
       ) : (
-        <form onSubmit={(e) => void submit(e)} noValidate>
-          <p className="muted">{t("resetRequestHelp")}</p>
+        <form onSubmit={(e) => void submit(e)} noValidate className="form-stack">
           <ErrorBanner error={error} />
-          <Field
+          <TextField
             label={t("email")}
             type="email"
             autoComplete="username"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
-          <Button kind="primary" type="submit" busy={busy} disabled={!email}>
+          <Button
+            kind="primary"
+            type="submit"
+            icon={Mail}
+            className="button-block"
+            busy={busy}
+            disabled={!email}
+          >
             {t("sendResetLink")}
           </Button>
         </form>
       )}
-      <p>
-        <Link to="/">{t("backToSignIn")}</Link>
+      <p className="auth-footnote">
+        <Link className="link-with-icon" to="/">
+          <ArrowLeft size={16} aria-hidden="true" />
+          {t("backToSignIn")}
+        </Link>
       </p>
-    </main>
+    </AuthFrame>
   );
 }
 
@@ -239,42 +341,50 @@ export function ResetPassword() {
   }
 
   return (
-    <main id="main" className="auth">
-      <h1>{t("resetTitle")}</h1>
+    <AuthFrame title={t("resetTitle")}>
       {done ? (
-        <Notice>{t("resetDone")}</Notice>
+        <div className="auth-done">
+          <span className="icon-circle icon-circle-success">
+            <CircleCheck size={22} aria-hidden="true" />
+          </span>
+          <Notice>{t("resetDone")}</Notice>
+        </div>
       ) : !token ? (
         <Notice>{t("resetMissingToken")}</Notice>
       ) : (
-        <form onSubmit={(e) => void submit(e)} noValidate>
+        <form onSubmit={(e) => void submit(e)} noValidate className="form-stack">
           <ErrorBanner error={error} />
-          <small className="field-error" role="alert">
-            {fieldError(error, "token")}
-          </small>
-          <Field
-            label={t("newPassword")}
-            type="password"
-            autoComplete="new-password"
-            value={next}
-            onChange={(e) => setNext(e.target.value)}
-            error={fieldError(error, "new_password")}
+          {fieldError(error, "token") ? (
+            <small className="field-error" role="alert">
+              {fieldError(error, "token")}
+            </small>
+          ) : null}
+          <PasswordFields
+            next={next}
+            repeat={repeat}
+            setNext={setNext}
+            setRepeat={setRepeat}
+            error={error}
+            mismatch={mismatch}
           />
-          <Field
-            label={t("repeatPassword")}
-            type="password"
-            autoComplete="new-password"
-            value={repeat}
-            onChange={(e) => setRepeat(e.target.value)}
-            error={mismatch ? t("passwordMismatch") : undefined}
-          />
-          <Button kind="primary" type="submit" busy={busy} disabled={!next || !repeat}>
+          <Button
+            kind="primary"
+            type="submit"
+            icon={KeyRound}
+            className="button-block"
+            busy={busy}
+            disabled={!next || !repeat}
+          >
             {t("save")}
           </Button>
         </form>
       )}
-      <p>
-        <Link to="/">{t("backToSignIn")}</Link>
+      <p className="auth-footnote">
+        <Link className="link-with-icon" to="/">
+          <ArrowLeft size={16} aria-hidden="true" />
+          {t("backToSignIn")}
+        </Link>
       </p>
-    </main>
+    </AuthFrame>
   );
 }

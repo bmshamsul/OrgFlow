@@ -1,0 +1,77 @@
+/** What the signed-in user may do (usability only: the server enforces every call). */
+import type { Me } from "@orgflow/api-client";
+
+import { can } from "../session";
+
+export { can };
+
+export function canEverywhere(me: Me | null, permission: string): boolean {
+  return Boolean(me?.permissions[permission]?.includes("organization"));
+}
+
+export function moduleOn(me: Me | null, key: string): boolean {
+  return Boolean(me?.modules.some((m) => m.key === key));
+}
+
+export type AdminAccess = {
+  addEmployee: boolean;
+  editEmployee: boolean;
+  transferEmployee: boolean;
+  deactivateEmployee: boolean;
+  /** The Access tab: the account of an employee. */
+  viewAccess: boolean;
+  createAccount: boolean;
+  assignLevel: boolean;
+  resetPassword: boolean;
+  activateAccount: boolean;
+  manageDepartments: boolean;
+  /** Top-level departments need organization-wide department management. */
+  departmentsEverywhere: boolean;
+  manageBranches: boolean;
+  /** The employee list (to choose a head or a manager). */
+  browsePeople: boolean;
+};
+
+export function adminAccess(me: Me | null): AdminAccess {
+  const people = moduleOn(me, "people");
+  const organization = moduleOn(me, "organization");
+  return {
+    addEmployee: people && can(me, "people.employee.create"),
+    editEmployee: people && can(me, "people.employee.update"),
+    transferEmployee: people && can(me, "people.employee.transfer"),
+    deactivateEmployee: people && can(me, "people.employee.deactivate"),
+    viewAccess: can(me, "accounts.user.view"),
+    createAccount: can(me, "accounts.user.create"),
+    assignLevel: can(me, "accounts.user.assign_role"),
+    resetPassword: can(me, "accounts.user.reset_password"),
+    activateAccount: can(me, "accounts.user.activate"),
+    manageDepartments: organization && can(me, "organization.department.manage"),
+    departmentsEverywhere: organization && canEverywhere(me, "organization.department.manage"),
+    manageBranches: organization && can(me, "organization.branch.manage"),
+    browsePeople: people && can(me, "people.employee.view"),
+  };
+}
+
+export type AdminAreas = {
+  organization: boolean;
+  users: boolean;
+  accessLevels: boolean;
+  modules: boolean;
+  audit: boolean;
+  logins: boolean;
+};
+
+/** The administration areas this user may open (same permissions as the web navigation). */
+export function adminAreas(me: Me | null): AdminAreas {
+  return {
+    organization: can(me, "organization.profile.view"),
+    users: can(me, "accounts.user.view"),
+    accessLevels: can(me, "accounts.role.view"),
+    modules: can(me, "modules.config.manage"),
+    audit: can(me, "audit.log.view"),
+    logins: can(me, "audit.login_history.view"),
+  };
+}
+
+export const hasAdminAreas = (me: Me | null): boolean =>
+  Object.values(adminAreas(me)).some(Boolean);
