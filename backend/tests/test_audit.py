@@ -362,3 +362,23 @@ def test_concurrent_writes_are_all_recorded() -> None:
     assert errors == []
     ids = list(AuditEntry.objects.filter(entity_id__startswith="t").values_list("id", flat=True))
     assert len(ids) == threads * per_thread == len(set(ids))
+
+
+@pytest.mark.django_db(transaction=True)
+def test_login_history_is_append_only_for_the_app_role() -> None:
+    """Z-13: the runtime role can add login events but never change or remove them."""
+    dbname = connection.settings_dict["NAME"]
+    role = settings.ORGFLOW_DB_APP_ROLE
+    with psycopg.connect(dbname=dbname, user=role, autocommit=True) as conn:
+        conn.execute(
+            "INSERT INTO accounts_loginevent (at, identifier_hash, channel, outcome, reason, "
+            "user_agent) VALUES (now(), %s, 'web', 'failure', 'test', '')",
+            ["h" * 64],
+        )
+        for statement in (
+            "UPDATE accounts_loginevent SET outcome = 'success'",
+            "DELETE FROM accounts_loginevent",
+            "TRUNCATE accounts_loginevent",
+        ):
+            with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                conn.execute(statement)

@@ -3,6 +3,10 @@
 appId: dev.orgflow.mobile
 ---
 - launchApp
+# A busy emulator can show "System UI isn't responding" over the app; choose "Wait" if it does.
+- tapOn:
+    text: "Wait"
+    optional: true
 - extendedWaitUntil:
     visible:
       id: "notice"

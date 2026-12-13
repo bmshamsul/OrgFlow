@@ -9,6 +9,7 @@ Running on emulator-5554
  > Flow smoke
 Launch app "dev.orgflow.mobile" with clear state... COMPLETED
 Run connect-and-sign-in.yaml...
+  Tap on (Optional) "Wait"... WARNED
   Assert that id: server-address is visible... COMPLETED
   Tap on id: server-address... COMPLETED
   Input text ${SERVER}... COMPLETED
@@ -49,6 +50,7 @@ Running on emulator-5554
  > Flow structure
 Launch app "dev.orgflow.mobile" with clear state... COMPLETED
 Run connect-and-sign-in.yaml...
+  Tap on (Optional) "Wait"... WARNED
   Assert that id: server-address is visible... COMPLETED
   Tap on id: server-address... COMPLETED
   Input text ${SERVER}... COMPLETED
@@ -94,6 +96,7 @@ Running on emulator-5554
  > Flow revoked-1-sign-in
 Launch app "dev.orgflow.mobile" with clear state... COMPLETED
 Run connect-and-sign-in.yaml...
+  Tap on (Optional) "Wait"... WARNED
   Assert that id: server-address is visible... COMPLETED
   Tap on id: server-address... COMPLETED
   Input text ${SERVER}... COMPLETED

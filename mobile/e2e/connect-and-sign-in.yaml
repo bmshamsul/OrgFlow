@@ -1,6 +1,10 @@
 # Sub-flow: connect to ${SERVER} (confirming the host) and sign in as ${EMAIL}.
 appId: dev.orgflow.mobile
 ---
+# A busy emulator can show "System UI isn't responding" over the app; choose "Wait" if it does.
+- tapOn:
+    text: "Wait"
+    optional: true
 - extendedWaitUntil:
     visible:
       id: "server-address"

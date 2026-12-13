@@ -21,6 +21,7 @@ from orgflow.modules.modules import interface as modules
 from orgflow.modules.organization.interface import organization
 
 AUDIT_TABLE = "audit_auditentry"
+LOGIN_TABLE = "accounts_loginevent"
 
 
 class Command(BaseCommand):
@@ -135,6 +136,16 @@ class Command(BaseCommand):
                     "audit log is append-only for the runtime role",
                     not cursor.fetchone()[0],
                     failure=f"{role} can UPDATE, DELETE or TRUNCATE {AUDIT_TABLE}",
+                )
+                cursor.execute(
+                    "SELECT bool_or(has_table_privilege(%s, %s, p)) FROM unnest("
+                    "ARRAY['UPDATE','DELETE','TRUNCATE']) AS p",
+                    [role, LOGIN_TABLE],
+                )
+                self.expect(
+                    "login history is append-only for the runtime role",
+                    not cursor.fetchone()[0],
+                    failure=f"{role} can UPDATE, DELETE or TRUNCATE {LOGIN_TABLE}",
                 )
                 cursor.execute("SELECT has_table_privilege(%s, %s, 'INSERT')", [role, AUDIT_TABLE])
                 self.expect("runtime role can write audit entries", cursor.fetchone()[0])

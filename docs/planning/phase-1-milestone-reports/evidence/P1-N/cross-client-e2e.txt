@@ -6,6 +6,7 @@ Running on emulator-5554
  > Flow cross-1-sign-in
 Launch app "dev.orgflow.mobile" with clear state... COMPLETED
 Run connect-and-sign-in.yaml...
+  Tap on (Optional) "Wait"... WARNED
   Assert that id: server-address is visible... COMPLETED
   Tap on id: server-address... COMPLETED
   Input text ${SERVER}... COMPLETED
@@ -35,7 +36,7 @@ Press back... COMPLETED
 
 Running 3 tests using 1 worker
 
-  ✓  1 e2e/cross.spec.ts:10:1 › web creates an employee that Android then shows (494ms)
+  ✓  1 e2e/cross.spec.ts:10:1 › web creates an employee that Android then shows (473ms)
   -  2 e2e/cross.spec.ts:23:1 › the shared user signs in on the web too
   -  3 e2e/cross.spec.ts:30:1 › deactivating the user on the web ends the web session as well
 
@@ -46,7 +47,7 @@ Running 3 tests using 1 worker
 Running 3 tests using 1 worker
 
   -  1 e2e/cross.spec.ts:10:1 › web creates an employee that Android then shows
-  ✓  2 e2e/cross.spec.ts:23:1 › the shared user signs in on the web too (219ms)
+  ✓  2 e2e/cross.spec.ts:23:1 › the shared user signs in on the web too (220ms)
   -  3 e2e/cross.spec.ts:30:1 › deactivating the user on the web ends the web session as well
 
   2 skipped
@@ -55,6 +56,10 @@ Running 3 tests using 1 worker
 Running on emulator-5554
  > Flow cross-2-visible
 Launch app "dev.orgflow.mobile"... COMPLETED
+Tap on (Optional) "Wait"... WARNED
+
+
+ Warning: Element not found: Text matching regex: Wait
 Assert that id: section-directory is visible... COMPLETED
 Tap on id: section-directory... COMPLETED
 Tap on id: directory-search... COMPLETED
@@ -71,14 +76,18 @@ Running 3 tests using 1 worker
 
   -  1 e2e/cross.spec.ts:10:1 › web creates an employee that Android then shows
   -  2 e2e/cross.spec.ts:23:1 › the shared user signs in on the web too
-  ✓  3 e2e/cross.spec.ts:30:1 › deactivating the user on the web ends the web session as well (637ms)
+  ✓  3 e2e/cross.spec.ts:30:1 › deactivating the user on the web ends the web session as well (699ms)
 
   2 skipped
-  1 passed (2.9s)
+  1 passed (3.1s)
 == 5 android: the session ended
 Running on emulator-5554
  > Flow cross-3-ended
 Launch app "dev.orgflow.mobile"... COMPLETED
+Tap on (Optional) "Wait"... WARNED
+
+
+ Warning: Element not found: Text matching regex: Wait
 Assert that id: notice is visible... COMPLETED
 Assert that "Your session has ended. Sign in again." is visible... COMPLETED
 Take screenshot cross-android-session-ended... COMPLETED

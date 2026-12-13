@@ -24,3 +24,7 @@ ALTER DEFAULT PRIVILEGES FOR ROLE orgflow_migrator IN SCHEMA public
 -- Append-only audit (BR-96): SELECT and INSERT only.
 REVOKE UPDATE, DELETE, TRUNCATE ON audit_auditentry FROM :"app_role";
 GRANT SELECT, INSERT ON audit_auditentry TO :"app_role";
+
+-- Append-only login history (USR-07): SELECT and INSERT only.
+REVOKE UPDATE, DELETE, TRUNCATE ON accounts_loginevent FROM :"app_role";
+GRANT SELECT, INSERT ON accounts_loginevent TO :"app_role";

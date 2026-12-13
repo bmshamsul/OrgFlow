@@ -54,6 +54,21 @@ describe("discover (3a.6, 3a.7)", () => {
     });
   });
 
+  it("never follows a redirect, even when the platform leaves response.url empty (A-10)", async () => {
+    const seen: RequestInit[] = [];
+    const refused = jest.fn(async (_input: unknown, init?: RequestInit) => {
+      seen.push(init ?? {});
+      throw new TypeError("Network request failed: redirect mode is set to error");
+    }) as unknown as typeof fetch;
+    expect(await discover(BASE, refused)).toEqual({ kind: "insecure_redirect" });
+    expect(seen[0]?.redirect).toBe("error");
+    const emptyUrl = reply(SYSTEM_INFO, { url: "" });
+    expect(await discover(BASE, emptyUrl)).toEqual({ kind: "ok", info: SYSTEM_INFO });
+    expect(await discover(BASE, reply(SYSTEM_INFO, { status: 302, url: "" }))).toEqual({
+      kind: "insecure_redirect",
+    });
+  });
+
   it("reports update required and server too old", async () => {
     expect(
       await discover(BASE, reply({ ...SYSTEM_INFO, minimum_app_version: "9.0.0" })),
