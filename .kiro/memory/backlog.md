@@ -41,3 +41,8 @@ Append status changes below with date.
 - 2026-12-13: Development completion on feature/orgflow-phase1-p1n-completion (f34824e; 693 backend, 26 web, 60 mobile; 14 web journeys x3 browsers; 4 Maestro flows and cross-client pass on emulator). Added Android org/departments/branches/direct reports (catalogue M read), web reset-password pages (DR-18 a), display-name edit, sign out everywhere; Z-13, A-10. Report: PHASE1-DEVELOPMENT-COMPLETION.md. Deferred: physical device, Ubuntu VM, human review; PO decisions open.
 - 2026-12-13: Android client visual redesign done in the working tree (not committed): 72 mobile tests, typecheck, eslint and prettier pass; emulator screenshots in /tmp/mobile-shots. Maestro flows smoke, structure and cross-1 updated for tab navigation; lead runs e2e.
 - 2026-12-13 (PO, deferred "not now"): review what data each screen shows; the PO finds some of it unnecessary. Do a data-relevance pass per screen (web + Android) before or early in Phase 2. PO will approve Phase 2 only after Phase 1 is completely done, and wants a written list of Phase 2 work before it starts.
+
+## 2026-12-14: employee code and job titles (PO request) - Done
+- Employee code is automatic and sequential (E00060 -> E00061); "Enter a code myself" allows a typed code. Server assigns under an advisory lock.
+- Job title is chosen from a shared list; a typed new title is added once (case-insensitive) and offered to later onboarding. Backfilled from existing employees.
+- Verified: backend 736, web 67, mobile 86, journeys 19/19 in Chromium/Firefox/WebKit. Commit 90e5cd3 on feature/orgflow-phase1-p1o-design. Live test env migrated (people.0003) and restarted.
