@@ -3,7 +3,13 @@ import { useQuery } from "@tanstack/react-query";
 import {
   Blocks,
   Building2,
+  CalendarCheck,
+  CalendarCog,
+  CalendarRange,
+  CheckSquare,
   CircleUser,
+  FileBarChart,
+  GitBranch,
   History,
   LayoutDashboard,
   LogOut,
@@ -25,17 +31,28 @@ import { call } from "../api";
 import markImage from "../assets/brand/mark-128.png";
 import wordmark from "../assets/brand/wordmark.png";
 import wordmarkDark from "../assets/brand/wordmark-dark.png";
-import { can, moduleOn } from "../permissions";
+import { usePendingApprovals, useApprovalsAvailable } from "../leaveData";
+import { can, featureOn, moduleOn } from "../permissions";
 import { useSession } from "../session";
 import { t, type MessageKey } from "../strings";
 import { Avatar, PersonCell } from "./Avatar";
+import { NotificationBell } from "./Notifications";
 import { Menu, MenuItem, MenuLink, MenuSeparator } from "./Menu";
 import { SearchField } from "./ui";
 
-type Item = { to: string; label: MessageKey; icon: LucideIcon; visible: boolean };
+type Item = {
+  to: string;
+  label: MessageKey;
+  icon: LucideIcon;
+  visible: boolean;
+  /** Number shown beside the label (screen readers get it as a description). */
+  badge?: number;
+};
 type Group = { label: MessageKey | null; items: Item[] };
 
-export function navigation(me: ReturnType<typeof useSession>["me"]): Group[] {
+export function navigation(me: ReturnType<typeof useSession>["me"], pending = 0): Group[] {
+  const leave = moduleOn(me, "leave");
+  const approvals = ["leave"].some((key) => moduleOn(me, key));
   return [
     {
       label: null,
@@ -65,6 +82,44 @@ export function navigation(me: ReturnType<typeof useSession>["me"]): Group[] {
           icon: MapPin,
           visible: moduleOn(me, "organization"),
         },
+        {
+          to: "/approvals",
+          label: "approvals",
+          icon: CheckSquare,
+          visible: approvals,
+          badge: pending,
+        },
+      ],
+    },
+    {
+      label: "navLeave",
+      items: [
+        {
+          to: "/leave",
+          label: "myLeave",
+          icon: CalendarCheck,
+          visible:
+            leave && featureOn(me, "leave", "applications") && can(me, "leave.application.apply"),
+        },
+        {
+          to: "/leave/team",
+          label: "teamLeave",
+          icon: CalendarRange,
+          visible:
+            leave && featureOn(me, "leave", "applications") && can(me, "leave.application.view"),
+        },
+        {
+          to: "/leave/report",
+          label: "leaveReport",
+          icon: FileBarChart,
+          visible: leave && featureOn(me, "leave", "reports") && can(me, "leave.report.view"),
+        },
+        {
+          to: "/leave/settings",
+          label: "leaveSettings",
+          icon: CalendarCog,
+          visible: leave && featureOn(me, "leave", "types") && can(me, "leave.type.manage"),
+        },
       ],
     },
     {
@@ -84,6 +139,12 @@ export function navigation(me: ReturnType<typeof useSession>["me"]): Group[] {
           icon: Blocks,
           visible: can(me, "modules.config.manage"),
         },
+        {
+          to: "/settings/approvals",
+          label: "approvalWorkflows",
+          icon: GitBranch,
+          visible: approvals && can(me, "approvals.workflow.manage"),
+        },
         { to: "/audit", label: "auditLog", icon: ScrollText, visible: can(me, "audit.log.view") },
         {
           to: "/login-history",
@@ -102,12 +163,15 @@ export function Layout() {
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
-  const groups = navigation(me)
+  const approvalsOn = useApprovalsAvailable();
+  const pending = usePendingApprovals(approvalsOn).data ?? 0;
+  const groups = navigation(me, pending)
     .map((group) => ({ ...group, items: group.items.filter((item) => item.visible) }))
     .filter((group) => group.items.length > 0);
   const current = groups
     .flatMap((group) => group.items)
-    .find((item) => (item.to === "/" ? pathname === "/" : pathname.startsWith(item.to)));
+    .filter((item) => (item.to === "/" ? pathname === "/" : pathname.startsWith(item.to)))
+    .sort((a, b) => b.to.length - a.to.length)[0];
   const context = current ? t(current.label) : pathname.startsWith("/account") ? t("account") : "";
   const name = me?.employee?.full_name || me?.user.display_name || me?.user.email || "";
 
@@ -169,10 +233,24 @@ export function Layout() {
               >
                 {group.items.map((item) => (
                   <li key={item.to}>
-                    <NavLink to={item.to} end={item.to === "/"}>
+                    <NavLink
+                      to={item.to}
+                      end={item.to === "/" || item.to === "/leave"}
+                      aria-describedby={item.badge ? `badge-${item.to.slice(1)}` : undefined}
+                    >
                       <item.icon size={20} aria-hidden="true" />
                       {t(item.label)}
+                      {item.badge ? (
+                        <span className="nav-badge" aria-hidden="true">
+                          {item.badge > 99 ? "99+" : item.badge}
+                        </span>
+                      ) : null}
                     </NavLink>
+                    {item.badge ? (
+                      <span id={`badge-${item.to.slice(1)}`} className="sr-only">
+                        {t("waitingForYou", { count: item.badge })}
+                      </span>
+                    ) : null}
                   </li>
                 ))}
               </ul>
@@ -204,6 +282,11 @@ export function Layout() {
           </button>
           <span className="topbar-context">{context}</span>
           {moduleOn(me, "people") && can(me, "people.employee.view") ? <PeopleSearch /> : null}
+          {me?.modules.some(
+            (m) => m.key === "notifications" && m.features.includes("notifications.in-app"),
+          ) ? (
+            <NotificationBell />
+          ) : null}
           <Menu
             label={t("accountMenu")}
             triggerClassName="account-button"

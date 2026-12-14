@@ -1,5 +1,6 @@
 import { Stack } from "expo-router";
 
+import { UnreadProvider } from "../../src/notifications/Unread";
 import { t } from "../../src/strings";
 import { fonts, useTheme } from "../../src/theme";
 
@@ -7,37 +8,52 @@ import { fonts, useTheme } from "../../src/theme";
 export default function SignedInLayout() {
   const theme = useTheme();
   return (
-    <Stack
-      screenOptions={{
-        headerStyle: { backgroundColor: theme.surface },
-        headerTintColor: theme.text,
-        headerTitleStyle: { fontFamily: fonts.semibold, fontSize: 17, color: theme.text },
-        headerShadowVisible: false,
-        contentStyle: { backgroundColor: theme.canvas },
-      }}
-    >
-      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-      <Stack.Screen name="employee/[id]" options={{ title: t("employeeTitle") }} />
-      <Stack.Screen name="employee/new" options={{ title: t("newEmployee") }} />
-      <Stack.Screen name="employee/edit" options={{ title: t("editEmployee") }} />
-      <Stack.Screen name="department/new" options={{ title: t("newDepartment") }} />
-      <Stack.Screen name="department/edit" options={{ title: t("editDepartment") }} />
-      <Stack.Screen name="branch/new" options={{ title: t("newBranch") }} />
-      <Stack.Screen name="branch/edit" options={{ title: t("editBranch") }} />
-      <Stack.Screen name="org-chart" options={{ title: t("orgChartTitle") }} />
-      <Stack.Screen name="department/[id]" options={{ title: t("departmentTitle") }} />
-      <Stack.Screen name="branch/[id]" options={{ title: t("branchTitle") }} />
-      <Stack.Screen name="admin/organization" options={{ title: t("adminOrganization") }} />
-      <Stack.Screen name="admin/users" options={{ title: t("adminUsers") }} />
-      <Stack.Screen name="admin/user/new" options={{ title: t("newUser") }} />
-      <Stack.Screen name="admin/user/[id]" options={{ title: t("accountLabel") }} />
-      <Stack.Screen name="admin/roles" options={{ title: t("adminAccessLevels") }} />
-      <Stack.Screen name="admin/role/new" options={{ title: t("newRole") }} />
-      <Stack.Screen name="admin/role/[id]" options={{ title: t("adminAccessLevels") }} />
-      <Stack.Screen name="admin/modules" options={{ title: t("adminModules") }} />
-      <Stack.Screen name="admin/audit" options={{ title: t("adminAudit") }} />
-      <Stack.Screen name="admin/logins" options={{ title: t("adminLogins") }} />
-      <Stack.Screen name="password" options={{ title: t("changePassword") }} />
-    </Stack>
+    <UnreadProvider>
+      <Stack
+        screenOptions={{
+          headerStyle: { backgroundColor: theme.surface },
+          headerTintColor: theme.text,
+          headerTitleStyle: { fontFamily: fonts.semibold, fontSize: 17, color: theme.text },
+          headerShadowVisible: false,
+          contentStyle: { backgroundColor: theme.canvas },
+        }}
+      >
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="employee/[id]" options={{ title: t("employeeTitle") }} />
+        <Stack.Screen name="employee/new" options={{ title: t("newEmployee") }} />
+        <Stack.Screen name="employee/edit" options={{ title: t("editEmployee") }} />
+        <Stack.Screen name="department/new" options={{ title: t("newDepartment") }} />
+        <Stack.Screen name="department/edit" options={{ title: t("editDepartment") }} />
+        <Stack.Screen name="branch/new" options={{ title: t("newBranch") }} />
+        <Stack.Screen name="branch/edit" options={{ title: t("editBranch") }} />
+        <Stack.Screen name="org-chart" options={{ title: t("orgChartTitle") }} />
+        <Stack.Screen name="department/[id]" options={{ title: t("departmentTitle") }} />
+        <Stack.Screen name="branch/[id]" options={{ title: t("branchTitle") }} />
+        <Stack.Screen name="admin/organization" options={{ title: t("adminOrganization") }} />
+        <Stack.Screen name="admin/users" options={{ title: t("adminUsers") }} />
+        <Stack.Screen name="admin/user/new" options={{ title: t("newUser") }} />
+        <Stack.Screen name="admin/user/[id]" options={{ title: t("accountLabel") }} />
+        <Stack.Screen name="admin/roles" options={{ title: t("adminAccessLevels") }} />
+        <Stack.Screen name="admin/role/new" options={{ title: t("newRole") }} />
+        <Stack.Screen name="admin/role/[id]" options={{ title: t("adminAccessLevels") }} />
+        <Stack.Screen name="admin/modules" options={{ title: t("adminModules") }} />
+        <Stack.Screen name="admin/audit" options={{ title: t("adminAudit") }} />
+        <Stack.Screen name="admin/logins" options={{ title: t("adminLogins") }} />
+        <Stack.Screen name="password" options={{ title: t("changePassword") }} />
+        <Stack.Screen name="notifications" options={{ title: t("notifications") }} />
+        <Stack.Screen name="approvals" options={{ title: t("approvals") }} />
+        <Stack.Screen name="approval/[id]" options={{ title: t("approvalDetail") }} />
+        <Stack.Screen name="admin/workflows" options={{ title: t("adminWorkflows") }} />
+        <Stack.Screen name="admin/workflow/[key]" options={{ title: t("workflowTitle") }} />
+        <Stack.Screen name="leave/index" options={{ title: t("leave") }} />
+        <Stack.Screen name="leave/request" options={{ title: t("leaveRequestTitle") }} />
+        <Stack.Screen name="leave/application/[id]" options={{ title: t("leaveApplication") }} />
+        <Stack.Screen name="leave/types" options={{ title: t("adminLeaveTypes") }} />
+        <Stack.Screen name="leave/type/new" options={{ title: t("leaveTypeNew") }} />
+        <Stack.Screen name="leave/type/[id]" options={{ title: t("leaveTypeEdit") }} />
+        <Stack.Screen name="leave/holidays" options={{ title: t("adminHolidays") }} />
+        <Stack.Screen name="leave/report" options={{ title: t("leaveReportTitle") }} />
+      </Stack>
+    </UnreadProvider>
   );
 }

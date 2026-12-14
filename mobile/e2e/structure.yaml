@@ -20,9 +20,10 @@ appId: dev.orgflow.mobile
 - takeScreenshot: 06-organization
 - tapOn:
     id: "segment-departments"
-- extendedWaitUntil:
-    visible: "Technology"
-    timeout: 10000
+- scrollUntilVisible:
+    element: "Technology"
+    direction: DOWN
+    timeout: 20000
 - scrollUntilVisible:
     element: "Engineering"
     direction: DOWN
@@ -49,9 +50,10 @@ appId: dev.orgflow.mobile
 - back
 - tapOn:
     id: "segment-departments"
-- extendedWaitUntil:
-    visible: "Technology"
-    timeout: 10000
+- scrollUntilVisible:
+    element: "Technology"
+    direction: DOWN
+    timeout: 20000
 - tapOn: "Technology"
 - extendedWaitUntil:
     visible:

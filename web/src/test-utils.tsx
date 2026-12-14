@@ -159,3 +159,66 @@ export function renderApp(path = "/") {
     </QueryClientProvider>,
   );
 }
+
+// --- shared by the notification, approval and leave tests ---------------------------------------
+
+export const csrf = http.get("*/api/v1/auth/csrf", () => HttpResponse.json({ csrf_token: "t" }));
+export const page = (results: unknown[], count = results.length) =>
+  HttpResponse.json({ count, page: 1, page_size: 20, results });
+
+export const FEATURES = ["leave.types", "leave.applications", "leave.balances", "leave.reports"];
+export const withLeave = (permissions: Record<string, string[]>, over: Partial<Me> = {}): Me => ({
+  ...ADMIN,
+  user: { ...ADMIN.user, display_name: "Asha Rahman" },
+  employee: { id: "e1", employee_code: "E1", full_name: "Asha Rahman", job_title: "Engineer" },
+  permissions,
+  modules: [
+    { key: "organization", features: [] },
+    { key: "people", features: [] },
+    { key: "accounts", features: [] },
+    { key: "notifications", features: ["notifications.in-app", "notifications.push"] },
+    { key: "approvals", features: [] },
+    { key: "leave", features: FEATURES },
+  ],
+  ...over,
+});
+
+/** The calls every signed-in page makes in the background. */
+export const background = (unread = 0, pending = 0) => [
+  csrf,
+  http.get("*/api/v1/employees/e1", () =>
+    HttpResponse.json({
+      id: "e1",
+      employee_code: "E1",
+      first_name: "Asha",
+      last_name: "Rahman",
+      full_name: "Asha Rahman",
+      job_title: "Engineer",
+      department: null,
+      branch: null,
+      manager: null,
+      status: "active",
+    }),
+  ),
+  http.get("*/api/v1/employees", () => page([])),
+  http.get("*/api/v1/notifications/unread-count", () => HttpResponse.json({ count: unread })),
+  http.get("*/api/v1/approvals/inbox", () =>
+    page(
+      Array.from({ length: pending }, (_, i) => ({
+        id: `r${i + 1}`,
+        subject_module: "leave",
+        subject_type: "leave.application",
+        title: "Annual leave",
+        summary: "3 Mar to 5 Mar",
+        status: "pending",
+        current_level: 1,
+        created_at: "2026-12-10T08:00:00Z",
+        decided_at: null,
+        requested_by: { id: "u9", name: "Mina Chowdhury" },
+      })),
+      pending,
+    ),
+  ),
+];
+
+export const APPLY = { "leave.application.apply": ["own"] };

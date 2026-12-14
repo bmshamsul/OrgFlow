@@ -30,6 +30,8 @@ import { PersonPicker, type PersonRef } from "../../../src/admin/PersonPicker";
 import { callingCountries, formatPhone } from "../../../src/admin/phone";
 import { useReferenceData } from "../../../src/referenceData";
 import { capitalize, longDay } from "../../../src/format";
+import { leaveAccess } from "../../../src/features";
+import { EmployeeLeave } from "../../../src/leave/EmployeeLeave";
 import { accessFor } from "../../../src/navigation";
 import { useSession } from "../../../src/SessionContext";
 import { t } from "../../../src/strings";
@@ -55,7 +57,7 @@ import {
   Txt,
 } from "../../../src/ui";
 
-type Tab = "job" | "contact" | "access";
+type Tab = "job" | "contact" | "access" | "leave";
 
 /** Read-only employee profile in two tabs, Job and Contact. The server returns only fields the
  * caller may see and 404 for employees outside the caller's scope. */
@@ -69,6 +71,7 @@ function EmployeeView({ id }: { id: string }) {
   const { me } = useSession();
   const access = accessFor(me);
   const admin = adminAccess(me);
+  const leave = leaveAccess(me);
   const countries = callingCountries(useReferenceData());
   const [employee, setEmployee] = useState<Employee | null>(null);
   const [missing, setMissing] = useState(false);
@@ -231,6 +234,9 @@ function EmployeeView({ id }: { id: string }) {
           { key: "contact", label: t("tabContact"), testID: "tab-contact" },
           ...(admin.viewAccess
             ? [{ key: "access", label: t("tabAccess"), testID: "tab-access" }]
+            : []),
+          ...(leave.viewBalances
+            ? [{ key: "leave", label: t("tabLeave"), testID: "tab-leave" }]
             : []),
         ]}
       />
@@ -405,6 +411,8 @@ function EmployeeView({ id }: { id: string }) {
             </SectionCard>
           ) : null}
         </>
+      ) : tab === "leave" && leave.viewBalances ? (
+        <EmployeeLeave employeeId={id} />
       ) : tab === "access" && admin.viewAccess ? (
         <AccessTab
           employee={employee}

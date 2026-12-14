@@ -17,3 +17,13 @@ export function Guard({ permission, children }: { permission: string; children: 
     </Screen>
   );
 }
+
+/** Shows the page only when ``when`` holds (a feature is on and the user holds its permission). */
+export function Allow({ when, children }: { when: boolean; children: ReactNode }) {
+  if (when) return children;
+  return (
+    <Screen centered testID="not-allowed">
+      <EmptyState icon={Lock} title={t("notAllowed")} />
+    </Screen>
+  );
+}

@@ -46,7 +46,29 @@ for email in ('revoked@example.invalid', 'deactivated@example.invalid', 'target@
     user = User.objects.create(email=email, display_name=email.split('@')[0].title(), password=password)
     UserRole.objects.create(user=user, role=reader)
 User.objects.create(email='forced@example.invalid', display_name='Forced', password=password, must_change_password=True)
-print('users: operator, revoked, deactivated, target, forced')
+
+# Leave journeys (P2-A): an employee with a line manager, the manager, and an HR officer, each
+# linked to an employee record. The Leave module itself is enabled by the journey through the UI.
+from orgflow.modules.people.models import Employee
+def leave_role(name, grants):
+    role = Role.objects.create(name=name)
+    for code, scope in grants:
+        RolePermission.objects.create(role=role, permission=Permission.objects.get(code=code), scope=scope)
+    return role
+staff = Employee.objects.filter(manager__isnull=False, status='active').order_by('employee_code').first()
+boss = staff.manager
+hr_person = Employee.objects.filter(status='active').exclude(pk__in=[staff.pk, boss.pk]).order_by('employee_code').first()
+leave_employee = leave_role('E2E leave employee', [('leave.application.apply', 'own'), ('people.employee.view', 'own')])
+leave_manager = leave_role('E2E leave manager', [('leave.application.apply', 'own'), ('leave.application.view', 'reports'), ('people.employee.view', 'reports')])
+leave_hr = leave_role('E2E leave HR', [('leave.type.manage', 'organization'), ('leave.balance.view', 'organization'), ('leave.balance.adjust', 'organization'), ('leave.report.view', 'organization'), ('leave.application.view', 'organization'), ('people.employee.view', 'organization')])
+for email, name, person, role in (
+    ('employee@example.invalid', 'E2E Employee', staff, leave_employee),
+    ('manager@example.invalid', 'E2E Manager', boss, leave_manager),
+    ('hr@example.invalid', 'E2E HR', hr_person, leave_hr),
+):
+    user = User.objects.create(email=email, display_name=name, password=password, employee=person)
+    UserRole.objects.create(user=user, role=role)
+print('users: operator, revoked, deactivated, target, forced, employee, manager, hr')
 "
 
 echo "== backend on :$API_PORT"

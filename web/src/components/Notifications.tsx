@@ -1,0 +1,184 @@
+import {
+  notificationsList,
+  notificationsRead,
+  notificationsReadAll,
+  notificationsUnreadCount,
+  type Notification,
+} from "@orgflow/api-client";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Bell, CheckCheck } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router";
+
+import { call } from "../api";
+import { t } from "../strings";
+import { RelativeTime } from "./ui";
+
+/** A link from the server is followed only when it is a path inside this app. */
+export function internalPath(link: string): string | null {
+  return link.startsWith("/") && !link.startsWith("//") && !link.includes("\\") ? link : null;
+}
+
+export function useUnreadCount(enabled = true) {
+  return useQuery({
+    enabled,
+    queryKey: ["notifications", "unread-count"],
+    queryFn: async () => (await call(notificationsUnreadCount())).count,
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: "always",
+    staleTime: 0,
+  });
+}
+
+export function useNotificationActions() {
+  const queryClient = useQueryClient();
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ["notifications"] });
+  const read = useMutation({
+    mutationFn: (id: string) => call(notificationsRead({ path: { notification_id: id } })),
+    onSuccess: refresh,
+  });
+  const readAll = useMutation({
+    mutationFn: () => call(notificationsReadAll()),
+    onSuccess: refresh,
+  });
+  return { read, readAll };
+}
+
+/** One notification: opening it marks it read and follows its link. */
+export function NotificationItem({ item, onOpen }: { item: Notification; onOpen?: () => void }) {
+  const navigate = useNavigate();
+  const { read } = useNotificationActions();
+  const target = internalPath(item.link);
+  const unread = item.read_at === null;
+  const open = () => {
+    if (unread) read.mutate(item.id);
+    onOpen?.();
+    if (target) navigate(target);
+  };
+  return (
+    <li className={`notification${unread ? " notification-unread" : ""}`}>
+      <button type="button" className="notification-main" onClick={open}>
+        <span className="notification-dot" aria-hidden="true" />
+        <span className="notification-text">
+          <span className="notification-title">
+            {item.title}
+            {unread ? <span className="sr-only"> ({t("unread")})</span> : null}
+          </span>
+          {item.body ? <span className="notification-body">{item.body}</span> : null}
+          <span className="notification-time">
+            <RelativeTime value={item.created_at} />
+          </span>
+        </span>
+      </button>
+      {unread ? (
+        <button
+          type="button"
+          className="link-button notification-mark"
+          onClick={() => read.mutate(item.id)}
+        >
+          {t("markRead")}
+          <span className="sr-only">: {item.title}</span>
+        </button>
+      ) : null}
+    </li>
+  );
+}
+
+/** Bell in the top bar: unread count, the latest notifications, mark all read. */
+export function NotificationBell() {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const unread = useUnreadCount();
+  const count = unread.data ?? 0;
+  const latest = useQuery({
+    enabled: open,
+    queryKey: ["notifications", "latest"],
+    queryFn: () => call(notificationsList({ query: { page_size: 8 } })),
+  });
+  const { readAll } = useNotificationActions();
+
+  useEffect(() => {
+    if (!open) return;
+    const away = (event: PointerEvent) => {
+      if (!box.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        trigger.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const label = count > 0 ? t("notificationsUnread", { count }) : t("notifications");
+  const rows = latest.data?.results ?? [];
+  return (
+    <div className="bell" ref={box}>
+      <button
+        ref={trigger}
+        type="button"
+        className="icon-button bell-button"
+        aria-label={label}
+        aria-expanded={open}
+        aria-controls="notification-panel"
+        onClick={() => setOpen((value) => !value)}
+      >
+        <Bell size={20} aria-hidden="true" />
+        {count > 0 ? (
+          <span className="bell-badge" aria-hidden="true">
+            {count > 99 ? "99+" : count}
+          </span>
+        ) : null}
+      </button>
+      {open ? (
+        <section
+          id="notification-panel"
+          className="bell-panel"
+          aria-label={t("latestNotifications")}
+        >
+          <header className="bell-head">
+            <h2>{t("notifications")}</h2>
+            <button
+              type="button"
+              className="link-button"
+              disabled={count === 0 || readAll.isPending}
+              onClick={() => readAll.mutate()}
+            >
+              <CheckCheck size={14} aria-hidden="true" />
+              {t("markAllRead")}
+            </button>
+          </header>
+          {latest.isPending ? (
+            <p className="muted bell-empty" role="status">
+              {t("loading")}
+            </p>
+          ) : latest.error ? (
+            <p className="field-error bell-empty" role="alert">
+              {t("notificationsFailed")}
+            </p>
+          ) : rows.length === 0 ? (
+            <p className="muted bell-empty">{t("noNotifications")}</p>
+          ) : (
+            <ul className="notification-list">
+              {rows.map((item) => (
+                <NotificationItem key={item.id} item={item} onOpen={() => setOpen(false)} />
+              ))}
+            </ul>
+          )}
+          <footer className="bell-foot">
+            <Link to="/notifications" onClick={() => setOpen(false)}>
+              {t("seeAllNotifications")}
+            </Link>
+          </footer>
+        </section>
+      ) : null}
+    </div>
+  );
+}

@@ -1,0 +1,130 @@
+# Leave round trip (P2-A): an employee requests a day of leave on the phone, the line manager gets
+# the notification and approves it, and the employee is told. Run by scripts/e2e-mobile.sh.
+# Env: SERVER, HOST, EMAIL and PASSWORD (the employee), APPROVER_EMAIL (the line manager; same PASSWORD).
+# Needs: the leave module on, the employee holding leave.application.apply, no weekly off days.
+appId: dev.orgflow.mobile
+---
+- launchApp:
+    clearState: true
+- runFlow: connect-and-sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: "home-leave"
+    timeout: 20000
+- assertVisible:
+    id: "notification-bell"
+- takeScreenshot: leave-01-home
+# Balance of Annual leave on Home, then the request form.
+- assertVisible:
+    id: "balance-available-AL"
+- tapOn:
+    id: "home-leave-request"
+- extendedWaitUntil:
+    visible:
+      id: "leave-type"
+    timeout: 10000
+- tapOn:
+    id: "leave-type"
+- tapOn: "Annual"
+- tapOn:
+    id: "leave-start"
+- tapOn:
+    id: "leave-start-today"
+- extendedWaitUntil:
+    visible:
+      id: "leave-preview-days"
+    timeout: 15000
+- assertVisible: "Working days counted: 1 day"
+- tapOn:
+    id: "leave-reason"
+- inputText: "Maestro leave"
+- hideKeyboard
+- takeScreenshot: leave-02-request
+- tapOn:
+    id: "leave-submit"
+- extendedWaitUntil:
+    visible: "Leave requested."
+    timeout: 15000
+- assertVisible: "Pending"
+- takeScreenshot: leave-03-submitted
+# Sign out and sign in as the line manager.
+- back
+- tapOn:
+    id: "section-profile"
+- scrollUntilVisible:
+    element:
+      id: "sign-out"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "sign-out"
+- runFlow:
+    file: sign-in-again.yaml
+    env:
+      EMAIL: ${APPROVER_EMAIL}
+# The manager sees the request on Home and in the notifications.
+- extendedWaitUntil:
+    visible:
+      id: "home-approvals"
+    timeout: 20000
+- assertVisible: "1 waiting for you"
+- assertVisible:
+    id: "notification-badge"
+- takeScreenshot: leave-04-approver-home
+- tapOn:
+    id: "notification-bell"
+- extendedWaitUntil:
+    visible:
+      id: "notifications"
+    timeout: 10000
+- takeScreenshot: leave-05-notifications
+- tapOn: "Leave request from.*"
+- extendedWaitUntil:
+    visible:
+      id: "approval-approve"
+    timeout: 15000
+- assertVisible:
+    id: "approval-field-leave_type"
+- takeScreenshot: leave-06-approval
+- tapOn:
+    id: "approval-approve"
+- extendedWaitUntil:
+    visible:
+      id: "approval-confirm"
+    timeout: 5000
+- tapOn:
+    id: "approval-confirm-confirm"
+- extendedWaitUntil:
+    visible: "Request approved."
+    timeout: 15000
+- takeScreenshot: leave-07-approved
+# Back out and sign out; the employee is told.
+- back
+- back
+- tapOn:
+    id: "section-profile"
+- scrollUntilVisible:
+    element:
+      id: "sign-out"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "sign-out"
+- runFlow: sign-in-again.yaml
+- extendedWaitUntil:
+    visible:
+      id: "notification-badge"
+    timeout: 20000
+- tapOn:
+    id: "notification-bell"
+- extendedWaitUntil:
+    visible: "Request approved"
+    timeout: 15000
+- takeScreenshot: leave-08-employee-notified
+- tapOn: "Request approved"
+- extendedWaitUntil:
+    visible:
+      id: "approval-detail"
+    timeout: 15000
+- assertVisible: "Approved"
+- takeScreenshot: leave-09-approval-approved

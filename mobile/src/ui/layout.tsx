@@ -39,6 +39,8 @@ type ScreenProps = {
   header?: ReactNode;
   /** Rendered over the content, e.g. a Snackbar. */
   overlay?: ReactNode;
+  /** At the end of the app bar (the notification bell on the tab screens). */
+  trailing?: ReactNode;
   testID?: string;
 };
 
@@ -54,6 +56,7 @@ export function Screen({
   contentStyle,
   overlay,
   header,
+  trailing,
   testID,
 }: ScreenProps) {
   const theme = useTheme();
@@ -72,7 +75,7 @@ export function Screen({
       edges={edges}
       testID={testID}
     >
-      {title ? <AppBar title={title} subtitle={subtitle} /> : null}
+      {title ? <AppBar title={title} subtitle={subtitle} trailing={trailing} /> : null}
       {header ? <View style={styles.pinned}>{header}</View> : null}
       <KeyboardAvoidingView
         style={styles.fill}

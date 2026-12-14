@@ -32,6 +32,7 @@ import { adminAccess } from "../../../src/admin/permissions";
 import { departmentTree } from "../../../src/departmentTree";
 import { capitalize } from "../../../src/format";
 import { accessFor } from "../../../src/navigation";
+import { NotificationBell } from "../../../src/notifications/NotificationBell";
 import { useSession } from "../../../src/SessionContext";
 import { t } from "../../../src/strings";
 import { countryName, currencyName, useReferenceData } from "../../../src/referenceData";
@@ -112,6 +113,7 @@ export default function OrganizationScreen() {
   return (
     <Screen
       title={t("organization")}
+      trailing={<NotificationBell />}
       overlay={
         mode === "departments" && admin.manageDepartments ? (
           <Fab

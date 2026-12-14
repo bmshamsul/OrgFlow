@@ -18,7 +18,9 @@ import {
   monthParts,
   shortDay,
 } from "../../../src/format";
+import { AwayTodayCard, MyLeaveCard, PendingApprovalsCard } from "../../../src/leave/HomeCards";
 import { accessFor } from "../../../src/navigation";
+import { NotificationBell } from "../../../src/notifications/NotificationBell";
 import { useSession } from "../../../src/SessionContext";
 import { t } from "../../../src/strings";
 import { space, useTheme } from "../../../src/theme";
@@ -132,11 +134,16 @@ export default function Home() {
   return (
     <Screen
       title={greetingFor(firstNameOf(me))}
+      trailing={<NotificationBell />}
       subtitle={dateLine()}
       refreshing={refreshing}
       onRefresh={access.directory ? refresh : undefined}
       testID="home"
     >
+      <PendingApprovalsCard />
+      <MyLeaveCard />
+      <AwayTodayCard />
+
       {access.directory ? <Dashboard summary={summary} failed={summaryFailed} /> : null}
 
       <SectionCard title={t("you")} padded={false}>
