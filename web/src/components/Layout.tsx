@@ -8,9 +8,11 @@ import {
   CalendarRange,
   CheckSquare,
   CircleUser,
+  ClipboardList,
   FileBarChart,
   GitBranch,
   History,
+  IdCard,
   LayoutDashboard,
   LogOut,
   MapPin,
@@ -31,6 +33,7 @@ import { call } from "../api";
 import markImage from "../assets/brand/mark-128.png";
 import wordmark from "../assets/brand/wordmark.png";
 import wordmarkDark from "../assets/brand/wordmark-dark.png";
+import { hrOn } from "../hrData";
 import { approvalsAvailable, usePendingApprovals, useApprovalsAvailable } from "../leaveData";
 import { can, featureOn, moduleOn } from "../permissions";
 import { useSession } from "../session";
@@ -81,6 +84,12 @@ export function navigation(me: ReturnType<typeof useSession>["me"], pending = 0)
           label: "branches",
           icon: MapPin,
           visible: moduleOn(me, "organization"),
+        },
+        {
+          to: "/my-hr",
+          label: "hrNavMine",
+          icon: IdCard,
+          visible: hrOn(me) && Boolean(me?.employee),
         },
         {
           to: "/approvals",
@@ -138,6 +147,12 @@ export function navigation(me: ReturnType<typeof useSession>["me"], pending = 0)
           label: "modules",
           icon: Blocks,
           visible: can(me, "modules.config.manage"),
+        },
+        {
+          to: "/settings/hr",
+          label: "hrNavSettings",
+          icon: ClipboardList,
+          visible: hrOn(me) && can(me, "hr.field.manage"),
         },
         {
           to: "/settings/approvals",

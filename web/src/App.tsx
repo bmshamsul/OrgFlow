@@ -11,6 +11,8 @@ import { EmployeeCreate, EmployeeDetail, EmployeeList } from "./pages/Employees"
 import { ApprovalDetail, ApprovalsPage } from "./pages/Approvals";
 import { ApprovalWorkflowsPage } from "./pages/ApprovalWorkflows";
 import { LeaveApplicationPage, LeaveRequest, MyLeave } from "./pages/Leave";
+import { HrSettings } from "./pages/HrSettings";
+import { MyHr } from "./pages/MyHr";
 import { LeaveSettings } from "./pages/LeaveAdmin";
 import { LeaveReport } from "./pages/LeaveReport";
 import { TeamLeave } from "./pages/LeaveTeam";
@@ -64,6 +66,8 @@ function AppRoutes() {
             </Guard>
           }
         />
+        <Route path="my-hr" element={<MyHr />} />
+        <Route path="settings/hr" element={<HrSettings />} />
         <Route path="leave" element={<MyLeave />} />
         <Route path="leave/request" element={<LeaveRequest />} />
         <Route path="leave/team" element={<TeamLeave />} />

@@ -5,6 +5,7 @@ import { useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
+  ScrollView,
   StyleSheet,
   TextInput,
   View,
@@ -263,7 +264,8 @@ export function SegmentedControl({
   );
 }
 
-/** Underlined tabs inside a screen (profile Job and Contact), the BambooHR mobile pattern. */
+/** Underlined tabs inside a screen (profile Job and Contact), the BambooHR mobile pattern. Up to
+ * four tabs share the width; more scroll sideways. */
 export function TabsBar({
   tabs,
   value,
@@ -274,27 +276,45 @@ export function TabsBar({
   onChange: (key: string) => void;
 }) {
   const theme = useTheme();
+  const scrolls = tabs.length > 4;
+  const items = tabs.map((tab) => {
+    const selected = tab.key === value;
+    return (
+      <Pressable
+        key={tab.key}
+        accessibilityRole="tab"
+        accessibilityLabel={tab.label}
+        accessibilityState={{ selected }}
+        onPress={() => onChange(tab.key)}
+        testID={tab.testID}
+        android_ripple={{ color: theme.ripple }}
+        style={[
+          styles.tab,
+          scrolls && styles.tabScrolling,
+          { borderBottomColor: selected ? theme.primary : "transparent" },
+        ]}
+      >
+        <Txt variant="label" tone={selected ? "primary" : "secondary"} numberOfLines={1}>
+          {tab.label}
+        </Txt>
+      </Pressable>
+    );
+  });
+  if (scrolls)
+    return (
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        accessibilityRole="tablist"
+        style={[styles.tabsScroll, { borderBottomColor: theme.border }]}
+        contentContainerStyle={styles.tabsScrollContent}
+      >
+        {items}
+      </ScrollView>
+    );
   return (
     <View accessibilityRole="tablist" style={[styles.tabsBar, { borderBottomColor: theme.border }]}>
-      {tabs.map((tab) => {
-        const selected = tab.key === value;
-        return (
-          <Pressable
-            key={tab.key}
-            accessibilityRole="tab"
-            accessibilityLabel={tab.label}
-            accessibilityState={{ selected }}
-            onPress={() => onChange(tab.key)}
-            testID={tab.testID}
-            android_ripple={{ color: theme.ripple }}
-            style={[styles.tab, { borderBottomColor: selected ? theme.primary : "transparent" }]}
-          >
-            <Txt variant="label" tone={selected ? "primary" : "secondary"} numberOfLines={1}>
-              {tab.label}
-            </Txt>
-          </Pressable>
-        );
-      })}
+      {items}
     </View>
   );
 }
@@ -395,6 +415,9 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   tabsBar: { flexDirection: "row", borderBottomWidth: StyleSheet.hairlineWidth },
+  tabsScroll: { flexGrow: 0, borderBottomWidth: StyleSheet.hairlineWidth },
+  tabsScrollContent: { flexGrow: 1 },
+  tabScrolling: { flex: 0, paddingHorizontal: space.lg },
   tab: {
     flex: 1,
     minHeight: touch,

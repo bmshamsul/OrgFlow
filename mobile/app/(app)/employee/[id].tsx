@@ -31,6 +31,11 @@ import { callingCountries, formatPhone } from "../../../src/admin/phone";
 import { useReferenceData } from "../../../src/referenceData";
 import { capitalize, longDay } from "../../../src/format";
 import { leaveAccess } from "../../../src/features";
+import { hrAccess } from "../../../src/hr/access";
+import { HrDocuments } from "../../../src/hr/Documents";
+import { HrHistory } from "../../../src/hr/History";
+import { EmployeeOnboarding } from "../../../src/hr/Onboarding";
+import { HrProfile } from "../../../src/hr/Profile";
 import { EmployeeLeave } from "../../../src/leave/EmployeeLeave";
 import { accessFor } from "../../../src/navigation";
 import { useSession } from "../../../src/SessionContext";
@@ -57,7 +62,7 @@ import {
   Txt,
 } from "../../../src/ui";
 
-type Tab = "job" | "contact" | "access" | "leave";
+type Tab = "job" | "contact" | "hr" | "documents" | "history" | "onboarding" | "access" | "leave";
 
 /** Read-only employee profile in two tabs, Job and Contact. The server returns only fields the
  * caller may see and 404 for employees outside the caller's scope. */
@@ -72,6 +77,7 @@ function EmployeeView({ id }: { id: string }) {
   const access = accessFor(me);
   const admin = adminAccess(me);
   const leave = leaveAccess(me);
+  const hr = hrAccess(me);
   const countries = callingCountries(useReferenceData());
   const [employee, setEmployee] = useState<Employee | null>(null);
   const [missing, setMissing] = useState(false);
@@ -232,6 +238,16 @@ function EmployeeView({ id }: { id: string }) {
         tabs={[
           { key: "job", label: t("tabJob"), testID: "tab-job" },
           { key: "contact", label: t("tabContact"), testID: "tab-contact" },
+          ...(hr.viewProfile ? [{ key: "hr", label: t("hrTabHr"), testID: "tab-hr" }] : []),
+          ...(hr.viewDocuments
+            ? [{ key: "documents", label: t("hrTabDocuments"), testID: "tab-documents" }]
+            : []),
+          ...(hr.viewHistory
+            ? [{ key: "history", label: t("hrTabHistory"), testID: "tab-history" }]
+            : []),
+          ...(hr.viewOnboarding
+            ? [{ key: "onboarding", label: t("hrTabOnboarding"), testID: "tab-onboarding" }]
+            : []),
           ...(admin.viewAccess
             ? [{ key: "access", label: t("tabAccess"), testID: "tab-access" }]
             : []),
@@ -411,6 +427,14 @@ function EmployeeView({ id }: { id: string }) {
             </SectionCard>
           ) : null}
         </>
+      ) : tab === "hr" && hr.viewProfile ? (
+        <HrProfile employeeId={id} canSeePrivate={hr.viewPrivate} notify={setMessage} />
+      ) : tab === "documents" && hr.viewDocuments ? (
+        <HrDocuments employeeId={id} canManage={hr.manageDocuments} notify={setMessage} />
+      ) : tab === "history" && hr.viewHistory ? (
+        <HrHistory employeeId={id} canManage={hr.manageHistory} notify={setMessage} />
+      ) : tab === "onboarding" && hr.viewOnboarding ? (
+        <EmployeeOnboarding employeeId={id} canManage={hr.manageOnboarding} notify={setMessage} />
       ) : tab === "leave" && leave.viewBalances ? (
         <EmployeeLeave employeeId={id} />
       ) : tab === "access" && admin.viewAccess ? (

@@ -173,4 +173,25 @@ ApprovalLevel.objects.filter(workflow__subject_type='leave.application').update(
 print('leave approval levels wait for an approver on leave')"
 echo "== flow: leave: a superior two levels up approves from the team tab"
 "$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$JUNIOR_EMAIL" -e SUPERIOR_EMAIL="$ADMIN_EMAIL" -e PASSWORD="$PASSWORD" leave-superior-approves.yaml
+# HR records (P2-B): switched on only now, so the earlier flows run as before. A required onboarding
+# field, a default onboarding template with one HR task, and an "HR e2e" access level for the
+# Administrator account (the Administrator holds no HR data rights of its own).
+ORGFLOW_DB_USER=orgflow_migrator manage shell -v0 -c "
+from orgflow.modules.accounts.interface import User
+from orgflow.modules.accounts.models import Permission, Role, RolePermission, UserRole
+from orgflow.modules.audit.services import SYSTEM_ACTOR
+from orgflow.modules.hr.models import HrField, HrFieldSection, OnboardingTaskTemplate, OnboardingTemplate
+from orgflow.modules.modules import services as module_services
+module_services.set_module('hr', True, actor=SYSTEM_ACTOR)
+HrField.objects.create(key='tshirt_size', label='T-shirt size', field_type='text', section=HrFieldSection.objects.get(key='personal'), required=True, on_onboarding=True, order=999)
+template = OnboardingTemplate.objects.create(name='E2E onboarding', is_default=True)
+OnboardingTaskTemplate.objects.create(template=template, order=10, title='Issue laptop', assignee_rule='hr', due_offset_days=0)
+role = Role.objects.create(name='HR e2e', description='HR records for the E2E flow')
+for code in ('hr.profile.view', 'hr.profile.update', 'hr.onboarding.view', 'hr.onboarding.manage'):
+    RolePermission.objects.create(role=role, permission=Permission.objects.get(code=code), scope='organization')
+UserRole.objects.create(user=User.objects.get(email='$ADMIN_EMAIL'), role=role)
+print('hr module on; required onboarding field T-shirt size; default template E2E onboarding')"
+sleep 3  # the API re-reads module state every ORGFLOW_MODULE_STATE_TTL_SECONDS (2 s by default)
+echo "== flow: HR: add an employee with a required HR field, then mark an onboarding task done"
+"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" "${ADMIN[@]}" hr-onboarding.yaml
 echo "== all mobile E2E flows passed; screenshots in $OUT"

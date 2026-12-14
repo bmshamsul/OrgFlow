@@ -104,7 +104,7 @@ export function WorkflowList() {
   );
 }
 
-function UserChoice({
+export function UserChoice({
   label,
   value,
   error,

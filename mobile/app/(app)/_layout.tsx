@@ -53,6 +53,14 @@ export default function SignedInLayout() {
         <Stack.Screen name="leave/type/[id]" options={{ title: t("leaveTypeEdit") }} />
         <Stack.Screen name="leave/holidays" options={{ title: t("adminHolidays") }} />
         <Stack.Screen name="leave/report" options={{ title: t("leaveReportTitle") }} />
+        <Stack.Screen name="hr/me" options={{ title: t("hrMyRecord") }} />
+        <Stack.Screen name="hr/fields" options={{ title: t("adminHrFields") }} />
+        <Stack.Screen name="hr/field/new" options={{ title: t("hrAddField") }} />
+        <Stack.Screen name="hr/field/[id]" options={{ title: t("hrEditField") }} />
+        <Stack.Screen name="hr/document-types" options={{ title: t("adminHrDocumentTypes") }} />
+        <Stack.Screen name="hr/templates" options={{ title: t("adminHrTemplates") }} />
+        <Stack.Screen name="hr/template/new" options={{ title: t("hrAddTemplate") }} />
+        <Stack.Screen name="hr/template/[id]" options={{ title: t("hrEditTemplate") }} />
       </Stack>
     </UnreadProvider>
   );

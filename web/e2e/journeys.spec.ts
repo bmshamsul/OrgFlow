@@ -1099,3 +1099,293 @@ test("leave and approval pages fit a phone-sized screen", async ({ browser, prob
   await expectAccessible(employee);
   await employee.context().close();
 });
+
+// --- Phase 2, P2-B: HR records --------------------------------------------------------------------
+
+const RECORDS = "hrrecords@example.invalid";
+const PDF = {
+  name: "safety.pdf",
+  mimeType: "application/pdf",
+  buffer: Buffer.from("%PDF-1.4\n%%EOF\n"),
+};
+let newcomer = ""; // the employee HR adds in the second journey
+let newcomerUrl = "";
+
+test("an administrator turns HR on and adds a required onboarding field, a document type and a template", async ({
+  page,
+}) => {
+  await signInOk(page, OPERATOR);
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  await openNavigation(page);
+  await expect(nav.getByRole("link", { name: "HR settings", exact: true })).toHaveCount(0);
+  await goTo(page, "Modules");
+  const toggle = page.getByRole("switch", { name: "Human resources", exact: true });
+  await expect(toggle).not.toBeChecked();
+  await toggle.click();
+  await expect(toggle).toBeChecked();
+  await goTo(page, "HR settings");
+  await expect(page.getByRole("heading", { name: "HR settings", exact: true })).toBeVisible();
+  // The approved personal and employment fields are there, marked as built in.
+  const personal = page.getByRole("list", { name: "Personal", exact: true });
+  await expect(personal.locator("strong", { hasText: "Date of birth" })).toBeVisible();
+  await expect(personal.getByText("Built in").first()).toBeVisible();
+  await expectAccessible(page);
+
+  // A custom required single-choice field shown when adding an employee.
+  await page.getByRole("button", { name: "Add field to Personal" }).click();
+  let dialog = page.getByRole("dialog", { name: "Add field" });
+  await dialog.getByLabel("Label", { exact: true }).fill("Blood group");
+  await dialog.getByLabel("Field type", { exact: true }).selectOption({ label: "One choice" });
+  for (const [index, name] of ["A+", "B+", "O+"].entries()) {
+    await dialog.getByRole("button", { name: "Add choice" }).click();
+    await dialog.getByLabel(`Choice ${index + 1}`, { exact: true }).fill(name);
+  }
+  const preview = dialog.getByRole("region", { name: "Preview" });
+  await expect(preview.getByRole("radio", { name: "A+" })).toBeVisible();
+  await dialog.getByRole("switch", { name: "Required", exact: true }).check();
+  await dialog.getByRole("switch", { name: "Show when adding an employee" }).check();
+  await dialog.getByRole("switch", { name: "Employee can edit" }).check();
+  await expectAccessible(page);
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Field added")).toBeVisible();
+  await expect(personal.locator("strong", { hasText: "Blood group" })).toBeVisible();
+
+  // A built-in field keeps its type.
+  await page.getByRole("button", { name: "Edit Gender" }).click();
+  dialog = page.getByRole("dialog", { name: "Edit field" });
+  await expect(dialog.getByLabel("Field type", { exact: true })).toBeDisabled();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+
+  // Fields can be moved without dragging.
+  await page.getByRole("button", { name: "Move Blood group up" }).click();
+  await expect(page.getByRole("button", { name: "Move Blood group down" })).toBeEnabled();
+
+  await page.getByRole("tab", { name: "Document types" }).click();
+  await page.getByRole("button", { name: "Add document type" }).click();
+  dialog = page.getByRole("dialog", { name: "Add document type" });
+  await dialog.getByLabel("Name", { exact: true }).fill("Certificate");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Document type added")).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Certificate", exact: true })).toBeVisible();
+  await expectAccessible(page);
+
+  await page.getByRole("tab", { name: "Onboarding templates" }).click();
+  await page.getByRole("button", { name: "Add template" }).click();
+  dialog = page.getByRole("dialog", { name: "Add template" });
+  await dialog.getByLabel("Template name", { exact: true }).fill("Standard onboarding");
+  await dialog.getByRole("switch", { name: "Start automatically for every new employee" }).check();
+  await dialog.getByRole("button", { name: "Add task" }).click();
+  await dialog.getByLabel("Task 1 title", { exact: true }).fill("Order laptop");
+  await dialog.getByRole("button", { name: "Add task" }).click();
+  await dialog.getByLabel("Task 2 title", { exact: true }).fill("Welcome chat");
+  await dialog
+    .getByLabel("Who does task 2", { exact: true })
+    .selectOption({ label: "The line manager" });
+  await dialog.getByLabel("Days after the start for task 2", { exact: true }).fill("3");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Template added")).toBeVisible();
+  await expect(
+    page.getByRole("list", { name: "Standard onboarding" }).getByText("Order laptop"),
+  ).toBeVisible();
+  await expectAccessible(page);
+});
+
+test("HR adds an employee, must fill the new field, and the profile shows it with the onboarding tasks", async ({
+  browser,
+  problems,
+}) => {
+  const hr = await signedInPage(browser, RECORDS, problems);
+  newcomer = `Hira${run} Records`;
+  await hr.goto("/employees/new");
+  await hr.getByLabel("First name").fill(`Hira${run}`);
+  await hr.getByLabel("Last name").fill("Records");
+  // The new field is asked in the first step and cannot be skipped.
+  await expect(hr.getByRole("group", { name: "Blood group" })).toBeVisible();
+  await hr.getByRole("button", { name: "Continue" }).click();
+  await expect(hr.getByText("This field is required.")).toBeVisible();
+  await expect(hr.getByLabel("First name")).toBeVisible();
+  await hr.getByRole("radio", { name: "A+" }).check();
+  await expectAccessible(hr);
+  await hr.getByRole("button", { name: "Continue" }).click();
+  await pick(hr, "Branch");
+  await pick(hr, "Department");
+  await hr.getByRole("button", { name: "Add employee" }).click();
+  await expect(hr.getByText(`${newcomer} was added`)).toBeVisible();
+  await expect(hr.getByText("HR details saved")).toBeVisible();
+  await hr.getByRole("link", { name: "Open profile" }).click();
+  await expect(hr.getByRole("heading", { name: newcomer })).toBeVisible();
+  newcomerUrl = new URL(hr.url()).pathname;
+
+  // The profile shows the value; nothing is missing.
+  const row = hr.locator(".detail-row").filter({ hasText: "Blood group" });
+  await expect(row.getByText("A+", { exact: true })).toBeVisible();
+  await expect(hr.getByText(/required field/)).toHaveCount(0);
+  await expectAccessible(hr);
+
+  // History starts with the joining entry; the default template gave the first tasks.
+  await hr.getByRole("tab", { name: "History" }).click();
+  await expect(hr.getByText("Joined", { exact: false }).first()).toBeVisible();
+  await expectAccessible(hr);
+  await hr.getByRole("tab", { name: "Onboarding" }).click();
+  const checklist = hr.getByRole("region", { name: "Standard onboarding" });
+  await expect(checklist.locator("strong", { hasText: "Order laptop" })).toBeVisible();
+  await expect(checklist.getByText(/0 of 2 done/)).toBeVisible();
+  await expectAccessible(hr);
+
+  // Marking a task done.
+  await checklist.getByRole("button", { name: "Mark Order laptop done" }).click();
+  await expect(hr.getByText("Task updated")).toBeVisible();
+  await expect(checklist.getByText(/1 of 2 done/)).toBeVisible();
+  await expect(checklist.getByRole("button", { name: "Reopen Order laptop" })).toBeVisible();
+  await hr.context().close();
+});
+
+test("a history note is added and an employee record that lacks the field shows it as missing", async ({
+  browser,
+  problems,
+}) => {
+  const hr = await signedInPage(browser, RECORDS, problems);
+  await hr.goto(newcomerUrl);
+  await hr.getByRole("tab", { name: "History" }).click();
+  await hr.getByRole("button", { name: "Add note" }).click();
+  const dialog = hr.getByRole("dialog", { name: "Add an entry" });
+  await dialog.getByLabel("Text", { exact: true }).fill(`Completed induction ${run}`);
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(hr.getByText("Entry added")).toBeVisible();
+  await expect(hr.getByText(`Completed induction ${run}`)).toBeVisible();
+
+  // An existing employee has no blood group yet: the profile says what is missing.
+  const found = (await (
+    await hr.request.get("/api/v1/employees?page_size=5&status=active")
+  ).json()) as { results: { id: string; full_name: string }[] };
+  const other = found.results.find((e) => e.full_name !== newcomer);
+  await hr.goto(`/employees/${other?.id}`);
+  await expect(hr.getByText("1 required field missing")).toBeVisible();
+  await expectAccessible(hr);
+  await hr.context().close();
+});
+
+test("an employee edits an allowed field on My HR record and sees the rest read-only", async ({
+  browser,
+  problems,
+}) => {
+  const employee = await signedInPage(browser, EMPLOYEE, problems);
+  await goTo(employee, "My HR record");
+  await expect(employee.getByRole("heading", { name: "My HR record", exact: true })).toBeVisible();
+  await expectAccessible(employee);
+  await employee.getByRole("button", { name: "Edit Personal" }).click();
+  // Only the field marked "Employee can edit" is in the form.
+  await expect(employee.getByRole("group", { name: "Blood group" })).toBeVisible();
+  await expect(employee.getByLabel("Date of birth")).toHaveCount(0);
+  await employee.getByRole("radio", { name: "B+" }).check();
+  await employee.getByRole("button", { name: "Save" }).click();
+  await expect(employee.getByText("Personal saved")).toBeVisible();
+  const row = employee.locator(".detail-row").filter({ hasText: "Blood group" });
+  await expect(row.getByText("B+", { exact: true })).toBeVisible();
+  await expectAccessible(employee);
+  await employee.context().close();
+});
+
+test("HR uploads a document with an expiry date, and HR and the employee can download it", async ({
+  browser,
+  problems,
+}) => {
+  const employee = await signedInPage(browser, EMPLOYEE, problems);
+  const employeeName = await whoAmI(employee);
+  const hr = await signedInPage(browser, RECORDS, problems);
+  const found = (await (
+    await hr.request.get(`/api/v1/employees?q=${encodeURIComponent(employeeName)}`)
+  ).json()) as { results: { id: string }[] };
+  await hr.goto(`/employees/${found.results[0]?.id}?tab=documents`);
+  await hr.getByRole("button", { name: "Add document" }).click();
+  const dialog = hr.getByRole("dialog", { name: "Add document" });
+  await pick(dialog, "Document type", "Certificate");
+  await dialog.getByLabel("Title", { exact: true }).fill(`Safety certificate ${run}`);
+  await dialog.getByLabel("File", { exact: true }).setInputFiles(PDF);
+  await expect(dialog.getByText("safety.pdf").first()).toBeVisible();
+  const soon = new Date();
+  soon.setDate(soon.getDate() + 10);
+  await dialog.getByLabel("Expires on", { exact: true }).fill(isoDay(soon));
+  await expectAccessible(hr);
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(hr.getByText("Document added")).toBeVisible();
+  const list = hr.getByRole("list", { name: "Documents", exact: true });
+  const doc = list.getByRole("listitem").filter({ hasText: `Safety certificate ${run}` });
+  await expect(doc).toBeVisible();
+  await expect(doc.getByText("Expires soon")).toBeVisible();
+  await expectAccessible(hr);
+  const hrDownload = hr.waitForEvent("download");
+  await doc.getByRole("button", { name: /safety\.pdf/ }).click();
+  expect((await hrDownload).suggestedFilename()).toBe("safety.pdf");
+
+  // The employee sees the document on My HR record and can open it.
+  await goTo(employee, "My HR record");
+  await employee.getByRole("tab", { name: "Documents" }).click();
+  const mine = employee
+    .getByRole("list", { name: "Documents", exact: true })
+    .getByRole("listitem")
+    .filter({ hasText: `Safety certificate ${run}` });
+  await expect(mine).toBeVisible();
+  await expect(mine.getByRole("button", { name: /Delete/ })).toHaveCount(0);
+  const ownDownload = employee.waitForEvent("download");
+  await mine.getByRole("button", { name: /safety\.pdf/ }).click();
+  expect((await ownDownload).suggestedFilename()).toBe("safety.pdf");
+  await employee.getByRole("tab", { name: "My tasks" }).click();
+  await expect(employee.getByRole("heading", { name: "My tasks" })).toBeVisible();
+
+  // HR removes it; it disappears for both.
+  await doc.getByRole("button", { name: /Delete/ }).click();
+  await hr
+    .getByRole("dialog", { name: "Remove this document?" })
+    .getByRole("button", { name: "Delete" })
+    .click();
+  await expect(hr.getByText("Document removed")).toBeVisible();
+  await expect(doc).toHaveCount(0);
+  await hr.context().close();
+  await employee.context().close();
+});
+
+test("HR pages fit a phone-sized screen and keep their contrast in dark mode", async ({
+  browser,
+  problems,
+}) => {
+  const hr = await signedInPage(browser, RECORDS, problems);
+  await hr.setViewportSize({ width: 375, height: 800 });
+  const overflows = () =>
+    hr.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+  await hr.goto(newcomerUrl);
+  for (const tab of ["Personal", "Documents", "History", "Onboarding"]) {
+    await hr.getByRole("tab", { name: tab, exact: true }).click();
+    expect(await overflows(), `${tab} tab overflows the page`).toBe(false);
+  }
+  await hr.getByRole("tab", { name: "Onboarding", exact: true }).click();
+  await hr.emulateMedia({ colorScheme: "dark" });
+  await expectAccessible(hr);
+  await hr.goto("/employees/new");
+  await expect(hr.getByRole("group", { name: "Blood group" })).toBeVisible();
+  expect(await overflows(), "add employee overflows the page").toBe(false);
+  await expectAccessible(hr);
+  await hr.context().close();
+
+  const admin = await signedInPage(browser, OPERATOR, problems);
+  await admin.setViewportSize({ width: 375, height: 800 });
+  await admin.goto("/settings/hr");
+  await expect(admin.getByRole("heading", { name: "HR settings", exact: true })).toBeVisible();
+  expect(
+    await admin.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    ),
+    "HR settings overflows the page",
+  ).toBe(false);
+  await admin.emulateMedia({ colorScheme: "dark" });
+  await expectAccessible(admin);
+  await admin.getByRole("button", { name: "Add field to Personal" }).click();
+  expect(
+    await admin.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    ),
+    "the field dialog overflows the page",
+  ).toBe(false);
+  await expectAccessible(admin);
+  await admin.context().close();
+});

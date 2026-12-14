@@ -1,0 +1,134 @@
+# HR records (P2-B): add an employee whose onboarding asks a required custom HR field, see the
+# dry-run check refuse an empty value, then mark the first task of the default onboarding checklist
+# done on the new employee's profile. Run by scripts/e2e-mobile.sh as the Administrator account,
+# which also holds an "HR e2e" access level (hr.profile.view/update, hr.onboarding.view/manage).
+# Needs: the hr module on, a required onboarding field "T-shirt size" (text) in the Personal
+# section, a default onboarding template whose first task is done by HR ("Issue laptop").
+# Env: SERVER, HOST, EMAIL, PASSWORD (as for connect-and-sign-in.yaml).
+appId: dev.orgflow.mobile
+---
+- launchApp:
+    clearState: true
+- runFlow: connect-and-sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: "section-directory"
+    timeout: 15000
+- tapOn:
+    id: "section-directory"
+- tapOn:
+    id: "add-employee"
+# Step 1: personal, with the administrator's HR fields below.
+- extendedWaitUntil:
+    visible:
+      id: "hr-onboarding-personal"
+    timeout: 15000
+- tapOn:
+    id: "first-name"
+- inputText: "Onboarding"
+- tapOn:
+    id: "last-name"
+- inputText: "Tester"
+- hideKeyboard
+# The required field is empty: Continue runs the dry-run check and stays on this step.
+- scrollUntilVisible:
+    element:
+      id: "step-next"
+    direction: DOWN
+- tapOn:
+    id: "step-next"
+- scrollUntilVisible:
+    element: "This field is required."
+    direction: DOWN
+    timeout: 15000
+- takeScreenshot: hr-01-required
+- scrollUntilVisible:
+    element:
+      id: "hr-field-tshirt_size"
+    direction: DOWN
+- tapOn:
+    id: "hr-field-tshirt_size"
+- inputText: "M"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "step-next"
+    direction: DOWN
+- tapOn:
+    id: "step-next"
+# Step 2: job and placement. The screen keeps its scroll position, so look for the placement
+# fields (and the employment section) rather than the code preview at the top.
+- scrollUntilVisible:
+    element:
+      id: "hr-onboarding-employment"
+    direction: DOWN
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: "branch-field"
+    direction: DOWN
+- tapOn:
+    id: "branch-field"
+- tapOn:
+    id: "picker-branch-option-.*"
+    index: 0
+- scrollUntilVisible:
+    element:
+      id: "department-field"
+    direction: DOWN
+- tapOn:
+    id: "department-field"
+- tapOn:
+    id: "picker-department-option-.*"
+    index: 0
+- scrollUntilVisible:
+    element:
+      id: "step-next"
+    direction: DOWN
+- tapOn:
+    id: "step-next"
+# Step 3: no sign-in account for this person.
+- extendedWaitUntil:
+    visible:
+      id: "give-access"
+    timeout: 10000
+- tapOn:
+    id: "give-access"
+- tapOn:
+    id: "step-finish"
+- extendedWaitUntil:
+    visible:
+      id: "employee-created"
+    timeout: 20000
+- assertVisible: "Onboarding Tester was added"
+- assertNotVisible:
+    id: "hr-not-saved"
+- takeScreenshot: hr-02-created
+- tapOn:
+    id: "open-profile"
+- extendedWaitUntil:
+    visible:
+      id: "employee-detail"
+    timeout: 10000
+# The HR tab shows the value given at onboarding.
+- tapOn:
+    id: "tab-hr"
+- extendedWaitUntil:
+    visible:
+      id: "hr-value-tshirt_size"
+    timeout: 10000
+- assertVisible: "M"
+- takeScreenshot: hr-03-hr-tab
+# The default checklist started by itself; mark its HR task done.
+- tapOn:
+    id: "tab-onboarding"
+- extendedWaitUntil:
+    visible: "Issue laptop"
+    timeout: 15000
+- assertVisible: "0 of 1 done"
+- tapOn: "Issue laptop"
+- extendedWaitUntil:
+    visible: "1 of 1 done"
+    timeout: 15000
+- assertVisible: "Complete"
+- takeScreenshot: hr-04-task-done

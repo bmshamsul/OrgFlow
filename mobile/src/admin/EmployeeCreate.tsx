@@ -4,6 +4,8 @@
  * 3 OrgFlow access (optional): an account linked to the employee with an access level. */
 import {
   employeesCreate,
+  hrEmployeeValuesUpdate,
+  hrValuesValidate,
   roleAssignmentsCreate,
   usersCreate,
   type Branch,
@@ -15,6 +17,17 @@ import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
+import { hrAccess } from "../hr/access";
+import { hrCall, loadDefinitions } from "../hr/api";
+import { DynamicField } from "../hr/DynamicField";
+import {
+  draftOf,
+  payloadOf,
+  valueErrors,
+  type Draft as HrDraft,
+  type FieldDef,
+  type SectionDef,
+} from "../hr/model";
 import { useSession } from "../SessionContext";
 import { useReferenceData } from "../referenceData";
 import { t } from "../strings";
@@ -37,7 +50,14 @@ import {
   SwitchRow,
   TextField,
 } from "../ui";
-import { call, errorText, fieldErrors, stepOfError, type Outcome as ApiOutcome } from "./api";
+import {
+  call,
+  errorText,
+  fieldErrors,
+  stepOfError,
+  useLoad,
+  type Outcome as ApiOutcome,
+} from "./api";
 import {
   branchOptions,
   departmentOptions,
@@ -83,7 +103,13 @@ type Outcome = {
   account?: { email: string; password: string };
   accessError?: string;
   levelError?: string;
+  /** The HR details could not be saved after the employee was created. */
+  hrError?: string;
 };
+
+/** The HR section whose fields are asked with the job details; every other section goes with the
+ * personal details. */
+const EMPLOYMENT_SECTION = "employment";
 
 export default function EmployeeCreate() {
   const [run, setRun] = useState(0);
@@ -100,6 +126,18 @@ function Flow({ onAnother }: { onAnother: () => void }) {
   const mayGiveAccess = access.createAccount && access.assignLevel;
   const roles = useRoles(mayGiveAccess);
   const total = mayGiveAccess ? 3 : 2;
+  // HR fields marked "ask when adding an employee" (configured by the administrator).
+  const hrOn = hrAccess(me).updateProfile;
+  const hrDefinitions = useLoad(() => loadDefinitions({ onboarding: true }), "hr-onboarding", hrOn);
+  const hrFields: FieldDef[] = hrOn ? (hrDefinitions.data?.fields ?? []) : [];
+  const hrSections: SectionDef[] = hrDefinitions.data?.sections ?? [];
+  const [hrDrafts, setHrDrafts] = useState<Record<string, HrDraft>>({});
+  const [hrProblem, setHrProblem] = useState<Record<string, string>>({});
+  const [uploading, setUploading] = useState(false);
+  const sectionKeyOf = (field: FieldDef) =>
+    hrSections.find((x) => x.id === field.section_id)?.key ?? "";
+  const stepOfField = (field: FieldDef) => (sectionKeyOf(field) === EMPLOYMENT_SECTION ? 2 : 1);
+  const hrDraftOf = (field: FieldDef): HrDraft => hrDrafts[field.key] ?? draftOf(field, null);
 
   const [step, setStep] = useState(1);
   const [draft, setDraft] = useState<Draft>({
@@ -162,6 +200,35 @@ function Flow({ onAnother }: { onAnother: () => void }) {
       setDotted(find(rec?.dotted_line_manager_id, suggestionsOf(data.dotted_line)));
   }, [suggested.data]);
 
+  const renderHr = (stepNumber: number) =>
+    hrSections
+      .filter((section) =>
+        hrFields.some((f) => f.section_id === section.id && stepOfField(f) === stepNumber),
+      )
+      .map((section) => (
+        <SectionCard key={section.id} title={section.name} testID={`hr-onboarding-${section.key}`}>
+          <View style={styles.form}>
+            {hrFields
+              .filter((f) => f.section_id === section.id)
+              .map((f) => (
+                <DynamicField
+                  key={f.id}
+                  field={f}
+                  value={hrDraftOf(f)}
+                  onChange={(value) => {
+                    setHrDrafts((d) => ({ ...d, [f.key]: value }));
+                    setHrProblem((p) => ({ ...p, [f.key]: "" }));
+                  }}
+                  error={hrProblem[f.key] || undefined}
+                  reference={reference}
+                  defaultCountry={branchRow?.country}
+                  onBusy={setUploading}
+                />
+              ))}
+          </View>
+        </SectionCard>
+      ));
+
   function validate(): boolean {
     const issues: Record<string, string> = {};
     if (step === 1) {
@@ -176,9 +243,58 @@ function Flow({ onAnother }: { onAnother: () => void }) {
     return Object.keys(issues).length === 0;
   }
 
-  function next() {
+  /** The values to send for the HR fields, empty ones left out. */
+  function hrValues(): Record<string, unknown> {
+    const values: Record<string, unknown> = {};
+    for (const field of hrFields) {
+      const value = payloadOf(field, hrDraftOf(field));
+      if (value !== null) values[field.key] = value;
+    }
+    return values;
+  }
+
+  /** Asks the server to check the HR values without saving anything (dry run). Only problems of
+   * the fields shown up to ``upTo`` are kept: fields of later steps are not filled in yet. Returns
+   * the first step with a problem, or null. */
+  async function checkHr(upTo: number): Promise<number | null> {
+    if (hrFields.length === 0) return null;
+    const result = await hrCall<unknown>(
+      hrValuesValidate({ body: { values: hrValues(), onboarding: true } }),
+    );
+    if (result.ok) {
+      setHrProblem({});
+      return null;
+    }
+    const found = valueErrors(fieldErrors(result));
+    if (Object.keys(found).length === 0) {
+      setFailure(result);
+      return upTo;
+    }
+    const shown: Record<string, string> = {};
+    let first: number | null = null;
+    for (const field of hrFields) {
+      const message = found[field.key];
+      const where = stepOfField(field);
+      if (!message || where > upTo) continue;
+      shown[field.key] = message;
+      if (first === null || where < first) first = where;
+    }
+    setHrProblem(shown);
+    return first;
+  }
+
+  async function next() {
     if (!validate()) return;
     setFailure(null);
+    if (hrFields.length) {
+      setBusy(true);
+      const bad = await checkHr(step);
+      setBusy(false);
+      if (bad !== null) {
+        setStep(bad);
+        return;
+      }
+    }
     setStep(step + 1);
   }
 
@@ -192,6 +308,13 @@ function Flow({ onAnother }: { onAnother: () => void }) {
     if (Object.keys(issues).length) return;
     setBusy(true);
     setFailure(null);
+    // Check the HR details first: the employee is not created when they are invalid.
+    const bad = await checkHr(2);
+    if (bad !== null) {
+      setStep(bad);
+      setBusy(false);
+      return;
+    }
     const created = await call(
       employeesCreate({
         body: {
@@ -220,6 +343,16 @@ function Flow({ onAnother }: { onAnother: () => void }) {
       return;
     }
     const result: Outcome = { employee: created.data };
+    const hrSend = hrValues();
+    if (hrOn && Object.keys(hrSend).length) {
+      const saved = await hrCall<unknown>(
+        hrEmployeeValuesUpdate({
+          path: { employee_id: created.data.id },
+          body: { values: hrSend, onboarding: true },
+        }),
+      );
+      if (!saved.ok) result.hrError = errorText(saved);
+    }
     if (mayGiveAccess && giveAccess) {
       const made = await call(
         usersCreate({
@@ -263,6 +396,11 @@ function Flow({ onAnother }: { onAnother: () => void }) {
             </View>
           ) : null}
         </SectionCard>
+        {outcome.hrError ? (
+          <Notice testID="hr-not-saved">
+            {`${t("hrDetailsNotSaved")}. ${t("hrDetailsNotSavedBody", { reason: outcome.hrError })}`}
+          </Notice>
+        ) : null}
         {outcome.accessError ? (
           <Notice>{`${t("accessNotCreated")}. ${t("accessNotCreatedBody", { reason: outcome.accessError })}`}</Notice>
         ) : null}
@@ -286,7 +424,7 @@ function Flow({ onAnother }: { onAnother: () => void }) {
           }
           testID="open-profile"
         />
-        {outcome.accessError || outcome.levelError ? null : (
+        {outcome.accessError || outcome.levelError || outcome.hrError ? null : (
           <Button
             label={t("addAnother")}
             kind="outlined"
@@ -350,6 +488,8 @@ function Flow({ onAnother }: { onAnother: () => void }) {
         </SectionCard>
       ) : null}
 
+      {step === 1 ? renderHr(1) : null}
+
       {step === 2 ? (
         <>
           <SectionCard title={t("sectionWork")}>
@@ -394,6 +534,7 @@ function Flow({ onAnother }: { onAnother: () => void }) {
               />
             </View>
           </SectionCard>
+          {renderHr(2)}
           <SectionCard title={t("sectionPlacement")}>
             <View style={styles.form}>
               <PickerField
@@ -488,10 +629,10 @@ function Flow({ onAnother }: { onAnother: () => void }) {
           setProblem({});
           setStep(step - 1);
         }}
-        onNext={() => (step < total ? next() : void submit())}
+        onNext={() => (step < total ? void next() : void submit())}
         onCancel={() => router.back()}
         finishLabel={t("addEmployeeFinish")}
-        busy={busy}
+        busy={busy || uploading}
       />
 
       <Picker

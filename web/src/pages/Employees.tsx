@@ -1,5 +1,7 @@
 import {
   employeesCreate,
+  hrEmployeeValuesUpdate,
+  hrValuesValidate,
   employeesDeactivate,
   employeesGet,
   employeesList,
@@ -45,6 +47,8 @@ import { Stepper } from "../components/Stepper";
 import { Menu, MenuItem } from "../components/Menu";
 import { OneTimePassword } from "../components/OneTimePassword";
 import { LeaveTab } from "../components/LeaveTab";
+import { DocumentsPanel, HistoryPanel, OnboardingPanel } from "../components/HrTabs";
+import { HrCompletenessChip, HrFieldsBlock, HrProfileSections } from "../components/HrSections";
 import { Tabs } from "../components/Tabs";
 import { useToast } from "../components/Toast";
 import {
@@ -79,6 +83,16 @@ import {
   useRoles,
 } from "../data";
 import { formatDate } from "../format";
+import {
+  bySection,
+  hrAllowed,
+  isBlank,
+  payloadValue,
+  useOnboardingFields,
+  type Draft as HrDraft,
+  type DraftValue,
+  type HrFieldDef,
+} from "../hrData";
 import { callingCountries, formatPhone } from "../phone";
 import { can, featureOn, moduleOn } from "../permissions";
 import { useSession } from "../session";
@@ -295,6 +309,8 @@ type Outcome = {
   account?: { id: string; email: string; password: string };
   accessError?: string;
   levelError?: string;
+  hrError?: string;
+  hrSaved?: boolean;
 };
 
 export function EmployeeCreate() {
@@ -308,8 +324,22 @@ function CreateFlow({ onAnother }: { onAnother: () => void }) {
   const queryClient = useQueryClient();
   const mayGiveAccess = can(me, "accounts.user.create") && can(me, "accounts.user.assign_role");
   const roles = useRoles(mayGiveAccess);
-  const total = mayGiveAccess ? 3 : 2;
+  const hrFieldsOn = hrAllowed(me, "profiles", "hr.profile.update");
+  const onboardingFields = useOnboardingFields(hrFieldsOn);
+  const personalGroups = bySection(onboardingFields.data, "personal");
+  const jobGroups = bySection(onboardingFields.data, "job");
+  const moreGroups = bySection(onboardingFields.data, "more");
+  const stepKeys = [
+    "personal",
+    "job",
+    ...(moreGroups.length > 0 ? ["more"] : []),
+    ...(mayGiveAccess ? ["access"] : []),
+  ];
+  const total = stepKeys.length;
+  const [hrDraft, setHrDraft] = useState<HrDraft>({});
+  const [hrProblem, setHrProblem] = useState<Record<string, string>>({});
   const [step, setStep] = useState(1);
+  const currentStep = stepKeys[step - 1] ?? "personal";
   const [draft, setDraft] = useState<Draft>({
     first_name: "",
     last_name: "",
@@ -347,17 +377,60 @@ function CreateFlow({ onAnother }: { onAnother: () => void }) {
   const chosenRole = roleId || defaultRole?.id || "";
   const email = accessEmail ?? (draft.work_email || draft.personal_email);
   const set = (key: keyof Draft, value: string) => setDraft((d) => ({ ...d, [key]: value }));
-  const labels = [t("stepPersonal"), t("stepJob"), ...(mayGiveAccess ? [t("stepAccess")] : [])];
+  const stepLabel: Record<string, string> = {
+    personal: t("stepPersonal"),
+    job: t("stepJob"),
+    more: t("hrStepMore"),
+    access: t("stepAccess"),
+  };
+  const labels = stepKeys.map((key) => stepLabel[key] ?? key);
+  const hrFieldsOf = (key: string): HrFieldDef[] =>
+    (key === "personal"
+      ? personalGroups
+      : key === "job"
+        ? jobGroups
+        : key === "more"
+          ? moreGroups
+          : []
+    ).flatMap((g) => g.fields);
+  const hrValues = (): Record<string, unknown> => {
+    const found: Record<string, unknown> = {};
+    for (const group of [...personalGroups, ...jobGroups, ...moreGroups])
+      for (const field of group.fields) {
+        const value = payloadValue(field, hrDraft[field.key]);
+        if (value !== null) found[field.key] = value;
+      }
+    return found;
+  };
+  const setHrValue = (key: string, value: DraftValue) => {
+    setHrDraft((d) => ({ ...d, [key]: value }));
+    setHrProblem((p) => {
+      const rest = { ...p };
+      delete rest[`values.${key}`];
+      return rest;
+    });
+  };
+  const stepOfHrField = (key: string): number => {
+    for (const [index, name] of stepKeys.entries())
+      if (hrFieldsOf(name).some((f) => `values.${f.key}` === key || f.key === key))
+        return index + 1;
+    return 0;
+  };
   const fieldMsg = (field: string) => problem[field] ?? fieldError(error, field);
 
   function next() {
     const issues: Record<string, string> = {};
-    if (step === 1) {
+    if (currentStep === "personal") {
       if (!draft.first_name.trim()) issues.first_name = t("firstNameRequired");
       if (!draft.last_name.trim()) issues.last_name = t("lastNameRequired");
     }
+    const hrIssues: Record<string, string> = {};
+    for (const field of hrFieldsOf(currentStep))
+      if (field.required && isBlank(payloadValue(field, hrDraft[field.key])))
+        hrIssues[`values.${field.key}`] = t("hrRequiredHere");
+    setHrProblem((p) => ({ ...p, ...hrIssues }));
     setProblem(issues);
-    if (Object.keys(issues).length === 0) {
+    if (Object.keys(issues).length === 0 && Object.keys(hrIssues).length === 0) {
       setError(null);
       setStep(step + 1);
     }
@@ -373,6 +446,24 @@ function CreateFlow({ onAnother }: { onAnother: () => void }) {
     if (Object.keys(issues).length > 0) return;
     setBusy(true);
     setError(null);
+    const hrToSave = hrValues();
+    if (hrFieldsOn && (Object.keys(hrToSave).length > 0 || onboardingFields.data?.fields.length)) {
+      // Dry run: the server checks every value (and the required ones) before anything is created.
+      try {
+        await call(hrValuesValidate({ body: { values: hrToSave, onboarding: true } }));
+      } catch (caught) {
+        if (caught instanceof ApiError && Object.keys(caught.fieldErrors()).length > 0) {
+          const found = caught.fieldErrors();
+          setHrProblem(found);
+          const first = Object.keys(found).map(stepOfHrField).filter(Boolean).sort()[0];
+          if (first) setStep(first);
+        } else {
+          setError(caught);
+        }
+        setBusy(false);
+        return;
+      }
+    }
     let employee: Employee;
     try {
       employee = await call(
@@ -403,6 +494,19 @@ function CreateFlow({ onAnother }: { onAnother: () => void }) {
       return;
     }
     const result: Outcome = { employee };
+    if (hrFieldsOn && Object.keys(hrToSave).length > 0) {
+      try {
+        await call(
+          hrEmployeeValuesUpdate({
+            path: { employee_id: employee.id },
+            body: { values: hrToSave, onboarding: true },
+          }),
+        );
+        result.hrSaved = true;
+      } catch (caught) {
+        result.hrError = caught instanceof ApiError ? caught.text : t("error.UNKNOWN");
+      }
+    }
     if (mayGiveAccess && giveAccess) {
       try {
         const made = await call(
@@ -435,6 +539,7 @@ function CreateFlow({ onAnother }: { onAnother: () => void }) {
     await queryClient.invalidateQueries({ queryKey: ["job-titles"] });
     await queryClient.invalidateQueries({ queryKey: ["users"] });
     await queryClient.invalidateQueries({ queryKey: ["employees-next-code"] });
+    await queryClient.invalidateQueries({ queryKey: ["hr"] });
     toast(t("employeeCreated"));
     setOutcome(result);
     setBusy(false);
@@ -453,6 +558,12 @@ function CreateFlow({ onAnother }: { onAnother: () => void }) {
               <CircleCheck size={18} aria-hidden="true" />
               {t("employeeCreated")}
             </li>
+            {outcome.hrSaved ? (
+              <li className="result-ok">
+                <CircleCheck size={18} aria-hidden="true" />
+                {t("hrValuesSaved")}
+              </li>
+            ) : null}
             {account ? (
               <li className="result-ok">
                 <CircleCheck size={18} aria-hidden="true" />
@@ -460,6 +571,12 @@ function CreateFlow({ onAnother }: { onAnother: () => void }) {
               </li>
             ) : null}
           </ul>
+          {outcome.hrError ? (
+            <Notice>
+              <strong>{t("hrValuesNotSaved")}.</strong>{" "}
+              {t("hrValuesNotSavedBody", { reason: outcome.hrError })} {t("hrOpenProfileToFinish")}
+            </Notice>
+          ) : null}
           {outcome.accessError ? (
             <Notice>
               <strong>{t("accessNotCreated")}.</strong>{" "}
@@ -510,39 +627,47 @@ function CreateFlow({ onAnother }: { onAnother: () => void }) {
       >
         <ErrorBanner error={error} />
         <p className="step-count muted">{t("stepOf", { step, total })}</p>
-        {step === 1 ? (
-          <SectionCard title={t("sectionPersonal")} description={t("personalContactHelp")}>
-            <div className="form-grid">
-              <TextField
-                label={t("firstName")}
-                value={draft.first_name}
-                onChange={(e) => set("first_name", e.target.value)}
-                error={fieldMsg("first_name")}
-              />
-              <TextField
-                label={t("lastName")}
-                value={draft.last_name}
-                onChange={(e) => set("last_name", e.target.value)}
-                error={fieldMsg("last_name")}
-              />
-              <TextField
-                label={t("personalEmail")}
-                type="email"
-                autoComplete="off"
-                value={draft.personal_email}
-                onChange={(e) => set("personal_email", e.target.value)}
-                error={fieldMsg("personal_email")}
-              />
-              <PhoneField
-                label={t("personalPhone")}
-                value={draft.personal_phone}
-                onChange={(value) => set("personal_phone", value)}
-                error={fieldMsg("personal_phone")}
-              />
-            </div>
-          </SectionCard>
+        {currentStep === "personal" ? (
+          <>
+            <SectionCard title={t("sectionPersonal")} description={t("personalContactHelp")}>
+              <div className="form-grid">
+                <TextField
+                  label={t("firstName")}
+                  value={draft.first_name}
+                  onChange={(e) => set("first_name", e.target.value)}
+                  error={fieldMsg("first_name")}
+                />
+                <TextField
+                  label={t("lastName")}
+                  value={draft.last_name}
+                  onChange={(e) => set("last_name", e.target.value)}
+                  error={fieldMsg("last_name")}
+                />
+                <TextField
+                  label={t("personalEmail")}
+                  type="email"
+                  autoComplete="off"
+                  value={draft.personal_email}
+                  onChange={(e) => set("personal_email", e.target.value)}
+                  error={fieldMsg("personal_email")}
+                />
+                <PhoneField
+                  label={t("personalPhone")}
+                  value={draft.personal_phone}
+                  onChange={(value) => set("personal_phone", value)}
+                  error={fieldMsg("personal_phone")}
+                />
+              </div>
+            </SectionCard>
+            <HrFieldsBlock
+              groups={personalGroups}
+              draft={hrDraft}
+              onChange={setHrValue}
+              errors={hrProblem}
+            />
+          </>
         ) : null}
-        {step === 2 ? (
+        {currentStep === "job" ? (
           <>
             <SectionCard title={t("sectionWork")} description={t("workContactHint")}>
               <div className="form-grid">
@@ -620,9 +745,26 @@ function CreateFlow({ onAnother }: { onAnother: () => void }) {
                 />
               </div>
             </SectionCard>
+            <HrFieldsBlock
+              groups={jobGroups}
+              draft={hrDraft}
+              onChange={setHrValue}
+              errors={hrProblem}
+            />
           </>
         ) : null}
-        {step === 3 && mayGiveAccess ? (
+        {currentStep === "more" ? (
+          <>
+            <p className="muted">{t("hrMoreDetailsDescription")}</p>
+            <HrFieldsBlock
+              groups={moreGroups}
+              draft={hrDraft}
+              onChange={setHrValue}
+              errors={hrProblem}
+            />
+          </>
+        ) : null}
+        {currentStep === "access" ? (
           <SectionCard title={t("stepAccess")}>
             <div className="form-stack">
               <Checkbox
@@ -883,6 +1025,8 @@ export function EmployeeDetail() {
   const canStatus = can(me, "people.employee.deactivate");
   const hasPersonal = e.personal_email !== undefined || e.personal_phone !== undefined;
   const showAccess = can(me, "accounts.user.view");
+  const hrProfiles = hrAllowed(me, "profiles", "hr.profile.view");
+  const hrCanUpdate = can(me, "hr.profile.update");
   const tab = params.get("tab") ?? "personal";
   const begin = (key: SectionKey, values: Record<string, string>) => {
     update.reset();
@@ -1030,6 +1174,12 @@ export function EmployeeDetail() {
           }
         />
       ) : null}
+      <HrProfileSections
+        who={e.id}
+        place="personal"
+        enabled={hrProfiles}
+        canEdit={active && hrCanUpdate}
+      />
     </div>
   );
 
@@ -1227,6 +1377,12 @@ export function EmployeeDetail() {
           </div>
         }
       />
+      <HrProfileSections
+        who={e.id}
+        place="job"
+        enabled={hrProfiles}
+        canEdit={active && hrCanUpdate}
+      />
       <DirectReports id={e.id} />
     </div>
   );
@@ -1238,6 +1394,35 @@ export function EmployeeDetail() {
     { key: "job", label: t("tabJob"), panel: job },
     ...(showLeave
       ? [{ key: "leave", label: t("tabLeave"), panel: <LeaveTab employee={e} /> }]
+      : []),
+    ...(hrAllowed(me, "documents", "hr.document.view")
+      ? [
+          {
+            key: "documents",
+            label: t("hrTabDocuments"),
+            panel: (
+              <DocumentsPanel who={e.id} canManage={can(me, "hr.document.manage") && active} />
+            ),
+          },
+        ]
+      : []),
+    ...(hrAllowed(me, "history", "hr.history.view")
+      ? [
+          {
+            key: "history",
+            label: t("hrTabHistory"),
+            panel: <HistoryPanel who={e.id} canManage={can(me, "hr.history.manage")} />,
+          },
+        ]
+      : []),
+    ...(hrAllowed(me, "onboarding", "hr.onboarding.view")
+      ? [
+          {
+            key: "onboarding",
+            label: t("hrTabOnboarding"),
+            panel: <OnboardingPanel employeeId={e.id} active={active} />,
+          },
+        ]
       : []),
     ...(showAccess
       ? [{ key: "access", label: t("tabAccess"), panel: <AccessTab employee={e} /> }]
@@ -1283,6 +1468,7 @@ export function EmployeeDetail() {
                 </Link>
               ) : null}
               <ActivePill active={active} />
+              <HrCompletenessChip who={e.id} enabled={hrProfiles} />
             </div>
           </div>
           {canTransfer || canStatus ? (

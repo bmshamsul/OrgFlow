@@ -1,0 +1,412 @@
+/* Phase 2 (P2-B): HR records. Classic style (DESIGN.md): hairline borders, no shadows on cards.
+   Colours come from tokens.css so dark mode follows; layouts hold down to 375px. */
+
+.hr-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.hr-lock {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-secondary);
+}
+.hr-lock-text {
+  gap: 4px;
+  margin-left: 8px;
+  font-size: var(--text-small);
+}
+.hr-multiline {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* choice groups */
+.hr-group {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.hr-group > legend {
+  padding: 0;
+  margin-bottom: 6px;
+  font-weight: 600;
+  font-size: var(--text-small);
+  color: var(--text);
+}
+.hr-radios,
+.hr-checks {
+  display: grid;
+  gap: 8px;
+  margin-top: 6px;
+}
+.hr-radios-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+}
+.hr-radio {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  color: var(--text);
+  font-size: var(--text-body);
+  cursor: pointer;
+}
+.hr-radio input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--primary);
+}
+.hr-radio input:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.hr-checks {
+  max-height: 240px;
+  overflow: auto;
+  padding: 2px;
+}
+.hr-inline-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-small);
+}
+
+/* file chooser */
+.hr-file-chosen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin: 0 0 6px;
+  overflow-wrap: anywhere;
+}
+
+/* settings */
+.hr-intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.hr-intro p {
+  margin: 0;
+  max-width: 62ch;
+}
+.hr-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 8px;
+}
+.hr-field-list,
+.hr-template-tasks,
+.hr-task-list,
+.hr-doc-list,
+.hr-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.hr-template-tasks {
+  display: grid;
+  gap: 8px;
+  list-style: decimal;
+  padding-left: 20px;
+}
+.hr-field-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+.hr-field-row:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.hr-field-row:last-child {
+  padding-bottom: 0;
+}
+.hr-field-off .hr-field-main strong {
+  color: var(--text-secondary);
+}
+.hr-field-main {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 260px;
+}
+.hr-options,
+.hr-tasks {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  min-width: 0;
+}
+.hr-options > legend,
+.hr-tasks > legend {
+  padding: 0 6px;
+  font-weight: 600;
+  font-size: var(--text-small);
+}
+.hr-options p {
+  margin: 0;
+}
+.hr-option {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 12px;
+}
+.hr-option .field {
+  flex: 1 1 200px;
+}
+.hr-option-retired input {
+  color: var(--text-secondary);
+}
+.hr-flags {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 20px;
+}
+.hr-flag {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+}
+.hr-preview {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface-muted);
+}
+.hr-preview h3,
+.hr-preview p {
+  margin: 0;
+}
+.hr-preview-box {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+.hr-task-edit {
+  display: grid;
+  gap: 12px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+.hr-task-edit:last-of-type {
+  border-bottom: 0;
+}
+
+/* documents */
+.hr-doc {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.2fr) auto;
+  gap: 8px 20px;
+  align-items: center;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+.hr-doc:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.hr-doc-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.hr-doc-dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 0;
+}
+.hr-doc-dates dt {
+  font-size: var(--text-caption);
+  color: var(--text-secondary);
+}
+.hr-doc-dates dd {
+  margin: 0;
+}
+.hr-doc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 12px;
+}
+.hr-expiry {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+/* history timeline */
+.hr-timeline {
+  display: grid;
+  gap: 0;
+}
+.hr-event {
+  position: relative;
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 12px;
+  padding-bottom: 16px;
+}
+.hr-event::before {
+  content: "";
+  position: absolute;
+  left: 7px;
+  top: 14px;
+  bottom: 0;
+  width: 2px;
+  background: var(--border);
+}
+.hr-event:last-child::before {
+  display: none;
+}
+.hr-event-dot {
+  width: 12px;
+  height: 12px;
+  margin: 4px 2px 0;
+  border-radius: 50%;
+  background: var(--primary);
+  box-shadow: 0 0 0 3px var(--surface);
+  position: relative;
+}
+.hr-event p {
+  margin: 0;
+}
+.hr-event-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+.hr-event-by {
+  font-size: var(--text-small);
+}
+
+/* onboarding */
+.hr-checklists {
+  display: grid;
+  gap: 24px;
+}
+.hr-checklist {
+  display: grid;
+  gap: 12px;
+}
+.hr-checklist-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.hr-checklist-head h3,
+.hr-checklist-head p {
+  margin: 0;
+}
+.hr-checklist-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.hr-progress {
+  width: 100%;
+  height: 8px;
+  border: 0;
+  border-radius: 4px;
+  overflow: hidden;
+  accent-color: var(--primary);
+  background: var(--surface-muted);
+}
+.hr-progress::-webkit-progress-bar {
+  background: var(--surface-muted);
+}
+.hr-progress::-webkit-progress-value {
+  background: var(--primary);
+}
+.hr-progress::-moz-progress-bar {
+  background: var(--primary);
+}
+.hr-task {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+.hr-task:first-child {
+  border-top: 0;
+}
+.hr-task-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 260px;
+  overflow-wrap: anywhere;
+}
+.hr-task-done .hr-task-main strong {
+  color: var(--text-secondary);
+  text-decoration: line-through;
+}
+.hr-task-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  font-size: var(--text-small);
+}
+.hr-task-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+@media (max-width: 640px) {
+  /* A card header with several actions wraps instead of widening the page. */
+  .card-header {
+    flex-wrap: wrap;
+  }
+  .card-actions {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+  }
+  .hr-flags {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hr-doc {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hr-doc-actions {
+    justify-content: flex-start;
+  }
+  .hr-card-actions {
+    justify-content: flex-start;
+  }
+}
