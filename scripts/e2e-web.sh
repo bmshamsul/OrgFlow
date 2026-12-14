@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Web E2E journeys (P1-H) with Playwright against a local backend and a DEDICATED throwaway
 # database (orgflow_e2e_web, recreated on every run; nothing else is touched). The web build is
-# served by `vite preview` on 127.0.0.1:4173 (same origin as the API through its /api proxy) and the
+# served by `vite preview` on 127.0.0.1:$E2E_WEB_PORT (default 4173; same origin as the API through its /api proxy) and the
 # backend runs on 127.0.0.1:8100 with ORGFLOW_PUBLIC_URL set to the origin the browser sees. Passphrases are random per run and printed nowhere.
 # The backend uses tests.settings_with_dummies (ORGFLOW_ENV=test) because Phase 1 ships no available
 # optional module; the dummy modules give the module-toggle journey a real module and real routes.
@@ -10,9 +10,12 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DB=orgflow_e2e_web
 API_PORT=8100
-export ORGFLOW_ENV=test DJANGO_SETTINGS_MODULE=tests.settings_with_dummies ORGFLOW_DB_NAME=$DB ORGFLOW_API_URL="http://127.0.0.1:$API_PORT" ORGFLOW_PUBLIC_URL=http://127.0.0.1:4173
+# The preview port: E2E_WEB_PORT (default 4173). Use another port while something else holds 4173;
+# this script never stops a process that is already listening.
+WEB_PORT="${E2E_WEB_PORT:-4173}"  # the Playwright config reads E2E_WEB_PORT from the environment too
+export ORGFLOW_ENV=test DJANGO_SETTINGS_MODULE=tests.settings_with_dummies ORGFLOW_DB_NAME=$DB ORGFLOW_API_URL="http://127.0.0.1:$API_PORT" ORGFLOW_PUBLIC_URL="http://127.0.0.1:$WEB_PORT"
 : "${ORGFLOW_SECRET_KEY:=$(python3 -c 'import secrets;print(secrets.token_urlsafe(50))')}"; export ORGFLOW_SECRET_KEY
-for port in $API_PORT 4173; do
+for port in $API_PORT $WEB_PORT; do
   if lsof -nP -iTCP:$port -sTCP:LISTEN >/dev/null 2>&1; then echo "port $port is in use" >&2; exit 2; fi
 done
 LOGS="$(mktemp -d)"; PID=""
@@ -46,7 +49,33 @@ for email in ('revoked@example.invalid', 'deactivated@example.invalid', 'target@
     user = User.objects.create(email=email, display_name=email.split('@')[0].title(), password=password)
     UserRole.objects.create(user=user, role=reader)
 User.objects.create(email='forced@example.invalid', display_name='Forced', password=password, must_change_password=True)
-print('users: operator, revoked, deactivated, target, forced')
+
+# Leave journeys (P2-A): an employee with a line manager, the manager, and an HR officer, each
+# linked to an employee record. The Leave module itself is enabled by the journey through the UI.
+from orgflow.modules.people.models import Employee
+def leave_role(name, grants):
+    role = Role.objects.create(name=name)
+    for code, scope in grants:
+        RolePermission.objects.create(role=role, permission=Permission.objects.get(code=code), scope=scope)
+    return role
+staff = Employee.objects.filter(manager__isnull=False, status='active').order_by('employee_code').first()
+boss = staff.manager
+hr_person = Employee.objects.filter(status='active').exclude(pk__in=[staff.pk, boss.pk]).order_by('employee_code').first()
+leave_employee = leave_role('E2E leave employee', [('leave.application.apply', 'own'), ('people.employee.view', 'own')])
+leave_manager = leave_role('E2E leave manager', [('leave.application.apply', 'own'), ('leave.application.view', 'reports'), ('people.employee.view', 'reports')])
+leave_hr = leave_role('E2E leave HR', [('leave.type.manage', 'organization'), ('leave.balance.view', 'organization'), ('leave.balance.adjust', 'organization'), ('leave.report.view', 'organization'), ('leave.application.view', 'organization'), ('people.employee.view', 'organization')])
+# Someone below the employee: the employee is their line manager and the manager (boss) is a
+# superior two levels up, who may decide the request from the team tab (PO decision 2026-12-14).
+deep = Employee.objects.filter(manager=staff, status='active').exclude(pk=hr_person.pk).order_by('employee_code').first()
+for email, name, person, role in (
+    ('deep@example.invalid', 'E2E Junior', deep, leave_employee),
+    ('employee@example.invalid', 'E2E Employee', staff, leave_employee),
+    ('manager@example.invalid', 'E2E Manager', boss, leave_manager),
+    ('hr@example.invalid', 'E2E HR', hr_person, leave_hr),
+):
+    user = User.objects.create(email=email, display_name=name, password=password, employee=person)
+    UserRole.objects.create(user=user, role=role)
+print('users: operator, revoked, deactivated, target, forced, deep, employee, manager, hr')
 "
 
 echo "== backend on :$API_PORT"

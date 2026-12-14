@@ -13,6 +13,7 @@ import { auditSentence, dayLabel, fieldChanges, humanize } from "../src/admin/au
 import { timezoneChoices } from "../src/admin/refOptions";
 import { baseEn } from "../src/strings";
 import { adminEn } from "../src/strings.admin";
+import { leaveEn } from "../src/strings.leave";
 import { manageEn } from "../src/strings.manage";
 
 describe("strings", () => {
@@ -22,6 +23,7 @@ describe("strings", () => {
       "strings.ts": baseEn,
       "strings.admin.ts": adminEn,
       "strings.manage.ts": manageEn,
+      "strings.leave.ts": leaveEn,
     };
     for (const [file, dictionary] of Object.entries(dictionaries))
       for (const key of Object.keys(dictionary)) {

@@ -103,3 +103,43 @@ def _every_permission() -> list[tuple[str, str]]:
     from orgflow.modules.accounts.models import Permission
 
     return [(p.code, "organization") for p in Permission.objects.all()]
+
+
+# --- leave application lists (P2-A review) --------------------------------------------------------
+
+
+@pytest.mark.parametrize("path", ["leave/me/applications", "leave/applications", "leave/calendar"])
+def test_leave_application_lists_do_not_grow_with_the_data(lw: Any, path: str) -> None:
+    from orgflow.modules.files import services as files
+
+    lw.grant("dina", ("leave.application.apply", "own"))
+    lw.grant("bob", ("leave.application.view", "organization"))
+    client = lw.client("dina" if path.startswith("leave/me") else "bob")
+    url = V + path + ("?from=2031-03-01&to=2031-05-31" if path == "leave/calendar" else "")
+
+    def one(offset: int, who: str) -> None:
+        pdf = files.upload(
+            user=lw.user("dina"),
+            purpose="leave.attachment",
+            filename="a.pdf",
+            content=b"%PDF-1.4\n%x\n",
+        )
+        lw.apply(who, offset, attachment_file_id=str(pdf.pk) if who == "dina" else None)
+
+    def count() -> tuple[int, int]:
+        with CaptureQueriesContext(connection) as queries:
+            response: Any = client.get(url)
+        assert response.status_code == 200, response.content
+        body = response.json()
+        rows = body["results"] if isinstance(body, dict) and "results" in body else body
+        return len(queries), len(rows)
+
+    one(0, "dina")
+    count()  # warm-up
+    small_queries, small_rows = count()
+    for i in range(1, 7):
+        one(7 * i, "dina")
+        lw.apply("carol", 7 * i)  # other people, with their departments and branches
+    large_queries, large_rows = count()
+    assert large_rows > small_rows
+    assert large_queries == small_queries, f"{path}: {small_queries} -> {large_queries} queries"

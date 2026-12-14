@@ -1,0 +1,18 @@
+# Sub-flow: sign in as ${EMAIL} on a server that is already connected (after a sign-out).
+appId: dev.orgflow.mobile
+---
+- extendedWaitUntil:
+    visible:
+      id: "sign-in"
+    timeout: 15000
+- tapOn:
+    id: "email"
+- eraseText: 80
+- inputText: ${EMAIL}
+- tapOn:
+    id: "password"
+- eraseText: 80
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn:
+    id: "sign-in"

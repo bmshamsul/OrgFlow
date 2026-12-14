@@ -56,6 +56,33 @@ _ENTRIES: tuple[tuple[str, str], ...] = (
     ("employee.reactivate", "An employee record was reactivated."),
     ("employee.transfer", "An employee's primary department or branch changed."),
     ("job_title.create", "A job title was used for the first time and added to the list."),
+    # Files (P2-A)
+    ("file.upload", "A file was uploaded for a registered purpose."),
+    ("file.purge", "An upload that was never attached to a record was deleted."),
+    # Approvals (P2-A)
+    ("approval_workflow.create", "A default approval workflow was created on first use."),
+    ("approval_workflow.update", "An approval workflow's levels or switch changed."),
+    ("approval.submit", "A record was submitted for approval."),
+    ("approval.resubmit", "A rejected request was submitted again as a new request."),
+    ("approval.level_open", "An approval level opened and its approvers were resolved."),
+    ("approval.approve", "An approver approved a level."),
+    ("approval.reject", "An approver rejected the request."),
+    ("approval.cancel", "An open request was withdrawn."),
+    ("approval.block", "A level had no approver; the request is blocked."),
+    ("approval.reroute", "A deactivated approver's pending steps were re-resolved."),
+    ("approval.comment", "A comment was added to a request."),
+    # Leave (P2-A)
+    ("leave_type.create", "A leave type was created."),
+    ("leave_type.update", "A leave type was changed."),
+    ("leave_type.delete", "An unused leave type was deleted."),
+    ("holiday.create", "A holiday was added."),
+    ("holiday.update", "A holiday was changed."),
+    ("holiday.delete", "A holiday was removed."),
+    ("leave_application.create", "A leave application was submitted."),
+    ("leave_application.approve", "A leave application was approved."),
+    ("leave_application.reject", "A leave application was rejected."),
+    ("leave_application.cancel", "A leave application was cancelled."),
+    ("leave_balance.adjust", "A leave balance was adjusted by hand."),
 )
 
 KNOWN_ACTIONS: dict[str, str] = dict(_ENTRIES)

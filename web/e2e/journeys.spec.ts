@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import {
   expect,
   goTo,
@@ -6,6 +7,7 @@ import {
   chooseAction,
   pick,
   signedInPage,
+  openNavigation,
   signIn,
   signOut,
   signInOk,
@@ -701,4 +703,399 @@ test("organization settings are chosen from searchable lists", async ({ page }) 
   await expect(page.getByRole("combobox", { name: "Currency" })).toHaveValue(
     "Bangladeshi Taka (BDT)",
   );
+});
+
+// --- Phase 2, P2-A: notifications, approvals and Leave ------------------------------------------
+
+const EMPLOYEE = "employee@example.invalid";
+const MANAGER = "manager@example.invalid";
+const JUNIOR = "deep@example.invalid"; // reports to EMPLOYEE, who reports to MANAGER
+const HR = "hr@example.invalid";
+
+const isoDay = (date: Date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+
+/** A Tuesday and the Wednesday after it, `weeksAhead` weeks from about a month out. */
+function workdays(weeksAhead: number): { start: string; end: string; year: number } {
+  const date = new Date();
+  date.setDate(date.getDate() + 28 + weeksAhead * 7);
+  while (
+    date.getDay() !== 2 ||
+    [`${date.getMonth() + 1}-${date.getDate()}`].some((d) =>
+      ["1-1", "5-1", "12-16", "12-25", "12-26"].includes(d),
+    )
+  )
+    date.setDate(date.getDate() + (date.getDay() === 2 ? 7 : 1));
+  const next = new Date(date);
+  next.setDate(next.getDate() + 1);
+  return { start: isoDay(date), end: isoDay(next), year: date.getFullYear() };
+}
+
+async function whoAmI(page: Page): Promise<string> {
+  const me = (await (await page.request.get("/api/v1/me")).json()) as {
+    employee: { full_name: string };
+  };
+  return me.employee.full_name;
+}
+
+/** Shows the leave year in the year switch (it starts on this year). */
+async function showYear(page: Page, year: number): Promise<void> {
+  const value = page.locator(".year-value").first();
+  for (let guard = 0; guard < 10 && (await value.innerText()) !== String(year); guard += 1)
+    await page.getByRole("button", { name: "Next year" }).first().click();
+  await expect(value).toHaveText(String(year));
+}
+
+const annualBalance = (page: Page) =>
+  page.getByRole("listitem", { name: "Annual" }).locator(".balance-number");
+
+async function balanceOf(page: Page, year: number): Promise<number> {
+  await showYear(page, year);
+  await expect(annualBalance(page)).toHaveText(/\d/);
+  return Number(await annualBalance(page).innerText());
+}
+
+/** The balance settles on a value once the page has refetched. */
+async function expectBalance(page: Page, year: number, value: number): Promise<void> {
+  await showYear(page, year);
+  await expect(annualBalance(page)).toHaveText(String(value));
+}
+
+test("an administrator turns Leave on through the Modules page and its areas appear", async ({
+  page,
+}) => {
+  await signInOk(page, OPERATOR);
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  await openNavigation(page);
+  await expect(nav.getByRole("link", { name: "Approvals", exact: true })).toHaveCount(0);
+  await expect(nav.getByRole("link", { name: "My leave", exact: true })).toHaveCount(0);
+  await goTo(page, "Modules");
+  const toggle = page.getByRole("switch", { name: "Leave", exact: true });
+  await expect(toggle).not.toBeChecked();
+  await toggle.click();
+  await expect(toggle).toBeChecked();
+  await openNavigation(page);
+  for (const link of ["Approvals", "My leave", "Team leave", "Leave report", "Leave settings"])
+    await expect(nav.getByRole("link", { name: link, exact: true })).toBeVisible();
+  await goTo(page, "Approval workflows");
+  await expect(
+    page.getByRole("heading", { name: "Approval workflows", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Leave applications" })).toBeVisible();
+  await expectAccessible(page);
+});
+
+test("an employee requests leave, the manager approves it, and the employee sees the result", async ({
+  browser,
+  problems,
+}) => {
+  const { start, end, year } = workdays(0);
+  const employee = await signedInPage(browser, EMPLOYEE, problems);
+  const manager = await signedInPage(browser, MANAGER, problems);
+  const employeeName = await whoAmI(employee);
+
+  await goTo(employee, "My leave");
+  await expect(employee.getByRole("heading", { name: "My leave", exact: true })).toBeVisible();
+  await expect(employee.getByRole("listitem", { name: "Annual" })).toBeVisible();
+  await expectAccessible(employee);
+  const before = await balanceOf(employee, new Date().getFullYear());
+  const beforeRequestYear = await balanceOf(employee, year);
+
+  await employee.getByRole("link", { name: "Request leave" }).first().click();
+  await pick(employee, "Leave type", "Annual");
+  await employee.getByLabel("First day").fill(start);
+  await employee.getByLabel("Last day").fill(end);
+  await expect(employee.getByText("2 working days")).toBeVisible();
+  await expect(employee.getByText(/Balance after, \d{4}:/)).toBeVisible();
+  await employee.getByLabel("Reason").fill("Family event");
+  await expectAccessible(employee);
+  await employee.getByRole("button", { name: "Send request" }).click();
+  await expect(employee.getByText("Leave request sent")).toBeVisible();
+  await expect(employee.getByRole("heading", { name: "My leave", exact: true })).toBeVisible();
+  await expect(employee.locator(".pill", { hasText: "Pending" })).toBeVisible();
+  await expectBalance(employee, year, beforeRequestYear - 2);
+  expect(before).toBeGreaterThan(0);
+
+  // The manager sees the waiting count, opens the request and approves it.
+  await manager.reload();
+  await expect(manager.getByText("1 waiting for your decision")).toBeAttached();
+  await goTo(manager, "Approvals");
+  await expectAccessible(manager);
+  await manager.getByRole("link", { name: `Leave request from ${employeeName}` }).click();
+  await expect(manager.getByText("Balance after this request")).toBeVisible();
+  await expect(manager.getByText("Family event")).toBeVisible();
+  await expectAccessible(manager);
+  await manager.getByRole("button", { name: "Approve", exact: true }).click();
+  const dialog = manager.getByRole("dialog");
+  await dialog.getByLabel("Comment (optional)").fill("Enjoy");
+  await dialog.getByRole("button", { name: "Approve", exact: true }).click();
+  await expect(manager.getByText("Request approved")).toBeVisible();
+  await expect(manager.locator(".pill", { hasText: "Approved" })).toBeVisible();
+  await expect(manager.getByText("“Enjoy”")).toBeVisible();
+
+  // The employee sees the approved status, the reduced balance and a notification.
+  await employee.reload();
+  await goTo(employee, "My leave");
+  await expect(employee.locator(".pill", { hasText: "Approved" })).toBeVisible();
+  await expectBalance(employee, year, beforeRequestYear - 2);
+  await employee.getByRole("button", { name: /^Notifications, \d+ unread$/ }).click();
+  const panel = employee.getByRole("region", { name: "Latest notifications" });
+  await expect(panel.getByText("Request approved").first()).toBeVisible();
+  await expectAccessible(employee);
+  await panel.getByRole("link", { name: "See all notifications" }).click();
+  await expect(employee.getByRole("heading", { name: "Notifications", exact: true })).toBeVisible();
+  await expect(employee.getByText("Request approved").first()).toBeVisible();
+  await expectAccessible(employee);
+  await employee.getByRole("button", { name: "Mark all as read" }).click();
+  await expect(employee.getByRole("button", { name: "Notifications", exact: true })).toBeVisible();
+
+  // The manager sees who is away on the team calendar.
+  await goTo(manager, "Team leave");
+  await expect(manager.getByRole("heading", { name: "Away this month" })).toBeVisible();
+  await expectAccessible(manager);
+  await employee.context().close();
+  await manager.context().close();
+});
+
+test("a superior two levels up approves a request from the team tab", async ({
+  browser,
+  problems,
+}) => {
+  const { start, end } = workdays(4);
+  const junior = await signedInPage(browser, JUNIOR, problems);
+  const superior = await signedInPage(browser, MANAGER, problems);
+  const juniorName = await whoAmI(junior);
+
+  await goTo(junior, "My leave");
+  await junior.getByRole("link", { name: "Request leave" }).first().click();
+  await pick(junior, "Leave type", "Annual");
+  await junior.getByLabel("First day").fill(start);
+  await junior.getByLabel("Last day").fill(end);
+  await expect(junior.getByText("2 working days")).toBeVisible();
+  await expect(junior.getByText(/no approval is needed/)).toHaveCount(0);
+  await junior.getByRole("button", { name: "Send request" }).click();
+  await expect(junior.getByText("Leave request sent")).toBeVisible();
+
+  // The request is assigned to the junior's line manager; the manager's manager sees it as a
+  // team request, not as an item assigned to them.
+  await goTo(superior, "Approvals");
+  await expect(superior.getByRole("tab", { name: "Assigned to me" })).toBeVisible();
+  await superior.getByRole("tab", { name: "My team's requests" }).click();
+  await expectAccessible(superior);
+  await superior.getByRole("link", { name: `Leave request from ${juniorName}` }).click();
+  await expect(superior.getByText(/You are not the assigned approver/)).toBeVisible();
+  await superior.getByRole("button", { name: "Approve", exact: true }).click();
+  const dialog = superior.getByRole("dialog");
+  await expect(dialog.getByText(`You are deciding as ${juniorName}'s superior.`)).toBeVisible();
+  await dialog.getByLabel("Comment (optional)").fill("Approved from above");
+  await dialog.getByRole("button", { name: "Approve", exact: true }).click();
+  await expect(superior.getByText("Request approved")).toBeVisible();
+  await expect(superior.getByText(/approved as .+'s superior/)).toBeVisible();
+  await expect(superior.getByText("“Approved from above”")).toBeVisible();
+  await expectAccessible(superior);
+
+  // The junior sees the result.
+  await junior.reload();
+  await goTo(junior, "My leave");
+  await expect(junior.locator(".pill", { hasText: "Approved" })).toBeVisible();
+  await junior.context().close();
+  await superior.context().close();
+});
+
+test("a manager rejects a request with a comment and the employee gets the days back", async ({
+  browser,
+  problems,
+}) => {
+  const { start, end, year } = workdays(2);
+  const employee = await signedInPage(browser, EMPLOYEE, problems);
+  const manager = await signedInPage(browser, MANAGER, problems);
+  const employeeName = await whoAmI(employee);
+
+  await goTo(employee, "My leave");
+  const before = await balanceOf(employee, year);
+  await employee.getByRole("link", { name: "Request leave" }).first().click();
+  await pick(employee, "Leave type", "Annual");
+  await employee.getByLabel("First day").fill(start);
+  await employee.getByLabel("Last day").fill(end);
+  await expect(employee.getByText("2 working days")).toBeVisible();
+  await employee.getByRole("button", { name: "Send request" }).click();
+  await expect(employee.getByText("Leave request sent")).toBeVisible();
+  await expectBalance(employee, year, before - 2);
+
+  await goTo(manager, "Approvals");
+  await manager.getByRole("link", { name: `Leave request from ${employeeName}` }).click();
+  await manager.getByRole("button", { name: "Reject", exact: true }).click();
+  const dialog = manager.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Reject", exact: true }).click();
+  await expect(dialog.getByText("Write a comment to reject.")).toBeVisible();
+  await dialog.getByLabel(/Why are you rejecting it/).fill("The team is short that week");
+  await dialog.getByRole("button", { name: "Reject", exact: true }).click();
+  await expect(manager.getByText("Request rejected")).toBeVisible();
+  await expect(manager.getByText("“The team is short that week”")).toBeVisible();
+
+  await employee.reload();
+  await goTo(employee, "My leave");
+  await expect(employee.locator(".pill", { hasText: "Rejected" })).toBeVisible();
+  await expectBalance(employee, year, before);
+  await employee.getByRole("table").getByRole("link").first().click();
+  await employee.getByRole("link", { name: "See approval progress" }).click();
+  await expect(employee.getByText("“The team is short that week”")).toBeVisible();
+  await expectAccessible(employee);
+  await employee.context().close();
+  await manager.context().close();
+});
+
+test("an employee applies again after a rejection, once", async ({ browser, problems }) => {
+  const { start, end, year } = workdays(5);
+  const employee = await signedInPage(browser, EMPLOYEE, problems);
+  const manager = await signedInPage(browser, MANAGER, problems);
+  const employeeName = await whoAmI(employee);
+
+  await goTo(employee, "My leave");
+  await employee.getByRole("link", { name: "Request leave" }).first().click();
+  await pick(employee, "Leave type", "Annual");
+  await employee.getByLabel("First day").fill(start);
+  await employee.getByLabel("Last day").fill(end);
+  await expect(employee.getByText("2 working days")).toBeVisible();
+  await employee.getByLabel("Reason").fill("Conference");
+  await employee.getByRole("button", { name: "Send request" }).click();
+  await expect(employee.getByText("Leave request sent")).toBeVisible();
+
+  await goTo(manager, "Approvals");
+  await manager.getByRole("link", { name: `Leave request from ${employeeName}` }).click();
+  await manager.getByRole("button", { name: "Reject", exact: true }).click();
+  const dialog = manager.getByRole("dialog");
+  await dialog.getByLabel(/Why are you rejecting it/).fill("Please move it a week");
+  await dialog.getByRole("button", { name: "Reject", exact: true }).click();
+  await expect(manager.getByText("Request rejected")).toBeVisible();
+
+  // The employee opens the rejected request and applies again, starting from it.
+  await employee.reload();
+  await goTo(employee, "My leave");
+  await employee
+    .getByRole("row", { name: /Rejected/ })
+    .getByRole("link")
+    .first()
+    .click();
+  await expectAccessible(employee);
+  await employee.getByRole("link", { name: "Apply again" }).click();
+  await expect(employee.getByRole("heading", { name: "Apply again" })).toBeVisible();
+  await expect(employee.getByLabel("Reason")).toHaveValue("Conference");
+  await expect(employee.getByLabel("First day")).toHaveValue(start);
+  await expect(employee.getByText("2 working days")).toBeVisible();
+  await expectAccessible(employee);
+  await employee.getByRole("button", { name: "Send request" }).click();
+  await expect(employee.getByText("Leave request sent")).toBeVisible();
+  await expect(employee.locator(".pill", { hasText: "Pending" })).toBeVisible();
+
+  // The rejected request no longer offers it, and the manager has the new request to decide.
+  await employee
+    .getByRole("row", { name: /Rejected/ })
+    .getByRole("link")
+    .first()
+    .click();
+  await expect(employee.getByRole("link", { name: "Apply again" })).toHaveCount(0);
+  await manager.reload();
+  await goTo(manager, "Approvals");
+  await expect(
+    manager.getByRole("link", { name: `Leave request from ${employeeName}` }),
+  ).toBeVisible();
+  expect(year).toBeGreaterThan(2000);
+  await employee.context().close();
+  await manager.context().close();
+});
+
+test("HR adds a leave type and a holiday, adjusts a balance and downloads the report", async ({
+  browser,
+  problems,
+}) => {
+  const hr = await signedInPage(browser, HR, problems);
+  const employee = await signedInPage(browser, EMPLOYEE, problems);
+  const employeeName = await whoAmI(employee);
+  await employee.context().close();
+  const year = new Date().getFullYear();
+
+  await goTo(hr, "Leave settings");
+  await expect(hr.getByRole("heading", { name: "Leave settings", exact: true })).toBeVisible();
+  await hr.getByRole("button", { name: "Add leave type" }).click();
+  let dialog = hr.getByRole("dialog");
+  await dialog.getByLabel("Name").fill(`Study ${run}`);
+  await dialog.getByLabel("Code").fill(`ST${run}`.slice(0, 20).toUpperCase());
+  await dialog.getByLabel("Days per year").fill("5");
+  await dialog.getByLabel("Allow half days").check();
+  await dialog.getByText("Colour 6", { exact: true }).click({ force: true });
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(hr.getByText("Leave type added")).toBeVisible();
+  await expect(hr.getByRole("cell", { name: `Study ${run}`, exact: true })).toBeVisible();
+
+  await hr.getByRole("button", { name: "Add holiday" }).click();
+  dialog = hr.getByRole("dialog");
+  await dialog.getByLabel("Date").fill(`${year}-03-17`);
+  await dialog.getByLabel("Name").fill(`Founders day ${run}`);
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(hr.getByText("Holiday added")).toBeVisible();
+  await expect(hr.getByRole("cell", { name: `Founders day ${run}`, exact: true })).toBeVisible();
+  await expectAccessible(hr);
+
+  // An adjustment from the employee's profile.
+  const found = (await (
+    await hr.request.get(`/api/v1/employees?q=${encodeURIComponent(employeeName)}`)
+  ).json()) as { results: { id: string }[] };
+  await hr.goto(`/employees/${found.results[0]?.id}?tab=leave`);
+  await expect(hr.getByRole("heading", { name: "Leave balances" })).toBeVisible();
+  await hr.getByRole("button", { name: "Adjust balance" }).click();
+  dialog = hr.getByRole("dialog");
+  // The dialog focuses its first field, which opens the list; typing avoids clicking through it.
+  await dialog.getByRole("combobox", { name: "Leave type", exact: true }).fill("Annual");
+  await hr
+    .getByRole("listbox", { name: "Leave type", exact: true })
+    .getByRole("option", { name: "Annual" })
+    .click();
+  await dialog.getByLabel(/Days to add or remove/).fill("1.5");
+  await dialog.getByLabel("Reason").fill("Worked on a public holiday");
+  await dialog.getByRole("button", { name: "Save adjustment" }).click();
+  await expect(hr.getByText("Balance adjusted")).toBeVisible();
+  await expect(hr.getByText("Worked on a public holiday")).toBeVisible();
+  await expectAccessible(hr);
+
+  await goTo(hr, "Leave report");
+  await expect(hr.getByRole("heading", { name: "Leave report", exact: true })).toBeVisible();
+  await expectAccessible(hr);
+  const download = hr.waitForEvent("download");
+  await hr.getByRole("button", { name: "Download CSV" }).click();
+  expect((await download).suggestedFilename()).toMatch(/^leave-report-.*\.csv$/);
+  await hr.context().close();
+});
+
+test("leave and approval pages fit a phone-sized screen", async ({ browser, problems }) => {
+  const employee = await signedInPage(browser, EMPLOYEE, problems);
+  await employee.setViewportSize({ width: 375, height: 800 });
+  const overflows = () =>
+    employee.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    );
+  for (const link of ["My leave", "Approvals"]) {
+    await goTo(employee, link);
+    await expect(employee.getByRole("heading", { name: link, exact: true })).toBeVisible();
+    expect(await overflows(), `${link} overflows the page`).toBe(false);
+    await expectAccessible(employee);
+  }
+  await employee.getByRole("button", { name: /^Notifications/ }).click();
+  await expect(employee.getByRole("region", { name: "Latest notifications" })).toBeVisible();
+  expect(await overflows(), "the notification panel overflows the page").toBe(false);
+  await expectAccessible(employee);
+  await employee.keyboard.press("Escape");
+  await employee.goto("/leave/request");
+  await expect(employee.getByRole("heading", { name: "Request leave", exact: true })).toBeVisible();
+  expect(await overflows(), "Request leave overflows the page").toBe(false);
+  await expectAccessible(employee);
+  // Dark mode follows the system setting and keeps the same contrast.
+  await employee.emulateMedia({ colorScheme: "dark" });
+  await expectAccessible(employee);
+  await goTo(employee, "My leave");
+  await expect(employee.getByRole("heading", { name: "My leave", exact: true })).toBeVisible();
+  await expectAccessible(employee);
+  await employee.getByRole("button", { name: /^Notifications/ }).click();
+  await expectAccessible(employee);
+  await employee.context().close();
 });

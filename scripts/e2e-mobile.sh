@@ -91,6 +91,40 @@ user = User.objects.create(email='$ADMIN_EMAIL', password=hash_password(os.envir
 UserRole.objects.create(user=user, role=administrator_role())
 "
 echo "user $ADMIN_EMAIL with the Administrator role; access level 'Employee' exists"
+# Leave (P2-A): the module is switched on, the organization has no weekly off days or holidays (so
+# "today" is always a working day), and an employee (E00003, reporting to E00001 = the Administrator
+# account above) may apply for leave. The Administrator account is the approver.
+LEAVE_EMAIL=e2e-leave@example.invalid
+JUNIOR_EMAIL=e2e-junior@example.invalid
+ORGFLOW_DB_USER=orgflow_migrator E2E_PASSWORD="$PASSWORD" manage shell -v0 -c "
+import os
+from orgflow.modules.accounts.models import Permission, Role, RolePermission, User, UserRole
+from orgflow.modules.accounts.passwords import hash_password
+from orgflow.modules.audit.services import SYSTEM_ACTOR
+from orgflow.modules.leave.models import Holiday, LeaveType
+from orgflow.modules.modules import services as module_services
+from orgflow.modules.organization.models import Organization
+from orgflow.modules.people.interface import employees
+module_services.set_module('leave', True, actor=SYSTEM_ACTOR)
+Organization.objects.update(weekly_off_days=[])
+Holiday.objects.all().delete()
+assert LeaveType.objects.filter(code='AL').exists(), 'no leave types seeded'
+role = Role.objects.create(name='Leave user', description='Applies for leave')
+for code in ('leave.application.apply', 'people.employee.view'):
+    RolePermission.objects.create(role=role, permission=Permission.objects.get(code=code), scope='own')
+manager = employees().get(employee_code='E00001')
+employee = employees().get(employee_code='E00003')
+assert employee.manager_id == manager.pk, 'E00003 must report to E00001'
+user = User.objects.create(email='$LEAVE_EMAIL', password=hash_password(os.environ['E2E_PASSWORD']), employee=employee)
+UserRole.objects.create(user=user, role=role)
+# A junior (E00014) who reports to E00003, who reports to E00001: the Administrator account is two
+# levels above the junior and decides from the team tab (leave-superior-approves.yaml).
+junior = employees().get(employee_code='E00014')
+assert junior.manager_id == employee.pk, 'E00014 must report to E00003'
+user = User.objects.create(email='$JUNIOR_EMAIL', password=hash_password(os.environ['E2E_PASSWORD']), employee=junior)
+UserRole.objects.create(user=user, role=role)
+"
+echo "leave module on; user $LEAVE_EMAIL (E00003) may apply for leave; approver: $ADMIN_EMAIL (E00001)"
 
 echo "== servers"
 (cd "$ROOT/backend" && exec uv run python manage.py runserver --noreload 127.0.0.1:$API_PORT >"$LOGS/backend.log" 2>&1) & PIDS+=($!)
@@ -124,4 +158,8 @@ echo "== flow: administration: add a sign-in account"
 "$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" "${ADMIN[@]}" -e NEW_EMAIL=new.account@example.invalid admin-create-user.yaml
 echo "== flow: administration: organization settings"
 "$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" "${ADMIN[@]}" admin-organization-settings.yaml
+echo "== flow: leave: an employee requests leave, the line manager approves it, the employee is told"
+"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e APPROVER_EMAIL="$ADMIN_EMAIL" -e PASSWORD="$PASSWORD" leave-request-and-approve.yaml
+echo "== flow: leave: a superior two levels up approves from the team tab"
+"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$JUNIOR_EMAIL" -e SUPERIOR_EMAIL="$ADMIN_EMAIL" -e PASSWORD="$PASSWORD" leave-superior-approves.yaml
 echo "== all mobile E2E flows passed; screenshots in $OUT"

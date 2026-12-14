@@ -2,6 +2,12 @@ import {
   ArrowLeftRight,
   Blocks,
   Building2,
+  CalendarDays,
+  CalendarOff,
+  ClipboardCheck,
+  FileBarChart,
+  GitBranch,
+  Tags,
   History,
   IdCard,
   Info,
@@ -20,8 +26,10 @@ import { router } from "expo-router";
 import { StyleSheet, View } from "react-native";
 
 import { adminAreas, hasAdminAreas } from "../../../src/admin/permissions";
+import { approvalsOn, canManageWorkflows, leaveAccess } from "../../../src/features";
 import { fullNameOf } from "../../../src/format";
 import { accessFor } from "../../../src/navigation";
+import { NotificationBell } from "../../../src/notifications/NotificationBell";
 import { useSession, useSessionManager } from "../../../src/SessionContext";
 import { t } from "../../../src/strings";
 import { space } from "../../../src/theme";
@@ -43,10 +51,13 @@ export default function Profile() {
   const { me, serverUrl, info } = useSession();
   const access = accessFor(me);
   const areas = adminAreas(me);
+  const leave = leaveAccess(me);
+  const approvals = approvalsOn(me);
+  const workflows = canManageWorkflows(me);
   const name = fullNameOf(me);
   const employee = me?.employee;
   return (
-    <Screen title={t("me")} testID="me">
+    <Screen title={t("me")} trailing={<NotificationBell />} testID="me">
       <SectionCard>
         <View style={styles.header}>
           <Avatar name={name} id={employee?.id ?? me?.user.id ?? ""} size={56} />
@@ -85,7 +96,56 @@ export default function Profile() {
         </ListGroup>
       </SectionCard>
 
-      {hasAdminAreas(me) ? (
+      {leave.any || leave.manageTypes || leave.report || approvals ? (
+        <SectionCard title={t("leaveAndApprovals")} padded={false} testID="section-leave">
+          <ListGroup>
+            {leave.any ? (
+              <ListRow
+                icon={CalendarDays}
+                title={t("leave")}
+                subtitle={t("leaveHint")}
+                onPress={() => router.push("/leave")}
+                testID="open-leave"
+              />
+            ) : null}
+            {approvals ? (
+              <ListRow
+                icon={ClipboardCheck}
+                title={t("approvals")}
+                subtitle={t("approvalsHint")}
+                onPress={() => router.push("/approvals")}
+                testID="open-approvals"
+              />
+            ) : null}
+            {leave.manageTypes ? (
+              <ListRow
+                icon={Tags}
+                title={t("adminLeaveTypes")}
+                onPress={() => router.push("/leave/types")}
+                testID="admin-leave-types"
+              />
+            ) : null}
+            {leave.manageTypes ? (
+              <ListRow
+                icon={CalendarOff}
+                title={t("adminHolidays")}
+                onPress={() => router.push("/leave/holidays")}
+                testID="admin-holidays"
+              />
+            ) : null}
+            {leave.report ? (
+              <ListRow
+                icon={FileBarChart}
+                title={t("adminLeaveReport")}
+                onPress={() => router.push("/leave/report")}
+                testID="admin-leave-report"
+              />
+            ) : null}
+          </ListGroup>
+        </SectionCard>
+      ) : null}
+
+      {hasAdminAreas(me) || workflows ? (
         <SectionCard title={t("administration")} padded={false} testID="section-administration">
           <ListGroup>
             {areas.organization ? (
@@ -131,6 +191,15 @@ export default function Profile() {
                 subtitle={t("adminAuditHint")}
                 onPress={() => router.push("/admin/audit")}
                 testID="admin-audit"
+              />
+            ) : null}
+            {workflows ? (
+              <ListRow
+                icon={GitBranch}
+                title={t("adminWorkflows")}
+                subtitle={t("adminWorkflowsHint")}
+                onPress={() => router.push("/admin/workflows")}
+                testID="admin-workflows"
               />
             ) : null}
             {areas.logins ? (

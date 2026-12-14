@@ -2,15 +2,18 @@
 # Restore a backup into an EMPTY database (backup-and-restore.md section 3). Hard to reverse, so the
 # target must be named twice and must not contain tables unless --replace is given.
 #   orgflow-restore --file BACKUP --target-db NAME --confirm-target NAME [--identity KEYFILE] [--replace]
+#                   [--files-dir DIR]
+# --files-dir restores the uploaded files archived with the backup into DIR, which must be empty or
+# missing (the file store of the installation, ORGFLOW_FILES_DIR). Restore the database first.
 # Connects as the schema owner (orgflow_migrator): the password is read from the terminal, or from
 # PGPASSWORD in the environment for scripted rehearsals. Applies deploy/db-grants.sql afterwards.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
-FILE=""; TARGET=""; CONFIRM=""; IDENTITY=""; REPLACE=0; CONFIRM_REPLACE=""
+FILE=""; TARGET=""; CONFIRM=""; IDENTITY=""; REPLACE=0; CONFIRM_REPLACE=""; FILES_DIR=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --file) FILE="$2"; shift 2;; --target-db) TARGET="$2"; shift 2;; --confirm-target) CONFIRM="$2"; shift 2;;
-    --identity) IDENTITY="$2"; shift 2;; --replace) REPLACE=1; shift;; --confirm-replace) CONFIRM_REPLACE="$2"; shift 2;; *) echo "unknown option $1" >&2; exit 2;;
+    --identity) IDENTITY="$2"; shift 2;; --replace) REPLACE=1; shift;; --confirm-replace) CONFIRM_REPLACE="$2"; shift 2;; --files-dir) FILES_DIR="$2"; shift 2;; *) echo "unknown option $1" >&2; exit 2;;
   esac
 done
 [ -f "$FILE" ] && [ -n "$TARGET" ] || { echo "need --file and --target-db" >&2; exit 2; }
@@ -22,6 +25,20 @@ if [ -f "$STEM.sha256" ]; then
     || { echo "the backup does not match its checksum; refusing" >&2; exit 2; }
 else
   echo "no checksum file next to the backup; refusing" >&2; exit 2
+fi
+# Uploaded files archived with the backup: everything about them is checked before the database is
+# touched, so a refusal never leaves a half restore.
+ARCHIVE="$(sed -n 's/^filesarchive //p' "$STEM.manifest" 2>/dev/null | head -1)"; A=""
+if [ -n "$ARCHIVE" ] && [ -n "$FILES_DIR" ]; then
+  A="$(dirname "$FILE")/$ARCHIVE"
+  [ -f "$A" ] || { echo "the files archive $ARCHIVE is missing next to the backup" >&2; exit 2; }
+  if [ -d "$FILES_DIR" ] && [ -n "$(ls -A "$FILES_DIR" 2>/dev/null)" ]; then
+    echo "$FILES_DIR is not empty; refusing to restore files into it" >&2; exit 2
+  fi
+  case "$A" in *.age) [ -n "$IDENTITY" ] || { echo "the files archive is encrypted: --identity KEYFILE is needed" >&2; exit 2; };; esac
+fi
+if [ -n "$FILES_DIR" ] && [ -z "$ARCHIVE" ]; then
+  echo "this backup has no uploaded files; --files-dir does not apply" >&2; exit 2
 fi
 if [ "$REPLACE" = 1 ]; then
   # Replacing a database is the dangerous case: say so twice and never under a running service.
@@ -47,4 +64,17 @@ OPTS=(--no-owner --exit-on-error -h "$HOST" -p "$PORT" -U "$ROLE" -d "$TARGET")
 [ "$REPLACE" = 1 ] && OPTS+=(--clean --if-exists)
 "${DECODE[@]}" | pg_restore "${OPTS[@]}"
 "${PSQL[@]}" -v app_role="${ORGFLOW_DB_APP_ROLE:-orgflow_app}" -f "$HERE/../db-grants.sql" >/dev/null
-echo "restored into $TARGET and grants applied; now run orgflow-verify-restore"
+echo "restored into $TARGET and grants applied"
+if [ -n "$ARCHIVE" ]; then
+  if [ -z "$FILES_DIR" ]; then
+    echo "NOTE: this backup has uploaded files ($ARCHIVE). Restore them with: --files-dir <ORGFLOW_FILES_DIR>" >&2
+  else
+    mkdir -p "$FILES_DIR"; chmod 0750 "$FILES_DIR"
+    case "$A" in
+      *.age) age -d -i "$IDENTITY" "$A" | tar -C "$FILES_DIR" -xf -;;
+      *) tar -C "$FILES_DIR" -xf "$A";;
+    esac
+    echo "uploaded files restored into $FILES_DIR"
+  fi
+fi
+echo "now run orgflow-verify-restore"

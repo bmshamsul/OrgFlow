@@ -33,6 +33,129 @@ export type Anniversary = {
     years: number;
 };
 
+export type ApprovalCommentWrite = {
+    body: string;
+};
+
+export type ApprovalDecision = {
+    comment?: string;
+    /**
+     * The level the person was shown. A decision on another level is refused with 409 (someone decided first). Required when deciding as a superior.
+     */
+    level?: number;
+};
+
+export type ApprovalHistoryPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<ApprovalRequestSummary>;
+};
+
+export type ApprovalInboxPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<ApprovalRequestSummary>;
+    team_count: number;
+};
+
+export type ApprovalLevelWrite = {
+    approver_rule: ApproverRuleEnum;
+    rule_param?: string;
+    name?: string;
+};
+
+export type ApprovalRequestDetail = {
+    id: string;
+    subject_module: string;
+    subject_type: string;
+    subject_id: string;
+    title: string;
+    summary: string;
+    status: string;
+    current_level: number;
+    levels: Array<{
+        [key: string]: unknown;
+    }>;
+    requested_by: {
+        [key: string]: unknown;
+    };
+    created_at: string;
+    decided_at: string | null;
+    resubmission_of: string | null;
+    is_requester: boolean;
+    is_notice: boolean;
+    requester: {
+        [key: string]: unknown;
+    } | null;
+    can_decide: boolean;
+    decide_as: string | null;
+    can_cancel: boolean;
+    steps: Array<{
+        [key: string]: unknown;
+    }>;
+    comments: Array<{
+        [key: string]: unknown;
+    }>;
+    subject: {
+        [key: string]: unknown;
+    };
+};
+
+export type ApprovalRequestSummary = {
+    id: string;
+    subject_module: string;
+    subject_type: string;
+    title: string;
+    summary: string;
+    status: string;
+    current_level: number;
+    created_at: string;
+    decided_at: string | null;
+    requested_by?: {
+        [key: string]: unknown;
+    };
+    requester?: {
+        [key: string]: unknown;
+    } | null;
+    is_notice: boolean;
+};
+
+export type ApprovalWorkflow = {
+    id: string | null;
+    key: string;
+    subject_type: string;
+    subject_module: string;
+    name: string;
+    is_active: boolean;
+    levels: Array<{
+        [key: string]: unknown;
+    }>;
+    notice_only_role_ids: Array<string>;
+    notice_only_roles: Array<{
+        [key: string]: unknown;
+    }>;
+    is_default: boolean;
+    updated_at: string | null;
+};
+
+export type ApprovalWorkflowWrite = {
+    name?: string;
+    is_active?: boolean;
+    levels: Array<ApprovalLevelWrite>;
+    notice_only_role_ids?: Array<string>;
+};
+
+/**
+ * * `user` - user
+ * * `role` - role
+ * * `line_manager` - line_manager
+ * * `department_head` - department_head
+ * * `branch_head` - branch_head
+ */
+export type ApproverRuleEnum = 'user' | 'role' | 'line_manager' | 'department_head' | 'branch_head';
+
 export type AuditEntry = {
     id: string;
     at: string;
@@ -256,6 +379,19 @@ export type ErrorResponse = {
     error: ErrorBody;
 };
 
+export type FileInfo = {
+    id: string;
+    name: string;
+    content_type: string;
+    size: number;
+    purpose: string;
+};
+
+export type FileUpload = {
+    file: string;
+    purpose: string;
+};
+
 export type Grant = {
     permission: string;
     scope: string;
@@ -265,8 +401,171 @@ export type Health = {
     status: string;
 };
 
+export type Holiday = {
+    id: string;
+    date: string;
+    name: string;
+};
+
+export type HolidayWrite = {
+    date?: string;
+    name?: string;
+};
+
 export type JobTitleList = {
     results: Array<string>;
+};
+
+export type LeaveAdjustmentWrite = {
+    leave_type_id: string;
+    year: number;
+    days: string;
+    note: string;
+};
+
+export type LeaveApplication = {
+    /**
+     * Employee
+     */
+    leave_type: {
+        [key: string]: unknown;
+    };
+    id: string;
+    start_date: string;
+    end_date: string;
+    half_day: boolean;
+    days: string;
+    reason: string;
+    status: StatusEnum;
+    attachments: Array<{
+        [key: string]: unknown;
+    }>;
+    approval_request_id: string | null;
+    is_notice: boolean;
+    resubmission_of: string | null;
+    created_at: string;
+    can_cancel: boolean;
+    can_resubmit: boolean;
+};
+
+export type LeaveApplicationPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<LeaveApplication>;
+};
+
+export type LeaveApplicationScopedPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<LeaveApplication>;
+};
+
+export type LeaveApplicationWrite = {
+    employee_id?: string;
+    leave_type_id: string;
+    start_date: string;
+    end_date: string;
+    half_day?: boolean;
+    reason?: string;
+    attachment_file_id?: string | null;
+};
+
+export type LeaveBalance = {
+    leave_type: {
+        [key: string]: unknown;
+    };
+    year: number;
+    entitlement: string;
+    carried: string;
+    used: string;
+    adjusted: string;
+    available: string;
+};
+
+export type LeaveCalendarItem = {
+    /**
+     * Employee
+     */
+    leave_type: {
+        [key: string]: unknown;
+    };
+    application_id: string;
+    start_date: string;
+    end_date: string;
+    half_day: boolean;
+    days: string;
+    status: string;
+};
+
+export type LeaveLedgerEntry = {
+    leave_type: {
+        [key: string]: unknown;
+    };
+    id: string;
+    year: number;
+    delta: string;
+    reason: string;
+    ref: string;
+    note: string;
+    created_at: string;
+};
+
+export type LeaveLedgerPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<LeaveLedgerEntry>;
+};
+
+export type LeavePreview = {
+    days: string;
+    years: Array<{
+        [key: string]: unknown;
+    }>;
+    ok: boolean;
+    problems: Array<{
+        [key: string]: unknown;
+    }>;
+    notice_only: boolean;
+};
+
+export type LeaveReport = {
+    from: string;
+    to: string;
+    status: string;
+    rows: Array<{
+        [key: string]: unknown;
+    }>;
+    total_days: string;
+};
+
+export type LeaveType = {
+    id: string;
+    name: string;
+    code: string;
+    paid: boolean;
+    annual_days: string;
+    carry_forward_max: string;
+    allows_half_day: boolean;
+    allow_negative: boolean;
+    requires_attachment: boolean;
+    color: number;
+    is_active: boolean;
+};
+
+export type LeaveTypeWrite = {
+    name?: string;
+    code?: string;
+    paid?: boolean;
+    annual_days?: string;
+    carry_forward_max?: string;
+    allows_half_day?: boolean;
+    allow_negative?: boolean;
+    requires_attachment?: boolean;
+    color?: number;
+    is_active?: boolean;
 };
 
 export type LinkEmployee = {
@@ -398,6 +697,26 @@ export type NextCode = {
     code: string;
 };
 
+export type Notification = {
+    id: string;
+    source_module: string;
+    kind: string;
+    subject_type: string;
+    subject_id: string;
+    title: string;
+    body: string;
+    link: string;
+    created_at: string;
+    read_at: string | null;
+};
+
+export type NotificationPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<Notification>;
+};
+
 export type Organization = {
     id: string;
     name: string;
@@ -465,6 +784,24 @@ export type PatchedEmployeeWrite = {
     dotted_line_manager_id?: string | null;
 };
 
+export type PatchedHolidayWrite = {
+    date?: string;
+    name?: string;
+};
+
+export type PatchedLeaveTypeWrite = {
+    name?: string;
+    code?: string;
+    paid?: boolean;
+    annual_days?: string;
+    carry_forward_max?: string;
+    allows_half_day?: boolean;
+    allow_negative?: boolean;
+    requires_attachment?: boolean;
+    color?: number;
+    is_active?: boolean;
+};
+
 export type PatchedOrganizationUpdate = {
     name?: string;
     legal_name?: string;
@@ -506,6 +843,10 @@ export type PermissionPage = {
     page: number;
     page_size: number;
     results: Array<Permission>;
+};
+
+export type ReadAll = {
+    updated: number;
 };
 
 /**
@@ -613,6 +954,14 @@ export type SensitiveHolders = {
     users: Array<User>;
 };
 
+/**
+ * * `pending` - pending
+ * * `approved` - approved
+ * * `rejected` - rejected
+ * * `cancelled` - cancelled
+ */
+export type StatusEnum = 'pending' | 'approved' | 'rejected' | 'cancelled';
+
 export type SuggestedPerson = {
     id: string;
     employee_code: string;
@@ -642,6 +991,10 @@ export type TokenRequest = {
     email: string;
     password: string;
     device_label?: string;
+};
+
+export type UnreadCount = {
+    count: number;
 };
 
 export type User = {
@@ -701,6 +1054,267 @@ export type WorkforceSummary = {
     leavers_by_month: Array<MonthCount>;
     anniversaries: Array<Anniversary>;
 };
+
+export type ApprovalsHistoryData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+        /**
+         * pending, approved, rejected, cancelled or blocked
+         */
+        status?: string;
+    };
+    url: '/api/v1/approvals/history';
+};
+
+export type ApprovalsHistoryResponses = {
+    200: ApprovalHistoryPage;
+};
+
+export type ApprovalsHistoryResponse = ApprovalsHistoryResponses[keyof ApprovalsHistoryResponses];
+
+export type ApprovalsInboxData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+        /**
+         * assigned (default) or team
+         */
+        scope?: string;
+    };
+    url: '/api/v1/approvals/inbox';
+};
+
+export type ApprovalsInboxResponses = {
+    200: ApprovalInboxPage;
+};
+
+export type ApprovalsInboxResponse = ApprovalsInboxResponses[keyof ApprovalsInboxResponses];
+
+export type ApprovalsGetData = {
+    body?: never;
+    path: {
+        request_id: string;
+    };
+    query?: never;
+    url: '/api/v1/approvals/requests/{request_id}';
+};
+
+export type ApprovalsGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type ApprovalsGetError = ApprovalsGetErrors[keyof ApprovalsGetErrors];
+
+export type ApprovalsGetResponses = {
+    200: ApprovalRequestDetail;
+};
+
+export type ApprovalsGetResponse = ApprovalsGetResponses[keyof ApprovalsGetResponses];
+
+export type ApprovalsApproveData = {
+    body?: ApprovalDecision;
+    path: {
+        request_id: string;
+    };
+    query?: never;
+    url: '/api/v1/approvals/requests/{request_id}/approve';
+};
+
+export type ApprovalsApproveErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type ApprovalsApproveError = ApprovalsApproveErrors[keyof ApprovalsApproveErrors];
+
+export type ApprovalsApproveResponses = {
+    200: ApprovalRequestDetail;
+};
+
+export type ApprovalsApproveResponse = ApprovalsApproveResponses[keyof ApprovalsApproveResponses];
+
+export type ApprovalsCancelData = {
+    body?: never;
+    path: {
+        request_id: string;
+    };
+    query?: never;
+    url: '/api/v1/approvals/requests/{request_id}/cancel';
+};
+
+export type ApprovalsCancelErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type ApprovalsCancelError = ApprovalsCancelErrors[keyof ApprovalsCancelErrors];
+
+export type ApprovalsCancelResponses = {
+    200: ApprovalRequestDetail;
+};
+
+export type ApprovalsCancelResponse = ApprovalsCancelResponses[keyof ApprovalsCancelResponses];
+
+export type ApprovalsCommentData = {
+    body: ApprovalCommentWrite;
+    path: {
+        request_id: string;
+    };
+    query?: never;
+    url: '/api/v1/approvals/requests/{request_id}/comments';
+};
+
+export type ApprovalsCommentErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type ApprovalsCommentError = ApprovalsCommentErrors[keyof ApprovalsCommentErrors];
+
+export type ApprovalsCommentResponses = {
+    200: ApprovalRequestDetail;
+};
+
+export type ApprovalsCommentResponse = ApprovalsCommentResponses[keyof ApprovalsCommentResponses];
+
+export type ApprovalsRejectData = {
+    body?: ApprovalDecision;
+    path: {
+        request_id: string;
+    };
+    query?: never;
+    url: '/api/v1/approvals/requests/{request_id}/reject';
+};
+
+export type ApprovalsRejectErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type ApprovalsRejectError = ApprovalsRejectErrors[keyof ApprovalsRejectErrors];
+
+export type ApprovalsRejectResponses = {
+    200: ApprovalRequestDetail;
+};
+
+export type ApprovalsRejectResponse = ApprovalsRejectResponses[keyof ApprovalsRejectResponses];
+
+export type ApprovalWorkflowsListData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/approvals/workflows';
+};
+
+export type ApprovalWorkflowsListResponses = {
+    200: Array<ApprovalWorkflow>;
+};
+
+export type ApprovalWorkflowsListResponse = ApprovalWorkflowsListResponses[keyof ApprovalWorkflowsListResponses];
+
+export type ApprovalWorkflowsGetData = {
+    body?: never;
+    path: {
+        key: string;
+    };
+    query?: never;
+    url: '/api/v1/approvals/workflows/{key}';
+};
+
+export type ApprovalWorkflowsGetErrors = {
+    /**
+     * MODULE_DISABLED
+     */
+    403: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type ApprovalWorkflowsGetError = ApprovalWorkflowsGetErrors[keyof ApprovalWorkflowsGetErrors];
+
+export type ApprovalWorkflowsGetResponses = {
+    200: ApprovalWorkflow;
+};
+
+export type ApprovalWorkflowsGetResponse = ApprovalWorkflowsGetResponses[keyof ApprovalWorkflowsGetResponses];
+
+export type ApprovalWorkflowsPutData = {
+    body: ApprovalWorkflowWrite;
+    path: {
+        key: string;
+    };
+    query?: never;
+    url: '/api/v1/approvals/workflows/{key}';
+};
+
+export type ApprovalWorkflowsPutErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * MODULE_DISABLED
+     */
+    403: ErrorResponse;
+};
+
+export type ApprovalWorkflowsPutError = ApprovalWorkflowsPutErrors[keyof ApprovalWorkflowsPutErrors];
+
+export type ApprovalWorkflowsPutResponses = {
+    200: ApprovalWorkflow;
+};
+
+export type ApprovalWorkflowsPutResponse = ApprovalWorkflowsPutResponses[keyof ApprovalWorkflowsPutResponses];
 
 export type AuditEntriesListData = {
     body?: never;
@@ -1486,6 +2100,64 @@ export type FeaturesEnableResponses = {
 
 export type FeaturesEnableResponse = FeaturesEnableResponses[keyof FeaturesEnableResponses];
 
+export type FilesUploadData = {
+    body: FileUpload;
+    path?: never;
+    query?: never;
+    url: '/api/v1/files';
+};
+
+export type FilesUploadErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * PERMISSION_DENIED, MODULE_DISABLED or FEATURE_DISABLED
+     */
+    403: ErrorResponse;
+    /**
+     * FILE_TOO_LARGE
+     */
+    413: ErrorResponse;
+    /**
+     * UPLOAD_LIMIT_REACHED
+     */
+    429: ErrorResponse;
+};
+
+export type FilesUploadError = FilesUploadErrors[keyof FilesUploadErrors];
+
+export type FilesUploadResponses = {
+    201: FileInfo;
+};
+
+export type FilesUploadResponse = FilesUploadResponses[keyof FilesUploadResponses];
+
+export type FilesDownloadData = {
+    body?: never;
+    path: {
+        file_id: string;
+    };
+    query?: never;
+    url: '/api/v1/files/{file_id}';
+};
+
+export type FilesDownloadErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type FilesDownloadError = FilesDownloadErrors[keyof FilesDownloadErrors];
+
+export type FilesDownloadResponses = {
+    200: Blob | File;
+};
+
+export type FilesDownloadResponse = FilesDownloadResponses[keyof FilesDownloadResponses];
+
 export type HealthData = {
     body?: never;
     path?: never;
@@ -1528,6 +2200,794 @@ export type JobTitlesListResponses = {
 };
 
 export type JobTitlesListResponse = JobTitlesListResponses[keyof JobTitlesListResponses];
+
+export type LeaveApplicationsListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Branch ID
+         */
+        branch?: string;
+        /**
+         * Department ID
+         */
+        department?: string;
+        /**
+         * Employee ID
+         */
+        employee?: string;
+        /**
+         * Overlapping from this date (YYYY-MM-DD)
+         */
+        from?: string;
+        /**
+         * Leave type ID
+         */
+        leave_type?: string;
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+        /**
+         * pending, approved, rejected or cancelled
+         */
+        status?: string;
+        /**
+         * Overlapping up to this date (YYYY-MM-DD)
+         */
+        to?: string;
+    };
+    url: '/api/v1/leave/applications';
+};
+
+export type LeaveApplicationsListResponses = {
+    200: LeaveApplicationScopedPage;
+};
+
+export type LeaveApplicationsListResponse = LeaveApplicationsListResponses[keyof LeaveApplicationsListResponses];
+
+export type LeaveApplicationsCreateData = {
+    body: LeaveApplicationWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/leave/applications';
+};
+
+export type LeaveApplicationsCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type LeaveApplicationsCreateError = LeaveApplicationsCreateErrors[keyof LeaveApplicationsCreateErrors];
+
+export type LeaveApplicationsCreateResponses = {
+    201: LeaveApplication;
+};
+
+export type LeaveApplicationsCreateResponse = LeaveApplicationsCreateResponses[keyof LeaveApplicationsCreateResponses];
+
+export type LeaveApplicationsGetData = {
+    body?: never;
+    path: {
+        application_id: string;
+    };
+    query?: never;
+    url: '/api/v1/leave/applications/{application_id}';
+};
+
+export type LeaveApplicationsGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type LeaveApplicationsGetError = LeaveApplicationsGetErrors[keyof LeaveApplicationsGetErrors];
+
+export type LeaveApplicationsGetResponses = {
+    200: LeaveApplication;
+};
+
+export type LeaveApplicationsGetResponse = LeaveApplicationsGetResponses[keyof LeaveApplicationsGetResponses];
+
+export type LeaveApplicationsCancelData = {
+    body?: never;
+    path: {
+        application_id: string;
+    };
+    query?: never;
+    url: '/api/v1/leave/applications/{application_id}/cancel';
+};
+
+export type LeaveApplicationsCancelErrors = {
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type LeaveApplicationsCancelError = LeaveApplicationsCancelErrors[keyof LeaveApplicationsCancelErrors];
+
+export type LeaveApplicationsCancelResponses = {
+    200: LeaveApplication;
+};
+
+export type LeaveApplicationsCancelResponse = LeaveApplicationsCancelResponses[keyof LeaveApplicationsCancelResponses];
+
+export type LeaveApplicationsPreviewData = {
+    body: LeaveApplicationWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/leave/applications/preview';
+};
+
+export type LeaveApplicationsPreviewErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type LeaveApplicationsPreviewError = LeaveApplicationsPreviewErrors[keyof LeaveApplicationsPreviewErrors];
+
+export type LeaveApplicationsPreviewResponses = {
+    200: LeavePreview;
+};
+
+export type LeaveApplicationsPreviewResponse = LeaveApplicationsPreviewResponses[keyof LeaveApplicationsPreviewResponses];
+
+export type LeaveCalendarData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Branch ID
+         */
+        branch?: string;
+        /**
+         * Department ID
+         */
+        department?: string;
+        /**
+         * First day (YYYY-MM-DD)
+         */
+        from?: string;
+        /**
+         * Last day (YYYY-MM-DD), at most 93 days after from
+         */
+        to?: string;
+    };
+    url: '/api/v1/leave/calendar';
+};
+
+export type LeaveCalendarErrors = {
+    /**
+     * INVALID_FILTER
+     */
+    400: ErrorResponse;
+};
+
+export type LeaveCalendarError = LeaveCalendarErrors[keyof LeaveCalendarErrors];
+
+export type LeaveCalendarResponses = {
+    200: Array<LeaveCalendarItem>;
+};
+
+export type LeaveCalendarResponse = LeaveCalendarResponses[keyof LeaveCalendarResponses];
+
+export type LeaveEmployeeAdjustData = {
+    body: LeaveAdjustmentWrite;
+    path: {
+        employee_id: string;
+    };
+    query?: never;
+    url: '/api/v1/leave/employees/{employee_id}/adjustments';
+};
+
+export type LeaveEmployeeAdjustErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type LeaveEmployeeAdjustError = LeaveEmployeeAdjustErrors[keyof LeaveEmployeeAdjustErrors];
+
+export type LeaveEmployeeAdjustResponses = {
+    201: LeaveLedgerEntry;
+};
+
+export type LeaveEmployeeAdjustResponse = LeaveEmployeeAdjustResponses[keyof LeaveEmployeeAdjustResponses];
+
+export type LeaveEmployeeBalancesData = {
+    body?: never;
+    path: {
+        employee_id: string;
+    };
+    query?: {
+        /**
+         * Leave year (default: this year)
+         */
+        year?: number;
+    };
+    url: '/api/v1/leave/employees/{employee_id}/balances';
+};
+
+export type LeaveEmployeeBalancesErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type LeaveEmployeeBalancesError = LeaveEmployeeBalancesErrors[keyof LeaveEmployeeBalancesErrors];
+
+export type LeaveEmployeeBalancesResponses = {
+    200: Array<LeaveBalance>;
+};
+
+export type LeaveEmployeeBalancesResponse = LeaveEmployeeBalancesResponses[keyof LeaveEmployeeBalancesResponses];
+
+export type LeaveEmployeeLedgerData = {
+    body?: never;
+    path: {
+        employee_id: string;
+    };
+    query?: {
+        /**
+         * Leave type ID
+         */
+        leave_type?: string;
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+        /**
+         * Leave year (default: this year)
+         */
+        year?: number;
+    };
+    url: '/api/v1/leave/employees/{employee_id}/ledger';
+};
+
+export type LeaveEmployeeLedgerErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type LeaveEmployeeLedgerError = LeaveEmployeeLedgerErrors[keyof LeaveEmployeeLedgerErrors];
+
+export type LeaveEmployeeLedgerResponses = {
+    200: LeaveLedgerPage;
+};
+
+export type LeaveEmployeeLedgerResponse = LeaveEmployeeLedgerResponses[keyof LeaveEmployeeLedgerResponses];
+
+export type HolidaysListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Only this year
+         */
+        year?: number;
+    };
+    url: '/api/v1/leave/holidays';
+};
+
+export type HolidaysListResponses = {
+    200: Array<Holiday>;
+};
+
+export type HolidaysListResponse = HolidaysListResponses[keyof HolidaysListResponses];
+
+export type HolidaysCreateData = {
+    body?: HolidayWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/leave/holidays';
+};
+
+export type HolidaysCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type HolidaysCreateError = HolidaysCreateErrors[keyof HolidaysCreateErrors];
+
+export type HolidaysCreateResponses = {
+    201: Holiday;
+};
+
+export type HolidaysCreateResponse = HolidaysCreateResponses[keyof HolidaysCreateResponses];
+
+export type HolidaysDeleteData = {
+    body?: never;
+    path: {
+        holiday_id: string;
+    };
+    query?: never;
+    url: '/api/v1/leave/holidays/{holiday_id}';
+};
+
+export type HolidaysDeleteErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type HolidaysDeleteError = HolidaysDeleteErrors[keyof HolidaysDeleteErrors];
+
+export type HolidaysDeleteResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type HolidaysDeleteResponse = HolidaysDeleteResponses[keyof HolidaysDeleteResponses];
+
+export type HolidaysUpdateData = {
+    body?: PatchedHolidayWrite;
+    path: {
+        holiday_id: string;
+    };
+    query?: never;
+    url: '/api/v1/leave/holidays/{holiday_id}';
+};
+
+export type HolidaysUpdateErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type HolidaysUpdateError = HolidaysUpdateErrors[keyof HolidaysUpdateErrors];
+
+export type HolidaysUpdateResponses = {
+    200: Holiday;
+};
+
+export type HolidaysUpdateResponse = HolidaysUpdateResponses[keyof HolidaysUpdateResponses];
+
+export type LeaveMyApplicationsListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+        /**
+         * pending, approved, rejected or cancelled
+         */
+        status?: string;
+    };
+    url: '/api/v1/leave/me/applications';
+};
+
+export type LeaveMyApplicationsListResponses = {
+    200: LeaveApplicationPage;
+};
+
+export type LeaveMyApplicationsListResponse = LeaveMyApplicationsListResponses[keyof LeaveMyApplicationsListResponses];
+
+export type LeaveMyApplicationsCreateData = {
+    body: LeaveApplicationWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/leave/me/applications';
+};
+
+export type LeaveMyApplicationsCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type LeaveMyApplicationsCreateError = LeaveMyApplicationsCreateErrors[keyof LeaveMyApplicationsCreateErrors];
+
+export type LeaveMyApplicationsCreateResponses = {
+    201: LeaveApplication;
+};
+
+export type LeaveMyApplicationsCreateResponse = LeaveMyApplicationsCreateResponses[keyof LeaveMyApplicationsCreateResponses];
+
+export type LeaveMyApplicationsGetData = {
+    body?: never;
+    path: {
+        application_id: string;
+    };
+    query?: never;
+    url: '/api/v1/leave/me/applications/{application_id}';
+};
+
+export type LeaveMyApplicationsGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type LeaveMyApplicationsGetError = LeaveMyApplicationsGetErrors[keyof LeaveMyApplicationsGetErrors];
+
+export type LeaveMyApplicationsGetResponses = {
+    200: LeaveApplication;
+};
+
+export type LeaveMyApplicationsGetResponse = LeaveMyApplicationsGetResponses[keyof LeaveMyApplicationsGetResponses];
+
+export type LeaveMyApplicationsCancelData = {
+    body?: never;
+    path: {
+        application_id: string;
+    };
+    query?: never;
+    url: '/api/v1/leave/me/applications/{application_id}/cancel';
+};
+
+export type LeaveMyApplicationsCancelErrors = {
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type LeaveMyApplicationsCancelError = LeaveMyApplicationsCancelErrors[keyof LeaveMyApplicationsCancelErrors];
+
+export type LeaveMyApplicationsCancelResponses = {
+    200: LeaveApplication;
+};
+
+export type LeaveMyApplicationsCancelResponse = LeaveMyApplicationsCancelResponses[keyof LeaveMyApplicationsCancelResponses];
+
+export type LeaveMyApplicationsResubmitData = {
+    body: LeaveApplicationWrite;
+    path: {
+        application_id: string;
+    };
+    query?: never;
+    url: '/api/v1/leave/me/applications/{application_id}/resubmit';
+};
+
+export type LeaveMyApplicationsResubmitErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type LeaveMyApplicationsResubmitError = LeaveMyApplicationsResubmitErrors[keyof LeaveMyApplicationsResubmitErrors];
+
+export type LeaveMyApplicationsResubmitResponses = {
+    201: LeaveApplication;
+};
+
+export type LeaveMyApplicationsResubmitResponse = LeaveMyApplicationsResubmitResponses[keyof LeaveMyApplicationsResubmitResponses];
+
+export type LeaveMyPreviewData = {
+    body: LeaveApplicationWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/leave/me/applications/preview';
+};
+
+export type LeaveMyPreviewErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type LeaveMyPreviewError = LeaveMyPreviewErrors[keyof LeaveMyPreviewErrors];
+
+export type LeaveMyPreviewResponses = {
+    200: LeavePreview;
+};
+
+export type LeaveMyPreviewResponse = LeaveMyPreviewResponses[keyof LeaveMyPreviewResponses];
+
+export type LeaveMyBalancesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Leave year (default: this year)
+         */
+        year?: number;
+    };
+    url: '/api/v1/leave/me/balances';
+};
+
+export type LeaveMyBalancesErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type LeaveMyBalancesError = LeaveMyBalancesErrors[keyof LeaveMyBalancesErrors];
+
+export type LeaveMyBalancesResponses = {
+    200: Array<LeaveBalance>;
+};
+
+export type LeaveMyBalancesResponse = LeaveMyBalancesResponses[keyof LeaveMyBalancesResponses];
+
+export type LeaveReportSummaryData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Department ID
+         */
+        department?: string;
+        /**
+         * First day (YYYY-MM-DD)
+         */
+        from?: string;
+        /**
+         * Leave type ID
+         */
+        leave_type?: string;
+        /**
+         * approved (default), pending or all
+         */
+        status?: string;
+        /**
+         * Last day (YYYY-MM-DD)
+         */
+        to?: string;
+    };
+    url: '/api/v1/leave/reports/summary';
+};
+
+export type LeaveReportSummaryErrors = {
+    /**
+     * INVALID_FILTER
+     */
+    400: ErrorResponse;
+};
+
+export type LeaveReportSummaryError = LeaveReportSummaryErrors[keyof LeaveReportSummaryErrors];
+
+export type LeaveReportSummaryResponses = {
+    200: LeaveReport;
+};
+
+export type LeaveReportSummaryResponse = LeaveReportSummaryResponses[keyof LeaveReportSummaryResponses];
+
+export type LeaveReportExportData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Department ID
+         */
+        department?: string;
+        /**
+         * First day (YYYY-MM-DD)
+         */
+        from?: string;
+        /**
+         * Leave type ID
+         */
+        leave_type?: string;
+        /**
+         * approved (default), pending or all
+         */
+        status?: string;
+        /**
+         * Last day (YYYY-MM-DD)
+         */
+        to?: string;
+    };
+    url: '/api/v1/leave/reports/summary/export';
+};
+
+export type LeaveReportExportErrors = {
+    /**
+     * INVALID_FILTER
+     */
+    400: ErrorResponse;
+};
+
+export type LeaveReportExportError = LeaveReportExportErrors[keyof LeaveReportExportErrors];
+
+export type LeaveReportExportResponses = {
+    200: string;
+};
+
+export type LeaveReportExportResponse = LeaveReportExportResponses[keyof LeaveReportExportResponses];
+
+export type LeaveTypesListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Include inactive types (managers only)
+         */
+        include_inactive?: boolean;
+    };
+    url: '/api/v1/leave/types';
+};
+
+export type LeaveTypesListResponses = {
+    200: Array<LeaveType>;
+};
+
+export type LeaveTypesListResponse = LeaveTypesListResponses[keyof LeaveTypesListResponses];
+
+export type LeaveTypesCreateData = {
+    body?: LeaveTypeWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/leave/types';
+};
+
+export type LeaveTypesCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type LeaveTypesCreateError = LeaveTypesCreateErrors[keyof LeaveTypesCreateErrors];
+
+export type LeaveTypesCreateResponses = {
+    201: LeaveType;
+};
+
+export type LeaveTypesCreateResponse = LeaveTypesCreateResponses[keyof LeaveTypesCreateResponses];
+
+export type LeaveTypesDeleteData = {
+    body?: never;
+    path: {
+        type_id: string;
+    };
+    query?: never;
+    url: '/api/v1/leave/types/{type_id}';
+};
+
+export type LeaveTypesDeleteErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * DEPENDENCY_VIOLATION
+     */
+    409: ErrorResponse;
+};
+
+export type LeaveTypesDeleteError = LeaveTypesDeleteErrors[keyof LeaveTypesDeleteErrors];
+
+export type LeaveTypesDeleteResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type LeaveTypesDeleteResponse = LeaveTypesDeleteResponses[keyof LeaveTypesDeleteResponses];
+
+export type LeaveTypesGetData = {
+    body?: never;
+    path: {
+        type_id: string;
+    };
+    query?: never;
+    url: '/api/v1/leave/types/{type_id}';
+};
+
+export type LeaveTypesGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type LeaveTypesGetError = LeaveTypesGetErrors[keyof LeaveTypesGetErrors];
+
+export type LeaveTypesGetResponses = {
+    200: LeaveType;
+};
+
+export type LeaveTypesGetResponse = LeaveTypesGetResponses[keyof LeaveTypesGetResponses];
+
+export type LeaveTypesUpdateData = {
+    body?: PatchedLeaveTypeWrite;
+    path: {
+        type_id: string;
+    };
+    query?: never;
+    url: '/api/v1/leave/types/{type_id}';
+};
+
+export type LeaveTypesUpdateErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type LeaveTypesUpdateError = LeaveTypesUpdateErrors[keyof LeaveTypesUpdateErrors];
+
+export type LeaveTypesUpdateResponses = {
+    200: LeaveType;
+};
+
+export type LeaveTypesUpdateResponse = LeaveTypesUpdateResponses[keyof LeaveTypesUpdateResponses];
 
 export type LoginEventsListData = {
     body?: never;
@@ -1640,6 +3100,82 @@ export type ModulesEnableResponses = {
 };
 
 export type ModulesEnableResponse = ModulesEnableResponses[keyof ModulesEnableResponses];
+
+export type NotificationsListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+        /**
+         * Only unread notifications
+         */
+        unread?: boolean;
+    };
+    url: '/api/v1/notifications';
+};
+
+export type NotificationsListResponses = {
+    200: NotificationPage;
+};
+
+export type NotificationsListResponse = NotificationsListResponses[keyof NotificationsListResponses];
+
+export type NotificationsReadData = {
+    body?: never;
+    path: {
+        notification_id: string;
+    };
+    query?: never;
+    url: '/api/v1/notifications/{notification_id}/read';
+};
+
+export type NotificationsReadErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type NotificationsReadError = NotificationsReadErrors[keyof NotificationsReadErrors];
+
+export type NotificationsReadResponses = {
+    200: Notification;
+};
+
+export type NotificationsReadResponse = NotificationsReadResponses[keyof NotificationsReadResponses];
+
+export type NotificationsReadAllData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/notifications/read-all';
+};
+
+export type NotificationsReadAllResponses = {
+    200: ReadAll;
+};
+
+export type NotificationsReadAllResponse = NotificationsReadAllResponses[keyof NotificationsReadAllResponses];
+
+export type NotificationsUnreadCountData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/notifications/unread-count';
+};
+
+export type NotificationsUnreadCountResponses = {
+    200: UnreadCount;
+};
+
+export type NotificationsUnreadCountResponse = NotificationsUnreadCountResponses[keyof NotificationsUnreadCountResponses];
 
 export type OrganizationGetData = {
     body?: never;

@@ -1,6 +1,7 @@
 """Small helpers shared by API views: allowlisted query parameters, pagination, JSON bodies."""
 
 import datetime as dt
+import decimal
 import uuid
 from collections.abc import Callable, Iterable, Mapping
 from typing import Any
@@ -76,6 +77,18 @@ def date_param(params: Mapping[str, str], name: str) -> dt.date | None:
         raise InvalidFilter(
             details=[{"field": name, "code": "INVALID", "message": "Use YYYY-MM-DD."}]
         ) from exc
+
+
+def plain(value: Any) -> Any:
+    """``value`` with every ``Decimal`` as a string, as the OpenAPI schema declares (DRF's JSON
+    encoder would turn a bare ``Decimal`` into a float)."""
+    if isinstance(value, decimal.Decimal):
+        return str(value)
+    if isinstance(value, dict):
+        return {k: plain(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [plain(v) for v in value]
+    return value
 
 
 def body(request: Request) -> Mapping[str, Any]:

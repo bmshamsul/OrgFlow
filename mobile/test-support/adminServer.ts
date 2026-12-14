@@ -291,7 +291,7 @@ export function installAdmin(server: FakeServer): AdminFake {
       return { status: 201, body: { user, temporary_password: "Tmp-pass-1" } };
     }
     if (/^\/api\/v1\/users\/[^/]+\/reset-password$/.test(path))
-      return { status: 200, body: { user: {}, temporary_password: "Reset-pass-2" } };
+      return { status: 200, body: { user: {}, temporary_password: "Reset-pass-2" } }; // secret-scan: allow (fake test server value)
     if (/^\/api\/v1\/users\/[^/]+\/(activate|deactivate)$/.test(path)) {
       const id = path.split("/")[4] ?? "";
       const next = { ...(fake.users[id] ?? {}), is_active: path.endsWith("/activate") };

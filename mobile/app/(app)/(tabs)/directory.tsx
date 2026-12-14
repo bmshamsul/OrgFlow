@@ -12,6 +12,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { FlatList, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 
 import { adminAccess } from "../../../src/admin/permissions";
+import { NotificationBell } from "../../../src/notifications/NotificationBell";
 import { useSession } from "../../../src/SessionContext";
 import { personDetail } from "../../../src/format";
 import { t } from "../../../src/strings";
@@ -130,6 +131,7 @@ export default function Directory() {
   return (
     <Screen
       title={t("tabPeople")}
+      trailing={<NotificationBell />}
       overlay={
         admin.addEmployee ? (
           <Fab

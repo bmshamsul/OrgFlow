@@ -1,0 +1,1091 @@
+/** Notifications, approvals and leave on Android (P2-A): the bell, the inbox and decisions, the
+ * leave request with its live preview, cancelling, leave types, holidays, balance adjustment, the
+ * report and the workflow editor. Nothing shows unless the module is on and the permission held. */
+import { beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { router } from "expo-router";
+import { renderRouter } from "expo-router/testing-library";
+import { AppState, Share } from "react-native";
+
+import { SessionManager } from "../src/session";
+import { installAdmin, type AdminFake } from "../test-support/adminServer";
+import { FakeServer, memoryStorage, meBody } from "../test-support/fakeServer";
+import {
+  ENABLED_MODULES,
+  application,
+  approvalDetail,
+  approvalRow,
+  balance,
+  installLeave,
+  leaveType,
+  type LeaveFake,
+} from "../test-support/leaveServer";
+
+jest.mock("expo-secure-store", () => ({
+  getItemAsync: jest.fn(async () => null),
+  setItemAsync: jest.fn(async () => undefined),
+  deleteItemAsync: jest.fn(async () => undefined),
+}));
+
+let mockManager: SessionManager;
+jest.mock("../src/defaultSession", () => ({ createSessionManager: () => mockManager }));
+
+const BASE = "https://orgflow.example.org";
+let server: FakeServer;
+let admin: AdminFake;
+let fake: LeaveFake;
+let store: ReturnType<typeof memoryStorage>;
+
+const own = ["own"];
+const all = ["organization"];
+const EMPLOYEE = {
+  id: "e1",
+  employee_code: "E00001",
+  full_name: "Ana Silva",
+  job_title: "Analyst",
+};
+
+function asUser(permissions: Record<string, string[]>, modules = ENABLED_MODULES) {
+  server.me = meBody({ modules, permissions, employee: EMPLOYEE });
+}
+
+async function app() {
+  store.data.set("server", BASE);
+  mockManager = new SessionManager({
+    fetch: server.fetch as unknown as typeof fetch,
+    storage: store.storage,
+  });
+  await renderRouter("./app", { initialUrl: "/" });
+  await screen.findByTestId("sign-in");
+  await fireEvent.changeText(screen.getByTestId("email"), "ana@example.invalid");
+  await fireEvent.changeText(screen.getByTestId("password"), "right password");
+  await fireEvent.press(screen.getByTestId("sign-in"));
+  await screen.findByTestId("home");
+}
+
+const go = async (path: string) => {
+  await act(async () => {
+    router.push(path as never);
+  });
+};
+
+beforeEach(() => {
+  jest.spyOn(AppState, "addEventListener").mockReturnValue({ remove: () => undefined } as never);
+  server = new FakeServer();
+  admin = installAdmin(server);
+  fake = installLeave(server);
+  store = memoryStorage();
+  server.routes.employees = () => [];
+});
+
+const notification = (id: string, extra: Record<string, unknown> = {}) => ({
+  id,
+  source_module: "approvals",
+  kind: "approval.requested",
+  subject_type: "leave.application",
+  subject_id: "a1",
+  title: "Leave request from Ben Okoye",
+  body: "Annual, 21 Dec to 22 Dec 2026",
+  link: "/approvals/ar1",
+  created_at: new Date().toISOString(),
+  read_at: null,
+  ...extra,
+});
+
+describe("visibility", () => {
+  it("shows nothing when the modules are off", async () => {
+    asUser({}, [{ key: "people", features: ["people.directory"] }]);
+    await app();
+    expect(screen.queryByTestId("notification-bell")).toBeNull();
+    expect(screen.queryByTestId("home-approvals")).toBeNull();
+    expect(screen.queryByTestId("home-leave")).toBeNull();
+    await fireEvent.press(await screen.findByTestId("section-profile"));
+    expect(screen.queryByTestId("section-leave")).toBeNull();
+    expect(fake.calls("GET", /notifications|approvals|leave/)).toHaveLength(0);
+  });
+
+  it("hides a leave feature that is switched off and a permission that is not held", async () => {
+    asUser(
+      { "leave.application.apply": own, "leave.type.manage": all },
+      ENABLED_MODULES.map((m) =>
+        m.key === "leave" ? { ...m, features: ["leave.applications", "leave.balances"] } : m,
+      ),
+    );
+    await app();
+    // Types are off: the request form needs them, and managing types is not offered.
+    expect(await screen.findByTestId("home-leave")).toBeTruthy();
+    expect(screen.queryByTestId("home-leave-request")).toBeNull();
+    await fireEvent.press(screen.getByTestId("section-profile"));
+    expect(await screen.findByTestId("open-leave")).toBeTruthy();
+    expect(screen.queryByTestId("admin-leave-types")).toBeNull();
+    expect(screen.queryByTestId("admin-leave-report")).toBeNull();
+  });
+});
+
+describe("notifications", () => {
+  beforeEach(() => {
+    asUser({});
+    fake.unread = 2;
+    fake.notifications = [
+      notification("n1"),
+      notification("n2", { title: "Your leave was approved", link: "/leave/applications/a1" }),
+      notification("n3", { title: "Old news", read_at: "2026-12-01T00:00:00Z", link: "" }),
+    ];
+  });
+
+  it("shows the unread count on the bell and opens the list", async () => {
+    await app();
+    const bell = await screen.findByTestId("notification-bell");
+    expect(bell.props.accessibilityLabel).toBe("Notifications, 2 unread");
+    expect(screen.getByTestId("notification-badge")).toHaveTextContent("2");
+    await fireEvent.press(bell);
+    expect(await screen.findByTestId("notifications")).toBeTruthy();
+    expect(screen.getAllByTestId("notification-unread")).toHaveLength(2);
+    expect(screen.getByText("Old news")).toBeTruthy();
+  });
+
+  it("marks a notification read and opens the screen it links to", async () => {
+    fake.details.ar1 = approvalDetail("ar1");
+    asUser({});
+    await app();
+    await fireEvent.press(await screen.findByTestId("notification-bell"));
+    await fireEvent.press(await screen.findByTestId("notification-n1"));
+    await waitFor(() => expect(fake.calls("POST", /notifications\/n1\/read$/)).toHaveLength(1));
+    expect(await screen.findByTestId("approval-detail")).toBeTruthy();
+  });
+
+  it("marks everything read and clears the badge", async () => {
+    await app();
+    await fireEvent.press(await screen.findByTestId("notification-bell"));
+    await fireEvent.press(await screen.findByTestId("notifications-read-all"));
+    await waitFor(() => expect(fake.calls("POST", /read-all$/)).toHaveLength(1));
+    expect(await screen.findByText("All notifications marked as read.")).toBeTruthy();
+    await waitFor(() => expect(screen.queryByTestId("notifications-read-all")).toBeNull());
+    expect(screen.queryByTestId("notification-unread")).toBeNull();
+  });
+
+  it("filters to unread", async () => {
+    await app();
+    await fireEvent.press(await screen.findByTestId("notification-bell"));
+    await fireEvent.press(await screen.findByTestId("notifications-unread"));
+    await waitFor(() => expect(screen.queryByText("Old news")).toBeNull());
+    expect(screen.getByText("Your leave was approved")).toBeTruthy();
+  });
+
+  it("re-reads the unread count when the app returns to the foreground", async () => {
+    let onChange: ((state: string) => void) | undefined;
+    const spy = jest.spyOn(AppState, "addEventListener").mockImplementation(((
+      _event: string,
+      listener: (state: string) => void,
+    ) => {
+      onChange = listener;
+      return { remove: () => undefined };
+    }) as never);
+    await app();
+    await screen.findByTestId("notification-badge");
+    fake.unread = 7;
+    await act(async () => {
+      onChange?.("background");
+      onChange?.("active");
+    });
+    await waitFor(() => expect(screen.getByTestId("notification-badge")).toHaveTextContent("7"));
+    spy.mockReturnValue({ remove: () => undefined } as never);
+  });
+});
+
+describe("approvals", () => {
+  beforeEach(() => {
+    asUser({});
+    fake.unread = 0;
+    fake.inbox = [approvalRow("ar1"), approvalRow("ar2", { title: "Leave request from Chen" })];
+    fake.details.ar1 = approvalDetail("ar1");
+    fake.details.ar2 = approvalDetail("ar2");
+    fake.history = [approvalRow("ar3", { status: "approved" })];
+  });
+
+  it("counts the requests waiting on Home and opens the inbox", async () => {
+    await app();
+    expect(await screen.findByText("2 waiting for you")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("home-approvals-open"));
+    expect(await screen.findByTestId("approval-ar1")).toBeTruthy();
+    expect(screen.getByTestId("approval-ar2")).toBeTruthy();
+  });
+
+  it("is reached from Me as well", async () => {
+    await app();
+    await fireEvent.press(await screen.findByTestId("section-profile"));
+    await fireEvent.press(await screen.findByTestId("open-approvals"));
+    expect(await screen.findByTestId("approvals")).toBeTruthy();
+  });
+
+  it("approves after a confirmation", async () => {
+    await app();
+    await go("/approval/ar1");
+    expect(await screen.findByTestId("approval-field-employee")).toBeTruthy();
+    expect(screen.getByTestId("approval-field-leave_type")).toBeTruthy();
+    expect(screen.getByTestId("approval-step-0")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("approval-approve"));
+    await fireEvent.changeText(await screen.findByTestId("approval-comment"), "Enjoy");
+    await fireEvent.press(screen.getByTestId("approval-confirm-confirm"));
+    await waitFor(() => expect(fake.calls("POST", /requests\/ar1\/approve$/)).toHaveLength(1));
+    expect(fake.calls("POST", /requests\/ar1\/approve$/)[0]?.body).toEqual({
+      comment: "Enjoy",
+      level: 1,
+    });
+    expect(await screen.findByText("Request approved.")).toBeTruthy();
+    await waitFor(() => expect(screen.queryByTestId("approval-approve")).toBeNull());
+  });
+
+  it("will not reject without a comment", async () => {
+    await app();
+    await go("/approval/ar1");
+    await fireEvent.press(await screen.findByTestId("approval-reject"));
+    await fireEvent.press(await screen.findByTestId("approval-confirm-confirm"));
+    expect(await screen.findByText("Write a comment for the requester.")).toBeTruthy();
+    expect(fake.calls("POST", /reject$/)).toHaveLength(0);
+    await fireEvent.changeText(screen.getByTestId("approval-comment"), "Busy week");
+    await fireEvent.press(screen.getByTestId("approval-confirm-confirm"));
+    await waitFor(() => expect(fake.calls("POST", /requests\/ar1\/reject$/)).toHaveLength(1));
+    expect(fake.calls("POST", /reject$/)[0]?.body).toEqual({ comment: "Busy week", level: 1 });
+    expect(await screen.findByText("Request rejected.")).toBeTruthy();
+  });
+
+  it("shows the server's message when a decision fails", async () => {
+    await app();
+    await go("/approval/ar1");
+    fake.fail.set("POST /api/v1/approvals/requests/ar1/approve", {
+      status: 409,
+      body: {
+        error: { code: "STATE_INVALID", message: "Already decided.", details: [], request_id: "r" },
+      },
+    });
+    await fireEvent.press(await screen.findByTestId("approval-approve"));
+    await fireEvent.press(await screen.findByTestId("approval-confirm-confirm"));
+    // The dialog closes and the message is shown, so a second press cannot decide unseen.
+    expect(await screen.findByTestId("approval-error")).toHaveTextContent("Already decided.");
+    expect(screen.queryByTestId("approval-confirm-confirm")).toBeNull();
+  });
+
+  it("lets the requester withdraw and lists my requests", async () => {
+    fake.details.ar9 = approvalDetail("ar9", {
+      can_decide: false,
+      can_cancel: true,
+      is_requester: true,
+    });
+    await app();
+    await go("/approval/ar9");
+    expect(screen.queryByTestId("approval-approve")).toBeNull();
+    await fireEvent.press(await screen.findByTestId("approval-withdraw"));
+    await fireEvent.press(await screen.findByTestId("approval-confirm-confirm"));
+    await waitFor(() => expect(fake.calls("POST", /requests\/ar9\/cancel$/)).toHaveLength(1));
+  });
+
+  it("shows Waiting for only while the level is open, not for approvers another one replaced", async () => {
+    fake.details.ar5 = approvalDetail("ar5", {
+      current_level: 2,
+      levels: [
+        { order: 1, name: "Team", rule: "role" },
+        { order: 2, name: "Head", rule: "department_head" },
+      ],
+      can_decide: false,
+      steps: [
+        {
+          level: 1,
+          approver: { id: "u2", name: "Karim" },
+          decision: "approved",
+          closed: false,
+          comment: "",
+          decided_at: "2026-12-14T08:30:00Z",
+        },
+        {
+          level: 1,
+          approver: { id: "u3", name: "Rina" },
+          decision: null,
+          closed: true,
+          comment: "",
+          decided_at: null,
+        },
+        {
+          level: 2,
+          approver: { id: "u4", name: "Sam" },
+          decision: null,
+          closed: false,
+          comment: "",
+          decided_at: null,
+        },
+      ],
+    });
+    await app();
+    await go("/approval/ar5");
+    expect(await screen.findByText("Waiting for Sam")).toBeTruthy();
+    expect(screen.queryByText("Waiting for Rina")).toBeNull();
+    expect(screen.getByTestId("approval-step-0")).toBeTruthy();
+    expect(screen.getByTestId("approval-step-1")).toBeTruthy();
+    expect(screen.queryByTestId("approval-step-2")).toBeNull();
+  });
+
+  it("shows no waiting step once the request has ended", async () => {
+    fake.details.ar6 = approvalDetail("ar6", {
+      status: "rejected",
+      can_decide: false,
+      steps: [
+        {
+          level: 1,
+          approver: { id: "u2", name: "Karim" },
+          decision: "rejected",
+          closed: false,
+          comment: "No",
+          decided_at: "2026-12-14T08:30:00Z",
+        },
+        {
+          level: 1,
+          approver: { id: "u3", name: "Rina" },
+          decision: null,
+          closed: true,
+          comment: "",
+          decided_at: null,
+        },
+      ],
+    });
+    await app();
+    await go("/approval/ar6");
+    expect(await screen.findByTestId("approval-step-0")).toBeTruthy();
+    expect(screen.queryByTestId("approval-step-1")).toBeNull();
+    expect(screen.queryByText(/Waiting for/)).toBeNull();
+  });
+
+  it("points to the web for attachments", async () => {
+    fake.details.ar7 = approvalDetail("ar7", {
+      subject: {
+        fields: [{ key: "days", label: "Days", value: "2" }],
+        attachments: [{ id: "f1", name: "note.pdf", size: 2048 }],
+      },
+    });
+    await app();
+    await go("/approval/ar7");
+    expect(await screen.findByText("note.pdf")).toBeTruthy();
+    expect(screen.getByTestId("approval-attachments-web")).toHaveTextContent(
+      "Open attachments on the web.",
+    );
+    // No attachment, no hint.
+    await go("/approval/ar1");
+    await waitFor(() => expect(screen.queryByText("note.pdf")).toBeNull());
+    expect(screen.queryByTestId("approval-attachments-web")).toBeNull();
+  });
+
+  it("shows My requests", async () => {
+    await app();
+    await go("/approvals");
+    await fireEvent.press(await screen.findByTestId("approvals-mine"));
+    expect(await screen.findByTestId("approval-ar3")).toBeTruthy();
+  });
+});
+
+describe("leave", () => {
+  beforeEach(() => {
+    asUser({
+      "leave.application.apply": own,
+      "leave.application.view": all,
+      "leave.balance.view": all,
+    });
+    fake.types = [
+      leaveType("t1", "Annual", { code: "ANN", allows_half_day: true }),
+      leaveType("t2", "Medical", { code: "MED", requires_attachment: true }),
+    ];
+    fake.balances = [balance(fake.types[0] as never)];
+  });
+
+  it("shows balances on Home and who is away today", async () => {
+    const today = new Date();
+    const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+    fake.calendar = [
+      {
+        application_id: "a7",
+        employee: { id: "e7", full_name: "Chen Wei" },
+        leave_type: { id: "t1", name: "Annual", color: 0 },
+        start_date: iso,
+        end_date: iso,
+        half_day: true,
+        days: "0.50",
+        status: "approved",
+      },
+    ];
+    await app();
+    expect(await screen.findByTestId("balance-available-ANN")).toHaveTextContent("16 days left");
+    expect(await screen.findByText("Chen Wei")).toBeTruthy();
+  });
+
+  it("requests leave with a live preview and submits", async () => {
+    await app();
+    await go("/leave/request");
+    await fireEvent.press(await screen.findByTestId("leave-type"));
+    await fireEvent.press(await screen.findByTestId("leave-type-picker-option-t1"));
+    await fireEvent.press(screen.getByTestId("leave-start"));
+    await fireEvent.press(await screen.findByTestId("leave-start-today"));
+    expect(await screen.findByTestId("leave-preview-days")).toHaveTextContent(/1 day/);
+    expect(screen.getByTestId("leave-preview-2026")).toHaveTextContent(/15 after/);
+    await fireEvent.changeText(screen.getByTestId("leave-reason"), "Family");
+    await fireEvent.press(screen.getByTestId("leave-submit"));
+    await waitFor(() => expect(fake.calls("POST", /me\/applications$/)).toHaveLength(1));
+    const body = fake.calls("POST", /me\/applications$/)[0]?.body as Record<string, unknown>;
+    expect(body).toMatchObject({ leave_type_id: "t1", reason: "Family", half_day: false });
+    expect(body.start_date).toBe(body.end_date);
+    expect(await screen.findByText("Leave requested.")).toBeTruthy();
+  });
+
+  it("offers a half day only for a type that allows it", async () => {
+    await app();
+    await go("/leave/request");
+    await fireEvent.press(await screen.findByTestId("leave-type"));
+    await fireEvent.press(await screen.findByTestId("leave-type-picker-option-t2"));
+    expect(screen.queryByTestId("leave-half")).toBeNull();
+    await fireEvent.press(screen.getByTestId("leave-type"));
+    await fireEvent.press(await screen.findByTestId("leave-type-picker-option-t1"));
+    expect(await screen.findByTestId("leave-half")).toBeTruthy();
+  });
+
+  it("explains that an attachment can only be added on the web", async () => {
+    await app();
+    await go("/leave/request");
+    await fireEvent.press(await screen.findByTestId("leave-type"));
+    await fireEvent.press(await screen.findByTestId("leave-type-picker-option-t2"));
+    await fireEvent.press(screen.getByTestId("leave-start"));
+    await fireEvent.press(await screen.findByTestId("leave-start-today"));
+    expect(await screen.findByText(/Attachments can be added on the web/)).toBeTruthy();
+    await waitFor(() => expect(screen.getByTestId("leave-submit")).toBeDisabled());
+  });
+
+  it("blocks submitting when the preview reports a problem", async () => {
+    fake.problems = [{ field: "days", code: "INSUFFICIENT_BALANCE", message: "x" }];
+    await app();
+    await go("/leave/request");
+    await fireEvent.press(await screen.findByTestId("leave-type"));
+    await fireEvent.press(await screen.findByTestId("leave-type-picker-option-t1"));
+    await fireEvent.press(screen.getByTestId("leave-start"));
+    await fireEvent.press(await screen.findByTestId("leave-start-today"));
+    expect(await screen.findByText("Not enough leave left for these dates.")).toBeTruthy();
+    expect(screen.getByTestId("leave-submit")).toBeDisabled();
+  });
+
+  it("lists my applications and cancels one after a confirmation", async () => {
+    fake.myApplications = [application("a1")];
+    await app();
+    await go("/leave");
+    await fireEvent.press(await screen.findByTestId("application-a1"));
+    await fireEvent.press(await screen.findByTestId("application-cancel"));
+    await fireEvent.press(await screen.findByTestId("application-confirm-confirm"));
+    await waitFor(() =>
+      expect(fake.calls("POST", /me\/applications\/a1\/cancel$/)).toHaveLength(1),
+    );
+    expect(await screen.findByText("Leave cancelled.")).toBeTruthy();
+    await waitFor(() => expect(screen.queryByTestId("application-cancel")).toBeNull());
+  });
+
+  it("offers Apply again on a rejected application and sends it as a resubmission", async () => {
+    fake.myApplications = [
+      application("a1", { status: "rejected", can_cancel: false, can_resubmit: true }),
+    ];
+    await app();
+    await go("/leave/application/a1");
+    await fireEvent.press(await screen.findByTestId("application-again"));
+    expect(await screen.findByTestId("leave-again-note")).toBeTruthy();
+    await waitFor(() => expect(screen.getByTestId("leave-reason").props.value).toBe("Family trip"));
+    expect(await screen.findByTestId("leave-preview-days")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("leave-submit"));
+    await waitFor(() =>
+      expect(fake.calls("POST", /me\/applications\/a1\/resubmit$/)).toHaveLength(1),
+    );
+    expect(fake.calls("POST", /resubmit$/)[0]?.body).toMatchObject({
+      leave_type_id: "t1",
+      start_date: "2026-12-21",
+      end_date: "2026-12-22",
+      reason: "Family trip",
+    });
+    expect(fake.calls("POST", /me\/applications$/)).toHaveLength(0);
+    expect(await screen.findByText("Leave requested.")).toBeTruthy();
+  });
+
+  it("does not offer Apply again once it was used, or on other people's applications", async () => {
+    fake.myApplications = [
+      application("a1", { status: "rejected", can_cancel: false, can_resubmit: false }),
+    ];
+    await app();
+    await go("/leave/application/a1");
+    expect(await screen.findByTestId("application")).toBeTruthy();
+    expect(screen.queryByTestId("application-again")).toBeNull();
+    await go("/leave/request?again=a1");
+    expect(await screen.findByTestId("leave-again-unavailable")).toBeTruthy();
+    expect(screen.queryByTestId("leave-submit")).toBeNull();
+  });
+
+  it("shows the team calendar by day and the team's requests", async () => {
+    const start = new Date();
+    const iso = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, "0")}-${String(start.getDate()).padStart(2, "0")}`;
+    fake.calendar = [
+      {
+        application_id: "a7",
+        employee: { id: "e7", full_name: "Chen Wei" },
+        leave_type: { id: "t1", name: "Annual", color: 0 },
+        start_date: iso,
+        end_date: iso,
+        half_day: false,
+        days: "1.00",
+        status: "pending",
+      },
+    ];
+    fake.applications = [
+      application("a8", { employee: { id: "e8", full_name: "Dara Khan" }, status: "pending" }),
+      application("a9", { employee: { id: "e9", full_name: "Eli Park" }, status: "approved" }),
+    ];
+    await app();
+    await go("/leave");
+    await fireEvent.press(await screen.findByTestId("leave-tab-calendar"));
+    expect(await screen.findByTestId("calendar-a7")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("leave-tab-team"));
+    expect(await screen.findByTestId("team-application-a8")).toBeTruthy();
+    expect(screen.queryByTestId("team-application-a9")).toBeNull();
+  });
+});
+
+describe("HR", () => {
+  beforeEach(() => {
+    asUser({
+      "leave.type.manage": all,
+      "leave.balance.view": all,
+      "leave.balance.adjust": all,
+      "leave.report.view": all,
+      "people.employee.view": all,
+    });
+    fake.types = [leaveType("t1", "Annual", { code: "ANN" })];
+    fake.balances = [balance(fake.types[0] as never)];
+  });
+
+  it("creates, edits and deletes a leave type", async () => {
+    await app();
+    await go("/leave/types");
+    expect(await screen.findByTestId("leave-type-ANN")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("add-leave-type"));
+    await fireEvent.changeText(await screen.findByTestId("leave-type-name"), "Study");
+    await fireEvent.changeText(screen.getByTestId("leave-type-code"), "STU");
+    await fireEvent.changeText(screen.getByTestId("leave-type-annual"), "5");
+    await fireEvent(screen.getByTestId("leave-type-half"), "valueChange", true);
+    await fireEvent.press(screen.getByTestId("leave-type-color-3"));
+    await fireEvent.press(screen.getByTestId("leave-type-save"));
+    await waitFor(() => expect(fake.calls("POST", /leave\/types$/)).toHaveLength(1));
+    expect(fake.calls("POST", /leave\/types$/)[0]?.body).toMatchObject({
+      name: "Study",
+      code: "STU",
+      annual_days: "5",
+      allows_half_day: true,
+      color: 3,
+    });
+    expect(await screen.findByText("Leave type saved.")).toBeTruthy();
+    const created = await screen.findByTestId("leave-type-STU");
+    await fireEvent.press(created);
+    await fireEvent.changeText(await screen.findByTestId("leave-type-name"), "Study leave");
+    await fireEvent.press(screen.getByTestId("leave-type-save"));
+    await waitFor(() => expect(fake.calls("PATCH", /leave\/types\/t\d+$/)).toHaveLength(1));
+    await fireEvent.press(await screen.findByTestId("leave-type-STU"));
+    await fireEvent.press(await screen.findByTestId("leave-type-delete"));
+    await fireEvent.press(await screen.findByTestId("leave-type-confirm-confirm"));
+    await waitFor(() => expect(fake.calls("DELETE", /leave\/types\/t\d+$/)).toHaveLength(1));
+  });
+
+  it("shows the server's message when a type cannot be deleted", async () => {
+    await app();
+    await go("/leave/type/t1");
+    fake.fail.set("DELETE /api/v1/leave/types/t1", {
+      status: 409,
+      body: {
+        error: {
+          code: "DEPENDENCY_VIOLATION",
+          message: "This type is in use.",
+          details: [],
+          request_id: "r",
+        },
+      },
+    });
+    await fireEvent.press(await screen.findByTestId("leave-type-delete"));
+    await fireEvent.press(await screen.findByTestId("leave-type-confirm-confirm"));
+    expect(await screen.findByTestId("leave-type-confirm-error")).toHaveTextContent(
+      "This type is in use.",
+    );
+  });
+
+  it("adds a holiday", async () => {
+    await app();
+    await go("/leave/holidays");
+    await fireEvent.press(await screen.findByTestId("add-holiday"));
+    await fireEvent.press(await screen.findByTestId("holiday-date"));
+    await fireEvent.press(await screen.findByTestId("holiday-date-today"));
+    await fireEvent.changeText(screen.getByTestId("holiday-name"), "Founders Day");
+    await fireEvent.press(screen.getByTestId("holiday-dialog-confirm"));
+    await waitFor(() => expect(fake.calls("POST", /leave\/holidays$/)).toHaveLength(1));
+    expect(fake.calls("POST", /leave\/holidays$/)[0]?.body).toMatchObject({ name: "Founders Day" });
+    expect(await screen.findByText("Holiday saved.")).toBeTruthy();
+  });
+
+  it("adjusts a balance from the employee profile, with a reason", async () => {
+    server.employeeDetails.e5 = {
+      id: "e5",
+      employee_code: "E00005",
+      first_name: "Ben",
+      last_name: "Okoye",
+      full_name: "Ben Okoye",
+      job_title: "Clerk",
+      work_email: "",
+      work_phone: "",
+      department: null,
+      branch: null,
+      manager: null,
+      dotted_line_manager: null,
+      status: "active",
+      joined_on: "2024-01-01",
+      left_on: null,
+      reports_count: 0,
+    };
+    fake.ledger = [
+      {
+        id: "l1",
+        leave_type: { id: "t1", name: "Annual" },
+        year: 2026,
+        delta: "18.00",
+        reason: "entitlement",
+        ref: "",
+        note: "",
+        created_at: "2026-01-01T00:00:00Z",
+      },
+    ];
+    await app();
+    await go("/employee/e5");
+    await fireEvent.press(await screen.findByTestId("tab-leave"));
+    expect(await screen.findByText(/Yearly entitlement/)).toBeTruthy();
+    await fireEvent.press(await screen.findByTestId("leave-adjust"));
+    await fireEvent.press(await screen.findByTestId("adjust-dialog-confirm"));
+    expect(await screen.findByText("Write why the balance changes.")).toBeTruthy();
+    expect(fake.calls("POST", /adjustments$/)).toHaveLength(0);
+    await fireEvent.press(screen.getByTestId("adjust-type"));
+    await fireEvent.press(await screen.findByTestId("adjust-type-picker-option-t1"));
+    await fireEvent.changeText(screen.getByTestId("adjust-days"), "-1.5");
+    await fireEvent.changeText(screen.getByTestId("adjust-note"), "Correction");
+    await fireEvent.press(screen.getByTestId("adjust-dialog-confirm"));
+    await waitFor(() => expect(fake.calls("POST", /employees\/e5\/adjustments$/)).toHaveLength(1));
+    expect(fake.calls("POST", /adjustments$/)[0]?.body).toEqual({
+      leave_type_id: "t1",
+      year: new Date().getFullYear(),
+      days: "-1.5",
+      note: "Correction",
+    });
+  });
+
+  it("shows the report and shares the CSV", async () => {
+    fake.report = {
+      from: "2026-01-01",
+      to: "2026-12-14",
+      status: "approved",
+      total_days: "7.50",
+      rows: [
+        {
+          department: { id: "d1", name: "Sales" },
+          leave_type: { id: "t1", name: "Annual", color: 0 },
+          days: "7.50",
+          applications: 3,
+        },
+      ],
+    };
+    fake.csv = "Department,Leave type,Days,Applications\r\nSales,Annual,7.5,3\r\n";
+    const share = jest
+      .spyOn(Share, "share")
+      .mockResolvedValue({ action: "sharedAction", activityType: undefined });
+    await app();
+    await go("/leave/report");
+    expect(await screen.findByText(/Sales · Annual/)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("report-share"));
+    await waitFor(() => expect(share).toHaveBeenCalledTimes(1));
+    expect(share.mock.calls[0]?.[0]?.message).toContain("Sales,Annual,7.5,3");
+    share.mockRestore();
+  });
+});
+
+describe("workflow settings", () => {
+  beforeEach(() => {
+    asUser({ "approvals.workflow.manage": all });
+    admin.roles = [
+      {
+        id: "r-hr",
+        name: "HR",
+        description: "",
+        is_system: false,
+        is_active: true,
+        grants: [],
+        active_holders: 1,
+      },
+    ];
+  });
+
+  it("is offered under Administration, and edits the levels", async () => {
+    await app();
+    await fireEvent.press(await screen.findByTestId("section-profile"));
+    await fireEvent.press(await screen.findByTestId("admin-workflows"));
+    await fireEvent.press(await screen.findByTestId("workflow-leave.application"));
+    await fireEvent.press(await screen.findByTestId("workflow-add-level"));
+    await fireEvent.press(await screen.findByTestId("workflow-rule-2"));
+    await fireEvent.press(await screen.findByTestId("workflow-rule-picker-option-role"));
+    await fireEvent.press(await screen.findByTestId("workflow-role-2"));
+    await fireEvent.press(await screen.findByTestId("workflow-role-picker-option-r-hr"));
+    await fireEvent.changeText(screen.getByTestId("workflow-level-name-2"), "HR review");
+    await fireEvent.press(screen.getByTestId("workflow-save"));
+    await waitFor(() =>
+      expect(fake.calls("PUT", /workflows\/leave\.application$/)).toHaveLength(1),
+    );
+    expect(fake.calls("PUT", /workflows/)[0]?.body).toEqual({
+      name: "Leave approval",
+      is_active: true,
+      notice_only_role_ids: [],
+      levels: [
+        { approver_rule: "line_manager", rule_param: "", name: "Line manager" },
+        { approver_rule: "role", rule_param: "r-hr", name: "HR review" },
+      ],
+    });
+    expect(await screen.findByText("Workflow saved.")).toBeTruthy();
+  });
+
+  it("moves a level up and down", async () => {
+    await app();
+    await go("/admin/workflow/leave.application");
+    await fireEvent.press(await screen.findByTestId("workflow-add-level"));
+    await fireEvent.press(await screen.findByTestId("workflow-rule-2"));
+    await fireEvent.press(await screen.findByTestId("workflow-rule-picker-option-department_head"));
+    expect(screen.getByTestId("workflow-up-1").props.accessibilityState?.disabled).toBe(true);
+    expect(screen.getByTestId("workflow-down-2").props.accessibilityState?.disabled).toBe(true);
+    await fireEvent.press(screen.getByTestId("workflow-up-2"));
+    await fireEvent.press(screen.getByTestId("workflow-save"));
+    await waitFor(() =>
+      expect(fake.calls("PUT", /workflows\/leave\.application$/)).toHaveLength(1),
+    );
+    expect(
+      (
+        fake.calls("PUT", /workflows/)[0]?.body as { levels: { approver_rule: string }[] }
+      ).levels.map((l) => l.approver_rule),
+    ).toEqual(["department_head", "line_manager"]);
+  });
+
+  it("does not offer the Administrator access level or yourself as an approver", async () => {
+    admin.roles = [
+      ...admin.roles,
+      {
+        id: "r-admin",
+        name: "Administrator",
+        description: "",
+        is_system: true,
+        is_active: true,
+        grants: [],
+        active_holders: 1,
+      },
+    ];
+    fake.users = [
+      { id: "u1", email: "ana@example.invalid", display_name: "Ana" },
+      { id: "u2", email: "ben@example.invalid", display_name: "Ben" },
+    ];
+    await app();
+    await go("/admin/workflow/leave.application");
+    await fireEvent.press(await screen.findByTestId("workflow-add-level"));
+    await fireEvent.press(await screen.findByTestId("workflow-rule-2"));
+    await fireEvent.press(await screen.findByTestId("workflow-rule-picker-option-role"));
+    await fireEvent.press(await screen.findByTestId("workflow-role-2"));
+    expect(await screen.findByTestId("workflow-role-picker-option-r-hr")).toBeTruthy();
+    expect(screen.queryByTestId("workflow-role-picker-option-r-admin")).toBeNull();
+    await fireEvent.press(screen.getByTestId("workflow-role-picker-option-r-hr"));
+    await fireEvent.press(screen.getByTestId("workflow-rule-2"));
+    await fireEvent.press(await screen.findByTestId("workflow-rule-picker-option-user"));
+    await fireEvent.press(await screen.findByTestId("workflow-user-2"));
+    await fireEvent.changeText(await screen.findByTestId("workflow-user-2-picker-search"), "n");
+    expect(await screen.findByTestId("workflow-user-2-picker-option-u2")).toBeTruthy();
+    expect(screen.queryByTestId("workflow-user-2-picker-option-u1")).toBeNull();
+  });
+
+  it("shows why a named approver was refused", async () => {
+    fake.fail.set("PUT /api/v1/approvals/workflows/leave.application", {
+      status: 400,
+      body: {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "One or more fields are invalid.",
+          details: [
+            {
+              field: "levels[0].rule_param",
+              code: "NOT_AN_APPROVER",
+              message: "This access level does not include approving this kind of request.",
+            },
+          ],
+          request_id: "r",
+        },
+      },
+    });
+    await app();
+    await go("/admin/workflow/leave.application");
+    await fireEvent.press(await screen.findByTestId("workflow-rule-1"));
+    await fireEvent.press(await screen.findByTestId("workflow-rule-picker-option-role"));
+    await fireEvent.press(await screen.findByTestId("workflow-role-1"));
+    await fireEvent.press(await screen.findByTestId("workflow-role-picker-option-r-hr"));
+    await fireEvent.press(screen.getByTestId("workflow-save"));
+    expect(
+      await screen.findByText("This access level does not include approving this kind of request."),
+    ).toBeTruthy();
+  });
+
+  it("is not offered without the permission", async () => {
+    asUser({});
+    await app();
+    await fireEvent.press(await screen.findByTestId("section-profile"));
+    expect(screen.queryByTestId("admin-workflows")).toBeNull();
+  });
+
+  it("removes a level but keeps at least one", async () => {
+    await app();
+    await go("/admin/workflow/leave.application");
+    expect(await screen.findByTestId("workflow-level-1")).toBeTruthy();
+    expect(screen.queryByTestId("workflow-remove-1")).toBeNull();
+    await fireEvent.press(screen.getByTestId("workflow-add-level"));
+    await fireEvent.press(await screen.findByTestId("workflow-remove-2"));
+    expect(screen.queryByTestId("workflow-level-2")).toBeNull();
+  });
+});
+
+// --- PO decision 2026-12-14: superiors, escalation and leave notices ------------------------------
+
+describe("superiors and notices", () => {
+  it("has the tabs Assigned to me, My team's requests and My requests", async () => {
+    asUser({});
+    fake.team = [
+      approvalRow("ar7", {
+        title: "Leave request from Dina",
+        requester: { id: "e7", name: "Dina Das" },
+      }),
+    ];
+    await app();
+    await go("/approvals");
+    expect(await screen.findByTestId("approvals-inbox")).toBeTruthy();
+    expect(screen.getByTestId("approvals-mine")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("approvals-team"));
+    expect(await screen.findByTestId("approval-ar7")).toBeTruthy();
+    expect(screen.getByText(/For Dina Das/)).toBeTruthy();
+    expect(fake.calls("GET", /approvals\/inbox\?.*scope=team/).length).toBeGreaterThan(0);
+  });
+
+  it("says so when nobody in the team has an open request", async () => {
+    asUser({});
+    await app();
+    await go("/approvals");
+    await fireEvent.press(await screen.findByTestId("approvals-team"));
+    expect(await screen.findByText("No open requests from your team.")).toBeTruthy();
+  });
+
+  it("names whose superior I am before I decide", async () => {
+    asUser({});
+    fake.details.ar8 = approvalDetail("ar8", {
+      decide_as: "superior",
+      requester: { id: "e7", name: "Dina Das" },
+    });
+    await app();
+    await go("/approval/ar8");
+    expect(await screen.findByTestId("approval-superior-note")).toHaveTextContent(
+      "You are not the assigned approver. You may decide this as Dina Das's superior.",
+    );
+    await fireEvent.press(screen.getByTestId("approval-approve"));
+    expect(await screen.findByText(/You are deciding as Dina Das's superior\./)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("approval-confirm-confirm"));
+    await waitFor(() => expect(fake.calls("POST", /requests\/ar8\/approve$/)).toHaveLength(1));
+    expect(fake.calls("POST", /requests\/ar8\/approve$/)[0]?.body).toEqual({
+      comment: "",
+      level: 1,
+    });
+  });
+
+  it("does not mention superiors to the assigned approver", async () => {
+    asUser({});
+    fake.details.ar1 = approvalDetail("ar1");
+    await app();
+    await go("/approval/ar1");
+    await fireEvent.press(await screen.findByTestId("approval-approve"));
+    expect(screen.queryByText(/deciding as/)).toBeNull();
+    expect(screen.queryByTestId("approval-superior-note")).toBeNull();
+  });
+
+  it("shows the escalation, a decision as a superior and a leave notice in the history", async () => {
+    asUser({});
+    const base = {
+      level: 1,
+      closed: false,
+      comment: "",
+      decided_at: "2026-12-14T08:30:00Z",
+    };
+    fake.details.ar9 = approvalDetail("ar9", {
+      status: "approved",
+      can_decide: false,
+      decide_as: null,
+      requester: { id: "e7", name: "Dina Das" },
+      steps: [
+        {
+          ...base,
+          approver: { id: "u2", name: "Alice Roy" },
+          decided_as: "approver",
+          escalated_from: { id: "e3", name: "Carol Khan" },
+          escalation_reason: "no_account",
+          decision: null,
+          closed: true,
+          decided_at: null,
+        },
+        {
+          ...base,
+          approver: { id: "u3", name: "Zara Ahmed" },
+          decided_as: "superior",
+          escalated_from: null,
+          escalation_reason: "",
+          decision: "approved",
+        },
+      ],
+    });
+    fake.details.ar10 = approvalDetail("ar10", {
+      status: "approved",
+      is_notice: true,
+      can_decide: false,
+      decide_as: null,
+      steps: [
+        {
+          ...base,
+          approver: null,
+          decided_as: "notice",
+          escalated_from: null,
+          escalation_reason: "",
+          decision: "approved",
+        },
+      ],
+    });
+    await app();
+    await go("/approval/ar9");
+    expect(await screen.findByText("Zara Ahmed (superior of Dina Das)")).toBeTruthy();
+    await go("/approval/ar10");
+    expect(await screen.findByTestId("approval-notice-step")).toHaveTextContent(
+      "Recorded as a leave notice. Nobody was asked.",
+    );
+  });
+
+  it("shows the escalation of a waiting step", async () => {
+    asUser({});
+    fake.details.ar11 = approvalDetail("ar11", {
+      steps: [
+        {
+          level: 1,
+          approver: { id: "u2", name: "Alice Roy" },
+          decided_as: "approver",
+          escalated_from: { id: "e3", name: "Carol Khan" },
+          escalation_reason: "no_account",
+          decision: null,
+          closed: false,
+          comment: "",
+          decided_at: null,
+        },
+      ],
+    });
+    await app();
+    await go("/approval/ar11");
+    expect(
+      await screen.findByText("Sent to Alice Roy because Carol Khan has no account"),
+    ).toBeTruthy();
+  });
+
+  it("words the escalation by its reason", async () => {
+    asUser({});
+    const step = (reason: string, id: string) => ({
+      level: 1,
+      approver: { id, name: "Alice Roy" },
+      decided_as: "approver",
+      escalated_from: { id: "e3", name: "Carol Khan" },
+      escalation_reason: reason,
+      decision: null,
+      closed: false,
+      comment: "",
+      decided_at: null,
+    });
+    fake.details.ar12 = approvalDetail("ar12", {
+      steps: [step("inactive_employee", "u2"), step("decided_earlier", "u4")],
+    });
+    await app();
+    await go("/approval/ar12");
+    expect(
+      await screen.findByText("Sent to Alice Roy because Carol Khan is no longer active"),
+    ).toBeTruthy();
+    expect(
+      screen.getByText("Sent to Alice Roy because Carol Khan already decided an earlier level"),
+    ).toBeTruthy();
+  });
+
+  describe("leave notice", () => {
+    async function fillRequest() {
+      await app();
+      await go("/leave/request");
+      await fireEvent.press(await screen.findByTestId("leave-type"));
+      await fireEvent.press(await screen.findByTestId("leave-type-picker-option-t1"));
+      await fireEvent.press(screen.getByTestId("leave-start"));
+      await fireEvent.press(await screen.findByTestId("leave-start-today"));
+      expect(await screen.findByTestId("leave-preview-days")).toBeTruthy();
+    }
+
+    it("says no approval is needed and records the leave", async () => {
+      asUser({ "leave.application.apply": own });
+      fake.noticeOnly = true;
+      await fillRequest();
+      expect(await screen.findByTestId("leave-notice-note")).toHaveTextContent(
+        "Your leave is recorded and your team is informed; no approval is needed.",
+      );
+      expect(screen.getByTestId("leave-submit")).toHaveTextContent("Record leave");
+      await fireEvent.press(screen.getByTestId("leave-submit"));
+      await waitFor(() => expect(fake.calls("POST", /me\/applications$/)).toHaveLength(1));
+      expect(await screen.findByText("Leave recorded and your team informed.")).toBeTruthy();
+    });
+
+    it("does not say it for someone who asks", async () => {
+      asUser({ "leave.application.apply": own });
+      await fillRequest();
+      expect(screen.queryByTestId("leave-notice-note")).toBeNull();
+      expect(screen.getByTestId("leave-submit")).toHaveTextContent("Submit request");
+    });
+
+    it("calls such leave a Leave notice instead of Approved", async () => {
+      asUser({ "leave.application.apply": own });
+      fake.myApplications = [application("a7", { status: "approved", is_notice: true })];
+      await app();
+      await go("/leave");
+      expect(await screen.findByText("Leave notice")).toBeTruthy();
+      expect(screen.queryByText("Approved")).toBeNull();
+    });
+  });
+
+  describe("workflow notice roles", () => {
+    it("adds and removes the access levels that give notice, never Administrator", async () => {
+      asUser({ "approvals.workflow.manage": all });
+      admin.roles = [
+        { id: "r-admin", name: "Administrator", is_system: true, is_active: true, grants: [] },
+        { id: "r-mgmt", name: "Management", is_system: false, is_active: true, grants: [] },
+        { id: "r-hr", name: "HR", is_system: false, is_active: true, grants: [] },
+      ];
+      await app();
+      await go("/admin/workflow/leave.application");
+      await fireEvent.press(await screen.findByTestId("workflow-notice-add"));
+      expect(await screen.findByTestId("workflow-notice-picker-option-r-mgmt")).toBeTruthy();
+      expect(screen.queryByTestId("workflow-notice-picker-option-r-admin")).toBeNull();
+      await fireEvent.press(screen.getByTestId("workflow-notice-picker-option-r-mgmt"));
+      await fireEvent.press(screen.getByTestId("workflow-notice-add"));
+      await fireEvent.press(await screen.findByTestId("workflow-notice-picker-option-r-hr"));
+      await fireEvent.press(screen.getByTestId("workflow-notice-remove-HR"));
+      await fireEvent.press(screen.getByTestId("workflow-save"));
+      await waitFor(() =>
+        expect(fake.calls("PUT", /workflows\/leave\.application$/)).toHaveLength(1),
+      );
+      expect(fake.calls("PUT", /workflows/)[0]?.body).toMatchObject({
+        notice_only_role_ids: ["r-mgmt"],
+      });
+    });
+  });
+});

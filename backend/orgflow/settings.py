@@ -30,6 +30,10 @@ INSTALLED_APPS = [
     "orgflow.modules.organization",
     "orgflow.modules.people",
     "orgflow.modules.accounts",
+    "orgflow.modules.files",
+    "orgflow.modules.notifications",
+    "orgflow.modules.approvals",
+    "orgflow.modules.leave",
 ]
 
 # Production registry: platform services, core capabilities and the optional business modules.
@@ -63,6 +67,15 @@ ORGFLOW_MODULE_MANIFESTS = [
     )
 ]
 ORGFLOW_MODULE_STATE_TTL_SECONDS = CONFIG.module_state_ttl
+
+# File storage (platform service `files`): local disk behind the FileStorage interface (DR-15).
+# Production requires ORGFLOW_FILES_DIR; development uses backend/var/files (ignored by git).
+ORGFLOW_FILES_DIR = CONFIG.files_dir or str(BASE_DIR / "var" / "files")
+ORGFLOW_FILES_MAX_BYTES = CONFIG.files_max_bytes
+ORGFLOW_FILES_ACCEL_PREFIX = CONFIG.files_accel_prefix
+ORGFLOW_FILES_ALLOWED_TYPES = CONFIG.files_allowed_types
+ORGFLOW_FILES_UNATTACHED_MAX_COUNT = CONFIG.files_unattached_max_count
+ORGFLOW_FILES_UNATTACHED_MAX_BYTES = CONFIG.files_unattached_max_bytes
 
 MIDDLEWARE = [
     "orgflow.common.middleware.RequestIdMiddleware",

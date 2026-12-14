@@ -12,3 +12,9 @@ export function canEverywhere(me: Me | null | undefined, permission: string): bo
 export function moduleOn(me: Me | null | undefined, key: string): boolean {
   return Boolean(me?.modules.some((m) => m.key === key));
 }
+
+export function featureOn(me: Me | null | undefined, module: string, feature: string): boolean {
+  return Boolean(
+    me?.modules.find((m) => m.key === module)?.features.includes(`${module}.${feature}`),
+  );
+}

@@ -10,6 +10,7 @@ import random
 from typing import Any
 
 from django.conf import settings
+from django.core.management import call_command, get_commands
 from django.core.management.base import BaseCommand, CommandError, CommandParser
 from django.db import transaction
 
@@ -126,3 +127,7 @@ class Command(BaseCommand):
         self.stdout.write(
             f"Created {len(departments)} departments, {len(branches)} branches, {count} employees."
         )
+        # Optional modules seed their own demo data through their own command (no import of the
+        # module here); nothing is enabled.
+        if "seed_demo_leave" in get_commands():
+            call_command("seed_demo_leave", stdout=self.stdout)

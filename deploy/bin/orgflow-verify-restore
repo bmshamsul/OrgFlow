@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Restore verification (P1-K): checksum of the backup file, readability, and exact row counts of the
 # restored database against the manifest written at backup time. Exit status is non-zero on any mismatch.
-#   orgflow-verify-restore --file BACKUP --target-db NAME [--user ROLE]
+#   orgflow-verify-restore --file BACKUP --target-db NAME [--user ROLE] [--files-dir DIR]
+# A backup that has uploaded files is verified against the restored file store (--files-dir):
+# the number of files and their total size must equal the manifest.
 set -uo pipefail
-FILE=""; TARGET=""; ROLE="${ORGFLOW_RESTORE_USER:-orgflow_migrator}"
+FILE=""; TARGET=""; FILES_DIR=""; ROLE="${ORGFLOW_RESTORE_USER:-orgflow_migrator}"
 while [ $# -gt 0 ]; do
-  case "$1" in --file) FILE="$2"; shift 2;; --target-db) TARGET="$2"; shift 2;; --user) ROLE="$2"; shift 2;; *) exit 2;; esac
+  case "$1" in --file) FILE="$2"; shift 2;; --target-db) TARGET="$2"; shift 2;; --user) ROLE="$2"; shift 2;; --files-dir) FILES_DIR="$2"; shift 2;; *) exit 2;; esac
 done
 [ -f "$FILE" ] && [ -n "$TARGET" ] || { echo "need --file and --target-db" >&2; exit 2; }
 STEM="${FILE%.dump.*}"; BAD=0; COUNTS="$(mktemp)"
@@ -25,4 +27,13 @@ if [ "$EXPECTED" = "$ACTUAL" ]; then pass "row counts of $(echo "$EXPECTED" | wc
 else fail "row counts differ from the manifest:"; diff <(echo "$EXPECTED") <(echo "$ACTUAL") | head -20; fi
 WANT="$(sed -n 's/^migrations //p' "$STEM.manifest")"; HAVE="$("${PSQL[@]}" -c 'SELECT count(*) FROM django_migrations')"
 [ "$WANT" = "$HAVE" ] && pass "migration records match ($HAVE)" || fail "migration records: expected $WANT, found $HAVE"
+WANT_FILES="$(sed -n 's/^files //p' "$STEM.manifest" | head -1)"
+if [ -n "$WANT_FILES" ]; then
+  if [ -z "$FILES_DIR" ]; then fail "the backup has uploaded files: give --files-dir to verify them"
+  elif [ ! -d "$FILES_DIR" ]; then fail "file store $FILES_DIR does not exist"
+  else
+    HAVE_FILES="$(find "$FILES_DIR" -type f | wc -l | tr -d ' ') $(find "$FILES_DIR" -type f -exec wc -c {} + 2>/dev/null | awk '$2 != "total" {s += $1} END {print s + 0}')"
+    [ "$WANT_FILES" = "$HAVE_FILES" ] && pass "uploaded files match the manifest ($WANT_FILES: count and bytes)" || fail "uploaded files: expected '$WANT_FILES', found '$HAVE_FILES'"
+  fi
+fi
 [ "$BAD" = 0 ] && echo "restore verification passed" || { echo "restore verification FAILED"; exit 1; }

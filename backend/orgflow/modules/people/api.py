@@ -26,9 +26,10 @@ from orgflow.common.api import (
     query,
     uuid_param,
 )
-from orgflow.common.errors import NotFound, ValidationFailed
+from orgflow.common.errors import NotFound, PermissionDenied, ValidationFailed
 from orgflow.common.schema import error_response
 from orgflow.modules.accounts.interface import User, actor, in_scope_or_404, scope
+from orgflow.modules.audit.interface import record
 from orgflow.modules.modules.interface import DeclaredAPIView, RequiresPermission
 from orgflow.modules.organization.interface import branch as find_branch
 from orgflow.modules.organization.interface import department as find_department
@@ -684,6 +685,19 @@ class EmployeeDetailView(_PeopleView):
     def patch(self, request: Request, employee_id: str) -> Response:
         target = _in(request, UPDATE, employee_id)
         data = body(request)
+        if "manager_id" in data and getattr(request.user, "employee_id", None) == target.pk:
+            # Your own reporting line decides who approves your requests, and with no manager
+            # your leave is only a notice (PO, 2026-12-14). Someone else must change it.
+            record(
+                module="people",
+                action="employee.update",
+                entity_type="people.employee",
+                entity_id=target.pk,
+                actor=actor(request),
+                context={"outcome": "denied", "reason": "own_reporting_line"},
+                security=True,
+            )
+            raise PermissionDenied("You cannot change who you report to.")
         for field in ("manager_id", "dotted_line_manager_id"):
             if field in data:
                 _check_manager(request, data[field], field)

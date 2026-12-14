@@ -160,6 +160,15 @@ implicit link is the default range of department/branch-scoped grants (section 3
 Additional work assignments, if the PO enables them (DR-21), are informational and do not change any ScopeSet.
 See the data model section 3a for entities.
 
+**One reporting-line exception (PO, decision-register.md Part H, row 2026-12-14 13:57; BR-61).** For approval requests
+only, a person above the requester in the reporting line (manager chain, transitive) may see and decide the request
+while it is open, even without a role that reaches the requester. This is not a scope and gives no access to the
+employee: the superior sees the request and what the subject's handler shows an approver (for leave: the details,
+attachments and balance), and nothing else. It ends when the request closes (a superior who decided keeps access
+through their own step). A superior decides one level only: someone who already decided an earlier level of the same
+request does not decide the later ones, whether as superior or as the person a rule names (BR-60, BR-61 c); the later
+level goes to the next person up the line or waits blocked for a higher superior. Consumer and feature gates apply as for any approval.
+
 ## 9. Required test scenarios (to be automated in P1-F)
 Pure-function tests on the resolver plus API tests:
 1. Single role each scope: own, reports (direct and transitive, excludes self), department (implicit with descendants, explicit targets, descendant flag off), branch, organization.

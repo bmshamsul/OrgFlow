@@ -8,7 +8,14 @@ import { can } from "./permissions";
 import { AuditLog, LoginHistory } from "./pages/Audit";
 import { ForcedPasswordChange, ForgotPassword, Login, ResetPassword } from "./pages/Auth";
 import { EmployeeCreate, EmployeeDetail, EmployeeList } from "./pages/Employees";
+import { ApprovalDetail, ApprovalsPage } from "./pages/Approvals";
+import { ApprovalWorkflowsPage } from "./pages/ApprovalWorkflows";
+import { LeaveApplicationPage, LeaveRequest, MyLeave } from "./pages/Leave";
+import { LeaveSettings } from "./pages/LeaveAdmin";
+import { LeaveReport } from "./pages/LeaveReport";
+import { TeamLeave } from "./pages/LeaveTeam";
 import { ModulesPage } from "./pages/Modules";
+import { NotificationsPage } from "./pages/Notifications";
 import { OrganizationPage } from "./pages/Organization";
 import { RoleEditor, RoleList } from "./pages/Roles";
 import { Home } from "./pages/Home";
@@ -46,6 +53,23 @@ function AppRoutes() {
       <Route element={<Layout />}>
         <Route index element={<Home />} />
         <Route path="account" element={<Account />} />
+        <Route path="notifications" element={<NotificationsPage />} />
+        <Route path="approvals" element={<ApprovalsPage />} />
+        <Route path="approvals/:id" element={<ApprovalDetail />} />
+        <Route
+          path="settings/approvals"
+          element={
+            <Guard permission="approvals.workflow.manage">
+              <ApprovalWorkflowsPage />
+            </Guard>
+          }
+        />
+        <Route path="leave" element={<MyLeave />} />
+        <Route path="leave/request" element={<LeaveRequest />} />
+        <Route path="leave/team" element={<TeamLeave />} />
+        <Route path="leave/report" element={<LeaveReport />} />
+        <Route path="leave/settings" element={<LeaveSettings />} />
+        <Route path="leave/applications/:id" element={<LeaveApplicationPage />} />
         <Route
           path="organization"
           element={

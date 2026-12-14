@@ -20,9 +20,11 @@ Restart=on-failure
 RestartSec=3
 TimeoutStopSec=35
 
-# Hardening. The application writes nothing to disk in Phase 1 (logs go to the journal).
+# Hardening. The only place the application writes to is the file store (logs go to the journal).
+# The path must equal ORGFLOW_FILES_DIR in /etc/orgflow/orgflow.env.
 NoNewPrivileges=yes
 ProtectSystem=strict
+ReadWritePaths=/var/lib/orgflow/files
 ProtectHome=yes
 PrivateTmp=yes
 PrivateDevices=yes

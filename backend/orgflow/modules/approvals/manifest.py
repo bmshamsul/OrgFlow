@@ -1,9 +1,17 @@
-from orgflow.modules.modules.interface import ModuleManifest
+from orgflow.modules.modules.interface import ModuleManifest, PermissionSpec
 
 MANIFEST = ModuleManifest(
     key="approvals",
     kind="platform",
     name="Approvals",
     description="Approval workflow runtime for subject types registered by consuming modules.",
-    consumes={"notifications": ()},
+    consumes={"notifications": (), "audit": ()},
+    events_consumed=("accounts.user_deactivated",),
+    permissions=(
+        PermissionSpec(
+            "approvals.workflow.manage",
+            "Configure approval workflows (levels and approvers).",
+            category="management",
+        ),
+    ),
 )

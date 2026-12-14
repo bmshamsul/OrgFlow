@@ -44,6 +44,7 @@ import { PhoneField } from "../components/PhoneField";
 import { Stepper } from "../components/Stepper";
 import { Menu, MenuItem } from "../components/Menu";
 import { OneTimePassword } from "../components/OneTimePassword";
+import { LeaveTab } from "../components/LeaveTab";
 import { Tabs } from "../components/Tabs";
 import { useToast } from "../components/Toast";
 import {
@@ -79,7 +80,7 @@ import {
 } from "../data";
 import { formatDate } from "../format";
 import { callingCountries, formatPhone } from "../phone";
-import { can } from "../permissions";
+import { can, featureOn, moduleOn } from "../permissions";
 import { useSession } from "../session";
 import { t } from "../strings";
 import { AccessTab } from "./EmployeeAccess";
@@ -1230,9 +1231,14 @@ export function EmployeeDetail() {
     </div>
   );
 
+  const showLeave =
+    moduleOn(me, "leave") && featureOn(me, "leave", "balances") && can(me, "leave.balance.view");
   const tabs = [
     { key: "personal", label: t("tabPersonal"), panel: personal },
     { key: "job", label: t("tabJob"), panel: job },
+    ...(showLeave
+      ? [{ key: "leave", label: t("tabLeave"), panel: <LeaveTab employee={e} /> }]
+      : []),
     ...(showAccess
       ? [{ key: "access", label: t("tabAccess"), panel: <AccessTab employee={e} /> }]
       : []),

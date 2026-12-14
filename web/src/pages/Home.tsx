@@ -12,6 +12,7 @@ import { Link } from "react-router";
 
 import { call } from "../api";
 import { Avatar, PersonCell, SystemAvatar } from "../components/Avatar";
+import { LeaveHomeCards } from "../components/LeaveHome";
 import { BarChart, Columns, Donut, StatTile, topSlices } from "../components/charts";
 import {
   ButtonLink,
@@ -278,6 +279,7 @@ export function Home() {
       description={formatLongDate(new Date())}
       actions={actions.length ? actions : undefined}
     >
+      <LeaveHomeCards />
       {browse ? <Dashboard /> : <Myself />}
       {!browse && can(me, "audit.log.view") ? <RecentChanges /> : null}
     </Page>

@@ -59,6 +59,8 @@ ORGFLOW_DB_USER=orgflow_app
 ORGFLOW_DB_PASSWORD=
 ORGFLOW_DB_HOST=localhost
 ORGFLOW_DB_PORT=5432
+ORGFLOW_FILES_DIR=$WORK/files
+ORGFLOW_FILES_ACCEL_PREFIX=/protected-files
 ORGFLOW_BACKUP_DIR=$WORK/backups
 ORGFLOW_BACKUP_AGE_RECIPIENT=$RECIPIENT
 ENV
@@ -107,17 +109,36 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 1 -keyout "$NG/certs/privkey.pem
 cp "$ROOT"/deploy/nginx/orgflow-security-headers.conf "$NG/snippets/"; sed "s#/etc/nginx/snippets#$NG/snippets#g" "$ROOT/deploy/nginx/orgflow-proxy.conf" >"$NG/snippets/orgflow-proxy.conf"
 sed -e "s#__DOMAIN__#$HOSTNAME_UNDER_TEST#g" -e "s#/etc/letsencrypt/live/$HOSTNAME_UNDER_TEST#$NG/certs#" \
     -e "s#/etc/nginx/snippets#$NG/snippets#g" -e "s#unix:/run/orgflow/gunicorn.sock#unix:$SOCK#" \
-    -e "s#/opt/orgflow/current/web#$REL/current/web#" -e "s#listen 80;#listen 8080;#" -e "s#listen \[::\]:80;#listen [::]:8080;#" \
+    -e "s#/opt/orgflow/current/web#$REL/current/web#" -e "s#alias /var/lib/orgflow/files/;#alias $WORK/files/;#" -e "s#listen 80;#listen 8080;#" -e "s#listen \[::\]:80;#listen [::]:8080;#" \
     -e "s#listen 443 ssl;#listen 8443 ssl;#" -e "s#listen \[::\]:443 ssl;#listen [::]:8443 ssl;#" \
     -e "s#https://\$host\$request_uri#https://\$host:8443\$request_uri#" -e "s#root /var/www/html;#root $NG/tmp;#" \
     "$ROOT/deploy/nginx/orgflow.conf.template" >"$NG/orgflow.conf"
+# The file download path: a stand-in application answers like the API does (X-Accel-Redirect plus
+# Content-Type and Content-Disposition) behind the very /protected-files/ location of the template.
+PROBE_PORT=18765; mkdir -p "$WORK/files/probe"; printf 'probe-content' >"$WORK/files/probe/hello.txt"
+python3 - "$PROBE_PORT" >/dev/null 2>&1 <<'PY' &
+import http.server, sys
+class H(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.send_header("X-Accel-Redirect", "/protected-files/probe/hello.txt")
+        self.send_header("Content-Type", "text/plain")
+        self.send_header("Content-Disposition", 'attachment; filename="hello.txt"')
+        self.send_header("Cache-Control", "private, no-store")
+        self.end_headers()
+    def log_message(self, *a): pass
+http.server.HTTPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()
+PY
+PROBE_LOCATION="$(sed -n '/location \/protected-files\//,/^    }/p' "$NG/orgflow.conf")"
 MIME="$(ls /etc/nginx/mime.types /opt/homebrew/etc/nginx/mime.types 2>/dev/null | head -1 || true)"
 cat >"$NG/nginx.conf" <<CONF
 worker_processes 1; pid $NG/nginx.pid; error_log $NG/error.log;
 events { worker_connections 64; }
 http { include $MIME; access_log $NG/access.log;
   client_body_temp_path $NG/tmp/body; proxy_temp_path $NG/tmp/proxy; fastcgi_temp_path $NG/tmp/fcgi; uwsgi_temp_path $NG/tmp/uwsgi; scgi_temp_path $NG/tmp/scgi;
-  include $NG/orgflow.conf; }
+  include $NG/orgflow.conf;
+  server { listen 127.0.0.1:8444; $PROBE_LOCATION
+    location = /probe { proxy_pass http://127.0.0.1:$PROBE_PORT; } } }
 CONF
 nginx -t -c "$NG/nginx.conf" 2>&1 | sed 's/^/  /'
 sed -i.bak "s#^ORGFLOW_PUBLIC_URL=.*#ORGFLOW_PUBLIC_URL=https://$HOSTNAME_UNDER_TEST:8443#" "$ETC/orgflow.env"; rm -f "$ETC/orgflow.env.bak"
@@ -144,6 +165,15 @@ grep -q "__Host-orgflow_session" "$JAR" && echo "  PASS  session cookie has the 
 awk '/__Host-orgflow_session/ {print ($1 ~ /^#HttpOnly_/) ? "  PASS  session cookie is HttpOnly" : "  FAIL  session cookie is not HttpOnly"}' "$JAR"
 chk "signed-in /me with the cookie" "$(code -b "$JAR" "$B/api/v1/me")" 200
 chk "a state-changing call without the CSRF header is refused" "$(code -b "$JAR" -X POST -H 'Content-Type: application/json' -d '{}' "$B/api/v1/auth/logout")" 403
+chk "the internal file location cannot be requested from outside" "$(code "$B/protected-files/probe/hello.txt")" 404
+chk "an upload within 12 MB reaches the application (not refused by nginx)" "$(head -c 11000000 /dev/zero | "${W[@]}" -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/octet-stream' --data-binary @- "$B/api/v1/files")" 401
+chk "an upload above 12 MB is refused by nginx" "$(head -c 13000000 /dev/zero | "${W[@]}" -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/octet-stream' --data-binary @- "$B/api/v1/files")" 413
+chk "other API calls keep the 1 MB limit" "$(head -c 2000000 /dev/zero | "${W[@]}" -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/octet-stream' --data-binary @- "$B/api/v1/me")" 413
+PH="$(curl -s -D - -o "$WORK/probe.out" http://127.0.0.1:8444/probe)"
+[ "$(cat "$WORK/probe.out")" = "probe-content" ] && echo "  PASS  X-Accel-Redirect serves the file from the file store" || { echo "  FAIL  X-Accel-Redirect did not serve the file"; NGFAIL=1; }
+for h in "content-disposition: attachment; filename=\"hello.txt\"" "x-content-type-options: nosniff" "content-security-policy: default-src 'none'; sandbox" "content-type: text/plain" "cache-control: private, no-store"; do
+  echo "$PH" | grep -qi "^$h" && echo "  PASS  download header $h" || { echo "  FAIL  download header $h"; NGFAIL=1; }
+done
 LIMITED=0; for _ in $(seq 1 60); do [ "$(code -X POST -H 'Content-Type: application/json' -d '{}' "$B/api/v1/auth/login")" = 429 ] && LIMITED=$((LIMITED+1)); done
 [ "$LIMITED" -gt 0 ] && echo "  PASS  nginx rate-limits the sign-in endpoints ($LIMITED of 60 rapid requests got 429)" || { echo "  FAIL  no rate limit"; NGFAIL=1; }
 nginx -c "$NG/nginx.conf" -s stop; [ "$NGFAIL" = 0 ] || fail "an nginx check failed"
