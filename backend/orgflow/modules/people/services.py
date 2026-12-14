@@ -13,6 +13,7 @@ from django.db import IntegrityError, connection, transaction
 from orgflow.common.errors import DependencyViolation, NotFound, StateInvalid, ValidationFailed
 from orgflow.common.phone import PHONE_MESSAGE, normalize_phone
 from orgflow.modules.audit.interface import SYSTEM_ACTOR, Actor, record
+from orgflow.modules.modules.interface import publish
 from orgflow.modules.organization.interface import branch as find_branch
 from orgflow.modules.organization.interface import department as find_department
 from orgflow.modules.people.models import Employee, JobTitle
@@ -56,6 +57,51 @@ def _error(field: str, code: str, message: str) -> dict[str, str]:
 
 def _snapshot(employee: Employee) -> dict[str, Any]:
     return {name: getattr(employee, name) for name in AUDITED}
+
+
+# What a subscriber of ``people.employee_changed`` receives about the employee (no personal
+# contact details: the event is not an access path to private data).
+EVENT_FIELDS = (
+    "job_title",
+    "department_id",
+    "branch_id",
+    "manager_id",
+    "dotted_line_manager_id",
+    "status",
+    "joined_on",
+    "left_on",
+)
+
+
+def _event_state(snapshot: Mapping[str, Any]) -> dict[str, Any]:
+    return {
+        name: None if snapshot[name] is None else str(snapshot[name])
+        for name in EVENT_FIELDS
+        if name in snapshot
+    }
+
+
+def _announce(
+    change: str,
+    employee: Employee,
+    before: Mapping[str, Any] | None,
+    actor: Actor,
+    reason: str = "",
+) -> None:
+    """Tell other modules (after the transaction commits) that an employee changed. ``change`` is
+    created, updated, transfer, deactivated or reactivated."""
+    publish(
+        "people.employee_changed",
+        {
+            "employee_id": str(employee.pk),
+            "change": change,
+            "reason": reason,
+            "before": _event_state(before) if before is not None else None,
+            "after": _event_state(_snapshot(employee)),
+            "actor_id": str(actor.user_id) if actor.user_id else None,
+        },
+        module=MODULE,
+    )
 
 
 def _get(employee_id: uuid.UUID | str, *, lock: bool = False) -> Employee:
@@ -268,6 +314,7 @@ def create_employee(data: Mapping[str, Any], *, actor: Actor = SYSTEM_ACTOR) -> 
         after=_snapshot(employee),
         sensitive_fields=PRIVATE_FIELDS,
     )
+    _announce("created", employee, None, actor)
     return employee
 
 
@@ -303,6 +350,7 @@ def update_employee(
         after=_snapshot(employee),
         sensitive_fields=PRIVATE_FIELDS,
     )
+    _announce("updated", employee, before, actor)
     return employee
 
 
@@ -345,6 +393,7 @@ def transfer_employee(
         context=_access_context(employee, before),
         sensitive_fields=PRIVATE_FIELDS,
     )
+    _announce("transfer", employee, before, actor)
     return employee
 
 
@@ -431,6 +480,7 @@ def deactivate_employee(
                 sensitive_fields=PRIVATE_FIELDS,
                 context={"reason": "manager_deactivated", "previous_manager_id": employee.pk},
             )
+            _announce("updated", report, before, actor, reason="manager_deactivated")
     # A dotted line to someone who leaves ends with them (it carries no approvals to hand over).
     for report in Employee.objects.select_for_update().filter(dotted_line_manager=employee):
         before = _snapshot(report)
@@ -447,6 +497,7 @@ def deactivate_employee(
             sensitive_fields=PRIVATE_FIELDS,
             context={"reason": "manager_deactivated", "previous_manager_id": employee.pk},
         )
+        _announce("updated", report, before, actor, reason="manager_deactivated")
     before = _snapshot(employee)
     employee.status = Employee.Status.INACTIVE
     employee.left_on = left_on
@@ -461,6 +512,7 @@ def deactivate_employee(
         after=_snapshot(employee),
         sensitive_fields=PRIVATE_FIELDS,
     )
+    _announce("deactivated", employee, before, actor)
     return employee
 
 
@@ -502,4 +554,5 @@ def reactivate_employee(employee_id: uuid.UUID | str, *, actor: Actor = SYSTEM_A
         after=_snapshot(employee),
         sensitive_fields=PRIVATE_FIELDS,
     )
+    _announce("reactivated", employee, before, actor)
     return employee

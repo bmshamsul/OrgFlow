@@ -192,7 +192,7 @@ def test_upload_is_blocked_while_the_consumer_is_disabled(lw: LeaveWorld) -> Non
     assert response.status_code == 403 and response.json()["error"]["code"] == "FEATURE_DISABLED"
 
 
-@pytest.mark.parametrize("purpose", ["", "unknown.thing", "hr.document", "leave.*"])
+@pytest.mark.parametrize("purpose", ["", "unknown.thing", "hr.contract", "leave.*"])
 def test_unregistered_purposes_are_rejected(lw: LeaveWorld, purpose: str) -> None:
     response = upload(lw, purpose=purpose)
     assert response.status_code == 400 and FileObject.objects.count() == 0
@@ -219,7 +219,9 @@ def test_a_manifest_purpose_without_a_policy_fails_the_startup_check(
 
     monkeypatch.setattr(policies, "_policies", {})
     problems = check_purpose_policies()
-    assert [p.id for p in problems] == ["orgflow.E002"] and "leave.attachment" in problems[0].msg
+    assert {p.id for p in problems} == {"orgflow.E002"}
+    text = " ".join(p.msg for p in problems)
+    assert all(purpose in text for purpose in ("leave.attachment", "hr.document", "hr.field_file"))
 
 
 def test_a_purpose_is_registered_by_exactly_one_module() -> None:

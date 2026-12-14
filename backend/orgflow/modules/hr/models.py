@@ -1,0 +1,261 @@
+"""HR records: configurable profile fields and their values, document types and documents,
+employment history and onboarding checklists. Private: other modules use
+``orgflow.modules.hr.interface``.
+
+Profile fields are data, not columns (PO decision 2026-12-14): the administrator defines sections
+and fields (type, required, shown at onboarding, private, editable by the employee) and the values
+live in one JSON column per employee and field, validated by the field's type on the server.
+"""
+
+from django.db import models
+from django.db.models.functions import Lower
+
+from orgflow.common.models import BaseModel
+
+FIELD_TYPES = (
+    "text",
+    "long_text",
+    "number",
+    "decimal",
+    "date",
+    "yes_no",
+    "single_choice",
+    "multi_choice",
+    "email",
+    "phone",
+    "url",
+    "country",
+    "file",
+)
+
+
+class HrFieldSection(BaseModel):
+    key = models.SlugField(max_length=50, unique=True, allow_unicode=False)
+    name = models.CharField(max_length=100)
+    order = models.PositiveIntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+    is_system = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ("order", "name", "id")
+        constraints = [models.UniqueConstraint(Lower("name"), name="uniq_hrsection_name")]
+
+
+class HrField(BaseModel):
+    key = models.CharField(max_length=50, unique=True)  # immutable
+    label = models.CharField(max_length=100)
+    help_text = models.CharField(max_length=300, blank=True, default="")
+    section = models.ForeignKey(HrFieldSection, on_delete=models.PROTECT, related_name="fields")
+    field_type = models.CharField(max_length=15)
+    # Choices: [{"value": "female", "label": "Female", "retired": false}, ...]
+    options = models.JSONField(default=list, blank=True)
+    # Simple limits: min_length/max_length (text) or min/max (number, decimal).
+    validation = models.JSONField(default=dict, blank=True)
+    required = models.BooleanField(default=False)
+    on_onboarding = models.BooleanField(default=False)
+    private = models.BooleanField(default=False)
+    employee_can_edit = models.BooleanField(default=False)
+    is_active = models.BooleanField(default=True)
+    is_system = models.BooleanField(default=False)
+    order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ("order", "label", "id")
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(field_type__in=FIELD_TYPES), name="chk_hrfield_type"
+            ),
+            models.UniqueConstraint(Lower("label"), name="uniq_hrfield_label"),
+        ]
+
+
+class HrFieldValue(BaseModel):
+    employee = models.ForeignKey(
+        "people.Employee", on_delete=models.PROTECT, related_name="hr_values"
+    )
+    field = models.ForeignKey(HrField, on_delete=models.PROTECT, related_name="values")
+    value = models.JSONField(null=True)
+    updated_by = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["employee", "field"], name="uniq_hrvalue_employee_field"
+            )
+        ]
+        indexes = [models.Index(fields=["field"], name="idx_hrvalue_field")]
+
+
+class HrDocumentType(BaseModel):
+    name = models.CharField(max_length=100)
+    private = models.BooleanField(default=False)
+    requires_expiry = models.BooleanField(default=False)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ("name", "id")
+        constraints = [models.UniqueConstraint(Lower("name"), name="uniq_hrdoctype_name")]
+
+
+class EmployeeDocument(BaseModel):
+    employee = models.ForeignKey(
+        "people.Employee", on_delete=models.PROTECT, related_name="hr_documents"
+    )
+    document_type = models.ForeignKey(
+        HrDocumentType, on_delete=models.PROTECT, related_name="documents"
+    )
+    title = models.CharField(max_length=150)
+    file_id = models.UUIDField()  # files purpose hr.document; linked to this row
+    issued_on = models.DateField(null=True, blank=True)
+    expires_on = models.DateField(null=True, blank=True)
+    uploaded_by = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ("-created_at", "id")
+        indexes = [
+            models.Index(fields=["employee", "is_active"], name="idx_hrdoc_employee"),
+            models.Index(fields=["expires_on"], name="idx_hrdoc_expires"),
+        ]
+
+
+class EmploymentEvent(BaseModel):
+    class Kind(models.TextChoices):
+        JOINED = "joined", "Joined"
+        TRANSFER = "transfer", "Transfer"
+        MANAGER_CHANGE = "manager_change", "Reporting line change"
+        JOB_TITLE_CHANGE = "job_title_change", "Job title change"
+        STATUS_CHANGE = "status_change", "Status change"
+        CONFIRMATION = "confirmation", "Confirmation"
+        NOTE = "note", "Note"
+
+    employee = models.ForeignKey(
+        "people.Employee", on_delete=models.PROTECT, related_name="employment_events"
+    )
+    kind = models.CharField(max_length=20, choices=Kind.choices)
+    effective_date = models.DateField()
+    details = models.JSONField(default=dict, blank=True)
+    created_by = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+
+    class Meta:
+        ordering = ("-effective_date", "-created_at", "-id")
+        indexes = [models.Index(fields=["employee", "effective_date"], name="idx_hrevent_employee")]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(
+                    kind__in=[
+                        "joined",
+                        "transfer",
+                        "manager_change",
+                        "job_title_change",
+                        "status_change",
+                        "confirmation",
+                        "note",
+                    ]
+                ),
+                name="chk_hrevent_kind",
+            )
+        ]
+
+
+class OnboardingTemplate(BaseModel):
+    name = models.CharField(max_length=100)
+    is_active = models.BooleanField(default=True)
+    # The template started automatically for every new employee (at most one).
+    is_default = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ("name", "id")
+        constraints = [
+            models.UniqueConstraint(Lower("name"), name="uniq_onbtemplate_name"),
+            models.UniqueConstraint(
+                fields=["is_default"],
+                condition=models.Q(is_default=True),
+                name="uniq_onbtemplate_default",
+            ),
+        ]
+
+
+ASSIGNEE_RULES = ("hr", "line_manager", "employee", "specific_user")
+
+
+class OnboardingTaskTemplate(BaseModel):
+    template = models.ForeignKey(OnboardingTemplate, on_delete=models.CASCADE, related_name="tasks")
+    order = models.PositiveIntegerField(default=0)
+    title = models.CharField(max_length=150)
+    description = models.CharField(max_length=500, blank=True, default="")
+    assignee_rule = models.CharField(max_length=15)
+    assignee_user = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    due_offset_days = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ("order", "id")
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(assignee_rule__in=list(ASSIGNEE_RULES)),
+                name="chk_onbtasktemplate_rule",
+            )
+        ]
+
+
+class OnboardingChecklist(BaseModel):
+    class Status(models.TextChoices):
+        IN_PROGRESS = "in_progress", "In progress"
+        COMPLETE = "complete", "Complete"
+        CANCELLED = "cancelled", "Cancelled"
+
+    employee = models.ForeignKey(
+        "people.Employee", on_delete=models.PROTECT, related_name="onboarding_checklists"
+    )
+    template = models.ForeignKey(
+        OnboardingTemplate, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    template_name = models.CharField(max_length=100)  # snapshot: the template may change later
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.IN_PROGRESS)
+    started_on = models.DateField()
+    started_by = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+
+    class Meta:
+        ordering = ("-created_at", "-id")
+        indexes = [models.Index(fields=["employee", "status"], name="idx_onbchecklist_employee")]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(status__in=["in_progress", "complete", "cancelled"]),
+                name="chk_onbchecklist_status",
+            )
+        ]
+
+
+class OnboardingTask(BaseModel):
+    checklist = models.ForeignKey(
+        OnboardingChecklist, on_delete=models.CASCADE, related_name="tasks"
+    )
+    order = models.PositiveIntegerField(default=0)
+    title = models.CharField(max_length=150)
+    description = models.CharField(max_length=500, blank=True, default="")
+    assignee_rule = models.CharField(max_length=15)
+    # Resolved when the checklist starts (line manager, specific user, the employee's account).
+    # Empty means "the people who manage onboarding for this employee".
+    assignee_user = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    due_on = models.DateField(null=True, blank=True)
+    done_at = models.DateTimeField(null=True, blank=True)
+    done_by = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    note = models.CharField(max_length=500, blank=True, default="")
+
+    class Meta:
+        ordering = ("order", "id")
+        indexes = [models.Index(fields=["assignee_user", "done_at"], name="idx_onbtask_assignee")]

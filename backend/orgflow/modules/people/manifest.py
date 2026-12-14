@@ -7,6 +7,7 @@ MANIFEST = ModuleManifest(
     description="Minimal employee directory that anchors users, scopes and every module.",
     requires=("organization",),
     consumes={"audit": ()},
+    events_published=("people.employee_changed",),
     features=(FeatureSpec("directory", "Employee directory", configurable=False),),
     permissions=(
         PermissionSpec("people.employee.view", "View employees in scope.", category="management"),

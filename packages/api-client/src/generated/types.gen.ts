@@ -419,6 +419,266 @@ export type HolidayWrite = {
     name?: string;
 };
 
+export type HrDefinitions = {
+    /**
+     * Sections
+     */
+    fields: Array<{
+        [key: string]: unknown;
+    }>;
+};
+
+export type HrDocument = {
+    /**
+     * Employee
+     */
+    document_type: {
+        [key: string]: unknown;
+    };
+    id: string;
+    title: string;
+    issued_on: string | null;
+    expires_on: string | null;
+    expired: boolean;
+    file: {
+        [key: string]: unknown;
+    } | null;
+    created_at: string;
+};
+
+export type HrDocumentPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<HrDocument>;
+};
+
+export type HrDocumentType = {
+    id: string;
+    name: string;
+    private: boolean;
+    requires_expiry: boolean;
+    is_active: boolean;
+};
+
+export type HrDocumentTypeWrite = {
+    name?: string;
+    private?: boolean;
+    requires_expiry?: boolean;
+    is_active?: boolean;
+};
+
+export type HrDocumentWrite = {
+    document_type_id?: string;
+    title?: string;
+    file_id?: string;
+    issued_on?: string | null;
+    expires_on?: string | null;
+};
+
+export type HrEmploymentEvent = {
+    details: {
+        [key: string]: unknown;
+    };
+    id: string;
+    kind: string;
+    effective_date: string;
+    created_by: {
+        [key: string]: unknown;
+    } | null;
+    created_at: string;
+};
+
+export type HrEmploymentEventWrite = {
+    kind?: HrEmploymentEventWriteKindEnum;
+    effective_date?: string;
+    text?: string;
+};
+
+/**
+ * * `note` - note
+ * * `confirmation` - confirmation
+ */
+export type HrEmploymentEventWriteKindEnum = 'note' | 'confirmation';
+
+export type HrExpiringDocumentPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<HrDocument>;
+};
+
+export type HrField = {
+    validation: {
+        [key: string]: unknown;
+    };
+    options: Array<{
+        [key: string]: unknown;
+    }>;
+    id: string;
+    key: string;
+    label: string;
+    help_text: string;
+    section_id: string;
+    field_type: string;
+    required: boolean;
+    on_onboarding: boolean;
+    private: boolean;
+    employee_can_edit: boolean;
+    is_active: boolean;
+    is_system: boolean;
+    order: number;
+};
+
+export type HrFieldType = {
+    type: string;
+    label: string;
+    has_options: boolean;
+    limits: Array<string>;
+};
+
+export type HrFieldWrite = {
+    validation: {
+        [key: string]: unknown;
+    };
+    options: Array<{
+        [key: string]: unknown;
+    }>;
+    key?: string;
+    label?: string;
+    help_text?: string;
+    section_id?: string;
+    field_type?: string;
+    required?: boolean;
+    on_onboarding?: boolean;
+    private?: boolean;
+    employee_can_edit?: boolean;
+    is_active?: boolean;
+};
+
+export type HrHistoryPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<HrEmploymentEvent>;
+};
+
+export type HrMyDocumentPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<HrDocument>;
+};
+
+export type HrMyHistoryPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<HrEmploymentEvent>;
+};
+
+export type HrOk = {
+    ok: boolean;
+};
+
+export type HrOnboardingChecklist = {
+    /**
+     * Employee
+     */
+    progress: {
+        [key: string]: unknown;
+    };
+    tasks: Array<{
+        [key: string]: unknown;
+    }>;
+    id: string;
+    template_name: string;
+    status: string;
+    started_on: string;
+};
+
+export type HrOnboardingTask = {
+    employee: {
+        [key: string]: unknown;
+    };
+    id: string;
+    checklist_id: string;
+    title: string;
+    description: string;
+    assignee_rule: string;
+    assignee: {
+        [key: string]: unknown;
+    } | null;
+    due_on: string | null;
+    overdue: boolean;
+    done_at: string | null;
+    done_by: {
+        [key: string]: unknown;
+    } | null;
+    note: string;
+};
+
+export type HrOnboardingTemplate = {
+    tasks: Array<{
+        [key: string]: unknown;
+    }>;
+    id: string;
+    name: string;
+    is_active: boolean;
+    is_default: boolean;
+};
+
+export type HrOnboardingTemplateWrite = {
+    tasks: Array<{
+        [key: string]: unknown;
+    }>;
+    name?: string;
+    is_active?: boolean;
+    is_default?: boolean;
+};
+
+export type HrProfile = {
+    completeness: {
+        [key: string]: unknown;
+    };
+    sections: Array<{
+        [key: string]: unknown;
+    }>;
+    employee: {
+        [key: string]: unknown;
+    } | null;
+    can_edit: boolean;
+};
+
+export type HrReorder = {
+    section_id?: string;
+    ids: Array<string>;
+};
+
+export type HrSection = {
+    id: string;
+    key: string;
+    name: string;
+    order: number;
+    is_active: boolean;
+};
+
+export type HrSectionWrite = {
+    name?: string;
+    is_active?: boolean;
+};
+
+export type HrStartChecklist = {
+    template_id: string;
+};
+
+export type HrValuesWrite = {
+    values: {
+        [key: string]: unknown;
+    };
+    onboarding?: boolean;
+};
+
 export type JobTitleList = {
     results: Array<string>;
 };
@@ -794,6 +1054,59 @@ export type PatchedEmployeeWrite = {
 export type PatchedHolidayWrite = {
     date?: string;
     name?: string;
+};
+
+export type PatchedHrDocumentTypeWrite = {
+    name?: string;
+    private?: boolean;
+    requires_expiry?: boolean;
+    is_active?: boolean;
+};
+
+export type PatchedHrDocumentWrite = {
+    document_type_id?: string;
+    title?: string;
+    file_id?: string;
+    issued_on?: string | null;
+    expires_on?: string | null;
+};
+
+export type PatchedHrFieldWrite = {
+    validation?: {
+        [key: string]: unknown;
+    };
+    options?: Array<{
+        [key: string]: unknown;
+    }>;
+    key?: string;
+    label?: string;
+    help_text?: string;
+    section_id?: string;
+    field_type?: string;
+    required?: boolean;
+    on_onboarding?: boolean;
+    private?: boolean;
+    employee_can_edit?: boolean;
+    is_active?: boolean;
+};
+
+export type PatchedHrOnboardingTaskWrite = {
+    done?: boolean;
+    note?: string;
+};
+
+export type PatchedHrOnboardingTemplateWrite = {
+    tasks?: Array<{
+        [key: string]: unknown;
+    }>;
+    name?: string;
+    is_active?: boolean;
+    is_default?: boolean;
+};
+
+export type PatchedHrSectionWrite = {
+    name?: string;
+    is_active?: boolean;
 };
 
 export type PatchedLeaveTypeWrite = {
@@ -2195,6 +2508,982 @@ export type HealthResponses = {
 };
 
 export type HealthResponse = HealthResponses[keyof HealthResponses];
+
+export type HrDocumentTypesListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Include inactive types (managers only)
+         */
+        include_inactive?: boolean;
+    };
+    url: '/api/v1/hr/document-types';
+};
+
+export type HrDocumentTypesListResponses = {
+    200: Array<HrDocumentType>;
+};
+
+export type HrDocumentTypesListResponse = HrDocumentTypesListResponses[keyof HrDocumentTypesListResponses];
+
+export type HrDocumentTypesCreateData = {
+    body?: HrDocumentTypeWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/hr/document-types';
+};
+
+export type HrDocumentTypesCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type HrDocumentTypesCreateError = HrDocumentTypesCreateErrors[keyof HrDocumentTypesCreateErrors];
+
+export type HrDocumentTypesCreateResponses = {
+    201: HrDocumentType;
+};
+
+export type HrDocumentTypesCreateResponse = HrDocumentTypesCreateResponses[keyof HrDocumentTypesCreateResponses];
+
+export type HrDocumentTypesDeleteData = {
+    body?: never;
+    path: {
+        type_id: string;
+    };
+    query?: never;
+    url: '/api/v1/hr/document-types/{type_id}';
+};
+
+export type HrDocumentTypesDeleteErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * DEPENDENCY_VIOLATION
+     */
+    409: ErrorResponse;
+};
+
+export type HrDocumentTypesDeleteError = HrDocumentTypesDeleteErrors[keyof HrDocumentTypesDeleteErrors];
+
+export type HrDocumentTypesDeleteResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type HrDocumentTypesDeleteResponse = HrDocumentTypesDeleteResponses[keyof HrDocumentTypesDeleteResponses];
+
+export type HrDocumentTypesUpdateData = {
+    body?: PatchedHrDocumentTypeWrite;
+    path: {
+        type_id: string;
+    };
+    query?: never;
+    url: '/api/v1/hr/document-types/{type_id}';
+};
+
+export type HrDocumentTypesUpdateErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type HrDocumentTypesUpdateError = HrDocumentTypesUpdateErrors[keyof HrDocumentTypesUpdateErrors];
+
+export type HrDocumentTypesUpdateResponses = {
+    200: HrDocumentType;
+};
+
+export type HrDocumentTypesUpdateResponse = HrDocumentTypesUpdateResponses[keyof HrDocumentTypesUpdateResponses];
+
+export type HrDocumentsDeleteData = {
+    body?: never;
+    path: {
+        document_id: string;
+    };
+    query?: never;
+    url: '/api/v1/hr/documents/{document_id}';
+};
+
+export type HrDocumentsDeleteErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type HrDocumentsDeleteError = HrDocumentsDeleteErrors[keyof HrDocumentsDeleteErrors];
+
+export type HrDocumentsDeleteResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type HrDocumentsDeleteResponse = HrDocumentsDeleteResponses[keyof HrDocumentsDeleteResponses];
+
+export type HrDocumentsUpdateData = {
+    body?: PatchedHrDocumentWrite;
+    path: {
+        document_id: string;
+    };
+    query?: never;
+    url: '/api/v1/hr/documents/{document_id}';
+};
+
+export type HrDocumentsUpdateErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type HrDocumentsUpdateError = HrDocumentsUpdateErrors[keyof HrDocumentsUpdateErrors];
+
+export type HrDocumentsUpdateResponses = {
+    200: HrDocument;
+};
+
+export type HrDocumentsUpdateResponse = HrDocumentsUpdateResponses[keyof HrDocumentsUpdateResponses];
+
+export type HrDocumentsExpiringData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Days ahead, 1 to 365 (default 30)
+         */
+        days?: number;
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+    };
+    url: '/api/v1/hr/documents/expiring';
+};
+
+export type HrDocumentsExpiringResponses = {
+    200: HrExpiringDocumentPage;
+};
+
+export type HrDocumentsExpiringResponse = HrDocumentsExpiringResponses[keyof HrDocumentsExpiringResponses];
+
+export type HrEmployeeDocumentsListData = {
+    body?: never;
+    path: {
+        employee_id: string;
+    };
+    query?: {
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+    };
+    url: '/api/v1/hr/employees/{employee_id}/documents';
+};
+
+export type HrEmployeeDocumentsListErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type HrEmployeeDocumentsListError = HrEmployeeDocumentsListErrors[keyof HrEmployeeDocumentsListErrors];
+
+export type HrEmployeeDocumentsListResponses = {
+    200: HrDocumentPage;
+};
+
+export type HrEmployeeDocumentsListResponse = HrEmployeeDocumentsListResponses[keyof HrEmployeeDocumentsListResponses];
+
+export type HrEmployeeDocumentsCreateData = {
+    body?: HrDocumentWrite;
+    path: {
+        employee_id: string;
+    };
+    query?: never;
+    url: '/api/v1/hr/employees/{employee_id}/documents';
+};
+
+export type HrEmployeeDocumentsCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type HrEmployeeDocumentsCreateError = HrEmployeeDocumentsCreateErrors[keyof HrEmployeeDocumentsCreateErrors];
+
+export type HrEmployeeDocumentsCreateResponses = {
+    201: HrDocument;
+};
+
+export type HrEmployeeDocumentsCreateResponse = HrEmployeeDocumentsCreateResponses[keyof HrEmployeeDocumentsCreateResponses];
+
+export type HrEmployeeHistoryListData = {
+    body?: never;
+    path: {
+        employee_id: string;
+    };
+    query?: {
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+    };
+    url: '/api/v1/hr/employees/{employee_id}/history';
+};
+
+export type HrEmployeeHistoryListErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type HrEmployeeHistoryListError = HrEmployeeHistoryListErrors[keyof HrEmployeeHistoryListErrors];
+
+export type HrEmployeeHistoryListResponses = {
+    200: HrHistoryPage;
+};
+
+export type HrEmployeeHistoryListResponse = HrEmployeeHistoryListResponses[keyof HrEmployeeHistoryListResponses];
+
+export type HrEmployeeHistoryCreateData = {
+    body?: HrEmploymentEventWrite;
+    path: {
+        employee_id: string;
+    };
+    query?: never;
+    url: '/api/v1/hr/employees/{employee_id}/history';
+};
+
+export type HrEmployeeHistoryCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type HrEmployeeHistoryCreateError = HrEmployeeHistoryCreateErrors[keyof HrEmployeeHistoryCreateErrors];
+
+export type HrEmployeeHistoryCreateResponses = {
+    201: HrEmploymentEvent;
+};
+
+export type HrEmployeeHistoryCreateResponse = HrEmployeeHistoryCreateResponses[keyof HrEmployeeHistoryCreateResponses];
+
+export type HrEmployeeOnboardingListData = {
+    body?: never;
+    path: {
+        employee_id: string;
+    };
+    query?: never;
+    url: '/api/v1/hr/employees/{employee_id}/onboarding';
+};
+
+export type HrEmployeeOnboardingListErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type HrEmployeeOnboardingListError = HrEmployeeOnboardingListErrors[keyof HrEmployeeOnboardingListErrors];
+
+export type HrEmployeeOnboardingListResponses = {
+    200: Array<HrOnboardingChecklist>;
+};
+
+export type HrEmployeeOnboardingListResponse = HrEmployeeOnboardingListResponses[keyof HrEmployeeOnboardingListResponses];
+
+export type HrEmployeeOnboardingStartData = {
+    body: HrStartChecklist;
+    path: {
+        employee_id: string;
+    };
+    query?: never;
+    url: '/api/v1/hr/employees/{employee_id}/onboarding';
+};
+
+export type HrEmployeeOnboardingStartErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type HrEmployeeOnboardingStartError = HrEmployeeOnboardingStartErrors[keyof HrEmployeeOnboardingStartErrors];
+
+export type HrEmployeeOnboardingStartResponses = {
+    201: HrOnboardingChecklist;
+};
+
+export type HrEmployeeOnboardingStartResponse = HrEmployeeOnboardingStartResponses[keyof HrEmployeeOnboardingStartResponses];
+
+export type HrEmployeeProfileGetData = {
+    body?: never;
+    path: {
+        employee_id: string;
+    };
+    query?: never;
+    url: '/api/v1/hr/employees/{employee_id}/profile';
+};
+
+export type HrEmployeeProfileGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type HrEmployeeProfileGetError = HrEmployeeProfileGetErrors[keyof HrEmployeeProfileGetErrors];
+
+export type HrEmployeeProfileGetResponses = {
+    200: HrProfile;
+};
+
+export type HrEmployeeProfileGetResponse = HrEmployeeProfileGetResponses[keyof HrEmployeeProfileGetResponses];
+
+export type HrEmployeeValuesUpdateData = {
+    body: HrValuesWrite;
+    path: {
+        employee_id: string;
+    };
+    query?: never;
+    url: '/api/v1/hr/employees/{employee_id}/values';
+};
+
+export type HrEmployeeValuesUpdateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type HrEmployeeValuesUpdateError = HrEmployeeValuesUpdateErrors[keyof HrEmployeeValuesUpdateErrors];
+
+export type HrEmployeeValuesUpdateResponses = {
+    200: HrProfile;
+};
+
+export type HrEmployeeValuesUpdateResponse = HrEmployeeValuesUpdateResponses[keyof HrEmployeeValuesUpdateResponses];
+
+export type HrFieldsListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Include inactive fields and sections (managers only)
+         */
+        include_inactive?: boolean;
+        /**
+         * Only the fields to fill when adding an employee
+         */
+        onboarding?: boolean;
+    };
+    url: '/api/v1/hr/fields';
+};
+
+export type HrFieldsListResponses = {
+    200: HrDefinitions;
+};
+
+export type HrFieldsListResponse = HrFieldsListResponses[keyof HrFieldsListResponses];
+
+export type HrFieldsCreateData = {
+    body: HrFieldWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/hr/fields';
+};
+
+export type HrFieldsCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type HrFieldsCreateError = HrFieldsCreateErrors[keyof HrFieldsCreateErrors];
+
+export type HrFieldsCreateResponses = {
+    201: HrField;
+};
+
+export type HrFieldsCreateResponse = HrFieldsCreateResponses[keyof HrFieldsCreateResponses];
+
+export type HrFieldsDeleteData = {
+    body?: never;
+    path: {
+        field_id: string;
+    };
+    query?: never;
+    url: '/api/v1/hr/fields/{field_id}';
+};
+
+export type HrFieldsDeleteErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * DEPENDENCY_VIOLATION
+     */
+    409: ErrorResponse;
+};
+
+export type HrFieldsDeleteError = HrFieldsDeleteErrors[keyof HrFieldsDeleteErrors];
+
+export type HrFieldsDeleteResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type HrFieldsDeleteResponse = HrFieldsDeleteResponses[keyof HrFieldsDeleteResponses];
+
+export type HrFieldsGetData = {
+    body?: never;
+    path: {
+        field_id: string;
+    };
+    query?: never;
+    url: '/api/v1/hr/fields/{field_id}';
+};
+
+export type HrFieldsGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type HrFieldsGetError = HrFieldsGetErrors[keyof HrFieldsGetErrors];
+
+export type HrFieldsGetResponses = {
+    200: HrField;
+};
+
+export type HrFieldsGetResponse = HrFieldsGetResponses[keyof HrFieldsGetResponses];
+
+export type HrFieldsUpdateData = {
+    body?: PatchedHrFieldWrite;
+    path: {
+        field_id: string;
+    };
+    query?: never;
+    url: '/api/v1/hr/fields/{field_id}';
+};
+
+export type HrFieldsUpdateErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type HrFieldsUpdateError = HrFieldsUpdateErrors[keyof HrFieldsUpdateErrors];
+
+export type HrFieldsUpdateResponses = {
+    200: HrField;
+};
+
+export type HrFieldsUpdateResponse = HrFieldsUpdateResponses[keyof HrFieldsUpdateResponses];
+
+export type HrFieldsReorderData = {
+    body: HrReorder;
+    path?: never;
+    query?: never;
+    url: '/api/v1/hr/fields/reorder';
+};
+
+export type HrFieldsReorderErrors = {
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type HrFieldsReorderError = HrFieldsReorderErrors[keyof HrFieldsReorderErrors];
+
+export type HrFieldsReorderResponses = {
+    200: Array<HrField>;
+};
+
+export type HrFieldsReorderResponse = HrFieldsReorderResponses[keyof HrFieldsReorderResponses];
+
+export type HrFieldTypesListData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/hr/fields/types';
+};
+
+export type HrFieldTypesListResponses = {
+    200: Array<HrFieldType>;
+};
+
+export type HrFieldTypesListResponse = HrFieldTypesListResponses[keyof HrFieldTypesListResponses];
+
+export type HrMyDocumentsListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+    };
+    url: '/api/v1/hr/me/documents';
+};
+
+export type HrMyDocumentsListResponses = {
+    200: HrMyDocumentPage;
+};
+
+export type HrMyDocumentsListResponse = HrMyDocumentsListResponses[keyof HrMyDocumentsListResponses];
+
+export type HrMyHistoryListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+    };
+    url: '/api/v1/hr/me/history';
+};
+
+export type HrMyHistoryListResponses = {
+    200: HrMyHistoryPage;
+};
+
+export type HrMyHistoryListResponse = HrMyHistoryListResponses[keyof HrMyHistoryListResponses];
+
+export type HrMyOnboardingTasksData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Include finished tasks
+         */
+        include_done?: boolean;
+    };
+    url: '/api/v1/hr/me/onboarding/tasks';
+};
+
+export type HrMyOnboardingTasksResponses = {
+    200: Array<HrOnboardingTask>;
+};
+
+export type HrMyOnboardingTasksResponse = HrMyOnboardingTasksResponses[keyof HrMyOnboardingTasksResponses];
+
+export type HrMyProfileGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/hr/me/profile';
+};
+
+export type HrMyProfileGetResponses = {
+    200: HrProfile;
+};
+
+export type HrMyProfileGetResponse = HrMyProfileGetResponses[keyof HrMyProfileGetResponses];
+
+export type HrMyValuesUpdateData = {
+    body: HrValuesWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/hr/me/values';
+};
+
+export type HrMyValuesUpdateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type HrMyValuesUpdateError = HrMyValuesUpdateErrors[keyof HrMyValuesUpdateErrors];
+
+export type HrMyValuesUpdateResponses = {
+    200: HrProfile;
+};
+
+export type HrMyValuesUpdateResponse = HrMyValuesUpdateResponses[keyof HrMyValuesUpdateResponses];
+
+export type HrOnboardingChecklistCancelData = {
+    body?: never;
+    path: {
+        checklist_id: string;
+    };
+    query?: never;
+    url: '/api/v1/hr/onboarding/checklists/{checklist_id}/cancel';
+};
+
+export type HrOnboardingChecklistCancelErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type HrOnboardingChecklistCancelError = HrOnboardingChecklistCancelErrors[keyof HrOnboardingChecklistCancelErrors];
+
+export type HrOnboardingChecklistCancelResponses = {
+    200: HrOnboardingChecklist;
+};
+
+export type HrOnboardingChecklistCancelResponse = HrOnboardingChecklistCancelResponses[keyof HrOnboardingChecklistCancelResponses];
+
+export type HrOnboardingTaskUpdateData = {
+    body?: PatchedHrOnboardingTaskWrite;
+    path: {
+        task_id: string;
+    };
+    query?: never;
+    url: '/api/v1/hr/onboarding/tasks/{task_id}';
+};
+
+export type HrOnboardingTaskUpdateErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type HrOnboardingTaskUpdateError = HrOnboardingTaskUpdateErrors[keyof HrOnboardingTaskUpdateErrors];
+
+export type HrOnboardingTaskUpdateResponses = {
+    200: HrOnboardingTask;
+};
+
+export type HrOnboardingTaskUpdateResponse = HrOnboardingTaskUpdateResponses[keyof HrOnboardingTaskUpdateResponses];
+
+export type HrOnboardingTemplatesListData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/hr/onboarding/templates';
+};
+
+export type HrOnboardingTemplatesListResponses = {
+    200: Array<HrOnboardingTemplate>;
+};
+
+export type HrOnboardingTemplatesListResponse = HrOnboardingTemplatesListResponses[keyof HrOnboardingTemplatesListResponses];
+
+export type HrOnboardingTemplatesCreateData = {
+    body: HrOnboardingTemplateWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/hr/onboarding/templates';
+};
+
+export type HrOnboardingTemplatesCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type HrOnboardingTemplatesCreateError = HrOnboardingTemplatesCreateErrors[keyof HrOnboardingTemplatesCreateErrors];
+
+export type HrOnboardingTemplatesCreateResponses = {
+    201: HrOnboardingTemplate;
+};
+
+export type HrOnboardingTemplatesCreateResponse = HrOnboardingTemplatesCreateResponses[keyof HrOnboardingTemplatesCreateResponses];
+
+export type HrOnboardingTemplatesDeleteData = {
+    body?: never;
+    path: {
+        template_id: string;
+    };
+    query?: never;
+    url: '/api/v1/hr/onboarding/templates/{template_id}';
+};
+
+export type HrOnboardingTemplatesDeleteErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * DEPENDENCY_VIOLATION
+     */
+    409: ErrorResponse;
+};
+
+export type HrOnboardingTemplatesDeleteError = HrOnboardingTemplatesDeleteErrors[keyof HrOnboardingTemplatesDeleteErrors];
+
+export type HrOnboardingTemplatesDeleteResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type HrOnboardingTemplatesDeleteResponse = HrOnboardingTemplatesDeleteResponses[keyof HrOnboardingTemplatesDeleteResponses];
+
+export type HrOnboardingTemplatesGetData = {
+    body?: never;
+    path: {
+        template_id: string;
+    };
+    query?: never;
+    url: '/api/v1/hr/onboarding/templates/{template_id}';
+};
+
+export type HrOnboardingTemplatesGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type HrOnboardingTemplatesGetError = HrOnboardingTemplatesGetErrors[keyof HrOnboardingTemplatesGetErrors];
+
+export type HrOnboardingTemplatesGetResponses = {
+    200: HrOnboardingTemplate;
+};
+
+export type HrOnboardingTemplatesGetResponse = HrOnboardingTemplatesGetResponses[keyof HrOnboardingTemplatesGetResponses];
+
+export type HrOnboardingTemplatesUpdateData = {
+    body?: PatchedHrOnboardingTemplateWrite;
+    path: {
+        template_id: string;
+    };
+    query?: never;
+    url: '/api/v1/hr/onboarding/templates/{template_id}';
+};
+
+export type HrOnboardingTemplatesUpdateErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type HrOnboardingTemplatesUpdateError = HrOnboardingTemplatesUpdateErrors[keyof HrOnboardingTemplatesUpdateErrors];
+
+export type HrOnboardingTemplatesUpdateResponses = {
+    200: HrOnboardingTemplate;
+};
+
+export type HrOnboardingTemplatesUpdateResponse = HrOnboardingTemplatesUpdateResponses[keyof HrOnboardingTemplatesUpdateResponses];
+
+export type HrSectionsCreateData = {
+    body?: HrSectionWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/hr/sections';
+};
+
+export type HrSectionsCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type HrSectionsCreateError = HrSectionsCreateErrors[keyof HrSectionsCreateErrors];
+
+export type HrSectionsCreateResponses = {
+    201: HrSection;
+};
+
+export type HrSectionsCreateResponse = HrSectionsCreateResponses[keyof HrSectionsCreateResponses];
+
+export type HrSectionsDeleteData = {
+    body?: never;
+    path: {
+        section_id: string;
+    };
+    query?: never;
+    url: '/api/v1/hr/sections/{section_id}';
+};
+
+export type HrSectionsDeleteErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * DEPENDENCY_VIOLATION
+     */
+    409: ErrorResponse;
+};
+
+export type HrSectionsDeleteError = HrSectionsDeleteErrors[keyof HrSectionsDeleteErrors];
+
+export type HrSectionsDeleteResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type HrSectionsDeleteResponse = HrSectionsDeleteResponses[keyof HrSectionsDeleteResponses];
+
+export type HrSectionsUpdateData = {
+    body?: PatchedHrSectionWrite;
+    path: {
+        section_id: string;
+    };
+    query?: never;
+    url: '/api/v1/hr/sections/{section_id}';
+};
+
+export type HrSectionsUpdateErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type HrSectionsUpdateError = HrSectionsUpdateErrors[keyof HrSectionsUpdateErrors];
+
+export type HrSectionsUpdateResponses = {
+    200: HrSection;
+};
+
+export type HrSectionsUpdateResponse = HrSectionsUpdateResponses[keyof HrSectionsUpdateResponses];
+
+export type HrSectionsReorderData = {
+    body: HrReorder;
+    path?: never;
+    query?: never;
+    url: '/api/v1/hr/sections/reorder';
+};
+
+export type HrSectionsReorderErrors = {
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type HrSectionsReorderError = HrSectionsReorderErrors[keyof HrSectionsReorderErrors];
+
+export type HrSectionsReorderResponses = {
+    200: Array<HrSection>;
+};
+
+export type HrSectionsReorderResponse = HrSectionsReorderResponses[keyof HrSectionsReorderResponses];
+
+export type HrValuesValidateData = {
+    body: HrValuesWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/hr/values/validate';
+};
+
+export type HrValuesValidateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type HrValuesValidateError = HrValuesValidateErrors[keyof HrValuesValidateErrors];
+
+export type HrValuesValidateResponses = {
+    200: HrOk;
+};
+
+export type HrValuesValidateResponse = HrValuesValidateResponses[keyof HrValuesValidateResponses];
 
 export type JobTitlesListData = {
     body?: never;

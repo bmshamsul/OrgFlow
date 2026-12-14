@@ -13,7 +13,10 @@ from orgflow.modules.modules.interface import (
 )
 from tests.dummy_modules.manifests import DUMMY_MANIFESTS
 
-pytest_plugins = ["tests.leave_world"]  # fixtures: lw, files_dir, fixed_clock
+pytest_plugins = [
+    "tests.leave_world",  # fixtures: lw, files_dir, fixed_clock
+    "tests.hr_world",  # fixture: hw
+]
 
 
 @dataclass

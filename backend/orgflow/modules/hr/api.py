@@ -1,0 +1,1326 @@
+"""HTTP API for HR records.
+
+Routes under ``/hr/employees/<id>/...`` work on any employee in the caller's scope for the route's
+permission (out of scope: 404). Routes under ``/hr/me/...`` are self-service: they act on the
+caller's own employee record and need no HR permission, because an employee's own data is theirs
+(private values and private documents included); what they may change is set per field
+(``employee_can_edit``).
+"""
+
+import datetime as dt
+from collections.abc import Mapping
+from typing import Any, cast
+from uuid import UUID
+
+from django.db.models import Q
+from drf_spectacular.utils import extend_schema, inline_serializer
+from rest_framework import serializers
+from rest_framework.request import Request
+from rest_framework.response import Response
+
+from orgflow.common.api import (
+    PAGE_DOC,
+    PAGE_PARAMS,
+    body,
+    bool_param,
+    page,
+    paged,
+    params,
+    query,
+)
+from orgflow.common.errors import NotFound, ValidationFailed
+from orgflow.common.schema import error_response
+from orgflow.modules.accounts.interface import actor, in_scope_or_404, scope, user_labels
+from orgflow.modules.files.interface import links_of_many
+from orgflow.modules.hr import config, documents, fieldtypes, history, onboarding, values
+from orgflow.modules.hr.models import (
+    EmployeeDocument,
+    EmploymentEvent,
+    HrDocumentType,
+    HrField,
+    HrFieldSection,
+    OnboardingChecklist,
+    OnboardingTask,
+    OnboardingTemplate,
+)
+from orgflow.modules.hr.values import Rights
+from orgflow.modules.modules.interface import AUTHENTICATED, DeclaredAPIView, RequiresPermission
+from orgflow.modules.people.interface import Employee
+from orgflow.modules.people.interface import employee as find_employee
+
+PROFILE_VIEW = "hr.profile.view"
+PROFILE_UPDATE = "hr.profile.update"
+PRIVATE_VIEW = "hr.private.view"
+PRIVATE_UPDATE = "hr.private.update"
+FIELD_MANAGE = "hr.field.manage"
+DOCUMENT_VIEW = "hr.document.view"
+DOCUMENT_MANAGE = "hr.document.manage"
+DOCUMENT_PRIVATE = "hr.document_private.view"
+HISTORY_VIEW = "hr.history.view"
+HISTORY_MANAGE = "hr.history.manage"
+ONBOARDING_VIEW = "hr.onboarding.view"
+ONBOARDING_MANAGE = "hr.onboarding.manage"
+
+_Obj = serializers.DictField()
+_Objs = serializers.ListField(child=serializers.DictField())
+_Ok = inline_serializer("HrOk", {"ok": serializers.BooleanField()})
+_Profile = inline_serializer(
+    "HrProfile",
+    {
+        "employee": serializers.DictField(allow_null=True),
+        "sections": _Objs,
+        "completeness": _Obj,
+        "can_edit": serializers.BooleanField(),
+    },
+)
+_Definitions = inline_serializer("HrDefinitions", {"sections": _Objs, "fields": _Objs})
+_Field = inline_serializer(
+    "HrField",
+    {
+        "id": serializers.UUIDField(),
+        "key": serializers.CharField(),
+        "label": serializers.CharField(),
+        "help_text": serializers.CharField(),
+        "section_id": serializers.UUIDField(),
+        "field_type": serializers.CharField(),
+        "options": _Objs,
+        "validation": _Obj,
+        "required": serializers.BooleanField(),
+        "on_onboarding": serializers.BooleanField(),
+        "private": serializers.BooleanField(),
+        "employee_can_edit": serializers.BooleanField(),
+        "is_active": serializers.BooleanField(),
+        "is_system": serializers.BooleanField(),
+        "order": serializers.IntegerField(),
+    },
+)
+_FieldWrite = inline_serializer(
+    "HrFieldWrite",
+    {
+        "key": serializers.CharField(required=False),
+        "label": serializers.CharField(required=False),
+        "help_text": serializers.CharField(required=False),
+        "section_id": serializers.UUIDField(required=False),
+        "field_type": serializers.CharField(required=False),
+        "options": _Objs,
+        "validation": _Obj,
+        "required": serializers.BooleanField(required=False),
+        "on_onboarding": serializers.BooleanField(required=False),
+        "private": serializers.BooleanField(required=False),
+        "employee_can_edit": serializers.BooleanField(required=False),
+        "is_active": serializers.BooleanField(required=False),
+    },
+)
+_Section = inline_serializer(
+    "HrSection",
+    {
+        "id": serializers.UUIDField(),
+        "key": serializers.CharField(),
+        "name": serializers.CharField(),
+        "order": serializers.IntegerField(),
+        "is_active": serializers.BooleanField(),
+    },
+)
+_SectionWrite = inline_serializer(
+    "HrSectionWrite",
+    {
+        "name": serializers.CharField(required=False),
+        "is_active": serializers.BooleanField(required=False),
+    },
+)
+_Reorder = inline_serializer(
+    "HrReorder",
+    {
+        "section_id": serializers.UUIDField(required=False),
+        "ids": serializers.ListField(child=serializers.UUIDField()),
+    },
+)
+_Values = inline_serializer(
+    "HrValuesWrite",
+    {"values": _Obj, "onboarding": serializers.BooleanField(required=False)},
+)
+_FieldType = inline_serializer(
+    "HrFieldType",
+    {
+        "type": serializers.CharField(),
+        "label": serializers.CharField(),
+        "has_options": serializers.BooleanField(),
+        "limits": serializers.ListField(child=serializers.CharField()),
+    },
+)
+_DocType = inline_serializer(
+    "HrDocumentType",
+    {
+        "id": serializers.UUIDField(),
+        "name": serializers.CharField(),
+        "private": serializers.BooleanField(),
+        "requires_expiry": serializers.BooleanField(),
+        "is_active": serializers.BooleanField(),
+    },
+)
+_DocTypeWrite = inline_serializer(
+    "HrDocumentTypeWrite",
+    {
+        "name": serializers.CharField(required=False),
+        "private": serializers.BooleanField(required=False),
+        "requires_expiry": serializers.BooleanField(required=False),
+        "is_active": serializers.BooleanField(required=False),
+    },
+)
+_Document = inline_serializer(
+    "HrDocument",
+    {
+        "id": serializers.UUIDField(),
+        "employee": _Obj,
+        "document_type": _Obj,
+        "title": serializers.CharField(),
+        "issued_on": serializers.DateField(allow_null=True),
+        "expires_on": serializers.DateField(allow_null=True),
+        "expired": serializers.BooleanField(),
+        "file": serializers.DictField(allow_null=True),
+        "created_at": serializers.DateTimeField(),
+    },
+)
+_DocumentWrite = inline_serializer(
+    "HrDocumentWrite",
+    {
+        "document_type_id": serializers.UUIDField(required=False),
+        "title": serializers.CharField(required=False),
+        "file_id": serializers.UUIDField(required=False),
+        "issued_on": serializers.DateField(required=False, allow_null=True),
+        "expires_on": serializers.DateField(required=False, allow_null=True),
+    },
+)
+_Event = inline_serializer(
+    "HrEmploymentEvent",
+    {
+        "id": serializers.UUIDField(),
+        "kind": serializers.CharField(),
+        "effective_date": serializers.DateField(),
+        "details": _Obj,
+        "created_by": serializers.DictField(allow_null=True),
+        "created_at": serializers.DateTimeField(),
+    },
+)
+_EventWrite = inline_serializer(
+    "HrEmploymentEventWrite",
+    {
+        "kind": serializers.ChoiceField(choices=["note", "confirmation"], required=False),
+        "effective_date": serializers.DateField(required=False),
+        "text": serializers.CharField(required=False),
+    },
+)
+_Template = inline_serializer(
+    "HrOnboardingTemplate",
+    {
+        "id": serializers.UUIDField(),
+        "name": serializers.CharField(),
+        "is_active": serializers.BooleanField(),
+        "is_default": serializers.BooleanField(),
+        "tasks": _Objs,
+    },
+)
+_TemplateWrite = inline_serializer(
+    "HrOnboardingTemplateWrite",
+    {
+        "name": serializers.CharField(required=False),
+        "is_active": serializers.BooleanField(required=False),
+        "is_default": serializers.BooleanField(required=False),
+        "tasks": _Objs,
+    },
+)
+_Checklist = inline_serializer(
+    "HrOnboardingChecklist",
+    {
+        "id": serializers.UUIDField(),
+        "employee": _Obj,
+        "template_name": serializers.CharField(),
+        "status": serializers.CharField(),
+        "started_on": serializers.DateField(),
+        "progress": _Obj,
+        "tasks": _Objs,
+    },
+)
+_StartChecklist = inline_serializer("HrStartChecklist", {"template_id": serializers.UUIDField()})
+_TaskWrite = inline_serializer(
+    "HrOnboardingTaskWrite",
+    {
+        "done": serializers.BooleanField(required=False),
+        "note": serializers.CharField(required=False),
+    },
+)
+_Task = inline_serializer(
+    "HrOnboardingTask",
+    {
+        "id": serializers.UUIDField(),
+        "checklist_id": serializers.UUIDField(),
+        "employee": _Obj,
+        "title": serializers.CharField(),
+        "description": serializers.CharField(),
+        "assignee_rule": serializers.CharField(),
+        "assignee": serializers.DictField(allow_null=True),
+        "due_on": serializers.DateField(allow_null=True),
+        "overdue": serializers.BooleanField(),
+        "done_at": serializers.DateTimeField(allow_null=True),
+        "done_by": serializers.DictField(allow_null=True),
+        "note": serializers.CharField(),
+    },
+)
+
+
+class _View(DeclaredAPIView):
+    module = "hr"
+
+
+class _Profiles(_View):
+    feature = "hr.profiles"
+
+
+class _Documents(_View):
+    feature = "hr.documents"
+
+
+class _History(_View):
+    feature = "hr.history"
+
+
+class _Onboarding(_View):
+    feature = "hr.onboarding"
+
+
+# --- shared helpers -----------------------------------------------------------------------------
+
+
+def _own_id(request: Request) -> Any:
+    return getattr(request.user, "employee_id", None)
+
+
+def _employee(request: Request, code: str, employee_id: Any) -> Employee:
+    """The employee if the caller's scope for ``code`` reaches them (else 404)."""
+    target = find_employee(employee_id, include_inactive=True)
+    in_scope_or_404(
+        target is not None and scope(request, code).contains_employee(target),
+        "Employee not found.",
+    )
+    if target is None:
+        raise NotFound("Employee not found.")
+    return target
+
+
+def _own_employee(request: Request) -> Employee | None:
+    employee_id = _own_id(request)
+    return find_employee(employee_id, include_inactive=True) if employee_id else None
+
+
+def _rights(request: Request, target: Employee) -> Rights:
+    """The caller's rights over ``target``'s profile through HR permissions."""
+    see_private = _own_id(request) == target.pk or scope(request, PRIVATE_VIEW).contains_employee(
+        target
+    )
+    update = scope(request, PROFILE_UPDATE).contains_employee(target)
+    update_private = (
+        update
+        and scope(request, PRIVATE_UPDATE).contains_employee(target)
+        and scope(request, PRIVATE_VIEW).contains_employee(target)
+    )
+    return Rights(see_private=see_private, update=update, update_private=update_private)
+
+
+def _any_rights(request: Request) -> Rights:
+    """Rights for definitions: whether the caller holds the permission for anyone."""
+    manage = not scope(request, FIELD_MANAGE).empty
+    return Rights(
+        see_private=manage
+        or not scope(request, PRIVATE_VIEW).empty
+        or not scope(request, PRIVATE_UPDATE).empty,
+        update=not scope(request, PROFILE_UPDATE).empty,
+        update_private=not scope(request, PRIVATE_UPDATE).empty
+        and not scope(request, PRIVATE_VIEW).empty,
+    )
+
+
+def _employee_ref(e: Employee) -> dict[str, Any]:
+    return {"id": e.pk, "employee_code": e.employee_code, "full_name": e.full_name}
+
+
+def _values_of(request: Request) -> Mapping[str, Any]:
+    data = body(request)
+    unknown = sorted(set(data) - {"values", "onboarding"})
+    if unknown:
+        raise ValidationFailed(
+            details=[config.error(n, "UNKNOWN_FIELD", "Unknown field.") for n in unknown]
+        )
+    submitted = data.get("values")
+    if not isinstance(submitted, Mapping):
+        raise ValidationFailed(
+            details=[config.error("values", "REQUIRED", "Send an object of values.")]
+        )
+    return submitted
+
+
+def _flag(data: Mapping[str, Any], name: str) -> bool:
+    found = data.get(name, False)
+    if not isinstance(found, bool):
+        raise ValidationFailed(details=[config.error(name, "INVALID", "Must be true or false.")])
+    return found
+
+
+# --- configuration: sections, fields, document types ---------------------------------------------
+
+
+def section_body(s: HrFieldSection) -> dict[str, Any]:
+    return {"id": s.pk, "key": s.key, "name": s.name, "order": s.order, "is_active": s.is_active}
+
+
+def doctype_body(t: HrDocumentType) -> dict[str, Any]:
+    return {
+        "id": t.pk,
+        "name": t.name,
+        "private": t.private,
+        "requires_expiry": t.requires_expiry,
+        "is_active": t.is_active,
+    }
+
+
+class FieldTypesView(_Profiles):
+    access = AUTHENTICATED
+
+    @extend_schema(
+        operation_id="hrFieldTypesList",
+        summary="The field types an HR field can have",
+        responses={200: _FieldType.__class__(many=True)},
+    )
+    def get(self, request: Request) -> Response:
+        return Response(
+            [
+                {
+                    "type": key,
+                    "label": spec["label"],
+                    "has_options": bool(spec.get("options")),
+                    "limits": list(spec["limits"]),
+                }
+                for key, spec in fieldtypes.TYPES.items()
+            ]
+        )
+
+
+class FieldListView(_Profiles):
+    access = {"GET": AUTHENTICATED, "POST": RequiresPermission(FIELD_MANAGE)}
+
+    @extend_schema(
+        operation_id="hrFieldsList",
+        summary="Field definitions the caller may see (onboarding: the ones to fill)",
+        parameters=params(
+            ("onboarding", bool, "Only the fields to fill when adding an employee"),
+            ("include_inactive", bool, "Include inactive fields and sections (managers only)"),
+        ),
+        responses={200: _Definitions},
+    )
+    def get(self, request: Request) -> Response:
+        found = query(request, {"onboarding", "include_inactive"})
+        manage = not scope(request, FIELD_MANAGE).empty
+        return Response(
+            values.definitions(
+                rights=_any_rights(request),
+                onboarding=bool_param(found, "onboarding"),
+                include_inactive=manage and bool_param(found, "include_inactive"),
+            )
+        )
+
+    @extend_schema(
+        operation_id="hrFieldsCreate",
+        summary="Add a field",
+        request=_FieldWrite,
+        responses={
+            201: _Field,
+            400: error_response("VALIDATION_ERROR"),
+            409: error_response("CONFLICT"),
+        },
+    )
+    def post(self, request: Request) -> Response:
+        created = config.create_field(body(request), actor=actor(request))
+        return Response(values.field_body(created), status=201)
+
+
+class FieldDetailView(_Profiles):
+    access = RequiresPermission(FIELD_MANAGE)
+
+    @extend_schema(
+        operation_id="hrFieldsGet",
+        summary="A field definition",
+        responses={200: _Field, 404: error_response("NOT_FOUND")},
+    )
+    def get(self, request: Request, field_id: str) -> Response:
+        try:
+            found = HrField.objects.filter(pk=field_id).first()
+        except Exception:
+            found = None
+        if found is None:
+            raise NotFound("Field not found.")
+        return Response(values.field_body(found))
+
+    @extend_schema(
+        operation_id="hrFieldsUpdate",
+        summary="Change a field (options can be added, relabelled or retired)",
+        request=_FieldWrite,
+        responses={200: _Field, 404: error_response("NOT_FOUND"), 409: error_response("CONFLICT")},
+    )
+    def patch(self, request: Request, field_id: str) -> Response:
+        return Response(
+            values.field_body(config.update_field(field_id, body(request), actor=actor(request)))
+        )
+
+    @extend_schema(
+        operation_id="hrFieldsDelete",
+        summary="Delete a field that has no values (otherwise make it inactive)",
+        responses={
+            204: None,
+            404: error_response("NOT_FOUND"),
+            409: error_response("DEPENDENCY_VIOLATION"),
+        },
+    )
+    def delete(self, request: Request, field_id: str) -> Response:
+        config.delete_field(field_id, actor=actor(request))
+        return Response(status=204)
+
+
+class FieldReorderView(_Profiles):
+    access = RequiresPermission(FIELD_MANAGE)
+
+    @extend_schema(
+        operation_id="hrFieldsReorder",
+        summary="Set the order of the fields of one section",
+        request=_Reorder,
+        responses={200: _Field.__class__(many=True), 409: error_response("CONFLICT")},
+    )
+    def post(self, request: Request) -> Response:
+        data = body(request)
+        ordered = config.reorder_fields(
+            data.get("section_id"), data.get("ids"), actor=actor(request)
+        )
+        return Response([values.field_body(f) for f in ordered])
+
+
+class SectionListView(_Profiles):
+    access = RequiresPermission(FIELD_MANAGE)
+
+    @extend_schema(
+        operation_id="hrSectionsCreate",
+        summary="Add a section",
+        request=_SectionWrite,
+        responses={
+            201: _Section,
+            400: error_response("VALIDATION_ERROR"),
+            409: error_response("CONFLICT"),
+        },
+    )
+    def post(self, request: Request) -> Response:
+        return Response(
+            section_body(config.create_section(body(request), actor=actor(request))), status=201
+        )
+
+
+class SectionDetailView(_Profiles):
+    access = RequiresPermission(FIELD_MANAGE)
+
+    @extend_schema(
+        operation_id="hrSectionsUpdate",
+        summary="Rename or deactivate a section",
+        request=_SectionWrite,
+        responses={
+            200: _Section,
+            404: error_response("NOT_FOUND"),
+            409: error_response("CONFLICT"),
+        },
+    )
+    def patch(self, request: Request, section_id: str) -> Response:
+        return Response(
+            section_body(config.update_section(section_id, body(request), actor=actor(request)))
+        )
+
+    @extend_schema(
+        operation_id="hrSectionsDelete",
+        summary="Delete an empty section",
+        responses={
+            204: None,
+            404: error_response("NOT_FOUND"),
+            409: error_response("DEPENDENCY_VIOLATION"),
+        },
+    )
+    def delete(self, request: Request, section_id: str) -> Response:
+        config.delete_section(section_id, actor=actor(request))
+        return Response(status=204)
+
+
+class SectionReorderView(_Profiles):
+    access = RequiresPermission(FIELD_MANAGE)
+
+    @extend_schema(
+        operation_id="hrSectionsReorder",
+        summary="Set the order of the sections",
+        request=_Reorder,
+        responses={200: _Section.__class__(many=True), 409: error_response("CONFLICT")},
+    )
+    def post(self, request: Request) -> Response:
+        ordered = config.reorder_sections(body(request).get("ids"), actor=actor(request))
+        return Response([section_body(s) for s in ordered])
+
+
+class DocumentTypeListView(_Documents):
+    access = {"GET": AUTHENTICATED, "POST": RequiresPermission(FIELD_MANAGE)}
+
+    @extend_schema(
+        operation_id="hrDocumentTypesList",
+        summary="Document types (inactive ones only for managers)",
+        parameters=params(("include_inactive", bool, "Include inactive types (managers only)")),
+        responses={200: _DocType.__class__(many=True)},
+    )
+    def get(self, request: Request) -> Response:
+        found = query(request, {"include_inactive"})
+        include = bool_param(found, "include_inactive") and not scope(request, FIELD_MANAGE).empty
+        queryset = HrDocumentType.objects.all()
+        return Response(
+            [doctype_body(t) for t in (queryset if include else queryset.filter(is_active=True))]
+        )
+
+    @extend_schema(
+        operation_id="hrDocumentTypesCreate",
+        summary="Add a document type",
+        request=_DocTypeWrite,
+        responses={
+            201: _DocType,
+            400: error_response("VALIDATION_ERROR"),
+            409: error_response("CONFLICT"),
+        },
+    )
+    def post(self, request: Request) -> Response:
+        return Response(
+            doctype_body(config.create_document_type(body(request), actor=actor(request))),
+            status=201,
+        )
+
+
+class DocumentTypeDetailView(_Documents):
+    access = RequiresPermission(FIELD_MANAGE)
+
+    @extend_schema(
+        operation_id="hrDocumentTypesUpdate",
+        summary="Change a document type",
+        request=_DocTypeWrite,
+        responses={
+            200: _DocType,
+            404: error_response("NOT_FOUND"),
+            409: error_response("CONFLICT"),
+        },
+    )
+    def patch(self, request: Request, type_id: str) -> Response:
+        return Response(
+            doctype_body(config.update_document_type(type_id, body(request), actor=actor(request)))
+        )
+
+    @extend_schema(
+        operation_id="hrDocumentTypesDelete",
+        summary="Delete a document type that was never used",
+        responses={
+            204: None,
+            404: error_response("NOT_FOUND"),
+            409: error_response("DEPENDENCY_VIOLATION"),
+        },
+    )
+    def delete(self, request: Request, type_id: str) -> Response:
+        config.delete_document_type(type_id, actor=actor(request))
+        return Response(status=204)
+
+
+# --- profile values -----------------------------------------------------------------------------
+
+
+class ValuesValidateView(_Profiles):
+    access = RequiresPermission(PROFILE_UPDATE)
+
+    @extend_schema(
+        operation_id="hrValuesValidate",
+        summary="Check the onboarding values of an employee that is about to be created",
+        request=_Values,
+        responses={200: _Ok, 400: error_response("VALIDATION_ERROR")},
+    )
+    def post(self, request: Request) -> Response:
+        values.validate_values(_values_of(request), rights=_any_rights(request))
+        return Response({"ok": True})
+
+
+class EmployeeProfileView(_Profiles):
+    access = RequiresPermission(PROFILE_VIEW)
+
+    @extend_schema(
+        operation_id="hrEmployeeProfileGet",
+        summary="An employee's HR profile (private fields only with hr.private.view)",
+        responses={200: _Profile, 404: error_response("NOT_FOUND")},
+    )
+    def get(self, request: Request, employee_id: str) -> Response:
+        target = _employee(request, PROFILE_VIEW, employee_id)
+        return Response(values.build_profile(target, _rights(request, target)))
+
+
+class EmployeeValuesView(_Profiles):
+    access = RequiresPermission(PROFILE_UPDATE)
+
+    @extend_schema(
+        operation_id="hrEmployeeValuesUpdate",
+        summary="Save a batch of profile values (all or nothing)",
+        request=_Values,
+        responses={
+            200: _Profile,
+            400: error_response("VALIDATION_ERROR"),
+            404: error_response("NOT_FOUND"),
+        },
+    )
+    def put(self, request: Request, employee_id: str) -> Response:
+        target = _employee(request, PROFILE_UPDATE, employee_id)
+        rights = _rights(request, target)
+        values.set_values(
+            target.pk,
+            _values_of(request),
+            rights=rights,
+            user=request.user,
+            onboarding=_flag(body(request), "onboarding"),
+            actor=actor(request),
+        )
+        return Response(values.build_profile(target, rights))
+
+
+class MyProfileView(_Profiles):
+    access = AUTHENTICATED
+
+    @extend_schema(
+        operation_id="hrMyProfileGet",
+        summary="Your own HR profile (private fields included: it is your data)",
+        responses={200: _Profile},
+    )
+    def get(self, request: Request) -> Response:
+        me = _own_employee(request)
+        if me is None:
+            return Response(
+                {
+                    "employee": None,
+                    "sections": [],
+                    "completeness": {"required": 0, "filled": 0, "missing": [], "complete": True},
+                    "can_edit": False,
+                }
+            )
+        return Response(values.build_profile(me, Rights(self_service=True)))
+
+
+class MyValuesView(_Profiles):
+    access = AUTHENTICATED
+
+    @extend_schema(
+        operation_id="hrMyValuesUpdate",
+        summary="Save the profile fields you may edit yourself",
+        request=_Values,
+        responses={200: _Profile, 400: error_response("VALIDATION_ERROR")},
+    )
+    def put(self, request: Request) -> Response:
+        me = _own_employee(request)
+        if me is None:
+            raise ValidationFailed(
+                details=[
+                    config.error(
+                        "values", "NO_EMPLOYEE", "Your account is not linked to an employee."
+                    )
+                ]
+            )
+        rights = Rights(self_service=True)
+        values.set_values(
+            me.pk,
+            _values_of(request),
+            rights=rights,
+            user=request.user,
+            actor=actor(request),
+        )
+        return Response(values.build_profile(me, rights))
+
+
+# --- documents ----------------------------------------------------------------------------------
+
+
+def _may_private_documents(request: Request, target: Employee) -> bool:
+    return scope(request, DOCUMENT_PRIVATE).contains_employee(target)
+
+
+def _document_page(request: Request, view: Any, queryset: Any, *, with_employee: bool) -> Response:
+    holder: dict[str, Any] = {}
+
+    def prepare(rows: list[EmployeeDocument]) -> None:
+        holder["files"] = links_of_many(documents.OWNER_TYPE, [r.pk for r in rows])
+
+    def serialize(d: EmployeeDocument) -> dict[str, Any]:
+        return document_body(d, holder["files"], with_employee=with_employee)
+
+    return page(request, view, queryset, serialize, prepare)
+
+
+def document_body(
+    d: EmployeeDocument, files: Mapping[str, list[Any]], *, with_employee: bool = True
+) -> dict[str, Any]:
+    linked = files.get(str(d.pk), [])
+    return {
+        "id": d.pk,
+        "employee": _employee_ref(d.employee) if with_employee else {"id": d.employee_id},
+        "document_type": {
+            "id": d.document_type_id,
+            "name": d.document_type.name,
+            "private": d.document_type.private,
+        },
+        "title": d.title,
+        "issued_on": d.issued_on,
+        "expires_on": d.expires_on,
+        "expired": bool(d.expires_on and d.expires_on < history.today()),
+        "file": (
+            {"id": linked[0].pk, "name": linked[0].original_name, "size": linked[0].size}
+            if linked
+            else None
+        ),
+        "created_at": d.created_at,
+    }
+
+
+class EmployeeDocumentsView(_Documents):
+    access = {
+        "GET": RequiresPermission(DOCUMENT_VIEW),
+        "POST": RequiresPermission(DOCUMENT_MANAGE),
+    }
+
+    @extend_schema(
+        operation_id="hrEmployeeDocumentsList",
+        summary="An employee's documents (private types only with hr.document_private.view)",
+        parameters=PAGE_DOC,
+        responses={200: paged("HrDocumentPage", _Document), 404: error_response("NOT_FOUND")},
+    )
+    def get(self, request: Request, employee_id: str) -> Response:
+        query(request, PAGE_PARAMS)
+        target = _employee(request, DOCUMENT_VIEW, employee_id)
+        queryset = documents.documents_of(target.pk).select_related("employee")
+        if not _may_private_documents(request, target):
+            queryset = queryset.filter(document_type__private=False)
+        return _document_page(request, self, queryset, with_employee=False)
+
+    @extend_schema(
+        operation_id="hrEmployeeDocumentsCreate",
+        summary="Add a document (upload the file first with purpose hr.document)",
+        request=_DocumentWrite,
+        responses={
+            201: _Document,
+            400: error_response("VALIDATION_ERROR"),
+            404: error_response("NOT_FOUND"),
+        },
+    )
+    def post(self, request: Request, employee_id: str) -> Response:
+        target = _employee(request, DOCUMENT_MANAGE, employee_id)
+        created = documents.add_document(
+            target.pk,
+            body(request),
+            user=request.user,
+            may_use_private=_may_private_documents(request, target),
+            actor=actor(request),
+        )
+        fresh = documents.get_document(created.pk)
+        if fresh is None:
+            raise NotFound("Document not found.")
+        files = links_of_many(documents.OWNER_TYPE, [fresh.pk])
+        return Response(document_body(fresh, files, with_employee=False), status=201)
+
+
+class DocumentDetailView(_Documents):
+    access = RequiresPermission(DOCUMENT_MANAGE)
+
+    def _document(self, request: Request, document_id: str) -> EmployeeDocument:
+        found = documents.get_document(document_id)
+        in_scope_or_404(
+            found is not None
+            and found.is_active
+            and scope(request, DOCUMENT_MANAGE).contains_employee(found.employee)
+            and (
+                not found.document_type.private or _may_private_documents(request, found.employee)
+            ),
+            "Document not found.",
+        )
+        if found is None:
+            raise NotFound("Document not found.")
+        return found
+
+    @extend_schema(
+        operation_id="hrDocumentsUpdate",
+        summary="Change a document's title or dates",
+        request=_DocumentWrite,
+        responses={200: _Document, 404: error_response("NOT_FOUND")},
+    )
+    def patch(self, request: Request, document_id: str) -> Response:
+        found = self._document(request, document_id)
+        documents.update_document(found.pk, body(request), actor=actor(request))
+        fresh = documents.get_document(found.pk)
+        if fresh is None:
+            raise NotFound("Document not found.")
+        return Response(
+            document_body(
+                fresh, links_of_many(documents.OWNER_TYPE, [fresh.pk]), with_employee=False
+            )
+        )
+
+    @extend_schema(
+        operation_id="hrDocumentsDelete",
+        summary="Remove a document from the employee's file",
+        responses={204: None, 404: error_response("NOT_FOUND")},
+    )
+    def delete(self, request: Request, document_id: str) -> Response:
+        found = self._document(request, document_id)
+        documents.remove_document(found.pk, actor=actor(request))
+        return Response(status=204)
+
+
+class ExpiringDocumentsView(_Documents):
+    access = RequiresPermission(DOCUMENT_VIEW)
+
+    @extend_schema(
+        operation_id="hrDocumentsExpiring",
+        summary="Documents that expire within N days or already expired (active employees)",
+        parameters=PAGE_DOC + params(("days", int, "Days ahead, 1 to 365 (default 30)")),
+        responses={200: paged("HrExpiringDocumentPage", _Document)},
+    )
+    def get(self, request: Request) -> Response:
+        found = query(request, PAGE_PARAMS | {"days"})
+        raw = found.get("days", "30")
+        if not raw.isdigit() or not 1 <= int(raw) <= 365:
+            raise ValidationFailed(details=[config.error("days", "INVALID", "Use 1 to 365 days.")])
+        limit = history.today() + dt.timedelta(days=int(raw))
+        view = scope(request, DOCUMENT_VIEW)
+        queryset = (
+            EmployeeDocument.objects.filter(
+                is_active=True,
+                expires_on__isnull=False,
+                expires_on__lte=limit,
+                employee__status="active",
+            )
+            .select_related("employee", "document_type")
+            .order_by("expires_on", "id")
+        )
+        if not view.all:
+            queryset = queryset.filter(view.employee_q("employee__"))
+        private = scope(request, DOCUMENT_PRIVATE)
+        if not private.all:
+            queryset = queryset.filter(
+                Q(document_type__private=False)
+                | (Q(document_type__private=True) & private.employee_q("employee__"))
+            )
+        return _document_page(request, self, queryset, with_employee=True)
+
+
+class MyDocumentsView(_Documents):
+    access = AUTHENTICATED
+
+    @extend_schema(
+        operation_id="hrMyDocumentsList",
+        summary="Your own documents",
+        parameters=PAGE_DOC,
+        responses={200: paged("HrMyDocumentPage", _Document)},
+    )
+    def get(self, request: Request) -> Response:
+        query(request, PAGE_PARAMS)
+        employee_id = _own_id(request)
+        queryset = (
+            documents.documents_of(employee_id).select_related("employee")
+            if employee_id
+            else EmployeeDocument.objects.none()
+        )
+        return _document_page(request, self, queryset, with_employee=False)
+
+
+# --- history ------------------------------------------------------------------------------------
+
+
+def _event_page(request: Request, view: Any, queryset: Any) -> Response:
+    holder: dict[str, Any] = {}
+
+    def prepare(rows: list[EmploymentEvent]) -> None:
+        holder["labels"] = user_labels({r.created_by_id for r in rows if r.created_by_id})
+
+    def serialize(e: EmploymentEvent) -> dict[str, Any]:
+        return {
+            "id": e.pk,
+            "kind": e.kind,
+            "effective_date": e.effective_date,
+            "details": e.details,
+            "created_by": (
+                {"id": e.created_by_id, "display_name": holder["labels"].get(e.created_by_id, "")}
+                if e.created_by_id
+                else None
+            ),
+            "created_at": e.created_at,
+        }
+
+    return page(request, view, queryset, serialize, prepare)
+
+
+class EmployeeHistoryView(_History):
+    access = {
+        "GET": RequiresPermission(HISTORY_VIEW),
+        "POST": RequiresPermission(HISTORY_MANAGE),
+    }
+
+    @extend_schema(
+        operation_id="hrEmployeeHistoryList",
+        summary="An employee's employment history, newest first",
+        parameters=PAGE_DOC,
+        responses={200: paged("HrHistoryPage", _Event), 404: error_response("NOT_FOUND")},
+    )
+    def get(self, request: Request, employee_id: str) -> Response:
+        query(request, PAGE_PARAMS)
+        target = _employee(request, HISTORY_VIEW, employee_id)
+        return _event_page(request, self, EmploymentEvent.objects.filter(employee_id=target.pk))
+
+    @extend_schema(
+        operation_id="hrEmployeeHistoryCreate",
+        summary="Add a note or a confirmation to the history",
+        request=_EventWrite,
+        responses={
+            201: _Event,
+            400: error_response("VALIDATION_ERROR"),
+            404: error_response("NOT_FOUND"),
+        },
+    )
+    def post(self, request: Request, employee_id: str) -> Response:
+        target = _employee(request, HISTORY_MANAGE, employee_id)
+        event = history.add_entry(target.pk, body(request), user=request.user, actor=actor(request))
+        user_id = cast(UUID, request.user.pk)
+        labels = user_labels([user_id])
+        return Response(
+            {
+                "id": event.pk,
+                "kind": event.kind,
+                "effective_date": event.effective_date,
+                "details": event.details,
+                "created_by": {
+                    "id": user_id,
+                    "display_name": labels.get(user_id, ""),
+                },
+                "created_at": event.created_at,
+            },
+            status=201,
+        )
+
+
+class MyHistoryView(_History):
+    access = AUTHENTICATED
+
+    @extend_schema(
+        operation_id="hrMyHistoryList",
+        summary="Your own employment history",
+        parameters=PAGE_DOC,
+        responses={200: paged("HrMyHistoryPage", _Event)},
+    )
+    def get(self, request: Request) -> Response:
+        query(request, PAGE_PARAMS)
+        employee_id = _own_id(request)
+        queryset = (
+            EmploymentEvent.objects.filter(employee_id=employee_id)
+            if employee_id
+            else EmploymentEvent.objects.none()
+        )
+        return _event_page(request, self, queryset)
+
+
+# --- onboarding ---------------------------------------------------------------------------------
+
+
+def template_body(t: OnboardingTemplate, labels: Mapping[Any, str]) -> dict[str, Any]:
+    return {
+        "id": t.pk,
+        "name": t.name,
+        "is_active": t.is_active,
+        "is_default": t.is_default,
+        "tasks": [
+            {
+                "title": task.title,
+                "description": task.description,
+                "assignee_rule": task.assignee_rule,
+                "assignee_user": (
+                    {
+                        "id": task.assignee_user_id,
+                        "display_name": labels.get(task.assignee_user_id, ""),
+                    }
+                    if task.assignee_user_id
+                    else None
+                ),
+                "due_offset_days": task.due_offset_days,
+            }
+            for task in t.tasks.all()
+        ],
+    }
+
+
+def _template_labels(rows: list[OnboardingTemplate]) -> dict[Any, str]:
+    return user_labels(
+        {task.assignee_user_id for t in rows for task in t.tasks.all() if task.assignee_user_id}
+    )
+
+
+def task_body(task: OnboardingTask, labels: Mapping[Any, str], today: dt.date) -> dict[str, Any]:
+    def person(user_id: Any) -> dict[str, Any] | None:
+        return {"id": user_id, "display_name": labels.get(user_id, "")} if user_id else None
+
+    return {
+        "id": task.pk,
+        "checklist_id": task.checklist_id,
+        "title": task.title,
+        "description": task.description,
+        "assignee_rule": task.assignee_rule,
+        "assignee": person(task.assignee_user_id),
+        "due_on": task.due_on,
+        "overdue": bool(task.done_at is None and task.due_on and task.due_on < today),
+        "done_at": task.done_at,
+        "done_by": person(task.done_by_id),
+        "note": task.note,
+    }
+
+
+def checklist_body(
+    c: OnboardingChecklist, labels: Mapping[Any, str], today: dt.date
+) -> dict[str, Any]:
+    tasks = list(c.tasks.all())
+    done = sum(1 for t in tasks if t.done_at)
+    return {
+        "id": c.pk,
+        "employee": _employee_ref(c.employee),
+        "template_name": c.template_name,
+        "status": c.status,
+        "started_on": c.started_on,
+        "progress": {"done": done, "total": len(tasks)},
+        "tasks": [task_body(t, labels, today) for t in tasks],
+    }
+
+
+def _checklist_labels(rows: list[OnboardingChecklist]) -> dict[Any, str]:
+    ids: set[Any] = set()
+    for c in rows:
+        for t in c.tasks.all():
+            ids.update(i for i in (t.assignee_user_id, t.done_by_id) if i)
+    return user_labels(ids)
+
+
+class TemplateListView(_Onboarding):
+    access = {
+        "GET": RequiresPermission(ONBOARDING_VIEW),
+        "POST": RequiresPermission(FIELD_MANAGE),
+    }
+
+    @extend_schema(
+        operation_id="hrOnboardingTemplatesList",
+        summary="Onboarding templates",
+        responses={200: _Template.__class__(many=True)},
+    )
+    def get(self, request: Request) -> Response:
+        rows = list(onboarding.templates())
+        labels = _template_labels(rows)
+        return Response([template_body(t, labels) for t in rows])
+
+    @extend_schema(
+        operation_id="hrOnboardingTemplatesCreate",
+        summary="Add an onboarding template",
+        request=_TemplateWrite,
+        responses={
+            201: _Template,
+            400: error_response("VALIDATION_ERROR"),
+            409: error_response("CONFLICT"),
+        },
+    )
+    def post(self, request: Request) -> Response:
+        created = onboarding.create_template(body(request), actor=actor(request))
+        fresh = onboarding.templates().get(pk=created.pk)
+        return Response(template_body(fresh, _template_labels([fresh])), status=201)
+
+
+class TemplateDetailView(_Onboarding):
+    access = {
+        "GET": RequiresPermission(ONBOARDING_VIEW),
+        "PATCH": RequiresPermission(FIELD_MANAGE),
+        "DELETE": RequiresPermission(FIELD_MANAGE),
+    }
+
+    @extend_schema(
+        operation_id="hrOnboardingTemplatesGet",
+        summary="An onboarding template",
+        responses={200: _Template, 404: error_response("NOT_FOUND")},
+    )
+    def get(self, request: Request, template_id: str) -> Response:
+        try:
+            found = onboarding.templates().filter(pk=template_id).first()
+        except Exception:
+            found = None
+        if found is None:
+            raise NotFound("Onboarding template not found.")
+        return Response(template_body(found, _template_labels([found])))
+
+    @extend_schema(
+        operation_id="hrOnboardingTemplatesUpdate",
+        summary="Change an onboarding template (tasks are replaced as a list)",
+        request=_TemplateWrite,
+        responses={
+            200: _Template,
+            404: error_response("NOT_FOUND"),
+            409: error_response("CONFLICT"),
+        },
+    )
+    def patch(self, request: Request, template_id: str) -> Response:
+        updated = onboarding.update_template(template_id, body(request), actor=actor(request))
+        fresh = onboarding.templates().get(pk=updated.pk)
+        return Response(template_body(fresh, _template_labels([fresh])))
+
+    @extend_schema(
+        operation_id="hrOnboardingTemplatesDelete",
+        summary="Delete an onboarding template",
+        responses={
+            204: None,
+            404: error_response("NOT_FOUND"),
+            409: error_response("DEPENDENCY_VIOLATION"),
+        },
+    )
+    def delete(self, request: Request, template_id: str) -> Response:
+        onboarding.delete_template(template_id, actor=actor(request))
+        return Response(status=204)
+
+
+class EmployeeOnboardingView(_Onboarding):
+    access = {
+        "GET": RequiresPermission(ONBOARDING_VIEW),
+        "POST": RequiresPermission(ONBOARDING_MANAGE),
+    }
+
+    @extend_schema(
+        operation_id="hrEmployeeOnboardingList",
+        summary="An employee's onboarding checklists",
+        responses={200: _Checklist.__class__(many=True), 404: error_response("NOT_FOUND")},
+    )
+    def get(self, request: Request, employee_id: str) -> Response:
+        target = _employee(request, ONBOARDING_VIEW, employee_id)
+        rows = list(onboarding.checklists_of(target.pk).select_related("employee"))
+        labels = _checklist_labels(rows)
+        today = history.today()
+        return Response([checklist_body(c, labels, today) for c in rows])
+
+    @extend_schema(
+        operation_id="hrEmployeeOnboardingStart",
+        summary="Start a checklist from a template",
+        request=_StartChecklist,
+        responses={
+            201: _Checklist,
+            404: error_response("NOT_FOUND"),
+            409: error_response("CONFLICT"),
+        },
+    )
+    def post(self, request: Request, employee_id: str) -> Response:
+        target = _employee(request, ONBOARDING_MANAGE, employee_id)
+        data = body(request)
+        unknown = sorted(set(data) - {"template_id"})
+        if unknown:
+            raise ValidationFailed(
+                details=[config.error(n, "UNKNOWN_FIELD", "Unknown field.") for n in unknown]
+            )
+        created = onboarding.start_checklist(
+            target.pk, data.get("template_id"), user=request.user, actor=actor(request)
+        )
+        fresh = onboarding.checklists_of(target.pk).select_related("employee").get(pk=created.pk)
+        return Response(
+            checklist_body(fresh, _checklist_labels([fresh]), history.today()), status=201
+        )
+
+
+class ChecklistCancelView(_Onboarding):
+    access = RequiresPermission(ONBOARDING_MANAGE)
+
+    @extend_schema(
+        operation_id="hrOnboardingChecklistCancel",
+        summary="Cancel a checklist that is in progress",
+        request=None,
+        responses={
+            200: _Checklist,
+            404: error_response("NOT_FOUND"),
+            409: error_response("STATE_INVALID"),
+        },
+    )
+    def post(self, request: Request, checklist_id: str) -> Response:
+        found = onboarding.get_checklist(checklist_id)
+        in_scope_or_404(
+            found is not None
+            and scope(request, ONBOARDING_MANAGE).contains_employee(found.employee),
+            "Checklist not found.",
+        )
+        if found is None:
+            raise NotFound("Checklist not found.")
+        onboarding.cancel_checklist(found.pk, actor=actor(request))
+        fresh = (
+            onboarding.checklists_of(found.employee_id).select_related("employee").get(pk=found.pk)
+        )
+        return Response(checklist_body(fresh, _checklist_labels([fresh]), history.today()))
+
+
+class TaskView(_Onboarding):
+    access = AUTHENTICATED
+
+    @extend_schema(
+        operation_id="hrOnboardingTaskUpdate",
+        summary="Mark a task done or not done, or change its note",
+        request=_TaskWrite,
+        responses={
+            200: _Task,
+            404: error_response("NOT_FOUND"),
+            409: error_response("STATE_INVALID"),
+        },
+    )
+    def patch(self, request: Request, task_id: str) -> Response:
+        task = onboarding.update_task(
+            task_id,
+            body(request),
+            user=request.user,
+            manages=_manages(request, task_id),
+            actor=actor(request),
+        )
+        labels = user_labels({i for i in (task.assignee_user_id, task.done_by_id) if i})
+        result = task_body(task, labels, history.today())
+        result["employee"] = _employee_ref(task.checklist.employee)
+        return Response(result)
+
+
+def _manages(request: Request, task_id: Any) -> bool:
+    """Whether the caller manages onboarding for the task's employee (404 is left to the
+    service, which also hides tasks the caller may not act on)."""
+    try:
+        task = (
+            OnboardingTask.objects.select_related("checklist__employee").filter(pk=task_id).first()
+        )
+    except Exception:
+        return False
+    if task is None:
+        return False
+    return scope(request, ONBOARDING_MANAGE).contains_employee(task.checklist.employee)
+
+
+class MyTasksView(_Onboarding):
+    access = AUTHENTICATED
+
+    @extend_schema(
+        operation_id="hrMyOnboardingTasks",
+        summary="Onboarding tasks you have to do",
+        parameters=params(("include_done", bool, "Include finished tasks")),
+        responses={200: _Task.__class__(many=True)},
+    )
+    def get(self, request: Request) -> Response:
+        found = query(request, {"include_done"})
+        rows = onboarding.my_tasks(request.user, include_done=bool_param(found, "include_done"))
+        labels = user_labels({i for t in rows for i in (t.assignee_user_id, t.done_by_id) if i})
+        today = history.today()
+        out = []
+        for task in rows:
+            item = task_body(task, labels, today)
+            item["employee"] = _employee_ref(task.checklist.employee)
+            out.append(item)
+        return Response(out)

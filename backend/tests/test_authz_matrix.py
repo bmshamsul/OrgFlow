@@ -83,6 +83,7 @@ AUTH = "covered by test_auth_web.py, test_auth_mobile.py and test_auth_accounts.
 NOTES = "covered by test_notifications.py (own notifications only; others get 404)"
 FILES = "covered by test_files.py (multipart upload; download follows the owner's policy)"
 APPROVALS = "covered by test_approvals_api.py (participants only; everyone else gets 404)"
+HR = "covered by test_hr_values.py, test_hr_documents.py and test_hr_onboarding.py"
 V = "/api/v1/"
 
 
@@ -648,6 +649,223 @@ MATRIX: dict[tuple[str, str], Spec] = {
     ("GET", "api/v1/leave/reports/summary/export"): Spec(
         "list", "leave.report.view", path=lambda c, i: V + "leave/reports/summary/export"
     ),
+    # HR records (P2-B)
+    ("GET", "api/v1/hr/fields"): Spec("authenticated", path=lambda c, i: V + "hr/fields"),
+    ("POST", "api/v1/hr/fields"): Spec(
+        "org",
+        "hr.field.manage",
+        path=lambda c, i: V + "hr/fields",
+        data=lambda c, i: {
+            "label": "Hobby",
+            "field_type": "text",
+            "section_id": str(c.target["hr_section"].pk),
+        },
+        ok=201,
+        writes=True,
+    ),
+    ("GET", "api/v1/hr/fields/types"): Spec(
+        "authenticated", path=lambda c, i: V + "hr/fields/types"
+    ),
+    ("POST", "api/v1/hr/fields/reorder"): Spec(
+        "org",
+        "hr.field.manage",
+        path=lambda c, i: V + "hr/fields/reorder",
+        data=lambda c, i: {
+            "section_id": str(c.target["hr_section"].pk),
+            "ids": [str(c.target["hr_field"].pk), str(c.target["hr_spare_field"].pk)],
+        },
+        writes=True,
+    ),
+    ("GET", "api/v1/hr/fields/<str:field_id>"): Spec(
+        "org", "hr.field.manage", path=lambda c, i: f"{V}hr/fields/{c.target['hr_field'].pk}"
+    ),
+    ("PATCH", "api/v1/hr/fields/<str:field_id>"): Spec(
+        "org",
+        "hr.field.manage",
+        path=lambda c, i: f"{V}hr/fields/{c.target['hr_field'].pk}",
+        data=lambda c, i: {"label": "Blood group type"},
+        writes=True,
+    ),
+    ("DELETE", "api/v1/hr/fields/<str:field_id>"): Spec(
+        "org",
+        "hr.field.manage",
+        path=lambda c, i: f"{V}hr/fields/{c.target['hr_spare_field'].pk}",
+        ok=204,
+        writes=True,
+    ),
+    ("POST", "api/v1/hr/sections"): Spec(
+        "org",
+        "hr.field.manage",
+        path=lambda c, i: V + "hr/sections",
+        data=lambda c, i: {"name": "Skills"},
+        ok=201,
+        writes=True,
+    ),
+    ("POST", "api/v1/hr/sections/reorder"): Spec(
+        "org",
+        "hr.field.manage",
+        path=lambda c, i: V + "hr/sections/reorder",
+        data=lambda c, i: {"ids": c.target["hr_section_order"]()},
+        writes=True,
+    ),
+    ("PATCH", "api/v1/hr/sections/<str:section_id>"): Spec(
+        "org",
+        "hr.field.manage",
+        path=lambda c, i: f"{V}hr/sections/{c.target['hr_section'].pk}",
+        data=lambda c, i: {"name": "Health"},
+        writes=True,
+    ),
+    ("DELETE", "api/v1/hr/sections/<str:section_id>"): Spec(
+        "org",
+        "hr.field.manage",
+        path=lambda c, i: f"{V}hr/sections/{c.target['hr_empty_section'].pk}",
+        ok=204,
+        writes=True,
+    ),
+    ("GET", "api/v1/hr/document-types"): Spec(
+        "authenticated", path=lambda c, i: V + "hr/document-types"
+    ),
+    ("POST", "api/v1/hr/document-types"): Spec(
+        "org",
+        "hr.field.manage",
+        path=lambda c, i: V + "hr/document-types",
+        data=lambda c, i: {"name": "Visa"},
+        ok=201,
+        writes=True,
+    ),
+    ("PATCH", "api/v1/hr/document-types/<str:type_id>"): Spec(
+        "org",
+        "hr.field.manage",
+        path=lambda c, i: f"{V}hr/document-types/{c.target['hr_doctype'].pk}",
+        data=lambda c, i: {"private": True},
+        writes=True,
+    ),
+    ("DELETE", "api/v1/hr/document-types/<str:type_id>"): Spec(
+        "org",
+        "hr.field.manage",
+        path=lambda c, i: f"{V}hr/document-types/{c.target['hr_spare_doctype'].pk}",
+        ok=204,
+        writes=True,
+    ),
+    ("POST", "api/v1/hr/values/validate"): Spec(
+        "org",
+        "hr.profile.update",
+        path=lambda c, i: V + "hr/values/validate",
+        data=lambda c, i: {"values": {"blood_group": "O+"}},
+    ),
+    ("GET", "api/v1/hr/employees/<str:employee_id>/profile"): Spec(
+        "record",
+        "hr.profile.view",
+        path=lambda c, i: f"{V}hr/employees/{emp(c, i).pk}/profile",
+    ),
+    ("PUT", "api/v1/hr/employees/<str:employee_id>/values"): Spec(
+        "record",
+        "hr.profile.update",
+        path=lambda c, i: f"{V}hr/employees/{emp(c, i).pk}/values",
+        data=lambda c, i: {"values": {"blood_group": "O+"}},
+        writes=True,
+    ),
+    ("GET", "api/v1/hr/me/profile"): Spec("authenticated", path=lambda c, i: V + "hr/me/profile"),
+    ("PUT", "api/v1/hr/me/values"): Spec("skip", reason=HR),
+    ("GET", "api/v1/hr/employees/<str:employee_id>/documents"): Spec(
+        "record",
+        "hr.document.view",
+        path=lambda c, i: f"{V}hr/employees/{emp(c, i).pk}/documents",
+    ),
+    ("POST", "api/v1/hr/employees/<str:employee_id>/documents"): Spec("skip", reason=HR),
+    ("GET", "api/v1/hr/documents/expiring"): Spec(
+        "list", "hr.document.view", path=lambda c, i: V + "hr/documents/expiring"
+    ),
+    ("PATCH", "api/v1/hr/documents/<str:document_id>"): Spec(
+        "record",
+        "hr.document.manage",
+        path=lambda c, i: f"{V}hr/documents/{c.target['hana_doc' if i else 'carol_doc'].pk}",
+        data=lambda c, i: {"title": "Updated"},
+        writes=True,
+    ),
+    ("DELETE", "api/v1/hr/documents/<str:document_id>"): Spec(
+        "record",
+        "hr.document.manage",
+        path=lambda c, i: f"{V}hr/documents/{c.target['hana_doc' if i else 'carol_doc'].pk}",
+        ok=204,
+        writes=True,
+    ),
+    ("GET", "api/v1/hr/me/documents"): Spec(
+        "authenticated", path=lambda c, i: V + "hr/me/documents"
+    ),
+    ("GET", "api/v1/hr/employees/<str:employee_id>/history"): Spec(
+        "record",
+        "hr.history.view",
+        path=lambda c, i: f"{V}hr/employees/{emp(c, i).pk}/history",
+    ),
+    ("POST", "api/v1/hr/employees/<str:employee_id>/history"): Spec(
+        "record",
+        "hr.history.manage",
+        path=lambda c, i: f"{V}hr/employees/{emp(c, i).pk}/history",
+        data=lambda c, i: {"kind": "note", "text": "Good start"},
+        ok=201,
+        writes=True,
+    ),
+    ("GET", "api/v1/hr/me/history"): Spec("authenticated", path=lambda c, i: V + "hr/me/history"),
+    ("GET", "api/v1/hr/onboarding/templates"): Spec(
+        "org", "hr.onboarding.view", path=lambda c, i: V + "hr/onboarding/templates"
+    ),
+    ("POST", "api/v1/hr/onboarding/templates"): Spec(
+        "org",
+        "hr.field.manage",
+        path=lambda c, i: V + "hr/onboarding/templates",
+        data=lambda c, i: {
+            "name": "Sales starter",
+            "tasks": [{"title": "Meet the team", "assignee_rule": "line_manager"}],
+        },
+        ok=201,
+        writes=True,
+    ),
+    ("GET", "api/v1/hr/onboarding/templates/<str:template_id>"): Spec(
+        "org",
+        "hr.onboarding.view",
+        path=lambda c, i: f"{V}hr/onboarding/templates/{c.target['hr_template'].pk}",
+    ),
+    ("PATCH", "api/v1/hr/onboarding/templates/<str:template_id>"): Spec(
+        "org",
+        "hr.field.manage",
+        path=lambda c, i: f"{V}hr/onboarding/templates/{c.target['hr_template'].pk}",
+        data=lambda c, i: {"name": "Standard starter"},
+        writes=True,
+    ),
+    ("DELETE", "api/v1/hr/onboarding/templates/<str:template_id>"): Spec(
+        "org",
+        "hr.field.manage",
+        path=lambda c, i: f"{V}hr/onboarding/templates/{c.target['hr_spare_template'].pk}",
+        ok=204,
+        writes=True,
+    ),
+    ("GET", "api/v1/hr/employees/<str:employee_id>/onboarding"): Spec(
+        "record",
+        "hr.onboarding.view",
+        path=lambda c, i: f"{V}hr/employees/{emp(c, i).pk}/onboarding",
+    ),
+    ("POST", "api/v1/hr/employees/<str:employee_id>/onboarding"): Spec(
+        "record",
+        "hr.onboarding.manage",
+        path=lambda c, i: f"{V}hr/employees/{emp(c, i).pk}/onboarding",
+        data=lambda c, i: {"template_id": str(c.target["hr_spare_template"].pk)},
+        ok=201,
+        writes=True,
+    ),
+    ("POST", "api/v1/hr/onboarding/checklists/<str:checklist_id>/cancel"): Spec(
+        "record",
+        "hr.onboarding.manage",
+        path=lambda c, i: (
+            f"{V}hr/onboarding/checklists/"
+            f"{c.target['hana_checklist' if i else 'carol_checklist'].pk}/cancel"
+        ),
+        writes=True,
+    ),
+    ("PATCH", "api/v1/hr/onboarding/tasks/<str:task_id>"): Spec("skip", reason=HR),
+    ("GET", "api/v1/hr/me/onboarding/tasks"): Spec(
+        "authenticated", path=lambda c, i: V + "hr/me/onboarding/tasks"
+    ),
 }
 
 
@@ -717,6 +935,7 @@ def _ctx() -> Ctx:
     c.target["gone"] = person("E11", "Gone")
     people.deactivate_employee(c.target["gone"].pk)
     _leave_setup(c)
+    _hr_setup(c)
     return c
 
 
@@ -748,6 +967,54 @@ def _leave_setup(c: Ctx) -> None:
     LeaveApplication.objects.filter(pk=rejected.pk).update(status="rejected")
     ApprovalRequest.objects.filter(pk=rejected.approval_request_id).update(status="rejected")
     c.target["bob_rejected"] = rejected
+
+
+def _hr_setup(c: Ctx) -> None:
+    """HR enabled with a field, sections, document types, documents and onboarding for Hana and
+    Carol (Hana is in HR, inside the department scope of the holder; Carol is outside)."""
+    import uuid
+
+    from orgflow.modules.audit.interface import SYSTEM_ACTOR
+    from orgflow.modules.hr import config as hr_config
+    from orgflow.modules.hr import onboarding as hr_onboarding
+    from orgflow.modules.hr.models import EmployeeDocument, HrFieldSection
+    from orgflow.modules.modules import services as module_services
+
+    module_services.set_module("hr", True, actor=SYSTEM_ACTOR)
+    c.target["hr_section"] = hr_config.create_section({"name": "Medical"})
+    c.target["hr_empty_section"] = hr_config.create_section({"name": "Empty"})
+    section = str(c.target["hr_section"].pk)
+    c.target["hr_field"] = hr_config.create_field(
+        {"label": "Blood group", "key": "blood_group", "field_type": "text", "section_id": section}
+    )
+    c.target["hr_spare_field"] = hr_config.create_field(
+        {"label": "Spare", "field_type": "text", "section_id": section}
+    )
+    c.target["hr_section_order"] = lambda: [
+        str(s.pk) for s in HrFieldSection.objects.order_by("order", "name", "id")
+    ]
+    c.target["hr_doctype"] = hr_config.create_document_type({"name": "Certificate"})
+    c.target["hr_spare_doctype"] = hr_config.create_document_type({"name": "Spare type"})
+    for who, key in ((c.target["hana"], "hana_doc"), (c.w.employees["carol"], "carol_doc")):
+        c.target[key] = EmployeeDocument.objects.create(
+            employee=who,
+            document_type=c.target["hr_doctype"],
+            title="Certificate",
+            file_id=uuid.uuid4(),
+        )
+    c.target["hr_template"] = hr_onboarding.create_template(
+        {"name": "Standard", "tasks": [{"title": "Laptop", "assignee_rule": "hr"}]}
+    )
+    c.target["hr_spare_template"] = hr_onboarding.create_template(
+        {"name": "Spare", "tasks": [{"title": "Badge", "assignee_rule": "hr"}]}
+    )
+    for who, key in (
+        (c.target["hana"], "hana_checklist"),
+        (c.w.employees["carol"], "carol_checklist"),
+    ):
+        c.target[key] = hr_onboarding.start_checklist(
+            who.pk, c.target["hr_template"].pk, actor=SYSTEM_ACTOR
+        )
 
 
 def _holder(c: Ctx, spec: Spec) -> User:

@@ -71,6 +71,7 @@ ORGANIZATION_ONLY: frozenset[str] = frozenset(
         "accounts.sensitive_access.view",
         "modules.config.manage",
         "approvals.workflow.manage",
+        "hr.field.manage",
         "audit.log.view",
         "audit.login_history.view",
         "jobs.failed.view",

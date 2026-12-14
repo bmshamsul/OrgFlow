@@ -34,6 +34,7 @@ INSTALLED_APPS = [
     "orgflow.modules.notifications",
     "orgflow.modules.approvals",
     "orgflow.modules.leave",
+    "orgflow.modules.hr",
 ]
 
 # Production registry: platform services, core capabilities and the optional business modules.

@@ -262,6 +262,9 @@ def test_sensitive_access_report(w: World, business: ModuleRegistry) -> None:
     assert rows == {
         "dummy_pay.run.view": {str(w.users["carol"].pk)},
         "people.employee.view_personal": set(),
+        "hr.private.view": set(),
+        "hr.private.update": set(),
+        "hr.document_private.view": set(),
     }
 
 
