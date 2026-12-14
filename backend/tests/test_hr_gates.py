@@ -84,6 +84,7 @@ def test_the_permission_metadata_is_as_designed(hw: HrWorld) -> None:
         "hr.private.view",
         "hr.private.update",
         "hr.document_private.view",
+        "hr.field.manage",
     }
     assert all(p.category == "business" for p in permissions.values())
     assert "hr.field.manage" in ORGANIZATION_ONLY

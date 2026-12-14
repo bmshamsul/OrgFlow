@@ -19,8 +19,9 @@ from django.db import transaction
 
 from orgflow.common.errors import NotFound, StateInvalid, ValidationFailed
 from orgflow.modules.audit.interface import SYSTEM_ACTOR, Actor, record
+from orgflow.modules.files.interface import is_attachable, links_of_many
 from orgflow.modules.files.interface import link as link_file
-from orgflow.modules.files.interface import links_of_many
+from orgflow.modules.files.interface import retire as retire_file
 from orgflow.modules.hr import fieldtypes
 from orgflow.modules.hr.config import MODULE, PROFILES, error
 from orgflow.modules.hr.models import HrField, HrFieldSection, HrFieldValue
@@ -126,7 +127,12 @@ def build_profile(employee: Employee, rights: Rights) -> dict[str, Any]:
         item = field_body(f, editable=rights.may_edit(f))
         item["value"] = values.get(f.pk)
         if f.field_type == "file" and (employee.pk, f.pk) in stored:
-            linked = files.get(str(stored[(employee.pk, f.pk)].pk), [])
+            current = str(values.get(f.pk) or "")
+            linked = [
+                found
+                for found in files.get(str(stored[(employee.pk, f.pk)].pk), [])
+                if str(found.pk) == current
+            ]
             item["file"] = (
                 {"id": linked[-1].pk, "name": linked[-1].original_name, "size": linked[-1].size}
                 if linked
@@ -231,11 +237,21 @@ def _prepare(
     return cleaned, errors
 
 
-def validate_values(values: Mapping[str, Any], *, rights: Rights) -> None:
+def validate_values(values: Mapping[str, Any], *, rights: Rights, user: Any = None) -> None:
     """Dry run for the add-employee flow: checks the values an employee would be given at
-    onboarding (required onboarding fields included) and saves nothing."""
+    onboarding (required onboarding fields included) and saves nothing. A file value must be an
+    upload of ``user`` that is not attached yet."""
     ensure_enabled(MODULE, PROFILES)
-    _, errors = _prepare(values, employee=None, rights=rights, onboarding=True)
+    cleaned, errors = _prepare(values, employee=None, rights=rights, onboarding=True)
+    for key, (field, value) in cleaned.items():
+        if (
+            field.field_type == "file"
+            and value is not None
+            and not (
+                user is not None and is_attachable(value, user=user, purpose=FIELD_FILE_PURPOSE)
+            )
+        ):
+            errors.append(error(f"values.{key}", "NOT_FOUND", "The file was not found."))
     if errors:
         raise ValidationFailed(details=errors)
 
@@ -270,7 +286,6 @@ def set_values(
     }
     before: dict[str, Any] = {}
     after: dict[str, Any] = {}
-    private_keys: list[str] = []
     for key, (field, value) in cleaned.items():
         row = stored.get(field.pk)
         old = row.value if row else None
@@ -294,9 +309,9 @@ def set_values(
                 owner_id=row.pk,
                 purpose=FIELD_FILE_PURPOSE,
             )
+        if field.field_type == "file" and old and old != value:
+            retire_file(old, owner_type=FIELD_VALUE_OWNER, owner_id=row.pk, actor=actor)
         before[key], after[key] = old, value
-        if field.private:
-            private_keys.append(key)
     if after:
         record(
             module=MODULE,
@@ -306,6 +321,8 @@ def set_values(
             actor=actor,
             before=before,
             after=after,
-            sensitive_fields=private_keys,
+            # Every value is masked, whatever the field: HR values are personal data and the
+            # audit log (which the Administrator can read) records which fields changed only.
+            sensitive_fields=list(after),
         )
     return len(after)

@@ -170,6 +170,7 @@ export const leaveEn = {
   attachmentUploading: "Uploading…",
   attachmentRemove: "Remove",
   attachmentOpening: "Opening…",
+  attachmentTooLarge: "This file is larger than 10 MB. Choose a smaller one.",
   attachmentPickFailed: "The file chooser could not be opened.",
   attachmentOpenFailed: "The file could not be downloaded or opened.",
   leaveNoTypes: "No leave types are set up yet. Ask your HR team.",

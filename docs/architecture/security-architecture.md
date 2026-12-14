@@ -155,7 +155,7 @@ record is in scope.
 ## 5. Sensitive data
 | Data | Controls |
 |---|---|
-| Employee personal/employment data | Dedicated permissions (`hr.employee_private.view`) separate from the directory; directory exposes minimal fields. |
+| Employee personal/employment data | Dedicated permissions (`hr.private.view` (and `hr.private.update`, `hr.document_private.view`)) separate from the directory; directory exposes minimal fields. |
 | Payroll (salary, payslips, bank details) | Separate `payroll.*` permissions; payslip endpoint is `own` scope for employees; reports require explicit permission; every payroll view of an individual salary by someone other than the owner is audited (read-audit limited to payroll and private HR data). |
 | Bank/national ID numbers | Field-level encryption at the application layer is an option (DR-39); at minimum, masked in responses/logs/audit and host disk is encrypted. |
 | Audit logs | Read restricted to `audit.log.view` (part of the Administrator baseline); contents mask sensitive values (BR-97), so viewing audit does not expose payroll or private HR data. |

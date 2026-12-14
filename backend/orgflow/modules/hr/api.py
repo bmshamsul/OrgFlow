@@ -13,7 +13,7 @@ from typing import Any, cast
 from uuid import UUID
 
 from django.db.models import Q
-from drf_spectacular.utils import extend_schema, inline_serializer
+from drf_spectacular.utils import PolymorphicProxySerializer, extend_schema, inline_serializer
 from rest_framework import serializers
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -72,6 +72,12 @@ _Profile = inline_serializer(
         "completeness": _Obj,
         "can_edit": serializers.BooleanField(),
     },
+)
+_Changed = inline_serializer("HrValuesChanged", {"changed": serializers.IntegerField()})
+_ProfileOrChanged = PolymorphicProxySerializer(
+    "HrProfileOrChanged",
+    serializers=[_Profile, _Changed],
+    resource_type_field_name=None,
 )
 _Definitions = inline_serializer("HrDefinitions", {"sections": _Objs, "fields": _Objs})
 _Field = inline_serializer(
@@ -463,11 +469,23 @@ class FieldDetailView(_Profiles):
         operation_id="hrFieldsUpdate",
         summary="Change a field (options can be added, relabelled or retired)",
         request=_FieldWrite,
-        responses={200: _Field, 404: error_response("NOT_FOUND"), 409: error_response("CONFLICT")},
+        responses={
+            200: _Field,
+            403: error_response("PERMISSION_DENIED"),
+            404: error_response("NOT_FOUND"),
+            409: error_response("CONFLICT"),
+        },
     )
     def patch(self, request: Request, field_id: str) -> Response:
         return Response(
-            values.field_body(config.update_field(field_id, body(request), actor=actor(request)))
+            values.field_body(
+                config.update_field(
+                    field_id,
+                    body(request),
+                    actor=actor(request),
+                    may_unprivate=scope(request, PRIVATE_VIEW).all,
+                )
+            )
         )
 
     @extend_schema(
@@ -609,13 +627,21 @@ class DocumentTypeDetailView(_Documents):
         request=_DocTypeWrite,
         responses={
             200: _DocType,
+            403: error_response("PERMISSION_DENIED"),
             404: error_response("NOT_FOUND"),
             409: error_response("CONFLICT"),
         },
     )
     def patch(self, request: Request, type_id: str) -> Response:
         return Response(
-            doctype_body(config.update_document_type(type_id, body(request), actor=actor(request)))
+            doctype_body(
+                config.update_document_type(
+                    type_id,
+                    body(request),
+                    actor=actor(request),
+                    may_unprivate=scope(request, DOCUMENT_PRIVATE).all,
+                )
+            )
         )
 
     @extend_schema(
@@ -645,7 +671,7 @@ class ValuesValidateView(_Profiles):
         responses={200: _Ok, 400: error_response("VALIDATION_ERROR")},
     )
     def post(self, request: Request) -> Response:
-        values.validate_values(_values_of(request), rights=_any_rights(request))
+        values.validate_values(_values_of(request), rights=_any_rights(request), user=request.user)
         return Response({"ok": True})
 
 
@@ -670,7 +696,7 @@ class EmployeeValuesView(_Profiles):
         summary="Save a batch of profile values (all or nothing)",
         request=_Values,
         responses={
-            200: _Profile,
+            200: _ProfileOrChanged,
             400: error_response("VALIDATION_ERROR"),
             404: error_response("NOT_FOUND"),
         },
@@ -678,7 +704,7 @@ class EmployeeValuesView(_Profiles):
     def put(self, request: Request, employee_id: str) -> Response:
         target = _employee(request, PROFILE_UPDATE, employee_id)
         rights = _rights(request, target)
-        values.set_values(
+        changed = values.set_values(
             target.pk,
             _values_of(request),
             rights=rights,
@@ -686,7 +712,11 @@ class EmployeeValuesView(_Profiles):
             onboarding=_flag(body(request), "onboarding"),
             actor=actor(request),
         )
-        return Response(values.build_profile(target, rights))
+        # Saving needs hr.profile.update, which does not include reading the profile back: send it
+        # only to a caller whose hr.profile.view reaches this employee.
+        if scope(request, PROFILE_VIEW).contains_employee(target):
+            return Response(values.build_profile(target, rights))
+        return Response({"changed": changed})
 
 
 class MyProfileView(_Profiles):
@@ -753,16 +783,22 @@ def _document_page(request: Request, view: Any, queryset: Any, *, with_employee:
 
     def prepare(rows: list[EmployeeDocument]) -> None:
         holder["files"] = links_of_many(documents.OWNER_TYPE, [r.pk for r in rows])
+        holder["today"] = history.today()
 
     def serialize(d: EmployeeDocument) -> dict[str, Any]:
-        return document_body(d, holder["files"], with_employee=with_employee)
+        return document_body(d, holder["files"], with_employee=with_employee, today=holder["today"])
 
     return page(request, view, queryset, serialize, prepare)
 
 
 def document_body(
-    d: EmployeeDocument, files: Mapping[str, list[Any]], *, with_employee: bool = True
+    d: EmployeeDocument,
+    files: Mapping[str, list[Any]],
+    *,
+    with_employee: bool = True,
+    today: dt.date | None = None,
 ) -> dict[str, Any]:
+    today = today or history.today()
     linked = files.get(str(d.pk), [])
     return {
         "id": d.pk,
@@ -775,7 +811,7 @@ def document_body(
         "title": d.title,
         "issued_on": d.issued_on,
         "expires_on": d.expires_on,
-        "expired": bool(d.expires_on and d.expires_on < history.today()),
+        "expired": bool(d.expires_on and d.expires_on < today),
         "file": (
             {"id": linked[0].pk, "name": linked[0].original_name, "size": linked[0].size}
             if linked

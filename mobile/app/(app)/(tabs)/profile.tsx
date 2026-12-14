@@ -6,6 +6,7 @@ import {
   CalendarOff,
   ClipboardCheck,
   ClipboardList,
+  FileClock,
   FileText,
   LayoutList,
   UserRound,
@@ -102,16 +103,27 @@ export default function Profile() {
         </ListGroup>
       </SectionCard>
 
-      {hr.self ? (
+      {hr.self || hr.selfTasks || hr.viewDocuments ? (
         <SectionCard title={t("hrSection")} padded={false} testID="section-hr">
           <ListGroup>
-            <ListRow
-              icon={UserRound}
-              title={t("hrMyRecord")}
-              subtitle={t("hrMyRecordHint")}
-              onPress={() => router.push("/hr/me")}
-              testID="open-my-hr"
-            />
+            {hr.self ? (
+              <ListRow
+                icon={UserRound}
+                title={t("hrMyRecord")}
+                subtitle={t("hrMyRecordHint")}
+                onPress={() => router.push("/hr/me")}
+                testID="open-my-hr"
+              />
+            ) : null}
+            {hr.viewDocuments ? (
+              <ListRow
+                icon={FileClock}
+                title={t("hrExpiringRow")}
+                subtitle={t("hrExpiringHint")}
+                onPress={() => router.push("/hr/expiring")}
+                testID="open-expiring-documents"
+              />
+            ) : null}
             {hr.selfTasks ? (
               <ListRow
                 icon={ClipboardList}

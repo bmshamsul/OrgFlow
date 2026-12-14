@@ -2731,6 +2731,16 @@
                         },
                         "description": ""
                     },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "PERMISSION_DENIED"
+                    },
                     "404": {
                         "content": {
                             "application/json": {
@@ -3475,7 +3485,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/HrProfile"
+                                    "$ref": "#/components/schemas/HrProfileOrChanged"
                                 }
                             }
                         },
@@ -3715,6 +3725,16 @@
                             }
                         },
                         "description": ""
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "PERMISSION_DENIED"
                     },
                     "404": {
                         "content": {
@@ -10389,6 +10409,16 @@
                     "sections"
                 ]
             },
+            "HrProfileOrChanged": {
+                "oneOf": [
+                    {
+                        "$ref": "#/components/schemas/HrProfile"
+                    },
+                    {
+                        "$ref": "#/components/schemas/HrValuesChanged"
+                    }
+                ]
+            },
             "HrReorder": {
                 "type": "object",
                 "properties": {
@@ -10457,6 +10487,17 @@
                 },
                 "required": [
                     "template_id"
+                ]
+            },
+            "HrValuesChanged": {
+                "type": "object",
+                "properties": {
+                    "changed": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "changed"
                 ]
             },
             "HrValuesWrite": {

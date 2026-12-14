@@ -91,6 +91,22 @@ implicit ranges and relies on `organization`-scope grants or explicit targets. A
 the service blocks deactivation of an employee who still has active reports unless a replacement manager is supplied or the admin confirms (cleanup path).
 
 ## 4. Module entities (summary)
+### HR records (optional module `hr`, P2-B)
+`HrFieldSection(key, name, order, is_active)` -> `HrField(section, key, label, help_text, field_type, options, validation,
+required, on_onboarding, private, employee_can_edit, is_active, is_system, order)`; one `HrFieldValue(employee, field,
+value JSON, updated_by)` per employee and field (unique pair). The built-in personal and employment fields are `is_system`
+rows (key and type fixed, everything else editable). A file value holds the id of its file; the `files` link owner is the
+`HrFieldValue` row, and a cleared or replaced file is retired (purged) so it can no longer be downloaded.
+`HrDocumentType(name, private, requires_expiry, is_active)` -> `EmployeeDocument(employee, document_type, title, issued_on,
+expires_on, is_active)` with one linked file. `EmploymentEvent(employee, kind, effective_date, details, created_by)` is the
+history (joined, status_change, transfer, manager_change, job_title_change, note, confirmation).
+`OnboardingTemplate(name, is_default, is_active)` -> `OnboardingTaskTemplate(order, title, assignee_rule, assignee_user,
+due_offset_days)`; `OnboardingChecklist(employee, template, template_name, status, started_on)` -> `OnboardingTask(order,
+title, assignee_rule, assignee_user, due_on, done_at, done_by, note)`. At most one checklist is `in_progress` per employee
+and template (partial unique index).
+Permissions: `hr.profile.view|update`, `hr.private.view|update` (sensitive), `hr.field.manage` (sensitive, organization-only),
+`hr.document.view|manage`, `hr.document_private.view` (sensitive), `hr.history.view|manage`, `hr.onboarding.view|manage`.
+
 ### Approvals (platform service)
 `ApprovalWorkflow(key, subject_type, active, notice_only_role_ids)` -> `ApprovalLevel(order, approver_rule, rule_param, quorum)`.
 `ApprovalRequest(subject_module, subject_type, subject_id, workflow_snapshot, status, requested_by, requester,

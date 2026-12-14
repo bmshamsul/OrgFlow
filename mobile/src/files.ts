@@ -10,6 +10,42 @@ import * as Sharing from "expo-sharing";
 
 import { call, type FieldError, type Outcome } from "./admin/api";
 import type { SessionManager } from "./session";
+import { t } from "./strings";
+
+/** The server's default upload limit (``ORGFLOW_FILES_MAX_BYTES``). Checked before uploading so a
+ * large file is refused at once; a smaller limit set on the server still comes back as its own
+ * error and is shown as sent. */
+export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+
+/** Folders of the cache directory that hold copies of people's files: downloaded attachments and
+ * the chooser's copies (``expo-document-picker`` copies to ``DocumentPicker``). */
+const CACHE_FOLDERS = ["attachments", "DocumentPicker"];
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isUuid(value: unknown): value is string {
+  return typeof value === "string" && UUID.test(value);
+}
+
+/** Deletes a file or folder that may not exist; never throws. */
+function discard(item: { exists?: boolean; delete: () => void }): void {
+  try {
+    if (item.exists !== false) item.delete();
+  } catch {
+    // Already gone, or the system refused: nothing more to do.
+  }
+}
+
+/** Removes every cached copy of a person's files (sign-out, and at app start for leftovers). */
+export async function purgeFileCache(): Promise<void> {
+  for (const name of CACHE_FOLDERS) {
+    try {
+      discard(new Directory(Paths.cache, name));
+    } catch {
+      // The cache directory is not available; there is nothing to clean.
+    }
+  }
+}
 
 /** What the server accepts for leave attachments: PDF, images, Word, Excel and text, 10 MB. */
 export const ATTACHMENT_TYPES = [
@@ -67,6 +103,32 @@ export async function uploadAttachment(
   picked: PickedFile,
   purpose: string,
 ): Promise<Outcome<UploadedFile>> {
+  try {
+    return await sendAttachment(session, picked, purpose);
+  } finally {
+    // The chooser's copy has served its purpose, whether or not the upload worked.
+    try {
+      // Only our own cache copy is removed, never a file the person owns elsewhere.
+      if (picked.uri.startsWith(Paths.cache.uri)) discard(new File(picked.uri));
+    } catch {
+      // Not a file in our cache: leave it.
+    }
+  }
+}
+
+async function sendAttachment(
+  session: SessionManager,
+  picked: PickedFile,
+  purpose: string,
+): Promise<Outcome<UploadedFile>> {
+  if (picked.size !== null && picked.size > MAX_UPLOAD_BYTES)
+    return {
+      ok: false,
+      status: 413,
+      code: "PAYLOAD_TOO_LARGE",
+      message: t("attachmentTooLarge"),
+      details: [],
+    };
   const form = new FormData();
   form.append("file", {
     uri: picked.uri,
@@ -110,10 +172,13 @@ export type OpenResult = "opened" | "failed" | "unavailable";
 /** Downloads a file with the session's Authorization header into the cache directory and opens the
  * share/open sheet for it. */
 export async function openAttachment(file: { id: string; name: string }): Promise<OpenResult> {
+  // The id comes from the server; it becomes part of a path, so it must be a plain UUID.
+  if (!isUuid(file.id)) return "failed";
   const result = await call(filesDownload({ path: { file_id: file.id }, parseAs: "arrayBuffer" }));
   if (!result.ok) return "failed";
+  let folder: Directory | null = null;
   try {
-    const folder = new Directory(Paths.cache, "attachments", file.id);
+    folder = new Directory(Paths.cache, "attachments", file.id);
     folder.create({ intermediates: true, idempotent: true });
     const target = new File(folder, safeName(file.name));
     if (target.exists) target.delete();
@@ -127,6 +192,9 @@ export async function openAttachment(file: { id: string; name: string }): Promis
     return "opened";
   } catch {
     return "failed";
+  } finally {
+    // The sheet has closed (or never opened): the copy is not kept.
+    if (folder) discard(folder);
   }
 }
 

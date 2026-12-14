@@ -89,7 +89,7 @@ export function navigation(me: ReturnType<typeof useSession>["me"], pending = 0)
           to: "/my-hr",
           label: "hrNavMine",
           icon: IdCard,
-          visible: hrOn(me) && Boolean(me?.employee),
+          visible: hrOn(me) && (Boolean(me?.employee) || hrOn(me, "onboarding")),
         },
         {
           to: "/approvals",

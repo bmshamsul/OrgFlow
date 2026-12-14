@@ -232,7 +232,12 @@ class OnboardingChecklist(BaseModel):
             models.CheckConstraint(
                 condition=models.Q(status__in=["in_progress", "complete", "cancelled"]),
                 name="chk_onbchecklist_status",
-            )
+            ),
+            models.UniqueConstraint(
+                fields=["employee", "template"],
+                condition=models.Q(status="in_progress"),
+                name="uniq_onbchecklist_open",
+            ),
         ]
 
 

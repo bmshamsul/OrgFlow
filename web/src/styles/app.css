@@ -2364,6 +2364,17 @@ h2.profile-name {
     --text-title: 22px;
     --text-display: 26px;
   }
+  /* A card header whose actions do not fit beside the title wraps them underneath instead of
+     widening the page; short actions stay beside the title. */
+  .card-header {
+    flex-wrap: wrap;
+  }
+  .card-actions {
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    min-width: 0;
+    max-width: 100%;
+  }
   .form-grid {
     grid-template-columns: minmax(0, 1fr);
   }

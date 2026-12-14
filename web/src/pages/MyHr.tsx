@@ -1,7 +1,7 @@
 /** "My HR record": the signed-in person's own HR details, documents, history and tasks. Everything
  * here is their own data; what they may change is set per field by the administrator. */
 import { UserRound } from "lucide-react";
-import { useState } from "react";
+import { useSearchParams } from "react-router";
 
 import { DocumentsPanel, HistoryPanel, MyTasksPanel } from "../components/HrTabs";
 import { HrProfileSections, useHrProfile } from "../components/HrSections";
@@ -32,13 +32,16 @@ function Details() {
 
 export function MyHr() {
   const { me } = useSession();
-  const [tab, setTab] = useState("details");
-  if (!hrOn(me) || !me?.employee) return <NotFound />;
+  const [params, setParams] = useSearchParams();
+  // An account without an employee record has no details, documents or history, but may still
+  // hold onboarding tasks assigned to it.
+  const own = Boolean(me?.employee);
+  if (!hrOn(me) || !(own || hrOn(me, "onboarding"))) return <NotFound />;
   const tabs = [
-    ...(hrOn(me, "profiles")
+    ...(own && hrOn(me, "profiles")
       ? [{ key: "details", label: t("hrTabDetails"), panel: <Details /> }]
       : []),
-    ...(hrOn(me, "documents")
+    ...(own && hrOn(me, "documents")
       ? [
           {
             key: "documents",
@@ -50,7 +53,7 @@ export function MyHr() {
     ...(hrOn(me, "onboarding")
       ? [{ key: "tasks", label: t("hrTabMyTasks"), panel: <MyTasksPanel /> }]
       : []),
-    ...(hrOn(me, "history")
+    ...(own && hrOn(me, "history")
       ? [
           {
             key: "history",
@@ -63,7 +66,12 @@ export function MyHr() {
   if (tabs.length === 0) return <NotFound />;
   return (
     <Page title={t("hrMineTitle")} description={t("hrMineDescription")}>
-      <Tabs label={t("hrMineTabs")} tabs={tabs} active={tab} onChange={setTab} />
+      <Tabs
+        label={t("hrMineTabs")}
+        tabs={tabs}
+        active={params.get("tab") ?? tabs[0]!.key}
+        onChange={(key) => setParams({ tab: key }, { replace: true })}
+      />
     </Page>
   );
 }

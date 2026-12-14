@@ -106,7 +106,7 @@ function SectionEditor({
         if (!sameValue(item, draft[item.key], item))
           values[item.key] = payloadValue(item, draft[item.key]);
       if (Object.keys(values).length === 0) return null;
-      return as<HrProfileData>(
+      return as<HrProfileData | { changed: number }>(
         await call(
           who === "me"
             ? hrMyValuesUpdate({ body: { values } })
@@ -117,7 +117,9 @@ function SectionEditor({
     onSuccess: (data) => {
       setEditing(false);
       if (data) {
-        queryClient.setQueryData(["hr", "profile", who], data);
+        // Callers who may save but not view get only a count back: read the profile again.
+        if ("sections" in data) queryClient.setQueryData(["hr", "profile", who], data);
+        else void queryClient.invalidateQueries({ queryKey: ["hr", "profile", who] });
         toast(t("hrSectionSavedToast", { name: section.name }));
       }
     },

@@ -389,14 +389,6 @@
 }
 
 @media (max-width: 640px) {
-  /* A card header with several actions wraps instead of widening the page. */
-  .card-header {
-    flex-wrap: wrap;
-  }
-  .card-actions {
-    flex: 1 1 100%;
-    flex-wrap: wrap;
-  }
   .hr-flags {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -54,6 +54,7 @@ export default function SignedInLayout() {
         <Stack.Screen name="leave/holidays" options={{ title: t("adminHolidays") }} />
         <Stack.Screen name="leave/report" options={{ title: t("leaveReportTitle") }} />
         <Stack.Screen name="hr/me" options={{ title: t("hrMyRecord") }} />
+        <Stack.Screen name="hr/expiring" options={{ title: t("hrExpiringTitle") }} />
         <Stack.Screen name="hr/fields" options={{ title: t("adminHrFields") }} />
         <Stack.Screen name="hr/field/new" options={{ title: t("hrAddField") }} />
         <Stack.Screen name="hr/field/[id]" options={{ title: t("hrEditField") }} />

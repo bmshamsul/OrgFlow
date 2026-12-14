@@ -68,7 +68,7 @@ def test_private_values_need_the_private_permissions_to_change(hw: HrWorld) -> N
     assert save(hw, "bob", "dina", {"national_id": "123"}).status_code == 200
 
 
-def test_private_values_are_audited_masked(hw: HrWorld) -> None:
+def test_every_hr_value_is_audited_masked(hw: HrWorld) -> None:
     hw.grant("bob", VIEW, UPDATE, PRIVATE_VIEW, PRIVATE_UPDATE)
     save(
         hw,
@@ -79,8 +79,10 @@ def test_private_values_are_audited_masked(hw: HrWorld) -> None:
     entry = AuditEntry.objects.get(action="hr_profile.update")
     assert entry.changes["national_id"] == {"old": "***", "new": "***", "masked": True}
     assert entry.changes["date_of_birth"]["masked"] is True
-    assert entry.changes["gender"] == {"old": None, "new": "male"}
+    assert entry.changes["gender"] == {"old": "***", "new": "***", "masked": True}
+    assert set(entry.changes) == {"national_id", "gender", "date_of_birth"}
     assert "SECRET-999" not in str(entry.changes) and "1991" not in str(entry.changes)
+    assert "male" not in str(entry.changes)
     assert entry.actor_user_id == hw.user("bob").pk
 
 

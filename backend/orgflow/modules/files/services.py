@@ -189,6 +189,58 @@ def link(
     )
 
 
+def is_attachable(file_id: uuid.UUID | str, *, user: Any, purpose: str) -> bool:
+    """Whether ``user`` may still attach this upload for ``purpose`` (dry-run checks; ``link``
+    stays the authority at save time)."""
+    try:
+        row = FileObject.objects.get(pk=file_id, status="active")
+    except (FileObject.DoesNotExist, ValueError, TypeError, DjangoValidationError):
+        return False
+    return row.uploaded_by_id == user.pk and row.purpose == purpose and not row.links.exists()
+
+
+def retire(
+    file_id: uuid.UUID | str,
+    *,
+    owner_type: str,
+    owner_id: Any,
+    actor: Actor = SYSTEM_ACTOR,
+) -> bool:
+    """Detach a file from a record that no longer shows it (a replaced or cleared value). The file
+    is marked purged, so nobody can download it any more, and its content is deleted once the
+    transaction commits. Returns False when the file is not linked to that record or is shared with
+    another record (then only this link is removed)."""
+    try:
+        row = FileObject.objects.select_for_update().get(pk=file_id, status="active")
+    except (FileObject.DoesNotExist, ValueError, TypeError, DjangoValidationError):
+        return False
+    links = list(row.links.select_for_update())
+    mine = [
+        item for item in links if item.owner_type == owner_type and item.owner_id == str(owner_id)
+    ]
+    if not mine:
+        return False
+    for item in mine:
+        item.delete()
+    if len(mine) < len(links):
+        return True
+    row.status = FileObject.Status.PURGED
+    row.save(update_fields=["status", "updated_at"])
+    record(
+        module=MODULE,
+        action="file.retire",
+        entity_type=ENTITY,
+        entity_id=row.pk,
+        actor=actor,
+        before={"name": row.original_name, "size": row.size},
+        context={"owner_type": owner_type, "reason": "replaced or cleared"},
+        sensitive_fields=("name",),
+    )
+    key = row.storage_key
+    transaction.on_commit(lambda: storage().delete(key))
+    return True
+
+
 def links_of(owner_type: str, owner_id: Any) -> list[FileObject]:
     rows = FileLink.objects.filter(owner_type=owner_type, owner_id=str(owner_id)).select_related(
         "file"

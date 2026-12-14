@@ -1598,12 +1598,134 @@ describe("My HR record", () => {
     expect(screen.getByRole("button", { name: "Mark Upload your photo done" })).toBeTruthy();
   });
 
-  it("is not found for an account that is not linked to an employee", async () => {
+  it("is not found for an account that has no employee and no onboarding feature", async () => {
+    const noTasks = hrMe([], { employee: null });
+    noTasks.modules = noTasks.modules.map((m) =>
+      m.key === "hr" ? { ...m, features: ["hr.profiles", "hr.documents", "hr.history"] } : m,
+    );
     server.use(
-      meHandler(hrMe([], { employee: null })),
+      meHandler(noTasks),
       http.get("*/api/v1/employees", () => page([])),
     );
     renderApp("/my-hr");
     await waitFor(() => expect(screen.queryByRole("heading", { name: "My HR record" })).toBeNull());
+  });
+
+  const task = {
+    id: "k1",
+    checklist_id: "c1",
+    title: "Prepare laptop",
+    description: "",
+    assignee_rule: "specific_user",
+    assignee: null,
+    due_on: null,
+    overdue: false,
+    done_at: null,
+    done_by: null,
+    note: "",
+    employee: { id: "e2", employee_code: "E200", full_name: "Dina" },
+  };
+
+  it("shows only My tasks to an account without an employee, and the nav link", async () => {
+    server.use(
+      meHandler(hrMe([], { employee: null })),
+      csrf,
+      http.get("*/api/v1/employees", () => page([])),
+      http.get("*/api/v1/hr/me/onboarding/tasks", () => HttpResponse.json([task])),
+    );
+    renderApp("/my-hr?tab=tasks");
+    expect(await screen.findByText("Prepare laptop")).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "My tasks" })).toBeTruthy();
+    expect(screen.queryByRole("tab", { name: "Documents" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Details" })).toBeNull();
+    const nav = screen.getByRole("navigation", { name: "Main navigation" });
+    expect(within(nav).getByRole("link", { name: "My HR record" })).toBeTruthy();
+  });
+
+  it("opens the tab named in the address (the notification link)", async () => {
+    server.use(
+      meHandler(me),
+      csrf,
+      http.get("*/api/v1/employees", () => page([])),
+      http.get("*/api/v1/employees/e1", () => HttpResponse.json(employee())),
+      http.get("*/api/v1/hr/me/profile", () =>
+        HttpResponse.json(mine([item(field({ required: false }), null)])),
+      ),
+      http.get("*/api/v1/hr/me/onboarding/tasks", () => HttpResponse.json([task])),
+    );
+    renderApp("/my-hr?tab=tasks");
+    expect(await screen.findByText("Prepare laptop")).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "My tasks", selected: true })).toBeTruthy();
+  });
+});
+
+describe("saving without the right to view", () => {
+  it("reads the profile again when the server answers with a count only", async () => {
+    let reads = 0;
+    const blood = field({ required: false });
+    server.use(
+      meHandler(hrMe(["people.employee.view", "hr.profile.view", "hr.profile.update"])),
+      csrf,
+      http.get("*/api/v1/employees", () => page([])),
+      http.get("*/api/v1/employees/e1", () => HttpResponse.json(employee())),
+      http.get("*/api/v1/hr/employees/e1/profile", () => {
+        reads += 1;
+        return HttpResponse.json(
+          profile([{ section: SECTION, fields: [item(blood, reads > 1 ? "b_pos" : "a_pos")] }]),
+        );
+      }),
+      http.put("*/api/v1/hr/employees/e1/values", () => HttpResponse.json({ changed: 1 })),
+    );
+    renderApp("/employees/e1");
+    fireEvent.click(await screen.findByRole("button", { name: named("Edit Personal") }));
+    fireEvent.click(screen.getByRole("radio", { name: "B+" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(reads).toBeGreaterThan(1));
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+  });
+});
+
+describe("expiring documents on Home", () => {
+  const expiring = {
+    id: "d9",
+    title: "Work permit",
+    document_type: { id: "t1", name: "Permit", private: false },
+    issued_on: null,
+    expires_on: "2026-12-20",
+    expired: false,
+    file: null,
+    created_at: "2026-12-01T08:00:00Z",
+    employee: { id: "e2", employee_code: "E200", full_name: "Dina Rahman" },
+  };
+
+  it("lists documents that expire soon for people who may view documents", async () => {
+    server.use(
+      meHandler(hrMe(["hr.document.view"])),
+      csrf,
+      http.get("*/api/v1/employees", () => page([])),
+      http.get("*/api/v1/hr/documents/expiring", () => page([expiring])),
+    );
+    renderApp("/");
+    expect(await screen.findByText("Documents expiring soon")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Dina Rahman" }).getAttribute("href")).toBe(
+      "/employees/e2?tab=documents",
+    );
+  });
+
+  it("shows nothing without the permission or when nothing expires", async () => {
+    let asked = 0;
+    server.use(
+      meHandler(hrMe([])),
+      csrf,
+      http.get("*/api/v1/employees", () => page([])),
+      http.get("*/api/v1/hr/documents/expiring", () => {
+        asked += 1;
+        return page([]);
+      }),
+    );
+    renderApp("/");
+    await screen.findByRole("navigation", { name: "Main navigation" });
+    expect(screen.queryByText("Documents expiring soon")).toBeNull();
+    expect(asked).toBe(0);
   });
 });

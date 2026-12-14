@@ -67,12 +67,12 @@ type Tab = "job" | "contact" | "hr" | "documents" | "history" | "onboarding" | "
 /** Read-only employee profile in two tabs, Job and Contact. The server returns only fields the
  * caller may see and 404 for employees outside the caller's scope. */
 export default function EmployeeDetail() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, tab } = useLocalSearchParams<{ id: string; tab?: string }>();
   // Keyed so that opening another employee from this screen starts from a clean state.
-  return <EmployeeView key={String(id)} id={String(id)} />;
+  return <EmployeeView key={String(id)} id={String(id)} requestedTab={tab} />;
 }
 
-function EmployeeView({ id }: { id: string }) {
+function EmployeeView({ id, requestedTab }: { id: string; requestedTab?: string }) {
   const { me } = useSession();
   const access = accessFor(me);
   const admin = adminAccess(me);
@@ -83,7 +83,14 @@ function EmployeeView({ id }: { id: string }) {
   const [missing, setMissing] = useState(false);
   const [reports, setReports] = useState<Employee[] | null>(null);
   const [message, setMessage] = useState("");
-  const [tab, setTab] = useState<Tab>("job");
+  // A link may name the tab to open (onboarding from a notification, documents from the expiring list).
+  const [tab, setTab] = useState<Tab>(
+    requestedTab === "onboarding" && hr.viewOnboarding
+      ? "onboarding"
+      : requestedTab === "documents" && hr.viewDocuments
+        ? "documents"
+        : "job",
+  );
   const [nonce, setNonce] = useState(0);
   const [stopping, setStopping] = useState(false);
   const [leftOn, setLeftOn] = useState("");

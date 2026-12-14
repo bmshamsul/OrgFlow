@@ -2,6 +2,7 @@
  * given its real shape here, once. */
 import {
   hrDocumentTypesList,
+  hrDocumentsExpiring,
   hrEmployeeDocumentsList,
   hrEmployeeHistoryList,
   hrEmployeeOnboardingList,
@@ -63,6 +64,9 @@ export const loadDocuments = (employeeId: string | null, page: number) =>
         }),
       )
     : hrCall<Page<HrDocument>>(hrMyDocumentsList({ query: { page, page_size: PAGE_SIZE } }));
+
+export const loadExpiringDocuments = (page: number, days = 30) =>
+  hrCall<Page<HrDocument>>(hrDocumentsExpiring({ query: { page, page_size: PAGE_SIZE, days } }));
 
 export const loadHistory = (employeeId: string | null, page: number) =>
   employeeId

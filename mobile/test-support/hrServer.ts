@@ -53,6 +53,8 @@ export type HrFake = {
   files: Record<string, { name: string; size: number }>;
   /** Nothing is editable for the caller (a reader without hr.profile.update). */
   readOnly: boolean;
+  /** Saving values answers with a count only, as for a caller who may save but not view. */
+  countOnly: boolean;
   fail: Map<string, Reply>;
   calls: (method: string, pattern: RegExp) => Recorded[];
 };
@@ -98,6 +100,7 @@ export function installHr(server: FakeServer): HrFake {
     myTasks: [],
     files: {},
     readOnly: false,
+    countOnly: false,
     fail: new Map(),
     calls: (method, pattern) =>
       server.requests.filter((r) => r.method === method && pattern.test(r.path)),
@@ -245,6 +248,15 @@ export function installHr(server: FakeServer): HrFake {
       if (url === "me/profile") return { status: 200, body: profile("e1", true) };
       if (parts[0] === "employees" && parts[2] === "profile")
         return { status: 200, body: profile(parts[1] ?? "", false) };
+      if (url === "documents/expiring")
+        return {
+          status: 200,
+          body: page(
+            fake.documents
+              .filter((d) => d.expires_on)
+              .map((d) => ({ ...d, employee: { id: "e5", full_name: "Mira Das" } })),
+          ),
+        };
       if (url === "me/documents" || (parts[0] === "employees" && parts[2] === "documents"))
         return { status: 200, body: page(fake.documents) };
       if (url === "me/history" || (parts[0] === "employees" && parts[2] === "history"))
@@ -403,7 +415,10 @@ export function installHr(server: FakeServer): HrFake {
         const found = problems(values, body.onboarding === true);
         if (found.length) return failure(400, "VALIDATION_ERROR", "Check the values.", found);
         fake.values[employeeId] = { ...(fake.values[employeeId] ?? {}), ...values };
-        return { status: 200, body: profile(employeeId, own) };
+        return {
+          status: 200,
+          body: fake.countOnly ? { changed: Object.keys(values).length } : profile(employeeId, own),
+        };
       };
       if (url === "me/values") return set("e1", true);
       if (parts[0] === "employees" && parts[2] === "values") return set(parts[1] ?? "", false);

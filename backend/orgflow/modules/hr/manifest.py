@@ -33,7 +33,9 @@ MANIFEST = ModuleManifest(
         PermissionSpec("hr.private.update", "Change private HR profile fields.", sensitive=True),
         PermissionSpec(
             "hr.field.manage",
-            "Configure HR fields, sections, document types and onboarding templates.",
+            "Configure HR fields, sections, document types and onboarding templates, including"
+            " which of them are private.",
+            sensitive=True,
         ),
         PermissionSpec("hr.document.view", "View employee documents (not the private types)."),
         PermissionSpec("hr.document.manage", "Add, change and remove employee documents."),

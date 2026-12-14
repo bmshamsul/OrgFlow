@@ -4,6 +4,10 @@ export const hrStrings = {
   // navigation and page titles
   hrNavSettings: "HR settings",
   hrNavMine: "My HR record",
+  hrExpiringDocuments: "Documents expiring soon",
+  hrExpiresDate: "expires {date}",
+  hrExpiredDate: "expired {date}",
+  hrExpiringMore: "{count} more expiring in the next 30 days",
   hrSettingsTitle: "HR settings",
   hrSettingsDescription:
     "Choose what is kept in an employee's HR record, which document types exist and which tasks a new employee gets.",

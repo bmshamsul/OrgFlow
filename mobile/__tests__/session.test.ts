@@ -296,6 +296,37 @@ describe("sign-in errors and sign-out", () => {
     expect(server.requests.map((r) => r.path)).toContain("/api/v1/auth/logout-all");
   });
 
+  it("removes cached copies of files at start, on logout and when the session ends", async () => {
+    const purge = jest.fn(async () => undefined);
+    store.data.set("server", BASE);
+    const manager = new SessionManager({
+      fetch: server.fetch as unknown as typeof fetch,
+      storage: store.storage,
+      purgeCache: purge,
+    });
+    await manager.start();
+    expect(purge).toHaveBeenCalledTimes(1); // leftovers of an earlier run
+    expect(await manager.login("ana@example.invalid", "right password")).toEqual({ ok: true });
+    await manager.logout();
+    expect(purge).toHaveBeenCalledTimes(2);
+  });
+
+  it("signs out even when the cache cannot be cleaned", async () => {
+    store.data.set("server", BASE);
+    const manager = new SessionManager({
+      fetch: server.fetch as unknown as typeof fetch,
+      storage: store.storage,
+      purgeCache: async () => {
+        throw new Error("disk");
+      },
+    });
+    await manager.start();
+    expect(await manager.login("ana@example.invalid", "right password")).toEqual({ ok: true });
+    await manager.logout();
+    expect(manager.getState().phase).toBe("signed_out");
+    expect(store.data.has("refresh")).toBe(false);
+  });
+
   it("changing server signs out and wipes the server and token", async () => {
     const manager = await signedIn();
     await manager.changeServer();

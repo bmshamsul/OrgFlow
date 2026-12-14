@@ -14,7 +14,13 @@ from typing import Any
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
 
-from orgflow.common.errors import Conflict, DependencyViolation, NotFound, ValidationFailed
+from orgflow.common.errors import (
+    Conflict,
+    DependencyViolation,
+    NotFound,
+    PermissionDenied,
+    ValidationFailed,
+)
 from orgflow.modules.audit.interface import SYSTEM_ACTOR, Actor, record
 from orgflow.modules.hr import fieldtypes
 from orgflow.modules.hr.models import (
@@ -268,6 +274,16 @@ def _field_for_update(field_id: Any) -> HrField:
         raise NotFound("Field not found.") from None
 
 
+def _check_unprivate(
+    was_private: bool, clean: Mapping[str, Any], may_unprivate: bool, permission: str
+) -> None:
+    """Making private data ordinary needs the right to see it, organization-wide."""
+    if was_private and clean.get("private") is False and not may_unprivate:
+        raise PermissionDenied(
+            f"Only people who hold {permission} for the whole organization can make this private."
+        )
+
+
 def _values_use(field: HrField, option_value: str) -> bool:
     for stored in HrFieldValue.objects.filter(field=field).values_list("value", flat=True):
         if stored == option_value or (isinstance(stored, list) and option_value in stored):
@@ -293,7 +309,7 @@ def _clean_field(data: Mapping[str, Any], field: HrField | None) -> dict[str, An
     _unknown(data, FIELD_WRITE)
     errors: list[dict[str, str]] = []
     clean: dict[str, Any] = {}
-    label = _text(data, "label", 100, required=creating) if "label" in data or creating else None
+    label = _text(data, "label", 100, required=True) if "label" in data or creating else None
     if isinstance(label, dict):
         errors.append(label)
     elif label is not None:
@@ -409,9 +425,19 @@ def create_field(data: Mapping[str, Any], *, actor: Actor = SYSTEM_ACTOR) -> HrF
 
 @requires_module(MODULE, PROFILES)
 @transaction.atomic
-def update_field(field_id: Any, data: Mapping[str, Any], *, actor: Actor = SYSTEM_ACTOR) -> HrField:
+def update_field(
+    field_id: Any,
+    data: Mapping[str, Any],
+    *,
+    actor: Actor = SYSTEM_ACTOR,
+    may_unprivate: bool = False,
+) -> HrField:
+    """``may_unprivate``: the caller holds ``hr.private.view`` for the whole organization. Without
+    it a private field cannot be made ordinary, which would show its values to people who may not
+    see private data."""
     field = _field_for_update(field_id)
     clean = _clean_field(data, field)
+    _check_unprivate(field.private, clean, may_unprivate, "hr.private.view")
     before = field_snapshot(field)
     moved = "section" in clean and clean["section"].pk != field.section_id
     for attr, value in clean.items():
@@ -431,6 +457,7 @@ def update_field(field_id: Any, data: Mapping[str, Any], *, actor: Actor = SYSTE
         actor=actor,
         before=before,
         after=field_snapshot(field),
+        security=before["private"] != field.private,
     )
     return field
 
@@ -539,10 +566,16 @@ def create_document_type(data: Mapping[str, Any], *, actor: Actor = SYSTEM_ACTOR
 @requires_module(MODULE, DOCUMENTS)
 @transaction.atomic
 def update_document_type(
-    type_id: Any, data: Mapping[str, Any], *, actor: Actor = SYSTEM_ACTOR
+    type_id: Any,
+    data: Mapping[str, Any],
+    *,
+    actor: Actor = SYSTEM_ACTOR,
+    may_unprivate: bool = False,
 ) -> HrDocumentType:
+    """``may_unprivate``: the caller holds ``hr.document_private.view`` organization-wide."""
     doctype = _doctype_for_update(type_id)
     clean = _clean_doctype(data, creating=False)
+    _check_unprivate(doctype.private, clean, may_unprivate, "hr.document_private.view")
     before = doctype_snapshot(doctype)
     for attr, value in clean.items():
         setattr(doctype, attr, value)
@@ -559,6 +592,7 @@ def update_document_type(
         actor=actor,
         before=before,
         after=doctype_snapshot(doctype),
+        security=before["private"] != doctype.private,
     )
     return doctype
 

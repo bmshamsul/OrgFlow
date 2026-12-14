@@ -293,13 +293,17 @@ def _start(
     ).exists():
         raise Conflict("This checklist is already in progress for the employee.")
     start = today()
-    checklist = OnboardingChecklist.objects.create(
-        employee=employee,
-        template=template,
-        template_name=template.name,
-        started_on=start,
-        started_by=user if getattr(user, "pk", None) else None,
-    )
+    try:
+        with transaction.atomic():
+            checklist = OnboardingChecklist.objects.create(
+                employee=employee,
+                template=template,
+                template_name=template.name,
+                started_on=start,
+                started_by=user if getattr(user, "pk", None) else None,
+            )
+    except IntegrityError:  # a concurrent start won (uniq_onbchecklist_open)
+        raise Conflict("This checklist is already in progress for the employee.") from None
     employee_user = active_user_for_employee(employee.pk)
     line_manager = None
     rows: list[OnboardingTask] = []
@@ -360,7 +364,7 @@ def _tell_assignees(
             [user_id],
             title="Welcome: your onboarding tasks" if mine else "You have onboarding tasks",
             body=f"{body} ({count} task{'s' if count != 1 else ''})",
-            link="/onboarding",
+            link="/my-hr?tab=tasks",
             subject_id=checklist.pk,
         )
     if unassigned:
@@ -368,7 +372,7 @@ def _tell_assignees(
             [u for u in managers_of(employee) if u.pk not in by_user],
             title="Onboarding to arrange",
             body=f"{body} ({unassigned} task{'s' if unassigned != 1 else ''} for HR)",
-            link="/onboarding",
+            link=f"/employees/{employee.pk}?tab=onboarding",
             subject_id=checklist.pk,
         )
 
@@ -419,7 +423,12 @@ def checklists_of(employee_id: Any) -> QuerySet[OnboardingChecklist]:
 
 
 def _get_task(task_id: Any) -> OnboardingTask:
+    """The task, locked after its checklist (the same order as ``cancel_checklist``), so two
+    people ticking the last two tasks cannot both see an open one and leave the checklist
+    in progress."""
     try:
+        checklist_id = OnboardingTask.objects.values_list("checklist_id", flat=True).get(pk=task_id)
+        get_checklist(checklist_id, lock=True)
         return (
             OnboardingTask.objects.select_for_update().select_related("checklist").get(pk=task_id)
         )

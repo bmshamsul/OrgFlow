@@ -1306,41 +1306,61 @@ describe("attachments", () => {
   });
 
   it("downloads an attachment with the session token and opens the share sheet", async () => {
-    fake.files.f9 = { name: "certificate.pdf", size: 2048, content: "file-bytes" };
+    fake.files["0194c4a2-8b1e-7f00-8a3c-000000000009"] = {
+      name: "certificate.pdf",
+      size: 2048,
+      content: "file-bytes",
+    };
     fake.myApplications = [
-      application("a1", { attachments: [{ id: "f9", name: "certificate.pdf", size: 2048 }] }),
+      application("a1", {
+        attachments: [
+          { id: "0194c4a2-8b1e-7f00-8a3c-000000000009", name: "certificate.pdf", size: 2048 },
+        ],
+      }),
     ];
     await app();
     await go("/leave/application/a1");
-    await fireEvent.press(await screen.findByTestId("attachment-f9"));
+    await fireEvent.press(
+      await screen.findByTestId("attachment-0194c4a2-8b1e-7f00-8a3c-000000000009"),
+    );
     await waitFor(() => expect(Sharing.shareAsync).toHaveBeenCalledTimes(1));
-    const get = fake.calls("GET", /\/files\/f9$/);
+    const get = fake.calls("GET", /\/files\/0194c4a2-8b1e-7f00-8a3c-000000000009$/);
     expect(get).toHaveLength(1);
     expect(get[0]?.headers.authorization).toMatch(/^Bearer /);
     expect(mockWritten).toHaveLength(1);
-    expect(mockWritten[0]?.uri).toBe("file:///cache/attachments/f9/certificate.pdf");
+    expect(mockWritten[0]?.uri).toBe(
+      "file:///cache/attachments/0194c4a2-8b1e-7f00-8a3c-000000000009/certificate.pdf",
+    );
     expect(mockWritten[0]?.bytes).toBeGreaterThan(0);
     expect((Sharing.shareAsync as unknown as jest.Mock).mock.calls[0]).toEqual([
-      "file:///cache/attachments/f9/certificate.pdf",
+      "file:///cache/attachments/0194c4a2-8b1e-7f00-8a3c-000000000009/certificate.pdf",
       { mimeType: "application/pdf", dialogTitle: "certificate.pdf" },
     ]);
   });
 
   it("opens an attachment from the approval, without any hint about the web", async () => {
     asUser({});
-    fake.files.f7 = { name: "scan.png", size: 100, content: "png-bytes" };
+    fake.files["0194c4a2-8b1e-7f00-8a3c-000000000007"] = {
+      name: "scan.png",
+      size: 100,
+      content: "png-bytes",
+    };
     fake.details.ar5 = approvalDetail("ar5", {
       subject: {
         fields: [{ key: "employee", label: "Employee", value: "Ben Okoye" }],
-        attachments: [{ id: "f7", name: "scan.png", size: 100 }],
+        attachments: [{ id: "0194c4a2-8b1e-7f00-8a3c-000000000007", name: "scan.png", size: 100 }],
       },
     });
     await app();
     await go("/approval/ar5");
     expect(screen.queryByText(/on the web/)).toBeNull();
-    await fireEvent.press(await screen.findByTestId("attachment-f7"));
+    await fireEvent.press(
+      await screen.findByTestId("attachment-0194c4a2-8b1e-7f00-8a3c-000000000007"),
+    );
     await waitFor(() => expect(Sharing.shareAsync).toHaveBeenCalledTimes(1));
-    expect(mockWritten[0]?.uri).toBe("file:///cache/attachments/f7/scan.png");
+    expect(mockWritten[0]?.uri).toBe(
+      "file:///cache/attachments/0194c4a2-8b1e-7f00-8a3c-000000000007/scan.png",
+    );
   });
 
   it("says so when the file cannot be downloaded", async () => {

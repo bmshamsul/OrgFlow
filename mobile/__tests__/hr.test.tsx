@@ -26,6 +26,8 @@ import {
   type FieldDef,
 } from "../src/hr/model";
 import { SessionProvider } from "../src/SessionContext";
+import { isUuid, MAX_UPLOAD_BYTES, purgeFileCache } from "../src/files";
+import { routeForLink } from "../src/features";
 import { SessionManager } from "../src/session";
 import { installAdmin } from "../test-support/adminServer";
 import { FakeServer, memoryStorage, meBody } from "../test-support/fakeServer";
@@ -39,9 +41,14 @@ jest.mock("expo-secure-store", () => ({
 jest.mock("expo-document-picker", () => ({ getDocumentAsync: jest.fn() }));
 jest.mock("expo-sharing", () => ({
   isAvailableAsync: jest.fn(async () => true),
-  shareAsync: jest.fn(async () => undefined),
+  shareAsync: jest.fn(async () => {
+    mockEvents.push("share");
+  }),
 }));
 const mockWritten: { uri: string; bytes: number }[] = [];
+/** Share and delete events in the order they happened; files that exist on the "phone". */
+const mockEvents: string[] = [];
+const mockPresent = new Set<string>();
 jest.mock("expo-file-system", () => {
   const join = (parts: unknown[]) =>
     parts.map((x) => (typeof x === "string" ? x : (x as { uri: string }).uri)).join("/");
@@ -50,17 +57,29 @@ jest.mock("expo-file-system", () => {
     constructor(...parts: unknown[]) {
       this.uri = join(parts);
     }
+    exists = true;
     create() {}
+    delete() {
+      mockEvents.push(`delete ${this.uri}`);
+    }
   }
   class File {
     uri: string;
-    exists = false;
     constructor(...parts: unknown[]) {
       this.uri = join(parts);
     }
-    delete() {}
-    create() {}
+    get exists() {
+      return mockPresent.has(this.uri);
+    }
+    delete() {
+      mockPresent.delete(this.uri);
+      mockEvents.push(`delete ${this.uri}`);
+    }
+    create() {
+      mockPresent.add(this.uri);
+    }
     write(bytes: Uint8Array) {
+      mockPresent.add(this.uri);
       mockWritten.push({ uri: this.uri, bytes: bytes.byteLength });
     }
   }
@@ -160,6 +179,8 @@ beforeEach(() => {
   pick.mockReset();
   (Sharing.shareAsync as unknown as jest.Mock).mockClear();
   mockWritten.length = 0;
+  mockEvents.length = 0;
+  mockPresent.clear();
 });
 
 afterEach(() => {
@@ -167,6 +188,33 @@ afterEach(() => {
 });
 
 // --- pure helpers ----------------------------------------------------------------------------
+
+describe("file cache and links", () => {
+  it("purges the downloaded and chooser folders", async () => {
+    await purgeFileCache();
+    expect(mockEvents).toEqual([
+      "delete file:///cache/attachments",
+      "delete file:///cache/DocumentPicker",
+    ]);
+  });
+
+  it("accepts only UUIDs as file ids", () => {
+    expect(isUuid("0194c4a2-8b1e-7f00-8a3c-0000000000a1")).toBe(true);
+    for (const bad of ["f9", "../x", "0194c4a2-8b1e-7f00-8a3c-0000000000a1/../x", "", null]) {
+      expect(isUuid(bad)).toBe(false);
+    }
+  });
+
+  it("maps the onboarding notification links to screens", () => {
+    expect(routeForLink("/my-hr?tab=tasks")).toBe("/hr/me?tab=tasks");
+    expect(routeForLink("/my-hr")).toBe("/hr/me");
+    expect(routeForLink("/employees/0194c4a2-8b1e-7f00-8a3c-0000000000a1?tab=onboarding")).toBe(
+      "/employee/0194c4a2-8b1e-7f00-8a3c-0000000000a1?tab=onboarding",
+    );
+    expect(routeForLink("/employees/e5?tab=access")).toBeNull();
+    expect(routeForLink("https://evil.example/my-hr")).toBeNull();
+  });
+});
 
 describe("field values", () => {
   const f = (type: string, extra: Record<string, unknown> = {}) =>
@@ -440,6 +488,49 @@ describe("DynamicField", () => {
     expect(screen.getByTestId("hr-field-nick-name")).toHaveTextContent("scan.pdf");
     await fireEvent.press(screen.getByTestId("hr-field-nick-remove"));
     expect(last()).toBeNull();
+  });
+
+  it("deletes the chooser's copy after the upload, and refuses a file over 10 MB first", async () => {
+    await show(def("file"), null);
+    mockPresent.add("file:///cache/DocumentPicker/scan.pdf");
+    pick.mockResolvedValue({
+      canceled: false,
+      assets: [
+        {
+          name: "scan.pdf",
+          uri: "file:///cache/DocumentPicker/scan.pdf",
+          size: 2048,
+          mimeType: "application/pdf",
+        },
+      ],
+    });
+    await fireEvent.press(screen.getByTestId("hr-field-nick-choose"));
+    await waitFor(() => expect(last()).toMatchObject({ name: "scan.pdf" }));
+    expect(mockEvents).toContain("delete file:///cache/DocumentPicker/scan.pdf");
+    await fireEvent.press(screen.getByTestId("hr-field-nick-remove"));
+    // Too large: no request is made, and the copy is still removed.
+    mockEvents.length = 0;
+    const posts = server.requests.filter((r) => r.method === "POST" && r.path === "/api/v1/files");
+    mockPresent.add("file:///cache/DocumentPicker/big.pdf");
+    pick.mockResolvedValue({
+      canceled: false,
+      assets: [
+        {
+          name: "big.pdf",
+          uri: "file:///cache/DocumentPicker/big.pdf",
+          size: MAX_UPLOAD_BYTES + 1,
+          mimeType: "application/pdf",
+        },
+      ],
+    });
+    await fireEvent.press(screen.getByTestId("hr-field-nick-choose"));
+    expect(await screen.findByTestId("hr-field-nick-error")).toHaveTextContent(
+      "This file is larger than 10 MB. Choose a smaller one.",
+    );
+    expect(
+      server.requests.filter((r) => r.method === "POST" && r.path === "/api/v1/files"),
+    ).toHaveLength(posts.length);
+    expect(mockEvents).toContain("delete file:///cache/DocumentPicker/big.pdf");
   });
 
   it("stays quiet when the person backs out of the file chooser", async () => {
@@ -996,6 +1087,19 @@ describe("employee profile, HR tabs", () => {
     expect(screen.getByTestId("hr-field-national_id")).toBeTruthy();
   });
 
+  it("saves when the server answers with a count only (the caller may not view the profile)", async () => {
+    asUser({ ...profileTabs });
+    fake.countOnly = true;
+    await app();
+    await go("/employee/e5");
+    await fireEvent.press(await screen.findByTestId("tab-hr"));
+    await fireEvent.press(await screen.findByTestId("hr-edit-personal"));
+    await fireEvent.changeText(screen.getByTestId("hr-field-national_id"), "1234567890");
+    await fireEvent.press(screen.getByTestId("hr-save-personal"));
+    expect(await screen.findByText("Details saved.")).toBeTruthy();
+    expect(screen.queryByTestId("hr-save-personal")).toBeNull();
+  });
+
   it("has no Edit button when the server says nothing is editable", async () => {
     asUser({ ...profileTabs, "hr.profile.update": undefined });
     fake.readOnly = true;
@@ -1009,6 +1113,58 @@ describe("employee profile, HR tabs", () => {
 
 // --- documents -------------------------------------------------------------------------------
 
+describe("expiring documents", () => {
+  const soon = {
+    id: "d7",
+    employee: { id: "e5" },
+    document_type: { id: "dt1", name: "Permit", private: false },
+    title: "Work permit",
+    issued_on: null,
+    expires_on: "2026-12-20",
+    expired: false,
+    file: null,
+    created_at: "2026-01-01T00:00:00Z",
+  };
+
+  it("is offered on the Me tab only with hr.document.view, and lists the documents", async () => {
+    asUser({ "hr.document.view": all, "people.employee.view": all });
+    fake.documents = [soon];
+    await app();
+    await fireEvent.press(await screen.findByTestId("section-profile"));
+    await fireEvent.press(await screen.findByTestId("open-expiring-documents"));
+    expect(await screen.findByTestId("hr-expiring-d7")).toBeTruthy();
+    expect(screen.getByText("Mira Das")).toBeTruthy();
+    expect(screen.getByText(/Work permit · Expires/)).toBeTruthy();
+  });
+
+  it("opens the employee's Documents tab from a row", async () => {
+    asUser({ "hr.document.view": all, "people.employee.view": all });
+    fake.documents = [soon];
+    await app();
+    await go("/hr/expiring");
+    await fireEvent.press(await screen.findByTestId("hr-expiring-d7"));
+    expect(await screen.findByTestId("hr-documents")).toBeTruthy();
+  });
+
+  it("is not offered without the permission", async () => {
+    asUser({ "people.employee.view": all });
+    await app();
+    await fireEvent.press(await screen.findByTestId("section-profile"));
+    await screen.findByTestId("me");
+    expect(screen.queryByTestId("open-expiring-documents")).toBeNull();
+  });
+});
+
+describe("opening a tab from a link", () => {
+  it("opens the onboarding tab named in the link", async () => {
+    asUser({ "people.employee.view": all, "hr.onboarding.view": all });
+    fake.checklists = [];
+    await app();
+    await go("/employee/e5?tab=onboarding");
+    expect(await screen.findByTestId("hr-onboarding")).toBeTruthy();
+  });
+});
+
 describe("documents", () => {
   beforeEach(() => {
     asUser({ "people.employee.view": all, "hr.document.view": all, "hr.document.manage": all });
@@ -1021,11 +1177,11 @@ describe("documents", () => {
         issued_on: "2025-01-01",
         expires_on: "2025-12-31",
         expired: true,
-        file: { id: "hf1", name: "contract.pdf", size: 4096 },
+        file: { id: "0194c4a2-8b1e-7f00-8a3c-0000000000a1", name: "contract.pdf", size: 4096 },
         created_at: "2026-01-01T00:00:00Z",
       },
     ];
-    fake.files.hf1 = { name: "contract.pdf", size: 4096 };
+    fake.files["0194c4a2-8b1e-7f00-8a3c-0000000000a1"] = { name: "contract.pdf", size: 4096 };
   });
 
   const open = async () => {
@@ -1048,15 +1204,51 @@ describe("documents", () => {
     await waitFor(() => expect(Sharing.shareAsync).toHaveBeenCalledTimes(1));
     expect(mockWritten).toHaveLength(1);
     expect((Sharing.shareAsync as unknown as jest.Mock).mock.calls[0]?.[0]).toContain(
-      "attachments/hf1/contract.pdf",
+      "attachments/0194c4a2-8b1e-7f00-8a3c-0000000000a1/contract.pdf",
     );
-    const download = server.requests.find((r) => r.path === "/api/v1/files/hf1");
+    const download = server.requests.find(
+      (r) => r.path === "/api/v1/files/0194c4a2-8b1e-7f00-8a3c-0000000000a1",
+    );
     expect(download?.headers.authorization).toMatch(/^Bearer /);
+    // The downloaded copy is deleted once the share sheet has closed, and not before.
+    await waitFor(() =>
+      expect(mockEvents).toEqual([
+        "share",
+        "delete file:///cache/attachments/0194c4a2-8b1e-7f00-8a3c-0000000000a1",
+      ]),
+    );
+  });
+
+  it("deletes the downloaded copy even when the share sheet fails", async () => {
+    (Sharing.shareAsync as unknown as jest.Mock<() => Promise<void>>).mockRejectedValueOnce(
+      new Error("no app"),
+    );
+    await open();
+    await fireEvent.press(await screen.findByTestId("hr-document-open-d1"));
+    await waitFor(() =>
+      expect(mockEvents).toContain(
+        "delete file:///cache/attachments/0194c4a2-8b1e-7f00-8a3c-0000000000a1",
+      ),
+    );
+    expect(await screen.findByTestId("hr-document-open-error-d1")).toBeTruthy();
+  });
+
+  it("does not use a file id that is not a UUID in a path", async () => {
+    fake.documents[0] = {
+      ...fake.documents[0],
+      file: { id: "../../etc/passwd", name: "x.pdf", size: 1 },
+    };
+    await open();
+    await fireEvent.press(await screen.findByTestId("hr-document-open-d1"));
+    expect(await screen.findByTestId("hr-document-open-error-d1")).toBeTruthy();
+    expect(server.requests.some((r) => r.path.includes("passwd"))).toBe(false);
+    expect(mockWritten).toHaveLength(0);
+    expect(Sharing.shareAsync).not.toHaveBeenCalled();
   });
 
   it("says so when a file cannot be opened", async () => {
     await open();
-    fake.fail.set("GET /api/v1/files/hf1", {
+    fake.fail.set("GET /api/v1/files/0194c4a2-8b1e-7f00-8a3c-0000000000a1", {
       status: 404,
       body: { error: { code: "NOT_FOUND", message: "Gone", details: [], request_id: "r" } },
     });
@@ -1552,12 +1744,13 @@ describe("Me tab self-service", () => {
     expect(screen.queryByTestId("section-hr")).toBeNull();
   });
 
-  it("is not offered to an account that is not linked to an employee", async () => {
+  it("offers only My onboarding tasks to an account that is not linked to an employee", async () => {
     server.me = meBody({ modules: HR_MODULES, permissions: {} });
     await app();
     await fireEvent.press(await screen.findByTestId("section-profile"));
     await screen.findByTestId("me");
-    expect(screen.queryByTestId("section-hr")).toBeNull();
+    expect(screen.queryByTestId("open-my-hr")).toBeNull(); // no record to open
+    expect(screen.getByTestId("open-my-tasks")).toBeTruthy(); // but tasks may be assigned
   });
 
   it("edits only the fields the employee may change", async () => {

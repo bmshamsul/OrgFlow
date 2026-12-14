@@ -650,6 +650,8 @@ export type HrProfile = {
     can_edit: boolean;
 };
 
+export type HrProfileOrChanged = HrProfile | HrValuesChanged;
+
 export type HrReorder = {
     section_id?: string;
     ids: Array<string>;
@@ -670,6 +672,10 @@ export type HrSectionWrite = {
 
 export type HrStartChecklist = {
     template_id: string;
+};
+
+export type HrValuesChanged = {
+    changed: number;
 };
 
 export type HrValuesWrite = {
@@ -2595,6 +2601,10 @@ export type HrDocumentTypesUpdateData = {
 
 export type HrDocumentTypesUpdateErrors = {
     /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+    /**
      * NOT_FOUND
      */
     404: ErrorResponse;
@@ -2910,7 +2920,7 @@ export type HrEmployeeValuesUpdateErrors = {
 export type HrEmployeeValuesUpdateError = HrEmployeeValuesUpdateErrors[keyof HrEmployeeValuesUpdateErrors];
 
 export type HrEmployeeValuesUpdateResponses = {
-    200: HrProfile;
+    200: HrProfileOrChanged;
 };
 
 export type HrEmployeeValuesUpdateResponse = HrEmployeeValuesUpdateResponses[keyof HrEmployeeValuesUpdateResponses];
@@ -3028,6 +3038,10 @@ export type HrFieldsUpdateData = {
 };
 
 export type HrFieldsUpdateErrors = {
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
     /**
      * NOT_FOUND
      */
