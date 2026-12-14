@@ -21,6 +21,7 @@ import {
   SectionCard,
   SegmentedControl,
   SkeletonRows,
+  Txt,
 } from "../ui";
 import { ApprovalStatus, type RequestRow } from "./common";
 
@@ -62,6 +63,11 @@ export function ApprovalsScreen() {
           { key: "mine", label: t("approvalsMine"), testID: "approvals-mine" },
         ]}
       />
+      {mode === "team" ? (
+        <Txt variant="secondary" tone="secondary" testID="approvals-team-hint">
+          {t("approvalsTeamHint")}
+        </Txt>
+      ) : null}
       <SectionCard padded={false}>
         {feed.loading ? (
           <SkeletonRows count={4} />

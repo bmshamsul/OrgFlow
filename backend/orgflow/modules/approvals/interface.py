@@ -5,6 +5,7 @@ manifest, submits records with ``submit`` (in its own transaction) and tells the
 withdrew a record with ``cancel_open_request``.
 """
 
+from orgflow.modules.approvals.availability import register_availability_provider
 from orgflow.modules.approvals.handlers import (
     ApprovalSubjectHandler,
     LevelSpec,
@@ -34,6 +35,7 @@ __all__ = [
     "latest_request_for",
     "lock_open_request",
     "notice_request_ids",
+    "register_availability_provider",
     "register_subject_handler",
     "seed_notice_only_roles",
     "submit",

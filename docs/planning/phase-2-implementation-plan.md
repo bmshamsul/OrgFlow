@@ -83,3 +83,10 @@ Recorded after the P2-A code review (DR-44 and the approval engine). They stay a
 
 - Access targets: the access-level approver rule applies a holder's assignment targets even to an organization-scope grant (stricter than the general scope resolution, which ignores targets for organization scope). Requests that lose their approver while Leave is off stay blocked until a workflow of their kind is saved.
 - Lowering a leave type's carry-forward cap does not change entries already booked; adjust the balance by hand.
+
+## 6. Chain of command and Android attachments (PO decision 2026-12-14 17:42)
+
+Implemented on `feature/orgflow-phase2-p2b-hr` before the HR work:
+- `ApprovalLevel.when_unavailable` (`pass_up` default, `wait`). Availability comes from providers registered in `approvals.interface.register_availability_provider(module, provider, feature=...)`; Leave registers one (approved, full-day leave covering today in the organization time zone). Rule `user` and `role` levels pass up as well: holders of an access level who are away are only dropped while another holder is present.
+- Assumptions (not asked of the PO): a half day does not make someone unavailable; when everybody above is away too the level stays with the approver instead of blocking; an open level is moved by the daily `approvals_reroute_unavailable` command (`orgflow-approvals-reroute.timer`, 00:10 UTC) or when leave is approved for the approver (event `leave.application_approved`). The command does not run for levels set to `wait`.
+- Android: `expo-document-picker`, `expo-file-system`, `expo-sharing` (approved). Upload goes through `SessionManager.postForm` (XMLHttpRequest with the session token and one token refresh; React Native `Request` cannot carry file parts), download through the same client into `cache/attachments/<file id>/`, then the system share sheet. The Maestro leave flow attaches a PDF through the system chooser.

@@ -6,7 +6,7 @@ MANIFEST = ModuleManifest(
     name="Approvals",
     description="Approval workflow runtime for subject types registered by consuming modules.",
     consumes={"notifications": (), "audit": ()},
-    events_consumed=("accounts.user_deactivated",),
+    events_consumed=("accounts.user_deactivated", "leave.application_approved"),
     permissions=(
         PermissionSpec(
             "approvals.workflow.manage",

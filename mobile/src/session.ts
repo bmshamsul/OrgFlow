@@ -53,7 +53,30 @@ export type ServerCheck =
   | { ok: true; url: string; host: string; info: SystemInfo }
   | { ok: false; problem: UrlProblem | Exclude<Discovery["kind"], "ok"> };
 
-type Deps = { fetch: typeof fetch; storage: Storage; allowInsecureLocalhost: boolean };
+/** Sends a multipart form (React Native file parts are ``{ uri, name, type }``). */
+export type FormSender = (
+  url: string,
+  headers: Record<string, string>,
+  form: FormData,
+) => Promise<{ status: number; body: string }>;
+
+/** React Native's request objects cannot carry file parts, so uploads go through XMLHttpRequest. */
+const xhrSender: FormSender = (url, headers, form) =>
+  new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", url);
+    for (const [name, value] of Object.entries(headers)) xhr.setRequestHeader(name, value);
+    xhr.onload = () => resolve({ status: xhr.status, body: xhr.responseText });
+    xhr.onerror = () => reject(new TypeError("Network request failed"));
+    xhr.send(form);
+  });
+
+type Deps = {
+  fetch: typeof fetch;
+  storage: Storage;
+  allowInsecureLocalhost: boolean;
+  upload: FormSender;
+};
 
 const AUTH_ENDPOINT = /\/api\/v1\/auth\/token(\/refresh)?$/;
 
@@ -104,6 +127,7 @@ export class SessionManager {
       fetch: deps.fetch ?? ((...args) => fetch(...args)),
       storage: deps.storage ?? secureStorage,
       allowInsecureLocalhost: deps.allowInsecureLocalhost ?? false,
+      upload: deps.upload ?? xhrSender,
     };
     client.setConfig({ fetch: this.authFetch });
   }
@@ -161,6 +185,32 @@ export class SessionManager {
     if (token) headers.set("Authorization", `Bearer ${token}`);
     else headers.delete("Authorization");
     return this.deps.fetch(new Request(request, { headers, credentials: "omit" }));
+  }
+
+  /** POST a multipart form with the session token; refreshes the token once on a 401. The reply
+   * is the status and the parsed JSON body (``null`` when it is not JSON). */
+  async postForm(path: string, form: FormData): Promise<{ status: number; json: unknown }> {
+    const url = `${this.state.serverUrl ?? ""}${path}`;
+    const send = async () => {
+      const headers: Record<string, string> = {
+        "X-App-Version": APP_VERSION,
+        "X-App-Platform": APP_PLATFORM,
+        Accept: "application/json",
+      };
+      if (this.accessToken) headers.Authorization = `Bearer ${this.accessToken}`;
+      return this.deps.upload(url, headers, form);
+    };
+    let reply = await send();
+    if (reply.status === 401 && this.accessToken !== null && (await this.refresh()))
+      reply = await send();
+    if (reply.status === 426) this.set({ phase: "update_required" });
+    let json: unknown = null;
+    try {
+      json = JSON.parse(reply.body);
+    } catch {
+      // Not JSON: the caller sees the status only.
+    }
+    return { status: reply.status, json };
   }
 
   /** Single-flight refresh: concurrent callers share one request (3a.2). */

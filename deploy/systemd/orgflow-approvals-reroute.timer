@@ -1,0 +1,12 @@
+[Unit]
+Description=Daily re-routing of approvals waiting for people on leave
+
+[Timer]
+# Early morning in most time zones east of UTC; leave starting later in the day is also caught
+# when it is approved (event), so one run per day is enough.
+OnCalendar=*-*-* 00:10:00 UTC
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

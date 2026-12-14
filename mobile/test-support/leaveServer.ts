@@ -144,6 +144,10 @@ export type LeaveFake = {
   /** Problems the preview should report (empty: the request is possible). */
   problems: Json[];
   users: Json[];
+  /** Files the server holds, by ID (uploads add to it; downloads read from it). */
+  files: Record<string, { name: string; size: number; content: string }>;
+  /** The name the server gives the next upload. */
+  uploadName: string;
   fail: Map<string, Reply>;
   calls: (method: string, pattern: RegExp) => Recorded[];
 };
@@ -200,6 +204,8 @@ export function installLeave(server: FakeServer): LeaveFake {
     csv: "Department,Leave type,Days,Applications\r\n",
     problems: [],
     users: [],
+    files: {},
+    uploadName: "certificate.pdf",
     fail: new Map(),
     calls: (method, pattern) =>
       server.requests.filter((r) => r.method === method && pattern.test(r.path)),
@@ -219,6 +225,24 @@ export function installLeave(server: FakeServer): LeaveFake {
     const query = new URLSearchParams(r.path.split("?")[1]);
     const body = (r.body ?? {}) as Json;
     const find = (rows: Json[], id: string | undefined) => rows.find((x) => x.id === id);
+
+    const stored = /^\/api\/v1\/files\/([^/]+)$/.exec(path)?.[1];
+    if (r.method === "GET" && stored) {
+      const file = fake.files[stored];
+      return file
+        ? { status: 200, body: file.content }
+        : failure(404, "NOT_FOUND", "The file was not found.");
+    }
+    if (r.method === "POST" && path === "/api/v1/files") {
+      // The body is multipart text: the file part and the purpose.
+      if (!r.text?.includes('name="file"') || !r.text.includes("leave.attachment"))
+        return failure(400, "VALIDATION_ERROR", "Bad upload");
+      counter += 1;
+      const id = `f${counter}`;
+      const name = fake.uploadName;
+      fake.files[id] = { name, size: 2048, content: "file-bytes" };
+      return { status: 201, body: { id, name, size: 2048, content_type: "application/pdf" } };
+    }
 
     if (r.method === "GET") {
       if (path === "/api/v1/notifications/unread-count")

@@ -64,6 +64,13 @@ export type ApprovalLevelWrite = {
     approver_rule: ApproverRuleEnum;
     rule_param?: string;
     name?: string;
+    /**
+     * pass_up (default): when the approver is on leave or has no account the level goes to the next available person up their reporting line; wait: an approver on leave keeps the level.
+     *
+     * * `pass_up` - pass_up
+     * * `wait` - wait
+     */
+    when_unavailable?: WhenUnavailableEnum;
 };
 
 export type ApprovalRequestDetail = {
@@ -1041,6 +1048,12 @@ export type UserWithTemporaryPassword = {
      */
     temporary_password: string;
 };
+
+/**
+ * * `pass_up` - pass_up
+ * * `wait` - wait
+ */
+export type WhenUnavailableEnum = 'pass_up' | 'wait';
 
 export type WorkforceSummary = {
     active: number;

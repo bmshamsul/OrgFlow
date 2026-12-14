@@ -250,7 +250,8 @@ type Event = {
 
 function escalationKey(
   reason: string,
-): "eventEscalated" | "eventEscalatedInactive" | "eventEscalatedDecided" {
+): "eventEscalated" | "eventEscalatedInactive" | "eventEscalatedDecided" | "eventEscalatedLeave" {
+  if (reason === "on_leave") return "eventEscalatedLeave";
   if (reason === "inactive_employee") return "eventEscalatedInactive";
   if (reason === "decided_earlier") return "eventEscalatedDecided";
   return "eventEscalated";

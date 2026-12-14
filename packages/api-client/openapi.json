@@ -6378,6 +6378,14 @@
                     },
                     "name": {
                         "type": "string"
+                    },
+                    "when_unavailable": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/WhenUnavailableEnum"
+                            }
+                        ],
+                        "description": "pass_up (default): when the approver is on leave or has no account the level goes to the next available person up their reporting line; wait: an approver on leave keeps the level.\n\n* `pass_up` - pass_up\n* `wait` - wait"
                     }
                 },
                 "required": [
@@ -9561,6 +9569,14 @@
                     "temporary_password",
                     "user"
                 ]
+            },
+            "WhenUnavailableEnum": {
+                "enum": [
+                    "pass_up",
+                    "wait"
+                ],
+                "type": "string",
+                "description": "* `pass_up` - pass_up\n* `wait` - wait"
             },
             "WorkforceSummary": {
                 "type": "object",

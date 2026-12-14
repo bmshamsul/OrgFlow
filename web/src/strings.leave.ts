@@ -66,7 +66,7 @@ export const leaveStrings = {
   teamRequests: "My team's requests",
   teamEmpty: "No open requests from your team",
   teamEmptyBody:
-    "Open requests of the people below you in the reporting line appear here. You may decide them as their superior.",
+    "You can act on requests of anyone below you. Their open requests appear here. You are not notified about them.",
   requestFor: "For",
   decidingAsSuperior: "You are deciding as {name}'s superior.",
   superiorNotice: "You are not the assigned approver. You may decide this as {name}'s superior.",
@@ -102,6 +102,7 @@ export const leaveStrings = {
   eventApprovedSuperior: "{name} approved as {person}'s superior ({level})",
   eventRejectedSuperior: "{name} rejected as {person}'s superior ({level})",
   eventEscalated: "Sent to {name} because {from} has no account ({level})",
+  eventEscalatedLeave: "Sent to {name} because {from} is on leave ({level})",
   eventEscalatedInactive: "Sent to {name} because {from} is no longer active ({level})",
   eventEscalatedDecided: "Sent to {name} because {from} already decided an earlier level ({level})",
   eventNotice: "Recorded as a leave notice. Nobody was asked.",
@@ -133,6 +134,11 @@ export const leaveStrings = {
   noWorkflows: "No workflows to set up",
   noWorkflowsBody: "They appear when a module that uses approvals is turned on.",
   whoApproves: "Who approves level {level}",
+  whenUnavailable: "If the approver is away or has no account (level {level})",
+  "whenUnavailable.pass_up": "Pass to their manager (chain of command)",
+  "whenUnavailable.wait": "Wait",
+  whenUnavailableHelp:
+    "Away means on approved leave today. Passing up goes to the next available person up their reporting line. An approver with no account always passes up.",
   specificPerson: "Person for level {level}",
   accessLevel: "Access level for level {level}",
   levelName: "Name of level {level} (optional)",

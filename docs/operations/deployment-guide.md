@@ -47,8 +47,8 @@ Copy `deploy/orgflow.env.example` to `/etc/orgflow/orgflow.env` (mode 0600, owne
 
 ## 6. Services **[VM]**
 1. `cp deploy/systemd/*.service deploy/systemd/*.timer /etc/systemd/system/`.
-2. `systemctl daemon-reload && systemctl enable --now orgflow-web orgflow-backup.timer orgflow-check.timer orgflow-purge-files.timer`.
-3. `orgflow-web` runs gunicorn (3 workers) on `/run/orgflow/gunicorn.sock` as user `orgflow` with `NoNewPrivileges`, `ProtectSystem=strict`, `PrivateTmp`, no capabilities and one writable path, the file store (`ReadWritePaths=/var/lib/orgflow/files`; keep it equal to `ORGFLOW_FILES_DIR`). `orgflow-purge-files.timer` runs `purge_unlinked_files` daily (uploads that were never attached to a record are removed after 24 hours; it has the same one writable path). There is **no worker unit yet**: there are no background jobs (DR-03 decides the mechanism later).
+2. `systemctl daemon-reload && systemctl enable --now orgflow-web orgflow-backup.timer orgflow-check.timer orgflow-purge-files.timer orgflow-approvals-reroute.timer`.
+3. `orgflow-web` runs gunicorn (3 workers) on `/run/orgflow/gunicorn.sock` as user `orgflow` with `NoNewPrivileges`, `ProtectSystem=strict`, `PrivateTmp`, no capabilities and one writable path, the file store (`ReadWritePaths=/var/lib/orgflow/files`; keep it equal to `ORGFLOW_FILES_DIR`). `orgflow-purge-files.timer` runs `purge_unlinked_files` daily (uploads that were never attached to a record are removed after 24 hours; it has the same one writable path). `orgflow-approvals-reroute.timer` runs `approvals_reroute_unavailable` daily (open approval steps whose approver is on approved leave today move to the next available person up their reporting line; no writable path needed). There is **no worker unit yet**: there are no background jobs (DR-03 decides the mechanism later).
 4. Look at `systemd-analyze security orgflow-web` and record the exposure score in the install transcript.
 
 ## 7. nginx and HTTPS **[VM]** (the configuration was tested with nginx 1.31 locally)
@@ -64,7 +64,7 @@ Local rehearsal result in brackets; every item is repeated on the VM.
 - [ ] `https://<domain>/api/v1/health` returns 200. **This is a liveness check only** (the process is up). Database and migration state are checked by `orgflow_verify_install`. [local: 200]
 - [ ] The administrator signs in on the web; the forced password change appears; the mobile app signs in with the server URL. [local: web login with CSRF over HTTPS and the `__Host-` HttpOnly cookie]
 - [ ] The Modules page lists the modules; the optional ones show "Not available in this release".
-- [ ] `systemctl status orgflow-web orgflow-backup.timer orgflow-check.timer orgflow-purge-files.timer` active; `journalctl -u orgflow-web` shows JSON log lines with request IDs. **[VM]**
+- [ ] `systemctl status orgflow-web orgflow-backup.timer orgflow-check.timer orgflow-purge-files.timer orgflow-approvals-reroute.timer` active; `journalctl -u orgflow-web` shows JSON log lines with request IDs. **[VM]**
 - [ ] `deploy/bin/orgflow-backup` ran once by hand, the backup was restored into a scratch database and `orgflow-verify-restore` passed (see the backup guide). [local drill passed]
 - [ ] `ss -ltnp`: only 22, 80 and 443 listen externally; PostgreSQL listens on localhost only. **[VM]**
 - [ ] `ufw status`, `ls -l /etc/orgflow/orgflow.env` (0600 root:root), `ps -o user -C gunicorn` (orgflow, not root). **[VM]**

@@ -32,6 +32,7 @@ import {
   TextField,
   Txt,
 } from "../ui";
+import { AttachmentRow } from "../leave/Attachments";
 import { ApprovalStatus, decisionLabel, visibleSteps, type Detail } from "./common";
 
 type Action = "approve" | "reject" | "withdraw" | null;
@@ -183,15 +184,8 @@ export function ApprovalDetailScreen() {
             />
           ))}
           {attachments.map((a) => (
-            <ListRow key={a.id} title={t("leaveAttachments")} value={a.name} />
+            <AttachmentRow key={a.id} file={a} />
           ))}
-          {attachments.length > 0 ? (
-            <ListRow
-              title={t("approvalAttachmentsWeb")}
-              chevron={false}
-              testID="approval-attachments-web"
-            />
-          ) : null}
           <ListRow
             title={t("approvalRequestedBy")}
             value={`${detail.requested_by.name} · ${relativeTime(detail.created_at)}`}
@@ -253,11 +247,13 @@ export function ApprovalDetailScreen() {
                         testID={`approval-escalated-${index}`}
                       >
                         {t(
-                          s.escalation_reason === "inactive_employee"
-                            ? "approvalEscalatedInactive"
-                            : s.escalation_reason === "decided_earlier"
-                              ? "approvalEscalatedDecided"
-                              : "approvalEscalated",
+                          s.escalation_reason === "on_leave"
+                            ? "approvalEscalatedLeave"
+                            : s.escalation_reason === "inactive_employee"
+                              ? "approvalEscalatedInactive"
+                              : s.escalation_reason === "decided_earlier"
+                                ? "approvalEscalatedDecided"
+                                : "approvalEscalated",
                           { name: who, from: s.escalated_from.name },
                         )}
                       </Txt>

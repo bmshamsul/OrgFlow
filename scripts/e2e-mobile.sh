@@ -132,6 +132,10 @@ echo "== servers"
 for _ in $(seq 1 120); do curl -s -o /dev/null "http://127.0.0.1:$API_PORT/api/v1/health" && curl -s -o /dev/null "http://127.0.0.1:8081/status" && break; sleep 1; done
 "${ADB[@]}" reverse tcp:8000 tcp:$API_PORT >/dev/null; "${ADB[@]}" reverse tcp:8081 tcp:8081 >/dev/null
 "${ADB[@]}" install -r "$APK" >/dev/null && echo "installed $(basename "$APK")"
+# A small PDF in the emulator's Downloads folder, for the leave flow to attach through the system
+# file chooser (ADB addresses the emulator serial only).
+printf '%%PDF-1.4\n%% OrgFlow e2e attachment\n' > "$LOGS/orgflow-e2e.pdf"
+"${ADB[@]}" push "$LOGS/orgflow-e2e.pdf" /sdcard/Download/orgflow-e2e.pdf >/dev/null
 # Warm the JS bundle so the first launch does not time out.
 curl -s -o /dev/null "http://127.0.0.1:8081/node_modules/expo-router/entry.bundle?platform=android&dev=true&minify=false" || true
 
@@ -160,6 +164,13 @@ echo "== flow: administration: organization settings"
 "$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" "${ADMIN[@]}" admin-organization-settings.yaml
 echo "== flow: leave: an employee requests leave, the line manager approves it, the employee is told"
 "$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e APPROVER_EMAIL="$ADMIN_EMAIL" -e PASSWORD="$PASSWORD" leave-request-and-approve.yaml
+# The first leave flow approved a day of leave today for the junior's line manager (E00003). With
+# the default chain of command the junior's request would pass up to the Administrator account and
+# be assigned to it; this flow is about a superior who is not assigned, so the level waits instead.
+ORGFLOW_DB_USER=orgflow_migrator manage shell -v0 -c "
+from orgflow.modules.approvals.models import ApprovalLevel
+ApprovalLevel.objects.filter(workflow__subject_type='leave.application').update(when_unavailable='wait')
+print('leave approval levels wait for an approver on leave')"
 echo "== flow: leave: a superior two levels up approves from the team tab"
 "$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$JUNIOR_EMAIL" -e SUPERIOR_EMAIL="$ADMIN_EMAIL" -e PASSWORD="$PASSWORD" leave-superior-approves.yaml
 echo "== all mobile E2E flows passed; screenshots in $OUT"

@@ -39,7 +39,34 @@ appId: dev.orgflow.mobile
     id: "leave-reason"
 - inputText: "Maestro leave"
 - hideKeyboard
-- takeScreenshot: leave-02-request
+# Attach a file through the system chooser (scripts/e2e-mobile.sh put orgflow-e2e.pdf in Downloads).
+- scrollUntilVisible:
+    element:
+      id: "leave-attachment-choose"
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: "leave-attachment-choose"
+- extendedWaitUntil:
+    visible:
+      text: "Recent|Downloads|Documents|Show roots"
+    timeout: 15000
+- runFlow:
+    when:
+      notVisible: "orgflow-e2e.pdf"
+    commands:
+      - tapOn:
+          text: "Show roots"
+      - tapOn:
+          text: "Downloads"
+- takeScreenshot: leave-02a-chooser
+- tapOn: "orgflow-e2e.pdf"
+- extendedWaitUntil:
+    visible:
+      id: "leave-attachment-name"
+    timeout: 20000
+- assertVisible: "orgflow-e2e.pdf"
+- takeScreenshot: leave-02b-attached
 - tapOn:
     id: "leave-submit"
 - extendedWaitUntil:
@@ -49,8 +76,20 @@ appId: dev.orgflow.mobile
 - takeScreenshot: leave-03-submitted
 # Sign out and sign in as the line manager.
 - back
-- tapOn:
-    id: "section-profile"
+- extendedWaitUntil:
+    visible:
+      id: "section-profile"
+    timeout: 10000
+# The tab bar can miss a tap while the screen it returns to is still settling: tap until Me opens.
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: "section-profile"
+      - extendedWaitUntil:
+          visible:
+            id: "me"
+          timeout: 5000
 - scrollUntilVisible:
     element:
       id: "sign-out"
@@ -86,6 +125,22 @@ appId: dev.orgflow.mobile
 - assertVisible:
     id: "approval-field-leave_type"
 - takeScreenshot: leave-06-approval
+# The attachment opens through the system sheet (downloaded with the session token first).
+- scrollUntilVisible:
+    element: "orgflow-e2e.pdf"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "orgflow-e2e.pdf"
+- extendedWaitUntil:
+    notVisible:
+      id: "approval-approve"
+    timeout: 15000
+- takeScreenshot: leave-06a-attachment-sheet
+- back
+- extendedWaitUntil:
+    visible:
+      id: "approval-approve"
+    timeout: 10000
 - tapOn:
     id: "approval-approve"
 - extendedWaitUntil:

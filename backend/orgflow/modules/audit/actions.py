@@ -69,7 +69,10 @@ _ENTRIES: tuple[tuple[str, str], ...] = (
     ("approval.reject", "An approver rejected the request."),
     ("approval.cancel", "An open request was withdrawn."),
     ("approval.block", "A level had no approver; the request is blocked."),
-    ("approval.reroute", "A deactivated approver's pending steps were re-resolved."),
+    (
+        "approval.reroute",
+        "An approver's pending steps were re-resolved (account deactivated, or on leave).",
+    ),
     ("approval.comment", "A comment was added to a request."),
     # Leave (P2-A)
     ("leave_type.create", "A leave type was created."),

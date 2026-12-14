@@ -1,9 +1,11 @@
 /** Notifications, approvals and leave on Android (P2-A): the bell, the inbox and decisions, the
  * leave request with its live preview, cancelling, leave types, holidays, balance adjustment, the
  * report and the workflow editor. Nothing shows unless the module is on and the permission held. */
-import { beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import * as DocumentPicker from "expo-document-picker";
 import { router } from "expo-router";
+import * as Sharing from "expo-sharing";
 import { renderRouter } from "expo-router/testing-library";
 import { AppState, Share } from "react-native";
 
@@ -26,6 +28,37 @@ jest.mock("expo-secure-store", () => ({
   setItemAsync: jest.fn(async () => undefined),
   deleteItemAsync: jest.fn(async () => undefined),
 }));
+
+jest.mock("expo-document-picker", () => ({ getDocumentAsync: jest.fn() }));
+jest.mock("expo-sharing", () => ({
+  isAvailableAsync: jest.fn(async () => true),
+  shareAsync: jest.fn(async () => undefined),
+}));
+const mockWritten: { uri: string; bytes: number }[] = [];
+jest.mock("expo-file-system", () => {
+  const join = (parts: unknown[]) =>
+    parts.map((x) => (typeof x === "string" ? x : (x as { uri: string }).uri)).join("/");
+  class Directory {
+    uri: string;
+    constructor(...parts: unknown[]) {
+      this.uri = join(parts);
+    }
+    create() {}
+  }
+  class File {
+    uri: string;
+    exists = false;
+    constructor(...parts: unknown[]) {
+      this.uri = join(parts);
+    }
+    delete() {}
+    create() {}
+    write(bytes: Uint8Array) {
+      mockWritten.push({ uri: this.uri, bytes: bytes.byteLength });
+    }
+  }
+  return { Directory, File, Paths: { cache: { uri: "file:///cache" } } };
+});
 
 let mockManager: SessionManager;
 jest.mock("../src/defaultSession", () => ({ createSessionManager: () => mockManager }));
@@ -54,6 +87,12 @@ async function app() {
   mockManager = new SessionManager({
     fetch: server.fetch as unknown as typeof fetch,
     storage: store.storage,
+    upload: async (url, headers, form) => {
+      const response = await server.fetch(
+        new Request(url, { method: "POST", headers, body: form }),
+      );
+      return { status: response.status, body: await response.text() };
+    },
   });
   await renderRouter("./app", { initialUrl: "/" });
   await screen.findByTestId("sign-in");
@@ -354,7 +393,7 @@ describe("approvals", () => {
     expect(screen.queryByText(/Waiting for/)).toBeNull();
   });
 
-  it("points to the web for attachments", async () => {
+  it("lists an attachment as a downloadable row", async () => {
     fake.details.ar7 = approvalDetail("ar7", {
       subject: {
         fields: [{ key: "days", label: "Days", value: "2" }],
@@ -364,13 +403,11 @@ describe("approvals", () => {
     await app();
     await go("/approval/ar7");
     expect(await screen.findByText("note.pdf")).toBeTruthy();
-    expect(screen.getByTestId("approval-attachments-web")).toHaveTextContent(
-      "Open attachments on the web.",
-    );
-    // No attachment, no hint.
+    expect(screen.getByTestId("attachment-f1")).toBeTruthy();
+    // No attachment, no row.
     await go("/approval/ar1");
     await waitFor(() => expect(screen.queryByText("note.pdf")).toBeNull());
-    expect(screen.queryByTestId("approval-attachments-web")).toBeNull();
+    expect(screen.queryByTestId("attachment-f1")).toBeNull();
   });
 
   it("shows My requests", async () => {
@@ -442,17 +479,6 @@ describe("leave", () => {
     await fireEvent.press(screen.getByTestId("leave-type"));
     await fireEvent.press(await screen.findByTestId("leave-type-picker-option-t1"));
     expect(await screen.findByTestId("leave-half")).toBeTruthy();
-  });
-
-  it("explains that an attachment can only be added on the web", async () => {
-    await app();
-    await go("/leave/request");
-    await fireEvent.press(await screen.findByTestId("leave-type"));
-    await fireEvent.press(await screen.findByTestId("leave-type-picker-option-t2"));
-    await fireEvent.press(screen.getByTestId("leave-start"));
-    await fireEvent.press(await screen.findByTestId("leave-start-today"));
-    expect(await screen.findByText(/Attachments can be added on the web/)).toBeTruthy();
-    await waitFor(() => expect(screen.getByTestId("leave-submit")).toBeDisabled());
   });
 
   it("blocks submitting when the preview reports a problem", async () => {
@@ -743,11 +769,40 @@ describe("workflow settings", () => {
       is_active: true,
       notice_only_role_ids: [],
       levels: [
-        { approver_rule: "line_manager", rule_param: "", name: "Line manager" },
-        { approver_rule: "role", rule_param: "r-hr", name: "HR review" },
+        {
+          approver_rule: "line_manager",
+          rule_param: "",
+          name: "Line manager",
+          when_unavailable: "pass_up",
+        },
+        {
+          approver_rule: "role",
+          rule_param: "r-hr",
+          name: "HR review",
+          when_unavailable: "pass_up",
+        },
       ],
     });
     expect(await screen.findByText("Workflow saved.")).toBeTruthy();
+  });
+
+  it("chooses what happens when the approver is away and saves it", async () => {
+    await app();
+    await go("/admin/workflow/leave.application");
+    expect(await screen.findByTestId("workflow-when-1")).toHaveTextContent(
+      "Pass to their manager (chain of command)",
+    );
+    await fireEvent.press(screen.getByTestId("workflow-when-1"));
+    await fireEvent.press(await screen.findByTestId("workflow-when-picker-option-wait"));
+    expect(screen.getByTestId("workflow-when-1")).toHaveTextContent("Wait");
+    await fireEvent.press(screen.getByTestId("workflow-save"));
+    await waitFor(() =>
+      expect(fake.calls("PUT", /workflows\/leave\.application$/)).toHaveLength(1),
+    );
+    expect(
+      (fake.calls("PUT", /workflows/)[0]?.body as { levels: { when_unavailable: string }[] })
+        .levels[0]?.when_unavailable,
+    ).toBe("wait");
   });
 
   it("moves a level up and down", async () => {
@@ -1021,6 +1076,40 @@ describe("superiors and notices", () => {
     ).toBeTruthy();
   });
 
+  it("words an escalation because of leave", async () => {
+    asUser({});
+    fake.details.ar13 = approvalDetail("ar13", {
+      steps: [
+        {
+          level: 1,
+          approver: { id: "u2", name: "Alice Roy" },
+          decided_as: "approver",
+          escalated_from: { id: "e3", name: "Carol Khan" },
+          escalation_reason: "on_leave",
+          decision: null,
+          closed: false,
+          comment: "",
+          decided_at: null,
+        },
+      ],
+    });
+    await app();
+    await go("/approval/ar13");
+    expect(
+      await screen.findByText("Sent to Alice Roy because Carol Khan is on leave"),
+    ).toBeTruthy();
+  });
+
+  it("tells a superior on the team tab that they can act and are not notified", async () => {
+    asUser({});
+    await app();
+    await go("/approvals");
+    await fireEvent.press(await screen.findByTestId("approvals-team"));
+    expect(await screen.findByTestId("approvals-team-hint")).toHaveTextContent(
+      "You can act on requests of anyone below you. You are not notified about them.",
+    );
+  });
+
   describe("leave notice", () => {
     async function fillRequest() {
       await app();
@@ -1087,5 +1176,183 @@ describe("superiors and notices", () => {
         notice_only_role_ids: ["r-mgmt"],
       });
     });
+  });
+});
+
+// --- Attachments on Android (PO decision 2026-12-14 17:42) ----------------------------------------
+
+describe("attachments", () => {
+  const PICKED = {
+    canceled: false,
+    assets: [
+      {
+        name: "certificate.pdf",
+        uri: "file:///cache/DocumentPicker/certificate.pdf",
+        size: 2048,
+        mimeType: "application/pdf",
+        lastModified: 0,
+      },
+    ],
+  };
+  const appended: [string, unknown][] = [];
+  let appendSpy: { mockRestore: () => void } | null = null;
+  afterEach(() => appendSpy?.mockRestore());
+  const pick = DocumentPicker.getDocumentAsync as unknown as jest.Mock<() => Promise<unknown>>;
+
+  beforeEach(() => {
+    asUser({ "leave.application.apply": own });
+    fake.types = [
+      leaveType("t1", "Annual", { code: "ANN", allows_half_day: true }),
+      leaveType("t2", "Medical", { code: "MED", requires_attachment: true }),
+    ];
+    mockWritten.length = 0;
+    appended.length = 0;
+    const original = FormData.prototype.append;
+    appendSpy = jest.spyOn(FormData.prototype, "append").mockImplementation(function (
+      this: FormData,
+      ...args: unknown[]
+    ) {
+      appended.push([String(args[0]), args[1]]);
+      return (original as (...a: unknown[]) => void).apply(this, args);
+    });
+    pick.mockReset();
+    (Sharing.shareAsync as unknown as jest.Mock).mockClear();
+  });
+
+  async function fillMedicalRequest() {
+    await app();
+    await go("/leave/request");
+    await fireEvent.press(await screen.findByTestId("leave-type"));
+    await fireEvent.press(await screen.findByTestId("leave-type-picker-option-t2"));
+    await fireEvent.press(screen.getByTestId("leave-start"));
+    await fireEvent.press(await screen.findByTestId("leave-start-today"));
+    expect(await screen.findByTestId("leave-preview-days")).toBeTruthy();
+  }
+
+  it("needs a file for a type that requires one, uploads it and sends its ID", async () => {
+    pick.mockResolvedValue(PICKED);
+    await fillMedicalRequest();
+    expect(screen.queryByText(/Attachments can be added on the web/)).toBeNull();
+    expect(screen.getByText("Attachment (required)")).toBeTruthy();
+    expect(screen.getByTestId("leave-submit").props.accessibilityState?.disabled).toBe(true);
+    await fireEvent.press(screen.getByTestId("leave-attachment-choose"));
+    expect(await screen.findByTestId("leave-attachment-name")).toHaveTextContent("certificate.pdf");
+    expect(screen.getByTestId("leave-attachment-size")).toHaveTextContent("2 KB");
+    const upload = fake.calls("POST", /\/files$/);
+    expect(upload).toHaveLength(1);
+    // The part is a React Native file descriptor; the native layer streams the file.
+    expect(appended.find(([name]) => name === "file")?.[1]).toEqual({
+      uri: "file:///cache/DocumentPicker/certificate.pdf",
+      name: "certificate.pdf",
+      type: "application/pdf",
+    });
+    expect(appended.find(([name]) => name === "purpose")?.[1]).toBe("leave.attachment");
+    expect(upload[0]?.headers.authorization).toMatch(/^Bearer /);
+    await fireEvent.press(screen.getByTestId("leave-submit"));
+    await waitFor(() => expect(fake.calls("POST", /me\/applications$/)).toHaveLength(1));
+    expect(fake.calls("POST", /me\/applications$/)[0]?.body).toMatchObject({
+      leave_type_id: "t2",
+      attachment_file_id: Object.keys(fake.files)[0],
+    });
+  });
+
+  it("removes the chosen file, which makes the form incomplete again", async () => {
+    pick.mockResolvedValue(PICKED);
+    await fillMedicalRequest();
+    await fireEvent.press(screen.getByTestId("leave-attachment-choose"));
+    await fireEvent.press(await screen.findByTestId("leave-attachment-remove"));
+    expect(screen.queryByTestId("leave-attachment-name")).toBeNull();
+    expect(screen.getByTestId("leave-submit").props.accessibilityState?.disabled).toBe(true);
+  });
+
+  it("leaves the form alone when the person backs out of the chooser", async () => {
+    pick.mockResolvedValue({ canceled: true, assets: null });
+    await fillMedicalRequest();
+    await fireEvent.press(screen.getByTestId("leave-attachment-choose"));
+    await waitFor(() => expect(pick).toHaveBeenCalledTimes(1));
+    expect(fake.calls("POST", /\/files$/)).toHaveLength(0);
+    expect(screen.queryByTestId("leave-attachment-name")).toBeNull();
+  });
+
+  it("shows the server's message on the field when the upload is refused", async () => {
+    pick.mockResolvedValue(PICKED);
+    fake.fail.set("POST /api/v1/files", {
+      status: 400,
+      body: {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "Invalid",
+          details: [
+            { field: "file", code: "TYPE_NOT_ALLOWED", message: "This file type is not allowed." },
+          ],
+          request_id: "r",
+        },
+      },
+    });
+    await fillMedicalRequest();
+    await fireEvent.press(screen.getByTestId("leave-attachment-choose"));
+    expect(await screen.findByTestId("leave-attachment-error")).toHaveTextContent(
+      "This file type is not allowed.",
+    );
+    expect(screen.queryByTestId("leave-attachment-name")).toBeNull();
+  });
+
+  it("offers an optional attachment for a type that does not require one", async () => {
+    await app();
+    await go("/leave/request");
+    await fireEvent.press(await screen.findByTestId("leave-type"));
+    await fireEvent.press(await screen.findByTestId("leave-type-picker-option-t1"));
+    expect(screen.getByText("Attachment (optional)")).toBeTruthy();
+  });
+
+  it("downloads an attachment with the session token and opens the share sheet", async () => {
+    fake.files.f9 = { name: "certificate.pdf", size: 2048, content: "file-bytes" };
+    fake.myApplications = [
+      application("a1", { attachments: [{ id: "f9", name: "certificate.pdf", size: 2048 }] }),
+    ];
+    await app();
+    await go("/leave/application/a1");
+    await fireEvent.press(await screen.findByTestId("attachment-f9"));
+    await waitFor(() => expect(Sharing.shareAsync).toHaveBeenCalledTimes(1));
+    const get = fake.calls("GET", /\/files\/f9$/);
+    expect(get).toHaveLength(1);
+    expect(get[0]?.headers.authorization).toMatch(/^Bearer /);
+    expect(mockWritten).toHaveLength(1);
+    expect(mockWritten[0]?.uri).toBe("file:///cache/attachments/f9/certificate.pdf");
+    expect(mockWritten[0]?.bytes).toBeGreaterThan(0);
+    expect((Sharing.shareAsync as unknown as jest.Mock).mock.calls[0]).toEqual([
+      "file:///cache/attachments/f9/certificate.pdf",
+      { mimeType: "application/pdf", dialogTitle: "certificate.pdf" },
+    ]);
+  });
+
+  it("opens an attachment from the approval, without any hint about the web", async () => {
+    asUser({});
+    fake.files.f7 = { name: "scan.png", size: 100, content: "png-bytes" };
+    fake.details.ar5 = approvalDetail("ar5", {
+      subject: {
+        fields: [{ key: "employee", label: "Employee", value: "Ben Okoye" }],
+        attachments: [{ id: "f7", name: "scan.png", size: 100 }],
+      },
+    });
+    await app();
+    await go("/approval/ar5");
+    expect(screen.queryByText(/on the web/)).toBeNull();
+    await fireEvent.press(await screen.findByTestId("attachment-f7"));
+    await waitFor(() => expect(Sharing.shareAsync).toHaveBeenCalledTimes(1));
+    expect(mockWritten[0]?.uri).toBe("file:///cache/attachments/f7/scan.png");
+  });
+
+  it("says so when the file cannot be downloaded", async () => {
+    fake.myApplications = [
+      application("a1", { attachments: [{ id: "gone", name: "lost.pdf", size: 10 }] }),
+    ];
+    await app();
+    await go("/leave/application/a1");
+    await fireEvent.press(await screen.findByTestId("attachment-gone"));
+    expect(await screen.findByTestId("attachment-gone-error")).toHaveTextContent(
+      "The file could not be downloaded or opened.",
+    );
+    expect(Sharing.shareAsync).not.toHaveBeenCalled();
   });
 });

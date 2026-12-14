@@ -45,6 +45,7 @@ from orgflow.modules.accounts.interface import (
     user_has_any_role,
     user_labels,
 )
+from orgflow.modules.approvals.availability import unavailable_employees
 from orgflow.modules.approvals.handlers import (
     ApprovalSubjectHandler,
     handler_for,
@@ -56,6 +57,7 @@ from orgflow.modules.approvals.models import (
     ApprovalRequest,
     ApprovalStep,
     ApprovalWorkflow,
+    WhenUnavailable,
 )
 from orgflow.modules.audit.interface import SYSTEM_ACTOR, Actor, record
 from orgflow.modules.modules.interface import (
@@ -80,6 +82,8 @@ RULE_LABELS = dict(ApprovalLevel.Rule.choices)
 NO_ACCOUNT = "no_account"  # escalation reason: the approver has no active sign-in account
 INACTIVE_EMPLOYEE = "inactive_employee"  # escalation reason: the person is no longer active
 DECIDED_EARLIER = "decided_earlier"  # escalation reason: they already decided an earlier level
+ON_LEAVE = "on_leave"  # escalation reason: the approver is on approved leave today
+WHEN_UNAVAILABLE = tuple(c for c, _ in WhenUnavailable.choices)
 MAX_NOTICE_ROLES = 20
 
 
@@ -132,6 +136,7 @@ def _levels_of(workflow: ApprovalWorkflow) -> list[dict[str, Any]]:
             "approver_rule": level.approver_rule,
             "rule_param": level.rule_param,
             "name": level.name,
+            "when_unavailable": level.when_unavailable,
         }
         for level in workflow.levels.all()
     ]
@@ -148,7 +153,13 @@ def _snapshot_of(workflow: ApprovalWorkflow) -> dict[str, Any]:
 
 def _default_levels(handler: ApprovalSubjectHandler) -> list[dict[str, Any]]:
     return [
-        {"order": i, "approver_rule": s.approver_rule, "rule_param": s.rule_param, "name": s.name}
+        {
+            "order": i,
+            "approver_rule": s.approver_rule,
+            "rule_param": s.rule_param,
+            "name": s.name,
+            "when_unavailable": WhenUnavailable.PASS_UP.value,
+        }
         for i, s in enumerate(handler.default_levels(), start=1)
     ]
 
@@ -162,6 +173,7 @@ def _write_levels(workflow: ApprovalWorkflow, levels: Iterable[Mapping[str, Any]
             approver_rule=level["approver_rule"],
             rule_param=str(level.get("rule_param") or ""),
             name=str(level.get("name") or "")[:100],
+            when_unavailable=str(level.get("when_unavailable") or WhenUnavailable.PASS_UP.value),
         )
         for i, level in enumerate(levels, start=1)
     )
@@ -218,7 +230,8 @@ def seed_notice_only_roles(subject_type: str, role_ids: Iterable[Any]) -> None:
 
 def _describe_level(level: Mapping[str, Any]) -> str:
     param = f":{level['rule_param']}" if level.get("rule_param") else ""
-    return f"{level['order']}. {level['approver_rule']}{param}"
+    wait = " (waits when away)" if level.get("when_unavailable") == "wait" else ""
+    return f"{level['order']}. {level['approver_rule']}{param}{wait}"
 
 
 def workflow_body(subject_type: str) -> dict[str, Any]:
@@ -316,7 +329,20 @@ def _validate_levels(
             raise ValidationFailed(
                 details=[_error(f"{field}.name", "TOO_LONG", "Use at most 100 characters.")]
             )
-        clean.append({"approver_rule": rule, "rule_param": param, "name": name})
+        when = item.get("when_unavailable", WhenUnavailable.PASS_UP.value)
+        if when not in WHEN_UNAVAILABLE:
+            raise ValidationFailed(
+                details=[
+                    _error(
+                        f"{field}.when_unavailable",
+                        "INVALID",
+                        "Choose what happens when the approver is away.",
+                    )
+                ]
+            )
+        clean.append(
+            {"approver_rule": rule, "rule_param": param, "name": name, "when_unavailable": when}
+        )
     return clean
 
 
@@ -523,12 +549,22 @@ class Resolved:
 
 
 def _up_the_line(
-    employee_id: Any, requester: Any, requested_by_id: Any, barred: frozenset[Any] = frozenset()
+    employee_id: Any,
+    requester: Any,
+    requested_by_id: Any,
+    barred: frozenset[Any] = frozenset(),
+    *,
+    skip_away: bool = False,
 ) -> Any:
     """The first active account on the manager chain above ``employee_id`` that is not the
-    requester (BR-61: a person without an account is skipped, never the end of the line)."""
-    for superior_id in manager_chain(employee_id):
+    requester (BR-61: a person without an account is skipped, never the end of the line). With
+    ``skip_away`` people on approved leave today are passed over too (chain of command)."""
+    chain = manager_chain(employee_id)
+    away = unavailable_employees(chain) if skip_away else frozenset()
+    for superior_id in chain:
         if requester is not None and superior_id == requester.pk:
+            continue
+        if superior_id in away:
             continue
         user = active_user_for_employee(superior_id)
         if user is not None and user.pk != requested_by_id and user.pk not in barred:
@@ -537,30 +573,72 @@ def _up_the_line(
 
 
 def _head_resolved(
-    head_id: Any, requester: Any, requested_by_id: Any, barred: frozenset[Any] = frozenset()
+    head_id: Any,
+    requester: Any,
+    requested_by_id: Any,
+    barred: frozenset[Any] = frozenset(),
+    *,
+    pass_up: bool = True,
 ) -> list[Resolved]:
     """The account of the employee a rule points at, or the first account above them. People in
-    ``barred`` (they already decided an earlier level as superior) are passed over the same way."""
+    ``barred`` (they already decided an earlier level as superior) are passed over the same way,
+    and so is a person on approved leave when the level passes up (``pass_up``). When everybody
+    above is away too, the level stays with the person it points at."""
     if not head_id:
         return []
     user = active_user_for_employee(head_id)
     head = find_employee(head_id)
-    if user is not None and head is not None and user.pk not in barred:
+    present = user is not None and head is not None and user.pk not in barred
+    away = present and pass_up and head_id in unavailable_employees([head_id])
+    if present and not away:
         return [Resolved(user)]
-    above = _up_the_line(head_id, requester, requested_by_id, barred)
+    above = _up_the_line(head_id, requester, requested_by_id, barred, skip_away=pass_up)
+    if above is None:
+        return [Resolved(user)] if present else []
     if user is None:
         reason = NO_ACCOUNT
     elif head is None:
         reason = INACTIVE_EMPLOYEE
-    else:
+    elif user.pk in barred:
         reason = DECIDED_EARLIER
-    return [Resolved(above, head_id, reason)] if above is not None else []
+    else:
+        reason = ON_LEAVE
+    return [Resolved(above, head_id, reason)]
 
 
 def _reaches(user: Any, permission: str, requester: Any) -> bool:
     """A named approver decides only for requesters inside their scope of the approve permission."""
     scope = resolve(user, permission)
     return scope.all or (requester is not None and scope.contains_employee(requester))
+
+
+def _pass_up_named(
+    candidates: list[Resolved],
+    requester: Any,
+    requested_by_id: Any,
+    barred: frozenset[Any],
+    pass_up: bool,
+    *,
+    whole_role: bool,
+) -> list[Resolved]:
+    """Named approvers (a user, or the holders of an access level) who are on leave today are
+    replaced by the next available person up their reporting line. Holders of an access level
+    who are present keep the level to themselves: the ones away are only dropped; the level goes
+    up the line only when every holder is away. Nobody available above: they keep the level."""
+    if not pass_up or not candidates:
+        return candidates
+    away = unavailable_employees([c.user.employee_id for c in candidates if c.user.employee_id])
+    gone = [c for c in candidates if c.user.employee_id in away]
+    if not gone:
+        return candidates
+    present = [c for c in candidates if c.user.employee_id not in away]
+    if whole_role and present:
+        return present
+    replaced: list[Resolved] = []
+    for c in gone:
+        above = _up_the_line(c.user.employee_id, requester, requested_by_id, barred, skip_away=True)
+        replaced.append(Resolved(above, c.user.employee_id, ON_LEAVE) if above is not None else c)
+    return present + replaced
 
 
 def resolve_levels(level: Mapping[str, Any], request: ApprovalRequest) -> list[Resolved]:
@@ -572,6 +650,7 @@ def resolve_levels(level: Mapping[str, Any], request: ApprovalRequest) -> list[R
     Approvers are fixed when a level opens: people who gain the role later are not added to a
     level that is already waiting."""
     rule, param = level["approver_rule"], level.get("rule_param", "")
+    pass_up = level.get("when_unavailable", WhenUnavailable.PASS_UP.value) == "pass_up"
     candidates: list[Resolved] = []
     requester = request.requester
     by = request.requested_by_id
@@ -585,16 +664,22 @@ def resolve_levels(level: Mapping[str, Any], request: ApprovalRequest) -> list[R
             for u in (active_users_by_ids([param]) if param else [])
             if permission is None or _reaches(u, permission, requester)
         ]
+        candidates = _pass_up_named(candidates, requester, by, barred, pass_up, whole_role=False)
     elif rule == "role":
         candidates = (
             [Resolved(u) for u in holders_reaching(param, permission, requester)] if param else []
         )
+        candidates = _pass_up_named(candidates, requester, by, barred, pass_up, whole_role=True)
     elif rule == "line_manager" and requester is not None:
-        candidates = _head_resolved(requester.manager_id, requester, by, barred)
+        candidates = _head_resolved(requester.manager_id, requester, by, barred, pass_up=pass_up)
     elif rule == "department_head" and requester is not None and requester.department is not None:
-        candidates = _head_resolved(requester.department.head_id, requester, by, barred)
+        candidates = _head_resolved(
+            requester.department.head_id, requester, by, barred, pass_up=pass_up
+        )
     elif rule == "branch_head" and requester is not None and requester.branch is not None:
-        candidates = _head_resolved(requester.branch.head_id, requester, by, barred)
+        candidates = _head_resolved(
+            requester.branch.head_id, requester, by, barred, pass_up=pass_up
+        )
     seen: set[uuid.UUID] = set()
     result = []
     for item in candidates:
@@ -1205,6 +1290,90 @@ def _reroute_one(request_id: Any, user_pk: uuid.UUID) -> bool:
             _open_level(
                 request, request.current_level, actor=SYSTEM_ACTOR, reason="approver deactivated"
             )
+        return True
+
+
+# --- chain of command: approvers who are away ---------------------------------------------------
+
+
+def reroute_unavailable(employee_ids: Iterable[Any] | None = None) -> int:
+    """Move open steps whose approver is on approved leave today to the next available person up
+    their reporting line (levels that wait are left alone). Idempotent: a second run finds nothing
+    to move. Runs daily (``approvals_reroute_unavailable``) and when leave is approved for
+    someone (``employee_ids`` limits the check to those people). One failing request does not
+    stop the others. Returns the number of requests touched."""
+    steps = ApprovalStep.objects.filter(
+        decision__isnull=True,
+        decided_as=ApprovalStep.DecidedAs.APPROVER,
+        approver__employee__isnull=False,
+        request__status=ApprovalRequest.Status.PENDING,
+        level_order=F("request__current_level"),
+    )
+    if employee_ids is not None:
+        steps = steps.filter(approver__employee_id__in=list(employee_ids))
+    pairs = list(steps.values_list("request_id", "approver__employee_id").distinct())
+    away = unavailable_employees({e for _, e in pairs})
+    request_ids = sorted({r for r, e in pairs if e in away}, key=str)
+    touched = 0
+    for request_id in request_ids:
+        try:
+            if _reroute_away(request_id):
+                touched += 1
+        except Exception:
+            logger.exception("could not re-route approval request %s", request_id)
+    return touched
+
+
+def _reroute_away(request_id: Any) -> bool:
+    with transaction.atomic():
+        request = _locked(request_id)
+        if request.status != ApprovalRequest.Status.PENDING:
+            return False
+        level = _level(request, request.current_level)
+        if level.get("when_unavailable", WhenUnavailable.PASS_UP.value) != "pass_up":
+            return False
+        open_steps = list(
+            request.steps.select_for_update(of=("self",))
+            .select_related("approver")
+            .filter(
+                level_order=request.current_level,
+                decision__isnull=True,
+                decided_as=ApprovalStep.DecidedAs.APPROVER,
+            )
+        )
+
+        def employee_of(step: ApprovalStep) -> Any:
+            return step.approver.employee_id if step.approver is not None else None
+
+        away = unavailable_employees({e for s in open_steps if (e := employee_of(s)) is not None})
+        gone = [s for s in open_steps if employee_of(s) in away]
+        if not gone:
+            return False
+        staying = [s for s in open_steps if employee_of(s) not in away]
+        if not staying:
+            already = set(
+                request.steps.filter(level_order=request.current_level).values_list(
+                    "approver_id", flat=True
+                )
+            )
+            if not [x for x in resolve_levels(level, request) if x.user.pk not in already]:
+                return False  # nobody above is available: the approver keeps the level
+        now = clock.now()
+        for step in gone:
+            step.decision = ApprovalStep.Decision.SKIPPED
+            step.comment = "The approver is on leave."
+            step.decided_at = now
+            step.save()
+        record(
+            module=MODULE,
+            action="approval.reroute",
+            entity_type=ENTITY,
+            entity_id=request.pk,
+            actor=SYSTEM_ACTOR,
+            context={"level": request.current_level, "reason": ON_LEAVE, "steps": len(gone)},
+        )
+        if not staying:
+            _open_level(request, request.current_level, actor=SYSTEM_ACTOR, reason=ON_LEAVE)
         return True
 
 
