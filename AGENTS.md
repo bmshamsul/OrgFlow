@@ -9,6 +9,7 @@ Read this file first in every session. It applies to Kiro and any other coding a
 - If a task depends on an open decision, state the assumption in your output and continue with unrelated work.
 
 ## Current phase
+- **Phase 1 is complete (PO, 2026-12-14) and merged into `main`. Phase 2 (HR and Workflow Foundations) is in progress**: working plan `docs/planning/phase-2-implementation-plan.md`, milestones P2-A to P2-F, open decisions DR-07, DR-15, DR-27, DR-44 to DR-47. The Phase 1 notes below are kept as history.
 Phase 1 is in progress under strict milestone gates (`docs/planning/phase-1-implementation-plan.md` section 3). PO approvals are logged only in `docs/planning/decision-register.md` Part H.
 - **P1-A (repository, tooling, compatibility spikes) is APPROVED at G1** (2026-12-10), with a conditional exit: the iOS spike was NOT RUN / DEFERRED. Report: `docs/planning/phase-1-milestone-reports/P1-A.md`.
 - **P1-A was merged into `main` by PR #1 (merge commit `9d02342`, 2026-12-11).** The Part H record is the PO approval of record for P1-A.
