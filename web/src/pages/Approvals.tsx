@@ -296,7 +296,12 @@ export function ApprovalDetail() {
     },
     onSuccess: (_data, kind) => done(kind === "approve" ? t("approvedToast") : t("rejectedToast")),
     // Someone decided first (409): show where the request stands now.
-    onError: () => void queryClient.invalidateQueries({ queryKey: ["approvals"] }),
+    // The dialog closes, so nobody approves the next level without seeing it.
+    onError: (caught) => {
+      setDeciding(null);
+      toast(caught instanceof ApiError ? caught.message : t("error.UNKNOWN"), "error");
+      void queryClient.invalidateQueries({ queryKey: ["approvals"] });
+    },
   });
   const withdraw = useMutation({
     mutationFn: () => call(approvalsCancel({ path: { request_id: id } })),

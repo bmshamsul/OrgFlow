@@ -1532,7 +1532,9 @@ describe("superiors and notices", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Approve" }));
-    expect((await within(dialog).findByRole("alert")).textContent).toMatch(/not possible/);
+    // The dialog closes, so a second click cannot decide the next level unseen.
+    expect(await screen.findByText(/moved on/)).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
   it("does not talk about superiors to the assigned approver", async () => {

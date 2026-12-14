@@ -261,9 +261,9 @@ describe("approvals", () => {
     });
     await fireEvent.press(await screen.findByTestId("approval-approve"));
     await fireEvent.press(await screen.findByTestId("approval-confirm-confirm"));
-    expect(await screen.findByTestId("approval-confirm-error")).toHaveTextContent(
-      "Already decided.",
-    );
+    // The dialog closes and the message is shown, so a second press cannot decide unseen.
+    expect(await screen.findByTestId("approval-error")).toHaveTextContent("Already decided.");
+    expect(screen.queryByTestId("approval-confirm-confirm")).toBeNull();
   });
 
   it("lets the requester withdraw and lists my requests", async () => {

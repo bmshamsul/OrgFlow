@@ -75,7 +75,10 @@ export function ApprovalDetailScreen() {
     setBusy(false);
     if (!result.ok) {
       setError(errorText(result));
-      loaded.reload(); // someone may have decided first: show where the request stands now
+      // Someone may have decided first: close the dialog and show where the request stands now,
+      // so nobody approves the next level without seeing it.
+      setAction(null);
+      loaded.reload();
       return;
     }
     const done =
@@ -168,6 +171,7 @@ export function ApprovalDetailScreen() {
         </View>
       ) : null}
 
+      {error && !action ? <ErrorText testID="approval-error">{error}</ErrorText> : null}
       <SectionCard title={t("approvalSubject")} padded={false} testID="approval-subject">
         <ListGroup>
           {fields.map((f) => (

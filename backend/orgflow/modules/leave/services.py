@@ -925,18 +925,19 @@ def tell_employee(
     )
 
 
-def tell_of_notice(application: LeaveApplication) -> None:
-    """Leave recorded as a notice (the requester does not ask): the line manager and the holders
-    of ``leave.application.manage`` whose scope reaches the employee are told. Informational."""
+def _notice_recipients(application: LeaveApplication) -> tuple[list[Any], list[Any]]:
+    """Who hears of a leave notice: the line manager (or the first person above them with an
+    account, BR-61) and the holders of ``leave.application.manage`` whose scope reaches the
+    employee. Returns (may open the application, may not)."""
     from orgflow.modules.accounts.interface import (
         active_user_for_employee,
         active_users_holding,
         resolve,
     )
+    from orgflow.modules.leave.policies import may_view
 
     employee = application.employee
     recipients: dict[Any, Any] = {}
-    # The line manager, or the first person above them with an account (BR-61).
     for superior_id in manager_chain(employee.pk):
         manager = active_user_for_employee(superior_id)
         if manager is not None:
@@ -948,11 +949,12 @@ def tell_of_notice(application: LeaveApplication) -> None:
     own = active_user_for_employee(employee.pk)
     if own is not None:
         recipients.pop(own.pk, None)
-    from orgflow.modules.leave.policies import may_view
-
-    # The link goes only to people who can open the application; the others still hear of it.
     with_link = [pk for pk, user in recipients.items() if may_view(user, application)]
-    without_link = [pk for pk in recipients if pk not in with_link]
+    return with_link, [pk for pk in recipients if pk not in with_link]
+
+
+def _tell_notice_recipients(application: LeaveApplication, *, kind: str, title: str) -> None:
+    with_link, without_link = _notice_recipients(application)
     body = (
         f"{application.leave_type.name}, "
         f"{format_range(application.start_date, application.end_date)}"
@@ -962,8 +964,8 @@ def tell_of_notice(application: LeaveApplication) -> None:
             notify(
                 ids,
                 source_module=MODULE,
-                kind="leave.notice",
-                title=f"{employee.full_name} will be on leave",
+                kind=kind,
+                title=title,
                 body=body,
                 link=link,
                 subject_type=SUBJECT,
@@ -971,6 +973,16 @@ def tell_of_notice(application: LeaveApplication) -> None:
             )
     except (ModuleDisabled, FeatureDisabled):
         return  # BR-98: nothing is created while notifications are switched off
+
+
+def tell_of_notice(application: LeaveApplication) -> None:
+    """Leave recorded as a notice (the requester does not ask): the people concerned are told.
+    Informational; the link goes only to people who can open the application."""
+    _tell_notice_recipients(
+        application,
+        kind="leave.notice",
+        title=f"{application.employee.full_name} will be on leave",
+    )
 
 
 def _refund(application: LeaveApplication, note: str, by: Any = None) -> None:
@@ -1195,6 +1207,12 @@ def _tell_deciders(
 
     request = latest_request_for(SUBJECT, application.pk)
     if request is None:
+        return
+    if request.is_notice:
+        # Nobody approved a notice; the people who were told of it hear of the change.
+        _tell_notice_recipients(
+            application, kind="leave.cancelled", title=f"{application.employee.full_name}: {title}"
+        )
         return
     approvers = list(
         request.steps.filter(decision="approved", approver__isnull=False).values_list(

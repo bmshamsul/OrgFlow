@@ -482,3 +482,29 @@ def test_the_team_inbox_needs_a_sign_in_and_an_employee_to_have_a_team(lw: Leave
     assert team(lw, "dan")["count"] == 0
     # Writing the workflow still needs approvals.workflow.manage.
     assert lw.client("carol").put(WORKFLOW, {"levels": []}, format="json").status_code == 403
+
+
+def test_cancelling_a_notice_tells_the_people_who_were_told_of_it(lw: LeaveWorld) -> None:
+    lw.grant("bob", ("leave.application.manage", "organization"))
+    app = lw.apply("alice", 14)  # no line manager: a notice
+    assert Notification.objects.filter(kind="leave.notice", recipient=lw.user("bob")).exists()
+    leave.cancel(app.pk, user=lw.user("alice"), as_owner=True, as_manager=False)
+    told = Notification.objects.filter(kind="leave.cancelled", recipient=lw.user("bob"))
+    assert told.exists() and "Alice" in told.get().title
+
+
+def test_nobody_changes_their_own_reporting_line(lw: LeaveWorld) -> None:
+    """With no manager your leave is only a notice, so clearing your own manager is refused."""
+    dina = lw.user("dina")
+    lw.grant("dina", ("people.employee.update", "organization"), ("people.employee.view", "own"))
+    url = f"{V}employees/{dina.employee_id}"
+    refused = lw.client("dina").patch(url, {"manager_id": None}, format="json")
+    assert refused.status_code == 403
+    assert AuditEntry.objects.filter(
+        action="employee.update", context__reason="own_reporting_line"
+    ).exists()
+    assert lw.client("dina").patch(url, {"job_title": "Engineer"}, format="json").status_code == 200
+    lw.grant(
+        "bob", ("people.employee.update", "organization"), ("people.employee.view", "organization")
+    )
+    assert lw.client("bob").patch(url, {"manager_id": None}, format="json").status_code == 200
