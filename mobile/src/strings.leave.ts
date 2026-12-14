@@ -79,6 +79,7 @@ export const leaveEn = {
   workflowNoticeNone: "No access levels listed.",
   workflowNoticeAdd: "Add an access level",
   workflowNoticeRemove: "Remove {name}",
+  workflowNoticeRemoveHolders: "Remove {name} ({count} people)",
   workflowRemoveLevel: "Remove level {level}",
   workflowMoveUp: "Move level {level} up",
   workflowMoveDown: "Move level {level} down",

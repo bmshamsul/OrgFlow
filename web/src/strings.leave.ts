@@ -120,6 +120,7 @@ export const leaveStrings = {
     "People with no line manager never ask: their leave is recorded as a notice and approved at once. You can also list access levels (for example top management) whose holders give notice.",
   noticeOnlyAdd: "Add an access level",
   noticeOnlyNone: "No access levels listed.",
+  noticeOnlyHolders: "{count} people",
   noticeOnlyRemove: "Remove {name}",
   noticeOnlyRoles: "Access levels that give notice",
   workflowIsDefault: "This is the standard setup. Save changes to make it your own.",

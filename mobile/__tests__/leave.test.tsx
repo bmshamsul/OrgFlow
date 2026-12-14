@@ -228,7 +228,10 @@ describe("approvals", () => {
     await fireEvent.changeText(await screen.findByTestId("approval-comment"), "Enjoy");
     await fireEvent.press(screen.getByTestId("approval-confirm-confirm"));
     await waitFor(() => expect(fake.calls("POST", /requests\/ar1\/approve$/)).toHaveLength(1));
-    expect(fake.calls("POST", /requests\/ar1\/approve$/)[0]?.body).toEqual({ comment: "Enjoy" });
+    expect(fake.calls("POST", /requests\/ar1\/approve$/)[0]?.body).toEqual({
+      comment: "Enjoy",
+      level: 1,
+    });
     expect(await screen.findByText("Request approved.")).toBeTruthy();
     await waitFor(() => expect(screen.queryByTestId("approval-approve")).toBeNull());
   });
@@ -243,7 +246,7 @@ describe("approvals", () => {
     await fireEvent.changeText(screen.getByTestId("approval-comment"), "Busy week");
     await fireEvent.press(screen.getByTestId("approval-confirm-confirm"));
     await waitFor(() => expect(fake.calls("POST", /requests\/ar1\/reject$/)).toHaveLength(1));
-    expect(fake.calls("POST", /reject$/)[0]?.body).toEqual({ comment: "Busy week" });
+    expect(fake.calls("POST", /reject$/)[0]?.body).toEqual({ comment: "Busy week", level: 1 });
     expect(await screen.findByText("Request rejected.")).toBeTruthy();
   });
 
@@ -893,6 +896,10 @@ describe("superiors and notices", () => {
     expect(await screen.findByText(/You are deciding as Dina Das's superior\./)).toBeTruthy();
     await fireEvent.press(screen.getByTestId("approval-confirm-confirm"));
     await waitFor(() => expect(fake.calls("POST", /requests\/ar8\/approve$/)).toHaveLength(1));
+    expect(fake.calls("POST", /requests\/ar8\/approve$/)[0]?.body).toEqual({
+      comment: "",
+      level: 1,
+    });
   });
 
   it("does not mention superiors to the assigned approver", async () => {

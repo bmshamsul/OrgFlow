@@ -73,7 +73,17 @@ _Detail = inline_serializer(
         "subject": serializers.DictField(),
     },
 )
-_Comment = inline_serializer("ApprovalDecision", {"comment": serializers.CharField(required=False)})
+_Comment = inline_serializer(
+    "ApprovalDecision",
+    {
+        "comment": serializers.CharField(required=False),
+        "level": serializers.IntegerField(
+            required=False,
+            help_text="The level the person was shown. A decision on another level is refused "
+            "with 409 (someone decided first). Required when deciding as a superior.",
+        ),
+    },
+)
 _NewComment = inline_serializer("ApprovalCommentWrite", {"body": serializers.CharField()})
 _Level = inline_serializer(
     "ApprovalLevelWrite",
@@ -234,7 +244,9 @@ class _DecisionView(_View):
 
     def post(self, request: Request, request_id: str) -> Response:
         data = body(request) if request.data else {}
-        found = services.decide(request_id, request.user, self.decision, data.get("comment", ""))
+        found = services.decide(
+            request_id, request.user, self.decision, data.get("comment", ""), data.get("level")
+        )
         return Response(services.detail(found, request.user))
 
 

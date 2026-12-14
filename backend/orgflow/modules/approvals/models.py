@@ -24,7 +24,7 @@ class ApprovalWorkflow(BaseModel):
     is_active = models.BooleanField(default=True)
     # Holders of these access levels do not ask: their request is recorded as a notice and approved
     # at once (PO decision 2026-12-14). Requesters with no line manager never ask either.
-    notice_only_role_ids = models.JSONField(default=list, blank=True)
+    notice_only_role_ids = models.JSONField(default=list, db_default=[], blank=True)
 
     def __str__(self) -> str:
         return self.name
@@ -85,7 +85,7 @@ class ApprovalRequest(BaseModel):
     current_level = models.PositiveSmallIntegerField(default=1)
     decided_at = models.DateTimeField(null=True, blank=True)
     # Recorded as a notice and approved at once; nobody was asked.
-    is_notice = models.BooleanField(default=False)
+    is_notice = models.BooleanField(default=False, db_default=False)
     resubmission_of = models.ForeignKey(
         "self", null=True, blank=True, on_delete=models.PROTECT, related_name="resubmissions"
     )
@@ -136,7 +136,7 @@ class ApprovalStep(BaseModel):
         related_name="approval_steps",
     )
     decided_as = models.CharField(
-        max_length=10, choices=DecidedAs.choices, default=DecidedAs.APPROVER
+        max_length=10, choices=DecidedAs.choices, default=DecidedAs.APPROVER, db_default="approver"
     )
     # The employee the level first resolved to, when that person had no active account and the
     # request went up the reporting line instead (BR-61).
@@ -147,7 +147,7 @@ class ApprovalStep(BaseModel):
         on_delete=models.PROTECT,
         related_name="+",
     )
-    escalation_reason = models.CharField(max_length=30, blank=True, default="")
+    escalation_reason = models.CharField(max_length=30, blank=True, default="", db_default="")
     decision = models.CharField(max_length=10, choices=Decision.choices, null=True, blank=True)  # noqa: DJ001
     comment = models.TextField(max_length=2000, blank=True, default="")
     decided_at = models.DateTimeField(null=True, blank=True)

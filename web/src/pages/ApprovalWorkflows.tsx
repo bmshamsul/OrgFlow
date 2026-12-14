@@ -52,7 +52,7 @@ const fromWorkflow = (workflow: ApprovalWorkflow): Draft[] =>
   }));
 
 type Choice = { value: string; label: string; keywords?: string };
-type NoticeRole = { id: string; name: string };
+type NoticeRole = { id: string; name: string; holders?: number };
 
 function WorkflowCard({
   workflow,
@@ -203,6 +203,9 @@ function WorkflowCard({
           {noticeRoles.map((role) => (
             <li key={role.id} className="chip chip-quiet chip-removable">
               {role.name}
+              {role.holders !== undefined ? (
+                <span className="muted"> · {t("noticeOnlyHolders", { count: role.holders })}</span>
+              ) : null}
               <button
                 type="button"
                 className="chip-remove"

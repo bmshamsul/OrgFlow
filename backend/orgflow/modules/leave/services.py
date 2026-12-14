@@ -50,6 +50,7 @@ from orgflow.modules.modules.interface import requires_module
 from orgflow.modules.notifications.interface import notify
 from orgflow.modules.organization.interface import WEEKDAYS, get_organization
 from orgflow.modules.people.interface import employee as find_employee
+from orgflow.modules.people.interface import manager_chain
 
 MODULE = "leave"
 SUBJECT = "leave.application"
@@ -935,9 +936,12 @@ def tell_of_notice(application: LeaveApplication) -> None:
 
     employee = application.employee
     recipients: dict[Any, Any] = {}
-    manager = active_user_for_employee(employee.manager_id) if employee.manager_id else None
-    if manager is not None:
-        recipients[manager.pk] = manager
+    # The line manager, or the first person above them with an account (BR-61).
+    for superior_id in manager_chain(employee.pk):
+        manager = active_user_for_employee(superior_id)
+        if manager is not None:
+            recipients[manager.pk] = manager
+            break
     for user in active_users_holding("leave.application.manage"):
         if resolve(user, "leave.application.manage").contains_employee(employee):
             recipients[user.pk] = user
@@ -993,7 +997,9 @@ def _actor_of(by: Any) -> Actor:
     return Actor(user_id=by.pk) if by is not None else SYSTEM_ACTOR
 
 
-def mark_approved(application_id: str, request_id: str, *, by: Any = None) -> None:
+def mark_approved(
+    application_id: str, request_id: str, *, by: Any = None, notice: bool = False
+) -> None:
     application = LeaveApplication.objects.select_for_update().get(pk=application_id)
     if application.status != LeaveApplication.Status.PENDING:
         return
@@ -1007,7 +1013,7 @@ def mark_approved(application_id: str, request_id: str, *, by: Any = None) -> No
         actor=_actor_of(by),
         before={"status": "pending"},
         after={"status": "approved"},
-        context={"approval_request": request_id},
+        context={"approval_request": request_id, **({"notice": True} if notice else {})},
     )
 
 

@@ -191,7 +191,7 @@ def test_a_superior_two_levels_up_decides_and_the_assigned_approver_sees_it_clos
 ) -> None:
     app = lw.apply("dina", 0, 1)
     request = request_of(app)
-    engine.decide(request.pk, lw.user("alice"), "approved", "Go ahead")
+    engine.decide(request.pk, lw.user("alice"), "approved", "Go ahead", 1)
     request.refresh_from_db()
     assert request.status == "approved"
     decided = request.steps.get(approver=lw.w.users["alice"])
@@ -214,7 +214,7 @@ def test_a_superior_two_levels_up_decides_and_the_assigned_approver_sees_it_clos
 def test_a_superior_may_reject_too(lw: LeaveWorld) -> None:
     app = lw.apply("dina", 0)
     request = request_of(app)
-    engine.decide(request.pk, lw.user("alice"), "rejected", "Not this week")
+    engine.decide(request.pk, lw.user("alice"), "rejected", "Not this week", 1)
     request.refresh_from_db()
     assert request.status == "rejected"
     assert LeaveApplication.objects.get(pk=app.pk).status == "rejected"
@@ -230,7 +230,7 @@ def test_a_superior_decides_only_the_current_level_of_a_multi_level_request(
         {"approver_rule": "line_manager"}, {"approver_rule": "role", "rule_param": str(role.pk)}
     )
     request = request_of(lw.apply("dina", 0))
-    engine.decide(request.pk, lw.user("alice"), "approved")
+    engine.decide(request.pk, lw.user("alice"), "approved", "", 1)
     request.refresh_from_db()
     assert request.status == "pending" and request.current_level == 2
     assert approvers(request, 2) == {"bob"}
@@ -289,7 +289,7 @@ def test_the_api_shows_a_superior_the_request_and_lets_them_decide(lw: LeaveWorl
     assert carol_detail["decide_as"] == "approver"
     assert lw.client("bob").get(url).status_code == 404
     assert lw.client("bob").post(f"{url}/approve", {}, format="json").status_code == 404
-    approved = alice.post(f"{url}/approve", {"comment": "ok"}, format="json")
+    approved = alice.post(f"{url}/approve", {"comment": "ok", "level": 1}, format="json")
     assert approved.status_code == 200 and approved.json()["status"] == "approved"
     steps_ = approved.json()["steps"]
     assert {(s["approver"]["name"], s["decided_as"]) for s in steps_} == {
@@ -317,7 +317,7 @@ def test_a_superior_can_decide_a_blocked_request(lw: LeaveWorld) -> None:
     request = request_of(lw.apply("dina", 0))
     assert request.status == "blocked"
     assert team(lw, "alice")["count"] == 1
-    engine.decide(request.pk, lw.user("carol"), "approved")  # Carol is Dina's superior too
+    engine.decide(request.pk, lw.user("carol"), "approved", "", 1)  # Carol is Dina's superior too
     request.refresh_from_db()
     assert request.status == "approved"
 
@@ -399,7 +399,9 @@ def test_the_workflow_api_edits_the_notice_roles(lw: LeaveWorld) -> None:
     )
     assert saved.status_code == 200, saved.content
     assert saved.json()["notice_only_role_ids"] == [str(management.pk)]
-    assert saved.json()["notice_only_roles"] == [{"id": str(management.pk), "name": "Management"}]
+    assert saved.json()["notice_only_roles"] == [
+        {"id": str(management.pk), "name": "Management", "holders": 0}
+    ]
     assert admin.get(WORKFLOW).json()["notice_only_role_ids"] == [str(management.pk)]
     entry = AuditEntry.objects.filter(action="approval_workflow.update").latest("at")
     assert str(management.pk) in str(entry.changes)

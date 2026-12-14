@@ -39,6 +39,10 @@ export type ApprovalCommentWrite = {
 
 export type ApprovalDecision = {
     comment?: string;
+    /**
+     * The level the person was shown. A decision on another level is refused with 409 (someone decided first). Required when deciding as a superior.
+     */
+    level?: number;
 };
 
 export type ApprovalHistoryPage = {

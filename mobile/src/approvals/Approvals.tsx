@@ -99,7 +99,7 @@ export function ApprovalsScreen() {
                   ]
                     .filter(Boolean)
                     .join(" · ")}
-                  trailing={mode === "mine" ? <ApprovalStatus status={r.status} /> : undefined}
+                  trailing={mode !== "inbox" ? <ApprovalStatus status={r.status} /> : undefined}
                   onPress={() => router.push({ pathname: "/approval/[id]", params: { id: r.id } })}
                   testID={`approval-${r.id}`}
                 />

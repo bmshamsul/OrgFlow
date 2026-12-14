@@ -306,7 +306,7 @@ describe("approvals", () => {
       target: { value: "Enjoy" },
     });
     fireEvent.click(within(dialog).getByRole("button", { name: "Approve" }));
-    await waitFor(() => expect(sent).toEqual({ comment: "Enjoy" }));
+    await waitFor(() => expect(sent).toEqual({ comment: "Enjoy", level: 1 }));
     expect(await screen.findByText("Request approved")).toBeTruthy();
   });
 
@@ -331,7 +331,7 @@ describe("approvals", () => {
       target: { value: "Busy week" },
     });
     fireEvent.click(within(dialog).getByRole("button", { name: "Reject" }));
-    await waitFor(() => expect(sent).toEqual({ comment: "Busy week" }));
+    await waitFor(() => expect(sent).toEqual({ comment: "Busy week", level: 1 }));
   });
 
   it("shows decisions with their comments, and a blocked notice", async () => {
@@ -1485,13 +1485,13 @@ describe("superiors and notices", () => {
   };
 
   it("asks for a confirmation that names whose superior I am", async () => {
-    let sent = false;
+    let sent: unknown = null;
     server.use(
       meHandler(withLeave(APPLY)),
       ...background(),
       http.get("*/api/v1/approvals/requests/r1", () => HttpResponse.json(SUPERIOR)),
-      http.post("*/api/v1/approvals/requests/r1/approve", () => {
-        sent = true;
+      http.post("*/api/v1/approvals/requests/r1/approve", async ({ request }) => {
+        sent = await request.json();
         return HttpResponse.json({ ...SUPERIOR, status: "approved", can_decide: false });
       }),
     );
@@ -1505,7 +1505,34 @@ describe("superiors and notices", () => {
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("You are deciding as Dina Das's superior.")).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("button", { name: "Approve" }));
-    await waitFor(() => expect(sent).toBe(true));
+    // The level shown is sent, so a late click cannot land on the next level.
+    await waitFor(() => expect(sent).toEqual({ comment: "", level: 1 }));
+  });
+
+  it("shows the server's message when the request moved on before my click", async () => {
+    server.use(
+      meHandler(withLeave(APPLY)),
+      ...background(),
+      http.get("*/api/v1/approvals/requests/r1", () => HttpResponse.json(SUPERIOR)),
+      http.post("*/api/v1/approvals/requests/r1/approve", () =>
+        HttpResponse.json(
+          {
+            error: {
+              code: "STATE_INVALID",
+              message: "This request has moved on. Open it again to see where it stands.",
+              details: [],
+              request_id: "x",
+            },
+          },
+          { status: 409 },
+        ),
+      ),
+    );
+    renderApp("/approvals/r1");
+    fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Approve" }));
+    expect((await within(dialog).findByRole("alert")).textContent).toMatch(/not possible/);
   });
 
   it("does not talk about superiors to the assigned approver", async () => {
@@ -1680,7 +1707,7 @@ describe("superiors and notices", () => {
       updated_at: "2026-12-14T00:00:00Z",
       levels: [{ order: 1, approver_rule: "line_manager", rule_param: "", name: "" }],
       notice_only_role_ids: ["ro2"],
-      notice_only_roles: [{ id: "ro2", name: "Management" }],
+      notice_only_roles: [{ id: "ro2", name: "Management", holders: 2 }],
     };
     const me = withLeave({
       "approvals.workflow.manage": ["organization"],
@@ -1712,6 +1739,7 @@ describe("superiors and notices", () => {
       );
       renderApp("/settings/approvals");
       expect(await screen.findByText("Management")).toBeTruthy();
+      expect(screen.getByText(/2 people/)).toBeTruthy();
       fireEvent.focus(await screen.findByRole("combobox", { name: "Add an access level" }));
       expect(screen.queryByRole("option", { name: "Administrator" })).toBeNull();
       expect(screen.queryByRole("option", { name: "Management" })).toBeNull(); // already listed

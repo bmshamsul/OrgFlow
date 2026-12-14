@@ -279,7 +279,7 @@ export function ApprovalDetail() {
   };
   const decide = useMutation({
     mutationFn: (kind: "approve" | "reject") => {
-      const body = { comment: comment.trim() };
+      const body = { comment: comment.trim(), level: query.data?.current_level };
       return call(
         kind === "approve"
           ? approvalsApprove({ path: { request_id: id }, body })
@@ -287,6 +287,8 @@ export function ApprovalDetail() {
       );
     },
     onSuccess: (_data, kind) => done(kind === "approve" ? t("approvedToast") : t("rejectedToast")),
+    // Someone decided first (409): show where the request stands now.
+    onError: () => void queryClient.invalidateQueries({ queryKey: ["approvals"] }),
   });
   const withdraw = useMutation({
     mutationFn: () => call(approvalsCancel({ path: { request_id: id } })),

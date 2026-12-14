@@ -64,7 +64,7 @@ export function ApprovalDetailScreen() {
     setBusy(true);
     setError("");
     const path = { request_id: id };
-    const body = { comment: comment.trim() };
+    const body = { comment: comment.trim(), level: detail?.current_level };
     const result = await call(
       action === "approve"
         ? approvalsApprove({ path, body })
@@ -75,6 +75,7 @@ export function ApprovalDetailScreen() {
     setBusy(false);
     if (!result.ok) {
       setError(errorText(result));
+      loaded.reload(); // someone may have decided first: show where the request stands now
       return;
     }
     const done =

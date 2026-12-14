@@ -117,7 +117,7 @@ class LeaveApprovalHandler:
 
     def on_notice(self, subject_id: str, request_id: str, user: Any) -> None:
         """Top management gives notice: the leave is booked and the people concerned are told."""
-        services.mark_approved(subject_id, request_id, by=user)
+        services.mark_approved(subject_id, request_id, by=user, notice=True)
         application = _application(subject_id)
         if application is not None:
             services.tell_of_notice(application)
