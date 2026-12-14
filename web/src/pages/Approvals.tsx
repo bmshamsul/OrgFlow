@@ -248,6 +248,14 @@ type Event = {
   comment?: string;
 };
 
+function escalationKey(
+  reason: string,
+): "eventEscalated" | "eventEscalatedInactive" | "eventEscalatedDecided" {
+  if (reason === "inactive_employee") return "eventEscalatedInactive";
+  if (reason === "decided_earlier") return "eventEscalatedDecided";
+  return "eventEscalated";
+}
+
 function levelName(levels: Level[], order: number): string {
   const level = levels.find((l) => l.order === order);
   return level?.name || t("levelNumber", { level: order });
@@ -339,7 +347,7 @@ export function ApprovalDetail() {
         key: `escalated-${index}`,
         at: step.created_at,
         tone: "submitted",
-        text: t("eventEscalated", {
+        text: t(escalationKey(step.escalation_reason), {
           name,
           from: step.escalated_from.name,
           level: levelName(levels, step.level),

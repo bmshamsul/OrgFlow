@@ -248,7 +248,14 @@ export function ApprovalDetailScreen() {
                         tone="secondary"
                         testID={`approval-escalated-${index}`}
                       >
-                        {t("approvalEscalated", { name: who, from: s.escalated_from.name })}
+                        {t(
+                          s.escalation_reason === "inactive_employee"
+                            ? "approvalEscalatedInactive"
+                            : s.escalation_reason === "decided_earlier"
+                              ? "approvalEscalatedDecided"
+                              : "approvalEscalated",
+                          { name: who, from: s.escalated_from.name },
+                        )}
                       </Txt>
                     ) : null}
                     <Txt

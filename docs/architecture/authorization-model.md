@@ -166,7 +166,8 @@ while it is open, even without a role that reaches the requester. This is not a 
 employee: the superior sees the request and what the subject's handler shows an approver (for leave: the details,
 attachments and balance), and nothing else. It ends when the request closes (a superior who decided keeps access
 through their own step). A superior decides one level only: someone who already decided an earlier level of the same
-request does not decide the later ones (BR-60). Consumer and feature gates apply as for any approval.
+request does not decide the later ones, whether as superior or as the person a rule names (BR-60, BR-61 c); the later
+level goes to the next person up the line or waits blocked for a higher superior. Consumer and feature gates apply as for any approval.
 
 ## 9. Required test scenarios (to be automated in P1-F)
 Pure-function tests on the resolver plus API tests:

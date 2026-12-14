@@ -36,6 +36,8 @@ export const leaveEn = {
     "You are not the assigned approver. You may decide this as {name}'s superior.",
   approvalDecidingAsSuperior: "You are deciding as {name}'s superior.",
   approvalEscalated: "Sent to {name} because {from} has no account",
+  approvalEscalatedInactive: "Sent to {name} because {from} is no longer active",
+  approvalEscalatedDecided: "Sent to {name} because {from} already decided an earlier level",
   approvalSuperiorOf: "{name} (superior of {person})",
   approvalNoticeStep: "Recorded as a leave notice. Nobody was asked.",
   approvalAttachmentsWeb: "Open attachments on the web.",

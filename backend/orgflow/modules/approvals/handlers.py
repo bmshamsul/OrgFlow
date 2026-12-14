@@ -66,7 +66,7 @@ class ApprovalSubjectHandler(Protocol):
 
     # Optional: ``on_notice(subject_id, request_id, user)``. Called instead of ``on_approved`` when
     # the requester does not ask (top management): the subject is booked and the people concerned
-    # are told. Without it ``on_approved`` is called.
+    # are told. A subject type without it never gives notice: its requests are always asked for.
 
 
 _handlers: dict[str, ApprovalSubjectHandler] = {}

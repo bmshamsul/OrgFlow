@@ -102,6 +102,8 @@ export const leaveStrings = {
   eventApprovedSuperior: "{name} approved as {person}'s superior ({level})",
   eventRejectedSuperior: "{name} rejected as {person}'s superior ({level})",
   eventEscalated: "Sent to {name} because {from} has no account ({level})",
+  eventEscalatedInactive: "Sent to {name} because {from} is no longer active ({level})",
+  eventEscalatedDecided: "Sent to {name} because {from} already decided an earlier level ({level})",
   eventNotice: "Recorded as a leave notice. Nobody was asked.",
   eventSkipped: "{name} is no longer available; the step moved on",
   eventWaiting: "Waiting for {name} ({level})",

@@ -1550,6 +1550,38 @@ describe("superiors and notices", () => {
     expect(screen.queryByText(/not the assigned approver/)).toBeNull();
   });
 
+  it("words the escalation by its reason", async () => {
+    const step = (reason: string) => ({
+      ...SUPERIOR.steps[0],
+      approver: { id: "u2", name: "Alice Roy" },
+      escalated_from: { id: "e3", name: "Carol Khan" },
+      escalation_reason: reason,
+      decision: null,
+      closed: false,
+    });
+    server.use(
+      meHandler(withLeave(APPLY)),
+      ...background(),
+      http.get("*/api/v1/approvals/requests/r1", () =>
+        HttpResponse.json({
+          ...SUPERIOR,
+          steps: [step("inactive_employee"), step("decided_earlier")],
+        }),
+      ),
+    );
+    renderApp("/approvals/r1");
+    expect(
+      await screen.findByText(
+        "Sent to Alice Roy because Carol Khan is no longer active (Line manager)",
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Sent to Alice Roy because Carol Khan already decided an earlier level (Line manager)",
+      ),
+    ).toBeTruthy();
+  });
+
   it("shows the escalation and a decision made as a superior in the history", async () => {
     const decided = {
       ...SUPERIOR,

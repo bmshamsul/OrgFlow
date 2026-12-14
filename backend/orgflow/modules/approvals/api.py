@@ -2,7 +2,9 @@
 configuration.
 
 Being an approver is not a permission: the engine shows a person only the requests they made or
-were asked to decide (and, through the subject's own rules, the ones they may view). Workflow
+were asked to decide, plus the open requests of people below them in the reporting line (the
+``team`` inbox, PO decision 2026-12-14) and, through the subject's own rules, the ones they may
+view. Workflow
 configuration needs ``approvals.workflow.manage`` and an enabled consuming module.
 """
 

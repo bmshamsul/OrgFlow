@@ -98,7 +98,7 @@ is_notice)` -> `ApprovalStep(level_order, approver_user_id (null for a notice), 
 decided_as, escalated_from_employee_id, escalation_reason)` and `ApprovalComment`.
 `decided_as` is `approver` (assigned), `superior` (someone above the requester in the reporting line decided
 the current level) or `notice` (top management gave notice; nobody was asked). `escalated_from` names the
-employee a level first pointed at when that person had no active account (reason `no_account`).
+employee a level first pointed at when that person had no active account (reason `no_account`, `inactive_employee`, or `decided_earlier` when the rule's person already decided an earlier level as superior).
 `notice_only_role_ids` lists access levels whose holders give notice instead of asking; requesters with no
 line manager are always notice-only (PO decision 2026-12-14, business-rules BR-61, BR-64, BR-66).
 The request stores a **snapshot** of the workflow at submission so later workflow edits do not alter in-flight

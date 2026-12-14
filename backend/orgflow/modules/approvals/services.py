@@ -3,7 +3,12 @@
 Levels come from a configurable workflow and are copied into each request when it is submitted.
 A level resolves its approvers by rule when it opens; any one of them decides. A request whose
 level has no approver is blocked and administrators are told; it is never approved by itself.
-Decisions lock the request row, so two approvers cannot both act on the same level.
+A rule that points at a person without an account goes to the first person above them with one.
+Anyone above the requester in the reporting line may decide the current level of an open request
+(one level each); a requester with no line manager, or holding a listed access level, gives
+notice instead of asking and is approved at once (PO decision, decision-register Part H,
+2026-12-14 13:57). Decisions lock the request row, so two approvers cannot both act on the same
+level.
 """
 
 import logging
@@ -12,6 +17,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Exists, F, OuterRef, Q, QuerySet
@@ -73,6 +79,7 @@ RULES = tuple(c for c, _ in ApprovalLevel.Rule.choices)
 RULE_LABELS = dict(ApprovalLevel.Rule.choices)
 NO_ACCOUNT = "no_account"  # escalation reason: the approver has no active sign-in account
 INACTIVE_EMPLOYEE = "inactive_employee"  # escalation reason: the person is no longer active
+DECIDED_EARLIER = "decided_earlier"  # escalation reason: they already decided an earlier level
 MAX_NOTICE_ROLES = 20
 
 
@@ -193,6 +200,11 @@ def seed_notice_only_roles(subject_type: str, role_ids: Iterable[Any]) -> None:
     Written directly and without audit, like the other demo seeds, so it works while the consuming
     module is still switched off."""
     handler = _handler(subject_type)
+    if settings.ORGFLOW_ENV not in ("development", "test"):
+        raise RuntimeError("Demo seeds run only when ORGFLOW_ENV is development or test.")
+    role_ids = [str(r) for r in role_ids]
+    if any(role_is_administrator(r) for r in role_ids):
+        raise ValueError("The Administrator access level cannot be a notice-only level.")
     with transaction.atomic():
         workflow, created = ApprovalWorkflow.objects.get_or_create(
             subject_type=subject_type,
@@ -362,9 +374,19 @@ def _check_role_approver(field: str, param: str, permission: str | None) -> None
         )
 
 
-def _validate_notice_roles(raw: Any, actor: Actor) -> list[str]:
+def _canonical_id(value: str) -> str:
+    try:
+        return str(uuid.UUID(value))
+    except ValueError:
+        return value
+
+
+def _validate_notice_roles(raw: Any, actor: Actor, stored: Iterable[Any] = ()) -> list[str]:
     """Access levels whose holders only give notice (they do not ask). Administrator is refused:
-    it is an installation role, not a place in the organization."""
+    it is an installation role, not a place in the organization. The saver may not newly list a
+    level they hold themselves; levels already listed are kept as they are (clients resend the
+    whole list on every save)."""
+    kept = {str(x) for x in stored}
     field = "notice_only_role_ids"
     if not isinstance(raw, list) or len(raw) > MAX_NOTICE_ROLES:
         raise ValidationFailed(
@@ -386,7 +408,11 @@ def _validate_notice_roles(raw: Any, actor: Actor) -> list[str]:
                     )
                 ]
             )
-        if actor.user_id is not None and user_has_any_role(actor.user_id, [param]):
+        if (
+            actor.user_id is not None
+            and _canonical_id(param) not in kept
+            and user_has_any_role(actor.user_id, [param])
+        ):
             raise ValidationFailed(
                 details=[
                     _error(
@@ -417,13 +443,13 @@ def put_workflow(subject_type: str, data: Mapping[str, Any], *, actor: Actor) ->
     active = data.get("is_active", True)
     if not isinstance(active, bool):
         raise ValidationFailed(details=[_error("is_active", "INVALID", "Must be true or false.")])
+    workflow = ensure_workflow(subject_type)
+    workflow = ApprovalWorkflow.objects.select_for_update().get(pk=workflow.pk)
     notice_roles = (
-        _validate_notice_roles(data["notice_only_role_ids"], actor)
+        _validate_notice_roles(data["notice_only_role_ids"], actor, workflow.notice_only_role_ids)
         if "notice_only_role_ids" in data
         else None
     )
-    workflow = ensure_workflow(subject_type)
-    workflow = ApprovalWorkflow.objects.select_for_update().get(pk=workflow.pk)
     before = {
         "name": workflow.name,
         "is_active": workflow.is_active,
@@ -496,28 +522,38 @@ class Resolved:
     reason: str = ""
 
 
-def _up_the_line(employee_id: Any, requester: Any, requested_by_id: Any) -> Any:
+def _up_the_line(
+    employee_id: Any, requester: Any, requested_by_id: Any, barred: frozenset[Any] = frozenset()
+) -> Any:
     """The first active account on the manager chain above ``employee_id`` that is not the
     requester (BR-61: a person without an account is skipped, never the end of the line)."""
     for superior_id in manager_chain(employee_id):
         if requester is not None and superior_id == requester.pk:
             continue
         user = active_user_for_employee(superior_id)
-        if user is not None and user.pk != requested_by_id:
+        if user is not None and user.pk != requested_by_id and user.pk not in barred:
             return user
     return None
 
 
-def _head_resolved(head_id: Any, requester: Any, requested_by_id: Any) -> list[Resolved]:
-    """The account of the employee a rule points at, or the first account above them."""
+def _head_resolved(
+    head_id: Any, requester: Any, requested_by_id: Any, barred: frozenset[Any] = frozenset()
+) -> list[Resolved]:
+    """The account of the employee a rule points at, or the first account above them. People in
+    ``barred`` (they already decided an earlier level as superior) are passed over the same way."""
     if not head_id:
         return []
     user = active_user_for_employee(head_id)
     head = find_employee(head_id)
-    if user is not None and head is not None:
+    if user is not None and head is not None and user.pk not in barred:
         return [Resolved(user)]
-    above = _up_the_line(head_id, requester, requested_by_id)
-    reason = NO_ACCOUNT if user is None else INACTIVE_EMPLOYEE
+    above = _up_the_line(head_id, requester, requested_by_id, barred)
+    if user is None:
+        reason = NO_ACCOUNT
+    elif head is None:
+        reason = INACTIVE_EMPLOYEE
+    else:
+        reason = DECIDED_EARLIER
     return [Resolved(above, head_id, reason)] if above is not None else []
 
 
@@ -539,6 +575,7 @@ def resolve_levels(level: Mapping[str, Any], request: ApprovalRequest) -> list[R
     candidates: list[Resolved] = []
     requester = request.requester
     by = request.requested_by_id
+    barred = superiors_who_decided(request)
     permission = (
         handler.approve_permission if (handler := handler_for(request.subject_type)) else None
     )
@@ -553,16 +590,16 @@ def resolve_levels(level: Mapping[str, Any], request: ApprovalRequest) -> list[R
             [Resolved(u) for u in holders_reaching(param, permission, requester)] if param else []
         )
     elif rule == "line_manager" and requester is not None:
-        candidates = _head_resolved(requester.manager_id, requester, by)
+        candidates = _head_resolved(requester.manager_id, requester, by, barred)
     elif rule == "department_head" and requester is not None and requester.department is not None:
-        candidates = _head_resolved(requester.department.head_id, requester, by)
+        candidates = _head_resolved(requester.department.head_id, requester, by, barred)
     elif rule == "branch_head" and requester is not None and requester.branch is not None:
-        candidates = _head_resolved(requester.branch.head_id, requester, by)
+        candidates = _head_resolved(requester.branch.head_id, requester, by, barred)
     seen: set[uuid.UUID] = set()
     result = []
     for item in candidates:
         user = item.user
-        if user.pk in seen or user.pk == by:
+        if user.pk in seen or user.pk == by or user.pk in barred:
             continue
         if requester is not None and user.employee_id == requester.pk:
             continue
@@ -578,19 +615,33 @@ def resolve_approvers(level: Mapping[str, Any], request: ApprovalRequest) -> lis
 # --- superiors and notices ----------------------------------------------------------------------
 
 
+def _above_requester(request: ApprovalRequest, user: Any) -> bool:
+    employee_id = getattr(user, "employee_id", None)
+    return (
+        employee_id is not None
+        and request.requester_id is not None
+        and employee_id != request.requester_id
+        and user.pk != request.requested_by_id
+        and employee_id in manager_chain(request.requester_id)
+    )
+
+
 def is_superior(request: ApprovalRequest, user: Any) -> bool:
     """Above the requester in the reporting line, on a request that is still open. A closed
     request is no longer the superior's business (they keep access through a step they decided)."""
-    employee_id = getattr(user, "employee_id", None)
-    if (
-        employee_id is None
-        or request.requester_id is None
-        or request.status not in ApprovalRequest.OPEN
-        or user.pk == request.requested_by_id
-    ):
-        return False
-    return employee_id != request.requester_id and employee_id in manager_chain(
-        request.requester_id
+    return request.status in ApprovalRequest.OPEN and _above_requester(request, user)
+
+
+def superiors_who_decided(request: ApprovalRequest) -> frozenset[Any]:
+    """Users who stepped in as superior and decided a level of this request. They do not decide
+    a later level either, as superior or as the person a rule names (BR-61 c): the level goes to
+    the next person up the line, or waits for a higher superior."""
+    if request.pk is None:
+        return frozenset()
+    return frozenset(
+        request.steps.filter(
+            decided_as=ApprovalStep.DecidedAs.SUPERIOR, decision__in=["approved", "rejected"]
+        ).values_list("approver_id", flat=True)
     )
 
 
@@ -890,6 +941,9 @@ def decide(
         raise ValidationFailed(details=[_error("decision", "INVALID", "Approve or reject.")])
     request = _locked(request_id)
     if not _is_involved(request, user):
+        if request.status not in ApprovalRequest.OPEN and _above_requester(request, user):
+            # Someone above the requester lost a race: the request was settled a moment ago.
+            raise StateInvalid("This request was just decided. Open it again to see the outcome.")
         raise NotFound("Request not found.")
     handler = _handler(request.subject_type)
     ensure_enabled(handler.module, handler.feature)
@@ -935,6 +989,8 @@ def decide(
         )
     elif request.status != ApprovalRequest.Status.PENDING:
         raise StateInvalid("This request is no longer waiting for a decision.")
+    elif user.pk in superiors_who_decided(request):
+        raise StateInvalid("You already decided an earlier level of this request.")
     step.decision = decision
     step.comment = text
     step.decided_at = now
@@ -1120,7 +1176,11 @@ def _reroute_one(request_id: Any, user_pk: uuid.UUID) -> bool:
         if request.status not in ApprovalRequest.OPEN:
             return False
         steps = list(
-            request.steps.select_for_update().filter(approver_id=user_pk, decision__isnull=True)
+            request.steps.select_for_update().filter(
+                approver_id=user_pk,
+                decision__isnull=True,
+                level_order=request.current_level,
+            )
         )
         if not steps:
             return False
@@ -1209,8 +1269,9 @@ def history(user: Any, status: str = "") -> QuerySet[ApprovalRequest]:
 
 
 def request_for(user: Any, request_id: uuid.UUID | str) -> ApprovalRequest:
-    """A request the user may see: they requested it, were asked to decide it, or the subject's
-    module says they may see the subject. Anyone else gets 404. A disabled module is 403."""
+    """A request the user may see: they requested it, were asked to decide it, are above the
+    requester in the reporting line (while it is open), or the subject's module says they may see
+    the subject. Anyone else gets 404. A disabled module is 403."""
     try:
         request = ApprovalRequest.objects.select_related("requested_by", "requester").get(
             pk=request_id
@@ -1345,7 +1406,8 @@ def latest_request_for(subject_type: str, subject_id: Any) -> ApprovalRequest | 
 
 
 def is_participant(user: Any, subject_type: str, subject_id: Any) -> bool:
-    """Whether ``user`` requested or was asked to decide the latest request of a subject."""
+    """Whether ``user`` requested the latest request of a subject, was asked to decide it, or is
+    above the requester in the reporting line while it is open."""
     request = latest_request_for(subject_type, subject_id)
     return request is not None and _is_involved(request, user)
 

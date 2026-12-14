@@ -948,20 +948,27 @@ def tell_of_notice(application: LeaveApplication) -> None:
     own = active_user_for_employee(employee.pk)
     if own is not None:
         recipients.pop(own.pk, None)
+    from orgflow.modules.leave.policies import may_view
+
+    # The link goes only to people who can open the application; the others still hear of it.
+    with_link = [pk for pk, user in recipients.items() if may_view(user, application)]
+    without_link = [pk for pk in recipients if pk not in with_link]
+    body = (
+        f"{application.leave_type.name}, "
+        f"{format_range(application.start_date, application.end_date)}"
+    )
     try:
-        notify(
-            list(recipients),
-            source_module=MODULE,
-            kind="leave.notice",
-            title=f"{employee.full_name} will be on leave",
-            body=(
-                f"{application.leave_type.name}, "
-                f"{format_range(application.start_date, application.end_date)}"
-            ),
-            link=f"/leave/applications/{application.pk}",
-            subject_type=SUBJECT,
-            subject_id=application.pk,
-        )
+        for ids, link in ((with_link, f"/leave/applications/{application.pk}"), (without_link, "")):
+            notify(
+                ids,
+                source_module=MODULE,
+                kind="leave.notice",
+                title=f"{employee.full_name} will be on leave",
+                body=body,
+                link=link,
+                subject_type=SUBJECT,
+                subject_id=application.pk,
+            )
     except (ModuleDisabled, FeatureDisabled):
         return  # BR-98: nothing is created while notifications are switched off
 

@@ -995,6 +995,32 @@ describe("superiors and notices", () => {
     ).toBeTruthy();
   });
 
+  it("words the escalation by its reason", async () => {
+    asUser({});
+    const step = (reason: string, id: string) => ({
+      level: 1,
+      approver: { id, name: "Alice Roy" },
+      decided_as: "approver",
+      escalated_from: { id: "e3", name: "Carol Khan" },
+      escalation_reason: reason,
+      decision: null,
+      closed: false,
+      comment: "",
+      decided_at: null,
+    });
+    fake.details.ar12 = approvalDetail("ar12", {
+      steps: [step("inactive_employee", "u2"), step("decided_earlier", "u4")],
+    });
+    await app();
+    await go("/approval/ar12");
+    expect(
+      await screen.findByText("Sent to Alice Roy because Carol Khan is no longer active"),
+    ).toBeTruthy();
+    expect(
+      screen.getByText("Sent to Alice Roy because Carol Khan already decided an earlier level"),
+    ).toBeTruthy();
+  });
+
   describe("leave notice", () => {
     async function fillRequest() {
       await app();
