@@ -405,3 +405,13 @@ def test_purge_removes_only_old_unlinked_uploads(
     assert (files_dir / linked.storage_key).exists() and (files_dir / fresh.storage_key).exists()
     assert AuditEntry.objects.filter(action="file.purge", entity_id=str(old.pk)).exists()
     assert services.purge_unlinked() == 0
+
+
+def test_an_unlinked_file_follows_its_purpose_module_too(lw: LeaveWorld) -> None:
+    file_id = upload(lw, "dina").json()["id"]
+    module_services.set_module("leave", False, actor=SYSTEM_ACTOR)
+    response = lw.client("dina").get(f"{V}files/{file_id}")
+    assert response.json()["error"]["code"] == "MODULE_DISABLED"
+    assert lw.client("bob").get(f"{V}files/{file_id}").status_code == 404  # still no oracle
+    module_services.set_module("leave", True, actor=SYSTEM_ACTOR)
+    assert lw.client("dina").get(f"{V}files/{file_id}").status_code == 200

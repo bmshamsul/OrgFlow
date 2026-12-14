@@ -213,7 +213,13 @@ def may_read(file: FileObject, user: Any) -> bool:
     anyone else gets "not found" whether or not the file exists."""
     links = list(file.links.all())
     if not links:
-        return bool(file.uploaded_by_id == user.pk)
+        if file.uploaded_by_id != user.pk:
+            return False
+        # The uploader's own unattached file follows its purpose's module and feature too.
+        own = policy_for(file.purpose)
+        if own is not None:
+            ensure_enabled(own.module, own.feature)
+        return True
     for item in links:
         policy = policy_for(item.purpose)
         if policy is None:

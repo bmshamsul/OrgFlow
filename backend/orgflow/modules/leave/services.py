@@ -804,6 +804,9 @@ def apply(
             details=[_error("reason", "INVALID", "Use at most 1000 characters.")]
         )
     attachment = _attachment_id(data.get("attachment_file_id"))
+    if resubmission_of is not None:
+        # Same lock order as cancel(): the application row first, then the employee lock.
+        LeaveApplication.objects.select_for_update().filter(pk=resubmission_of).exists()
     lock_employee(employee.pk)
     result = evaluate(employee.pk, leave_type, start, end, half_day)
     problems = list(result.problems)
