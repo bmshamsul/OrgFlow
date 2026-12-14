@@ -223,13 +223,17 @@ export function ApprovalWorkflowsPage() {
   const users = useAccountDirectory(mayPickUsers);
   const roles = useRoles(mayPickRoles);
   if (!available) return <NotFound />;
+  // You cannot name yourself, and the Administrator access level cannot approve (it is not a data
+  // viewer); the server refuses both, so they are not offered.
   const people = mayPickUsers
     ? [...(users.data?.values() ?? [])]
-        .filter((u) => u.is_active)
+        .filter((u) => u.is_active && u.id !== me?.user.id)
         .map((u) => ({ value: u.id, label: u.display_name || u.email, keywords: u.email }))
     : null;
   const accessLevels = mayPickRoles
-    ? (roles.data ?? []).filter((r) => r.is_active).map((r) => ({ value: r.id, label: r.name }))
+    ? (roles.data ?? [])
+        .filter((r) => r.is_active && !r.is_system)
+        .map((r) => ({ value: r.id, label: r.name }))
     : null;
   return (
     <Page title={t("approvalWorkflows")} description={t("approvalWorkflowsDescription")}>

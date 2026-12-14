@@ -18,6 +18,8 @@ export type Step = {
   level: number;
   approver: Person;
   decision: string | null;
+  /** Another approver settled the level, or the request ended: this step will not be decided. */
+  closed: boolean;
   comment: string;
   decided_at: string | null;
 };
@@ -58,6 +60,14 @@ export function ApprovalStatus({ status }: { status: string }) {
         ? "warning"
         : "neutral";
   return <StatusPill label={statusLabel(status)} tone={tone} />;
+}
+
+/** The steps worth showing: decided ones, and the ones still being waited for. A step whose level
+ * someone else settled (``closed``) is not shown as waiting, as on the web. */
+export function visibleSteps(detail: Pick<Detail, "status" | "steps">): Step[] {
+  return detail.steps.filter(
+    (s) => s.decision !== null || (detail.status === "pending" && !s.closed),
+  );
 }
 
 export function decisionLabel(decision: string): string {

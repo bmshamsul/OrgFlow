@@ -6,6 +6,7 @@ level has no approver is blocked and administrators are told; it is never approv
 Decisions lock the request row, so two approvers cannot both act on the same level.
 """
 
+import logging
 import uuid
 from collections.abc import Iterable, Mapping
 from typing import Any
@@ -17,6 +18,8 @@ from django.db.models import F, Q, QuerySet
 from orgflow.common import clock
 from orgflow.common.errors import (
     Conflict,
+    FeatureDisabled,
+    ModuleDisabled,
     NotFound,
     PermissionDenied,
     StateInvalid,
@@ -26,9 +29,11 @@ from orgflow.modules.accounts.interface import (
     active_user_for_employee,
     active_users_by_ids,
     active_users_holding,
-    active_users_with_role,
+    holders_reaching,
+    resolve,
+    role_grants_permission,
+    role_is_administrator,
     role_labels,
-    user_exists,
     user_labels,
 )
 from orgflow.modules.approvals.handlers import (
@@ -53,6 +58,7 @@ from orgflow.modules.modules.interface import (
 from orgflow.modules.notifications.interface import notify
 from orgflow.modules.people.interface import employee as find_employee
 
+logger = logging.getLogger("orgflow.approvals")
 MODULE = "approvals"
 ENTITY = "approval_request"
 WORKFLOW_ENTITY = "approval_workflow"
@@ -85,6 +91,16 @@ def consume_subject(subject_type: str) -> ApprovalSubjectHandler:
 def enabled_subject_modules() -> list[str]:
     runtime = current()
     return [m.key for m in runtime.registry if runtime.state.is_module_enabled(m.key)]
+
+
+def enabled_subject_types() -> list[str]:
+    """Subject types whose module and feature are both enabled (the only ones shown or acted on)."""
+    enabled = set(enabled_subject_modules())
+    return [
+        t
+        for t in registered_subject_types()
+        if (h := handler_for(t)) is not None and h.module in enabled and _feature_on(h)
+    ]
 
 
 def request_link(request_id: Any) -> str:
@@ -209,23 +225,28 @@ def workflow_body(subject_type: str) -> dict[str, Any]:
 
 
 def workflows_visible() -> list[dict[str, Any]]:
-    enabled = set(enabled_subject_modules())
-    return [
-        workflow_body(t)
-        for t in registered_subject_types()
-        if (h := handler_for(t)) is not None and h.module in enabled and _feature_on(h)
-    ]
+    return [workflow_body(t) for t in enabled_subject_types()]
 
 
 def _feature_on(handler: ApprovalSubjectHandler) -> bool:
     return handler.feature is None or current().state.is_feature_enabled(handler.feature)
 
 
-def _validate_levels(raw: Any) -> list[dict[str, Any]]:
+def _validate_levels(
+    raw: Any, handler: ApprovalSubjectHandler, actor: Actor
+) -> list[dict[str, Any]]:
+    """Check the levels of a workflow before it is saved.
+
+    Approvers named directly (a user, or an access level) must be allowed to approve this kind of
+    request: they hold the consumer's approve permission. The person saving the workflow cannot
+    name themselves, and the built-in Administrator access level is never an approver (it is not a
+    data viewer). Organizational rules (line manager, department head, branch head) follow the
+    requester's place in the organization by design (BR-61) and need no permission."""
     if not isinstance(raw, list) or not 1 <= len(raw) <= MAX_LEVELS:
         raise ValidationFailed(
             details=[_error("levels", "INVALID", f"Add between 1 and {MAX_LEVELS} levels.")]
         )
+    permission = handler.approve_permission
     clean: list[dict[str, Any]] = []
     for index, item in enumerate(raw):
         field = f"levels[{index}]"
@@ -238,15 +259,9 @@ def _validate_levels(raw: Any) -> list[dict[str, Any]]:
             )
         param = str(item.get("rule_param") or "").strip()
         if rule == "user":
-            if not user_exists(param or "-"):
-                raise ValidationFailed(
-                    details=[_error(f"{field}.rule_param", "INVALID", "Choose an active user.")]
-                )
+            _check_user_approver(f"{field}.rule_param", param, permission, actor)
         elif rule == "role":
-            if not role_labels([param]):
-                raise ValidationFailed(
-                    details=[_error(f"{field}.rule_param", "INVALID", "Choose an access level.")]
-                )
+            _check_role_approver(f"{field}.rule_param", param, permission)
         else:
             param = ""
         name = str(item.get("name") or "").strip()
@@ -258,12 +273,66 @@ def _validate_levels(raw: Any) -> list[dict[str, Any]]:
     return clean
 
 
+def _check_user_approver(field: str, param: str, permission: str | None, actor: Actor) -> None:
+    found = active_users_by_ids([param]) if param else []
+    if not found:
+        raise ValidationFailed(details=[_error(field, "INVALID", "Choose an active user.")])
+    user = found[0]
+    if actor.user_id is not None and user.pk == actor.user_id:
+        raise ValidationFailed(
+            details=[
+                _error(
+                    field,
+                    "SELF_APPROVER",
+                    "You cannot name yourself as an approver. Choose someone else.",
+                )
+            ]
+        )
+    if permission is not None and resolve(user, permission).empty:
+        raise ValidationFailed(
+            details=[
+                _error(
+                    field,
+                    "NOT_AN_APPROVER",
+                    "This person is not allowed to approve this kind of request. "
+                    "Give them an access level that includes it first.",
+                )
+            ]
+        )
+
+
+def _check_role_approver(field: str, param: str, permission: str | None) -> None:
+    if not role_labels([param]):
+        raise ValidationFailed(details=[_error(field, "INVALID", "Choose an access level.")])
+    if role_is_administrator(param):
+        raise ValidationFailed(
+            details=[
+                _error(
+                    field,
+                    "ADMINISTRATOR_ROLE",
+                    "The Administrator access level cannot approve requests. "
+                    "Choose an access level made for approving.",
+                )
+            ]
+        )
+    if permission is not None and not role_grants_permission(param, permission):
+        raise ValidationFailed(
+            details=[
+                _error(
+                    field,
+                    "NOT_AN_APPROVER",
+                    "This access level does not include approving this kind of request.",
+                )
+            ]
+        )
+
+
 @transaction.atomic
 def put_workflow(subject_type: str, data: Mapping[str, Any], *, actor: Actor) -> dict[str, Any]:
     """Replace a workflow's name, switch and levels. Requests already submitted keep the levels
     they were submitted with (BR-60)."""
     handler = consume_subject(subject_type)
-    levels = _validate_levels(data.get("levels"))
+    levels = _validate_levels(data.get("levels"), handler, actor)
     name = data.get("name", handler.workflow_name)
     if not isinstance(name, str) or not name.strip() or len(name) > 150:
         raise ValidationFailed(
@@ -298,7 +367,35 @@ def put_workflow(subject_type: str, data: Mapping[str, Any], *, actor: Actor) ->
         after=after,
         context={"subject_type": subject_type},
     )
+    _reresolve_blocked(subject_type, workflow, actor)
     return workflow_body(subject_type)
+
+
+def _reresolve_blocked(subject_type: str, workflow: ApprovalWorkflow, actor: Actor) -> None:
+    """BR-64 way out: after a workflow is saved, requests blocked for lack of an approver try again.
+
+    A blocked request adopts the saved workflow when it still has the level the request is stuck
+    at; levels already decided are history and stay as they were. Nobody is notified again when
+    the level still has no approver."""
+    snapshot = _snapshot_of(workflow)
+    blocked = list(
+        ApprovalRequest.objects.select_for_update()
+        .filter(subject_type=subject_type, status=ApprovalRequest.Status.BLOCKED)
+        .order_by("created_at", "id")
+    )
+    for request in blocked:
+        if any(x["order"] == request.current_level for x in snapshot["levels"]):
+            request.workflow = snapshot
+        request.save()
+        record(
+            module=MODULE,
+            action="approval.retry",
+            entity_type=ENTITY,
+            entity_id=request.pk,
+            actor=actor,
+            context={"level": request.current_level, "reason": "workflow saved"},
+        )
+        _open_level(request, request.current_level, actor=actor, quiet=True)
 
 
 # --- resolution ---------------------------------------------------------------------------------
@@ -311,14 +408,24 @@ def _head_user(employee_id: Any) -> Any:
 
 def resolve_approvers(level: Mapping[str, Any], request: ApprovalRequest) -> list[Any]:
     """Active users who may decide ``level`` (BR-61). The requester never decides their own request
-    (BR-63): they are removed, and a level left with nobody is blocked, not skipped."""
+    (BR-63): they are removed, and a level left with nobody is blocked, not skipped.
+
+    Approvers are fixed when a level opens: people who gain the role later are not added to a
+    level that is already waiting."""
     rule, param = level["approver_rule"], level.get("rule_param", "")
     candidates: list[Any] = []
     requester = request.requester
+    permission = (
+        handler.approve_permission if (handler := handler_for(request.subject_type)) else None
+    )
     if rule == "user":
-        candidates = active_users_by_ids([param]) if param else []
+        candidates = [
+            u
+            for u in (active_users_by_ids([param]) if param else [])
+            if permission is None or not resolve(u, permission).empty
+        ]
     elif rule == "role":
-        candidates = active_users_with_role(param) if param else []
+        candidates = holders_reaching(param, permission, requester) if param else []
     elif rule == "line_manager" and requester is not None:
         candidates = [u] if (u := _head_user(requester.manager_id)) else []
     elif rule == "department_head" and requester is not None and requester.department is not None:
@@ -355,19 +462,26 @@ def _notify(
     body: str = "",
     link: str | None = None,
 ) -> None:
-    notify(
-        recipients,
-        source_module=request.subject_module,
-        kind=kind,
-        title=title,
-        body=body,
-        link=link if link is not None else request_link(request.pk),
-        subject_type=ENTITY,
-        subject_id=request.pk,
-    )
+    try:
+        notify(
+            recipients,
+            source_module=request.subject_module,
+            kind=kind,
+            title=title,
+            body=body,
+            link=link if link is not None else request_link(request.pk),
+            subject_type=ENTITY,
+            subject_id=request.pk,
+        )
+    except (ModuleDisabled, FeatureDisabled):
+        # BR-98: nothing is created for a module or feature that is switched off. The state of the
+        # request is still kept right; people see it when the module is back.
+        return
 
 
-def _open_level(request: ApprovalRequest, order: int, *, actor: Actor, reason: str = "") -> None:
+def _open_level(
+    request: ApprovalRequest, order: int, *, actor: Actor, reason: str = "", quiet: bool = False
+) -> None:
     """Resolve and create the steps of one level, or block the request when nobody can approve."""
     level = _level(request, order)
     already = set(request.steps.filter(level_order=order).values_list("approver_id", flat=True))
@@ -376,6 +490,8 @@ def _open_level(request: ApprovalRequest, order: int, *, actor: Actor, reason: s
     if not approvers:
         request.status = ApprovalRequest.Status.BLOCKED
         request.save()
+        if quiet:
+            return
         record(
             module=MODULE,
             action="approval.block",
@@ -554,7 +670,7 @@ def decide(
         request.status = ApprovalRequest.Status.REJECTED
         request.decided_at = now
         request.save()
-        handler.on_rejected(request.subject_id, str(request.pk), text)
+        handler.on_rejected(request.subject_id, str(request.pk), text, user)
         _notify(
             [request.requested_by_id],
             request,
@@ -570,7 +686,7 @@ def decide(
     request.status = ApprovalRequest.Status.APPROVED
     request.decided_at = now
     request.save()
-    handler.on_approved(request.subject_id, str(request.pk))
+    handler.on_approved(request.subject_id, str(request.pk), user)
     _notify(
         [request.requested_by_id], request, "approval.approved", "Request approved", request.title
     )
@@ -585,12 +701,16 @@ def cancel_request(request_id: uuid.UUID | str, user: Any) -> ApprovalRequest:
         raise NotFound("Request not found.")
     handler = _handler(request.subject_type)
     ensure_enabled(handler.module, handler.feature)
-    _close_as_cancelled(request, Actor(user_id=user.pk), notify_subject=handler)
+    _close_as_cancelled(request, Actor(user_id=user.pk), notify_subject=handler, user=user)
     return request
 
 
 def _close_as_cancelled(
-    request: ApprovalRequest, actor: Actor, *, notify_subject: ApprovalSubjectHandler | None
+    request: ApprovalRequest,
+    actor: Actor,
+    *,
+    notify_subject: ApprovalSubjectHandler | None,
+    user: Any = None,
 ) -> None:
     if request.status not in ApprovalRequest.OPEN:
         raise StateInvalid("This request is already closed.")
@@ -610,7 +730,7 @@ def _close_as_cancelled(
         actor=actor,
     )
     if notify_subject is not None:
-        notify_subject.on_cancelled(request.subject_id, str(request.pk))
+        notify_subject.on_cancelled(request.subject_id, str(request.pk), user)
     _notify(waiting, request, "approval.cancelled", "Request withdrawn", request.title)
 
 
@@ -630,6 +750,21 @@ def cancel_open_request(subject_type: str, subject_id: Any, *, actor: Actor) -> 
         return False
     _close_as_cancelled(request, actor, notify_subject=None)
     return True
+
+
+def lock_open_request(subject_type: str, subject_id: Any) -> bool:
+    """Lock the open request of a subject, if there is one (call inside a transaction).
+
+    Lock order is always request, then the subject record, then its owner's lock. A subject module
+    that changes a record which may have an open request calls this first, so a decision and a
+    withdrawal cannot wait on each other. Returns whether an open request exists."""
+    return (
+        ApprovalRequest.objects.select_for_update(of=("self",))
+        .filter(
+            subject_type=subject_type, subject_id=str(subject_id), status__in=ApprovalRequest.OPEN
+        )
+        .exists()
+    )
 
 
 @transaction.atomic
@@ -663,10 +798,10 @@ def add_comment(request_id: uuid.UUID | str, user: Any, body: Any) -> ApprovalCo
 
 
 def reroute_steps_of(user_id: str) -> int:
-    user_pk = uuid.UUID(user_id)
     """Re-resolve the open steps of a deactivated approver. A level left without any open step is
-    resolved again by its rule; if nobody remains the request is blocked. Returns the number of
-    requests touched."""
+    resolved again by its rule; if nobody remains the request is blocked. One failing request does
+    not stop the others. Returns the number of requests touched."""
+    user_pk = uuid.UUID(user_id)
     touched = 0
     ids = list(
         ApprovalStep.objects.filter(
@@ -678,55 +813,60 @@ def reroute_steps_of(user_id: str) -> int:
         .distinct()
     )
     for request_id in ids:
-        with transaction.atomic():
-            request = _locked(request_id)
-            if request.status not in ApprovalRequest.OPEN:
-                continue
-            steps = list(
-                request.steps.select_for_update().filter(approver_id=user_pk, decision__isnull=True)
-            )
-            if not steps:
-                continue
-            now = clock.now()
-            for step in steps:
-                step.decision = ApprovalStep.Decision.SKIPPED
-                step.comment = "The approver's account was deactivated."
-                step.decided_at = now
-                step.save()
-            still_open = request.steps.filter(
-                level_order=request.current_level, decision__isnull=True
-            ).exists()
-            record(
-                module=MODULE,
-                action="approval.reroute",
-                entity_type=ENTITY,
-                entity_id=request.pk,
-                actor=SYSTEM_ACTOR,
-                context={"level": request.current_level, "reason": "approver deactivated"},
-            )
-            if not still_open:
-                _open_level(
-                    request,
-                    request.current_level,
-                    actor=SYSTEM_ACTOR,
-                    reason="approver deactivated",
-                )
-            touched += 1
+        try:
+            if _reroute_one(request_id, user_pk):
+                touched += 1
+        except Exception:
+            logger.exception("could not re-route approval request %s", request_id)
     return touched
+
+
+def _reroute_one(request_id: Any, user_pk: uuid.UUID) -> bool:
+    with transaction.atomic():
+        request = _locked(request_id)
+        if request.status not in ApprovalRequest.OPEN:
+            return False
+        steps = list(
+            request.steps.select_for_update().filter(approver_id=user_pk, decision__isnull=True)
+        )
+        if not steps:
+            return False
+        now = clock.now()
+        for step in steps:
+            step.decision = ApprovalStep.Decision.SKIPPED
+            step.comment = "The approver's account was deactivated."
+            step.decided_at = now
+            step.save()
+        still_open = request.steps.filter(
+            level_order=request.current_level, decision__isnull=True
+        ).exists()
+        record(
+            module=MODULE,
+            action="approval.reroute",
+            entity_type=ENTITY,
+            entity_id=request.pk,
+            actor=SYSTEM_ACTOR,
+            context={"level": request.current_level, "reason": "approver deactivated"},
+        )
+        if not still_open:
+            _open_level(
+                request, request.current_level, actor=SYSTEM_ACTOR, reason="approver deactivated"
+            )
+        return True
 
 
 # --- reads --------------------------------------------------------------------------------------
 
 
 def inbox(user: Any) -> QuerySet[ApprovalStep]:
-    """Steps waiting for ``user`` on pending requests of enabled modules."""
+    """Steps waiting for ``user`` on pending requests of enabled modules and features."""
     return (
         ApprovalStep.objects.filter(
             approver_id=user.pk,
             decision__isnull=True,
             request__status=ApprovalRequest.Status.PENDING,
             level_order=F("request__current_level"),
-            request__subject_module__in=enabled_subject_modules(),
+            request__subject_type__in=enabled_subject_types(),
         )
         .select_related("request", "request__requested_by")
         .order_by("-request__created_at", "id")
@@ -734,11 +874,11 @@ def inbox(user: Any) -> QuerySet[ApprovalStep]:
 
 
 def history(user: Any, status: str = "") -> QuerySet[ApprovalRequest]:
-    """Requests the user submitted or decided, of enabled modules."""
+    """Requests the user submitted or decided, of enabled modules and features."""
     queryset = ApprovalRequest.objects.filter(
         Q(requested_by_id=user.pk)
         | Q(steps__approver_id=user.pk, steps__decision__in=["approved", "rejected"]),
-        subject_module__in=enabled_subject_modules(),
+        subject_type__in=enabled_subject_types(),
     ).distinct()
     if status:
         queryset = queryset.filter(status=status)
@@ -804,6 +944,13 @@ def detail(request: ApprovalRequest, user: Any) -> dict[str, Any]:
                 "level": s.level_order,
                 "approver": {"id": s.approver_id, "name": labels.get(s.approver_id, "")},
                 "decision": s.decision,
+                # Never going to be decided: another approver settled the level, or the request
+                # ended. Clients show these as "not needed", not as "waiting".
+                "closed": s.decision is None
+                and (
+                    request.status not in ApprovalRequest.OPEN
+                    or s.level_order != request.current_level
+                ),
                 "comment": s.comment,
                 "decided_at": s.decided_at,
             }
@@ -818,7 +965,7 @@ def detail(request: ApprovalRequest, user: Any) -> dict[str, Any]:
             }
             for c in comments
         ],
-        "subject": dict(handler.describe(request.subject_id)),
+        "subject": dict(handler.describe(request.subject_id, user)),
     }
 
 
@@ -848,6 +995,12 @@ def is_participant(user: Any, subject_type: str, subject_id: Any) -> bool:
     """Whether ``user`` requested or was asked to decide the latest request of a subject."""
     request = latest_request_for(subject_type, subject_id)
     return request is not None and _is_participant(request, user)
+
+
+def is_approver(user: Any, subject_type: str, subject_id: Any) -> bool:
+    """Whether ``user`` was asked to decide the latest request of a subject."""
+    request = latest_request_for(subject_type, subject_id)
+    return request is not None and request.steps.filter(approver_id=user.pk).exists()
 
 
 def pending_count(user: Any) -> int:

@@ -5,6 +5,7 @@ import {
   leaveTypesList,
   type Holiday,
   type LeaveType,
+  type Me,
 } from "@orgflow/api-client";
 import { useQuery } from "@tanstack/react-query";
 
@@ -13,8 +14,9 @@ import { formatDate } from "./format";
 import { featureOn, moduleOn } from "./permissions";
 import { useSession } from "./session";
 
-/** Modules that consume the approvals service: the Approvals area exists only while one is on. */
-export const APPROVAL_CONSUMERS = ["leave"] as const;
+/** Consumers of the approvals service: the Approvals area exists only while one has its module and
+ * the feature that submits requests switched on (the server hides requests of an off feature). */
+export const APPROVAL_CONSUMERS = [{ module: "leave", feature: "applications" }] as const;
 
 /** The API types many nested objects as free-form maps; these are the shapes it really sends. */
 export type TypeRef = { id: string; name: string; code: string; color: number; paid: boolean };
@@ -62,9 +64,15 @@ export function isoDate(date: Date): string {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
+export function approvalsAvailable(me: Me | null | undefined): boolean {
+  return APPROVAL_CONSUMERS.some(
+    (consumer) => moduleOn(me, consumer.module) && featureOn(me, consumer.module, consumer.feature),
+  );
+}
+
 export function useApprovalsAvailable(): boolean {
   const { me } = useSession();
-  return APPROVAL_CONSUMERS.some((key) => moduleOn(me, key));
+  return approvalsAvailable(me);
 }
 
 export function useLeaveOn(feature?: string): boolean {

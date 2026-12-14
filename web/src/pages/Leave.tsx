@@ -6,6 +6,7 @@ import {
   leaveMyApplicationsCreate,
   leaveMyApplicationsGet,
   leaveMyApplicationsList,
+  leaveMyApplicationsResubmit,
   leaveMyBalances,
   leaveMyPreview,
   type LeaveApplication,
@@ -13,7 +14,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarPlus, ChevronLeft, ChevronRight, Paperclip, X } from "lucide-react";
 import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
 import { ApiError, call } from "../api";
 import { Combobox } from "../components/Combobox";
@@ -331,6 +332,25 @@ export function LeaveRequest() {
   const [file, setFile] = useState<Attachment | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  // "Apply again" (BR-65): the rejected application is the starting point of the new one.
+  const again = useSearchParams()[0].get("again") ?? "";
+  const previous = useQuery({
+    enabled: on && Boolean(again),
+    queryKey: ["leave", "application-again", again],
+    retry: false,
+    queryFn: () => call(leaveMyApplicationsGet({ path: { application_id: again } })),
+  });
+  const [prefilled, setPrefilled] = useState(false);
+  const old = previous.data;
+  if (old && !prefilled) {
+    // Adopted once, while rendering, the moment the rejected application arrives.
+    setPrefilled(true);
+    setTypeId(as<TypeRef>(old.leave_type).id);
+    setStart(old.start_date);
+    setEnd(old.end_date);
+    setHalf(old.half_day);
+    setReason(old.reason);
+  }
 
   const type = (types.data ?? []).find((x) => x.id === typeId);
   const range = Boolean(typeId && start && end && end >= start);
@@ -349,12 +369,14 @@ export function LeaveRequest() {
     retry: false,
   });
   const submit = useMutation({
-    mutationFn: () =>
-      call(
-        leaveMyApplicationsCreate({
-          body: { ...body, reason: reason.trim(), attachment_file_id: file?.id ?? null },
-        }),
-      ),
+    mutationFn: () => {
+      const data = { ...body, reason: reason.trim(), attachment_file_id: file?.id ?? null };
+      return call(
+        again
+          ? leaveMyApplicationsResubmit({ path: { application_id: again }, body: data })
+          : leaveMyApplicationsCreate({ body: data }),
+      );
+    },
     onSuccess: () => {
       toast(t("leaveRequested"));
       refresh();
@@ -363,6 +385,9 @@ export function LeaveRequest() {
   });
 
   if (!on || !can(me, "leave.application.apply")) return <NotFound />;
+  if (again && (previous.isPending || previous.isFetching) && !prefilled) return <Loading />;
+  if (again && (previous.error || (previous.data && !previous.data.can_resubmit)))
+    return <NotFound />;
 
   const problems = as<Problem[]>(preview.data?.problems ?? []);
   const years = as<YearPreview[]>(preview.data?.years ?? []);
@@ -391,8 +416,8 @@ export function LeaveRequest() {
 
   return (
     <Page
-      title={t("requestLeave")}
-      description={t("requestLeaveDescription")}
+      title={again ? t("applyAgain") : t("requestLeave")}
+      description={again ? t("applyAgainDescription") : t("requestLeaveDescription")}
       back={{ to: "/leave", label: t("myLeave") }}
     >
       <form
@@ -601,6 +626,11 @@ export function LeaveApplicationPage() {
       actions={
         <>
           <RequestStatus status={a.status} />
+          {a.can_resubmit ? (
+            <ButtonLink kind="primary" to={`/leave/request?again=${a.id}`}>
+              {t("applyAgain")}
+            </ButtonLink>
+          ) : null}
           {a.can_cancel ? (
             <Button
               onClick={() => {

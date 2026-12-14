@@ -5,14 +5,21 @@ from collections.abc import Mapping
 from typing import Any
 
 from orgflow.modules.accounts.interface import resolve
-from orgflow.modules.approvals.interface import LevelSpec, SubjectSummary, is_participant
+from orgflow.modules.approvals.interface import (
+    LevelSpec,
+    SubjectSummary,
+    is_approver,
+    is_participant,
+)
 from orgflow.modules.files.interface import links_of
 from orgflow.modules.leave import services
 from orgflow.modules.leave.models import LeaveApplication
+from orgflow.modules.modules.interface import current
 
 VIEW = "leave.application.view"
 APPLY = "leave.application.apply"
 MANAGE = "leave.application.manage"
+BALANCE_VIEW = "leave.balance.view"
 
 
 def days(value: Any) -> str:
@@ -42,6 +49,7 @@ class LeaveApprovalHandler:
     module = "leave"
     feature = "leave.applications"
     workflow_name = "Leave approval"
+    approve_permission = "leave.application.approve"
 
     def default_levels(self) -> list[LevelSpec]:
         return [LevelSpec("line_manager", "", "Line manager")]
@@ -57,7 +65,7 @@ class LeaveApprovalHandler:
             f"({days(application.days)} day{'' if application.days == 1 else 's'})",
         )
 
-    def describe(self, subject_id: str) -> Mapping[str, Any]:
+    def describe(self, subject_id: str, user: Any) -> Mapping[str, Any]:
         application = _application(subject_id)
         if application is None:
             return {"fields": [], "attachments": []}
@@ -73,10 +81,11 @@ class LeaveApprovalHandler:
         ]
         if application.reason:
             fields.append(("reason", "Reason", application.reason))
-        balance = services.balance(
-            application.employee_id, application.leave_type_id, application.start_date.year
-        )
-        fields.append(("balance", "Balance after this request", f"{days(balance)} days"))
+        if self._may_see_balance(user, application):
+            balance = services.balance(
+                application.employee_id, application.leave_type_id, application.start_date.year
+            )
+            fields.append(("balance", "Balance after this request", f"{days(balance)} days"))
         attachments = [
             {"id": f.pk, "name": f.original_name, "size": f.size}
             for f in links_of(services.SUBJECT, application.pk)
@@ -86,20 +95,32 @@ class LeaveApprovalHandler:
             "attachments": attachments,
         }
 
+    @staticmethod
+    def _may_see_balance(user: Any, application: LeaveApplication) -> bool:
+        """The balance is shown to the employee, to the people asked to decide, and to holders of
+        ``leave.balance.view`` for that employee: seeing the request is not seeing the ledger."""
+        if not current().state.is_feature_enabled(services.BALANCES):
+            return False
+        if getattr(user, "employee_id", None) == application.employee_id:
+            return True
+        if is_approver(user, services.SUBJECT, application.pk):
+            return True
+        return resolve(user, BALANCE_VIEW).contains_employee(application.employee)
+
     def can_view(self, user: Any, subject_id: str) -> bool:
         application = _application(subject_id)
         return application is not None and may_view(user, application)
 
-    def on_approved(self, subject_id: str, request_id: str) -> None:
-        services.mark_approved(subject_id, request_id)
+    def on_approved(self, subject_id: str, request_id: str, user: Any) -> None:
+        services.mark_approved(subject_id, request_id, by=user)
         self._tell(subject_id, "leave.approved", "Your leave was approved")
 
-    def on_rejected(self, subject_id: str, request_id: str, comment: str) -> None:
-        services.mark_rejected(subject_id, request_id, comment)
+    def on_rejected(self, subject_id: str, request_id: str, comment: str, user: Any) -> None:
+        services.mark_rejected(subject_id, request_id, comment, by=user)
         self._tell(subject_id, "leave.rejected", "Your leave was rejected")
 
-    def on_cancelled(self, subject_id: str, request_id: str) -> None:
-        services.mark_cancelled(subject_id, request_id)
+    def on_cancelled(self, subject_id: str, request_id: str, user: Any) -> None:
+        services.mark_cancelled(subject_id, request_id, by=user)
 
     def _tell(self, subject_id: str, kind: str, title: str) -> None:
         """The employee hears the outcome (the requester is told by the engine; this covers leave

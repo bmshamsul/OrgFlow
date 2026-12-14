@@ -27,6 +27,10 @@ MANIFEST = ModuleManifest(
         PermissionSpec(
             "leave.application.manage", "Apply for leave on behalf of others and cancel theirs."
         ),
+        PermissionSpec(
+            "leave.application.approve",
+            "Be named as an approver of leave requests (by person or by access level).",
+        ),
         PermissionSpec("leave.balance.view", "View leave balances and their history."),
         PermissionSpec("leave.balance.adjust", "Adjust leave balances."),
         PermissionSpec("leave.type.manage", "Manage leave types and holidays."),

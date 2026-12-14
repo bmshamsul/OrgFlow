@@ -17,8 +17,9 @@ _DANGEROUS = ("=", "+", "-", "@", "\t", "\r")
 def summary(
     queryset: QuerySet[LeaveApplication], start: dt.date, end: dt.date, status: str
 ) -> dict[str, Any]:
-    """Days taken inside ``start``..``end`` (an application that straddles the period counts only
-    its days inside it). ``status`` is approved, pending or all."""
+    """Days taken inside ``start``..``end``. An application inside the period counts the days
+    stored on it; one that straddles the period counts only its days inside it (counted again).
+    ``status`` is approved, pending or all."""
     statuses = {"approved": ["approved"], "pending": ["pending"], "all": ["approved", "pending"]}[
         status
     ]
@@ -29,14 +30,20 @@ def summary(
     holidays = services.holiday_dates(start, end)
     grouped: dict[tuple[Any, Any], dict[str, Any]] = {}
     for application in rows:
-        counts = services.day_counts(
-            max(application.start_date, start),
-            min(application.end_date, end),
-            half_day=application.half_day,
-            off=off,
-            holidays=holidays,
-        )
-        days = sum(counts.values(), Decimal("0"))
+        if application.start_date >= start and application.end_date <= end:
+            # Inside the period: the days the application was approved and reserved with. A later
+            # change of holidays or weekly days does not change what was granted.
+            days = application.days
+        else:
+            # Straddles the period: only the days inside it, counted again.
+            counts = services.day_counts(
+                max(application.start_date, start),
+                min(application.end_date, end),
+                half_day=application.half_day,
+                off=off,
+                holidays=holidays,
+            )
+            days = sum(counts.values(), Decimal("0"))
         if days <= 0:
             continue
         department = application.employee.department

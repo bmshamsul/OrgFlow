@@ -27,6 +27,7 @@ export type Application = {
   resubmission_of: string | null;
   created_at: string;
   can_cancel: boolean;
+  can_resubmit?: boolean;
 };
 
 export type Balance = {

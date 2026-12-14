@@ -14,6 +14,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Any
 
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.db.models import Q
 
@@ -166,7 +167,11 @@ def _compute(user: User, code: str) -> ScopeSet:
     module = runtime.registry.permission(code)[0].key
     if not runtime.state.is_module_enabled(module):
         return EMPTY
-    grants = _grants_by_code(user).get(code, [])
+    return _scope_of(user, _grants_by_code(user).get(code, []))
+
+
+def _scope_of(user: User, grants: list[_Grant]) -> ScopeSet:
+    """The scope a list of grants (all for one permission) gives ``user``."""
     if not grants:
         return EMPTY
     if any(g.scope == "organization" for g in grants):
@@ -215,6 +220,69 @@ def resolve(user: Any, code: str) -> ScopeSet:
     if code not in cache:
         cache[code] = _compute(user, code)
     return cache[code]
+
+
+def _targets_reach(assignment: UserRole, employee: Any) -> bool:
+    """An assignment without targets reaches everyone its grants reach; with targets, the employee
+    must be inside one of them (a department, with sub-departments when asked, or a branch)."""
+    targets = list(assignment.targets.all())
+    if not targets:
+        return True
+    if employee is None:
+        return False
+    for target in targets:
+        if target.kind == "department" and target.department is not None:
+            if not target.department.is_active:
+                continue
+            if employee.department_id == target.department_id or (
+                target.include_descendants
+                and target.department_id is not None
+                and employee.department_id in subtree_ids(target.department_id)
+            ):
+                return True
+        elif target.kind == "branch" and target.branch is not None and target.branch.is_active:
+            if employee.branch_id == target.branch_id:
+                return True
+    return False
+
+
+def holders_reaching(role_id: Any, code: str | None, employee: Any) -> list[User]:
+    """Active accounts holding the active role ``role_id`` whose assignment reaches ``employee``.
+
+    Used to resolve approvers by role: the holder's assignment must have no access targets or a
+    target containing the employee's department or branch, and (when ``code`` is given) the
+    role's grant of that permission must reach the employee under its own scope."""
+    try:
+        assignments = list(
+            UserRole.objects.filter(role_id=role_id, role__is_active=True, user__is_active=True)
+            .select_related("user", "user__employee")
+            .prefetch_related("targets__department", "targets__branch")
+            .order_by("user__email")
+        )
+    except (ValueError, TypeError, DjangoValidationError):
+        return []
+    found: dict[uuid.UUID, User] = {}
+    for assignment in assignments:
+        user = assignment.user
+        if user.pk in found or not _targets_reach(assignment, employee):
+            continue
+        if code is not None:
+            runtime = current()
+            if not runtime.registry.has_permission(code) or not runtime.state.is_module_enabled(
+                runtime.registry.permission(code)[0].key
+            ):
+                continue
+            grants = [
+                g for g in _grants_by_code(user).get(code, []) if g.assignment_id == assignment.pk
+            ]
+            scope = _scope_of(user, grants)
+            if employee is None:
+                if not scope.all:
+                    continue
+            elif not scope.contains_employee(employee):
+                continue
+        found[user.pk] = user
+    return list(found.values())
 
 
 def forget(user: User) -> None:

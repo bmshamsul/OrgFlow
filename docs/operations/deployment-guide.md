@@ -34,7 +34,7 @@ This guide may be called "verified on Ubuntu 24.04" only after the PO-supplied V
 2. `mkdir -p /opt/orgflow/releases && tar -xzf orgflow-<version>.tar.gz -C /opt/orgflow/releases && mv /opt/orgflow/releases/orgflow-<version> /opt/orgflow/releases/<version>`.
 3. `python3.12 -m venv /opt/orgflow/releases/<version>/venv` then `/opt/orgflow/releases/<version>/venv/bin/pip install --require-hashes --no-deps -r /opt/orgflow/releases/<version>/requirements.lock` (every package is pinned by hash; no compiler is needed because the lock selects wheels).
 4. `ln -sfn /opt/orgflow/releases/<version> /opt/orgflow/current`.
-5. `install -d -o orgflow -g orgflow -m 0700 /var/lib/orgflow/backups` and `install -d -o root -g root -m 0750 /etc/orgflow`. Phase 1 stores no uploaded files, so there is no media directory yet.
+5. `install -d -o orgflow -g orgflow -m 0700 /var/lib/orgflow/backups`, `install -d -o orgflow -g orgflow -m 0750 /var/lib/orgflow/files` (the file store, `ORGFLOW_FILES_DIR`; nginx reads it through the `orgflow` group, so it is not world readable) and `install -d -o root -g root -m 0750 /etc/orgflow`.
 
 ## 4. Configuration
 Copy `deploy/orgflow.env.example` to `/etc/orgflow/orgflow.env` (mode 0600, owner root:root; systemd and the administrator read it as root, the service user never does) and fill in the empty values: secret key (50+ characters from a secure generator), allowed host, public URL (`https://<domain>`, exactly what the browser shows; a mismatch makes every login fail the CSRF check), database password, backup public key. Values must be plain (no spaces, quotes, `$` or backticks; generate passwords from letters and digits) because the scripts source the file in a shell. Never commit this file. The application refuses to start on an unsafe value and says which one.
@@ -47,15 +47,16 @@ Copy `deploy/orgflow.env.example` to `/etc/orgflow/orgflow.env` (mode 0600, owne
 
 ## 6. Services **[VM]**
 1. `cp deploy/systemd/*.service deploy/systemd/*.timer /etc/systemd/system/`.
-2. `systemctl daemon-reload && systemctl enable --now orgflow-web orgflow-backup.timer orgflow-check.timer`.
-3. `orgflow-web` runs gunicorn (3 workers) on `/run/orgflow/gunicorn.sock` as user `orgflow` with `NoNewPrivileges`, `ProtectSystem=strict`, `PrivateTmp`, no capabilities and no writable paths. There is **no worker unit in Phase 1**: there are no background jobs yet (DR-03 decides the mechanism later).
+2. `systemctl daemon-reload && systemctl enable --now orgflow-web orgflow-backup.timer orgflow-check.timer orgflow-purge-files.timer`.
+3. `orgflow-web` runs gunicorn (3 workers) on `/run/orgflow/gunicorn.sock` as user `orgflow` with `NoNewPrivileges`, `ProtectSystem=strict`, `PrivateTmp`, no capabilities and one writable path, the file store (`ReadWritePaths=/var/lib/orgflow/files`; keep it equal to `ORGFLOW_FILES_DIR`). `orgflow-purge-files.timer` runs `purge_unlinked_files` daily (uploads that were never attached to a record are removed after 24 hours; it has the same one writable path). There is **no worker unit yet**: there are no background jobs (DR-03 decides the mechanism later).
 4. Look at `systemd-analyze security orgflow-web` and record the exposure score in the install transcript.
 
 ## 7. nginx and HTTPS **[VM]** (the configuration was tested with nginx 1.31 locally)
 1. `cp deploy/nginx/orgflow-security-headers.conf deploy/nginx/orgflow-proxy.conf /etc/nginx/snippets/`.
 2. `sed 's/__DOMAIN__/<domain>/g' deploy/nginx/orgflow.conf.template >/etc/nginx/sites-available/orgflow && ln -s /etc/nginx/sites-available/orgflow /etc/nginx/sites-enabled/`.
 3. Certificate: `certbot certonly --webroot -w /var/www/html -d <domain>` (needs the DNS record and port 80), then `nginx -t && systemctl reload nginx`; confirm renewal with `systemctl list-timers | grep certbot`. A PO-supplied domain or a documented self-signed lab exception is required (DR-22/DR-14 follow-ups).
-4. The configuration serves the web client from `/opt/orgflow/current/web` with single-page fallback, proxies `/api/` to the socket, rate-limits `/api/v1/auth/`, sends the content security policy (the same policy as the build, plus `frame-ancestors 'none'`), HSTS, `nosniff`, and hides the server version.
+4. Files: `ORGFLOW_FILES_ACCEL_PREFIX=/protected-files` makes the API authorize a download and nginx send the file from the internal location `/protected-files/` (its `alias` is `ORGFLOW_FILES_DIR`; browsers cannot request it directly). The location adds `nosniff` and a sandbox content security policy; nginx keeps the `Content-Type` and `Content-Disposition: attachment` the API sets. Uploads go to `/api/v1/files`, where `client_max_body_size` is 12 MB (`ORGFLOW_FILES_MAX_BYTES` is 10 MB by default; keep nginx at that value plus 2 MB when you change it); every other API call keeps the 1 MB limit. With the prefix empty the API streams files itself and the location is unused.
+5. The configuration serves the web client from `/opt/orgflow/current/web` with single-page fallback, proxies `/api/` to the socket, rate-limits `/api/v1/auth/`, sends the content security policy (the same policy as the build, plus `frame-ancestors 'none'`), HSTS, `nosniff`, and hides the server version.
 
 ## 8. Verification checklist
 Local rehearsal result in brackets; every item is repeated on the VM.
@@ -63,7 +64,7 @@ Local rehearsal result in brackets; every item is repeated on the VM.
 - [ ] `https://<domain>/api/v1/health` returns 200. **This is a liveness check only** (the process is up). Database and migration state are checked by `orgflow_verify_install`. [local: 200]
 - [ ] The administrator signs in on the web; the forced password change appears; the mobile app signs in with the server URL. [local: web login with CSRF over HTTPS and the `__Host-` HttpOnly cookie]
 - [ ] The Modules page lists the modules; the optional ones show "Not available in this release".
-- [ ] `systemctl status orgflow-web orgflow-backup.timer orgflow-check.timer` active; `journalctl -u orgflow-web` shows JSON log lines with request IDs. **[VM]**
+- [ ] `systemctl status orgflow-web orgflow-backup.timer orgflow-check.timer orgflow-purge-files.timer` active; `journalctl -u orgflow-web` shows JSON log lines with request IDs. **[VM]**
 - [ ] `deploy/bin/orgflow-backup` ran once by hand, the backup was restored into a scratch database and `orgflow-verify-restore` passed (see the backup guide). [local drill passed]
 - [ ] `ss -ltnp`: only 22, 80 and 443 listen externally; PostgreSQL listens on localhost only. **[VM]**
 - [ ] `ufw status`, `ls -l /etc/orgflow/orgflow.env` (0600 root:root), `ps -o user -C gunicorn` (orgflow, not root). **[VM]**

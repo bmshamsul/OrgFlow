@@ -1,6 +1,8 @@
 """In-app notifications: own items only, consumer gate, hidden when the source module is disabled,
 read state (BR-98, BR-99)."""
 
+import datetime as dt
+
 import pytest
 
 from orgflow.common.errors import ModuleDisabled, ValidationFailed
@@ -26,8 +28,12 @@ def test_a_user_sees_only_their_own_notifications(lw: LeaveWorld) -> None:
     assert lw.client("carol").get(f"{V}notifications/unread-count").json() == {"count": 1}
 
 
-def test_newest_first_and_unread_filter(lw: LeaveWorld) -> None:
+def test_newest_first_and_unread_filter(lw: LeaveWorld, monkeypatch: pytest.MonkeyPatch) -> None:
+    from orgflow.common import clock
+
     send(lw, "dina", "first")
+    later = clock.now() + dt.timedelta(seconds=5)  # the fixed test clock never advances by itself
+    monkeypatch.setattr(clock, "now", lambda: later)
     send(lw, "dina", "second")
     client = lw.client("dina")
     items = client.get(f"{V}notifications").json()["results"]

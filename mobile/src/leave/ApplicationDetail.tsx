@@ -100,6 +100,14 @@ export function ApplicationDetail() {
         <LeaveStatus status={a.status} />
       </PageHeader>
 
+      {a.can_resubmit && own && access.request ? (
+        <Button
+          label={t("leaveApplyAgain")}
+          onPress={() => router.push({ pathname: "/leave/request", params: { again: a.id } })}
+          testID="application-again"
+        />
+      ) : null}
+
       {a.can_cancel && (own ? access.mine : access.team) ? (
         <Button
           label={t("leaveCancel")}

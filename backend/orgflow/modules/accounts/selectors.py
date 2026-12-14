@@ -6,6 +6,7 @@ from collections.abc import Iterable
 from django.core.exceptions import ValidationError
 from django.db.models import QuerySet
 
+from orgflow.modules.accounts.baseline import ADMINISTRATOR_KEY
 from orgflow.modules.accounts.models import LoginEvent, Role, User
 
 
@@ -47,6 +48,25 @@ def active_users_with_role(role_id: uuid.UUID | str) -> list[User]:
         .distinct()
         .order_by("email")
     )
+
+
+def role_is_administrator(role_id: uuid.UUID | str) -> bool:
+    """Whether the role is the built-in Administrator."""
+    if not _is_uuid(role_id):
+        return False
+    return Role.objects.filter(pk=role_id, system_key=ADMINISTRATOR_KEY).exists()
+
+
+def role_grants_permission(role_id: uuid.UUID | str, code: str) -> bool:
+    """Whether an active role grants a permission (at any scope)."""
+    if not _is_uuid(role_id):
+        return False
+    return Role.objects.filter(
+        pk=role_id,
+        is_active=True,
+        grants__permission__code=code,
+        grants__permission__is_registered=True,
+    ).exists()
 
 
 def active_users_holding(code: str) -> list[User]:

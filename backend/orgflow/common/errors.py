@@ -68,6 +68,12 @@ class PayloadTooLarge(DomainError):
     default_message = "The file is larger than the allowed size."
 
 
+class UploadLimitReached(DomainError):
+    status_code = 429
+    code = "UPLOAD_LIMIT_REACHED"
+    default_message = "Too many files are waiting to be attached. Try again later."
+
+
 class StateInvalid(DomainError):
     status_code = 409
     code = "STATE_INVALID"

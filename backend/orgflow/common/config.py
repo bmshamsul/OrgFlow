@@ -26,6 +26,20 @@ _DEV_DEFAULT_HOSTS = ("localhost", "127.0.0.1")
 FILE_TYPES = ("pdf", "png", "jpeg", "webp", "docx", "xlsx", "txt")
 DEFAULT_FILES_MAX_BYTES = 10 * 1024 * 1024
 MAX_FILES_MAX_BYTES = 100 * 1024 * 1024
+DEFAULT_UNATTACHED_COUNT = 20
+DEFAULT_UNATTACHED_BYTES = 100 * 1024 * 1024
+
+
+def _positive_int(
+    env: Mapping[str, str], name: str, default: int, maximum: int, problems: list[str]
+) -> int:
+    raw = env.get(name, "").strip()
+    if not raw:
+        return default
+    if not raw.isdigit() or not 1 <= int(raw) <= maximum:
+        problems.append(f"{name} must be a number between 1 and {maximum}")
+        return default
+    return int(raw)
 
 
 @dataclass(frozen=True)
@@ -55,6 +69,8 @@ class Config:
     files_max_bytes: int
     files_accel_prefix: str
     files_allowed_types: tuple[str, ...]
+    files_unattached_max_count: int
+    files_unattached_max_bytes: int
 
     @property
     def email_configured(self) -> bool:
@@ -201,6 +217,13 @@ def load_config(env: Mapping[str, str]) -> Config:
             "ORGFLOW_FILES_ACCEL_PREFIX must be an internal nginx location such as /protected-files"
         )
 
+    files_unattached_max_count = _positive_int(
+        env, "ORGFLOW_FILES_UNATTACHED_MAX_COUNT", DEFAULT_UNATTACHED_COUNT, 1000, problems
+    )
+    files_unattached_max_bytes = _positive_int(
+        env, "ORGFLOW_FILES_UNATTACHED_MAX_BYTES", DEFAULT_UNATTACHED_BYTES, 10**11, problems
+    )
+
     if problems:
         raise ImproperlyConfigured(
             "OrgFlow refuses to start; fix the environment:\n- " + "\n- ".join(problems)
@@ -231,4 +254,6 @@ def load_config(env: Mapping[str, str]) -> Config:
         files_max_bytes=files_max_bytes,
         files_accel_prefix=files_accel_prefix,
         files_allowed_types=files_allowed_types,
+        files_unattached_max_count=files_unattached_max_count,
+        files_unattached_max_bytes=files_unattached_max_bytes,
     )

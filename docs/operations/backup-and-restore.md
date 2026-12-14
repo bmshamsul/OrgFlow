@@ -5,9 +5,9 @@ Status: scripts written and drilled locally on 2026-12-12 (macOS, PostgreSQL 18,
 ## 0. Tools in the repository
 | Script | Purpose |
 |---|---|
-| `deploy/bin/orgflow-backup` | `pg_dump -Fc`, checks the dump is readable, encrypts it with `age` to the administrator's public key, writes a SHA-256 file and a manifest of exact row counts per table, prunes by retention, optionally runs `ORGFLOW_BACKUP_COPY_COMMAND` for the off-site copy. Refuses to write an unencrypted backup. Run nightly by `orgflow-backup.timer` as user `orgflow` with the runtime role. |
-| `deploy/bin/orgflow-restore` | Restores into an empty database as `orgflow_migrator`; the target must be named twice; refuses a database that already has tables unless `--replace`; applies `deploy/db-grants.sql`. |
-| `deploy/bin/orgflow-verify-restore` | Checks the file checksum, the manifest, exact row counts of every table and the migration records. Non-zero exit on any difference. |
+| `deploy/bin/orgflow-backup` | `pg_dump -Fc`, checks the dump is readable, archives the uploaded files (`ORGFLOW_FILES_DIR`, a tar archive) next to it, encrypts both with `age` to the administrator's public key, writes one SHA-256 file for both and a manifest of exact row counts per table plus the file count and size, prunes by retention (a backup is the dump, the files archive, the manifest and the checksum), optionally runs `ORGFLOW_BACKUP_COPY_COMMAND` for the off-site copy. Refuses to write an unencrypted backup. Run nightly by `orgflow-backup.timer` as user `orgflow` with the runtime role. |
+| `deploy/bin/orgflow-restore` | Restores into an empty database as `orgflow_migrator`; the target must be named twice; refuses a database that already has tables unless `--replace`; applies `deploy/db-grants.sql`. With `--files-dir DIR` it also restores the uploaded files into an empty or missing directory (checked before the database is touched). |
+| `deploy/bin/orgflow-verify-restore` | Checks the file checksum, the manifest, exact row counts of every table, the migration records and, with `--files-dir DIR`, the number and total size of the restored files. A backup that has files fails verification without `--files-dir`. Non-zero exit on any difference. |
 | `deploy/bin/orgflow-prune` | Retention: newest 14 daily, 8 weekly, 6 monthly (set by `ORGFLOW_BACKUP_KEEP_*`). |
 | `deploy/bin/orgflow-check` | Hourly: disk above 80%, failed `orgflow-*` units, newest backup older than 26 h, certificate expiry. |
 
@@ -15,7 +15,7 @@ Status: scripts written and drilled locally on 2026-12-12 (macOS, PostgreSQL 18,
 | Asset | Method | Notes |
 |---|---|---|
 | PostgreSQL database | Nightly `pg_dump -Fc` (custom format) as the app/backup role | Contains data, audit log, job queue. |
-| Uploaded files | Not applicable in Phase 1 (no file storage yet). When files arrive: `restic` or `rsync` snapshots of the media directory | Keep file store and database in step (see consistency). |
+| Uploaded files | `orgflow-backup` archives `ORGFLOW_FILES_DIR` (tar, encrypted like the dump) in the same run, after the database | Keep file store and database in step (see consistency). Without `ORGFLOW_FILES_DIR` set, no files archive is written. |
 | Configuration | `/etc/orgflow/orgflow.env`, nginx config, systemd units | Env file contains secrets: encrypt, store separately from data backups with stricter access. |
 | Release artifacts | Keep the currently deployed and previous release tarballs | Needed for rollback/rebuild. |
 
@@ -39,11 +39,11 @@ TLS certificates can be reissued; they are not backed up as data.
 2. Retrieve and decrypt the chosen backup set (database dump, media snapshot, env file).
 3. Create an empty database `orgflow` with the standard roles.
 4. `deploy/bin/orgflow-restore --file <backup> --target-db orgflow --confirm-target orgflow --identity <key file>` (runs `pg_restore --no-owner` as the migrator role, ONLY into the named, empty database; the key file is the administrator's private key, supplied for this command and removed afterwards).
-5. Restore uploaded files (none in Phase 1).
+5. Restore uploaded files: pass `--files-dir /var/lib/orgflow/files` to `orgflow-restore` in step 4 (the directory must be empty or missing), then `chown -R orgflow:orgflow /var/lib/orgflow/files` if you restored as another user. `orgflow-verify-restore --files-dir ...` compares the number of files and their size with the manifest.
 6. Restore `/etc/orgflow/orgflow.env` (or recreate; the SECRET KEY must match for sessions/tokens to remain valid; if not, all users must log in again, which is acceptable).
 7. Role grants are applied by `orgflow-restore`; `orgflow_verify_install` confirms them.
 8. If the dump is from an older release, install that release or run the new release's migrations after restore (check release notes).
-9. Start services; run `deploy/bin/orgflow-verify-restore` and `orgflow_verify_install`, then the verification checklist (file verification arrives with file storage).
+9. Start services; run `deploy/bin/orgflow-verify-restore` and `orgflow_verify_install`, then the verification checklist (pass `--files-dir` to `orgflow-verify-restore` so the files are checked too).
 10. Record the restore (date, backup used, operator, result).
 
 ## 4. Restore drills

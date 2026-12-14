@@ -116,7 +116,11 @@ Two mechanisms, both in-process:
 
 Approvals are the main example: the subject module calls `approvals.interface.submit(subject_ref, workflow_key)`;
 when the request finishes, the approvals module calls back through a registered `ApprovalSubjectHandler` that the
-subject module provides (`on_approved`, `on_rejected`). The approvals module never imports a subject module.
+subject module provides (`on_approved`, `on_rejected`, `on_cancelled`, each with the user who acted). The approvals module
+never imports a subject module. The handler also declares `approve_permission`, the business permission a person needs to be
+named as an approver by user or by access level (`leave.application.approve`); organizational approvers (line manager,
+department head, branch head) need none. Lock order for code that changes a subject that may have an open request is always
+request (`approvals.interface.lock_open_request`), then the subject record, then the owner's own lock.
 
 ## 5. Enforcement of availability
 Four enforcement gates (API, service, job, consumer), each tested:

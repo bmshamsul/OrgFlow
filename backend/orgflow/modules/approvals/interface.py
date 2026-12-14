@@ -13,8 +13,10 @@ from orgflow.modules.approvals.handlers import (
 )
 from orgflow.modules.approvals.services import (
     cancel_open_request,
+    is_approver,
     is_participant,
     latest_request_for,
+    lock_open_request,
     submit,
 )
 
@@ -23,8 +25,10 @@ __all__ = [
     "LevelSpec",
     "SubjectSummary",
     "cancel_open_request",
+    "is_approver",
     "is_participant",
     "latest_request_for",
+    "lock_open_request",
     "register_subject_handler",
     "submit",
 ]

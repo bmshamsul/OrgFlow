@@ -840,7 +840,10 @@ def test_in_scope_succeeds_and_writes_audit(key: tuple[str, str]) -> None:
     assert response.status_code == spec.ok, response.content
     if spec.writes:
         new = AuditEntry.objects.order_by("-at")[: AuditEntry.objects.count() - before]
-        assert new and all(e.actor_user_id == holder.pk for e in new)
+        # Yearly entitlements granted on first use are written by the system, not the caller.
+        automatic = ("leave_balance.entitlement", "leave_balance.carry_forward")
+        by_caller = [e for e in new if e.action not in automatic]
+        assert new and by_caller and all(e.actor_user_id == holder.pk for e in by_caller)
 
 
 @pytest.mark.parametrize("key", PERMISSIONED, ids=[f"{m} /{r}" for m, r in PERMISSIONED])

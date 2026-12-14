@@ -197,6 +197,8 @@ type Step = {
   level: number;
   approver: Named;
   decision: string | null;
+  /** The level was settled by someone else or the request ended: this step will not be decided. */
+  closed: boolean;
   comment: string;
   decided_at: string | null;
 };
@@ -306,7 +308,7 @@ export function ApprovalDetail() {
         tone: "skipped",
         text: t("eventSkipped", { name: step.approver.name }),
       });
-    } else if (r.status === "pending" && step.level === r.current_level) {
+    } else if (r.status === "pending" && !step.closed) {
       events.push({
         key: `step-${index}`,
         at: null,

@@ -135,6 +135,9 @@ export const leaveStrings = {
   noApplications: "No leave requests",
   noApplicationsBody: "Requests you make appear here with their status.",
   requestLeave: "Request leave",
+  applyAgain: "Apply again",
+  applyAgainDescription:
+    "Change what you need and send it again. The rejected request stays in your history, linked to this one.",
   requestLeaveDescription:
     "Choose the type and dates. You see the days and your balance before you send.",
   leaveType: "Leave type",

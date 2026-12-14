@@ -63,6 +63,7 @@ export const application = (id: string, extra: Json = {}): Json => ({
   resubmission_of: null,
   created_at: "2026-12-14T08:00:00Z",
   can_cancel: true,
+  can_resubmit: false,
   ...extra,
 });
 
@@ -93,6 +94,7 @@ export const approvalDetail = (id: string, extra: Json = {}): Json => ({
       level: 1,
       approver: { id: "u1", name: "Ana" },
       decision: null,
+      closed: false,
       comment: "",
       decided_at: null,
     },
@@ -340,6 +342,24 @@ export function installLeave(server: FakeServer): LeaveFake {
           reason: body.reason ?? "",
           days: "1.00",
         });
+        fake.myApplications.unshift(created);
+        return { status: 201, body: created };
+      }
+      const again = /^\/api\/v1\/leave\/me\/applications\/([^/]+)\/resubmit$/.exec(path)?.[1];
+      if (again) {
+        const old = fake.applicationDetails[again] ?? find(fake.myApplications, again);
+        if (!old || old.can_resubmit !== true)
+          return failure(409, "STATE_INVALID", "Only a rejected application can be resubmitted.");
+        counter += 1;
+        const created = application(`a${counter}`, {
+          leave_type: old.leave_type,
+          start_date: body.start_date,
+          end_date: body.end_date,
+          half_day: body.half_day ?? false,
+          reason: body.reason ?? "",
+          resubmission_of: again,
+        });
+        old.can_resubmit = false;
         fake.myApplications.unshift(created);
         return { status: 201, body: created };
       }

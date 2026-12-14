@@ -24,7 +24,7 @@ from orgflow.modules.audit.models import AuditEntry
 from orgflow.modules.leave import reports, services
 from orgflow.modules.leave.models import Holiday, LeaveApplication, LeaveLedgerEntry
 from orgflow.modules.modules import services as module_services
-from tests.leave_world import LeaveWorld, day
+from tests.leave_world import MONDAY, LeaveWorld, day
 
 pytestmark = pytest.mark.django_db
 D = Decimal
@@ -300,14 +300,47 @@ def test_approved_future_leave_can_be_cancelled_by_the_employee_before_it_starts
     )  # history stays
 
 
-def test_approved_leave_that_has_started_is_cancelled_by_hr_only(lw: LeaveWorld) -> None:
-    app = lw.apply("dina", 0, 2)  # starts today
+def test_approved_leave_that_has_started_is_cut_short_by_hr_only(lw: LeaveWorld) -> None:
+    app = lw.apply("dina", 0, 2)  # Mon-Wed, starts today
     approve(app, lw.user("carol"))
     with pytest.raises(PermissionDenied):
         services.cancel(app.pk, user=lw.user("dina"), as_owner=True, as_manager=False)
     services.cancel(app.pk, user=lw.user("bob"), as_owner=False, as_manager=True)
     app.refresh_from_db()
-    assert app.status == "cancelled" and balance(lw, "dina") == D("18.00")
+    # It started today, so today stays taken and the two later days come back.
+    assert app.status == "approved" and app.end_date == MONDAY and app.days == D("1.00")
+    assert balance(lw, "dina") == D("17.00")
+    assert AuditEntry.objects.filter(action="leave_application.shorten").count() == 1
+
+
+def test_leave_that_started_earlier_ends_the_day_before_the_cancellation(
+    lw: LeaveWorld, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from orgflow.common import clock
+
+    app = lw.apply("dina", 0, 4)  # Mon-Fri, 5 days
+    approve(app, lw.user("carol"))
+    assert balance(lw, "dina") == D("13.00")
+    on_wednesday = clock.now() + dt.timedelta(days=2)
+    monkeypatch.setattr(clock, "now", lambda: on_wednesday)
+    services.cancel(app.pk, user=lw.user("bob"), as_owner=False, as_manager=True)
+    app.refresh_from_db()
+    assert app.status == "approved" and app.end_date == MONDAY + dt.timedelta(days=1)
+    assert app.days == D("2.00")  # Monday and Tuesday were taken
+    assert balance(lw, "dina") == D("16.00")  # Wednesday to Friday come back
+    # Cancelling again is refused: a single remaining day that already started has nothing to give.
+    on_tuesday_end = on_wednesday  # still Wednesday: the leave ended Tuesday
+    monkeypatch.setattr(clock, "now", lambda: on_tuesday_end)
+    with pytest.raises(PermissionDenied):
+        services.cancel(app.pk, user=lw.user("bob"), as_owner=False, as_manager=True)
+
+
+def test_a_single_day_that_has_started_cannot_be_cancelled(lw: LeaveWorld) -> None:
+    app = lw.apply("dina", 0)
+    approve(app, lw.user("carol"))
+    with pytest.raises(StateInvalid):
+        services.cancel(app.pk, user=lw.user("bob"), as_owner=False, as_manager=True)
+    assert balance(lw, "dina") == D("17.00")
 
 
 def test_approved_leave_that_is_over_cannot_be_cancelled(

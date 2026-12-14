@@ -71,6 +71,19 @@ describe("navigation", () => {
     expect(within(nav).queryByRole("link", { name: "Approvals" })).toBeNull();
   });
 
+  it("hides Approvals while the feature that submits requests is off", async () => {
+    const me = withLeave(APPLY);
+    me.modules = me.modules.map((m) =>
+      m.key === "leave"
+        ? { ...m, features: m.features.filter((f) => f !== "leave.applications") }
+        : m,
+    );
+    server.use(meHandler(me), ...background());
+    renderApp("/");
+    const nav = await screen.findByRole("navigation", { name: "Main navigation" });
+    expect(within(nav).queryByRole("link", { name: "Approvals" })).toBeNull();
+  });
+
   it("offers workflow settings to a holder of approvals.workflow.manage", async () => {
     server.use(
       meHandler(withLeave({ "approvals.workflow.manage": ["organization"] })),
@@ -243,6 +256,7 @@ const REQUEST = {
       level: 1,
       approver: { id: "u1", name: "Asha Rahman" },
       decision: null,
+      closed: false,
       comment: "",
       decided_at: null,
     },
@@ -350,6 +364,54 @@ describe("approvals", () => {
     expect(screen.getByRole("button", { name: "Withdraw request" })).toBeTruthy();
   });
 
+  it("does not say a step is waiting once another approver settled the level", async () => {
+    server.use(
+      meHandler(withLeave(APPLY)),
+      ...background(),
+      http.get("*/api/v1/approvals/requests/r1", () =>
+        HttpResponse.json({
+          ...REQUEST,
+          current_level: 2,
+          levels: [
+            { order: 1, name: "Team", rule: "role" },
+            { order: 2, name: "Head", rule: "department_head" },
+          ],
+          can_decide: false,
+          steps: [
+            {
+              level: 1,
+              approver: { id: "u2", name: "Karim Hossain" },
+              decision: "approved",
+              closed: false,
+              comment: "",
+              decided_at: "2026-12-11T08:00:00Z",
+            },
+            {
+              level: 1,
+              approver: { id: "u3", name: "Rina Das" },
+              decision: null,
+              closed: true,
+              comment: "",
+              decided_at: null,
+            },
+            {
+              level: 2,
+              approver: { id: "u4", name: "Sam Head" },
+              decision: null,
+              closed: false,
+              comment: "",
+              decided_at: null,
+            },
+          ],
+        }),
+      ),
+    );
+    renderApp("/approvals/r1");
+    expect(await screen.findByText(/Waiting for Sam Head/)).toBeTruthy();
+    expect(screen.queryByText(/Waiting for Rina Das/)).toBeNull();
+    expect(screen.getByText(/Karim Hossain approved/)).toBeTruthy();
+  });
+
   it("shows my requests with their status and filters by it", async () => {
     const asked: (string | null)[] = [];
     server.use(
@@ -441,6 +503,112 @@ describe("approval workflow settings", () => {
     expect(await screen.findByText("Workflow saved")).toBeTruthy();
   });
 
+  it("does not offer yourself or the system access level as an approver", async () => {
+    const person = (id: string, name: string, over: Record<string, unknown> = {}) => ({
+      id,
+      email: `${name.toLowerCase()}@example.invalid`,
+      display_name: name,
+      is_active: true,
+      ...over,
+    });
+    server.use(
+      meHandler(
+        withLeave({
+          "approvals.workflow.manage": ["organization"],
+          "accounts.user.view": ["organization"],
+          "accounts.role.view": ["organization"],
+        }),
+      ),
+      ...background(),
+      http.get("*/api/v1/approvals/workflows", () => HttpResponse.json([workflow])),
+      http.get("*/api/v1/users", () =>
+        page([
+          person("u1", "Asha"),
+          person("u2", "Karim"),
+          person("u3", "Gone", { is_active: false }),
+        ]),
+      ),
+      http.get("*/api/v1/roles", () =>
+        page([
+          {
+            id: "r1",
+            name: "Administrator",
+            is_system: true,
+            is_active: true,
+            grants: [],
+            active_holders: 1,
+          },
+          {
+            id: "ro1",
+            name: "Leave approvers",
+            is_system: false,
+            is_active: true,
+            grants: [],
+            active_holders: 1,
+          },
+        ]),
+      ),
+    );
+    renderApp("/settings/approvals");
+    fireEvent.click(await screen.findByRole("button", { name: "Add level" }));
+    fireEvent.change(screen.getByLabelText("Who approves level 2"), { target: { value: "user" } });
+    const people = await screen.findByRole("combobox", { name: "Person for level 2" });
+    fireEvent.focus(people);
+    expect(await screen.findByRole("option", { name: "Karim" })).toBeTruthy();
+    expect(screen.queryByRole("option", { name: "Asha" })).toBeNull();
+    expect(screen.queryByRole("option", { name: "Gone" })).toBeNull();
+    fireEvent.change(screen.getByLabelText("Who approves level 2"), { target: { value: "role" } });
+    const levels = await screen.findByRole("combobox", { name: "Access level for level 2" });
+    fireEvent.focus(levels);
+    expect(await screen.findByRole("option", { name: "Leave approvers" })).toBeTruthy();
+    expect(screen.queryByRole("option", { name: "Administrator" })).toBeNull();
+  });
+
+  it("shows the server's reason when a named approver is refused", async () => {
+    server.use(
+      meHandler(
+        withLeave({
+          "approvals.workflow.manage": ["organization"],
+          "accounts.user.view": ["organization"],
+        }),
+      ),
+      ...background(),
+      http.get("*/api/v1/approvals/workflows", () => HttpResponse.json([workflow])),
+      http.get("*/api/v1/users", () =>
+        page([{ id: "u2", email: "k@example.invalid", display_name: "Karim", is_active: true }]),
+      ),
+      http.put("*/api/v1/approvals/workflows/leave.application", () =>
+        HttpResponse.json(
+          {
+            error: {
+              code: "VALIDATION_ERROR",
+              message: "One or more fields are invalid.",
+              details: [
+                {
+                  field: "levels[1].rule_param",
+                  code: "NOT_AN_APPROVER",
+                  message: "This person is not allowed to approve this kind of request.",
+                },
+              ],
+              request_id: "x",
+            },
+          },
+          { status: 400 },
+        ),
+      ),
+    );
+    renderApp("/settings/approvals");
+    fireEvent.click(await screen.findByRole("button", { name: "Add level" }));
+    fireEvent.change(screen.getByLabelText("Who approves level 2"), { target: { value: "user" } });
+    const people = await screen.findByRole("combobox", { name: "Person for level 2" });
+    fireEvent.focus(people);
+    fireEvent.click(await screen.findByRole("option", { name: "Karim" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save workflow" }));
+    expect(
+      await screen.findByText("This person is not allowed to approve this kind of request."),
+    ).toBeTruthy();
+  });
+
   it("removes a level but never the last one", async () => {
     server.use(
       meHandler(withLeave({ "approvals.workflow.manage": ["organization"] })),
@@ -516,6 +684,7 @@ const APPLICATION = (over: Record<string, unknown> = {}) => ({
   resubmission_of: null,
   created_at: "2026-12-10T08:00:00Z",
   can_cancel: true,
+  can_resubmit: false,
   ...over,
 });
 
@@ -760,6 +929,115 @@ describe("one application", () => {
     expect(screen.getByRole("link", { name: "See approval progress" }).getAttribute("href")).toBe(
       "/approvals/r1",
     );
+  });
+});
+
+describe("apply again", () => {
+  const REJECTED = (over: Record<string, unknown> = {}) =>
+    APPLICATION({
+      status: "rejected",
+      can_cancel: false,
+      can_resubmit: true,
+      reason: "Trip",
+      ...over,
+    });
+
+  it("offers it on a rejected application of mine, and only once", async () => {
+    server.use(
+      meHandler(withLeave(APPLY)),
+      ...background(),
+      http.get("*/api/v1/leave/me/applications/a1", () => HttpResponse.json(REJECTED())),
+      http.get("*/api/v1/leave/me/applications/a2", () =>
+        HttpResponse.json(REJECTED({ id: "a2", can_resubmit: false })),
+      ),
+    );
+    renderApp("/leave/applications/a1");
+    const link = await screen.findByRole("link", { name: "Apply again" });
+    expect(link.getAttribute("href")).toBe("/leave/request?again=a1");
+  });
+
+  it("does not offer it once it was applied for again", async () => {
+    server.use(
+      meHandler(withLeave(APPLY)),
+      ...background(),
+      http.get("*/api/v1/leave/me/applications/a2", () =>
+        HttpResponse.json(REJECTED({ id: "a2", can_resubmit: false })),
+      ),
+    );
+    renderApp("/leave/applications/a2");
+    await screen.findByText("Trip");
+    expect(screen.queryByRole("link", { name: "Apply again" })).toBeNull();
+  });
+
+  it("starts from the rejected request and sends it as a resubmission", async () => {
+    let sent: Record<string, unknown> | null = null;
+    server.use(
+      meHandler(withLeave(APPLY)),
+      ...background(),
+      http.get("*/api/v1/leave/types", () => HttpResponse.json([TYPE()])),
+      http.get("*/api/v1/leave/me/balances", () => HttpResponse.json(BALANCES)),
+      http.get("*/api/v1/leave/me/applications", () => page([])),
+      http.get("*/api/v1/leave/me/applications/a1", () => HttpResponse.json(REJECTED())),
+      http.post("*/api/v1/leave/me/applications/preview", () =>
+        HttpResponse.json({ days: "3.00", ok: true, problems: [], years: [] }),
+      ),
+      http.post("*/api/v1/leave/me/applications/a1/resubmit", async ({ request }) => {
+        sent = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json(APPLICATION({ id: "a3", resubmission_of: "a1" }), { status: 201 });
+      }),
+    );
+    renderApp("/leave/request?again=a1");
+    expect(await screen.findByRole("heading", { name: "Apply again" })).toBeTruthy();
+    await waitFor(() =>
+      expect((screen.getByLabelText("Reason") as HTMLTextAreaElement).value).toBe("Trip"),
+    );
+    expect((screen.getByLabelText("First day") as HTMLInputElement).value).toBe("2027-03-03");
+    fireEvent.change(screen.getByLabelText("Last day"), { target: { value: "2027-03-04" } });
+    const send = await screen.findByRole("button", { name: "Send request" });
+    await waitFor(() => expect((send as HTMLButtonElement).disabled).toBe(false), {
+      timeout: 4000,
+    });
+    fireEvent.click(send);
+    await waitFor(() => expect(sent).not.toBeNull(), { timeout: 4000 });
+    expect(sent).toMatchObject({
+      leave_type_id: "t1",
+      start_date: "2027-03-03",
+      end_date: "2027-03-04",
+      reason: "Trip",
+    });
+  });
+
+  it("works when opened from the application page (the two pages share the application)", async () => {
+    server.use(
+      meHandler(withLeave(APPLY)),
+      ...background(),
+      http.get("*/api/v1/leave/types", () => HttpResponse.json([TYPE()])),
+      http.get("*/api/v1/leave/me/balances", () => HttpResponse.json(BALANCES)),
+      http.get("*/api/v1/leave/me/applications", () => page([])),
+      http.get("*/api/v1/leave/me/applications/a1", () => HttpResponse.json(REJECTED())),
+      http.post("*/api/v1/leave/me/applications/preview", () =>
+        HttpResponse.json({ days: "3.00", ok: true, problems: [], years: [] }),
+      ),
+    );
+    renderApp("/leave/applications/a1");
+    fireEvent.click(await screen.findByRole("link", { name: "Apply again" }));
+    expect(await screen.findByRole("heading", { name: "Apply again" })).toBeTruthy();
+    await waitFor(() =>
+      expect((screen.getByLabelText("Reason") as HTMLTextAreaElement).value).toBe("Trip"),
+    );
+  });
+
+  it("shows the no-access page when the application cannot be applied for again", async () => {
+    server.use(
+      meHandler(withLeave(APPLY)),
+      ...background(),
+      http.get("*/api/v1/leave/types", () => HttpResponse.json([TYPE()])),
+      http.get("*/api/v1/leave/me/applications/a1", () =>
+        HttpResponse.json(REJECTED({ can_resubmit: false })),
+      ),
+    );
+    renderApp("/leave/request?again=a1");
+    expect(await screen.findByText(/not found|don.t have access|no access/i)).toBeTruthy();
   });
 });
 

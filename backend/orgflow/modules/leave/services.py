@@ -8,9 +8,15 @@
   days and holidays; a half day is 0.5 on a single working day.
 * Every change for one employee runs under a PostgreSQL advisory lock, so two requests cannot both
   spend the last days.
+* The carry-forward into a year follows the balance of the year before: it is added when the year
+  is first used and corrected (by a further ledger entry) whenever the earlier year's balance
+  changes afterwards. The ledger is append-only.
+* Approved leave that has already started is shortened, not cancelled: it ends the day before the
+  cancellation (the start date when it started today) and only the days after that are returned.
 """
 
 import datetime as dt
+import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from decimal import Decimal
@@ -50,6 +56,8 @@ APPLICATIONS = "leave.applications"
 BALANCES = "leave.balances"
 TYPES = "leave.types"
 MAX_DAYS_SPAN = 366
+MIN_YEAR = 2000
+MAX_YEAR = 2100
 ZERO = Decimal("0.00")
 HALF = Decimal("0.5")
 ONE = Decimal("1")
@@ -370,7 +378,7 @@ def _add_entry(
     note: str = "",
     by: Any = None,
 ) -> LeaveLedgerEntry:
-    return LeaveLedgerEntry.objects.create(
+    entry = LeaveLedgerEntry.objects.create(
         employee_id=employee_id,
         leave_type_id=leave_type_id,
         year=year,
@@ -380,11 +388,79 @@ def _add_entry(
         note=note[:300],
         created_by_id=getattr(by, "pk", by),
     )
+    _resync_next_year(employee_id, leave_type_id, year)
+    return entry
+
+
+def _resync_next_year(employee_id: Any, leave_type_id: Any, year: int) -> None:
+    """The balance of ``year`` changed: when the next year was already opened, its carry-forward
+    follows (and so on for the years after it)."""
+    if not LeaveLedgerEntry.objects.filter(
+        employee_id=employee_id,
+        leave_type_id=leave_type_id,
+        year=year + 1,
+        reason=LeaveLedgerEntry.Reason.ENTITLEMENT,
+    ).exists():
+        return
+    leave_type = LeaveType.objects.filter(pk=leave_type_id).first()
+    if leave_type is not None:
+        _sync_carry_forward(employee_id, leave_type, year + 1)
+
+
+def _sync_carry_forward(employee_id: Any, leave_type: LeaveType, year: int) -> None:
+    """Make the carry-forward into ``year`` equal what the year before allows (up to the type's
+    limit, never negative). Adds one corrective ledger entry when it differs."""
+    if leave_type.carry_forward_max <= 0:
+        return
+    previous = LeaveLedgerEntry.objects.filter(
+        employee_id=employee_id, leave_type=leave_type, year=year - 1
+    )
+    wanted = ZERO
+    if previous.exists():
+        wanted = q2(
+            min(
+                leave_type.carry_forward_max,
+                max(balance(employee_id, leave_type.pk, year - 1), ZERO),
+            )
+        )
+    current_total = (
+        LeaveLedgerEntry.objects.filter(
+            employee_id=employee_id,
+            leave_type=leave_type,
+            year=year,
+            reason=LeaveLedgerEntry.Reason.CARRY_FORWARD,
+        ).aggregate(total=Sum("delta"))["total"]
+        or ZERO
+    )
+    delta = q2(wanted - current_total)
+    if delta == 0:
+        return
+    _add_entry(
+        employee_id,
+        leave_type.pk,
+        year,
+        delta,
+        LeaveLedgerEntry.Reason.CARRY_FORWARD,
+        note=f"Carried forward from {year - 1}"
+        if current_total == 0
+        else f"Carry-forward from {year - 1} corrected",
+    )
+    record(
+        module=MODULE,
+        action="leave_balance.carry_forward",
+        entity_type="leave_balance",
+        entity_id=f"{employee_id}:{leave_type.pk}:{year}",
+        actor=SYSTEM_ACTOR,
+        before={"carried": q2(current_total)},
+        after={"carried": wanted},
+        context={"from_year": year - 1},
+    )
 
 
 def ensure_entitlement(employee_id: Any, leave_type: LeaveType, year: int) -> None:
     """Grant the yearly entitlement, and the carry-forward from the year before, once. Call under
-    ``lock_employee``."""
+    ``lock_employee``. The year before is brought up to date first when it has history of its own
+    but no entitlement yet, so the carried days are never computed from a half-built year."""
     if leave_type.annual_days == 0 and leave_type.carry_forward_max == 0:
         return
     if LeaveLedgerEntry.objects.filter(
@@ -394,6 +470,14 @@ def ensure_entitlement(employee_id: Any, leave_type: LeaveType, year: int) -> No
         reason=LeaveLedgerEntry.Reason.ENTITLEMENT,
     ).exists():
         return
+    if (
+        leave_type.carry_forward_max > 0
+        and year > 2000
+        and LeaveLedgerEntry.objects.filter(
+            employee_id=employee_id, leave_type=leave_type, year=year - 1
+        ).exists()
+    ):
+        ensure_entitlement(employee_id, leave_type, year - 1)
     _add_entry(
         employee_id,
         leave_type.pk,
@@ -402,24 +486,16 @@ def ensure_entitlement(employee_id: Any, leave_type: LeaveType, year: int) -> No
         LeaveLedgerEntry.Reason.ENTITLEMENT,
         note=f"Yearly entitlement {year}",
     )
-    if leave_type.carry_forward_max > 0:
-        previous = LeaveLedgerEntry.objects.filter(
-            employee_id=employee_id, leave_type=leave_type, year=year - 1
-        )
-        if previous.exists():
-            carried = min(
-                leave_type.carry_forward_max,
-                max(balance(employee_id, leave_type.pk, year - 1), ZERO),
-            )
-            if carried > 0:
-                _add_entry(
-                    employee_id,
-                    leave_type.pk,
-                    year,
-                    q2(carried),
-                    LeaveLedgerEntry.Reason.CARRY_FORWARD,
-                    note=f"Carried forward from {year - 1}",
-                )
+    record(
+        module=MODULE,
+        action="leave_balance.entitlement",
+        entity_type="leave_balance",
+        entity_id=f"{employee_id}:{leave_type.pk}:{year}",
+        actor=SYSTEM_ACTOR,
+        after={"entitlement": q2(leave_type.annual_days)},
+        context={"year": year, "leave_type": leave_type.name},
+    )
+    _sync_carry_forward(employee_id, leave_type, year)
 
 
 @dataclass
@@ -665,12 +741,28 @@ def _dates(data: Mapping[str, Any]) -> tuple[dt.date, dt.date, bool]:
             parsed[name] = dt.date.fromisoformat(str(data.get(name)))
         except ValueError:
             errors.append(_error(name, "INVALID", "Use YYYY-MM-DD."))
+            continue
+        if not MIN_YEAR <= parsed[name].year <= MAX_YEAR:
+            errors.append(
+                _error(name, "OUT_OF_RANGE", f"Use a date between {MIN_YEAR} and {MAX_YEAR}.")
+            )
     half_day = data.get("half_day", False)
     if not isinstance(half_day, bool):
         errors.append(_error("half_day", "INVALID", "Must be true or false."))
     if errors:
         raise ValidationFailed(details=errors)
     return parsed["start_date"], parsed["end_date"], half_day
+
+
+def _attachment_id(value: Any) -> uuid.UUID | None:
+    if value in (None, ""):
+        return None
+    try:
+        return value if isinstance(value, uuid.UUID) else uuid.UUID(str(value))
+    except ValueError:
+        raise ValidationFailed(
+            details=[_error("attachment_file_id", "INVALID", "The attachment is not valid.")]
+        ) from None
 
 
 @requires_module(MODULE, APPLICATIONS)
@@ -711,7 +803,7 @@ def apply(
         raise ValidationFailed(
             details=[_error("reason", "INVALID", "Use at most 1000 characters.")]
         )
-    attachment = data.get("attachment_file_id") or None
+    attachment = _attachment_id(data.get("attachment_file_id"))
     lock_employee(employee.pk)
     result = evaluate(employee.pk, leave_type, start, end, half_day)
     problems = list(result.problems)
@@ -721,9 +813,13 @@ def apply(
         raise ValidationFailed(details=problems)
     previous = None
     if resubmission_of is not None:
-        previous = LeaveApplication.objects.filter(
-            pk=resubmission_of, employee_id=employee.pk
-        ).first()
+        previous = (
+            LeaveApplication.objects.select_for_update()
+            .filter(pk=resubmission_of, employee_id=employee.pk)
+            .first()
+        )
+        if previous is not None and previous.resubmissions.exists():
+            raise StateInvalid("This application was already applied for again.")
     application = LeaveApplication.objects.create(
         employee_id=employee.pk,
         leave_type=leave_type,
@@ -780,6 +876,7 @@ def apply(
             "start_date": start,
             "end_date": end,
             "days": result.days,
+            "attachment_file_id": str(attachment) if attachment else None,
         },
         context={"on_behalf": user.employee_id != employee.pk}
         if hasattr(user, "employee_id")
@@ -845,7 +942,11 @@ def _refund(application: LeaveApplication, note: str, by: Any = None) -> None:
 # --- decisions coming back from the approval engine and cancellation ----------------------------
 
 
-def mark_approved(application_id: str, request_id: str) -> None:
+def _actor_of(by: Any) -> Actor:
+    return Actor(user_id=by.pk) if by is not None else SYSTEM_ACTOR
+
+
+def mark_approved(application_id: str, request_id: str, *, by: Any = None) -> None:
     application = LeaveApplication.objects.select_for_update().get(pk=application_id)
     if application.status != LeaveApplication.Status.PENDING:
         return
@@ -856,26 +957,26 @@ def mark_approved(application_id: str, request_id: str) -> None:
         action="leave_application.approve",
         entity_type="leave_application",
         entity_id=application.pk,
-        actor=SYSTEM_ACTOR,
+        actor=_actor_of(by),
         before={"status": "pending"},
         after={"status": "approved"},
         context={"approval_request": request_id},
     )
 
 
-def mark_rejected(application_id: str, request_id: str, comment: str) -> None:
+def mark_rejected(application_id: str, request_id: str, comment: str, *, by: Any = None) -> None:
     application = LeaveApplication.objects.select_for_update().get(pk=application_id)
     if application.status != LeaveApplication.Status.PENDING:
         return
     application.status = LeaveApplication.Status.REJECTED
     application.save(update_fields=["status"])
-    _refund(application, "Rejected")
+    _refund(application, "Rejected", by=by)
     record(
         module=MODULE,
         action="leave_application.reject",
         entity_type="leave_application",
         entity_id=application.pk,
-        actor=SYSTEM_ACTOR,
+        actor=_actor_of(by),
         before={"status": "pending"},
         after={"status": "rejected"},
         context={"approval_request": request_id},
@@ -896,7 +997,7 @@ def mark_cancelled(application_id: str, request_id: str, *, by: Any = None) -> N
         action="leave_application.cancel",
         entity_type="leave_application",
         entity_id=application.pk,
-        actor=Actor(user_id=getattr(by, "pk", None)),
+        actor=_actor_of(by),
         before={"status": "pending"},
         after={"status": "cancelled"},
         context={"approval_request": request_id},
@@ -920,8 +1021,12 @@ def cancel_rule(
 @requires_module(MODULE, APPLICATIONS)
 @transaction.atomic
 def cancel(application_id: Any, *, user: Any, as_owner: bool, as_manager: bool) -> LeaveApplication:
-    from orgflow.modules.approvals.interface import cancel_open_request
+    from orgflow.modules.approvals.interface import cancel_open_request, lock_open_request
 
+    # Lock order is always: approval request, application, employee. A decision on the request
+    # takes the same order, so a cancellation and a decision wait for each other instead of
+    # deadlocking.
+    lock_open_request(SUBJECT, application_id)
     try:
         application = LeaveApplication.objects.select_for_update().get(pk=application_id)
     except (LeaveApplication.DoesNotExist, ValueError, TypeError, DjangoValidationError):
@@ -936,6 +1041,10 @@ def cancel(application_id: Any, *, user: Any, as_owner: bool, as_manager: bool) 
             else "This leave cannot be cancelled."
         )
     was = application.status
+    if was == LeaveApplication.Status.APPROVED and application.start_date <= today():
+        shortened = _shorten(application, user)
+        if shortened is not None:
+            return shortened
     application.status = LeaveApplication.Status.CANCELLED
     application.cancelled_by_id = user.pk
     application.save(update_fields=["status", "cancelled_by"])
@@ -959,7 +1068,68 @@ def cancel(application_id: Any, *, user: Any, as_owner: bool, as_manager: bool) 
     return application
 
 
-def _tell_deciders(application: LeaveApplication, summary: str) -> None:
+def _shorten(application: LeaveApplication, user: Any) -> LeaveApplication | None:
+    """Cancel the part of approved leave that has not happened yet. Returns ``None`` when no day
+    has been taken yet (the whole application is then cancelled by the caller)."""
+    new_end = max(application.start_date, today() - dt.timedelta(days=1))
+    if new_end >= application.end_date:
+        raise StateInvalid("This leave has already started and has no later days left to cancel.")
+    kept = day_counts(
+        application.start_date,
+        new_end,
+        half_day=application.half_day,
+        off=weekly_off_indexes(),
+        holidays=holiday_dates(application.start_date, new_end),
+    )
+    kept_days = q2(sum(kept.values(), ZERO))
+    if kept_days <= 0:
+        return None
+    before = {"end_date": application.end_date, "days": application.days}
+    for year in sorted(
+        LeaveLedgerEntry.objects.filter(ref=str(application.pk))
+        .values_list("year", flat=True)
+        .distinct()
+    ):
+        reserved = (
+            LeaveLedgerEntry.objects.filter(ref=str(application.pk), year=year).aggregate(
+                total=Sum("delta")
+            )["total"]
+            or ZERO
+        )
+        refund = q2(-kept.get(year, ZERO) - reserved)
+        if refund > 0:
+            _add_entry(
+                application.employee_id,
+                application.leave_type_id,
+                year,
+                refund,
+                LeaveLedgerEntry.Reason.CANCELLED,
+                ref=application.pk,
+                note="Leave ended early",
+                by=user,
+            )
+    application.end_date = new_end
+    application.days = kept_days
+    application.save(update_fields=["end_date", "days"])
+    record(
+        module=MODULE,
+        action="leave_application.shorten",
+        entity_type="leave_application",
+        entity_id=application.pk,
+        actor=Actor(user_id=user.pk),
+        before=before,
+        after={"end_date": new_end, "days": kept_days},
+    )
+    summary = f"{application.leave_type.name}, {format_range(application.start_date, new_end)}"
+    if getattr(user, "employee_id", None) != application.employee_id:
+        tell_employee(application, "leave.shortened", "Your leave was ended early", summary)
+    _tell_deciders(application, summary, title="Approved leave was ended early")
+    return application
+
+
+def _tell_deciders(
+    application: LeaveApplication, summary: str, *, title: str = "Approved leave was cancelled"
+) -> None:
     """Approved leave was cancelled: the people who approved it hear about it."""
     from orgflow.modules.approvals.interface import latest_request_for
 
@@ -973,7 +1143,7 @@ def _tell_deciders(application: LeaveApplication, summary: str) -> None:
         approvers,
         source_module=MODULE,
         kind="leave.cancelled",
-        title="Approved leave was cancelled",
+        title=title,
         body=summary,
         link=f"/approvals/{request.pk}",
         subject_type=SUBJECT,
@@ -1004,6 +1174,8 @@ def resubmit(application_id: Any, data: Mapping[str, Any], *, user: Any) -> Leav
         raise NotFound("Leave application not found.")
     if old.status != LeaveApplication.Status.REJECTED:
         raise StateInvalid("Only a rejected application can be resubmitted.")
+    if old.resubmissions.exists():
+        raise StateInvalid("This application was already applied for again.")
     merged: dict[str, Any] = {
         "leave_type_id": str(old.leave_type_id),
         "start_date": old.start_date.isoformat(),

@@ -4,15 +4,23 @@ import datetime as dt
 import hashlib
 import re
 import uuid
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
 from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
+from django.db.models import Count, Sum
 
 from orgflow.common import clock
-from orgflow.common.errors import NotFound, PayloadTooLarge, PermissionDenied, ValidationFailed
+from orgflow.common.errors import (
+    NotFound,
+    PayloadTooLarge,
+    PermissionDenied,
+    UploadLimitReached,
+    ValidationFailed,
+)
 from orgflow.modules.audit.interface import SYSTEM_ACTOR, Actor, record
 from orgflow.modules.files.models import FileLink, FileObject
 from orgflow.modules.files.policies import FileAccessPolicy, policy_for
@@ -92,6 +100,7 @@ def upload(*, user: Any, purpose: str, filename: str, content: bytes) -> FileObj
             details=[_error("file", "TYPE_MISMATCH", "The file name does not match its content.")]
         )
     now = clock.now()
+    _check_unattached_limit(user, len(content), now)
     key = new_key(now.year, now.month)
     with transaction.atomic():
         row = FileObject.objects.create(
@@ -115,6 +124,25 @@ def upload(*, user: Any, purpose: str, filename: str, content: bytes) -> FileObj
         # Bytes last: if the store fails the row rolls back.
         storage().save(key, content)
     return row
+
+
+def _check_unattached_limit(user: Any, size: int, now: dt.datetime) -> None:
+    """A person cannot pile up uploads that are never attached: at most
+    ``ORGFLOW_FILES_UNATTACHED_MAX_COUNT`` files or ``ORGFLOW_FILES_UNATTACHED_MAX_BYTES`` bytes
+    waiting within the purge window. Attached files do not count."""
+    since = now - dt.timedelta(hours=PURGE_AFTER_HOURS)
+    waiting = FileObject.objects.filter(
+        uploaded_by_id=user.pk, created_at__gte=since, links__isnull=True
+    ).aggregate(count=Count("pk"), total=Sum("size"))
+    count, total = waiting["count"] or 0, waiting["total"] or 0
+    if (
+        count >= settings.ORGFLOW_FILES_UNATTACHED_MAX_COUNT
+        or total + size > settings.ORGFLOW_FILES_UNATTACHED_MAX_BYTES
+    ):
+        raise UploadLimitReached(
+            "You have too many files waiting to be attached. Attach or wait a day for the "
+            "unused ones to be removed."
+        )
 
 
 def link(
@@ -144,6 +172,10 @@ def link(
         raise ValidationFailed(
             details=[_error("attachment", "NOT_FOUND", "The attachment was not found.")]
         )
+    if not policy.can_attach_to(user, owner_type, str(owner_id)):
+        raise ValidationFailed(
+            details=[_error("file", "WRONG_PURPOSE", "This file cannot be attached here.")]
+        )
     return FileLink.objects.create(
         file=row,
         owner_module=owner_module,
@@ -160,9 +192,21 @@ def links_of(owner_type: str, owner_id: Any) -> list[FileObject]:
     return [r.file for r in rows if r.file.status == "active"]
 
 
+def links_of_many(owner_type: str, owner_ids: Iterable[Any]) -> dict[str, list[FileObject]]:
+    """The active files of several records at once (one query), keyed by the owner id."""
+    ids = [str(i) for i in owner_ids]
+    found: dict[str, list[FileObject]] = {i: [] for i in ids}
+    rows = FileLink.objects.filter(owner_type=owner_type, owner_id__in=ids).select_related("file")
+    for row in rows:
+        if row.file.status == "active":
+            found[row.owner_id].append(row.file)
+    return found
+
+
 def may_read(file: FileObject, user: Any) -> bool:
-    """BR-91. Unlinked files: only the uploader. Linked files: the owner's policy for the record
-    (the owner module must be enabled)."""
+    """BR-91. Unlinked files: only the uploader. Linked files: the owner's policy for the record.
+    The owner module must be enabled, but that is only said to people who may read the file:
+    anyone else gets "not found" whether or not the file exists."""
     links = list(file.links.all())
     if not links:
         return bool(file.uploaded_by_id == user.pk)
@@ -170,8 +214,8 @@ def may_read(file: FileObject, user: Any) -> bool:
         policy = policy_for(item.purpose)
         if policy is None:
             continue
-        ensure_enabled(policy.module, policy.feature)
         if policy.can_read(user, item.owner_type, item.owner_id):
+            ensure_enabled(policy.module, policy.feature)
             return True
     return False
 

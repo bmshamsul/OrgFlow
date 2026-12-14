@@ -75,7 +75,7 @@ Rules not listed here have not been decided. Do not infer them.
 | ID | Rule | Tag |
 |---|---|---|
 | BR-60 | Approval workflows have configurable levels; sequences are not hardcoded. | SPEC |
-| BR-61 | Each level resolves its approver(s) by rule: a specific user, a role, the requester's manager, or the head of the requester's department. | SPEC (department and manager approvals) |
+| BR-61 | Each level resolves its approver(s) by rule: a specific user, a role, the requester's manager, or the head of the requester's department. Organizational rules (manager, department head, branch head) follow the requester's place in the organization and need no permission. A specific user or a role must be allowed to approve that kind of request (the consumer's approve permission, for example `leave.application.approve`); the person configuring the workflow cannot name themselves and the Administrator role cannot be named. A role approver counts only where the holder's access targets and scope reach the requester. | SPEC (department and manager approvals) + ASSUMPTION |
 | BR-62 | Approval comments and history (who, when, decision) are kept permanently and cannot be edited. | SPEC |
 | BR-63 | A requester cannot approve their own request. | ASSUMPTION |
 | BR-64 | If no approver can be resolved for a level (for example no manager), the request is blocked and an administrator is notified; it is not auto-approved. | ASSUMPTION |

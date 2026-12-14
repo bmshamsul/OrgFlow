@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Nightly database backup (backup-and-restore.md): pg_dump custom format, checked readable, encrypted
-# to the administrator's public key (age), checksummed, with a manifest of exact table row counts that
-# orgflow-verify-restore compares after a restore. Retention by orgflow-prune.
+# Nightly backup (backup-and-restore.md): pg_dump custom format, checked readable, encrypted to the
+# administrator's public key (age), checksummed, with a manifest of exact table row counts that
+# orgflow-verify-restore compares after a restore. The uploaded files (ORGFLOW_FILES_DIR) are
+# archived next to the dump, in the same way and under the same stem. Retention by orgflow-prune.
 # Needs ORGFLOW_* variables from the environment file (the systemd unit loads it).
 # ORGFLOW_BACKUP_ALLOW_UNENCRYPTED=1 exists for rehearsals with synthetic data only.
 set -euo pipefail
@@ -18,7 +19,9 @@ if [ -z "${ORGFLOW_BACKUP_AGE_RECIPIENT:-}" ] && [ "${ORGFLOW_BACKUP_ALLOW_UNENC
   echo "refusing to write an unencrypted backup: set ORGFLOW_BACKUP_AGE_RECIPIENT" >&2; exit 2
 fi
 
-# Database first (restore order: database, then files; Phase 1 has no uploaded files).
+# Database first, then the files (restore order: database, then files). Files uploaded between the
+# two steps are in the archive without a database row (harmless); the reverse order could leave a
+# row without its file.
 # With a recipient the dump streams straight into age: no plaintext copy ever touches the disk
 # (review finding O-07). A side branch of the stream checks that the dump is readable; it must read
 # to the end (cat) or tee would die of SIGPIPE and the encrypted copy would be cut short.
@@ -33,19 +36,37 @@ else
   "${DUMP[@]}" -f "$OUT"; pg_restore --list "$OUT" >/dev/null
 fi
 
+# Uploaded files: one tar archive of the file store, encrypted like the dump.
+FILES_ARCHIVE=""; FILES_COUNT=0; FILES_BYTES=0
+if [ -n "${ORGFLOW_FILES_DIR:-}" ] && [ -d "$ORGFLOW_FILES_DIR" ]; then
+  FILES_COUNT="$(find "$ORGFLOW_FILES_DIR" -type f | wc -l | tr -d ' ')"
+  FILES_BYTES="$(find "$ORGFLOW_FILES_DIR" -type f -exec wc -c {} + 2>/dev/null | awk '$2 != "total" {s += $1} END {print s + 0}')"
+  if [ -n "${ORGFLOW_BACKUP_AGE_RECIPIENT:-}" ]; then
+    FILES_ARCHIVE="$STEM.files.tar.age"
+    tar -C "$ORGFLOW_FILES_DIR" -cf - . | age -r "$ORGFLOW_BACKUP_AGE_RECIPIENT" -o "$FILES_ARCHIVE"
+  else
+    FILES_ARCHIVE="$STEM.files.tar.unencrypted"   # rehearsals with synthetic data only
+    tar -C "$ORGFLOW_FILES_DIR" -cf "$FILES_ARCHIVE" .
+  fi
+  echo "files archived: $FILES_COUNT file(s), $FILES_BYTES bytes"
+fi
+
 # Exact row counts per table: the restore check compares against these.
 "${PSQL[@]}" -At -F ' ' -c "
 SELECT table_name, (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I.%I', table_schema, table_name), false, true, '')))[1]::text
 FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY table_name" >"$TMP/counts"
 MIGRATIONS="$("${PSQL[@]}" -At -c "SELECT count(*) FROM django_migrations")"
 { echo "orgflow-backup 1"; echo "created $STAMP"; echo "database $ORGFLOW_DB_NAME"; echo "migrations $MIGRATIONS"
+  [ -z "$FILES_ARCHIVE" ] || { echo "filesarchive $(basename "$FILES_ARCHIVE")"; echo "files $FILES_COUNT $FILES_BYTES"; }
   sed 's/^/rows /' "$TMP/counts"; } >"$TMP/manifest"
 
 # The manifest and the checksum are written last: a backup counts as complete only when its
 # .sha256 exists (orgflow-check measures freshness by it).
 mv "$TMP/manifest" "$STEM.manifest"
-( cd "$DIR" && sha256sum "$(basename "$OUT")" 2>/dev/null || shasum -a 256 "$(basename "$OUT")" ) >"$STEM.sha256"
+SUMMED=("$(basename "$OUT")"); [ -z "$FILES_ARCHIVE" ] || SUMMED+=("$(basename "$FILES_ARCHIVE")")
+( cd "$DIR" && sha256sum "${SUMMED[@]}" 2>/dev/null || shasum -a 256 "${SUMMED[@]}" ) >"$STEM.sha256"
 echo "backup written: $(basename "$OUT") ($(wc -c <"$OUT" | tr -d ' ') bytes)"
+[ -z "$FILES_ARCHIVE" ] || echo "files written:  $(basename "$FILES_ARCHIVE") ($(wc -c <"$FILES_ARCHIVE" | tr -d ' ') bytes)"
 
 "$HERE/orgflow-prune" "$DIR" --daily "${ORGFLOW_BACKUP_KEEP_DAILY:-14}" --weekly "${ORGFLOW_BACKUP_KEEP_WEEKLY:-8}" \
   --monthly "${ORGFLOW_BACKUP_KEEP_MONTHLY:-6}" --delete

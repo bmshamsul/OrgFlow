@@ -84,11 +84,11 @@ class LeaveLedgerEntry(BaseModel):
                 ),
                 name="chk_leaveledger_reason",
             ),
-            # One entitlement and one carry forward per employee, type and year: a concurrent
-            # first use cannot grant it twice.
+            # One entitlement per employee, type and year: a concurrent first use cannot grant it
+            # twice. Carry-forward entries are not unique: a later correction is a further entry.
             models.UniqueConstraint(
                 fields=["employee", "leave_type", "year", "reason"],
-                condition=models.Q(reason__in=["entitlement", "carry_forward"]),
+                condition=models.Q(reason="entitlement"),
                 name="uniq_leaveledger_grant",
             ),
         ]

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Backup and restore drill (P1-K) on this machine with SYNTHETIC data and two dedicated throwaway
 # databases (orgflow_drill_src, orgflow_drill_dst; recreated each run). Exercises deploy/bin/orgflow-backup,
-# -restore, -verify-restore and -prune, including the refusals and tamper detection.
+# -restore, -verify-restore and -prune, including the refusals and tamper detection, and the uploaded
+# files (a small synthetic file store is archived, restored into an empty directory and verified).
 # Needs age (https://age-encryption.org). It does not touch any other database.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; BIN="$ROOT/deploy/bin"
@@ -20,6 +21,11 @@ ORGFLOW_DB_NAME=$SRC ORGFLOW_DB_USER=orgflow_migrator manage migrate -v0
 ORGFLOW_DB_NAME=$SRC ORGFLOW_DB_USER=orgflow_migrator manage seed_demo_data --employees 120 >/dev/null
 psql -X -d $SRC -q -c "GRANT SELECT ON ALL TABLES IN SCHEMA public TO orgflow_app" >/dev/null
 
+step "a synthetic file store"
+export ORGFLOW_FILES_DIR="$WORK/files-src"; mkdir -p "$ORGFLOW_FILES_DIR/2026/12"
+for i in 1 2 3; do printf 'synthetic upload %s\n' "$i" >"$ORGFLOW_FILES_DIR/2026/12/file$i"; done
+echo "  3 files in $ORGFLOW_FILES_DIR"
+
 step "backup as the runtime role, encrypted"
 export ORGFLOW_DB_NAME=$SRC ORGFLOW_DB_USER=orgflow_app ORGFLOW_DB_HOST=localhost ORGFLOW_BACKUP_DIR="$WORK/backups"
 expect_fail "unencrypted backup without the rehearsal override" "$BIN/orgflow-backup"
@@ -27,14 +33,23 @@ ORGFLOW_BACKUP_AGE_RECIPIENT="$RECIPIENT" "$BIN/orgflow-backup"
 FILE="$(ls "$WORK"/backups/orgflow-*.dump.age)"; ls -l "$WORK/backups" | sed 's/^/  /' | awk '{print $1, $5, $9}'
 file "$FILE" | sed 's/^/  /'
 head -c 200 "$FILE" | grep -q "orgflow" && { echo "PLAINTEXT LEAK in the encrypted file"; exit 1; } || echo "the encrypted file contains no readable data"
+FILES_ARCHIVE="$(ls "$WORK"/backups/orgflow-*.files.tar.age)"
+grep -q "synthetic upload" "$FILES_ARCHIVE" && { echo "PLAINTEXT LEAK in the files archive"; exit 1; } || echo "the files archive contains no readable data"
+grep -E "^(filesarchive|files) " "$WORK"/backups/orgflow-*.manifest | sed 's/^/  manifest: /'
+grep -q "files.tar.age" "$WORK"/backups/orgflow-*.sha256 && echo "  the checksum file covers the files archive"
 cat "$WORK"/backups/orgflow-*.manifest | head -8 | sed 's/^/  manifest: /'
 
 step "restore into an empty database and verify"
 export ORGFLOW_DB_USER=orgflow_migrator
 expect_fail "target not confirmed" "$BIN/orgflow-restore" --file "$FILE" --target-db $DST --confirm-target wrong --identity "$WORK/key.txt"
 expect_fail "encrypted file without a key" "$BIN/orgflow-restore" --file "$FILE" --target-db $DST --confirm-target $DST
-"$BIN/orgflow-restore" --file "$FILE" --target-db $DST --confirm-target $DST --identity "$WORK/key.txt"
-"$BIN/orgflow-verify-restore" --file "$FILE" --target-db $DST
+expect_fail "a files archive restored into a directory that already has files" "$BIN/orgflow-restore" --file "$FILE" --target-db $DST --confirm-target $DST --identity "$WORK/key.txt" --files-dir "$ORGFLOW_FILES_DIR"
+"$BIN/orgflow-restore" --file "$FILE" --target-db $DST --confirm-target $DST --identity "$WORK/key.txt" --files-dir "$WORK/files-dst"
+"$BIN/orgflow-verify-restore" --file "$FILE" --target-db $DST --files-dir "$WORK/files-dst"
+expect_fail "verification without the restored file store" "$BIN/orgflow-verify-restore" --file "$FILE" --target-db $DST
+echo "extra" >"$WORK/files-dst/2026/12/stray"
+expect_fail "a restored file store that differs from the manifest" "$BIN/orgflow-verify-restore" --file "$FILE" --target-db $DST --files-dir "$WORK/files-dst"
+rm "$WORK/files-dst/2026/12/stray"
 expect_fail "restore into a database that already has tables" "$BIN/orgflow-restore" --file "$FILE" --target-db $DST --confirm-target $DST --identity "$WORK/key.txt"
 
 step "the restored database enforces the same privileges (audit is append-only for the runtime role)"
@@ -56,7 +71,7 @@ d = pathlib.Path(sys.argv[1])
 base = datetime.datetime(2026, 12, 1, 2, 30)
 for i in range(40):
     stamp = (base - datetime.timedelta(days=i)).strftime("%Y%m%dT%H%M%SZ")
-    for ext in ("dump.age", "manifest", "sha256"):
+    for ext in ("dump.age", "files.tar.age", "manifest", "sha256"):
         (d / f"orgflow-{stamp}.{ext}").write_text("x")
 PY
 "$BIN/orgflow-prune" "$WORK/backups" --daily 14 --weekly 8 --monthly 6 | tail -1

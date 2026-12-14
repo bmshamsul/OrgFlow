@@ -3,12 +3,14 @@
  * the form shows that live and submits only when the server says the request is possible. */
 import {
   leaveMyApplicationsCreate,
+  leaveMyApplicationsGet,
+  leaveMyApplicationsResubmit,
   leaveMyPreview,
   leaveTypesList,
   type LeaveType,
 } from "@orgflow/api-client";
 import { CalendarCheck, Paperclip } from "lucide-react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
@@ -31,7 +33,7 @@ import {
   Txt,
   type PickerOption,
 } from "../ui";
-import { daysText, num } from "./common";
+import { daysText, num, type Application } from "./common";
 
 type Preview = {
   days: string;
@@ -48,6 +50,13 @@ const problemText = (p: { code: string; message: string }): string => {
 
 export function RequestLeave() {
   const types = useLoad(() => call(leaveTypesList()), "types");
+  // "Apply again" (BR-65): the rejected application is where the new one starts.
+  const { again } = useLocalSearchParams<{ again?: string }>();
+  const previous = useLoad<Application>(
+    () => call(leaveMyApplicationsGet({ path: { application_id: again ?? "" } })) as never,
+    `again-${again ?? ""}`,
+    Boolean(again),
+  );
   const [typeId, setTypeId] = useState("");
   const [picking, setPicking] = useState(false);
   const [start, setStart] = useState("");
@@ -89,6 +98,18 @@ export function RequestLeave() {
     };
   }, [ready, key, typeId, start, end, half]);
 
+  const [prefilled, setPrefilled] = useState(false);
+  const old = previous.data;
+  if (old && !prefilled) {
+    // Adopted once, while rendering, the moment the rejected application arrives.
+    setPrefilled(true);
+    setTypeId(old.leave_type.id);
+    setStart(old.start_date);
+    setEnd(old.end_date);
+    setHalf(old.half_day);
+    setReason(old.reason);
+  }
+
   const current = preview?.key === key ? preview.value : null;
   const checking = ready && preview?.key !== key && !previewFailed;
   const fields = fieldErrors(failure);
@@ -96,16 +117,17 @@ export function RequestLeave() {
   async function submit() {
     setBusy(true);
     setFailure(null);
+    const body = {
+      leave_type_id: typeId,
+      start_date: start,
+      end_date: end,
+      half_day: half,
+      reason: reason.trim(),
+    };
     const result = await call(
-      leaveMyApplicationsCreate({
-        body: {
-          leave_type_id: typeId,
-          start_date: start,
-          end_date: end,
-          half_day: half,
-          reason: reason.trim(),
-        },
-      }),
+      again
+        ? leaveMyApplicationsResubmit({ path: { application_id: again }, body })
+        : leaveMyApplicationsCreate({ body }),
     );
     setBusy(false);
     if (!result.ok) {
@@ -116,10 +138,20 @@ export function RequestLeave() {
     router.replace("/leave");
   }
 
-  if (!types.data)
+  if (!types.data || (again && previous.loading))
     return (
       <Screen testID="leave-form">
         {types.failed ? <ErrorText>{t("loadFailed")}</ErrorText> : <Skeleton height={120} />}
+      </Screen>
+    );
+  if (again && (previous.failed || previous.data?.can_resubmit !== true))
+    return (
+      <Screen testID="leave-form">
+        <EmptyState
+          icon={CalendarCheck}
+          title={t("leaveApplyAgainUnavailable")}
+          testID="leave-again-unavailable"
+        />
       </Screen>
     );
   if (active.length === 0)
@@ -131,6 +163,7 @@ export function RequestLeave() {
 
   return (
     <Screen testID="leave-form">
+      {again ? <Notice testID="leave-again-note">{t("leaveApplyAgainNote")}</Notice> : null}
       <PickerField
         label={t("leaveType")}
         value={type?.name}

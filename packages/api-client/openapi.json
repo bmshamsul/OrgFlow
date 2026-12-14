@@ -2468,6 +2468,16 @@
                             }
                         },
                         "description": "FILE_TOO_LARGE"
+                    },
+                    "429": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "UPLOAD_LIMIT_REACHED"
                     }
                 },
                 "x-orgflow-module": "files",
@@ -3295,7 +3305,6 @@
                     }
                 },
                 "x-orgflow-module": "leave",
-                "x-orgflow-feature": "leave.types",
                 "x-orgflow-access": "authenticated"
             },
             "post": {
@@ -3355,7 +3364,6 @@
                     }
                 },
                 "x-orgflow-module": "leave",
-                "x-orgflow-feature": "leave.types",
                 "x-orgflow-access": "permission:leave.type.manage"
             }
         },
@@ -4115,7 +4123,6 @@
                     }
                 },
                 "x-orgflow-module": "leave",
-                "x-orgflow-feature": "leave.types",
                 "x-orgflow-access": "authenticated"
             },
             "post": {
@@ -4175,7 +4182,6 @@
                     }
                 },
                 "x-orgflow-module": "leave",
-                "x-orgflow-feature": "leave.types",
                 "x-orgflow-access": "permission:leave.type.manage"
             }
         },
@@ -4228,7 +4234,6 @@
                     }
                 },
                 "x-orgflow-module": "leave",
-                "x-orgflow-feature": "leave.types",
                 "x-orgflow-access": "authenticated"
             },
             "patch": {
@@ -4298,7 +4303,6 @@
                     }
                 },
                 "x-orgflow-module": "leave",
-                "x-orgflow-feature": "leave.types",
                 "x-orgflow-access": "permission:leave.type.manage"
             },
             "delete": {
@@ -4352,7 +4356,6 @@
                     }
                 },
                 "x-orgflow-module": "leave",
-                "x-orgflow-feature": "leave.types",
                 "x-orgflow-access": "permission:leave.type.manage"
             }
         },
@@ -7484,12 +7487,16 @@
                     },
                     "can_cancel": {
                         "type": "boolean"
+                    },
+                    "can_resubmit": {
+                        "type": "boolean"
                     }
                 },
                 "required": [
                     "approval_request_id",
                     "attachments",
                     "can_cancel",
+                    "can_resubmit",
                     "created_at",
                     "days",
                     "end_date",

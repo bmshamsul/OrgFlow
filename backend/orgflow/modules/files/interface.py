@@ -6,6 +6,7 @@ from orgflow.modules.files.services import (
     PURGE_AFTER_HOURS,
     link,
     links_of,
+    links_of_many,
     may_read,
     purge_unlinked,
 )
@@ -18,6 +19,7 @@ __all__ = [
     "LocalDiskStorage",
     "link",
     "links_of",
+    "links_of_many",
     "may_read",
     "purge_unlinked",
     "register_policy",

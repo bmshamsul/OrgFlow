@@ -27,6 +27,7 @@ from tests.leave_world import LeaveWorld
 
 pytestmark = pytest.mark.django_db
 SUBJECT = "leave.application"
+APPROVE = ("leave.application.approve", "organization")
 
 
 def set_levels(*levels: dict[str, Any]) -> None:
@@ -90,12 +91,13 @@ def test_branch_head_rule(lw: LeaveWorld) -> None:
 
 
 def test_user_rule(lw: LeaveWorld) -> None:
+    lw.grant("bob", APPROVE)
     set_levels({"approver_rule": "user", "rule_param": str(lw.w.users["bob"].pk)})
     assert approvers(request_of(lw.apply("dina", 0)), 1) == {"bob"}
 
 
 def test_role_rule_reaches_every_active_holder_and_any_one_may_decide(lw: LeaveWorld) -> None:
-    role = make_role("Leave approvers")
+    role = make_role("Leave approvers", APPROVE)
     give(lw.w.users["alice"], role)
     give(lw.w.users["bob"], role)
     set_levels({"approver_rule": "role", "rule_param": str(role.pk)})
@@ -184,7 +186,7 @@ def test_the_requester_never_approves_their_own_request(lw: LeaveWorld) -> None:
 
 
 def test_a_requester_who_is_also_a_listed_approver_is_skipped(lw: LeaveWorld) -> None:
-    role = make_role("Approvers")
+    role = make_role("Approvers", APPROVE)
     give(lw.w.users["dina"], role)
     give(lw.w.users["bob"], role)
     set_levels({"approver_rule": "role", "rule_param": str(role.pk)})
@@ -248,7 +250,7 @@ def test_resubmission_only_for_a_rejected_request(lw: LeaveWorld) -> None:
 def test_a_deactivated_approver_is_replaced_when_another_approver_exists(
     lw: LeaveWorld, django_capture_on_commit_callbacks: Any
 ) -> None:
-    role = make_role("Approvers")
+    role = make_role("Approvers", APPROVE)
     give(lw.w.users["alice"], role)
     give(lw.w.users["bob"], role)
     set_levels({"approver_rule": "role", "rule_param": str(role.pk)})
@@ -356,7 +358,7 @@ def test_every_transition_is_audited(lw: LeaveWorld) -> None:
 
 @pytest.mark.django_db(transaction=True)
 def test_two_approvers_cannot_both_decide_the_same_level(lw: LeaveWorld) -> None:
-    role = make_role("Approvers")
+    role = make_role("Approvers", APPROVE)
     give(lw.w.users["alice"], role)
     give(lw.w.users["bob"], role)
     set_levels({"approver_rule": "role", "rule_param": str(role.pk)})

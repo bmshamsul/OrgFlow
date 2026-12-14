@@ -29,6 +29,7 @@ export const leaveEn = {
   approvalRequestedBy: "Requested by",
   approvalDecidedBy: "{name}: {decision}",
   approvalStepWaiting: "Waiting for {name}",
+  approvalAttachmentsWeb: "Open attachments on the web.",
   approvalLevel: "Level {level}",
   approvalNoHistory: "No decisions yet.",
   approvalComments: "Comments",
@@ -64,6 +65,8 @@ export const leaveEn = {
   workflowLevels: "Levels",
   workflowAddLevel: "Add a level",
   workflowRemoveLevel: "Remove level {level}",
+  workflowMoveUp: "Move level {level} up",
+  workflowMoveDown: "Move level {level} down",
   workflowLevelTitle: "Level {level}",
   workflowApprover: "Who approves",
   workflowName: "Workflow name",
@@ -151,6 +154,10 @@ export const leaveEn = {
   leaveEmployee: "Employee",
   leaveAttachments: "Attachments",
   leaveResubmitOf: "Applied again after a rejection.",
+  leaveApplyAgain: "Apply again",
+  leaveApplyAgainNote:
+    "Change what you need and send it again. The rejected request stays in your history, linked to this one.",
+  leaveApplyAgainUnavailable: "This request cannot be applied for again.",
   // leave: types and holidays (HR)
   adminLeaveTypes: "Leave types",
   adminHolidays: "Holidays",

@@ -425,6 +425,7 @@ export type LeaveApplication = {
     resubmission_of: string | null;
     created_at: string;
     can_cancel: boolean;
+    can_resubmit: boolean;
 };
 
 export type LeaveApplicationPage = {
@@ -2094,6 +2095,10 @@ export type FilesUploadErrors = {
      * FILE_TOO_LARGE
      */
     413: ErrorResponse;
+    /**
+     * UPLOAD_LIMIT_REACHED
+     */
+    429: ErrorResponse;
 };
 
 export type FilesUploadError = FilesUploadErrors[keyof FilesUploadErrors];

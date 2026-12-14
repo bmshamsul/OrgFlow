@@ -486,13 +486,36 @@ def test_each_feature_can_be_switched_off_on_its_own(lw: LeaveWorld) -> None:
         ("leave.reports", "leave/reports/summary", lw.client("bob")),
         ("leave.balances", "leave/me/balances", dina),
         ("leave.applications", "leave/me/applications", dina),
-        ("leave.types", "leave/types", dina),
     ):
         module_services.set_feature(feature, False, actor=SYSTEM_ACTOR)
         response = client.get(f"{V}{path}")
         assert response.status_code == 403 and error_code(response) == "FEATURE_DISABLED", feature
         module_services.set_feature(feature, True, actor=SYSTEM_ACTOR)
         assert client.get(f"{V}{path}").status_code == 200, feature
+
+
+def test_types_and_holidays_can_be_read_while_any_feature_that_needs_them_is_on(
+    lw: LeaveWorld,
+) -> None:
+    lw.grant("dina", OWN)
+    lw.grant("bob", ("leave.type.manage", "organization"))
+    dina, bob = lw.client("dina"), lw.client("bob")
+    module_services.set_feature("leave.types", False, actor=SYSTEM_ACTOR)
+    # Applying still needs the list of types, so reading works with only `types` switched off ...
+    assert dina.get(f"{V}leave/types").status_code == 200
+    assert dina.get(f"{V}leave/holidays").status_code == 200
+    # ... but changing them needs the feature.
+    created = bob.post(f"{V}leave/types", {"name": "X", "code": "X"}, format="json")
+    assert created.status_code == 403 and error_code(created) == "FEATURE_DISABLED"
+    holiday = bob.post(
+        f"{V}leave/holidays", {"date": "2031-05-01", "name": "Labour"}, format="json"
+    )
+    assert holiday.status_code == 403 and error_code(holiday) == "FEATURE_DISABLED"
+    for feature in ("leave.applications", "leave.balances"):
+        module_services.set_feature(feature, False, actor=SYSTEM_ACTOR)
+    response = dina.get(f"{V}leave/types")
+    assert response.status_code == 403 and error_code(response) == "FEATURE_DISABLED"
+    assert dina.get(f"{V}leave/holidays").status_code == 403
 
 
 def test_leave_cannot_be_enabled_without_people_and_is_listed_as_available(lw: LeaveWorld) -> None:

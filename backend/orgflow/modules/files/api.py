@@ -58,6 +58,7 @@ class FileUploadView(DeclaredAPIView):
             400: error_response("VALIDATION_ERROR"),
             403: error_response("PERMISSION_DENIED, MODULE_DISABLED or FEATURE_DISABLED"),
             413: error_response("FILE_TOO_LARGE"),
+            429: error_response("UPLOAD_LIMIT_REACHED"),
         },
     )
     def post(self, request: Request) -> Response:
@@ -102,5 +103,7 @@ class FileDownloadView(DeclaredAPIView):
             response["X-Accel-Redirect"] = f"{prefix}/{file.storage_key}"
         response["Content-Disposition"] = content_disposition_header(True, file.original_name)
         response["X-Content-Type-Options"] = "nosniff"
+        # A download is never rendered as a page: no scripts, no framing, no sub-resources.
+        response["Content-Security-Policy"] = "default-src 'none'; sandbox"
         response["Cache-Control"] = "private, no-store"
         return response

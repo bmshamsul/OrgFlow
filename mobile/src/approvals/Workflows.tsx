@@ -7,7 +7,7 @@ import {
   usersList,
   type ApprovalWorkflow,
 } from "@orgflow/api-client";
-import { GitBranch, Plus, Trash2 } from "lucide-react-native";
+import { ArrowDown, ArrowUp, GitBranch, Plus, Trash2 } from "lucide-react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
@@ -15,6 +15,7 @@ import { StyleSheet, View } from "react-native";
 import { call, errorText, fieldErrors, useLoad, type Outcome } from "../admin/api";
 import { useRoles } from "../admin/data";
 import { flash, takeFlash } from "../admin/flash";
+import { useSession } from "../SessionContext";
 import { t, type MessageKey } from "../strings";
 import { space } from "../theme";
 import {
@@ -106,7 +107,9 @@ function UserChoice({
   error,
   onChange,
   testID,
+  exclude,
 }: {
+  exclude?: string;
   label: string;
   value: { id: string; name: string } | null;
   error?: string;
@@ -136,11 +139,14 @@ function UserChoice({
         setSearching(false);
         setFound(
           r.ok
-            ? r.data.results.map((u) => ({
-                key: u.id,
-                label: u.display_name || u.email,
-                detail: u.display_name ? u.email : undefined,
-              }))
+            ? // You cannot name yourself as an approver; the server refuses it.
+              r.data.results
+                .filter((u) => u.id !== exclude)
+                .map((u) => ({
+                  key: u.id,
+                  label: u.display_name || u.email,
+                  detail: u.display_name ? u.email : undefined,
+                }))
             : [],
         );
       });
@@ -199,7 +205,8 @@ export function WorkflowEdit() {
         <Editor
           key={`${loaded.data.key}-${loaded.data.updated_at ?? "new"}`}
           workflow={loaded.data}
-          roles={(roles.data ?? []).filter((r) => r.is_active)}
+          // The Administrator access level cannot approve (it is not a data viewer).
+          roles={(roles.data ?? []).filter((r) => r.is_active && !r.is_system)}
         />
       ) : loaded.failed ? (
         <>
@@ -220,6 +227,7 @@ function Editor({
   workflow: ApprovalWorkflow;
   roles: { id: string; name: string }[];
 }) {
+  const { me } = useSession();
   const [name, setName] = useState(workflow.name);
   const [active, setActive] = useState(workflow.is_active);
   const [levels, setLevels] = useState<LevelDraft[]>(() => toDrafts(workflow));
@@ -240,6 +248,13 @@ function Editor({
   );
   const patch = (index: number, change: Partial<LevelDraft>) =>
     setLevels((all) => all.map((l, i) => (i === index ? { ...l, ...change } : l)));
+  const move = (index: number, by: number) =>
+    setLevels((all) => {
+      const next = [...all];
+      const [item] = next.splice(index, 1);
+      if (item) next.splice(index + by, 0, item);
+      return next;
+    });
 
   async function save() {
     if (levels.length === 0) {
@@ -321,6 +336,7 @@ function Editor({
                 value={level.param ? { id: level.param, name: level.label } : null}
                 error={fields[`levels[${index}].rule_param`]}
                 onChange={(u) => patch(index, { param: u.id, label: u.name })}
+                exclude={me?.user.id}
                 testID={`workflow-user-${index + 1}`}
               />
             ) : null}
@@ -331,6 +347,26 @@ function Editor({
               error={fields[`levels[${index}].name`]}
               testID={`workflow-level-name-${index + 1}`}
             />
+            {levels.length > 1 ? (
+              <View style={styles.moves}>
+                <Button
+                  label={t("workflowMoveUp", { level: index + 1 })}
+                  kind="outlined"
+                  icon={ArrowUp}
+                  disabled={index === 0}
+                  onPress={() => move(index, -1)}
+                  testID={`workflow-up-${index + 1}`}
+                />
+                <Button
+                  label={t("workflowMoveDown", { level: index + 1 })}
+                  kind="outlined"
+                  icon={ArrowDown}
+                  disabled={index === levels.length - 1}
+                  onPress={() => move(index, 1)}
+                  testID={`workflow-down-${index + 1}`}
+                />
+              </View>
+            ) : null}
             {levels.length > 1 ? (
               <Button
                 label={t("workflowRemoveLevel", { level: index + 1 })}
@@ -396,4 +432,5 @@ function Editor({
 const styles = StyleSheet.create({
   pad: { padding: space.lg, gap: space.md },
   gap: { gap: space.md },
+  moves: { gap: space.sm },
 });

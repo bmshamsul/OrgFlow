@@ -7,7 +7,8 @@ route's permission; an employee outside the scope is reported as not found (auth
 """
 
 import datetime as dt
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
 from typing import Any
 
 from django.http import HttpResponse
@@ -31,13 +32,18 @@ from orgflow.common.api import (
     query,
     uuid_param,
 )
-from orgflow.common.errors import InvalidFilter, NotFound, ValidationFailed
+from orgflow.common.errors import FeatureDisabled, InvalidFilter, NotFound, ValidationFailed
 from orgflow.common.schema import error_response
 from orgflow.modules.accounts.interface import actor, in_scope_or_404, scope
-from orgflow.modules.files.interface import links_of
+from orgflow.modules.files.interface import links_of_many
 from orgflow.modules.leave import reports, selectors, services
 from orgflow.modules.leave.models import Holiday, LeaveApplication, LeaveType
-from orgflow.modules.modules.interface import AUTHENTICATED, DeclaredAPIView, RequiresPermission
+from orgflow.modules.modules.interface import (
+    AUTHENTICATED,
+    DeclaredAPIView,
+    RequiresPermission,
+    current,
+)
 from orgflow.modules.people.interface import employee as find_employee
 
 APPLY = "leave.application.apply"
@@ -113,6 +119,7 @@ _Application = inline_serializer(
         "resubmission_of": serializers.UUIDField(allow_null=True),
         "created_at": serializers.DateTimeField(),
         "can_cancel": serializers.BooleanField(),
+        "can_resubmit": serializers.BooleanField(),
     },
 )
 _ApplicationWrite = inline_serializer(
@@ -221,9 +228,34 @@ def _employee_summary(e: Any) -> dict[str, Any]:
     }
 
 
+@dataclass(frozen=True)
+class BodyContext:
+    """What serializing a page of applications needs, loaded once for the whole page."""
+
+    today: dt.date
+    files: Mapping[str, list[Any]]
+    resubmitted: frozenset[Any]
+
+
+def body_context(rows: Iterable[LeaveApplication]) -> BodyContext:
+    rows = list(rows)
+    ids = [r.pk for r in rows]
+    again = frozenset(
+        LeaveApplication.objects.filter(resubmission_of_id__in=ids).values_list(
+            "resubmission_of_id", flat=True
+        )
+    )
+    return BodyContext(services.today(), links_of_many(services.SUBJECT, ids), again)
+
+
 def application_body(
-    a: LeaveApplication, *, as_owner: bool = False, as_manager: bool = False
+    a: LeaveApplication,
+    *,
+    as_owner: bool = False,
+    as_manager: bool = False,
+    ctx: BodyContext | None = None,
 ) -> dict[str, Any]:
+    ctx = ctx or body_context([a])
     return {
         "id": a.pk,
         "employee": _employee_summary(a.employee),
@@ -236,15 +268,46 @@ def application_body(
         "status": a.status,
         "attachments": [
             {"id": f.pk, "name": f.original_name, "size": f.size}
-            for f in links_of(services.SUBJECT, a.pk)
+            for f in ctx.files.get(str(a.pk), [])
         ],
         "approval_request_id": a.approval_request_id,
         "resubmission_of": a.resubmission_of_id,
         "created_at": a.created_at,
         "can_cancel": services.cancel_rule(
-            a, as_owner=as_owner, as_manager=as_manager, on=services.today()
+            a, as_owner=as_owner, as_manager=as_manager, on=ctx.today
         ),
+        "can_resubmit": as_owner
+        and a.status == LeaveApplication.Status.REJECTED
+        and a.pk not in ctx.resubmitted,
     }
+
+
+def _application_page(
+    request: Request,
+    view: Any,
+    queryset: Any,
+    *,
+    as_owner: bool = False,
+    manage: Any = None,
+) -> Response:
+    """A page of applications with the shared lookups loaded once (no query per row)."""
+    holder: dict[str, BodyContext] = {}
+
+    def prepare(rows: list[LeaveApplication]) -> None:
+        holder["ctx"] = body_context(rows)
+
+    def serialize(a: LeaveApplication) -> dict[str, Any]:
+        body: dict[str, Any] = plain(
+            application_body(
+                a,
+                as_owner=as_owner,
+                as_manager=manage is not None and manage.contains_employee(a.employee),
+                ctx=holder["ctx"],
+            )
+        )
+        return body
+
+    return page(request, view, queryset, serialize, prepare)
 
 
 def _own_employee_id(request: Request) -> Any:
@@ -316,7 +379,23 @@ class _TypesView(_View):
     feature = "leave.types"
 
 
-class LeaveTypeListView(_TypesView):
+# Leave types and holidays are read by every part of Leave that needs them (applying, balances),
+# so reading is open while any of those features is on. Changing them needs ``leave.types``: the
+# services enforce that (the gate cannot depend on the method).
+_READ_FEATURES = ("leave.types", "leave.applications", "leave.balances")
+
+
+def _require_a_leave_feature() -> None:
+    state = current().state
+    if not any(state.is_feature_enabled(f) for f in _READ_FEATURES):
+        raise FeatureDisabled()
+
+
+class _TypesReadView(_View):
+    feature = None
+
+
+class LeaveTypeListView(_TypesReadView):
     access = {"GET": AUTHENTICATED, "POST": RequiresPermission(TYPE_MANAGE)}
 
     @extend_schema(
@@ -326,6 +405,7 @@ class LeaveTypeListView(_TypesView):
         responses={200: _Type.__class__(many=True)},
     )
     def get(self, request: Request) -> Response:
+        _require_a_leave_feature()
         found = query(request, {"include_inactive"})
         include = bool_param(found, "include_inactive") and not scope(request, TYPE_MANAGE).empty
         return Response(
@@ -347,7 +427,7 @@ class LeaveTypeListView(_TypesView):
         return Response(plain(type_body(created)), status=201)
 
 
-class LeaveTypeDetailView(_TypesView):
+class LeaveTypeDetailView(_TypesReadView):
     access = {
         "GET": AUTHENTICATED,
         "PATCH": RequiresPermission(TYPE_MANAGE),
@@ -360,6 +440,7 @@ class LeaveTypeDetailView(_TypesView):
         responses={200: _Type, 404: error_response("NOT_FOUND")},
     )
     def get(self, request: Request, type_id: str) -> Response:
+        _require_a_leave_feature()
         found = selectors.leave_types(include_inactive=not scope(request, TYPE_MANAGE).empty)
         try:
             leave_type = found.filter(pk=type_id).first()
@@ -394,7 +475,7 @@ class LeaveTypeDetailView(_TypesView):
         return Response(status=204)
 
 
-class HolidayListView(_TypesView):
+class HolidayListView(_TypesReadView):
     access = {"GET": AUTHENTICATED, "POST": RequiresPermission(TYPE_MANAGE)}
 
     @extend_schema(
@@ -404,6 +485,7 @@ class HolidayListView(_TypesView):
         responses={200: _Holiday.__class__(many=True)},
     )
     def get(self, request: Request) -> Response:
+        _require_a_leave_feature()
         found = query(request, {"year"})
         year = _year(found) if found.get("year") else None
         return Response([holiday_body(h) for h in selectors.holidays(year)])
@@ -492,7 +574,7 @@ class MyApplicationsView(_MeApplications):
         queryset = selectors.applications().filter(employee_id=_own_employee_id(request))
         if found.get("status"):
             queryset = queryset.filter(status=choice_param(found, "status", STATUSES, ""))
-        return page(request, self, queryset, lambda a: application_body(a, as_owner=True))
+        return _application_page(request, self, queryset, as_owner=True)
 
     @extend_schema(
         operation_id="leaveMyApplicationsCreate",
@@ -627,13 +709,7 @@ class ApplicationListView(_ScopedApplications):
         queryset = selectors.overlapping(
             queryset, date_param(found, "from"), date_param(found, "to")
         )
-        manage = scope(request, MANAGE)
-        return page(
-            request,
-            self,
-            queryset,
-            lambda a: plain(application_body(a, as_manager=manage.contains_employee(a.employee))),
-        )
+        return _application_page(request, self, queryset, manage=scope(request, MANAGE))
 
     @extend_schema(
         operation_id="leaveApplicationsCreate",

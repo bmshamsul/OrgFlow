@@ -32,7 +32,7 @@ import {
   TextField,
   Txt,
 } from "../ui";
-import { ApprovalStatus, decisionLabel, type Detail } from "./common";
+import { ApprovalStatus, decisionLabel, visibleSteps, type Detail } from "./common";
 
 type Action = "approve" | "reject" | "withdraw" | null;
 
@@ -110,6 +110,7 @@ export function ApprovalDetailScreen() {
       </Screen>
     );
 
+  const steps = visibleSteps(detail);
   const fields = detail.subject.fields ?? [];
   const attachments = detail.subject.attachments ?? [];
   return (
@@ -171,6 +172,13 @@ export function ApprovalDetailScreen() {
           {attachments.map((a) => (
             <ListRow key={a.id} title={t("leaveAttachments")} value={a.name} />
           ))}
+          {attachments.length > 0 ? (
+            <ListRow
+              title={t("approvalAttachmentsWeb")}
+              chevron={false}
+              testID="approval-attachments-web"
+            />
+          ) : null}
           <ListRow
             title={t("approvalRequestedBy")}
             value={`${detail.requested_by.name} · ${relativeTime(detail.created_at)}`}
@@ -179,11 +187,11 @@ export function ApprovalDetailScreen() {
       </SectionCard>
 
       <SectionCard title={t("approvalHistoryTitle")} padded={false} testID="approval-history">
-        {detail.steps.length === 0 ? (
+        {steps.length === 0 ? (
           <EmptyState icon={ClipboardCheck} title={t("approvalNoHistory")} />
         ) : (
           <ListGroup>
-            {detail.steps.map((s, index) => {
+            {steps.map((s, index) => {
               const level = detail.levels.find((l) => l.order === s.level);
               const head = level?.name || t("approvalLevel", { level: s.level });
               return (

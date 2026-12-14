@@ -74,6 +74,8 @@ ORGFLOW_FILES_DIR = CONFIG.files_dir or str(BASE_DIR / "var" / "files")
 ORGFLOW_FILES_MAX_BYTES = CONFIG.files_max_bytes
 ORGFLOW_FILES_ACCEL_PREFIX = CONFIG.files_accel_prefix
 ORGFLOW_FILES_ALLOWED_TYPES = CONFIG.files_allowed_types
+ORGFLOW_FILES_UNATTACHED_MAX_COUNT = CONFIG.files_unattached_max_count
+ORGFLOW_FILES_UNATTACHED_MAX_BYTES = CONFIG.files_unattached_max_bytes
 
 MIDDLEWARE = [
     "orgflow.common.middleware.RequestIdMiddleware",

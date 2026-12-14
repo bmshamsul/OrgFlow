@@ -899,6 +899,66 @@ test("a manager rejects a request with a comment and the employee gets the days 
   await manager.context().close();
 });
 
+test("an employee applies again after a rejection, once", async ({ browser, problems }) => {
+  const { start, end, year } = workdays(5);
+  const employee = await signedInPage(browser, EMPLOYEE, problems);
+  const manager = await signedInPage(browser, MANAGER, problems);
+  const employeeName = await whoAmI(employee);
+
+  await goTo(employee, "My leave");
+  await employee.getByRole("link", { name: "Request leave" }).first().click();
+  await pick(employee, "Leave type", "Annual");
+  await employee.getByLabel("First day").fill(start);
+  await employee.getByLabel("Last day").fill(end);
+  await expect(employee.getByText("2 working days")).toBeVisible();
+  await employee.getByLabel("Reason").fill("Conference");
+  await employee.getByRole("button", { name: "Send request" }).click();
+  await expect(employee.getByText("Leave request sent")).toBeVisible();
+
+  await goTo(manager, "Approvals");
+  await manager.getByRole("link", { name: `Leave request from ${employeeName}` }).click();
+  await manager.getByRole("button", { name: "Reject", exact: true }).click();
+  const dialog = manager.getByRole("dialog");
+  await dialog.getByLabel(/Why are you rejecting it/).fill("Please move it a week");
+  await dialog.getByRole("button", { name: "Reject", exact: true }).click();
+  await expect(manager.getByText("Request rejected")).toBeVisible();
+
+  // The employee opens the rejected request and applies again, starting from it.
+  await employee.reload();
+  await goTo(employee, "My leave");
+  await employee
+    .getByRole("row", { name: /Rejected/ })
+    .getByRole("link")
+    .first()
+    .click();
+  await expectAccessible(employee);
+  await employee.getByRole("link", { name: "Apply again" }).click();
+  await expect(employee.getByRole("heading", { name: "Apply again" })).toBeVisible();
+  await expect(employee.getByLabel("Reason")).toHaveValue("Conference");
+  await expect(employee.getByLabel("First day")).toHaveValue(start);
+  await expect(employee.getByText("2 working days")).toBeVisible();
+  await expectAccessible(employee);
+  await employee.getByRole("button", { name: "Send request" }).click();
+  await expect(employee.getByText("Leave request sent")).toBeVisible();
+  await expect(employee.locator(".pill", { hasText: "Pending" })).toBeVisible();
+
+  // The rejected request no longer offers it, and the manager has the new request to decide.
+  await employee
+    .getByRole("row", { name: /Rejected/ })
+    .getByRole("link")
+    .first()
+    .click();
+  await expect(employee.getByRole("link", { name: "Apply again" })).toHaveCount(0);
+  await manager.reload();
+  await goTo(manager, "Approvals");
+  await expect(
+    manager.getByRole("link", { name: `Leave request from ${employeeName}` }),
+  ).toBeVisible();
+  expect(year).toBeGreaterThan(2000);
+  await employee.context().close();
+  await manager.context().close();
+});
+
 test("HR adds a leave type and a holiday, adjusts a balance and downloads the report", async ({
   browser,
   problems,

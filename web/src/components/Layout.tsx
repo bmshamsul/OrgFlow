@@ -31,7 +31,7 @@ import { call } from "../api";
 import markImage from "../assets/brand/mark-128.png";
 import wordmark from "../assets/brand/wordmark.png";
 import wordmarkDark from "../assets/brand/wordmark-dark.png";
-import { usePendingApprovals, useApprovalsAvailable } from "../leaveData";
+import { approvalsAvailable, usePendingApprovals, useApprovalsAvailable } from "../leaveData";
 import { can, featureOn, moduleOn } from "../permissions";
 import { useSession } from "../session";
 import { t, type MessageKey } from "../strings";
@@ -52,7 +52,7 @@ type Group = { label: MessageKey | null; items: Item[] };
 
 export function navigation(me: ReturnType<typeof useSession>["me"], pending = 0): Group[] {
   const leave = moduleOn(me, "leave");
-  const approvals = ["leave"].some((key) => moduleOn(me, key));
+  const approvals = approvalsAvailable(me);
   return [
     {
       label: null,
