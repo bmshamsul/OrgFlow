@@ -7,6 +7,7 @@ MANIFEST = ModuleManifest(
     description="Users, authentication, roles, role assignments, sessions and login history.",
     requires=("organization",),
     consumes={"audit": ()},
+    events_published=("accounts.user_deactivated",),
     features=(
         FeatureSpec("auth", "Authentication", configurable=False),
         FeatureSpec("users", "Users", configurable=False),

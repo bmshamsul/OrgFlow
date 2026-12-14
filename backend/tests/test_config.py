@@ -20,6 +20,7 @@ PRODUCTION = {
     "ORGFLOW_DB_NAME": "orgflow",
     "ORGFLOW_DB_USER": "orgflow_app",
     "ORGFLOW_PUBLIC_URL": "https://orgflow.example.org",
+    "ORGFLOW_FILES_DIR": "/var/lib/orgflow/files",
 }
 
 
@@ -148,3 +149,42 @@ def test_process_refuses_to_start_with_invalid_module_registry() -> None:
     assert "Invalid module registry" in result.stderr
     assert "names platform service 'audit' in requires" in result.stderr
     assert "requires unknown module 'missing'" in result.stderr
+
+
+# --- files (P2-A) -------------------------------------------------------------------------------
+
+
+def test_files_dir_is_required_in_production_and_must_be_absolute() -> None:
+    env = {k: v for k, v in PRODUCTION.items() if k != "ORGFLOW_FILES_DIR"}
+    assert "ORGFLOW_FILES_DIR is required" in problems(env)
+    assert "must be an absolute path" in problems({**PRODUCTION, "ORGFLOW_FILES_DIR": "files"})
+    config = load_config(PRODUCTION)
+    assert config.files_dir == "/var/lib/orgflow/files" and config.files_max_bytes == 10 * 1024**2
+    assert config.files_accel_prefix == "" and "pdf" in config.files_allowed_types
+
+
+def test_files_dir_is_optional_outside_production() -> None:
+    config = load_config({"ORGFLOW_ENV": "development", "ORGFLOW_SECRET_KEY": KEY})
+    assert config.files_dir == ""  # settings falls back to backend/var/files
+
+
+@pytest.mark.parametrize("value", ["0", "-5", "abc", "100", str(10**12)])
+def test_files_max_bytes_is_validated(value: str) -> None:
+    assert "ORGFLOW_FILES_MAX_BYTES" in problems({**PRODUCTION, "ORGFLOW_FILES_MAX_BYTES": value})
+
+
+def test_files_allowed_types_and_accel_prefix_are_validated() -> None:
+    assert "ORGFLOW_FILES_ALLOWED_TYPES" in problems(
+        {**PRODUCTION, "ORGFLOW_FILES_ALLOWED_TYPES": "pdf,exe"}
+    )
+    config = load_config({**PRODUCTION, "ORGFLOW_FILES_ALLOWED_TYPES": "pdf, PNG"})
+    assert config.files_allowed_types == ("pdf", "png")
+    assert "ORGFLOW_FILES_ACCEL_PREFIX" in problems(
+        {**PRODUCTION, "ORGFLOW_FILES_ACCEL_PREFIX": "http://evil/"}
+    )
+    assert (
+        load_config(
+            {**PRODUCTION, "ORGFLOW_FILES_ACCEL_PREFIX": "/protected-files"}
+        ).files_accel_prefix
+        == "/protected-files"
+    )

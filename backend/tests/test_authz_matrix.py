@@ -5,6 +5,7 @@ is run for: anonymous, authenticated without permission, wrong scope (record rou
 (success, plus an audit entry for writes), deactivated (401) and module disabled (403).
 """
 
+import datetime as dt
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -79,7 +80,19 @@ def PLANT(c: Ctx) -> Any:  # noqa: N802
 
 
 AUTH = "covered by test_auth_web.py, test_auth_mobile.py and test_auth_accounts.py"
+NOTES = "covered by test_notifications.py (own notifications only; others get 404)"
+FILES = "covered by test_files.py (multipart upload; download follows the owner's policy)"
+APPROVALS = "covered by test_approvals_api.py (participants only; everyone else gets 404)"
 V = "/api/v1/"
+
+
+def leave_dates(c: Ctx, weeks_ahead: int) -> dict[str, str]:
+    """A Monday-to-Tuesday range some weeks ahead (distinct ranges never overlap)."""
+    monday = dt.date.today() + dt.timedelta(days=(7 - dt.date.today().weekday()) % 7 or 7)
+    start = monday + dt.timedelta(weeks=weeks_ahead)
+    return {"start_date": start.isoformat(), "end_date": (start + dt.timedelta(days=1)).isoformat()}
+
+
 MATRIX: dict[tuple[str, str], Spec] = {
     ("GET", "api/v1/health"): Spec("public", path=lambda c, i: V + "health"),
     ("GET", "api/v1/system/info"): Spec("public", path=lambda c, i: V + "system/info"),
@@ -428,6 +441,213 @@ MATRIX: dict[tuple[str, str], Spec] = {
     ("GET", "api/v1/login-events"): Spec(
         "org", "audit.login_history.view", path=lambda c, i: V + "login-events"
     ),
+    # notifications (own items only; the generic runner has no notification to address)
+    ("GET", "api/v1/notifications"): Spec("authenticated", path=lambda c, i: V + "notifications"),
+    ("GET", "api/v1/notifications/unread-count"): Spec(
+        "authenticated", path=lambda c, i: V + "notifications/unread-count"
+    ),
+    ("POST", "api/v1/notifications/read-all"): Spec(
+        "authenticated", path=lambda c, i: V + "notifications/read-all"
+    ),
+    ("POST", "api/v1/notifications/<str:notification_id>/read"): Spec("skip", reason=NOTES),
+    # files
+    ("POST", "api/v1/files"): Spec("skip", reason=FILES),
+    ("GET", "api/v1/files/<str:file_id>"): Spec("skip", reason=FILES),
+    # approvals
+    ("GET", "api/v1/approvals/inbox"): Spec(
+        "authenticated", path=lambda c, i: V + "approvals/inbox"
+    ),
+    ("GET", "api/v1/approvals/history"): Spec(
+        "authenticated", path=lambda c, i: V + "approvals/history"
+    ),
+    ("GET", "api/v1/approvals/requests/<str:request_id>"): Spec("skip", reason=APPROVALS),
+    ("POST", "api/v1/approvals/requests/<str:request_id>/approve"): Spec("skip", reason=APPROVALS),
+    ("POST", "api/v1/approvals/requests/<str:request_id>/reject"): Spec("skip", reason=APPROVALS),
+    ("POST", "api/v1/approvals/requests/<str:request_id>/cancel"): Spec("skip", reason=APPROVALS),
+    ("POST", "api/v1/approvals/requests/<str:request_id>/comments"): Spec("skip", reason=APPROVALS),
+    ("GET", "api/v1/approvals/workflows"): Spec(
+        "org", "approvals.workflow.manage", path=lambda c, i: V + "approvals/workflows"
+    ),
+    ("GET", "api/v1/approvals/workflows/<str:key>"): Spec(
+        "org",
+        "approvals.workflow.manage",
+        path=lambda c, i: V + "approvals/workflows/leave.application",
+    ),
+    ("PUT", "api/v1/approvals/workflows/<str:key>"): Spec(
+        "org",
+        "approvals.workflow.manage",
+        path=lambda c, i: V + "approvals/workflows/leave.application",
+        data=lambda c, i: {
+            "name": "Leave approval",
+            "levels": [{"approver_rule": "line_manager"}, {"approver_rule": "department_head"}],
+        },
+        writes=True,
+    ),
+    # leave types and holidays
+    ("GET", "api/v1/leave/types"): Spec("authenticated", path=lambda c, i: V + "leave/types"),
+    ("POST", "api/v1/leave/types"): Spec(
+        "org",
+        "leave.type.manage",
+        path=lambda c, i: V + "leave/types",
+        data=lambda c, i: {"name": "Study", "code": "STU", "annual_days": "5"},
+        ok=201,
+        writes=True,
+    ),
+    ("GET", "api/v1/leave/types/<str:type_id>"): Spec(
+        "authenticated", path=lambda c, i: f"{V}leave/types/{c.target['leave_type'].pk}"
+    ),
+    ("PATCH", "api/v1/leave/types/<str:type_id>"): Spec(
+        "org",
+        "leave.type.manage",
+        path=lambda c, i: f"{V}leave/types/{c.target['leave_type'].pk}",
+        data=lambda c, i: {"annual_days": "20"},
+        writes=True,
+    ),
+    ("DELETE", "api/v1/leave/types/<str:type_id>"): Spec(
+        "org",
+        "leave.type.manage",
+        path=lambda c, i: f"{V}leave/types/{c.target['spare_type'].pk}",
+        ok=204,
+        writes=True,
+    ),
+    ("GET", "api/v1/leave/holidays"): Spec("authenticated", path=lambda c, i: V + "leave/holidays"),
+    ("POST", "api/v1/leave/holidays"): Spec(
+        "org",
+        "leave.type.manage",
+        path=lambda c, i: V + "leave/holidays",
+        data=lambda c, i: {"date": "2031-12-25", "name": "Winter break"},
+        ok=201,
+        writes=True,
+    ),
+    ("PATCH", "api/v1/leave/holidays/<str:holiday_id>"): Spec(
+        "org",
+        "leave.type.manage",
+        path=lambda c, i: f"{V}leave/holidays/{c.target['holiday'].pk}",
+        data=lambda c, i: {"name": "Founders day"},
+        writes=True,
+    ),
+    ("DELETE", "api/v1/leave/holidays/<str:holiday_id>"): Spec(
+        "org",
+        "leave.type.manage",
+        path=lambda c, i: f"{V}leave/holidays/{c.target['holiday'].pk}",
+        ok=204,
+        writes=True,
+    ),
+    # my leave (Bob is the holder; the routes act on his own employee record)
+    ("GET", "api/v1/leave/me/balances"): Spec(
+        "org", "leave.application.apply", path=lambda c, i: V + "leave/me/balances"
+    ),
+    ("GET", "api/v1/leave/me/applications"): Spec(
+        "org", "leave.application.apply", path=lambda c, i: V + "leave/me/applications"
+    ),
+    ("POST", "api/v1/leave/me/applications"): Spec(
+        "org",
+        "leave.application.apply",
+        path=lambda c, i: V + "leave/me/applications",
+        data=lambda c, i: {**leave_dates(c, 9), "leave_type_id": str(c.target["leave_type"].pk)},
+        ok=201,
+        writes=True,
+    ),
+    ("POST", "api/v1/leave/me/applications/preview"): Spec(
+        "org",
+        "leave.application.apply",
+        path=lambda c, i: V + "leave/me/applications/preview",
+        data=lambda c, i: {**leave_dates(c, 9), "leave_type_id": str(c.target["leave_type"].pk)},
+    ),
+    ("GET", "api/v1/leave/me/applications/<str:application_id>"): Spec(
+        "org",
+        "leave.application.apply",
+        path=lambda c, i: f"{V}leave/me/applications/{c.target['bob_app'].pk}",
+    ),
+    ("POST", "api/v1/leave/me/applications/<str:application_id>/cancel"): Spec(
+        "org",
+        "leave.application.apply",
+        path=lambda c, i: f"{V}leave/me/applications/{c.target['bob_app'].pk}/cancel",
+        writes=True,
+    ),
+    ("POST", "api/v1/leave/me/applications/<str:application_id>/resubmit"): Spec(
+        "org",
+        "leave.application.apply",
+        path=lambda c, i: f"{V}leave/me/applications/{c.target['bob_rejected'].pk}/resubmit",
+        ok=201,
+        writes=True,
+    ),
+    # leave applications, balances and reports in scope
+    ("GET", "api/v1/leave/applications"): Spec(
+        "list", "leave.application.view", path=lambda c, i: V + "leave/applications"
+    ),
+    ("POST", "api/v1/leave/applications"): Spec(
+        "record",
+        "leave.application.manage",
+        path=lambda c, i: V + "leave/applications",
+        data=lambda c, i: {
+            **leave_dates(c, 11),
+            "leave_type_id": str(c.target["leave_type"].pk),
+            "employee_id": str(emp(c, i).pk),
+        },
+        ok=201,
+        writes=True,
+    ),
+    ("POST", "api/v1/leave/applications/preview"): Spec(
+        "record",
+        "leave.application.manage",
+        path=lambda c, i: V + "leave/applications/preview",
+        data=lambda c, i: {
+            **leave_dates(c, 11),
+            "leave_type_id": str(c.target["leave_type"].pk),
+            "employee_id": str(emp(c, i).pk),
+        },
+    ),
+    ("GET", "api/v1/leave/applications/<str:application_id>"): Spec(
+        "record",
+        "leave.application.view",
+        path=lambda c, i: f"{V}leave/applications/{c.target['hana_app' if i else 'carol_app'].pk}",
+    ),
+    ("POST", "api/v1/leave/applications/<str:application_id>/cancel"): Spec(
+        "record",
+        "leave.application.manage",
+        path=lambda c, i: (
+            f"{V}leave/applications/{c.target['hana_app' if i else 'carol_app'].pk}/cancel"
+        ),
+        writes=True,
+    ),
+    ("GET", "api/v1/leave/calendar"): Spec(
+        "list",
+        "leave.application.view",
+        path=lambda c, i: (
+            f"{V}leave/calendar?from={leave_dates(c, 0)['start_date']}"
+            f"&to={leave_dates(c, 8)['end_date']}"
+        ),
+    ),
+    ("GET", "api/v1/leave/employees/<str:employee_id>/balances"): Spec(
+        "record",
+        "leave.balance.view",
+        path=lambda c, i: f"{V}leave/employees/{emp(c, i).pk}/balances",
+    ),
+    ("GET", "api/v1/leave/employees/<str:employee_id>/ledger"): Spec(
+        "record",
+        "leave.balance.view",
+        path=lambda c, i: f"{V}leave/employees/{emp(c, i).pk}/ledger",
+    ),
+    ("POST", "api/v1/leave/employees/<str:employee_id>/adjustments"): Spec(
+        "record",
+        "leave.balance.adjust",
+        path=lambda c, i: f"{V}leave/employees/{emp(c, i).pk}/adjustments",
+        data=lambda c, i: {
+            "leave_type_id": str(c.target["leave_type"].pk),
+            "year": dt.date.today().year,
+            "days": "1",
+            "note": "Correction",
+        },
+        ok=201,
+        writes=True,
+    ),
+    ("GET", "api/v1/leave/reports/summary"): Spec(
+        "list", "leave.report.view", path=lambda c, i: V + "leave/reports/summary"
+    ),
+    ("GET", "api/v1/leave/reports/summary/export"): Spec(
+        "list", "leave.report.view", path=lambda c, i: V + "leave/reports/summary/export"
+    ),
 }
 
 
@@ -496,7 +716,38 @@ def _ctx() -> Ctx:
     org.deactivate_branch(c.target["inactive_branch"].pk)
     c.target["gone"] = person("E11", "Gone")
     people.deactivate_employee(c.target["gone"].pk)
+    _leave_setup(c)
     return c
+
+
+def _leave_setup(c: Ctx) -> None:
+    """Leave enabled, a type, a holiday and applications for Hana, Carol and Bob."""
+    from orgflow.modules.approvals.models import ApprovalRequest
+    from orgflow.modules.audit.interface import SYSTEM_ACTOR
+    from orgflow.modules.leave import services as leave
+    from orgflow.modules.leave.models import LeaveApplication
+    from orgflow.modules.modules import services as module_services
+
+    module_services.set_module("leave", True, actor=SYSTEM_ACTOR)
+    c.target["leave_type"] = leave.create_type(
+        {"name": "Annual", "code": "AL", "annual_days": "18", "allows_half_day": True}
+    )
+    c.target["spare_type"] = leave.create_type({"name": "Spare", "code": "SP"})
+    c.target["holiday"] = leave.create_holiday({"date": "2031-01-01", "name": "New Year"})
+    kind = str(c.target["leave_type"].pk)
+
+    def apply(user: User, weeks: int) -> Any:
+        return leave.apply(
+            user.employee_id, {**leave_dates(c, weeks), "leave_type_id": kind}, user=user
+        )
+
+    c.target["hana_app"] = apply(c.target["hana_user"], 1)
+    c.target["carol_app"] = apply(c.w.users["carol"], 1)
+    c.target["bob_app"] = apply(c.w.users["bob"], 3)
+    rejected = apply(c.w.users["bob"], 5)
+    LeaveApplication.objects.filter(pk=rejected.pk).update(status="rejected")
+    ApprovalRequest.objects.filter(pk=rejected.approval_request_id).update(status="rejected")
+    c.target["bob_rejected"] = rejected
 
 
 def _holder(c: Ctx, spec: Spec) -> User:
@@ -624,7 +875,11 @@ def test_module_disabled(key: tuple[str, str]) -> None:
     assert response.status_code == 403 and response.json()["error"]["code"] == "MODULE_DISABLED"
 
 
-def test_administrator_can_read_every_management_route() -> None:
+def test_administrator_can_read_every_management_route_and_no_business_route() -> None:
+    """The Administrator reads installation-management routes only; business-data routes (leave
+    applications, balances, reports) stay closed to it (authorization-model.md 6a)."""
+    from orgflow.modules.accounts.baseline import ADMINISTRATOR_BASELINE
+
     c = _ctx()
     admin = c.w.users["dan"]
     for key in PERMISSIONED:
@@ -632,5 +887,8 @@ def test_administrator_can_read_every_management_route() -> None:
         if spec.writes:
             continue
         response = _call(_client(User.objects.get(pk=admin.pk)), spec, c, True)
-        assert response.status_code == spec.ok, (key, response.content)
+        if spec.permission in ADMINISTRATOR_BASELINE:
+            assert response.status_code == spec.ok, (key, response.content)
+        else:
+            assert response.status_code == 403, (key, response.content)
     assert administrator_role().assignments.filter(user=admin).exists()

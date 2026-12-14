@@ -34,6 +34,7 @@ from orgflow.modules.accounts.passwords import (
 from orgflow.modules.accounts.throttling import retry_after
 from orgflow.modules.accounts.tokens import digest, identifier_hash, new_secret
 from orgflow.modules.audit.interface import SYSTEM_ACTOR, Actor, record
+from orgflow.modules.modules.interface import publish
 from orgflow.modules.people.interface import employee as find_employee
 
 MODULE = "accounts"
@@ -201,6 +202,8 @@ def deactivate_user(user_id: uuid.UUID | str, *, actor: Actor = SYSTEM_ACTOR) ->
         context={"revoked_sessions": revoked},
         security=is_admin,
     )
+    # Consumers (approvals re-routes the user's pending steps, BR-66) react after the commit.
+    publish("accounts.user_deactivated", {"user_id": str(user.pk)}, module=MODULE)
     return user
 
 

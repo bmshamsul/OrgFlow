@@ -11,7 +11,18 @@ from orgflow.modules.accounts.access import (
 )
 from orgflow.modules.accounts.authorization import ScopeSet, resolve
 from orgflow.modules.accounts.models import LoginEvent, User
-from orgflow.modules.accounts.selectors import LOGIN_OUTCOMES, login_events
+from orgflow.modules.accounts.selectors import (
+    LOGIN_OUTCOMES,
+    active_user_for_employee,
+    active_user_ids,
+    active_users_by_ids,
+    active_users_holding,
+    active_users_with_role,
+    login_events,
+    role_labels,
+    user_exists,
+    user_labels,
+)
 from orgflow.modules.accounts.services import (
     AdminReset,
     CreatedUser,
@@ -27,6 +38,14 @@ from orgflow.modules.accounts.sessions import revoke_all
 __all__ = [
     "LOGIN_OUTCOMES",
     "AdminReset",
+    "active_user_for_employee",
+    "active_user_ids",
+    "active_users_by_ids",
+    "active_users_holding",
+    "active_users_with_role",
+    "role_labels",
+    "user_exists",
+    "user_labels",
     "LoginEvent",
     "login_events",
     "ScopeSet",

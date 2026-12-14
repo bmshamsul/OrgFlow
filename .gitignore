@@ -49,3 +49,6 @@ web/playwright-report/
 *.tsbuildinfo
 .mypy_cache/
 .DS_Store
+
+# Uploaded files in development (platform service files)
+backend/var/

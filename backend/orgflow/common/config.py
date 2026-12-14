@@ -23,6 +23,9 @@ _HOST = re.compile(
 )
 _IDENTIFIER = re.compile(r"[a-z_][a-z0-9_]{0,62}")
 _DEV_DEFAULT_HOSTS = ("localhost", "127.0.0.1")
+FILE_TYPES = ("pdf", "png", "jpeg", "webp", "docx", "xlsx", "txt")
+DEFAULT_FILES_MAX_BYTES = 10 * 1024 * 1024
+MAX_FILES_MAX_BYTES = 100 * 1024 * 1024
 
 
 @dataclass(frozen=True)
@@ -48,6 +51,10 @@ class Config:
     email_use_tls: bool
     email_from: str
     module_state_ttl: float
+    files_dir: str
+    files_max_bytes: int
+    files_accel_prefix: str
+    files_allowed_types: tuple[str, ...]
 
     @property
     def email_configured(self) -> bool:
@@ -164,6 +171,36 @@ def load_config(env: Mapping[str, str]) -> Config:
         problems.append("ORGFLOW_MODULE_STATE_TTL_SECONDS must be between 0 and 60")
         module_state_ttl = 2.0
 
+    files_dir = env.get("ORGFLOW_FILES_DIR", "").strip()
+    if production and not files_dir:
+        problems.append("ORGFLOW_FILES_DIR is required when ORGFLOW_ENV is production")
+    elif files_dir and not files_dir.startswith("/"):
+        problems.append("ORGFLOW_FILES_DIR must be an absolute path")
+    raw_max = env.get("ORGFLOW_FILES_MAX_BYTES", "").strip() or str(DEFAULT_FILES_MAX_BYTES)
+    files_max_bytes = int(raw_max) if raw_max.isdigit() else 0
+    if not 1024 <= files_max_bytes <= MAX_FILES_MAX_BYTES:
+        problems.append(
+            f"ORGFLOW_FILES_MAX_BYTES must be a number between 1024 and {MAX_FILES_MAX_BYTES}"
+        )
+        files_max_bytes = DEFAULT_FILES_MAX_BYTES
+    raw_types = env.get("ORGFLOW_FILES_ALLOWED_TYPES", "").strip()
+    files_allowed_types = (
+        tuple(t.strip().lower() for t in raw_types.split(",") if t.strip())
+        if raw_types
+        else FILE_TYPES
+    )
+    unknown_types = sorted(set(files_allowed_types) - set(FILE_TYPES))
+    if unknown_types or not files_allowed_types:
+        problems.append(f"ORGFLOW_FILES_ALLOWED_TYPES may list only: {', '.join(FILE_TYPES)}")
+        files_allowed_types = FILE_TYPES
+    files_accel_prefix = env.get("ORGFLOW_FILES_ACCEL_PREFIX", "").strip()
+    if files_accel_prefix and not re.fullmatch(
+        r"/[A-Za-z0-9_./-]*[A-Za-z0-9_-]", files_accel_prefix
+    ):
+        problems.append(
+            "ORGFLOW_FILES_ACCEL_PREFIX must be an internal nginx location such as /protected-files"
+        )
+
     if problems:
         raise ImproperlyConfigured(
             "OrgFlow refuses to start; fix the environment:\n- " + "\n- ".join(problems)
@@ -190,4 +227,8 @@ def load_config(env: Mapping[str, str]) -> Config:
         email_use_tls=email_use_tls,
         email_from=email_from,
         module_state_ttl=module_state_ttl,
+        files_dir=files_dir,
+        files_max_bytes=files_max_bytes,
+        files_accel_prefix=files_accel_prefix,
+        files_allowed_types=files_allowed_types,
     )

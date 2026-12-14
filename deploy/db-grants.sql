@@ -28,3 +28,13 @@ GRANT SELECT, INSERT ON audit_auditentry TO :"app_role";
 -- Append-only login history (USR-07): SELECT and INSERT only.
 REVOKE UPDATE, DELETE, TRUNCATE ON accounts_loginevent FROM :"app_role";
 GRANT SELECT, INSERT ON accounts_loginevent TO :"app_role";
+
+-- Approval history is permanent (BR-62): no deletes of requests or steps, append-only comments.
+REVOKE DELETE, TRUNCATE ON approvals_approvalrequest FROM :"app_role";
+REVOKE DELETE, TRUNCATE ON approvals_approvalstep FROM :"app_role";
+REVOKE UPDATE, DELETE, TRUNCATE ON approvals_approvalcomment FROM :"app_role";
+GRANT SELECT, INSERT ON approvals_approvalcomment TO :"app_role";
+
+-- Append-only leave ledger: a balance is explained by its entries.
+REVOKE UPDATE, DELETE, TRUNCATE ON leave_leaveledgerentry FROM :"app_role";
+GRANT SELECT, INSERT ON leave_leaveledgerentry TO :"app_role";

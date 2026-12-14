@@ -62,6 +62,12 @@ class Conflict(DomainError):
     default_message = "The request conflicts with the current state."
 
 
+class PayloadTooLarge(DomainError):
+    status_code = 413
+    code = "FILE_TOO_LARGE"
+    default_message = "The file is larger than the allowed size."
+
+
 class StateInvalid(DomainError):
     status_code = 409
     code = "STATE_INVALID"

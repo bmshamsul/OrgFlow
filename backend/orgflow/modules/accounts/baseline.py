@@ -40,6 +40,8 @@ ADMINISTRATOR_BASELINE: tuple[str, ...] = (
     "accounts.sensitive_access.view",
     # Module configuration
     "modules.config.manage",
+    # Approval workflows (levels and approvers; no business data, P2-A)
+    "approvals.workflow.manage",
     # Audit and operations
     "audit.log.view",
     "audit.login_history.view",
@@ -68,6 +70,7 @@ ORGANIZATION_ONLY: frozenset[str] = frozenset(
         "accounts.role.grant_sensitive",
         "accounts.sensitive_access.view",
         "modules.config.manage",
+        "approvals.workflow.manage",
         "audit.log.view",
         "audit.login_history.view",
         "jobs.failed.view",

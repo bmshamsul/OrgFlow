@@ -5,4 +5,5 @@ MANIFEST = ModuleManifest(
     kind="platform",
     name="Files",
     description="File storage for consuming modules through registered purposes; no screens.",
+    consumes={"audit": ()},
 )

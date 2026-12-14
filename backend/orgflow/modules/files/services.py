@@ -1,0 +1,225 @@
+"""Upload, link, authorize, download and purge (BR-90 to BR-92)."""
+
+import datetime as dt
+import hashlib
+import re
+import uuid
+from dataclasses import dataclass
+from typing import Any
+
+from django.conf import settings
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
+
+from orgflow.common import clock
+from orgflow.common.errors import NotFound, PayloadTooLarge, PermissionDenied, ValidationFailed
+from orgflow.modules.audit.interface import SYSTEM_ACTOR, Actor, record
+from orgflow.modules.files.models import FileLink, FileObject
+from orgflow.modules.files.policies import FileAccessPolicy, policy_for
+from orgflow.modules.files.sniff import ALL_KINDS, FileKind, sniff
+from orgflow.modules.files.storage import new_key, storage
+from orgflow.modules.modules.interface import Consumer, check_consumer, current, ensure_enabled
+
+MODULE = "files"
+ENTITY = "file"
+PURGE_AFTER_HOURS = 24
+_NAME_CHARS = re.compile(r"[^\w .()\-]", re.UNICODE)
+
+
+def _error(field: str, code: str, message: str) -> dict[str, str]:
+    return {"field": field, "code": code, "message": message}
+
+
+def allowed_kinds() -> tuple[FileKind, ...]:
+    allowed = set(settings.ORGFLOW_FILES_ALLOWED_TYPES)
+    return tuple(k for k in ALL_KINDS if k.key in allowed)
+
+
+def safe_filename(name: str, kind: FileKind) -> str:
+    """A display and download name that cannot break out of a header or a path."""
+    base = re.split(r"[\\/]", name or "")[-1]
+    base = _NAME_CHARS.sub("_", base).strip(" .")[:100]
+    stem, dot, extension = base.rpartition(".")
+    if not dot or extension.lower() not in kind.extensions:
+        stem = base if not dot else stem or base
+        base = f"{stem or 'file'}.{kind.extensions[0]}"
+    return base
+
+
+def _megabytes(size: int) -> str:
+    return f"{size / (1024 * 1024):g} MB" if size >= 1024 * 1024 else f"{size // 1024} KB"
+
+
+def _extension_matches(name: str, kind: FileKind) -> bool:
+    _, dot, extension = (name or "").rpartition(".")
+    return not dot or extension.lower() in kind.extensions
+
+
+def _policy(purpose: str) -> FileAccessPolicy:
+    registry = current().registry
+    if registry.purpose_owner(purpose) is None or (found := policy_for(purpose)) is None:
+        raise ValidationFailed(
+            details=[_error("purpose", "UNKNOWN_PURPOSE", "This kind of file is not accepted.")]
+        )
+    return found
+
+
+def upload(*, user: Any, purpose: str, filename: str, content: bytes) -> FileObject:
+    """Store ``content`` for ``purpose``. The purpose's module and feature must be enabled
+    (consumer gate) and the user must hold the purpose's attach permission."""
+    policy = _policy(purpose)
+    check_consumer("files", Consumer(policy.module, policy.feature, purpose))
+    if not current().permissions.has_permission(user, policy.attach_permission):
+        raise PermissionDenied()
+    if len(content) > settings.ORGFLOW_FILES_MAX_BYTES:
+        limit = _megabytes(settings.ORGFLOW_FILES_MAX_BYTES)
+        raise PayloadTooLarge(f"The file is larger than the allowed size of {limit}.")
+    if not content:
+        raise ValidationFailed(details=[_error("file", "EMPTY", "The file is empty.")])
+    kind = sniff(content)
+    if kind is None or kind not in allowed_kinds():
+        raise ValidationFailed(
+            details=[
+                _error(
+                    "file",
+                    "TYPE_NOT_ALLOWED",
+                    "Allowed files: " + ", ".join(k.key.upper() for k in allowed_kinds()) + ".",
+                )
+            ]
+        )
+    if not _extension_matches(filename, kind):
+        raise ValidationFailed(
+            details=[_error("file", "TYPE_MISMATCH", "The file name does not match its content.")]
+        )
+    now = clock.now()
+    key = new_key(now.year, now.month)
+    with transaction.atomic():
+        row = FileObject.objects.create(
+            storage_key=key,
+            original_name=safe_filename(filename, kind),
+            content_type=kind.content_type,
+            size=len(content),
+            sha256=hashlib.sha256(content).hexdigest(),
+            purpose=purpose,
+            uploaded_by_id=user.pk,
+        )
+        record(
+            module=MODULE,
+            action="file.upload",
+            entity_type=ENTITY,
+            entity_id=row.pk,
+            actor=Actor(user_id=user.pk),
+            after={"name": row.original_name, "size": row.size, "type": row.content_type},
+            context={"purpose": purpose, "sha256": row.sha256},
+        )
+        # Bytes last: if the store fails the row rolls back.
+        storage().save(key, content)
+    return row
+
+
+def link(
+    file_id: uuid.UUID | str,
+    *,
+    user: Any,
+    owner_module: str,
+    owner_type: str,
+    owner_id: Any,
+    purpose: str,
+) -> FileLink:
+    """Attach an unlinked file to a record of ``owner_module`` (called by that module's service,
+    in its transaction). Only the uploader may attach a file, once, and only for its purpose."""
+    policy = _policy(purpose)
+    if policy.module != owner_module:
+        raise ValidationFailed(
+            details=[_error("file", "WRONG_PURPOSE", "This file cannot be attached here.")]
+        )
+    check_consumer("files", Consumer(owner_module, policy.feature, purpose))
+    try:
+        row = FileObject.objects.select_for_update().get(pk=file_id, status="active")
+    except (FileObject.DoesNotExist, ValueError, TypeError, DjangoValidationError):
+        raise ValidationFailed(
+            details=[_error("attachment", "NOT_FOUND", "The attachment was not found.")]
+        ) from None
+    if row.uploaded_by_id != user.pk or row.purpose != purpose or row.links.exists():
+        raise ValidationFailed(
+            details=[_error("attachment", "NOT_FOUND", "The attachment was not found.")]
+        )
+    return FileLink.objects.create(
+        file=row,
+        owner_module=owner_module,
+        owner_type=owner_type,
+        owner_id=str(owner_id),
+        purpose=purpose,
+    )
+
+
+def links_of(owner_type: str, owner_id: Any) -> list[FileObject]:
+    rows = FileLink.objects.filter(owner_type=owner_type, owner_id=str(owner_id)).select_related(
+        "file"
+    )
+    return [r.file for r in rows if r.file.status == "active"]
+
+
+def may_read(file: FileObject, user: Any) -> bool:
+    """BR-91. Unlinked files: only the uploader. Linked files: the owner's policy for the record
+    (the owner module must be enabled)."""
+    links = list(file.links.all())
+    if not links:
+        return bool(file.uploaded_by_id == user.pk)
+    for item in links:
+        policy = policy_for(item.purpose)
+        if policy is None:
+            continue
+        ensure_enabled(policy.module, policy.feature)
+        if policy.can_read(user, item.owner_type, item.owner_id):
+            return True
+    return False
+
+
+@dataclass(frozen=True)
+class Download:
+    file: FileObject
+    content: bytes
+
+
+def open_for_download(file_id: str, user: Any, *, read_content: bool = True) -> Download:
+    try:
+        file = FileObject.objects.get(pk=file_id, status="active")
+    except (FileObject.DoesNotExist, ValueError, TypeError, DjangoValidationError):
+        raise NotFound("File not found.") from None
+    if not may_read(file, user):
+        raise NotFound("File not found.")
+    store = storage()
+    if not store.exists(file.storage_key):
+        raise NotFound("File not found.")
+    return Download(file, store.read(file.storage_key) if read_content else b"")
+
+
+def purge_unlinked(*, older_than_hours: int = PURGE_AFTER_HOURS) -> int:
+    """Delete uploads that were never attached to a record. Safe to run any time."""
+    cutoff = clock.now() - dt.timedelta(hours=older_than_hours)
+    removed = 0
+    ids = list(
+        FileObject.objects.filter(created_at__lt=cutoff, links__isnull=True).values_list(
+            "pk", flat=True
+        )
+    )
+    for pk in ids:
+        with transaction.atomic():
+            row = FileObject.objects.select_for_update(skip_locked=True).filter(pk=pk).first()
+            if row is None or row.links.exists():
+                continue
+            record(
+                module=MODULE,
+                action="file.purge",
+                entity_type=ENTITY,
+                entity_id=row.pk,
+                actor=SYSTEM_ACTOR,
+                before={"name": row.original_name, "size": row.size},
+                context={"reason": "never attached"},
+            )
+            key = row.storage_key
+            row.delete()
+        storage().delete(key)
+        removed += 1
+    return removed

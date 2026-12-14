@@ -1,0 +1,30 @@
+"""Public interface of the ``approvals`` platform service.
+
+A consuming module registers an ``ApprovalSubjectHandler`` for each subject type it declares in its
+manifest, submits records with ``submit`` (in its own transaction) and tells the engine when it
+withdrew a record with ``cancel_open_request``.
+"""
+
+from orgflow.modules.approvals.handlers import (
+    ApprovalSubjectHandler,
+    LevelSpec,
+    SubjectSummary,
+    register_subject_handler,
+)
+from orgflow.modules.approvals.services import (
+    cancel_open_request,
+    is_participant,
+    latest_request_for,
+    submit,
+)
+
+__all__ = [
+    "ApprovalSubjectHandler",
+    "LevelSpec",
+    "SubjectSummary",
+    "cancel_open_request",
+    "is_participant",
+    "latest_request_for",
+    "register_subject_handler",
+    "submit",
+]

@@ -1,8 +1,12 @@
 """Read queries other modules may use through the interface."""
 
+import uuid
+from collections.abc import Iterable
+
+from django.core.exceptions import ValidationError
 from django.db.models import QuerySet
 
-from orgflow.modules.accounts.models import LoginEvent
+from orgflow.modules.accounts.models import LoginEvent, Role, User
 
 
 def login_events() -> QuerySet[LoginEvent]:
@@ -10,3 +14,83 @@ def login_events() -> QuerySet[LoginEvent]:
 
 
 LOGIN_OUTCOMES = tuple(c for c, _ in LoginEvent.Outcome.choices)
+
+
+# --- lookups for platform services (approvals, notifications) -----------------------------------
+
+
+def active_user_ids(ids: Iterable[uuid.UUID]) -> set[uuid.UUID]:
+    """The subset of ``ids`` that belong to active accounts."""
+    return set(User.objects.filter(pk__in=list(ids), is_active=True).values_list("pk", flat=True))
+
+
+def active_user_for_employee(employee_id: uuid.UUID | None) -> User | None:
+    """The active account linked to an employee, or ``None``."""
+    if employee_id is None:
+        return None
+    return User.objects.filter(employee_id=employee_id, is_active=True).first()
+
+
+def active_users_by_ids(ids: Iterable[uuid.UUID | str]) -> list[User]:
+    wanted = [i for i in ids if _is_uuid(i)]
+    return list(User.objects.filter(pk__in=wanted, is_active=True))
+
+
+def active_users_with_role(role_id: uuid.UUID | str) -> list[User]:
+    """Active accounts holding an active role (access level)."""
+    return list(
+        User.objects.filter(
+            is_active=True,
+            role_assignments__role_id=role_id,
+            role_assignments__role__is_active=True,
+        )
+        .distinct()
+        .order_by("email")
+    )
+
+
+def active_users_holding(code: str) -> list[User]:
+    """Active accounts holding a permission through any active role (any scope)."""
+    return list(
+        User.objects.filter(
+            is_active=True,
+            role_assignments__role__is_active=True,
+            role_assignments__role__grants__permission__code=code,
+        )
+        .distinct()
+        .order_by("email")
+    )
+
+
+def user_labels(ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, str]:
+    """A display label per user: the linked employee's name, else the display name, else email."""
+    labels: dict[uuid.UUID, str] = {}
+    for user in User.objects.filter(pk__in=list(ids)).select_related("employee"):
+        employee = user.employee
+        labels[user.pk] = (
+            employee.full_name if employee is not None else user.display_name or user.email
+        )
+    return labels
+
+
+def user_exists(user_id: uuid.UUID | str, *, active: bool = True) -> bool:
+    try:
+        queryset = User.objects.filter(pk=user_id)
+    except (ValueError, TypeError, ValidationError):
+        return False
+    return (queryset.filter(is_active=True) if active else queryset).exists()
+
+
+def role_labels(ids: Iterable[uuid.UUID | str]) -> dict[str, str]:
+    return {
+        str(r.pk): r.name
+        for r in Role.objects.filter(pk__in=[i for i in ids if _is_uuid(i)], is_active=True)
+    }
+
+
+def _is_uuid(value: object) -> bool:
+    try:
+        uuid.UUID(str(value))
+    except ValueError:
+        return False
+    return True
