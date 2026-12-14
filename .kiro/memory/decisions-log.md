@@ -150,3 +150,6 @@ Single-client self-hosted; no multi-tenancy; no Docker; no microservices; Web+An
 ## 2026-12-14: Review round 3 on superiors (no ADR change; docs in BR-61, authorization-model.md section 8, phase-2 plan section 5)
 - A user who decided a level as superior is "barred" for the rest of that request: later levels that name them (organizational rule, user rule, role) skip them. Organizational rules continue up the line (escalation reason `decided_earlier`); otherwise the level blocks and a higher superior may decide. A superior who arrives after the request closed gets 409 (not 404). Saving a workflow refuses only newly listed notice roles the saver holds. `reroute_steps_of` touches only current-level steps. Leave notice links go only to recipients who may open the application.
 - Open for the PO (phase-2 plan section 5, S3): may a superior decide a level whose assigned approver is above them or outside their line? Implemented as the register row reads (yes).
+
+## 2026-12-14: P2-A approved and merged into main (PO "approve and merge both phase to master")
+- Phase 2 milestone P2-A (files, in-app notifications, approvals engine with escalation, superiors and leave notices, Leave, seed_demo_company) merged into main by PR. Open: escalation line for head rules, DR-15, DR-44, DR-47.
