@@ -470,6 +470,12 @@ def my_tasks(user: Any, *, include_done: bool = False) -> list[OnboardingTask]:
     return list(queryset.filter(mine).order_by("due_on", "order", "id"))
 
 
+_REOPEN_CONFLICT = (
+    "Another checklist from this template is in progress for this employee. "
+    "Finish or cancel it first."
+)
+
+
 @requires_module(MODULE, ONBOARDING)
 @transaction.atomic
 def update_task(
@@ -501,6 +507,17 @@ def update_task(
         errors.append(error("note", "INVALID", "Use at most 500 characters."))
     if errors:
         raise ValidationFailed(details=errors)
+    if (
+        data.get("done") is False
+        and task.done_at is not None
+        and checklist.status == OnboardingChecklist.Status.COMPLETE
+        and OnboardingChecklist.objects.filter(
+            employee_id=checklist.employee_id,
+            template_id=checklist.template_id,
+            status=OnboardingChecklist.Status.IN_PROGRESS,
+        ).exists()
+    ):
+        raise Conflict(_REOPEN_CONFLICT)
     before = {"done": task.done_at is not None, "note": task.note}
     if "note" in data:
         task.note = note.strip()  # type: ignore[union-attr]
@@ -535,7 +552,12 @@ def _refresh_status(checklist: OnboardingChecklist, actor: Actor) -> None:
     if checklist.status != status:
         before = checklist.status
         checklist.status = status
-        checklist.save(update_fields=["status"])
+        try:
+            with transaction.atomic():
+                checklist.save(update_fields=["status"])
+        except IntegrityError:
+            checklist.status = before
+            raise Conflict(_REOPEN_CONFLICT) from None
         record(
             module=MODULE,
             action=(

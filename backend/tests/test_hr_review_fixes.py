@@ -368,6 +368,44 @@ def test_the_database_allows_one_open_checklist_per_employee_and_template(hw: Hr
     onboarding.start_checklist(hw.emp("dina").pk, kind.pk, actor=SYSTEM_ACTOR)  # allowed again
 
 
+def test_unticking_a_task_of_a_finished_checklist_is_refused_while_another_run_is_open(
+    hw: HrWorld,
+) -> None:
+    hw.grant("bob", MANAGE)
+    bob = hw.user("bob")
+    kind = onboarding.create_template(
+        {"name": "One", "tasks": [{"title": "Only", "assignee_rule": "hr"}]}
+    )
+    first = onboarding.start_checklist(hw.emp("dina").pk, kind.pk, actor=SYSTEM_ACTOR)
+    task = first.tasks.get()
+    onboarding.update_task(task.pk, {"done": True}, user=bob, manages=True, actor=SYSTEM_ACTOR)
+    first.refresh_from_db()
+    assert first.status == "complete"
+    onboarding.start_checklist(hw.emp("dina").pk, kind.pk, actor=SYSTEM_ACTOR)
+    response = hw.client("bob").patch(
+        f"{V}hr/onboarding/tasks/{task.pk}", {"done": False}, format="json"
+    )
+    assert response.status_code == 409
+    first.refresh_from_db()
+    task.refresh_from_db()
+    assert first.status == "complete" and task.done_at is not None
+    assert not AuditEntry.objects.filter(action="onboarding_checklist.reopen").exists()
+
+
+def test_a_finished_checklist_still_reopens_when_nothing_else_is_open(hw: HrWorld) -> None:
+    hw.grant("bob", MANAGE)
+    bob = hw.user("bob")
+    kind = onboarding.create_template(
+        {"name": "One", "tasks": [{"title": "Only", "assignee_rule": "hr"}]}
+    )
+    first = onboarding.start_checklist(hw.emp("dina").pk, kind.pk, actor=SYSTEM_ACTOR)
+    task = first.tasks.get()
+    onboarding.update_task(task.pk, {"done": True}, user=bob, manages=True, actor=SYSTEM_ACTOR)
+    onboarding.update_task(task.pk, {"done": False}, user=bob, manages=True, actor=SYSTEM_ACTOR)
+    first.refresh_from_db()
+    assert first.status == "in_progress"
+
+
 # --- query counts -------------------------------------------------------------------------------
 
 

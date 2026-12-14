@@ -326,6 +326,7 @@ def purge_unlinked(*, older_than_hours: int = PURGE_AFTER_HOURS) -> int:
                 entity_id=row.pk,
                 actor=SYSTEM_ACTOR,
                 before={"name": row.original_name, "size": row.size},
+                sensitive_fields=("name",),
                 context={"reason": "never attached"},
             )
             key = row.storage_key

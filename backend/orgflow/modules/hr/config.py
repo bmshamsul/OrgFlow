@@ -274,9 +274,7 @@ def _field_for_update(field_id: Any) -> HrField:
         raise NotFound("Field not found.") from None
 
 
-def _check_unprivate(
-    was_private: bool, clean: Mapping[str, Any], may_unprivate: bool, permission: str
-) -> None:
+def _check_unprivate(was_private: bool, clean: Mapping[str, Any], may_unprivate: bool) -> None:
     """Making private data ordinary needs the right to see it, organization-wide."""
     if was_private and clean.get("private") is False and not may_unprivate:
         raise PermissionDenied(
@@ -438,7 +436,7 @@ def update_field(
     see private data."""
     field = _field_for_update(field_id)
     clean = _clean_field(data, field)
-    _check_unprivate(field.private, clean, may_unprivate, "hr.private.view")
+    _check_unprivate(field.private, clean, may_unprivate)
     before = field_snapshot(field)
     moved = "section" in clean and clean["section"].pk != field.section_id
     for attr, value in clean.items():
@@ -576,7 +574,7 @@ def update_document_type(
     """``may_unprivate``: the caller holds ``hr.document_private.view`` organization-wide."""
     doctype = _doctype_for_update(type_id)
     clean = _clean_doctype(data, creating=False)
-    _check_unprivate(doctype.private, clean, may_unprivate, "hr.document_private.view")
+    _check_unprivate(doctype.private, clean, may_unprivate)
     before = doctype_snapshot(doctype)
     for attr, value in clean.items():
         setattr(doctype, attr, value)

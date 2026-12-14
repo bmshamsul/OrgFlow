@@ -1,5 +1,5 @@
 """Move open approval steps from approvers who are on leave today to the next available person
-up their reporting line (chain of command). Safe to run repeatedly; runs daily from a timer."""
+up their reporting line (chain of command). Safe to run repeatedly; runs hourly from a timer."""
 
 from typing import Any
 

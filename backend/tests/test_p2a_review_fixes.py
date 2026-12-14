@@ -740,3 +740,12 @@ def test_the_upload_audit_entry_masks_the_file_name(lw: LeaveWorld) -> None:
     row = upload(lw)
     entry = AuditEntry.objects.get(action="file.upload", entity_id=row.pk)
     assert "a.pdf" not in str(entry.changes)
+
+
+def test_the_purge_audit_entry_masks_the_file_name(lw: LeaveWorld) -> None:
+    row = upload(lw)
+    old = clock.now() - dt.timedelta(hours=files.PURGE_AFTER_HOURS + 1)
+    FileObject.objects.filter(pk=row.pk).update(created_at=old)
+    assert files.purge_unlinked() == 1
+    entry = AuditEntry.objects.get(action="file.purge", entity_id=row.pk)
+    assert "a.pdf" not in str(entry.changes)
