@@ -32,6 +32,11 @@ def active_user_for_employee(employee_id: uuid.UUID | None) -> User | None:
     return User.objects.filter(employee_id=employee_id, is_active=True).first()
 
 
+def active_users_for_employees(employee_ids: Iterable[uuid.UUID]) -> list[User]:
+    """Active accounts linked to any of the employees."""
+    return list(User.objects.filter(employee_id__in=list(employee_ids), is_active=True))
+
+
 def active_users_by_ids(ids: Iterable[uuid.UUID | str]) -> list[User]:
     wanted = [i for i in ids if _is_uuid(i)]
     return list(User.objects.filter(pk__in=wanted, is_active=True))
@@ -48,6 +53,14 @@ def active_users_with_role(role_id: uuid.UUID | str) -> list[User]:
         .distinct()
         .order_by("email")
     )
+
+
+def user_has_any_role(user_id: uuid.UUID | str, role_ids: Iterable[uuid.UUID | str]) -> bool:
+    """Whether the user holds any of the given active roles (access levels)."""
+    wanted = [i for i in role_ids if _is_uuid(i)]
+    if not wanted or not _is_uuid(user_id):
+        return False
+    return Role.objects.filter(pk__in=wanted, is_active=True, assignments__user_id=user_id).exists()
 
 
 def role_is_administrator(role_id: uuid.UUID | str) -> bool:

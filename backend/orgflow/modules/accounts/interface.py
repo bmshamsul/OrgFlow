@@ -16,6 +16,7 @@ from orgflow.modules.accounts.selectors import (
     active_user_for_employee,
     active_user_ids,
     active_users_by_ids,
+    active_users_for_employees,
     active_users_holding,
     active_users_with_role,
     login_events,
@@ -23,6 +24,7 @@ from orgflow.modules.accounts.selectors import (
     role_is_administrator,
     role_labels,
     user_exists,
+    user_has_any_role,
     user_labels,
 )
 from orgflow.modules.accounts.services import (
@@ -43,6 +45,7 @@ __all__ = [
     "active_user_for_employee",
     "active_user_ids",
     "active_users_by_ids",
+    "active_users_for_employees",
     "active_users_holding",
     "active_users_with_role",
     "holders_reaching",
@@ -50,6 +53,7 @@ __all__ = [
     "role_is_administrator",
     "role_labels",
     "user_exists",
+    "user_has_any_role",
     "user_labels",
     "LoginEvent",
     "login_events",

@@ -663,3 +663,28 @@
     text-align: center;
   }
 }
+
+.notice-roles {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+.notice-roles-title {
+  margin: 0;
+  font-size: var(--text-body);
+  font-weight: 650;
+}
+.notice-roles p {
+  margin: 0;
+}
+.chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

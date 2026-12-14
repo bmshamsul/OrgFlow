@@ -15,7 +15,9 @@ const STATUS_TONE: Record<string, "success" | "neutral" | "warning" | "danger"> 
 };
 
 /** Status of a leave application or an approval request. */
-export function RequestStatus({ status }: { status: string }) {
+export function RequestStatus({ status, notice = false }: { status: string; notice?: boolean }) {
+  if (notice && status === "approved")
+    return <StatusPill tone="success">{t("leaveNoticeLabel")}</StatusPill>;
   const key = `status.${status}`;
   const label = (
     [

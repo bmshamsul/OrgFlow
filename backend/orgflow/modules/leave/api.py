@@ -35,6 +35,7 @@ from orgflow.common.api import (
 from orgflow.common.errors import FeatureDisabled, InvalidFilter, NotFound, ValidationFailed
 from orgflow.common.schema import error_response
 from orgflow.modules.accounts.interface import actor, in_scope_or_404, scope
+from orgflow.modules.approvals.interface import notice_request_ids
 from orgflow.modules.files.interface import links_of_many
 from orgflow.modules.leave import reports, selectors, services
 from orgflow.modules.leave.models import Holiday, LeaveApplication, LeaveType
@@ -116,6 +117,7 @@ _Application = inline_serializer(
         "status": serializers.ChoiceField(choices=STATUSES),
         "attachments": serializers.ListField(child=serializers.DictField()),
         "approval_request_id": serializers.UUIDField(allow_null=True),
+        "is_notice": serializers.BooleanField(),
         "resubmission_of": serializers.UUIDField(allow_null=True),
         "created_at": serializers.DateTimeField(),
         "can_cancel": serializers.BooleanField(),
@@ -141,6 +143,7 @@ _Preview = inline_serializer(
         "years": serializers.ListField(child=serializers.DictField()),
         "ok": serializers.BooleanField(),
         "problems": serializers.ListField(child=serializers.DictField()),
+        "notice_only": serializers.BooleanField(),
     },
 )
 _Balance = inline_serializer(
@@ -235,6 +238,7 @@ class BodyContext:
     today: dt.date
     files: Mapping[str, list[Any]]
     resubmitted: frozenset[Any]
+    notices: frozenset[Any] = frozenset()
 
 
 def body_context(rows: Iterable[LeaveApplication]) -> BodyContext:
@@ -245,7 +249,8 @@ def body_context(rows: Iterable[LeaveApplication]) -> BodyContext:
             "resubmission_of_id", flat=True
         )
     )
-    return BodyContext(services.today(), links_of_many(services.SUBJECT, ids), again)
+    notices = notice_request_ids(r.approval_request_id for r in rows)
+    return BodyContext(services.today(), links_of_many(services.SUBJECT, ids), again, notices)
 
 
 def application_body(
@@ -271,6 +276,7 @@ def application_body(
             for f in ctx.files.get(str(a.pk), [])
         ],
         "approval_request_id": a.approval_request_id,
+        "is_notice": a.approval_request_id in ctx.notices,
         "resubmission_of": a.resubmission_of_id,
         "created_at": a.created_at,
         "can_cancel": services.cancel_rule(

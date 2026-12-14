@@ -64,6 +64,10 @@ class ApprovalSubjectHandler(Protocol):
 
     def on_cancelled(self, subject_id: str, request_id: str, user: Any) -> None: ...
 
+    # Optional: ``on_notice(subject_id, request_id, user)``. Called instead of ``on_approved`` when
+    # the requester does not ask (top management): the subject is booked and the people concerned
+    # are told. Without it ``on_approved`` is called.
+
 
 _handlers: dict[str, ApprovalSubjectHandler] = {}
 

@@ -66,8 +66,8 @@
         "/api/v1/approvals/inbox": {
             "get": {
                 "operationId": "approvalsInbox",
-                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
-                "summary": "Requests waiting for my decision",
+                "description": "`scope=assigned` (default): requests waiting for my decision. `scope=team`: open requests of people below me in the reporting line that are not waiting for me; I may decide them as their superior. `team_count` is always the size of the team list.",
+                "summary": "Requests waiting for my decision, or open requests of my team",
                 "parameters": [
                     {
                         "in": "query",
@@ -84,6 +84,14 @@
                             "type": "integer"
                         },
                         "description": "Page size (max 100)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "scope",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "assigned (default) or team"
                     }
                 ],
                 "tags": [
@@ -6342,13 +6350,17 @@
                         "items": {
                             "$ref": "#/components/schemas/ApprovalRequestSummary"
                         }
+                    },
+                    "team_count": {
+                        "type": "integer"
                     }
                 },
                 "required": [
                     "count",
                     "page",
                     "page_size",
-                    "results"
+                    "results",
+                    "team_count"
                 ]
             },
             "ApprovalLevelWrite": {
@@ -6424,8 +6436,20 @@
                     "is_requester": {
                         "type": "boolean"
                     },
+                    "is_notice": {
+                        "type": "boolean"
+                    },
+                    "requester": {
+                        "type": "object",
+                        "additionalProperties": {},
+                        "nullable": true
+                    },
                     "can_decide": {
                         "type": "boolean"
+                    },
+                    "decide_as": {
+                        "type": "string",
+                        "nullable": true
                     },
                     "can_cancel": {
                         "type": "boolean"
@@ -6455,11 +6479,14 @@
                     "comments",
                     "created_at",
                     "current_level",
+                    "decide_as",
                     "decided_at",
                     "id",
+                    "is_notice",
                     "is_requester",
                     "levels",
                     "requested_by",
+                    "requester",
                     "resubmission_of",
                     "status",
                     "steps",
@@ -6508,6 +6535,14 @@
                     "requested_by": {
                         "type": "object",
                         "additionalProperties": {}
+                    },
+                    "requester": {
+                        "type": "object",
+                        "additionalProperties": {},
+                        "nullable": true
+                    },
+                    "is_notice": {
+                        "type": "boolean"
                     }
                 },
                 "required": [
@@ -6515,6 +6550,7 @@
                     "current_level",
                     "decided_at",
                     "id",
+                    "is_notice",
                     "status",
                     "subject_module",
                     "subject_type",
@@ -6552,6 +6588,20 @@
                             "additionalProperties": {}
                         }
                     },
+                    "notice_only_role_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    },
+                    "notice_only_roles": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": {}
+                        }
+                    },
                     "is_default": {
                         "type": "boolean"
                     },
@@ -6568,6 +6618,8 @@
                     "key",
                     "levels",
                     "name",
+                    "notice_only_role_ids",
+                    "notice_only_roles",
                     "subject_module",
                     "subject_type",
                     "updated_at"
@@ -6586,6 +6638,13 @@
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/ApprovalLevelWrite"
+                        }
+                    },
+                    "notice_only_role_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "format": "uuid"
                         }
                     }
                 },
@@ -7476,6 +7535,9 @@
                         "format": "uuid",
                         "nullable": true
                     },
+                    "is_notice": {
+                        "type": "boolean"
+                    },
                     "resubmission_of": {
                         "type": "string",
                         "format": "uuid",
@@ -7502,6 +7564,7 @@
                     "end_date",
                     "half_day",
                     "id",
+                    "is_notice",
                     "leave_type",
                     "reason",
                     "resubmission_of",
@@ -7780,10 +7843,14 @@
                             "type": "object",
                             "additionalProperties": {}
                         }
+                    },
+                    "notice_only": {
+                        "type": "boolean"
                     }
                 },
                 "required": [
                     "days",
+                    "notice_only",
                     "ok",
                     "problems",
                     "years"

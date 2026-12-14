@@ -6,6 +6,11 @@ own staff tree. Branch staff have a dotted line to the head office head of their
 levels follow the authority tree: employee (own), line manager (reports), department head
 (department), branch manager (branch), HR (organization), management (organization).
 
+Approval escalation (PO, 2026-12-14): Babul Mia (Operations Supervisor, Sylhet) has no sign-in
+account on purpose; the leave of his report Ripon Das (``syl.ops``) goes to Babul's manager,
+``syl.manager``. The Chairman and the Managing Director hold Management, which the leave workflow
+lists as notice-only: their leave is recorded as a notice, not asked for.
+
 Every record is created through the module services, so every write is audited. Sign-in accounts
 get the passwords passed in ``--passwords-file`` (one ``email password`` pair per line, written by
 this command when the file does not exist yet); they are never printed.
@@ -222,6 +227,9 @@ ACCOUNTS: tuple[tuple[str, str | None, tuple[str, ...]], ...] = (
     ("syl.manager", "syl_bm", ("Branch Manager", "Line Manager")),
     ("syl.salesmanager", "syl_sm", ("Line Manager",)),
     ("syl.sales", "syl_se1", ()),
+    # Escalation test: Ripon reports to Babul Mia (Operations Supervisor), who has NO account, so
+    # Ripon's leave goes up to Babul's manager, syl.manager (BR-61).
+    ("syl.ops", "syl_op1", ()),
 )
 
 
@@ -347,5 +355,8 @@ class Command(BaseCommand):
             forget(user)
             created.append((user.email, password))
         if "seed_demo_leave" in get_commands():
-            call_command("seed_demo_leave", stdout=self.stdout)
+            # Top management (the Management access level) gives leave notice instead of asking.
+            call_command(
+                "seed_demo_leave", notice_role_id=[str(roles["Management"].pk)], stdout=self.stdout
+            )
         return created

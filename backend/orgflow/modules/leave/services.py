@@ -31,6 +31,8 @@ from orgflow.common import clock
 from orgflow.common.errors import (
     Conflict,
     DependencyViolation,
+    FeatureDisabled,
+    ModuleDisabled,
     NotFound,
     PermissionDenied,
     StateInvalid,
@@ -774,11 +776,15 @@ def preview(employee_id: Any, data: Mapping[str, Any]) -> dict[str, Any]:
     with transaction.atomic():
         lock_employee(employee.pk)
         result = evaluate(employee.pk, leave_type, start, end, half_day)
+    from orgflow.modules.approvals.interface import is_notice_only
+
     return {
         "days": result.days,
         "years": result.years,
         "ok": result.ok,
         "problems": result.problems,
+        # Top management does not ask: the leave is recorded and the team is told.
+        "notice_only": is_notice_only(SUBJECT, employee.pk),
     }
 
 
@@ -916,6 +922,44 @@ def tell_employee(
         subject_type=SUBJECT,
         subject_id=application.pk,
     )
+
+
+def tell_of_notice(application: LeaveApplication) -> None:
+    """Leave recorded as a notice (the requester does not ask): the line manager and the holders
+    of ``leave.application.manage`` whose scope reaches the employee are told. Informational."""
+    from orgflow.modules.accounts.interface import (
+        active_user_for_employee,
+        active_users_holding,
+        resolve,
+    )
+
+    employee = application.employee
+    recipients: dict[Any, Any] = {}
+    manager = active_user_for_employee(employee.manager_id) if employee.manager_id else None
+    if manager is not None:
+        recipients[manager.pk] = manager
+    for user in active_users_holding("leave.application.manage"):
+        if resolve(user, "leave.application.manage").contains_employee(employee):
+            recipients[user.pk] = user
+    own = active_user_for_employee(employee.pk)
+    if own is not None:
+        recipients.pop(own.pk, None)
+    try:
+        notify(
+            list(recipients),
+            source_module=MODULE,
+            kind="leave.notice",
+            title=f"{employee.full_name} will be on leave",
+            body=(
+                f"{application.leave_type.name}, "
+                f"{format_range(application.start_date, application.end_date)}"
+            ),
+            link=f"/leave/applications/{application.pk}",
+            subject_type=SUBJECT,
+            subject_id=application.pk,
+        )
+    except (ModuleDisabled, FeatureDisabled):
+        return  # BR-98: nothing is created while notifications are switched off
 
 
 def _refund(application: LeaveApplication, note: str, by: Any = None) -> None:
@@ -1140,7 +1184,9 @@ def _tell_deciders(
     if request is None:
         return
     approvers = list(
-        request.steps.filter(decision="approved").values_list("approver_id", flat=True)
+        request.steps.filter(decision="approved", approver__isnull=False).values_list(
+            "approver_id", flat=True
+        )
     )
     notify(
         approvers,

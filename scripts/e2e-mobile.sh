@@ -95,6 +95,7 @@ echo "user $ADMIN_EMAIL with the Administrator role; access level 'Employee' exi
 # "today" is always a working day), and an employee (E00003, reporting to E00001 = the Administrator
 # account above) may apply for leave. The Administrator account is the approver.
 LEAVE_EMAIL=e2e-leave@example.invalid
+JUNIOR_EMAIL=e2e-junior@example.invalid
 ORGFLOW_DB_USER=orgflow_migrator E2E_PASSWORD="$PASSWORD" manage shell -v0 -c "
 import os
 from orgflow.modules.accounts.models import Permission, Role, RolePermission, User, UserRole
@@ -115,6 +116,12 @@ manager = employees().get(employee_code='E00001')
 employee = employees().get(employee_code='E00003')
 assert employee.manager_id == manager.pk, 'E00003 must report to E00001'
 user = User.objects.create(email='$LEAVE_EMAIL', password=hash_password(os.environ['E2E_PASSWORD']), employee=employee)
+UserRole.objects.create(user=user, role=role)
+# A junior (E00014) who reports to E00003, who reports to E00001: the Administrator account is two
+# levels above the junior and decides from the team tab (leave-superior-approves.yaml).
+junior = employees().get(employee_code='E00014')
+assert junior.manager_id == employee.pk, 'E00014 must report to E00003'
+user = User.objects.create(email='$JUNIOR_EMAIL', password=hash_password(os.environ['E2E_PASSWORD']), employee=junior)
 UserRole.objects.create(user=user, role=role)
 "
 echo "leave module on; user $LEAVE_EMAIL (E00003) may apply for leave; approver: $ADMIN_EMAIL (E00001)"
@@ -153,4 +160,6 @@ echo "== flow: administration: organization settings"
 "$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" "${ADMIN[@]}" admin-organization-settings.yaml
 echo "== flow: leave: an employee requests leave, the line manager approves it, the employee is told"
 "$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e APPROVER_EMAIL="$ADMIN_EMAIL" -e PASSWORD="$PASSWORD" leave-request-and-approve.yaml
+echo "== flow: leave: a superior two levels up approves from the team tab"
+"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$JUNIOR_EMAIL" -e SUPERIOR_EMAIL="$ADMIN_EMAIL" -e PASSWORD="$PASSWORD" leave-superior-approves.yaml
 echo "== all mobile E2E flows passed; screenshots in $OUT"

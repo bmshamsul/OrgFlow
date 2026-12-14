@@ -709,6 +709,7 @@ test("organization settings are chosen from searchable lists", async ({ page }) 
 
 const EMPLOYEE = "employee@example.invalid";
 const MANAGER = "manager@example.invalid";
+const JUNIOR = "deep@example.invalid"; // reports to EMPLOYEE, who reports to MANAGER
 const HR = "hr@example.invalid";
 
 const isoDay = (date: Date) =>
@@ -854,6 +855,51 @@ test("an employee requests leave, the manager approves it, and the employee sees
   await expectAccessible(manager);
   await employee.context().close();
   await manager.context().close();
+});
+
+test("a superior two levels up approves a request from the team tab", async ({
+  browser,
+  problems,
+}) => {
+  const { start, end } = workdays(4);
+  const junior = await signedInPage(browser, JUNIOR, problems);
+  const superior = await signedInPage(browser, MANAGER, problems);
+  const juniorName = await whoAmI(junior);
+
+  await goTo(junior, "My leave");
+  await junior.getByRole("link", { name: "Request leave" }).first().click();
+  await pick(junior, "Leave type", "Annual");
+  await junior.getByLabel("First day").fill(start);
+  await junior.getByLabel("Last day").fill(end);
+  await expect(junior.getByText("2 working days")).toBeVisible();
+  await expect(junior.getByText(/no approval is needed/)).toHaveCount(0);
+  await junior.getByRole("button", { name: "Send request" }).click();
+  await expect(junior.getByText("Leave request sent")).toBeVisible();
+
+  // The request is assigned to the junior's line manager; the manager's manager sees it as a
+  // team request, not as an item assigned to them.
+  await goTo(superior, "Approvals");
+  await expect(superior.getByRole("tab", { name: "Assigned to me" })).toBeVisible();
+  await superior.getByRole("tab", { name: "My team's requests" }).click();
+  await expectAccessible(superior);
+  await superior.getByRole("link", { name: `Leave request from ${juniorName}` }).click();
+  await expect(superior.getByText(/You are not the assigned approver/)).toBeVisible();
+  await superior.getByRole("button", { name: "Approve", exact: true }).click();
+  const dialog = superior.getByRole("dialog");
+  await expect(dialog.getByText(`You are deciding as ${juniorName}'s superior.`)).toBeVisible();
+  await dialog.getByLabel("Comment (optional)").fill("Approved from above");
+  await dialog.getByRole("button", { name: "Approve", exact: true }).click();
+  await expect(superior.getByText("Request approved")).toBeVisible();
+  await expect(superior.getByText(/approved as .+'s superior/)).toBeVisible();
+  await expect(superior.getByText("“Approved from above”")).toBeVisible();
+  await expectAccessible(superior);
+
+  // The junior sees the result.
+  await junior.reload();
+  await goTo(junior, "My leave");
+  await expect(junior.locator(".pill", { hasText: "Approved" })).toBeVisible();
+  await junior.context().close();
+  await superior.context().close();
 });
 
 test("a manager rejects a request with a comment and the employee gets the days back", async ({

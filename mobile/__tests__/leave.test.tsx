@@ -738,6 +738,7 @@ describe("workflow settings", () => {
     expect(fake.calls("PUT", /workflows/)[0]?.body).toEqual({
       name: "Leave approval",
       is_active: true,
+      notice_only_role_ids: [],
       levels: [
         { approver_rule: "line_manager", rule_param: "", name: "Line manager" },
         { approver_rule: "role", rule_param: "r-hr", name: "HR review" },
@@ -845,5 +846,213 @@ describe("workflow settings", () => {
     await fireEvent.press(screen.getByTestId("workflow-add-level"));
     await fireEvent.press(await screen.findByTestId("workflow-remove-2"));
     expect(screen.queryByTestId("workflow-level-2")).toBeNull();
+  });
+});
+
+// --- PO decision 2026-12-14: superiors, escalation and leave notices ------------------------------
+
+describe("superiors and notices", () => {
+  it("has the tabs Assigned to me, My team's requests and My requests", async () => {
+    asUser({});
+    fake.team = [
+      approvalRow("ar7", {
+        title: "Leave request from Dina",
+        requester: { id: "e7", name: "Dina Das" },
+      }),
+    ];
+    await app();
+    await go("/approvals");
+    expect(await screen.findByTestId("approvals-inbox")).toBeTruthy();
+    expect(screen.getByTestId("approvals-mine")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("approvals-team"));
+    expect(await screen.findByTestId("approval-ar7")).toBeTruthy();
+    expect(screen.getByText(/For Dina Das/)).toBeTruthy();
+    expect(fake.calls("GET", /approvals\/inbox\?.*scope=team/).length).toBeGreaterThan(0);
+  });
+
+  it("says so when nobody in the team has an open request", async () => {
+    asUser({});
+    await app();
+    await go("/approvals");
+    await fireEvent.press(await screen.findByTestId("approvals-team"));
+    expect(await screen.findByText("No open requests from your team.")).toBeTruthy();
+  });
+
+  it("names whose superior I am before I decide", async () => {
+    asUser({});
+    fake.details.ar8 = approvalDetail("ar8", {
+      decide_as: "superior",
+      requester: { id: "e7", name: "Dina Das" },
+    });
+    await app();
+    await go("/approval/ar8");
+    expect(await screen.findByTestId("approval-superior-note")).toHaveTextContent(
+      "You are not the assigned approver. You may decide this as Dina Das's superior.",
+    );
+    await fireEvent.press(screen.getByTestId("approval-approve"));
+    expect(await screen.findByText(/You are deciding as Dina Das's superior\./)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("approval-confirm-confirm"));
+    await waitFor(() => expect(fake.calls("POST", /requests\/ar8\/approve$/)).toHaveLength(1));
+  });
+
+  it("does not mention superiors to the assigned approver", async () => {
+    asUser({});
+    fake.details.ar1 = approvalDetail("ar1");
+    await app();
+    await go("/approval/ar1");
+    await fireEvent.press(await screen.findByTestId("approval-approve"));
+    expect(screen.queryByText(/deciding as/)).toBeNull();
+    expect(screen.queryByTestId("approval-superior-note")).toBeNull();
+  });
+
+  it("shows the escalation, a decision as a superior and a leave notice in the history", async () => {
+    asUser({});
+    const base = {
+      level: 1,
+      closed: false,
+      comment: "",
+      decided_at: "2026-12-14T08:30:00Z",
+    };
+    fake.details.ar9 = approvalDetail("ar9", {
+      status: "approved",
+      can_decide: false,
+      decide_as: null,
+      requester: { id: "e7", name: "Dina Das" },
+      steps: [
+        {
+          ...base,
+          approver: { id: "u2", name: "Alice Roy" },
+          decided_as: "approver",
+          escalated_from: { id: "e3", name: "Carol Khan" },
+          escalation_reason: "no_account",
+          decision: null,
+          closed: true,
+          decided_at: null,
+        },
+        {
+          ...base,
+          approver: { id: "u3", name: "Zara Ahmed" },
+          decided_as: "superior",
+          escalated_from: null,
+          escalation_reason: "",
+          decision: "approved",
+        },
+      ],
+    });
+    fake.details.ar10 = approvalDetail("ar10", {
+      status: "approved",
+      is_notice: true,
+      can_decide: false,
+      decide_as: null,
+      steps: [
+        {
+          ...base,
+          approver: null,
+          decided_as: "notice",
+          escalated_from: null,
+          escalation_reason: "",
+          decision: "approved",
+        },
+      ],
+    });
+    await app();
+    await go("/approval/ar9");
+    expect(await screen.findByText("Zara Ahmed (superior of Dina Das)")).toBeTruthy();
+    await go("/approval/ar10");
+    expect(await screen.findByTestId("approval-notice-step")).toHaveTextContent(
+      "Recorded as a leave notice. Nobody was asked.",
+    );
+  });
+
+  it("shows the escalation of a waiting step", async () => {
+    asUser({});
+    fake.details.ar11 = approvalDetail("ar11", {
+      steps: [
+        {
+          level: 1,
+          approver: { id: "u2", name: "Alice Roy" },
+          decided_as: "approver",
+          escalated_from: { id: "e3", name: "Carol Khan" },
+          escalation_reason: "no_account",
+          decision: null,
+          closed: false,
+          comment: "",
+          decided_at: null,
+        },
+      ],
+    });
+    await app();
+    await go("/approval/ar11");
+    expect(
+      await screen.findByText("Sent to Alice Roy because Carol Khan has no account"),
+    ).toBeTruthy();
+  });
+
+  describe("leave notice", () => {
+    async function fillRequest() {
+      await app();
+      await go("/leave/request");
+      await fireEvent.press(await screen.findByTestId("leave-type"));
+      await fireEvent.press(await screen.findByTestId("leave-type-picker-option-t1"));
+      await fireEvent.press(screen.getByTestId("leave-start"));
+      await fireEvent.press(await screen.findByTestId("leave-start-today"));
+      expect(await screen.findByTestId("leave-preview-days")).toBeTruthy();
+    }
+
+    it("says no approval is needed and records the leave", async () => {
+      asUser({ "leave.application.apply": own });
+      fake.noticeOnly = true;
+      await fillRequest();
+      expect(await screen.findByTestId("leave-notice-note")).toHaveTextContent(
+        "Your leave is recorded and your team is informed; no approval is needed.",
+      );
+      expect(screen.getByTestId("leave-submit")).toHaveTextContent("Record leave");
+      await fireEvent.press(screen.getByTestId("leave-submit"));
+      await waitFor(() => expect(fake.calls("POST", /me\/applications$/)).toHaveLength(1));
+      expect(await screen.findByText("Leave recorded and your team informed.")).toBeTruthy();
+    });
+
+    it("does not say it for someone who asks", async () => {
+      asUser({ "leave.application.apply": own });
+      await fillRequest();
+      expect(screen.queryByTestId("leave-notice-note")).toBeNull();
+      expect(screen.getByTestId("leave-submit")).toHaveTextContent("Submit request");
+    });
+
+    it("calls such leave a Leave notice instead of Approved", async () => {
+      asUser({ "leave.application.apply": own });
+      fake.myApplications = [application("a7", { status: "approved", is_notice: true })];
+      await app();
+      await go("/leave");
+      expect(await screen.findByText("Leave notice")).toBeTruthy();
+      expect(screen.queryByText("Approved")).toBeNull();
+    });
+  });
+
+  describe("workflow notice roles", () => {
+    it("adds and removes the access levels that give notice, never Administrator", async () => {
+      asUser({ "approvals.workflow.manage": all });
+      admin.roles = [
+        { id: "r-admin", name: "Administrator", is_system: true, is_active: true, grants: [] },
+        { id: "r-mgmt", name: "Management", is_system: false, is_active: true, grants: [] },
+        { id: "r-hr", name: "HR", is_system: false, is_active: true, grants: [] },
+      ];
+      await app();
+      await go("/admin/workflow/leave.application");
+      await fireEvent.press(await screen.findByTestId("workflow-notice-add"));
+      expect(await screen.findByTestId("workflow-notice-picker-option-r-mgmt")).toBeTruthy();
+      expect(screen.queryByTestId("workflow-notice-picker-option-r-admin")).toBeNull();
+      await fireEvent.press(screen.getByTestId("workflow-notice-picker-option-r-mgmt"));
+      await fireEvent.press(screen.getByTestId("workflow-notice-add"));
+      await fireEvent.press(await screen.findByTestId("workflow-notice-picker-option-r-hr"));
+      await fireEvent.press(screen.getByTestId("workflow-notice-remove-HR"));
+      await fireEvent.press(screen.getByTestId("workflow-save"));
+      await waitFor(() =>
+        expect(fake.calls("PUT", /workflows\/leave\.application$/)).toHaveLength(1),
+      );
+      expect(fake.calls("PUT", /workflows/)[0]?.body).toMatchObject({
+        notice_only_role_ids: ["r-mgmt"],
+      });
+    });
   });
 });

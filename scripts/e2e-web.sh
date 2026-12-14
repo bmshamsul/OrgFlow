@@ -64,14 +64,18 @@ hr_person = Employee.objects.filter(status='active').exclude(pk__in=[staff.pk, b
 leave_employee = leave_role('E2E leave employee', [('leave.application.apply', 'own'), ('people.employee.view', 'own')])
 leave_manager = leave_role('E2E leave manager', [('leave.application.apply', 'own'), ('leave.application.view', 'reports'), ('people.employee.view', 'reports')])
 leave_hr = leave_role('E2E leave HR', [('leave.type.manage', 'organization'), ('leave.balance.view', 'organization'), ('leave.balance.adjust', 'organization'), ('leave.report.view', 'organization'), ('leave.application.view', 'organization'), ('people.employee.view', 'organization')])
+# Someone below the employee: the employee is their line manager and the manager (boss) is a
+# superior two levels up, who may decide the request from the team tab (PO decision 2026-12-14).
+deep = Employee.objects.filter(manager=staff, status='active').exclude(pk=hr_person.pk).order_by('employee_code').first()
 for email, name, person, role in (
+    ('deep@example.invalid', 'E2E Junior', deep, leave_employee),
     ('employee@example.invalid', 'E2E Employee', staff, leave_employee),
     ('manager@example.invalid', 'E2E Manager', boss, leave_manager),
     ('hr@example.invalid', 'E2E HR', hr_person, leave_hr),
 ):
     user = User.objects.create(email=email, display_name=name, password=password, employee=person)
     UserRole.objects.create(user=user, role=role)
-print('users: operator, revoked, deactivated, target, forced, employee, manager, hr')
+print('users: operator, revoked, deactivated, target, forced, deep, employee, manager, hr')
 "
 
 echo "== backend on :$API_PORT"

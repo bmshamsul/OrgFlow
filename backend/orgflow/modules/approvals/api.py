@@ -28,6 +28,7 @@ from orgflow.modules.modules.interface import (
 
 MANAGE = services.MANAGE
 
+_InboxScopes = ("assigned", "team")
 _Summary = inline_serializer(
     "ApprovalRequestSummary",
     {
@@ -41,6 +42,8 @@ _Summary = inline_serializer(
         "created_at": serializers.DateTimeField(),
         "decided_at": serializers.DateTimeField(allow_null=True),
         "requested_by": serializers.DictField(required=False),
+        "requester": serializers.DictField(required=False, allow_null=True),
+        "is_notice": serializers.BooleanField(),
     },
 )
 _Detail = inline_serializer(
@@ -60,7 +63,10 @@ _Detail = inline_serializer(
         "decided_at": serializers.DateTimeField(allow_null=True),
         "resubmission_of": serializers.UUIDField(allow_null=True),
         "is_requester": serializers.BooleanField(),
+        "is_notice": serializers.BooleanField(),
+        "requester": serializers.DictField(allow_null=True),
         "can_decide": serializers.BooleanField(),
+        "decide_as": serializers.CharField(allow_null=True),
         "can_cancel": serializers.BooleanField(),
         "steps": serializers.ListField(child=serializers.DictField()),
         "comments": serializers.ListField(child=serializers.DictField()),
@@ -87,6 +93,8 @@ _Workflow = inline_serializer(
         "name": serializers.CharField(),
         "is_active": serializers.BooleanField(),
         "levels": serializers.ListField(child=serializers.DictField()),
+        "notice_only_role_ids": serializers.ListField(child=serializers.UUIDField()),
+        "notice_only_roles": serializers.ListField(child=serializers.DictField()),
         "is_default": serializers.BooleanField(),
         "updated_at": serializers.DateTimeField(allow_null=True),
     },
@@ -97,6 +105,9 @@ _WorkflowWrite = inline_serializer(
         "name": serializers.CharField(required=False),
         "is_active": serializers.BooleanField(required=False),
         "levels": _Level.__class__(many=True),
+        "notice_only_role_ids": serializers.ListField(
+            child=serializers.UUIDField(), required=False
+        ),
     },
 )
 
@@ -106,15 +117,35 @@ class _View(DeclaredAPIView):
     access: ClassVar[AccessDeclaration] = AUTHENTICATED
 
 
+_InboxPage = inline_serializer(
+    "ApprovalInboxPage",
+    {
+        "count": serializers.IntegerField(),
+        "page": serializers.IntegerField(),
+        "page_size": serializers.IntegerField(),
+        "results": _Summary.__class__(many=True),
+        "team_count": serializers.IntegerField(),
+    },
+)
+
+
 class InboxView(_View):
     @extend_schema(
         operation_id="approvalsInbox",
-        summary="Requests waiting for my decision",
-        parameters=PAGE_DOC,
-        responses={200: paged("ApprovalInboxPage", _Summary)},
+        summary="Requests waiting for my decision, or open requests of my team",
+        description=(
+            "`scope=assigned` (default): requests waiting for my decision. `scope=team`: open "
+            "requests of people below me in the reporting line that are not waiting for me; I may "
+            "decide them as their superior. `team_count` is always the size of the team list."
+        ),
+        parameters=PAGE_DOC + params(("scope", str, "assigned (default) or team")),
+        responses={200: _InboxPage},
     )
     def get(self, request: Request) -> Response:
-        query(request, PAGE_PARAMS)
+        found = query(request, PAGE_PARAMS | {"scope"})
+        scope = choice_param(found, "scope", list(_InboxScopes), "assigned")
+        if scope == "team":
+            return self._team(request)
 
         def prepare(rows: list[ApprovalStep]) -> None:
             labels = user_labels({s.request.requested_by_id for s in rows})
@@ -127,9 +158,35 @@ class InboxView(_View):
                 "id": step.request.requested_by_id,
                 "name": step.requester_name,  # type: ignore[attr-defined]
             }
+            employee = step.request.requester
+            data["requester"] = (
+                {"id": employee.pk, "name": employee.full_name} if employee is not None else None
+            )
             return data
 
-        return page(request, self, services.inbox(request.user), serialize, prepare)
+        response = page(request, self, services.inbox(request.user), serialize, prepare)
+        response.data["team_count"] = services.team_count(request.user)
+        return response
+
+    def _team(self, request: Request) -> Response:
+        def prepare(rows: list[ApprovalRequest]) -> None:
+            labels = user_labels({r.requested_by_id for r in rows})
+            for r in rows:
+                r.requester_name = labels.get(r.requested_by_id, "")  # type: ignore[attr-defined]
+
+        def serialize(r: ApprovalRequest) -> dict[str, Any]:
+            data = services.request_summary(r)
+            data["requested_by"] = {"id": r.requested_by_id, "name": r.requester_name}  # type: ignore[attr-defined]
+            data["requester"] = (
+                {"id": r.requester_id, "name": r.requester.full_name}
+                if r.requester is not None
+                else None
+            )
+            return data
+
+        response = page(request, self, services.team_inbox(request.user), serialize, prepare)
+        response.data["team_count"] = response.data["count"]
+        return response
 
 
 class HistoryView(_View):

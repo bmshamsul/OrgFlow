@@ -45,3 +45,37 @@ def test_the_demo_company_has_a_chairman_two_branches_and_scoped_access(tmp_path
     assert not User.objects.get(email="admin@meghna.test").employee_id
     with pytest.raises(Exception, match="already has data"):
         call_command("seed_demo_company", passwords_file=str(tmp_path / "again.txt"))
+
+
+def test_the_demo_company_can_test_escalation_and_leave_notices(tmp_path: Path) -> None:
+    import datetime as dt
+
+    from orgflow.modules.approvals import services as engine
+    from orgflow.modules.approvals.models import ApprovalRequest, ApprovalWorkflow
+    from orgflow.modules.audit.interface import SYSTEM_ACTOR
+    from orgflow.modules.leave import services as leave
+    from orgflow.modules.leave.models import LeaveType
+    from orgflow.modules.modules import services as module_services
+
+    call_command("seed_demo_company", passwords_file=str(tmp_path / "accounts.txt"))
+    babul = Employee.objects.get(first_name="Babul")
+    assert not User.objects.filter(employee=babul).exists()  # no account on purpose
+    ripon = User.objects.get(email="syl.ops@meghna.test")
+    assert ripon.employee is not None and ripon.employee.manager == babul
+    workflow = ApprovalWorkflow.objects.get(subject_type="leave.application")
+    assert [r["name"] for r in engine.workflow_body("leave.application")["notice_only_roles"]] == [
+        "Management"
+    ]
+    assert workflow.levels.count() == 1
+    module_services.set_module("leave", True, actor=SYSTEM_ACTOR)
+    annual = LeaveType.objects.get(code="AL")
+    day = dt.date.today() + dt.timedelta(days=30)
+    data = {"leave_type_id": str(annual.pk), "start_date": day, "end_date": day}
+    app = leave.apply(ripon.employee_id, {k: str(v) for k, v in data.items()}, user=ripon)
+    request = ApprovalRequest.objects.get(pk=str(app.approval_request_id))
+    step = request.steps.get()
+    assert step.approver is not None and step.approver.email == "syl.manager@meghna.test"
+    assert step.escalated_from_id == babul.pk
+    chairman = User.objects.get(email="chairman@meghna.test")
+    notice = leave.apply(chairman.employee_id, {k: str(v) for k, v in data.items()}, user=chairman)
+    assert ApprovalRequest.objects.get(pk=str(notice.approval_request_id)).is_notice

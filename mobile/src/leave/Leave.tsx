@@ -119,7 +119,7 @@ export function ApplicationRow({
       ]
         .filter(Boolean)
         .join(" · ")}
-      trailing={<LeaveStatus status={a.status} />}
+      trailing={<LeaveStatus status={a.status} notice={a.is_notice} />}
       onPress={() => router.push({ pathname: "/leave/application/[id]", params: { id: a.id } })}
       testID={testID ?? `application-${a.id}`}
     />

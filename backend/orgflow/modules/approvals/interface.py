@@ -14,9 +14,12 @@ from orgflow.modules.approvals.handlers import (
 from orgflow.modules.approvals.services import (
     cancel_open_request,
     is_approver,
+    is_notice_only,
     is_participant,
     latest_request_for,
     lock_open_request,
+    notice_request_ids,
+    seed_notice_only_roles,
     submit,
 )
 
@@ -26,9 +29,12 @@ __all__ = [
     "SubjectSummary",
     "cancel_open_request",
     "is_approver",
+    "is_notice_only",
     "is_participant",
     "latest_request_for",
     "lock_open_request",
+    "notice_request_ids",
     "register_subject_handler",
+    "seed_notice_only_roles",
     "submit",
 ]

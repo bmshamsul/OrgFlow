@@ -9,11 +9,12 @@ Decisions lock the request row, so two approvers cannot both act on the same lev
 import logging
 import uuid
 from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
 from typing import Any
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
-from django.db.models import F, Q, QuerySet
+from django.db.models import Exists, F, OuterRef, Q, QuerySet
 
 from orgflow.common import clock
 from orgflow.common.errors import (
@@ -28,12 +29,14 @@ from orgflow.common.errors import (
 from orgflow.modules.accounts.interface import (
     active_user_for_employee,
     active_users_by_ids,
+    active_users_for_employees,
     active_users_holding,
     holders_reaching,
     resolve,
     role_grants_permission,
     role_is_administrator,
     role_labels,
+    user_has_any_role,
     user_labels,
 )
 from orgflow.modules.approvals.handlers import (
@@ -57,6 +60,8 @@ from orgflow.modules.modules.interface import (
 )
 from orgflow.modules.notifications.interface import notify
 from orgflow.modules.people.interface import employee as find_employee
+from orgflow.modules.people.interface import employees as find_employees
+from orgflow.modules.people.interface import manager_chain, reports_of
 
 logger = logging.getLogger("orgflow.approvals")
 MODULE = "approvals"
@@ -66,6 +71,8 @@ MANAGE = "approvals.workflow.manage"
 MAX_LEVELS = 5
 RULES = tuple(c for c, _ in ApprovalLevel.Rule.choices)
 RULE_LABELS = dict(ApprovalLevel.Rule.choices)
+NO_ACCOUNT = "no_account"  # escalation reason: the approver has no active sign-in account
+MAX_NOTICE_ROLES = 20
 
 
 def _error(field: str, code: str, message: str) -> dict[str, str]:
@@ -127,6 +134,7 @@ def _snapshot_of(workflow: ApprovalWorkflow) -> dict[str, Any]:
         "key": workflow.key,
         "name": workflow.name,
         "levels": _levels_of(workflow),
+        "notice_only_role_ids": [str(x) for x in workflow.notice_only_role_ids or []],
     }
 
 
@@ -178,6 +186,23 @@ def ensure_workflow(subject_type: str) -> ApprovalWorkflow:
     return workflow
 
 
+def seed_notice_only_roles(subject_type: str, role_ids: Iterable[Any]) -> None:
+    """Demo data only (development and test databases): create the workflow with the consumer's
+    default levels when it does not exist and list the access levels whose holders give notice.
+    Written directly and without audit, like the other demo seeds, so it works while the consuming
+    module is still switched off."""
+    handler = _handler(subject_type)
+    with transaction.atomic():
+        workflow, created = ApprovalWorkflow.objects.get_or_create(
+            subject_type=subject_type,
+            defaults={"key": subject_type, "name": handler.workflow_name, "is_active": True},
+        )
+        if created:
+            _write_levels(workflow, _default_levels(handler))
+        workflow.notice_only_role_ids = [str(r) for r in role_ids]
+        workflow.save()
+
+
 def _describe_level(level: Mapping[str, Any]) -> str:
     param = f":{level['rule_param']}" if level.get("rule_param") else ""
     return f"{level['order']}. {level['approver_rule']}{param}"
@@ -192,9 +217,12 @@ def workflow_body(subject_type: str) -> dict[str, Any]:
         levels = _levels_of(stored)
         name, active, key, wid = stored.name, stored.is_active, stored.key, stored.pk
         updated = stored.updated_at
+        notice_roles = [str(x) for x in stored.notice_only_role_ids or []]
     else:
         levels = _default_levels(handler)
         name, active, key, wid, updated = handler.workflow_name, True, subject_type, None, None
+        notice_roles = []
+    notice_labels = role_labels(notice_roles)
     users = user_labels(
         uuid.UUID(x["rule_param"])
         for x in levels
@@ -219,6 +247,10 @@ def workflow_body(subject_type: str) -> dict[str, Any]:
         "name": name,
         "is_active": active,
         "levels": levels,
+        "notice_only_role_ids": [r for r in notice_roles if r in notice_labels],
+        "notice_only_roles": [
+            {"id": r, "name": notice_labels[r]} for r in notice_roles if r in notice_labels
+        ],
         "is_default": stored is None,
         "updated_at": updated,
     }
@@ -327,6 +359,36 @@ def _check_role_approver(field: str, param: str, permission: str | None) -> None
         )
 
 
+def _validate_notice_roles(raw: Any) -> list[str]:
+    """Access levels whose holders only give notice (they do not ask). Administrator is refused:
+    it is an installation role, not a place in the organization."""
+    field = "notice_only_role_ids"
+    if not isinstance(raw, list) or len(raw) > MAX_NOTICE_ROLES:
+        raise ValidationFailed(
+            details=[_error(field, "INVALID", f"Choose up to {MAX_NOTICE_ROLES} access levels.")]
+        )
+    clean: list[str] = []
+    for item in raw:
+        param = str(item or "").strip()
+        if not role_labels([param]):
+            raise ValidationFailed(details=[_error(field, "INVALID", "Choose an access level.")])
+        if role_is_administrator(param):
+            raise ValidationFailed(
+                details=[
+                    _error(
+                        field,
+                        "ADMINISTRATOR_ROLE",
+                        "The Administrator access level cannot be listed here. "
+                        "Choose an access level made for top management.",
+                    )
+                ]
+            )
+        canonical = str(uuid.UUID(param))
+        if canonical not in clean:
+            clean.append(canonical)
+    return clean
+
+
 @transaction.atomic
 def put_workflow(subject_type: str, data: Mapping[str, Any], *, actor: Actor) -> dict[str, Any]:
     """Replace a workflow's name, switch and levels. Requests already submitted keep the levels
@@ -341,21 +403,30 @@ def put_workflow(subject_type: str, data: Mapping[str, Any], *, actor: Actor) ->
     active = data.get("is_active", True)
     if not isinstance(active, bool):
         raise ValidationFailed(details=[_error("is_active", "INVALID", "Must be true or false.")])
+    notice_roles = (
+        _validate_notice_roles(data["notice_only_role_ids"])
+        if "notice_only_role_ids" in data
+        else None
+    )
     workflow = ensure_workflow(subject_type)
     workflow = ApprovalWorkflow.objects.select_for_update().get(pk=workflow.pk)
     before = {
         "name": workflow.name,
         "is_active": workflow.is_active,
         "levels": [_describe_level(x) for x in _levels_of(workflow)],
+        "notice_only_role_ids": [str(x) for x in workflow.notice_only_role_ids or []],
     }
     workflow.name = name.strip()
     workflow.is_active = active
+    if notice_roles is not None:
+        workflow.notice_only_role_ids = notice_roles
     workflow.save()
     _write_levels(workflow, levels)
     after = {
         "name": workflow.name,
         "is_active": workflow.is_active,
         "levels": [_describe_level(x) for x in _levels_of(workflow)],
+        "notice_only_role_ids": [str(x) for x in workflow.notice_only_role_ids or []],
     }
     record(
         module=MODULE,
@@ -401,9 +472,38 @@ def _reresolve_blocked(subject_type: str, workflow: ApprovalWorkflow, actor: Act
 # --- resolution ---------------------------------------------------------------------------------
 
 
-def _head_user(employee_id: Any) -> Any:
-    head = find_employee(employee_id) if employee_id else None
-    return active_user_for_employee(head.pk) if head is not None else None
+@dataclass(frozen=True)
+class Resolved:
+    """An approver found for a level. ``escalated_from`` is the employee the rule pointed at when
+    that person had no active account and the level went up the reporting line instead."""
+
+    user: Any
+    escalated_from: uuid.UUID | None = None
+    reason: str = ""
+
+
+def _up_the_line(employee_id: Any, requester: Any, requested_by_id: Any) -> Any:
+    """The first active account on the manager chain above ``employee_id`` that is not the
+    requester (BR-61: a person without an account is skipped, never the end of the line)."""
+    for superior_id in manager_chain(employee_id):
+        if requester is not None and superior_id == requester.pk:
+            continue
+        user = active_user_for_employee(superior_id)
+        if user is not None and user.pk != requested_by_id:
+            return user
+    return None
+
+
+def _head_resolved(head_id: Any, requester: Any, requested_by_id: Any) -> list[Resolved]:
+    """The account of the employee a rule points at, or the first account above them."""
+    if not head_id:
+        return []
+    user = active_user_for_employee(head_id)
+    head = find_employee(head_id)
+    if user is not None and head is not None:
+        return [Resolved(user)]
+    above = _up_the_line(head_id, requester, requested_by_id)
+    return [Resolved(above, head_id, NO_ACCOUNT)] if above is not None else []
 
 
 def _reaches(user: Any, permission: str, requester: Any) -> bool:
@@ -412,42 +512,93 @@ def _reaches(user: Any, permission: str, requester: Any) -> bool:
     return scope.all or (requester is not None and scope.contains_employee(requester))
 
 
-def resolve_approvers(level: Mapping[str, Any], request: ApprovalRequest) -> list[Any]:
+def resolve_levels(level: Mapping[str, Any], request: ApprovalRequest) -> list[Resolved]:
     """Active users who may decide ``level`` (BR-61). The requester never decides their own request
-    (BR-63): they are removed, and a level left with nobody is blocked, not skipped.
+    (BR-63): they are removed, and a level left with nobody is blocked, not skipped. When an
+    organizational rule points at a person without an active account the level goes to the first
+    person above them with one.
 
     Approvers are fixed when a level opens: people who gain the role later are not added to a
     level that is already waiting."""
     rule, param = level["approver_rule"], level.get("rule_param", "")
-    candidates: list[Any] = []
+    candidates: list[Resolved] = []
     requester = request.requester
+    by = request.requested_by_id
     permission = (
         handler.approve_permission if (handler := handler_for(request.subject_type)) else None
     )
     if rule == "user":
         candidates = [
-            u
+            Resolved(u)
             for u in (active_users_by_ids([param]) if param else [])
             if permission is None or _reaches(u, permission, requester)
         ]
     elif rule == "role":
-        candidates = holders_reaching(param, permission, requester) if param else []
+        candidates = (
+            [Resolved(u) for u in holders_reaching(param, permission, requester)] if param else []
+        )
     elif rule == "line_manager" and requester is not None:
-        candidates = [u] if (u := _head_user(requester.manager_id)) else []
+        candidates = _head_resolved(requester.manager_id, requester, by)
     elif rule == "department_head" and requester is not None and requester.department is not None:
-        candidates = [u] if (u := _head_user(requester.department.head_id)) else []
+        candidates = _head_resolved(requester.department.head_id, requester, by)
     elif rule == "branch_head" and requester is not None and requester.branch is not None:
-        candidates = [u] if (u := _head_user(requester.branch.head_id)) else []
+        candidates = _head_resolved(requester.branch.head_id, requester, by)
     seen: set[uuid.UUID] = set()
     result = []
-    for user in candidates:
-        if user.pk in seen or user.pk == request.requested_by_id:
+    for item in candidates:
+        user = item.user
+        if user.pk in seen or user.pk == by:
             continue
         if requester is not None and user.employee_id == requester.pk:
             continue
         seen.add(user.pk)
-        result.append(user)
+        result.append(item)
     return result
+
+
+def resolve_approvers(level: Mapping[str, Any], request: ApprovalRequest) -> list[Any]:
+    return [item.user for item in resolve_levels(level, request)]
+
+
+# --- superiors and notices ----------------------------------------------------------------------
+
+
+def superior_user_ids(request: ApprovalRequest) -> set[uuid.UUID]:
+    """Active accounts of everyone above the requester in the reporting line (PO decision
+    2026-12-14). They may see and decide the request at its current level. The requester and the
+    person who submitted it are never among them (BR-63)."""
+    if request.requester_id is None:
+        return set()
+    chain = manager_chain(request.requester_id)
+    if not chain:
+        return set()
+    ids = {u.pk for u in active_users_for_employees(chain)}
+    ids.discard(request.requested_by_id)
+    return ids
+
+
+def is_superior(request: ApprovalRequest, user: Any) -> bool:
+    employee_id = getattr(user, "employee_id", None)
+    if employee_id is None or request.requester_id is None or user.pk == request.requested_by_id:
+        return False
+    return employee_id != request.requester_id and employee_id in manager_chain(
+        request.requester_id
+    )
+
+
+def is_notice_only(subject_type: str, employee_id: Any) -> bool:
+    """Whether leave-like requests of this employee are recorded as notices: they have no line
+    manager, or they hold an access level the workflow lists."""
+    employee = find_employee(employee_id) if employee_id else None
+    if employee is None:
+        return False
+    if employee.manager_id is None:
+        return True
+    workflow = ApprovalWorkflow.objects.filter(subject_type=subject_type).first()
+    if workflow is None or not workflow.notice_only_role_ids:
+        return False
+    user = active_user_for_employee(employee.pk)
+    return user is not None and user_has_any_role(user.pk, workflow.notice_only_role_ids)
 
 
 # --- opening levels -----------------------------------------------------------------------------
@@ -491,7 +642,8 @@ def _open_level(
     """Resolve and create the steps of one level, or block the request when nobody can approve."""
     level = _level(request, order)
     already = set(request.steps.filter(level_order=order).values_list("approver_id", flat=True))
-    approvers = [u for u in resolve_approvers(level, request) if u.pk not in already]
+    found = [x for x in resolve_levels(level, request) if x.user.pk not in already]
+    approvers = [x.user for x in found]
     request.current_level = order
     if not approvers:
         request.status = ApprovalRequest.Status.BLOCKED
@@ -527,15 +679,34 @@ def _open_level(
     request.status = ApprovalRequest.Status.PENDING
     request.save()
     ApprovalStep.objects.bulk_create(
-        ApprovalStep(request=request, level_order=order, approver=u) for u in approvers
+        ApprovalStep(
+            request=request,
+            level_order=order,
+            approver=x.user,
+            escalated_from_id=x.escalated_from,
+            escalation_reason=x.reason,
+        )
+        for x in found
     )
+    escalated = [x for x in found if x.escalated_from is not None]
     record(
         module=MODULE,
         action="approval.level_open",
         entity_type=ENTITY,
         entity_id=request.pk,
         actor=actor,
-        context={"level": order, "approvers": len(approvers)},
+        context={
+            "level": order,
+            "approvers": len(approvers),
+            **(
+                {
+                    "escalated_from": [str(x.escalated_from) for x in escalated],
+                    "escalation_reason": NO_ACCOUNT,
+                }
+                if escalated
+                else {}
+            ),
+        },
     )
     _notify(approvers, request, "approval.requested", "Approval needed", request.title)
 
@@ -599,8 +770,52 @@ def submit(
         after={"subject_type": subject_type, "subject_id": str(subject_id), "title": request.title},
         context={"resubmission_of": str(previous.pk)} if previous else {},
     )
+    if requester_employee_id is not None and is_notice_only(subject_type, requester_employee_id):
+        _record_notice(request, handler, requested_by)
+        return request
     _open_level(request, 1, actor=actor)
     return request
+
+
+def _record_notice(
+    request: ApprovalRequest, handler: ApprovalSubjectHandler, requested_by: Any
+) -> None:
+    """Top management does not ask (PO decision 2026-12-14): the request is approved at once as a
+    notice, the subject is booked, and the handler tells the people concerned."""
+    now = clock.now()
+    request.status = ApprovalRequest.Status.APPROVED
+    request.is_notice = True
+    request.decided_at = now
+    request.current_level = 1
+    request.save()
+    ApprovalStep.objects.create(
+        request=request,
+        level_order=1,
+        approver=None,
+        decided_as=ApprovalStep.DecidedAs.NOTICE,
+        decision=ApprovalStep.Decision.APPROVED,
+        decided_at=now,
+    )
+    record(
+        module=MODULE,
+        action="approval_request.notice",
+        entity_type=ENTITY,
+        entity_id=request.pk,
+        actor=Actor(user_id=requested_by.pk),
+        context={"title": request.title},
+    )
+    on_notice = getattr(handler, "on_notice", None)
+    if on_notice is not None:
+        on_notice(request.subject_id, str(request.pk), requested_by)
+    else:
+        handler.on_approved(request.subject_id, str(request.pk), requested_by)
+    _notify(
+        [request.requested_by_id],
+        request,
+        "approval.notice",
+        "Notice recorded",
+        request.title,
+    )
 
 
 # --- decisions ----------------------------------------------------------------------------------
@@ -619,6 +834,11 @@ def _locked(request_id: uuid.UUID | str) -> ApprovalRequest:
 
 def _is_participant(request: ApprovalRequest, user: Any) -> bool:
     return request.requested_by_id == user.pk or request.steps.filter(approver_id=user.pk).exists()
+
+
+def _is_involved(request: ApprovalRequest, user: Any) -> bool:
+    """Requested it, was asked to decide it, or is above the requester in the reporting line."""
+    return _is_participant(request, user) or is_superior(request, user)
 
 
 def _clean_comment(comment: Any, *, required: bool) -> str:
@@ -642,23 +862,35 @@ def decide(
     if decision not in ("approved", "rejected"):
         raise ValidationFailed(details=[_error("decision", "INVALID", "Approve or reject.")])
     request = _locked(request_id)
-    if not _is_participant(request, user):
+    if not _is_involved(request, user):
         raise NotFound("Request not found.")
     handler = _handler(request.subject_type)
     ensure_enabled(handler.module, handler.feature)
     text = _clean_comment(comment, required=decision == "rejected")
-    if request.requested_by_id == user.pk:
+    if request.requested_by_id == user.pk or (
+        request.requester_id is not None and user.employee_id == request.requester_id
+    ):
         raise PermissionDenied("You cannot decide your own request.")  # BR-63
-    if request.status != ApprovalRequest.Status.PENDING:
+    if request.status not in ApprovalRequest.OPEN:
         raise StateInvalid("This request is no longer waiting for a decision.")
     step = (
         request.steps.select_for_update()
         .filter(approver_id=user.pk, level_order=request.current_level, decision__isnull=True)
         .first()
     )
-    if step is None:
-        raise StateInvalid("It is not your turn to decide this request.")
     now = clock.now()
+    if step is None:
+        # Not asked at this level: only a superior of the requester may still decide it.
+        if not is_superior(request, user):
+            raise StateInvalid("It is not your turn to decide this request.")
+        step = ApprovalStep(
+            request=request,
+            level_order=request.current_level,
+            approver_id=user.pk,
+            decided_as=ApprovalStep.DecidedAs.SUPERIOR,
+        )
+    elif request.status != ApprovalRequest.Status.PENDING:
+        raise StateInvalid("This request is no longer waiting for a decision.")
     step.decision = decision
     step.comment = text
     step.decided_at = now
@@ -670,7 +902,11 @@ def decide(
         entity_type=ENTITY,
         entity_id=request.pk,
         actor=actor,
-        context={"level": step.level_order, "has_comment": bool(text)},
+        context={
+            "level": step.level_order,
+            "has_comment": bool(text),
+            **({"as": "superior"} if step.decided_as == "superior" else {}),
+        },
     )
     if decision == "rejected":
         request.status = ApprovalRequest.Status.REJECTED
@@ -777,7 +1013,7 @@ def lock_open_request(subject_type: str, subject_id: Any) -> bool:
 def add_comment(request_id: uuid.UUID | str, user: Any, body: Any) -> ApprovalComment:
     request = _locked(request_id)
     handler = _handler(request.subject_type)
-    if not (_is_participant(request, user) or handler.can_view(user, request.subject_id)):
+    if not (_is_involved(request, user) or handler.can_view(user, request.subject_id)):
         raise NotFound("Request not found.")
     ensure_enabled(handler.module, handler.feature)
     text = _clean_comment(body, required=True)
@@ -874,8 +1110,34 @@ def inbox(user: Any) -> QuerySet[ApprovalStep]:
             level_order=F("request__current_level"),
             request__subject_type__in=enabled_subject_types(),
         )
-        .select_related("request", "request__requested_by")
+        .select_related("request", "request__requested_by", "request__requester")
         .order_by("-request__created_at", "id")
+    )
+
+
+def team_inbox(user: Any) -> QuerySet[ApprovalRequest]:
+    """Open requests of people below ``user`` in the reporting line that are not waiting for
+    ``user`` themselves (those are in the assigned inbox). Only enabled modules and features."""
+    employee_id = getattr(user, "employee_id", None)
+    if employee_id is None:
+        return ApprovalRequest.objects.none()
+    below = reports_of(employee_id, include_inactive=True)
+    mine = ApprovalStep.objects.filter(
+        request_id=OuterRef("pk"),
+        approver_id=user.pk,
+        level_order=OuterRef("current_level"),
+        decision__isnull=True,
+    )
+    return (
+        ApprovalRequest.objects.filter(
+            requester_id__in=below,
+            status__in=ApprovalRequest.OPEN,
+            subject_type__in=enabled_subject_types(),
+        )
+        .exclude(requested_by_id=user.pk)
+        .exclude(Exists(mine))
+        .select_related("requested_by", "requester")
+        .order_by("-created_at", "-id")
     )
 
 
@@ -901,7 +1163,7 @@ def request_for(user: Any, request_id: uuid.UUID | str) -> ApprovalRequest:
     except (ApprovalRequest.DoesNotExist, ValueError, TypeError, DjangoValidationError):
         raise NotFound("Request not found.") from None
     handler = _handler(request.subject_type)
-    if not (_is_participant(request, user) or handler.can_view(user, request.subject_id)):
+    if not (_is_involved(request, user) or handler.can_view(user, request.subject_id)):
         raise NotFound("Request not found.")
     ensure_enabled(handler.module, handler.feature)
     return request
@@ -912,7 +1174,9 @@ def detail(request: ApprovalRequest, user: Any) -> dict[str, Any]:
     steps = list(request.steps.select_related("approver"))
     comments = list(request.comments.select_related("author"))
     labels = user_labels(
-        {s.approver_id for s in steps} | {c.author_id for c in comments} | {request.requested_by_id}
+        {s.approver_id for s in steps if s.approver_id is not None}
+        | {c.author_id for c in comments}
+        | {request.requested_by_id}
     )
     mine = [
         s
@@ -921,7 +1185,20 @@ def detail(request: ApprovalRequest, user: Any) -> dict[str, Any]:
         and s.decision is None
         and s.level_order == request.current_level
     ]
-    can_decide = request.status == ApprovalRequest.Status.PENDING and bool(mine)
+    superior = (
+        not mine
+        and request.status in ApprovalRequest.OPEN
+        and request.requested_by_id != user.pk
+        and is_superior(request, user)
+    )
+    can_decide = (request.status == ApprovalRequest.Status.PENDING and bool(mine)) or superior
+    escalated_ids = {s.escalated_from_id for s in steps if s.escalated_from_id}
+    people = {
+        e.pk: e.full_name
+        for e in find_employees(include_inactive=True).filter(pk__in=escalated_ids)
+    }
+    if request.requester_id is not None and request.requester is not None:
+        people[request.requester_id] = request.requester.full_name
     return {
         "id": request.pk,
         "subject_module": request.subject_module,
@@ -943,12 +1220,31 @@ def detail(request: ApprovalRequest, user: Any) -> dict[str, Any]:
         "decided_at": request.decided_at,
         "resubmission_of": request.resubmission_of_id,
         "is_requester": request.requested_by_id == user.pk,
+        "is_notice": request.is_notice,
+        "requester": (
+            {"id": request.requester_id, "name": people.get(request.requester_id, "")}
+            if request.requester_id is not None
+            else None
+        ),
         "can_decide": can_decide,
+        "decide_as": ("superior" if superior else "approver") if can_decide else None,
         "can_cancel": request.requested_by_id == user.pk and request.status in ApprovalRequest.OPEN,
         "steps": [
             {
                 "level": s.level_order,
-                "approver": {"id": s.approver_id, "name": labels.get(s.approver_id, "")},
+                "approver": (
+                    {"id": s.approver_id, "name": labels.get(s.approver_id, "")}
+                    if s.approver_id is not None
+                    else None
+                ),
+                "decided_as": s.decided_as,
+                "created_at": s.created_at,
+                "escalated_from": (
+                    {"id": s.escalated_from_id, "name": people.get(s.escalated_from_id, "")}
+                    if s.escalated_from_id is not None
+                    else None
+                ),
+                "escalation_reason": s.escalation_reason,
                 "decision": s.decision,
                 # Never going to be decided: another approver settled the level, or the request
                 # ended. Clients show these as "not needed", not as "waiting".
@@ -986,6 +1282,7 @@ def request_summary(request: ApprovalRequest) -> dict[str, Any]:
         "current_level": request.current_level,
         "created_at": request.created_at,
         "decided_at": request.decided_at,
+        "is_notice": request.is_notice,
     }
 
 
@@ -1000,14 +1297,29 @@ def latest_request_for(subject_type: str, subject_id: Any) -> ApprovalRequest | 
 def is_participant(user: Any, subject_type: str, subject_id: Any) -> bool:
     """Whether ``user`` requested or was asked to decide the latest request of a subject."""
     request = latest_request_for(subject_type, subject_id)
-    return request is not None and _is_participant(request, user)
+    return request is not None and _is_involved(request, user)
 
 
 def is_approver(user: Any, subject_type: str, subject_id: Any) -> bool:
-    """Whether ``user`` was asked to decide the latest request of a subject."""
+    """Whether ``user`` was asked to decide the latest request of a subject, or is above the
+    requester in the reporting line (and so may decide it)."""
     request = latest_request_for(subject_type, subject_id)
-    return request is not None and request.steps.filter(approver_id=user.pk).exists()
+    return request is not None and (
+        request.steps.filter(approver_id=user.pk).exists() or is_superior(request, user)
+    )
 
 
 def pending_count(user: Any) -> int:
     return inbox(user).count()
+
+
+def notice_request_ids(request_ids: Iterable[Any]) -> frozenset[uuid.UUID]:
+    """Which of the requests were recorded as notices (nobody was asked)."""
+    ids = [i for i in request_ids if i is not None]
+    return frozenset(
+        ApprovalRequest.objects.filter(pk__in=ids, is_notice=True).values_list("pk", flat=True)
+    )
+
+
+def team_count(user: Any) -> int:
+    return team_inbox(user).count()

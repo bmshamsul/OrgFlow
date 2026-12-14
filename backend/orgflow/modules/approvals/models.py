@@ -22,6 +22,9 @@ class ApprovalWorkflow(BaseModel):
     subject_type = models.CharField(max_length=100, unique=True)
     name = models.CharField(max_length=150)
     is_active = models.BooleanField(default=True)
+    # Holders of these access levels do not ask: their request is recorded as a notice and approved
+    # at once (PO decision 2026-12-14). Requesters with no line manager never ask either.
+    notice_only_role_ids = models.JSONField(default=list, blank=True)
 
     def __str__(self) -> str:
         return self.name
@@ -81,6 +84,8 @@ class ApprovalRequest(BaseModel):
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
     current_level = models.PositiveSmallIntegerField(default=1)
     decided_at = models.DateTimeField(null=True, blank=True)
+    # Recorded as a notice and approved at once; nobody was asked.
+    is_notice = models.BooleanField(default=False)
     resubmission_of = models.ForeignKey(
         "self", null=True, blank=True, on_delete=models.PROTECT, related_name="resubmissions"
     )
@@ -115,11 +120,34 @@ class ApprovalStep(BaseModel):
         # The approver was deactivated; the level was re-resolved (BR-66).
         SKIPPED = "skipped", "Skipped"
 
+    class DecidedAs(models.TextChoices):
+        APPROVER = "approver", "Assigned approver"
+        SUPERIOR = "superior", "Superior of the requester"
+        NOTICE = "notice", "Notice, nobody asked"
+
     request = models.ForeignKey(ApprovalRequest, on_delete=models.PROTECT, related_name="steps")
     level_order = models.PositiveSmallIntegerField()
+    # Empty only for a notice (nobody was asked).
     approver = models.ForeignKey(
-        "accounts.User", on_delete=models.PROTECT, related_name="approval_steps"
+        "accounts.User",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="approval_steps",
     )
+    decided_as = models.CharField(
+        max_length=10, choices=DecidedAs.choices, default=DecidedAs.APPROVER
+    )
+    # The employee the level first resolved to, when that person had no active account and the
+    # request went up the reporting line instead (BR-61).
+    escalated_from = models.ForeignKey(
+        "people.Employee",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    escalation_reason = models.CharField(max_length=30, blank=True, default="")
     decision = models.CharField(max_length=10, choices=Decision.choices, null=True, blank=True)  # noqa: DJ001
     comment = models.TextField(max_length=2000, blank=True, default="")
     decided_at = models.DateTimeField(null=True, blank=True)
@@ -135,7 +163,8 @@ class ApprovalStep(BaseModel):
         ]
         constraints = [
             models.UniqueConstraint(
-                fields=["request", "level_order", "approver"], name="uniq_approvalstep_approver"
+                fields=["request", "level_order", "approver", "decided_as"],
+                name="uniq_approvalstep_approver",
             ),
             models.CheckConstraint(
                 condition=models.Q(decision__isnull=True)

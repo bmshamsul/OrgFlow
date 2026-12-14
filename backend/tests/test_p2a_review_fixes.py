@@ -28,6 +28,7 @@ from orgflow.modules.leave import services as leave
 from orgflow.modules.leave.models import LeaveApplication, LeaveLedgerEntry
 from orgflow.modules.modules import services as module_services
 from orgflow.modules.notifications.models import Notification
+from orgflow.modules.people import interface as people
 from tests.authz_world import give, make_role
 from tests.leave_world import MONDAY, LeaveWorld, V, day
 from tests.test_approvals import APPROVE, approvers, request_of, set_levels, steps
@@ -85,6 +86,8 @@ def fin_requests(lw: LeaveWorld) -> Any:
         employee=lw.w.employees["fin"],
     )
     lw.w.users["fin"] = user
+    # Fin reports to Bob (HR): someone with a line manager asks, someone without gives notice.
+    people.update_employee(lw.w.employees["fin"].pk, {"manager_id": lw.w.employees["bob"].pk})
     return request_of(lw.apply("fin", 0))
 
 
@@ -305,7 +308,9 @@ def test_a_deactivation_while_leave_is_off_reroutes_without_notifying(
         accounts.deactivate_user(lw.w.users["bob"].pk)
     request.refresh_from_db()
     assert request.status == "pending"
-    assert {s.approver.email.split("@")[0]: s.decision for s in steps(request, 1)} == {
+    assert {
+        s.approver.email.split("@")[0]: s.decision for s in steps(request, 1) if s.approver
+    } == {
         "alice": None,
         "bob": "skipped",
     }
@@ -320,6 +325,7 @@ def test_a_blocked_request_stays_blocked_quietly_while_leave_is_off(
     request = request_of(lw.apply("dina", 0))  # Carol is the only approver
     module_services.set_module("leave", False, actor=SYSTEM_ACTOR)
     with django_capture_on_commit_callbacks(execute=True):
+        accounts.deactivate_user(lw.w.users["alice"].pk)  # nobody above Carol will be left
         accounts.deactivate_user(lw.w.users["carol"].pk)
     request.refresh_from_db()
     assert request.status == "blocked"
@@ -572,11 +578,11 @@ def test_a_viewer_who_may_not_see_balances_does_not_get_one(lw: LeaveWorld) -> N
     app = lw.apply("dina", 0, 1)
     lw.grant("bob", ("leave.application.view", "organization"))
     assert "balance" not in fields_of(lw.client("bob"), app.approval_request_id)
+    # A balance right that does not reach Dina shows nothing either.
+    lw.grant("bob", ("leave.balance.view", "own"))
+    assert "balance" not in fields_of(lw.client("bob"), app.approval_request_id)
     lw.grant("bob", ("leave.balance.view", "organization"))
     assert "balance" in fields_of(lw.client("bob"), app.approval_request_id)
-    # A balance right that does not reach Dina shows nothing either.
-    lw.grant("alice", ("leave.application.view", "organization"), ("leave.balance.view", "own"))
-    assert "balance" not in fields_of(lw.client("alice"), app.approval_request_id)
 
 
 def test_the_balance_needs_the_balances_feature(lw: LeaveWorld) -> None:
@@ -590,7 +596,9 @@ def test_the_balance_needs_the_balances_feature(lw: LeaveWorld) -> None:
 
 def test_saving_a_workflow_retries_blocked_requests(lw: LeaveWorld) -> None:
     lw.grant("bob", APPROVE)
-    request = request_of(lw.apply("alice", 0))  # Alice has no manager
+    nobody = make_role("Nobody approves", APPROVE)  # no holders: the level cannot be filled
+    set_levels(role_level(nobody))
+    request = request_of(lw.apply("dina", 0))
     assert request.status == "blocked"
 
     def told() -> int:
@@ -600,7 +608,7 @@ def test_saving_a_workflow_retries_blocked_requests(lw: LeaveWorld) -> None:
 
     before = told()
     # Still no approver: it stays blocked and nobody is told again.
-    assert put(lw.client("dan"), {"approver_rule": "line_manager"}).status_code == 200
+    assert put(lw.client("dan"), role_level(nobody)).status_code == 200
     request.refresh_from_db()
     assert request.status == "blocked" and told() == before
     # An approver is named: the request goes to that person.
@@ -653,7 +661,7 @@ def test_the_owner_module_being_off_is_not_told_to_strangers(lw: LeaveWorld) -> 
     file = upload(lw)
     lw.apply("dina", 0, attachment_file_id=str(file.pk))
     module_services.set_module("leave", False, actor=SYSTEM_ACTOR)
-    stranger = lw.client("alice").get(f"{V}files/{file.pk}")
+    stranger = lw.client("bob").get(f"{V}files/{file.pk}")
     assert stranger.status_code == 404  # no hint that the file exists
     owner = lw.client("dina").get(f"{V}files/{file.pk}")
     assert owner.status_code == 403 and owner.json()["error"]["code"] == "MODULE_DISABLED"

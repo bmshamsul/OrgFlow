@@ -177,7 +177,7 @@ def test_rejecting_needs_a_comment(lw: LeaveWorld) -> None:
 def test_strangers_get_404_and_participants_can_comment(lw: LeaveWorld) -> None:
     app = lw.apply("dina", 0)
     url = f"{V}approvals/requests/{app.approval_request_id}"
-    for stranger in ("bob", "alice", "dan"):
+    for stranger in ("bob", "dan"):  # Alice, Dina's superior, may see it (see test_superiors)
         assert lw.client(stranger).get(url).status_code == 404, stranger
         assert lw.client(stranger).post(f"{url}/approve", {}, format="json").status_code == 404
         assert (
@@ -308,7 +308,9 @@ def test_applications_in_scope_with_filters(lw: LeaveWorld) -> None:
     )
     assert everyone.get(f"{V}leave/applications?from={day(10)}").json()["count"] == 1
     assert everyone.get(f"{V}leave/applications?to={day(1)}").json()["count"] == 2
-    assert everyone.get(f"{V}leave/applications?status=approved").json()["count"] == 0
+    assert (
+        everyone.get(f"{V}leave/applications?status=approved").json()["count"] == 1
+    )  # Alice: notice
     assert everyone.get(f"{V}leave/applications?status=bogus").status_code == 400
     assert everyone.get(f"{V}leave/applications?from=tomorrow").status_code == 400
     outside = lw.apply("alice", 21)

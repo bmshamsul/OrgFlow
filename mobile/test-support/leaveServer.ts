@@ -60,6 +60,7 @@ export const application = (id: string, extra: Json = {}): Json => ({
   status: "pending",
   attachments: [],
   approval_request_id: "ar1",
+  is_notice: false,
   resubmission_of: null,
   created_at: "2026-12-14T08:00:00Z",
   can_cancel: true,
@@ -78,6 +79,8 @@ export const approvalRow = (id: string, extra: Json = {}): Json => ({
   created_at: "2026-12-14T08:00:00Z",
   decided_at: null,
   requested_by: { id: "u9", name: "Ben Okoye" },
+  requester: { id: "e9", name: "Ben Okoye" },
+  is_notice: false,
   ...extra,
 });
 
@@ -86,13 +89,19 @@ export const approvalDetail = (id: string, extra: Json = {}): Json => ({
   subject_id: "a1",
   levels: [{ order: 1, name: "Line manager", rule: "line_manager" }],
   is_requester: false,
+  is_notice: false,
+  requester: { id: "e9", name: "Ben Okoye" },
   can_decide: true,
+  decide_as: "approver",
   can_cancel: false,
   resubmission_of: null,
   steps: [
     {
       level: 1,
       approver: { id: "u1", name: "Ana" },
+      decided_as: "approver",
+      escalated_from: null,
+      escalation_reason: "",
       decision: null,
       closed: false,
       comment: "",
@@ -115,7 +124,11 @@ export type LeaveFake = {
   unread: number;
   notifications: Json[];
   inbox: Json[];
+  /** Open requests of people below the user (``scope=team``). */
+  team: Json[];
   history: Json[];
+  /** The preview says the leave is recorded as a notice (nobody is asked). */
+  noticeOnly: boolean;
   details: Record<string, Json>;
   workflows: Json[];
   types: Json[];
@@ -141,7 +154,9 @@ export function installLeave(server: FakeServer): LeaveFake {
     unread: 0,
     notifications: [],
     inbox: [],
+    team: [],
     history: [],
+    noticeOnly: false,
     details: {},
     workflows: [
       {
@@ -153,6 +168,8 @@ export function installLeave(server: FakeServer): LeaveFake {
         is_active: true,
         is_default: true,
         updated_at: null,
+        notice_only_role_ids: [],
+        notice_only_roles: [],
         levels: [
           {
             order: 1,
@@ -213,7 +230,13 @@ export function installLeave(server: FakeServer): LeaveFake {
             : fake.notifications;
         return { status: 200, body: page(rows) };
       }
-      if (path === "/api/v1/approvals/inbox") return { status: 200, body: page(fake.inbox) };
+      if (path === "/api/v1/approvals/inbox") {
+        const team = query.get("scope") === "team";
+        return {
+          status: 200,
+          body: { ...page(team ? fake.team : fake.inbox), team_count: fake.team.length },
+        };
+      }
       if (path === "/api/v1/approvals/history") return { status: 200, body: page(fake.history) };
       const detail = /^\/api\/v1\/approvals\/requests\/([^/]+)$/.exec(path)?.[1];
       if (detail)
@@ -329,6 +352,7 @@ export function installLeave(server: FakeServer): LeaveFake {
               },
             ],
             problems: fake.problems,
+            notice_only: fake.noticeOnly,
           },
         };
       }
@@ -399,6 +423,11 @@ export function installLeave(server: FakeServer): LeaveFake {
           is_active: body.is_active ?? found.is_active,
           is_default: false,
           updated_at: "2026-12-14T09:00:00Z",
+          notice_only_role_ids: body.notice_only_role_ids ?? found.notice_only_role_ids ?? [],
+          notice_only_roles: ((body.notice_only_role_ids ?? []) as string[]).map((id) => ({
+            id,
+            name: id,
+          })),
           levels: (body.levels as Json[]).map((l, i) => ({
             order: i + 1,
             approver_rule: l.approver_rule,

@@ -233,6 +233,10 @@ function Editor({
   const [levels, setLevels] = useState<LevelDraft[]>(() => toDrafts(workflow));
   const [pickRule, setPickRule] = useState<number | null>(null);
   const [pickRole, setPickRole] = useState<number | null>(null);
+  const [noticeRoles, setNoticeRoles] = useState<{ id: string; name: string }[]>(
+    () => (workflow.notice_only_roles ?? []) as { id: string; name: string }[],
+  );
+  const [pickNotice, setPickNotice] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<Outcome<unknown> | null>(null);
   const [error, setError] = useState("");
@@ -270,6 +274,7 @@ function Editor({
         body: {
           name: name.trim(),
           is_active: active,
+          notice_only_role_ids: noticeRoles.map((r) => r.id),
           levels: levels.map((l) => ({
             approver_rule: l.rule as (typeof RULES)[number],
             rule_param: l.rule === "user" || l.rule === "role" ? l.param : "",
@@ -389,6 +394,35 @@ function Editor({
         }
         testID="workflow-add-level"
       />
+      <SectionCard title={t("workflowNoticeTitle")} testID="workflow-notice">
+        <View style={styles.gap}>
+          <Txt variant="secondary" tone="secondary">
+            {t("workflowNoticeBody")}
+          </Txt>
+          {noticeRoles.length === 0 ? (
+            <Txt variant="secondary" tone="muted">
+              {t("workflowNoticeNone")}
+            </Txt>
+          ) : null}
+          {noticeRoles.map((role) => (
+            <Button
+              key={role.id}
+              label={t("workflowNoticeRemove", { name: role.name })}
+              kind="outlined"
+              icon={Trash2}
+              onPress={() => setNoticeRoles((all) => all.filter((r) => r.id !== role.id))}
+              testID={`workflow-notice-remove-${role.name}`}
+            />
+          ))}
+          <PickerField
+            label={t("workflowNoticeAdd")}
+            placeholder={t("workflowChooseRole")}
+            onPress={() => setPickNotice(true)}
+            error={fields.notice_only_role_ids}
+            testID="workflow-notice-add"
+          />
+        </View>
+      </SectionCard>
       <ErrorText>{error}</ErrorText>
       <Button label={t("save")} busy={busy} onPress={() => void save()} testID="workflow-save" />
       {workflow.is_default ? <StatusPill label={t("workflowDefault")} tone="neutral" /> : null}
@@ -408,6 +442,19 @@ function Editor({
           setPickRule(null);
         }}
         testID="workflow-rule-picker"
+      />
+      <Picker
+        visible={pickNotice}
+        title={t("workflowNoticeAdd")}
+        options={roleOptions.filter((o) => !noticeRoles.some((r) => r.id === o.key))}
+        selected={null}
+        onClose={() => setPickNotice(false)}
+        onSelect={(key) => {
+          const found = roleOptions.find((o) => o.key === key);
+          if (key && found) setNoticeRoles((all) => [...all, { id: key, name: found.label }]);
+          setPickNotice(false);
+        }}
+        testID="workflow-notice-picker"
       />
       <Picker
         visible={pickRole !== null}

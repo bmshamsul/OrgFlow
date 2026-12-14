@@ -4,7 +4,7 @@ import {
   type ApprovalWorkflow,
 } from "@orgflow/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, Plus, Trash2, Workflow } from "lucide-react";
+import { ArrowDown, ArrowUp, Plus, Trash2, Workflow, X } from "lucide-react";
 import { useState } from "react";
 
 import { ApiError, call } from "../api";
@@ -52,6 +52,7 @@ const fromWorkflow = (workflow: ApprovalWorkflow): Draft[] =>
   }));
 
 type Choice = { value: string; label: string; keywords?: string };
+type NoticeRole = { id: string; name: string };
 
 function WorkflowCard({
   workflow,
@@ -65,9 +66,16 @@ function WorkflowCard({
   const toast = useToast();
   const queryClient = useQueryClient();
   const [levels, setLevels] = useState<Draft[]>(() => fromWorkflow(workflow));
+  const [noticeRoles, setNoticeRoles] = useState<NoticeRole[]>(() =>
+    as<NoticeRole[]>(workflow.notice_only_roles ?? []),
+  );
   const [dirty, setDirty] = useState(false);
   const change = (next: Draft[]) => {
     setLevels(next);
+    setDirty(true);
+  };
+  const changeNotice = (next: NoticeRole[]) => {
+    setNoticeRoles(next);
     setDirty(true);
   };
   const patch = (id: number, values: Partial<Draft>) =>
@@ -86,6 +94,7 @@ function WorkflowCard({
           body: {
             name: workflow.name,
             is_active: workflow.is_active,
+            notice_only_role_ids: noticeRoles.map((role) => role.id),
             levels: levels.map((level) => ({
               approver_rule: level.rule,
               rule_param: level.rule === "user" || level.rule === "role" ? level.param : "",
@@ -96,6 +105,7 @@ function WorkflowCard({
       ),
     onSuccess: (saved) => {
       setLevels(fromWorkflow(saved));
+      setNoticeRoles(as<NoticeRole[]>(saved.notice_only_roles ?? []));
       setDirty(false);
       toast(t("workflowSaved"));
       void queryClient.invalidateQueries({ queryKey: ["approvals", "workflows"] });
@@ -183,6 +193,41 @@ function WorkflowCard({
           );
         })}
       </ol>
+      <section className="notice-roles" aria-labelledby={`notice-${workflow.key}`}>
+        <h3 id={`notice-${workflow.key}`} className="notice-roles-title">
+          {t("noticeOnlyTitle")}
+        </h3>
+        <p className="muted">{t("noticeOnlyBody")}</p>
+        <ul className="chip-list" aria-label={t("noticeOnlyRoles")}>
+          {noticeRoles.length === 0 ? <li className="muted">{t("noticeOnlyNone")}</li> : null}
+          {noticeRoles.map((role) => (
+            <li key={role.id} className="chip chip-quiet chip-removable">
+              {role.name}
+              <button
+                type="button"
+                className="chip-remove"
+                aria-label={t("noticeOnlyRemove", { name: role.name })}
+                onClick={() => changeNotice(noticeRoles.filter((r) => r.id !== role.id))}
+              >
+                <X size={14} aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+        </ul>
+        {roles !== null ? (
+          <Combobox
+            label={t("noticeOnlyAdd")}
+            options={roles.filter((r) => !noticeRoles.some((n) => n.id === r.value))}
+            value=""
+            onChange={(value) => {
+              const found = roles.find((r) => r.value === value);
+              if (found) changeNotice([...noticeRoles, { id: found.value, name: found.label }]);
+            }}
+            placeholder={t("choose")}
+            error={errors["notice_only_role_ids"]}
+          />
+        ) : null}
+      </section>
       <ErrorBanner error={save.error} />
       <div className="form-actions">
         <Button

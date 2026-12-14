@@ -40,6 +40,8 @@ type Preview = {
   ok: boolean;
   years: { year: number; balance_before: string; balance_after: string }[];
   problems: { field: string; code: string; message: string }[];
+  /** Top management does not ask: the leave is recorded and the team is told. */
+  notice_only?: boolean;
 };
 
 const problemText = (p: { code: string; message: string }): string => {
@@ -134,7 +136,7 @@ export function RequestLeave() {
       setFailure(result);
       return;
     }
-    flash(t("leaveSubmitted"));
+    flash(t(current?.notice_only ? "leaveNoticeRecorded" : "leaveSubmitted"));
     router.replace("/leave");
   }
 
@@ -270,11 +272,15 @@ export function RequestLeave() {
         )}
       </View>
 
+      {current?.notice_only ? (
+        <Notice testID="leave-notice-note">{t("leaveNoticeNote")}</Notice>
+      ) : null}
+
       {failure && !failure.ok && Object.keys(fields).length === 0 ? (
         <ErrorText>{errorText(failure)}</ErrorText>
       ) : null}
       <Button
-        label={t("leaveSubmit")}
+        label={current?.notice_only ? t("leaveNoticeSubmit") : t("leaveSubmit")}
         busy={busy}
         disabled={!current?.ok || needsFile}
         onPress={() => void submit()}

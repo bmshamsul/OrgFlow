@@ -498,7 +498,7 @@ def test_every_write_is_audited(lw: LeaveWorld) -> None:
 def test_report_counts_days_per_department_and_type(lw: LeaveWorld) -> None:
     approve(lw.apply("dina", 0, 1), lw.user("carol"))  # Mobile, 2 days
     approve(lw.apply("carol", 0), lw.user("alice"))  # Backend, 1 day
-    lw.apply("alice", 14, 14, leave_type=lw.unpaid)  # blocked: no manager, still pending
+    lw.apply("dina", 14, 14, leave_type=lw.unpaid)  # still pending
     report = reports.summary(
         services_queryset(), dt.date(2031, 3, 1), dt.date(2031, 3, 31), "approved"
     )

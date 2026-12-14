@@ -1,5 +1,7 @@
 """Create demo leave types and this year's holidays (development and test databases only).
 
+With ``--notice-role-id`` it also creates the leave approval workflow listing those access levels
+as notice-only (top management gives notice, PO decision 2026-12-14).
 Runs only when the leave tables are empty and never enables the module: enabling Leave is a
 choice the person testing makes. The rows are written directly (the leave services need the module
 enabled), so no audit entries are created for this synthetic data.
@@ -10,9 +12,10 @@ from decimal import Decimal
 from typing import Any
 
 from django.conf import settings
-from django.core.management.base import BaseCommand, CommandError
+from django.core.management.base import BaseCommand, CommandError, CommandParser
 from django.db import transaction
 
+from orgflow.modules.approvals.interface import seed_notice_only_roles
 from orgflow.modules.leave.models import Holiday, LeaveType
 
 TYPES = (
@@ -33,9 +36,19 @@ HOLIDAYS = (
 class Command(BaseCommand):
     help = "Create demo leave types and holidays (development and test databases only)."
 
+    def add_arguments(self, parser: CommandParser) -> None:
+        parser.add_argument(
+            "--notice-role-id",
+            action="append",
+            default=[],
+            help="An access level whose holders give leave notice instead of asking (repeatable).",
+        )
+
     def handle(self, *args: Any, **options: Any) -> None:
         if settings.ORGFLOW_ENV not in ("development", "test"):
             raise CommandError("seed_demo_leave runs only when ORGFLOW_ENV is development or test.")
+        if options["notice_role_id"]:
+            seed_notice_only_roles("leave.application", options["notice_role_id"])
         year = dt.date.today().year
         with transaction.atomic():
             created_types = created_holidays = 0

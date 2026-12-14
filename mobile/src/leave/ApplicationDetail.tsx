@@ -97,7 +97,7 @@ export function ApplicationDetail() {
         title={a.leave_type.name}
         subtitle={rangeText(a.start_date, a.end_date)}
       >
-        <LeaveStatus status={a.status} />
+        <LeaveStatus status={a.status} notice={a.is_notice} />
       </PageHeader>
 
       {a.can_resubmit && own && access.request ? (
@@ -141,7 +141,7 @@ export function ApplicationDetail() {
         </ListGroup>
       </SectionCard>
 
-      {a.approval_request_id && approvalsOn(me) ? (
+      {a.approval_request_id && approvalsOn(me) && !a.is_notice ? (
         <Button
           label={t("leaveOpenApproval")}
           kind="outlined"

@@ -40,7 +40,7 @@ def steps(request: ApprovalRequest, level: int | None = None) -> list[ApprovalSt
 
 
 def approvers(request: ApprovalRequest, level: int) -> set[str]:
-    return {s.approver.email.split("@")[0] for s in steps(request, level)}
+    return {s.approver.email.split("@")[0] for s in steps(request, level) if s.approver}
 
 
 def request_of(app: Any) -> ApprovalRequest:
@@ -195,25 +195,30 @@ def test_a_requester_who_is_also_a_listed_approver_is_skipped(lw: LeaveWorld) ->
 
 
 def test_a_level_without_approver_blocks_and_tells_the_administrators(lw: LeaveWorld) -> None:
-    app = lw.apply("alice", 0)  # Alice has no manager
+    nobody = make_role("Nobody approves", APPROVE)  # an access level with no holders
+    set_levels({"approver_rule": "role", "rule_param": str(nobody.pk)})
+    app = lw.apply("dina", 0)
     request = request_of(app)
     assert request.status == "blocked" and steps(request) == []
     app.refresh_from_db()
     assert app.status == "pending"  # never auto-approved
     for admin in ("dan", "fay"):
         assert notified(lw.user(admin), "approval.blocked") == 1
-    assert notified(lw.user("alice"), "approval.waiting") == 1
+    assert notified(lw.user("dina"), "approval.waiting") == 1
     assert AuditEntry.objects.filter(action="approval.block", entity_id=str(request.pk)).exists()
     # The notification to administrators names no person.
     text = Notification.objects.get(recipient=lw.user("dan"), kind="approval.blocked")
-    assert "Alice" not in text.title + text.body
+    assert "Dina" not in text.title + text.body
 
 
 def test_a_blocked_request_can_be_withdrawn_and_returns_the_days(lw: LeaveWorld) -> None:
-    app = lw.apply("alice", 0, 1)
-    leave.cancel(app.pk, user=lw.user("alice"), as_owner=True, as_manager=False)
+    nobody = make_role("Nobody approves", APPROVE)
+    set_levels({"approver_rule": "role", "rule_param": str(nobody.pk)})
+    app = lw.apply("dina", 0, 1)
+    assert request_of(app).status == "blocked"
+    leave.cancel(app.pk, user=lw.user("dina"), as_owner=True, as_manager=False)
     assert request_of(app).status == "cancelled"
-    assert leave.balance(lw.emp("alice"), lw.annual.pk, 2031) == Decimal("18.00")
+    assert leave.balance(lw.emp("dina"), lw.annual.pk, 2031) == Decimal("18.00")
 
 
 def test_rejection_ends_the_workflow_and_needs_a_comment(lw: LeaveWorld) -> None:
@@ -259,20 +264,25 @@ def test_a_deactivated_approver_is_replaced_when_another_approver_exists(
         accounts.deactivate_user(lw.w.users["bob"].pk)
     request.refresh_from_db()
     assert request.status == "pending"
-    by_user = {s.approver.email.split("@")[0]: s for s in steps(request, 1)}
+    by_user = {s.approver.email.split("@")[0]: s for s in steps(request, 1) if s.approver}
     assert by_user["bob"].decision == "skipped" and by_user["alice"].decision is None
     engine.decide(request.pk, lw.user("alice"), "approved")
     assert AuditEntry.objects.filter(action="approval.reroute").exists()
 
 
-def test_a_deactivated_only_approver_is_re_resolved_else_the_request_is_blocked(
+def test_a_deactivated_only_approver_is_re_resolved_up_the_line_else_the_request_is_blocked(
     lw: LeaveWorld, django_capture_on_commit_callbacks: Any
 ) -> None:
     request = request_of(lw.apply("dina", 0))  # carol is the only approver
     with django_capture_on_commit_callbacks(execute=True):
         accounts.deactivate_user(lw.w.users["carol"].pk)
     request.refresh_from_db()
-    assert request.status == "blocked"
+    # Carol's account is gone: the request goes to her superior, Alice (BR-61, BR-66).
+    assert request.status == "pending" and approvers(request, 1) == {"carol", "alice"}
+    with django_capture_on_commit_callbacks(execute=True):
+        accounts.deactivate_user(lw.w.users["alice"].pk)
+    request.refresh_from_db()
+    assert request.status == "blocked"  # nobody is left above (BR-64)
     assert notified(lw.user("dan"), "approval.blocked") == 1
 
 

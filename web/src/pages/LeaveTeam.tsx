@@ -354,7 +354,7 @@ function TeamApplications() {
                     <td>{formatRange(a.start_date, a.end_date)}</td>
                     <td>{formatDays(a.days)}</td>
                     <td>
-                      <RequestStatus status={a.status} />
+                      <RequestStatus status={a.status} notice={a.is_notice} />
                     </td>
                   </tr>
                 );

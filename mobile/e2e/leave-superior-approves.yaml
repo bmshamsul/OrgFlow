@@ -1,0 +1,124 @@
+# A superior two levels up decides from the team tab (PO decision 2026-12-14): an employee asks for
+# a day of leave, the request is assigned to the line manager, and the manager's manager sees it
+# under "My team's requests" and approves it as the employee's superior. Run by scripts/e2e-mobile.sh.
+# Env: SERVER, HOST, EMAIL and PASSWORD (the employee), SUPERIOR_EMAIL (two levels up; same PASSWORD).
+# Needs: the leave module on, the employee holding leave.application.apply, no weekly off days.
+appId: dev.orgflow.mobile
+---
+- launchApp:
+    clearState: true
+- runFlow: connect-and-sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: "home-leave"
+    timeout: 20000
+- tapOn:
+    id: "home-leave-request"
+- extendedWaitUntil:
+    visible:
+      id: "leave-type"
+    timeout: 10000
+- tapOn:
+    id: "leave-type"
+- tapOn: "Annual"
+- tapOn:
+    id: "leave-start"
+- tapOn:
+    id: "leave-start-today"
+- extendedWaitUntil:
+    visible:
+      id: "leave-preview-days"
+    timeout: 15000
+# Someone with a line manager asks: there is no leave notice wording.
+- assertNotVisible:
+    id: "leave-notice-note"
+- tapOn:
+    id: "leave-reason"
+- inputText: "Maestro superior"
+- hideKeyboard
+- tapOn:
+    id: "leave-submit"
+- extendedWaitUntil:
+    visible: "Leave requested."
+    timeout: 15000
+- back
+- tapOn:
+    id: "section-profile"
+- scrollUntilVisible:
+    element:
+      id: "sign-out"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "sign-out"
+# The manager's manager is not asked, but sees the request in the team tab.
+- runFlow:
+    file: sign-in-again.yaml
+    env:
+      EMAIL: ${SUPERIOR_EMAIL}
+- extendedWaitUntil:
+    visible:
+      id: "section-profile"
+    timeout: 20000
+- tapOn:
+    id: "section-profile"
+- scrollUntilVisible:
+    element:
+      id: "open-approvals"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "open-approvals"
+- extendedWaitUntil:
+    visible:
+      id: "approvals-team"
+    timeout: 15000
+- tapOn:
+    id: "approvals-team"
+- extendedWaitUntil:
+    visible: "Leave request from.*"
+    timeout: 15000
+- takeScreenshot: superior-01-team-tab
+- tapOn: "Leave request from.*"
+- extendedWaitUntil:
+    visible:
+      id: "approval-superior-note"
+    timeout: 15000
+- tapOn:
+    id: "approval-approve"
+- extendedWaitUntil:
+    visible:
+      id: "approval-confirm"
+    timeout: 5000
+- assertVisible: ".*You are deciding as.*superior.*"
+- takeScreenshot: superior-02-confirm
+- tapOn:
+    id: "approval-confirm-confirm"
+- extendedWaitUntil:
+    visible: "Request approved."
+    timeout: 15000
+- assertVisible: ".*superior of.*"
+- takeScreenshot: superior-03-approved
+- back
+- back
+- tapOn:
+    id: "section-profile"
+- scrollUntilVisible:
+    element:
+      id: "sign-out"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "sign-out"
+# The employee is told.
+- runFlow: sign-in-again.yaml
+- extendedWaitUntil:
+    visible:
+      id: "notification-badge"
+    timeout: 20000
+- tapOn:
+    id: "notification-bell"
+- extendedWaitUntil:
+    visible: "Request approved"
+    timeout: 15000
+- takeScreenshot: superior-04-employee-notified

@@ -36,6 +36,7 @@ import {
   ErrorBanner,
   FilterSelect,
   Loading,
+  Notice,
   Page,
   Pager,
   SectionCard,
@@ -224,7 +225,7 @@ function Applications() {
                     </td>
                     <td>{formatDays(a.days)}</td>
                     <td>
-                      <RequestStatus status={a.status} />
+                      <RequestStatus status={a.status} notice={a.is_notice} />
                     </td>
                     <td className="cell-end">
                       {a.can_cancel ? (
@@ -368,6 +369,7 @@ export function LeaveRequest() {
     queryFn: () => call(leaveMyPreview({ body })),
     retry: false,
   });
+  const notice = Boolean(preview.data?.notice_only);
   const submit = useMutation({
     mutationFn: () => {
       const data = { ...body, reason: reason.trim(), attachment_file_id: file?.id ?? null };
@@ -378,7 +380,7 @@ export function LeaveRequest() {
       );
     },
     onSuccess: () => {
-      toast(t("leaveRequested"));
+      toast(t(notice ? "leaveNoticeRecorded" : "leaveRequested"));
       refresh();
       navigate("/leave");
     },
@@ -416,7 +418,7 @@ export function LeaveRequest() {
 
   return (
     <Page
-      title={again ? t("applyAgain") : t("requestLeave")}
+      title={again ? t("applyAgain") : notice ? t("leaveNoticeTitle") : t("requestLeave")}
       description={again ? t("applyAgainDescription") : t("requestLeaveDescription")}
       back={{ to: "/leave", label: t("myLeave") }}
     >
@@ -495,6 +497,7 @@ export function LeaveRequest() {
             <span className="muted">{t("previewHint")}</span>
           )}
         </div>
+        {notice ? <Notice>{t("leaveNoticeNote")}</Notice> : null}
         {problems.length > 0 ? (
           <ul className="problem-list" role="alert">
             {problems.map((p) => (
@@ -556,7 +559,7 @@ export function LeaveRequest() {
               !range || !preview.data?.ok || attachmentMissing || uploading || submit.isPending
             }
           >
-            {t("submitRequest")}
+            {notice ? t("submitNotice") : t("submitRequest")}
           </Button>
         </div>
       </form>
@@ -625,7 +628,7 @@ export function LeaveApplicationPage() {
       back={{ to: own ? "/leave" : "/leave/team", label: own ? t("myLeave") : t("teamLeave") }}
       actions={
         <>
-          <RequestStatus status={a.status} />
+          <RequestStatus status={a.status} notice={a.is_notice} />
           {a.can_resubmit ? (
             <ButtonLink kind="primary" to={`/leave/request?again=${a.id}`}>
               {t("applyAgain")}
@@ -659,7 +662,7 @@ export function LeaveApplicationPage() {
           ]}
         />
         <AttachmentList files={as<Attachment[]>(a.attachments)} />
-        {a.approval_request_id ? (
+        {a.approval_request_id && !a.is_notice ? (
           <p>
             <Link to={`/approvals/${a.approval_request_id}`}>{t("seeApprovalProgress")}</Link>
           </p>

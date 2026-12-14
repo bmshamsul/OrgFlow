@@ -24,6 +24,7 @@ export type Application = {
   status: string;
   attachments: { id: string; name: string; size: number }[];
   approval_request_id: string | null;
+  is_notice?: boolean;
   resubmission_of: string | null;
   created_at: string;
   can_cancel: boolean;
@@ -103,7 +104,9 @@ export function leaveStatusLabel(status: string): string {
     : status;
 }
 
-export function LeaveStatus({ status }: { status: string }) {
+export function LeaveStatus({ status, notice = false }: { status: string; notice?: boolean }) {
+  if (notice && status === "approved")
+    return <StatusPill label={t("leaveNoticeLabel")} tone="success" />;
   const tone = status === "approved" ? "success" : status === "pending" ? "warning" : "neutral";
   return <StatusPill label={leaveStatusLabel(status)} tone={tone} />;
 }

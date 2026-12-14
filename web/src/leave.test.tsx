@@ -681,6 +681,7 @@ const APPLICATION = (over: Record<string, unknown> = {}) => ({
   status: "pending",
   attachments: [],
   approval_request_id: "r1",
+  is_notice: false,
   resubmission_of: null,
   created_at: "2026-12-10T08:00:00Z",
   can_cancel: true,
@@ -1407,5 +1408,319 @@ describe("home", () => {
     await screen.findByRole("heading", { name: /Welcome/ });
     expect(screen.queryByRole("heading", { name: "Who is away today" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Pending approvals" })).toBeNull();
+  });
+});
+
+// --- PO decision 2026-12-14: superiors, escalation and leave notices -----------------------------
+
+describe("superiors and notices", () => {
+  const TEAM_ROW = {
+    id: "r7",
+    subject_module: "leave",
+    subject_type: "leave.application",
+    title: "Leave request from Dina",
+    summary: "Annual, 3 Mar to 5 Mar",
+    status: "pending",
+    current_level: 1,
+    created_at: "2026-12-10T08:00:00Z",
+    decided_at: null,
+    is_notice: false,
+    requested_by: { id: "u7", name: "Dina Das" },
+    requester: { id: "e7", name: "Dina Das" },
+  };
+  const scoped = http.get("*/api/v1/approvals/inbox", ({ request }) => {
+    const team = new URL(request.url).searchParams.get("scope") === "team";
+    return HttpResponse.json({
+      count: team ? 1 : 0,
+      page: 1,
+      page_size: 20,
+      team_count: 1,
+      results: team ? [TEAM_ROW] : [],
+    });
+  });
+
+  it("has the tabs Assigned to me, My team's requests and My requests", async () => {
+    server.use(meHandler(withLeave(APPLY)), scoped, ...background());
+    renderApp("/approvals");
+    const tabs = await screen.findAllByRole("tab");
+    expect(tabs.map((x) => x.textContent)).toEqual([
+      "Assigned to me",
+      "My team's requests",
+      "My requests",
+    ]);
+  });
+
+  it("lists the open requests of people below me and names who they are for", async () => {
+    server.use(meHandler(withLeave(APPLY)), scoped, ...background());
+    renderApp("/approvals");
+    fireEvent.click(await screen.findByRole("tab", { name: "My team's requests" }));
+    expect(await screen.findByRole("link", { name: "Leave request from Dina" })).toBeTruthy();
+    expect(screen.getByText("Dina Das")).toBeTruthy();
+  });
+
+  it("says so when the team has nothing open", async () => {
+    server.use(meHandler(withLeave(APPLY)), ...background());
+    renderApp("/approvals?tab=team");
+    expect(await screen.findByText("No open requests from your team")).toBeTruthy();
+  });
+
+  const SUPERIOR = {
+    ...REQUEST,
+    decide_as: "superior",
+    requester: { id: "e7", name: "Dina Das" },
+    steps: [
+      {
+        level: 1,
+        approver: { id: "u1", name: "Carol Khan" },
+        decided_as: "approver",
+        escalated_from: null,
+        escalation_reason: "",
+        created_at: "2026-12-10T08:00:00Z",
+        decision: null,
+        closed: false,
+        comment: "",
+        decided_at: null,
+      },
+    ],
+  };
+
+  it("asks for a confirmation that names whose superior I am", async () => {
+    let sent = false;
+    server.use(
+      meHandler(withLeave(APPLY)),
+      ...background(),
+      http.get("*/api/v1/approvals/requests/r1", () => HttpResponse.json(SUPERIOR)),
+      http.post("*/api/v1/approvals/requests/r1/approve", () => {
+        sent = true;
+        return HttpResponse.json({ ...SUPERIOR, status: "approved", can_decide: false });
+      }),
+    );
+    renderApp("/approvals/r1");
+    expect(
+      await screen.findByText(
+        "You are not the assigned approver. You may decide this as Dina Das's superior.",
+      ),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("You are deciding as Dina Das's superior.")).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Approve" }));
+    await waitFor(() => expect(sent).toBe(true));
+  });
+
+  it("does not talk about superiors to the assigned approver", async () => {
+    server.use(
+      meHandler(withLeave(APPLY)),
+      ...background(),
+      http.get("*/api/v1/approvals/requests/r1", () =>
+        HttpResponse.json({ ...SUPERIOR, decide_as: "approver" }),
+      ),
+    );
+    renderApp("/approvals/r1");
+    fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).queryByText(/as Dina Das's superior/)).toBeNull();
+    expect(screen.queryByText(/not the assigned approver/)).toBeNull();
+  });
+
+  it("shows the escalation and a decision made as a superior in the history", async () => {
+    const decided = {
+      ...SUPERIOR,
+      status: "approved",
+      can_decide: false,
+      steps: [
+        {
+          ...SUPERIOR.steps[0],
+          approver: { id: "u2", name: "Alice Roy" },
+          escalated_from: { id: "e3", name: "Carol Khan" },
+          escalation_reason: "no_account",
+          decision: null,
+          closed: true,
+        },
+        {
+          ...SUPERIOR.steps[0],
+          approver: { id: "u3", name: "Zara Ahmed" },
+          decided_as: "superior",
+          decision: "approved",
+          decided_at: "2026-12-11T09:00:00Z",
+          comment: "Go ahead",
+        },
+      ],
+    };
+    server.use(
+      meHandler(withLeave(APPLY)),
+      ...background(),
+      http.get("*/api/v1/approvals/requests/r1", () => HttpResponse.json(decided)),
+    );
+    renderApp("/approvals/r1");
+    expect(
+      await screen.findByText("Sent to Alice Roy because Carol Khan has no account (Line manager)"),
+    ).toBeTruthy();
+    expect(
+      screen.getByText("Zara Ahmed approved as Dina Das's superior (Line manager)"),
+    ).toBeTruthy();
+  });
+
+  it("shows a leave notice in the history without an approver", async () => {
+    const notice = {
+      ...SUPERIOR,
+      status: "approved",
+      is_notice: true,
+      can_decide: false,
+      decide_as: null,
+      steps: [
+        {
+          ...SUPERIOR.steps[0],
+          approver: null,
+          decided_as: "notice",
+          decision: "approved",
+          decided_at: "2026-12-10T08:00:00Z",
+        },
+      ],
+    };
+    server.use(
+      meHandler(withLeave(APPLY)),
+      ...background(),
+      http.get("*/api/v1/approvals/requests/r1", () => HttpResponse.json(notice)),
+    );
+    renderApp("/approvals/r1");
+    expect(await screen.findByText("Recorded as a leave notice. Nobody was asked.")).toBeTruthy();
+    expect(screen.queryByText(/Waiting for/)).toBeNull();
+  });
+
+  describe("leave notice", () => {
+    const preview = {
+      days: "2.00",
+      ok: true,
+      problems: [],
+      notice_only: true,
+      years: [{ year: 2027, days: "2.00", balance_before: "17.00", balance_after: "15.00" }],
+    };
+
+    it("says no approval is needed and records the leave", async () => {
+      let sent: Record<string, unknown> | null = null;
+      server.use(
+        meHandler(withLeave(APPLY)),
+        ...background(),
+        http.get("*/api/v1/leave/types", () => HttpResponse.json([TYPE()])),
+        http.get("*/api/v1/leave/me/balances", () => HttpResponse.json(BALANCES)),
+        http.get("*/api/v1/leave/me/applications", () => page([])),
+        http.post("*/api/v1/leave/me/applications/preview", () => HttpResponse.json(preview)),
+        http.post("*/api/v1/leave/me/applications", async ({ request }) => {
+          sent = (await request.json()) as Record<string, unknown>;
+          return HttpResponse.json(
+            APPLICATION({ status: "approved", is_notice: true, can_cancel: false }),
+            { status: 201 },
+          );
+        }),
+      );
+      renderApp("/leave/request");
+      const type = await screen.findByRole("combobox", { name: "Leave type" });
+      fireEvent.focus(type);
+      fireEvent.click(await screen.findByRole("option", { name: "Annual" }));
+      fireEvent.change(screen.getByLabelText("First day"), { target: { value: "2027-03-03" } });
+      fireEvent.change(screen.getByLabelText("Last day"), { target: { value: "2027-03-04" } });
+      expect(
+        await screen.findByText(
+          "Your leave is recorded and your team is informed; no approval is needed.",
+        ),
+      ).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Send request" })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Record leave" }));
+      await waitFor(() => expect(sent).not.toBeNull());
+      expect(await screen.findByText("Leave recorded and your team informed")).toBeTruthy();
+    });
+
+    it("does not say it for someone who asks", async () => {
+      server.use(
+        meHandler(withLeave(APPLY)),
+        ...background(),
+        http.get("*/api/v1/leave/types", () => HttpResponse.json([TYPE()])),
+        http.get("*/api/v1/leave/me/balances", () => HttpResponse.json(BALANCES)),
+        http.get("*/api/v1/leave/me/applications", () => page([])),
+        http.post("*/api/v1/leave/me/applications/preview", () =>
+          HttpResponse.json({ ...preview, notice_only: false }),
+        ),
+      );
+      renderApp("/leave/request");
+      fireEvent.focus(await screen.findByRole("combobox", { name: "Leave type" }));
+      fireEvent.click(await screen.findByRole("option", { name: "Annual" }));
+      fireEvent.change(screen.getByLabelText("First day"), { target: { value: "2027-03-03" } });
+      fireEvent.change(screen.getByLabelText("Last day"), { target: { value: "2027-03-04" } });
+      expect(await screen.findByText("2 working days")).toBeTruthy();
+      expect(screen.queryByText(/no approval is needed/)).toBeNull();
+      expect(screen.getByRole("button", { name: "Send request" })).toBeTruthy();
+    });
+
+    it("calls such leave a Leave notice in my list and on its page", async () => {
+      const notice = APPLICATION({ status: "approved", is_notice: true, can_cancel: false });
+      server.use(
+        meHandler(withLeave(APPLY)),
+        ...background(),
+        http.get("*/api/v1/leave/types", () => HttpResponse.json([TYPE()])),
+        http.get("*/api/v1/leave/me/balances", () => HttpResponse.json(BALANCES)),
+        http.get("*/api/v1/leave/me/applications", () => page([notice])),
+        http.get("*/api/v1/leave/me/applications/a1", () => HttpResponse.json(notice)),
+      );
+      renderApp("/leave");
+      expect(await screen.findByText("Leave notice")).toBeTruthy();
+      expect(screen.queryAllByText("Approved").filter((e) => e.tagName !== "OPTION")).toEqual([]);
+    });
+  });
+
+  describe("workflow settings", () => {
+    const workflow = {
+      id: "w1",
+      key: "leave.application",
+      subject_type: "leave.application",
+      subject_module: "leave",
+      name: "Leave applications",
+      is_active: true,
+      is_default: false,
+      updated_at: "2026-12-14T00:00:00Z",
+      levels: [{ order: 1, approver_rule: "line_manager", rule_param: "", name: "" }],
+      notice_only_role_ids: ["ro2"],
+      notice_only_roles: [{ id: "ro2", name: "Management" }],
+    };
+    const me = withLeave({
+      "approvals.workflow.manage": ["organization"],
+      "accounts.role.view": ["organization"],
+    });
+    const roles = http.get("*/api/v1/roles", () =>
+      page([
+        { id: "r1", name: "Administrator", is_system: true, is_active: true, grants: [] },
+        { id: "ro1", name: "Board", is_system: false, is_active: true, grants: [] },
+        { id: "ro2", name: "Management", is_system: false, is_active: true, grants: [] },
+      ]),
+    );
+
+    it("lists, adds and removes the access levels that give notice, never Administrator", async () => {
+      let sent: { notice_only_role_ids?: string[] } | null = null;
+      server.use(
+        meHandler(me),
+        ...background(),
+        roles,
+        http.get("*/api/v1/approvals/workflows", () => HttpResponse.json([workflow])),
+        http.put("*/api/v1/approvals/workflows/leave.application", async ({ request }) => {
+          sent = (await request.json()) as { notice_only_role_ids?: string[] };
+          return HttpResponse.json({
+            ...workflow,
+            notice_only_role_ids: sent.notice_only_role_ids,
+            notice_only_roles: [{ id: "ro1", name: "Board" }],
+          });
+        }),
+      );
+      renderApp("/settings/approvals");
+      expect(await screen.findByText("Management")).toBeTruthy();
+      fireEvent.focus(await screen.findByRole("combobox", { name: "Add an access level" }));
+      expect(screen.queryByRole("option", { name: "Administrator" })).toBeNull();
+      expect(screen.queryByRole("option", { name: "Management" })).toBeNull(); // already listed
+      fireEvent.click(await screen.findByRole("option", { name: "Board" }));
+      fireEvent.click(screen.getByRole("button", { name: "Remove Management" }));
+      fireEvent.click(screen.getByRole("button", { name: "Save workflow" }));
+      await waitFor(() => expect(sent).not.toBeNull());
+      expect(sent!.notice_only_role_ids).toEqual(["ro1"]);
+      expect(await screen.findByText("Workflow saved")).toBeTruthy();
+    });
   });
 });

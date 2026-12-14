@@ -298,15 +298,16 @@ def test_a_linked_file_follows_the_leave_application(lw: LeaveWorld) -> None:
     assert lw.client("carol").get(url).status_code == 200
     lw.grant("bob", ("leave.application.view", "organization"))
     assert lw.client("bob").get(url).status_code == 200
+    # A superior of the requester (Alice, two levels up) may read it with the request.
+    assert lw.client("alice").get(url).status_code == 200
     # Everybody else gets 404, not 403.
-    for stranger in ("alice", "dan"):
-        assert lw.client(stranger).get(url).status_code == 404, stranger
+    assert lw.client("dan").get(url).status_code == 404
 
 
 def test_a_viewer_with_a_narrow_scope_cannot_read_files_outside_it(lw: LeaveWorld) -> None:
     file, _ = attach(lw)
-    lw.grant("alice", ("leave.application.view", "own"))  # Alice's own applications only
-    assert lw.client("alice").get(f"{V}files/{file.pk}").status_code == 404
+    lw.grant("bob", ("leave.application.view", "own"))  # Bob's own applications only
+    assert lw.client("bob").get(f"{V}files/{file.pk}").status_code == 404
 
 
 def test_download_headers_and_content(lw: LeaveWorld) -> None:

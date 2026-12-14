@@ -9,7 +9,7 @@ import {
   type ApprovalRequestSummary,
 } from "@orgflow/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Clock, Inbox, MessageSquare, Send, XCircle } from "lucide-react";
+import { CheckCircle2, Clock, Inbox, MessageSquare, Send, Users, XCircle } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
@@ -75,7 +75,10 @@ function Requests({
         <tbody>
           {loading ? <SkeletonRows columns={4} /> : null}
           {rows.map((request) => {
-            const by = as<Named | undefined>(request.requested_by);
+            // The person the request is for (a request made on their behalf still names them).
+            const by =
+              as<Named | null | undefined>(request.requester) ??
+              as<Named | undefined>(request.requested_by);
             return (
               <tr key={request.id} onClick={rowOpener(() => navigate(`/approvals/${request.id}`))}>
                 <td>
@@ -118,6 +121,28 @@ function InboxTab() {
         <EmptyState icon={Inbox} title={t("inboxEmpty")} body={t("inboxEmptyBody")} />
       ) : (
         <Requests rows={rows} loading={list.isPending} showStatus={false} />
+      )}
+      {list.data && list.data.count > PAGE_SIZE ? (
+        <Pager page={page} pageSize={PAGE_SIZE} count={list.data.count} onPage={setPage} />
+      ) : null}
+    </SectionCard>
+  );
+}
+
+function TeamTab() {
+  const [page, setPage] = useState(1);
+  const list = useQuery({
+    queryKey: ["approvals", "team", page],
+    queryFn: () => call(approvalsInbox({ query: { page, page_size: PAGE_SIZE, scope: "team" } })),
+  });
+  const rows = list.data?.results ?? [];
+  return (
+    <SectionCard flush>
+      <ErrorBanner error={list.error} />
+      {!list.isPending && rows.length === 0 ? (
+        <EmptyState icon={Users} title={t("teamEmpty")} body={t("teamEmptyBody")} />
+      ) : (
+        <Requests rows={rows} loading={list.isPending} showStatus />
       )}
       {list.data && list.data.count > PAGE_SIZE ? (
         <Pager page={page} pageSize={PAGE_SIZE} count={list.data.count} onPage={setPage} />
@@ -184,6 +209,7 @@ export function ApprovalsPage() {
         onChange={(key) => setParams(key === "inbox" ? {} : { tab: key }, { replace: true })}
         tabs={[
           { key: "inbox", label: t("toDecide"), panel: <InboxTab /> },
+          { key: "team", label: t("teamRequests"), panel: <TeamTab /> },
           { key: "requests", label: t("myRequests"), panel: <MyRequestsTab /> },
         ]}
       />
@@ -195,7 +221,12 @@ export function ApprovalsPage() {
 
 type Step = {
   level: number;
-  approver: Named;
+  approver: Named | null;
+  decided_as: "approver" | "superior" | "notice";
+  /** The person the level first pointed at, when they had no account and it went up the line. */
+  escalated_from: Named | null;
+  escalation_reason: string;
+  created_at: string;
   decision: string | null;
   /** The level was settled by someone else or the request ended: this step will not be decided. */
   closed: boolean;
@@ -289,16 +320,41 @@ export function ApprovalDetail() {
       text: t("eventSubmitted", { name: requester.id === me?.user.id ? t("you") : requester.name }),
     },
   ];
+  const person = as<Named | null>(r.requester)?.name ?? "";
   for (const [index, step] of steps.entries()) {
+    const name = step.approver?.name ?? "";
+    if (step.decided_as === "notice") {
+      events.push({
+        key: `step-${index}`,
+        at: step.decided_at,
+        tone: "approved",
+        text: t("eventNotice"),
+      });
+      continue;
+    }
+    if (step.escalated_from) {
+      events.push({
+        key: `escalated-${index}`,
+        at: step.created_at,
+        tone: "submitted",
+        text: t("eventEscalated", {
+          name,
+          from: step.escalated_from.name,
+          level: levelName(levels, step.level),
+        }),
+      });
+    }
     if (step.decision === "approved" || step.decision === "rejected") {
+      const approved = step.decision === "approved";
+      const args = { name, person, level: levelName(levels, step.level) };
       events.push({
         key: `step-${index}`,
         at: step.decided_at,
         tone: step.decision,
-        text: t(step.decision === "approved" ? "eventApproved" : "eventRejected", {
-          name: step.approver.name,
-          level: levelName(levels, step.level),
-        }),
+        text:
+          step.decided_as === "superior"
+            ? t(approved ? "eventApprovedSuperior" : "eventRejectedSuperior", args)
+            : t(approved ? "eventApproved" : "eventRejected", args),
         comment: step.comment,
       });
     } else if (step.decision === "skipped") {
@@ -306,17 +362,14 @@ export function ApprovalDetail() {
         key: `step-${index}`,
         at: step.decided_at,
         tone: "skipped",
-        text: t("eventSkipped", { name: step.approver.name }),
+        text: t("eventSkipped", { name }),
       });
     } else if (r.status === "pending" && !step.closed) {
       events.push({
         key: `step-${index}`,
         at: null,
         tone: "waiting",
-        text: t("eventWaiting", {
-          name: step.approver.name,
-          level: levelName(levels, step.level),
-        }),
+        text: t("eventWaiting", { name, level: levelName(levels, step.level) }),
       });
     }
   }
@@ -327,6 +380,7 @@ export function ApprovalDetail() {
   const rows = (subject.fields ?? []).map((f) => ({ label: f.label, value: f.value }));
   const current = levels.find((l) => l.order === r.current_level);
   const error = decide.error ?? withdraw.error;
+  const asSuperior = r.decide_as === "superior";
 
   return (
     <Page
@@ -379,7 +433,8 @@ export function ApprovalDetail() {
           <span>{r.is_requester ? t("blockedNoticeRequester") : t("blockedNoticeOther")}</span>
         </div>
       ) : null}
-      {r.status === "pending" && current ? (
+      {asSuperior ? <Notice>{t("superiorNotice", { name: person })}</Notice> : null}
+      {r.status === "pending" && current && !r.is_notice ? (
         <Notice>
           {t("currentLevel", {
             level: current.name || t("levelNumber", { level: current.order }),
@@ -480,6 +535,11 @@ export function ApprovalDetail() {
           if (deciding === "approve" || deciding === "reject") decide.mutate(deciding);
         }}
       >
+        {asSuperior ? (
+          <p role="note" className="strong">
+            {t("decidingAsSuperior", { name: person })}
+          </p>
+        ) : null}
         <TextArea
           label={deciding === "reject" ? t("rejectCommentRequired") : t("approveCommentOptional")}
           value={comment}

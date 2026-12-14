@@ -12,11 +12,17 @@ export type RequestRow = {
   status: string;
   created_at: string;
   requested_by?: Person;
+  /** The person the request is for (it may have been made on their behalf). */
+  requester?: Person | null;
 };
 
 export type Step = {
   level: number;
-  approver: Person;
+  approver: Person | null;
+  decided_as: "approver" | "superior" | "notice";
+  /** The person the level first pointed at, when they had no account and it went up the line. */
+  escalated_from: Person | null;
+  escalation_reason: string;
   decision: string | null;
   /** Another approver settled the level, or the request ended: this step will not be decided. */
   closed: boolean;
@@ -39,7 +45,10 @@ export type Detail = {
   created_at: string;
   decided_at: string | null;
   is_requester: boolean;
+  is_notice?: boolean;
+  requester?: Person | null;
   can_decide: boolean;
+  decide_as?: "approver" | "superior" | null;
   can_cancel: boolean;
   steps: Step[];
   comments: Comment[];

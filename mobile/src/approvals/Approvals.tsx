@@ -32,7 +32,9 @@ export function ApprovalsScreen() {
     const number = page ?? 1;
     const query = { page: number, page_size: PAGE_SIZE };
     const result = await call(
-      mode === "inbox" ? approvalsInbox({ query }) : approvalsHistory({ query }),
+      mode === "mine"
+        ? approvalsHistory({ query })
+        : approvalsInbox({ query: mode === "team" ? { ...query, scope: "team" } : query }),
     );
     if (!result.ok) return result;
     const next = number * PAGE_SIZE < result.data.count ? number + 1 : null;
@@ -56,6 +58,7 @@ export function ApprovalsScreen() {
         onChange={setMode}
         segments={[
           { key: "inbox", label: t("approvalsInbox"), testID: "approvals-inbox" },
+          { key: "team", label: t("approvalsTeam"), testID: "approvals-team" },
           { key: "mine", label: t("approvalsMine"), testID: "approvals-mine" },
         ]}
       />
@@ -70,7 +73,13 @@ export function ApprovalsScreen() {
         ) : feed.rows.length === 0 ? (
           <EmptyState
             icon={ClipboardCheck}
-            title={mode === "inbox" ? t("approvalsEmptyInbox") : t("approvalsEmptyMine")}
+            title={
+              mode === "inbox"
+                ? t("approvalsEmptyInbox")
+                : mode === "team"
+                  ? t("approvalsEmptyTeam")
+                  : t("approvalsEmptyMine")
+            }
             testID="approvals-empty"
           />
         ) : (
@@ -81,7 +90,15 @@ export function ApprovalsScreen() {
                 <ListRow
                   key={r.id}
                   title={r.title}
-                  subtitle={[r.summary, relativeTime(r.created_at)].filter(Boolean).join(" · ")}
+                  subtitle={[
+                    mode === "team" && r.requester
+                      ? t("approvalForPerson", { name: r.requester.name })
+                      : "",
+                    r.summary,
+                    relativeTime(r.created_at),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                   trailing={mode === "mine" ? <ApprovalStatus status={r.status} /> : undefined}
                   onPress={() => router.push({ pathname: "/approval/[id]", params: { id: r.id } })}
                   testID={`approval-${r.id}`}

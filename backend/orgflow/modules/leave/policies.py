@@ -115,6 +115,13 @@ class LeaveApprovalHandler:
         services.mark_approved(subject_id, request_id, by=user)
         self._tell(subject_id, "leave.approved", "Your leave was approved")
 
+    def on_notice(self, subject_id: str, request_id: str, user: Any) -> None:
+        """Top management gives notice: the leave is booked and the people concerned are told."""
+        services.mark_approved(subject_id, request_id, by=user)
+        application = _application(subject_id)
+        if application is not None:
+            services.tell_of_notice(application)
+
     def on_rejected(self, subject_id: str, request_id: str, comment: str, user: Any) -> None:
         services.mark_rejected(subject_id, request_id, comment, by=user)
         self._tell(subject_id, "leave.rejected", "Your leave was rejected")

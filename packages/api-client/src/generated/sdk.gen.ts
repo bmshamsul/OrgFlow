@@ -36,11 +36,9 @@ export const approvalsHistory = <ThrowOnError extends boolean = false>(options?:
 });
 
 /**
- * Requests waiting for my decision
+ * Requests waiting for my decision, or open requests of my team
  *
- * Subclasses set ``module``, ``access`` and optionally ``feature``.
- *
- * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ * `scope=assigned` (default): requests waiting for my decision. `scope=team`: open requests of people below me in the reporting line that are not waiting for me; I may decide them as their superior. `team_count` is always the size of the team list.
  */
 export const approvalsInbox = <ThrowOnError extends boolean = false>(options?: Options<ApprovalsInboxData, ThrowOnError>): RequestResult<ApprovalsInboxResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ApprovalsInboxResponses, unknown, ThrowOnError>({
     security: [{

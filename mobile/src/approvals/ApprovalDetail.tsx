@@ -111,6 +111,8 @@ export function ApprovalDetailScreen() {
     );
 
   const steps = visibleSteps(detail);
+  const person = detail.requester?.name ?? "";
+  const asSuperior = detail.decide_as === "superior";
   const fields = detail.subject.fields ?? [];
   const attachments = detail.subject.attachments ?? [];
   return (
@@ -125,6 +127,12 @@ export function ApprovalDetailScreen() {
       {detail.status === "blocked" ? (
         <Txt variant="secondary" tone="secondary" testID="approval-blocked">
           {t("approvalBlockedNote")}
+        </Txt>
+      ) : null}
+
+      {asSuperior ? (
+        <Txt variant="secondary" tone="secondary" testID="approval-superior-note">
+          {t("approvalSuperiorNote", { name: person })}
         </Txt>
       ) : null}
 
@@ -194,24 +202,54 @@ export function ApprovalDetailScreen() {
             {steps.map((s, index) => {
               const level = detail.levels.find((l) => l.order === s.level);
               const head = level?.name || t("approvalLevel", { level: s.level });
+              const who = s.approver?.name ?? "";
+              const shown =
+                s.decided_as === "superior" ? t("approvalSuperiorOf", { name: who, person }) : who;
+              if (s.decided_as === "notice")
+                return (
+                  <View
+                    key={`notice-${index}`}
+                    style={styles.step}
+                    accessible
+                    testID={`approval-step-${index}`}
+                  >
+                    <View style={styles.flex}>
+                      <Txt variant="body" testID="approval-notice-step">
+                        {t("approvalNoticeStep")}
+                      </Txt>
+                      {s.decided_at ? (
+                        <Txt variant="secondary" tone="secondary">
+                          {relativeTime(s.decided_at)}
+                        </Txt>
+                      ) : null}
+                    </View>
+                  </View>
+                );
               return (
                 <View
-                  key={`${s.level}-${s.approver.id}-${index}`}
+                  key={`${s.level}-${s.approver?.id ?? "none"}-${s.decided_as}-${index}`}
                   style={styles.step}
                   accessible
-                  accessibilityLabel={`${head}: ${s.approver.name}, ${
-                    s.decision
-                      ? decisionLabel(s.decision)
-                      : t("approvalStepWaiting", { name: s.approver.name })
+                  accessibilityLabel={`${head}: ${shown}, ${
+                    s.decision ? decisionLabel(s.decision) : t("approvalStepWaiting", { name: who })
                   }`}
                   testID={`approval-step-${index}`}
                 >
-                  <Avatar name={s.approver.name} id={s.approver.id} size={32} />
+                  <Avatar name={who} id={s.approver?.id ?? ""} size={32} />
                   <View style={styles.flex}>
                     <Txt variant="caption" tone="muted">
                       {head}
                     </Txt>
-                    <Txt variant="body">{s.approver.name}</Txt>
+                    <Txt variant="body">{shown}</Txt>
+                    {s.escalated_from ? (
+                      <Txt
+                        variant="secondary"
+                        tone="secondary"
+                        testID={`approval-escalated-${index}`}
+                      >
+                        {t("approvalEscalated", { name: who, from: s.escalated_from.name })}
+                      </Txt>
+                    ) : null}
                     <Txt
                       variant="secondary"
                       style={{
@@ -225,7 +263,7 @@ export function ApprovalDetailScreen() {
                     >
                       {s.decision
                         ? `${decisionLabel(s.decision)}${s.decided_at ? ` · ${relativeTime(s.decided_at)}` : ""}`
-                        : t("approvalStepWaiting", { name: s.approver.name })}
+                        : t("approvalStepWaiting", { name: who })}
                     </Txt>
                     {s.comment ? (
                       <Txt variant="secondary" tone="secondary">
@@ -265,9 +303,16 @@ export function ApprovalDetailScreen() {
         }
         body={
           action === "approve"
-            ? detail.summary
+            ? [asSuperior ? t("approvalDecidingAsSuperior", { name: person }) : "", detail.summary]
+                .filter(Boolean)
+                .join("\n")
             : action === "reject"
-              ? t("rejectBody")
+              ? [
+                  asSuperior ? t("approvalDecidingAsSuperior", { name: person }) : "",
+                  t("rejectBody"),
+                ]
+                  .filter(Boolean)
+                  .join("\n")
               : t("withdrawBody")
         }
         confirmLabel={

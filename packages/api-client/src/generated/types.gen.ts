@@ -53,6 +53,7 @@ export type ApprovalInboxPage = {
     page: number;
     page_size: number;
     results: Array<ApprovalRequestSummary>;
+    team_count: number;
 };
 
 export type ApprovalLevelWrite = {
@@ -80,7 +81,12 @@ export type ApprovalRequestDetail = {
     decided_at: string | null;
     resubmission_of: string | null;
     is_requester: boolean;
+    is_notice: boolean;
+    requester: {
+        [key: string]: unknown;
+    } | null;
     can_decide: boolean;
+    decide_as: string | null;
     can_cancel: boolean;
     steps: Array<{
         [key: string]: unknown;
@@ -106,6 +112,10 @@ export type ApprovalRequestSummary = {
     requested_by?: {
         [key: string]: unknown;
     };
+    requester?: {
+        [key: string]: unknown;
+    } | null;
+    is_notice: boolean;
 };
 
 export type ApprovalWorkflow = {
@@ -118,6 +128,10 @@ export type ApprovalWorkflow = {
     levels: Array<{
         [key: string]: unknown;
     }>;
+    notice_only_role_ids: Array<string>;
+    notice_only_roles: Array<{
+        [key: string]: unknown;
+    }>;
     is_default: boolean;
     updated_at: string | null;
 };
@@ -126,6 +140,7 @@ export type ApprovalWorkflowWrite = {
     name?: string;
     is_active?: boolean;
     levels: Array<ApprovalLevelWrite>;
+    notice_only_role_ids?: Array<string>;
 };
 
 /**
@@ -422,6 +437,7 @@ export type LeaveApplication = {
         [key: string]: unknown;
     }>;
     approval_request_id: string | null;
+    is_notice: boolean;
     resubmission_of: string | null;
     created_at: string;
     can_cancel: boolean;
@@ -508,6 +524,7 @@ export type LeavePreview = {
     problems: Array<{
         [key: string]: unknown;
     }>;
+    notice_only: boolean;
 };
 
 export type LeaveReport = {
@@ -1072,6 +1089,10 @@ export type ApprovalsInboxData = {
          * Page size (max 100)
          */
         page_size?: number;
+        /**
+         * assigned (default) or team
+         */
+        scope?: string;
     };
     url: '/api/v1/approvals/inbox';
 };
