@@ -29,7 +29,9 @@ echo "  3 files in $ORGFLOW_FILES_DIR"
 step "backup as the runtime role, encrypted"
 export ORGFLOW_DB_NAME=$SRC ORGFLOW_DB_USER=orgflow_app ORGFLOW_DB_HOST=localhost ORGFLOW_BACKUP_DIR="$WORK/backups"
 expect_fail "unencrypted backup without the rehearsal override" "$BIN/orgflow-backup"
-ORGFLOW_BACKUP_AGE_RECIPIENT="$RECIPIENT" "$BIN/orgflow-backup"
+mkdir -p "$WORK/offsite"
+printf '#!/bin/sh\ncp "$@" "%s/"\n' "$WORK/offsite" >"$WORK/copy.sh"; chmod +x "$WORK/copy.sh"
+ORGFLOW_BACKUP_AGE_RECIPIENT="$RECIPIENT" ORGFLOW_BACKUP_COPY_COMMAND="$WORK/copy.sh" "$BIN/orgflow-backup"
 FILE="$(ls "$WORK"/backups/orgflow-*.dump.age)"; ls -l "$WORK/backups" | sed 's/^/  /' | awk '{print $1, $5, $9}'
 file "$FILE" | sed 's/^/  /'
 head -c 200 "$FILE" | grep -q "orgflow" && { echo "PLAINTEXT LEAK in the encrypted file"; exit 1; } || echo "the encrypted file contains no readable data"
@@ -50,6 +52,11 @@ expect_fail "verification without the restored file store" "$BIN/orgflow-verify-
 echo "extra" >"$WORK/files-dst/2026/12/stray"
 expect_fail "a restored file store that differs from the manifest" "$BIN/orgflow-verify-restore" --file "$FILE" --target-db $DST --files-dir "$WORK/files-dst"
 rm "$WORK/files-dst/2026/12/stray"
+step "the off-site copy is a complete backup (dump, files archive, manifest and checksum)"
+OFFSITE="$(ls "$WORK"/offsite/orgflow-*.dump.age)"
+ls "$WORK"/offsite | sed 's/^/  /'
+[ -f "$(ls "$WORK"/offsite/orgflow-*.files.tar.age)" ] || { echo "files archive missing off-site"; exit 1; }
+"$BIN/orgflow-verify-restore" --file "$OFFSITE" --target-db $DST --files-dir "$WORK/files-dst"
 expect_fail "restore into a database that already has tables" "$BIN/orgflow-restore" --file "$FILE" --target-db $DST --confirm-target $DST --identity "$WORK/key.txt"
 
 step "the restored database enforces the same privileges (audit is append-only for the runtime role)"

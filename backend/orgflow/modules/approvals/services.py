@@ -406,6 +406,12 @@ def _head_user(employee_id: Any) -> Any:
     return active_user_for_employee(head.pk) if head is not None else None
 
 
+def _reaches(user: Any, permission: str, requester: Any) -> bool:
+    """A named approver decides only for requesters inside their scope of the approve permission."""
+    scope = resolve(user, permission)
+    return scope.all or (requester is not None and scope.contains_employee(requester))
+
+
 def resolve_approvers(level: Mapping[str, Any], request: ApprovalRequest) -> list[Any]:
     """Active users who may decide ``level`` (BR-61). The requester never decides their own request
     (BR-63): they are removed, and a level left with nobody is blocked, not skipped.
@@ -422,7 +428,7 @@ def resolve_approvers(level: Mapping[str, Any], request: ApprovalRequest) -> lis
         candidates = [
             u
             for u in (active_users_by_ids([param]) if param else [])
-            if permission is None or not resolve(u, permission).empty
+            if permission is None or _reaches(u, permission, requester)
         ]
     elif rule == "role":
         candidates = holders_reaching(param, permission, requester) if param else []

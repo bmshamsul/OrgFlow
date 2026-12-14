@@ -159,22 +159,26 @@ def link(
     policy = _policy(purpose)
     if policy.module != owner_module:
         raise ValidationFailed(
-            details=[_error("file", "WRONG_PURPOSE", "This file cannot be attached here.")]
+            details=[
+                _error("attachment_file_id", "WRONG_PURPOSE", "This file cannot be attached here.")
+            ]
         )
     check_consumer("files", Consumer(owner_module, policy.feature, purpose))
     try:
         row = FileObject.objects.select_for_update().get(pk=file_id, status="active")
     except (FileObject.DoesNotExist, ValueError, TypeError, DjangoValidationError):
         raise ValidationFailed(
-            details=[_error("attachment", "NOT_FOUND", "The attachment was not found.")]
+            details=[_error("attachment_file_id", "NOT_FOUND", "The attachment was not found.")]
         ) from None
     if row.uploaded_by_id != user.pk or row.purpose != purpose or row.links.exists():
         raise ValidationFailed(
-            details=[_error("attachment", "NOT_FOUND", "The attachment was not found.")]
+            details=[_error("attachment_file_id", "NOT_FOUND", "The attachment was not found.")]
         )
     if not policy.can_attach_to(user, owner_type, str(owner_id)):
         raise ValidationFailed(
-            details=[_error("file", "WRONG_PURPOSE", "This file cannot be attached here.")]
+            details=[
+                _error("attachment_file_id", "WRONG_PURPOSE", "This file cannot be attached here.")
+            ]
         )
     return FileLink.objects.create(
         file=row,

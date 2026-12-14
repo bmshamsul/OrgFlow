@@ -72,6 +72,6 @@ echo "backup written: $(basename "$OUT") ($(wc -c <"$OUT" | tr -d ' ') bytes)"
   --monthly "${ORGFLOW_BACKUP_KEEP_MONTHLY:-6}" --delete
 if [ -n "${ORGFLOW_BACKUP_COPY_COMMAND:-}" ]; then
   # shellcheck disable=SC2086
-  $ORGFLOW_BACKUP_COPY_COMMAND "$OUT" "$STEM.manifest" "$STEM.sha256" && echo "off-site copy done" \
+  $ORGFLOW_BACKUP_COPY_COMMAND "$OUT" ${FILES_ARCHIVE:+"$FILES_ARCHIVE"} "$STEM.manifest" "$STEM.sha256" && echo "off-site copy done" \
     || { echo "OFF-SITE COPY FAILED" >&2; exit 3; }
 fi

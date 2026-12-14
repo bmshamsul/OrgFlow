@@ -16,7 +16,8 @@ from orgflow.common import clock
 from orgflow.common.errors import NotFound, StateInvalid, UploadLimitReached, ValidationFailed
 from orgflow.modules.accounts import interface as accounts
 from orgflow.modules.accounts.authorization import administrator_role
-from orgflow.modules.accounts.models import UserRole
+from orgflow.modules.accounts.models import User, UserRole
+from orgflow.modules.accounts.passwords import hash_password
 from orgflow.modules.approvals import services as engine
 from orgflow.modules.approvals.models import ApprovalRequest
 from orgflow.modules.audit.interface import SYSTEM_ACTOR
@@ -34,6 +35,7 @@ from tests.test_approvals import APPROVE, approvers, request_of, set_levels, ste
 pytestmark = pytest.mark.django_db
 D = Decimal
 WORKFLOW = f"{V}approvals/workflows/leave.application"
+APPROVE_CODE = "leave.application.approve"
 PDF = b"%PDF-1.4\n%review\n"
 
 
@@ -72,8 +74,35 @@ def test_a_named_user_must_hold_the_approve_permission(lw: LeaveWorld) -> None:
     admin = lw.client("dan")
     response = put(admin, approver_level(lw.w.users["bob"]))
     assert response.status_code == 400 and error_detail(response) == "NOT_AN_APPROVER"
-    lw.grant("bob", ("leave.application.approve", "own"))  # any scope will do
+    lw.grant("bob", (APPROVE_CODE, "own"))  # any scope is enough to be named
     assert put(admin, approver_level(lw.w.users["bob"])).status_code == 200
+
+
+def fin_requests(lw: LeaveWorld) -> Any:
+    user = User.objects.create(
+        email="fin@example.invalid",
+        password=hash_password("x" * 20),
+        employee=lw.w.employees["fin"],
+    )
+    lw.w.users["fin"] = user
+    return request_of(lw.apply("fin", 0))
+
+
+def test_a_named_user_is_asked_only_for_requesters_in_their_scope(lw: LeaveWorld) -> None:
+    lw.grant("alice", (APPROVE_CODE, "department"))  # Alice works in Engineering
+    set_levels(approver_level(lw.w.users["alice"]))
+    assert approvers(request_of(lw.apply("dina", 0)), 1) == {
+        "alice"
+    }  # Dina: Mobile, in Engineering
+    outside = fin_requests(lw)  # Fin works in Finance
+    assert outside.status == "blocked" and steps(outside) == []
+
+
+def test_a_named_user_with_own_scope_is_never_asked(lw: LeaveWorld) -> None:
+    lw.grant("bob", (APPROVE_CODE, "own"))
+    set_levels(approver_level(lw.w.users["bob"]))
+    request = request_of(lw.apply("dina", 0))
+    assert request.status == "blocked" and steps(request) == []
 
 
 def test_a_named_access_level_must_grant_the_approve_permission(lw: LeaveWorld) -> None:
@@ -400,6 +429,7 @@ def test_a_well_formed_unknown_attachment_is_refused_too(lw: LeaveWorld) -> None
     }
     response = lw.client("dina").post(f"{V}leave/me/applications", data, format="json")
     assert response.status_code == 400 and not LeaveApplication.objects.exists()
+    assert response.json()["error"]["details"][0]["field"] == "attachment_file_id"
 
 
 def test_nobody_attaches_a_file_to_an_application_they_cannot_see(lw: LeaveWorld) -> None:
