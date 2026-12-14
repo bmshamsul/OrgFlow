@@ -280,7 +280,8 @@ def _check_unprivate(
     """Making private data ordinary needs the right to see it, organization-wide."""
     if was_private and clean.get("private") is False and not may_unprivate:
         raise PermissionDenied(
-            f"Only people who hold {permission} for the whole organization can make this private."
+            "Only people who may see this data across the whole organization can stop it from "
+            "being private."
         )
 
 

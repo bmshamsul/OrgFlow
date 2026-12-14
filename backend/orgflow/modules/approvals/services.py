@@ -1299,7 +1299,7 @@ def _reroute_one(request_id: Any, user_pk: uuid.UUID) -> bool:
 def reroute_unavailable(employee_ids: Iterable[Any] | None = None) -> int:
     """Move open steps whose approver is on approved leave today to the next available person up
     their reporting line (levels that wait are left alone). Idempotent: a second run finds nothing
-    to move. Runs daily (``approvals_reroute_unavailable``) and when leave is approved for
+    to move. Runs hourly (``approvals_reroute_unavailable``) and when leave is approved for
     someone (``employee_ids`` limits the check to those people). One failing request does not
     stop the others. Returns the number of requests touched."""
     steps = ApprovalStep.objects.filter(

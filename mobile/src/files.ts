@@ -176,9 +176,11 @@ export async function openAttachment(file: { id: string; name: string }): Promis
   if (!isUuid(file.id)) return "failed";
   const result = await call(filesDownload({ path: { file_id: file.id }, parseAs: "arrayBuffer" }));
   if (!result.ok) return "failed";
-  let folder: Directory | null = null;
   try {
-    folder = new Directory(Paths.cache, "attachments", file.id);
+    // The receiving app may still be reading the previous copy, so it is removed only when the
+    // next file is opened (and at sign-out and app start), never right after the share sheet.
+    discard(new Directory(Paths.cache, "attachments"));
+    const folder = new Directory(Paths.cache, "attachments", file.id);
     folder.create({ intermediates: true, idempotent: true });
     const target = new File(folder, safeName(file.name));
     if (target.exists) target.delete();
@@ -192,9 +194,6 @@ export async function openAttachment(file: { id: string; name: string }): Promis
     return "opened";
   } catch {
     return "failed";
-  } finally {
-    // The sheet has closed (or never opened): the copy is not kept.
-    if (folder) discard(folder);
   }
 }
 

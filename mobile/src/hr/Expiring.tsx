@@ -28,13 +28,17 @@ import type { HrDocument } from "./model";
 export function ExpiringDocuments() {
   const { me } = useSession();
   const access = hrAccess(me);
-  const feed = useFeed<HrDocument, number>(async (page) => {
-    const number = page ?? 1;
-    const result = await loadExpiringDocuments(number);
-    if (!result.ok) return result;
-    const next = number * PAGE_SIZE < result.data.count ? number + 1 : null;
-    return { ok: true, data: { rows: result.data.results, next, count: result.data.count } };
-  }, "expiring");
+  const feed = useFeed<HrDocument, number>(
+    async (page) => {
+      const number = page ?? 1;
+      const result = await loadExpiringDocuments(number);
+      if (!result.ok) return result;
+      const next = number * PAGE_SIZE < result.data.count ? number + 1 : null;
+      return { ok: true, data: { rows: result.data.results, next, count: result.data.count } };
+    },
+    "expiring",
+    access.viewDocuments,
+  );
   return (
     <Allow when={access.viewDocuments}>
       <Screen testID="hr-expiring">

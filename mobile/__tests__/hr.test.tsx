@@ -1210,27 +1210,22 @@ describe("documents", () => {
       (r) => r.path === "/api/v1/files/0194c4a2-8b1e-7f00-8a3c-0000000000a1",
     );
     expect(download?.headers.authorization).toMatch(/^Bearer /);
-    // The downloaded copy is deleted once the share sheet has closed, and not before.
-    await waitFor(() =>
-      expect(mockEvents).toEqual([
-        "share",
-        "delete file:///cache/attachments/0194c4a2-8b1e-7f00-8a3c-0000000000a1",
-      ]),
-    );
+    // Earlier copies go before the next download. The current copy stays while another app may
+    // still be reading it; sign-out and app start purge the folder.
+    expect(mockEvents).toEqual(["delete file:///cache/attachments", "share"]);
   });
 
-  it("deletes the downloaded copy even when the share sheet fails", async () => {
+  it("removes the previous copy when the next file is opened and shows a failed share", async () => {
     (Sharing.shareAsync as unknown as jest.Mock<() => Promise<void>>).mockRejectedValueOnce(
       new Error("no app"),
     );
     await open();
     await fireEvent.press(await screen.findByTestId("hr-document-open-d1"));
-    await waitFor(() =>
-      expect(mockEvents).toContain(
-        "delete file:///cache/attachments/0194c4a2-8b1e-7f00-8a3c-0000000000a1",
-      ),
-    );
     expect(await screen.findByTestId("hr-document-open-error-d1")).toBeTruthy();
+    expect(mockEvents).toEqual(["delete file:///cache/attachments"]);
+    await fireEvent.press(screen.getByTestId("hr-document-open-d1"));
+    await waitFor(() => expect(mockEvents).toContain("share"));
+    expect(mockEvents.filter((e) => e === "delete file:///cache/attachments")).toHaveLength(2);
   });
 
   it("does not use a file id that is not a UUID in a path", async () => {

@@ -23,6 +23,7 @@ from orgflow.modules.approvals.models import ApprovalRequest
 from orgflow.modules.audit.interface import SYSTEM_ACTOR
 from orgflow.modules.audit.models import AuditEntry
 from orgflow.modules.files import services as files
+from orgflow.modules.files.models import FileObject
 from orgflow.modules.leave import reports
 from orgflow.modules.leave import services as leave
 from orgflow.modules.leave.models import LeaveApplication, LeaveLedgerEntry
@@ -720,3 +721,22 @@ def test_the_report_counts_the_days_stored_on_each_application(lw: LeaveWorld) -
     # A period that cuts the application is counted again, inside the period only.
     cut = reports.summary(queryset, MONDAY + dt.timedelta(days=2), end, "approved")
     assert cut["total_days"] == D("2.00")
+
+
+def test_a_retired_file_is_not_an_unattached_upload(lw: LeaveWorld, settings: Any) -> None:
+    settings.ORGFLOW_FILES_UNATTACHED_MAX_COUNT = 2
+    first, second = upload(lw), upload(lw)
+    for row in (first, second):
+        FileObject.objects.filter(pk=row.pk).update(status="purged")
+    upload(lw)  # retired files do not count toward the limit
+    old = clock.now() - dt.timedelta(hours=files.PURGE_AFTER_HOURS + 1)
+    FileObject.objects.filter(pk__in=[first.pk, second.pk]).update(created_at=old)
+    assert files.purge_unlinked() == 0
+    assert FileObject.objects.filter(pk=first.pk).exists()
+    assert not AuditEntry.objects.filter(action="file.purge", entity_id=first.pk).exists()
+
+
+def test_the_upload_audit_entry_masks_the_file_name(lw: LeaveWorld) -> None:
+    row = upload(lw)
+    entry = AuditEntry.objects.get(action="file.upload", entity_id=row.pk)
+    assert "a.pdf" not in str(entry.changes)

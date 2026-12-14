@@ -120,6 +120,7 @@ def upload(*, user: Any, purpose: str, filename: str, content: bytes) -> FileObj
             actor=Actor(user_id=user.pk),
             after={"name": row.original_name, "size": row.size, "type": row.content_type},
             context={"purpose": purpose, "sha256": row.sha256},
+            sensitive_fields=("name",),
         )
         # Bytes last: if the store fails the row rolls back.
         storage().save(key, content)
@@ -132,7 +133,10 @@ def _check_unattached_limit(user: Any, size: int, now: dt.datetime) -> None:
     waiting within the purge window. Attached files do not count."""
     since = now - dt.timedelta(hours=PURGE_AFTER_HOURS)
     waiting = FileObject.objects.filter(
-        uploaded_by_id=user.pk, created_at__gte=since, links__isnull=True
+        uploaded_by_id=user.pk,
+        created_at__gte=since,
+        links__isnull=True,
+        status=FileObject.Status.ACTIVE,
     ).aggregate(count=Count("pk"), total=Sum("size"))
     count, total = waiting["count"] or 0, waiting["total"] or 0
     if (
@@ -306,9 +310,9 @@ def purge_unlinked(*, older_than_hours: int = PURGE_AFTER_HOURS) -> int:
     cutoff = clock.now() - dt.timedelta(hours=older_than_hours)
     removed = 0
     ids = list(
-        FileObject.objects.filter(created_at__lt=cutoff, links__isnull=True).values_list(
-            "pk", flat=True
-        )
+        FileObject.objects.filter(
+            created_at__lt=cutoff, links__isnull=True, status=FileObject.Status.ACTIVE
+        ).values_list("pk", flat=True)
     )
     for pk in ids:
         with transaction.atomic():
