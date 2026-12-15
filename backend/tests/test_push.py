@@ -359,6 +359,10 @@ def test_deactivating_the_account_ends_push(lw: LeaveWorld, expo: FakeExpo) -> N
     run_jobs()
     assert expo.messages == []
     assert Notification.objects.count() == 0
+    # Nothing was sent to the device, so the daily cleanup switches it off.
+    assert PushDevice.objects.filter(is_active=True).count() == 1
+    push.prune()
+    assert PushDevice.objects.filter(is_active=True).count() == 0
 
 
 # --- secrets ------------------------------------------------------------------------------------

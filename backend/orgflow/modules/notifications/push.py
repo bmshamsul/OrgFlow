@@ -317,6 +317,17 @@ def check_receipts(delivery_ids: Sequence[str]) -> int:
 def prune(*, days: int = 7) -> int:
     """Forget old deliveries and devices that were switched off a while ago."""
     cutoff = clock.now() - dt.timedelta(days=days)
+    # Devices of sessions that ended (expiry, deactivation, a failed sign-out call) are switched
+    # off even when nobody sends them anything, so their tokens do not stay around.
+    users = PushDevice.objects.filter(is_active=True).values_list("user_id", flat=True).distinct()
+    batch: list[Any] = []
+    for user_id in users.iterator():
+        batch.append(user_id)
+        if len(batch) == 200:
+            _live_devices(batch)
+            batch = []
+    if batch:
+        _live_devices(batch)
     deleted, _ = PushDelivery.objects.filter(created_at__lt=cutoff).delete()
     inactive, _ = PushDevice.objects.filter(is_active=False, updated_at__lt=cutoff).delete()
     return int(deleted + inactive)

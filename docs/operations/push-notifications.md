@@ -23,9 +23,9 @@ else in OrgFlow works without it (DR-07, DR-47; decision register Part H, 2026-1
 | # | Value | Where you get it | Where it goes | Secret? |
 |---|---|---|---|---|
 | 1 | `google-services.json` (Firebase config of the Android app) | Firebase console | `mobile/credentials/google-services.json` on the build machine, or any path named by `ORGFLOW_GOOGLE_SERVICES_JSON` at build time | Not a password, but do not publish it |
-| 2 | Expo project ID (a UUID) | expo.dev project page, or `npx eas init` | `ORGFLOW_EAS_PROJECT_ID` environment variable at build time | No |
+| 2 | Expo project ID (a UUID) | expo.dev project page (create the project there; `npx eas-cli init` cannot write into the dynamic `app.config.ts`, so copy the ID by hand) | `ORGFLOW_EAS_PROJECT_ID` environment variable at build time | No |
 | 3 | FCM service account key (a JSON file) | Firebase console > Service accounts | Uploaded to the Expo project (expo.dev > Credentials). Never stored in OrgFlow, the repository or the server | **Yes** |
-| 4 | Expo access token (optional) | expo.dev > Account settings > Access tokens | `ORGFLOW_EXPO_ACCESS_TOKEN` in `/etc/orgflow/orgflow.env` on the server | **Yes** |
+| 4 | Expo access token (optional) | expo.dev > Organization settings > Robot users > token (see step 7) | `ORGFLOW_EXPO_ACCESS_TOKEN` in `/etc/orgflow/orgflow.env` on the server | **Yes** |
 
 Values 1 and 2 are needed at build time of the app. Value 3 is held by Expo. Value 4 is needed only if
 you turn on "enhanced push security" in Expo.
@@ -38,7 +38,7 @@ Firebase and Expo ask for the Android application ID.
 ### 1. Firebase project and Android app
 
 1. Open <https://console.firebase.google.com> and sign in with the Google account that will own the project.
-2. **Create a project** (any name, for example "OrgFlow <client name>"). Google Analytics can be off.
+2. **Create a project** owned by the app publisher (one project for the shared OrgFlow app, for example "OrgFlow"; not one per client). Google Analytics can be off.
 3. In the project: **Project overview > Add app > Android**.
 4. Android package name: `dev.orgflow.mobile`. App nickname is optional. SHA-1 is not needed for push. Register the app.
 5. **Download `google-services.json`**. Skip the "add the SDK" steps; OrgFlow's build does that.
@@ -87,10 +87,17 @@ build." Install the APK on the phone as before.
 3. The defaults need no change: `ORGFLOW_PUSH_ENABLED=true` (set `false` to switch push off for the installation), `ORGFLOW_EXPO_PUSH_URL=https://exp.host/--/api/v2/push/send`.
 4. In OrgFlow: Modules > Notifications > **Push notifications** must be on (it is on by default).
 
-### 7. Enhanced push security (recommended)
+### 7. Enhanced push security (optional, open point DR-07)
 
-1. expo.dev > the project > **Settings** (or Account settings) > turn on **Enhanced security for push notifications**.
-2. Account settings > **Access tokens** > create a token (name: "OrgFlow server").
+With one shared app (DR-06), the same Expo token would sit on every client installation, and
+security-architecture.md section 2 says push credentials are not shared across clients. Until the PO
+decides this point, leave enhanced security off: payloads carry no personal data (BR-99).
+
+If you turn it on:
+1. expo.dev > the project > **Settings** > turn on **Enhanced security for push notifications**.
+2. Do not use a personal access token (it can manage builds and credentials of the whole account).
+   Create a **robot user** in the Expo organization with the lowest role that may send push, and
+   create its token (name: "OrgFlow server").
 3. Put it in `ORGFLOW_EXPO_ACCESS_TOKEN` as in step 6.2. With enhanced security on and no token, Expo refuses every message and the job log shows "refused the request (401)".
 
 ### 8. Verify
