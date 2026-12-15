@@ -43,10 +43,26 @@ appId: dev.orgflow.mobile
     timeout: 10000
 - waitForAnimationToEnd:
     timeout: 3000
+# The button is enabled once the day count is back from the server; tap again if the first
+# tap came before that.
+- extendedWaitUntil:
+    visible:
+      id: "leave-preview-days"
+    timeout: 15000
 - tapOn:
     id: "leave-submit"
+- waitForAnimationToEnd:
+    timeout: 3000
+- runFlow:
+    when:
+      visible:
+        id: "leave-submit"
+    commands:
+      - tapOn:
+          id: "leave-submit"
+# The confirmation is a short message; the pending application in the list is the lasting proof.
 - extendedWaitUntil:
-    visible: "Leave requested."
+    visible: "Pending"
     timeout: 15000
 - back
 - tapOn:
