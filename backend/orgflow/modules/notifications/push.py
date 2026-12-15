@@ -1,17 +1,21 @@
-"""Push delivery through the Expo push service (DR-07, BR-98, BR-99).
+"""Push delivery through Firebase Cloud Messaging (default) or the Expo push service (DR-07,
+BR-98, BR-99).
 
 A push message only tells the phone to look: it never carries text from the notification (BR-99,
 titles can name people), only the notification id and the in-app link, and the app fetches the real
-item after the person is signed in. The Expo token addresses a device, so it is sent to Expo and
-stored, and never logged, audited or placed in job arguments.
+item after the person is signed in. A device token addresses a device, so it is sent to the
+provider and stored, and never logged, audited or placed in job arguments.
 
-Sending runs in a job (``notifications.push_send``). Every message sent is remembered in
+``ORGFLOW_PUSH_PROVIDER`` picks the provider (``fcm`` or ``expo``); only devices of that kind are
+sent to. Sending runs in a job (``notifications.push_send``). Every message sent is remembered in
 ``PushDelivery``, so a retry skips messages already sent (delivery is at least once: a timeout
-after Expo accepted a batch can send that batch again). A second job checks the Expo receipts about
-15 minutes later (``DeviceNotRegistered`` switches the device off).
+after the provider accepted a message can send it again). FCM answers each message at once and
+needs nothing more. Expo answers with tickets; a second job checks the Expo receipts about 15
+minutes later (``DeviceNotRegistered`` switches the device off).
 """
 
 import datetime as dt
+import hashlib
 import json
 import logging
 import re
@@ -29,6 +33,7 @@ from orgflow.common.errors import FeatureDisabled, ValidationFailed
 from orgflow.modules.accounts.interface import is_mobile_session, live_mobile_session_ids
 from orgflow.modules.jobs.interface import PermanentError, TransientError, enqueue
 from orgflow.modules.modules.interface import current
+from orgflow.modules.notifications import fcm
 from orgflow.modules.notifications.models import Notification, PushDelivery, PushDevice
 
 logger = logging.getLogger("orgflow.notifications")
@@ -43,22 +48,36 @@ RECEIPT_DELAY = dt.timedelta(minutes=15)
 MINIMAL_TITLE = "OrgFlow"
 MINIMAL_BODY = "You have a new notification"
 CHANNEL = "orgflow"
-TOKEN_FORMAT = re.compile(r"^(?:Expo|Exponent)PushToken\[[A-Za-z0-9_-]{8,160}\]$")
+EXPO_TOKEN_FORMAT = re.compile(r"^(?:Expo|Exponent)PushToken\[[A-Za-z0-9_-]{8,160}\]$")
+FCM_TOKEN_FORMAT = re.compile(r"^\S{1,4096}$")
+KINDS = ("fcm", "expo")
 PLATFORMS = ("android", "ios")
 MAX_DEVICES_PER_USER = 10  # the least recently seen active device is switched off beyond this
 _TRANSIENT_STATUS = frozenset({408, 425, 429})
 
 
+def provider() -> str:
+    return str(settings.ORGFLOW_PUSH_PROVIDER)
+
+
+def environment_ready() -> bool:
+    """The environment allows push: it is not switched off and the provider can send (FCM needs
+    the service-account key file)."""
+    if not settings.ORGFLOW_PUSH_ENABLED:
+        return False
+    return fcm.configured() if provider() == "fcm" else True
+
+
 def push_available() -> bool:
-    """Push is on for this installation: the environment allows it and the feature is enabled."""
-    return bool(settings.ORGFLOW_PUSH_ENABLED) and current().state.is_feature_enabled(FEATURE)
+    """Push is on for this installation: the environment is ready and the feature is enabled."""
+    return environment_ready() and current().state.is_feature_enabled(FEATURE)
 
 
 # --- devices ------------------------------------------------------------------------------------
 
 
 def register_device(
-    user: Any, *, session: Any, token: Any, platform: Any, app_version: Any
+    user: Any, *, session: Any, token: Any, kind: Any = "fcm", platform: Any, app_version: Any
 ) -> PushDevice:
     """Register or refresh a device. A token that moves to another person (shared phone) is
     reassigned to the signed-in user."""
@@ -70,8 +89,13 @@ def register_device(
         )
     errors: list[dict[str, str]] = []
     token = str(token or "").strip()
-    if not TOKEN_FORMAT.fullmatch(token):
-        errors.append(_error("expo_token", "INVALID", "This is not an Expo push token."))
+    kind = str(kind or "fcm").strip().lower()
+    if kind not in KINDS:
+        errors.append(_error("kind", "INVALID", "Use fcm or expo."))
+    elif kind == "fcm" and not FCM_TOKEN_FORMAT.fullmatch(token):
+        errors.append(_error("token", "INVALID", "This is not an FCM registration token."))
+    elif kind == "expo" and not EXPO_TOKEN_FORMAT.fullmatch(token):
+        errors.append(_error("token", "INVALID", "This is not an Expo push token."))
     platform = str(platform or "android").strip().lower()
     if platform not in PLATFORMS:
         errors.append(_error("platform", "INVALID", "Use android or ios."))
@@ -83,7 +107,7 @@ def register_device(
     for attempt in (1, 2):
         try:
             with transaction.atomic():
-                return _save_device(user, session, token, platform, version)
+                return _save_device(user, session, token, kind, platform, version)
         except IntegrityError:
             # Two registrations of a new token raced; the second finds the first one's row.
             if attempt == 2:
@@ -91,11 +115,19 @@ def register_device(
     raise AssertionError("unreachable")  # pragma: no cover
 
 
-def _save_device(user: Any, session: Any, token: str, platform: str, version: str) -> PushDevice:
+def token_hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def _save_device(
+    user: Any, session: Any, token: str, kind: str, platform: str, version: str
+) -> PushDevice:
     now = clock.now()
-    device = PushDevice.objects.select_for_update().filter(expo_token=token).first()
+    digest = token_hash(token)
+    device = PushDevice.objects.select_for_update().filter(token_hash=digest).first()
     if device is None:
-        device = PushDevice(expo_token=token)
+        device = PushDevice(token=token, token_hash=digest)
+    device.kind = kind
     device.user = user
     device.session = session
     device.platform = platform
@@ -143,9 +175,9 @@ def queue(notifications: Sequence[Notification]) -> int:
         return 0
     recipients = {n.recipient_id for n in notifications}
     with_device = set(
-        PushDevice.objects.filter(user_id__in=recipients, is_active=True).values_list(
-            "user_id", flat=True
-        )
+        PushDevice.objects.filter(
+            user_id__in=recipients, is_active=True, kind=provider()
+        ).values_list("user_id", flat=True)
     )
     ids = [str(n.pk) for n in notifications if n.recipient_id in with_device]
     jobs = 0
@@ -173,12 +205,12 @@ def _live_devices(user_ids: Iterable[Any]) -> QuerySet[PushDevice]:
     dead = [d.pk for d in active if d.session_id not in live]
     if dead:
         PushDevice.objects.filter(pk__in=dead).update(is_active=False, updated_at=clock.now())
-    return PushDevice.objects.filter(user_id__in=ids, is_active=True)
+    return PushDevice.objects.filter(user_id__in=ids, is_active=True, kind=provider())
 
 
 def _message(notification: Notification, device: PushDevice) -> dict[str, Any]:
     return {
-        "to": device.expo_token,
+        "to": device.token,
         "title": MINIMAL_TITLE,
         "body": MINIMAL_BODY,
         "data": {"notification_id": str(notification.pk), "link": notification.link},
@@ -215,6 +247,8 @@ def send(notification_ids: Sequence[str]) -> dict[str, int]:
         for d in devices_of.get(n.recipient_id, [])
         if (n.pk, d.pk) not in done
     ]
+    if provider() == "fcm":
+        return _send_fcm(pending)
     sent = rejected = 0
     for chunk in _chunks(pending, EXPO_BATCH):
         to_check: list[str] = []
@@ -239,6 +273,34 @@ def send(notification_ids: Sequence[str]) -> dict[str, int]:
                 module="notifications",
                 run_at=clock.now() + RECEIPT_DELAY,
             )
+    return {"sent": sent, "rejected": rejected}
+
+
+def _send_fcm(pending: Sequence[tuple[Notification, PushDevice]]) -> dict[str, int]:
+    """One FCM request per device, each recorded as soon as FCM answered, so a retry after a
+    transient failure carries on with the devices that are left."""
+    if not fcm.configured():
+        return {"sent": 0, "rejected": 0}
+    sent = rejected = 0
+    for notification, device in pending:
+        payload = fcm.message(
+            device.token,
+            notification_id=str(notification.pk),
+            link=notification.link,
+            title=MINIMAL_TITLE,
+            body=MINIMAL_BODY,
+        )
+        outcome = fcm.send(payload)
+        if outcome == "unregistered":
+            _deactivate(device)
+        status = "sent" if outcome == "sent" else "rejected"
+        PushDelivery.objects.get_or_create(
+            notification=notification, device=device, defaults={"status": status}
+        )
+        if status == "sent":
+            sent += 1
+        else:
+            rejected += 1
     return {"sent": sent, "rejected": rejected}
 
 

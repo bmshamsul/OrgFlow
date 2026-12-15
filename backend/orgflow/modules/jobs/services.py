@@ -175,10 +175,14 @@ def run(job: Job) -> str:
         # Not a bare except: the worker itself must still stop on KeyboardInterrupt/SystemExit.
         close_failed_connection(exc)
         if is_transient(exc) and job.attempts < job.max_attempts:
+            delay = registry.retry_delay(spec, job.attempts)
+            asked = getattr(exc, "retry_after", None)
+            if isinstance(asked, int | float) and asked > 0:
+                delay = max(delay, min(dt.timedelta(seconds=asked), registry.MAX_BACKOFF))
             _finish(
                 job,
                 status=Job.Status.QUEUED,
-                run_at=now() + registry.retry_delay(spec, job.attempts),
+                run_at=now() + delay,
                 last_error=_short(exc),
                 heartbeat_at=None,
             )

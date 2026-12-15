@@ -1,13 +1,15 @@
 /** Build-time configuration. ``app.json`` holds the fixed settings; this file adds the values that
  * belong to one installation's build and are not committed (docs/operations/push-notifications.md):
  *
- * - ``ORGFLOW_EAS_PROJECT_ID`` -> ``extra.eas.projectId``: the Expo project that issues push tokens.
  * - ``ORGFLOW_GOOGLE_SERVICES_JSON`` -> ``android.googleServicesFile``: the Firebase file of the
- *   Android app. Without the variable the file ``credentials/google-services.json`` is used when it
- *   exists.
+ *   Android app (not a secret key, but not committed either). Without the variable the file
+ *   ``credentials/google-services.json`` is used when it exists. With it the phone gets a native
+ *   FCM token and the server sends through Firebase directly (DR-07).
+ * - ``ORGFLOW_EAS_PROJECT_ID`` -> ``extra.eas.projectId``: optional, only for installations whose
+ *   server uses the Expo push service instead of FCM.
  *
- * With neither value the build is exactly the build without push: nothing is added, the app starts
- * and works, and Me > Notifications says push is not set up in this build.
+ * Without the Firebase file the build is exactly the build without push: nothing is added, the app
+ * starts and works, and Me > Notifications says push is not set up in this build.
  */
 import { existsSync } from "node:fs";
 import path from "node:path";
@@ -47,9 +49,9 @@ export function withCredentials(
   }
   const extra = { ...(base.extra ?? {}) };
   if (projectId) extra.eas = { ...(extra.eas as object | undefined), projectId };
-  // Push can work only with both: the project issues the token, the Firebase file lets the phone
-  // receive it. The app reads this flag; it never reads the files.
-  extra.pushConfigured = Boolean(projectId && googleServices);
+  // Push can work with the Firebase file alone (native FCM token). The app reads this flag; it
+  // never reads the files.
+  extra.pushConfigured = Boolean(googleServices);
   return {
     ...base,
     extra,

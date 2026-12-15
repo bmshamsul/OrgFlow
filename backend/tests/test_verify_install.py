@@ -122,3 +122,17 @@ def test_a_stuck_job_queue_is_a_warning_not_a_failure() -> None:
     out, error = run()
     assert error is None, out  # a warning: the worker may just have been restarted by an upgrade
     assert "WARN  job queue: the oldest due job has waited" in out
+
+
+def test_push_is_reported_and_never_a_failure(settings: Any) -> None:
+    installed()
+    settings.ORGFLOW_PUSH_PROVIDER, settings.ORGFLOW_FCM_PROJECT_ID = "fcm", ""
+    out, error = run()
+    assert error is None and "WARN  push: off: no Firebase key file" in out
+    settings.ORGFLOW_FCM_PROJECT_ID = "orgflow-demo"
+    out, _ = run()
+    assert "PASS  push: through Firebase Cloud Messaging" in out
+    settings.ORGFLOW_PUSH_PROVIDER = "expo"
+    assert "PASS  push: through the Expo push service" in run()[0]
+    settings.ORGFLOW_PUSH_ENABLED = False
+    assert "PASS  push: switched off" in run()[0]

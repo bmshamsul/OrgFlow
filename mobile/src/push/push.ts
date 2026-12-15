@@ -1,8 +1,9 @@
-/** Push notifications on this phone (DR-07), through the Expo push service.
+/** Push notifications on this phone (DR-07), through Firebase Cloud Messaging.
  *
- * What the phone does: ask the system for permission (after the app's own explanation), get an Expo
- * push token, tell the OrgFlow server about it, and tell the server again when the person signs out
- * or turns push off. The server sends; a message only says "you have a new notification" (or the
+ * What the phone does: ask the system for permission (after the app's own explanation), get the
+ * native FCM token, tell the OrgFlow server about it (again whenever Firebase issues a new one),
+ * and tell the server when the person signs out or turns push off. A build that has an Expo
+ * project ID also registers an Expo token (kind ``expo``) for servers that send through Expo. The server sends; a message only says "you have a new notification" (or the
  * title, if the organization chose that) and carries the notification id and its app link. Tapping
  * it opens the linked screen.
  *
@@ -23,14 +24,14 @@ export const CHANNEL_ID = "orgflow";
 
 export type PushPreference = "on" | "off" | null;
 
-/** What the build offers: the project that issues tokens, and whether the credentials are in. */
+/** What the build offers: whether the Firebase file is in, and the optional Expo project. */
 export function pushBuild(): { projectId: string | null; configured: boolean } {
   const extra = (Constants.expoConfig?.extra ?? {}) as {
     eas?: { projectId?: unknown };
     pushConfigured?: unknown;
   };
   const projectId = typeof extra.eas?.projectId === "string" ? extra.eas.projectId : null;
-  return { projectId, configured: Boolean(projectId) && extra.pushConfigured === true };
+  return { projectId, configured: extra.pushConfigured === true };
 }
 
 // --- what is remembered on the phone (per signed-in person) -------------------------------------
@@ -72,13 +73,17 @@ export async function countOpen(userId: string): Promise<number> {
 
 const DEVICE = "orgflow.push.device";
 
-async function storedDevice(): Promise<{ id: string; userId: string } | null> {
+/** The registrations of this phone: one per token kind. An older build stored a single ``id``. */
+async function storedDevices(): Promise<{ ids: string[]; userId: string } | null> {
   try {
     const text = await SecureStore.getItemAsync(DEVICE);
-    const parsed = text ? (JSON.parse(text) as { id?: unknown; userId?: unknown }) : null;
-    return parsed && typeof parsed.id === "string" && typeof parsed.userId === "string"
-      ? { id: parsed.id, userId: parsed.userId }
+    const parsed = text
+      ? (JSON.parse(text) as { id?: unknown; ids?: unknown; userId?: unknown })
       : null;
+    if (!parsed || typeof parsed.userId !== "string") return null;
+    const ids = Array.isArray(parsed.ids) ? parsed.ids : [parsed.id];
+    const clean = ids.filter((id): id is string => typeof id === "string");
+    return clean.length > 0 ? { ids: clean, userId: parsed.userId } : null;
   } catch {
     return null;
   }
@@ -107,35 +112,73 @@ export async function notificationPermission(askIfNeeded: boolean): Promise<bool
   }
 }
 
-/** Get this phone's token and register it with the server (also refreshes an existing entry). */
+type Kind = "fcm" | "expo";
+
+async function registerToken(kind: Kind, token: string): Promise<string | null> {
+  const result = await call(
+    notificationsDevicesRegister({
+      body: { token, kind, platform: APP_PLATFORM, app_version: APP_VERSION },
+    }),
+  );
+  return result.ok ? result.data.id : null;
+}
+
+/** Get this phone's tokens and register them with the server (also refreshes existing entries).
+ * The FCM token is the one that counts; the Expo token (only with a project ID) is a bonus for
+ * servers that send through Expo, and its failure never fails the registration. */
 export async function registerDevice(userId: string): Promise<Enabled> {
   const build = pushBuild();
-  if (!build.configured || !build.projectId) return "not_configured";
+  if (!build.configured) return "not_configured";
   try {
     if (!(await notificationPermission(false))) return "blocked";
     await ensureChannel();
-    const token = (await Notifications.getExpoPushTokenAsync({ projectId: build.projectId })).data;
-    const result = await call(
-      notificationsDevicesRegister({
-        body: { expo_token: token, platform: APP_PLATFORM, app_version: APP_VERSION },
-      }),
-    );
-    if (!result.ok) return "failed";
-    await SecureStore.setItemAsync(DEVICE, JSON.stringify({ id: result.data.id, userId }));
+    const native = (await Notifications.getDevicePushTokenAsync()).data;
+    if (typeof native !== "string" || !native) return "failed";
+    const fcmId = await registerToken("fcm", native);
+    if (!fcmId) return "failed";
+    const ids = [fcmId];
+    if (build.projectId) {
+      try {
+        const expo = (await Notifications.getExpoPushTokenAsync({ projectId: build.projectId }))
+          .data;
+        const expoId = await registerToken("expo", expo);
+        if (expoId) ids.push(expoId);
+      } catch {
+        // The FCM registration above is enough for a server that sends through FCM.
+      }
+    }
+    await SecureStore.setItemAsync(DEVICE, JSON.stringify({ ids, userId }));
     return "ok";
   } catch {
     return "failed";
   }
 }
 
+/** Firebase issues a new token now and then; tell the server about it (only for a person who
+ * turned push on). Returns the subscription to remove. */
+export function watchTokenRefresh(userId: string): () => void {
+  const subscription = Notifications.addPushTokenListener(() => {
+    void (async () => {
+      if ((await getPreference(userId)) === "on") await registerDevice(userId);
+    })();
+  });
+  return () => subscription.remove();
+}
+
 /** Remove this phone from the server and forget it. Never throws; a failed call is cleaned up by
  * the server when the session ends (a device of a revoked session receives nothing). */
 export async function unregisterDevice(): Promise<void> {
   try {
-    const device = await storedDevice();
-    if (!device) return;
+    const devices = await storedDevices();
+    if (!devices) return;
     await SecureStore.deleteItemAsync(DEVICE);
-    await call(notificationsDevicesDelete({ path: { device_id: device.id } }));
+    for (const id of devices.ids) {
+      try {
+        await call(notificationsDevicesDelete({ path: { device_id: id } }));
+      } catch {
+        // See above.
+      }
+    }
   } catch {
     // See above.
   }

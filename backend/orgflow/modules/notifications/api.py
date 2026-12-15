@@ -108,6 +108,7 @@ _Device = inline_serializer(
     "PushDevice",
     {
         "id": serializers.UUIDField(),
+        "kind": serializers.CharField(),
         "platform": serializers.CharField(),
         "app_version": serializers.CharField(),
         "last_seen_at": serializers.DateTimeField(),
@@ -117,9 +118,10 @@ _Device = inline_serializer(
 
 
 def device_body(d: PushDevice) -> dict[str, Any]:
-    # The Expo token is never returned: the app already has it and nothing else needs it.
+    # The device token is never returned: the app already has it and nothing else needs it.
     return {
         "id": d.pk,
+        "kind": d.kind,
         "platform": d.platform,
         "app_version": d.app_version,
         "last_seen_at": d.last_seen_at,
@@ -138,7 +140,8 @@ class PushDeviceRegisterView(DeclaredAPIView):
         request=inline_serializer(
             "PushDeviceRegister",
             {
-                "expo_token": serializers.CharField(),
+                "token": serializers.CharField(),
+                "kind": serializers.ChoiceField(choices=["fcm", "expo"], required=False),
                 "platform": serializers.CharField(required=False),
                 "app_version": serializers.CharField(required=False),
             },
@@ -151,7 +154,7 @@ class PushDeviceRegisterView(DeclaredAPIView):
     )
     def post(self, request: Request) -> Response:
         data = request.data if isinstance(request.data, dict) else {}
-        unknown = sorted(set(data) - {"expo_token", "platform", "app_version"})
+        unknown = sorted(set(data) - {"token", "kind", "platform", "app_version"})
         if unknown:
             raise ValidationFailed(
                 details=[
@@ -162,7 +165,8 @@ class PushDeviceRegisterView(DeclaredAPIView):
         device = push.register_device(
             request.user,
             session=request.auth,
-            token=data.get("expo_token"),
+            token=data.get("token"),
+            kind=data.get("kind"),
             platform=data.get("platform"),
             app_version=data.get("app_version"),
         )

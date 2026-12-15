@@ -11,6 +11,11 @@ export const getExpoPushTokenAsync = jest.fn(async () => ({
   type: "expo",
   data: "ExponentPushToken[testtesttesttest]",
 }));
+export const getDevicePushTokenAsync = jest.fn(async () => ({
+  type: "android",
+  data: "fcm-device-token-test:APA91bExample",
+}));
+export const addPushTokenListener = jest.fn(() => ({ remove: jest.fn() }));
 export const setNotificationChannelAsync = jest.fn(async () => null);
 export const setNotificationHandler = jest.fn();
 export const addNotificationResponseReceivedListener = jest.fn(() => ({ remove: jest.fn() }));

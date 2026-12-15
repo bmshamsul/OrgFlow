@@ -39,6 +39,8 @@ const notifications = Notifications as unknown as {
   getPermissionsAsync: jest.Mock<() => Promise<unknown>>;
   requestPermissionsAsync: jest.Mock<() => Promise<unknown>>;
   getExpoPushTokenAsync: jest.Mock<(options: unknown) => Promise<unknown>>;
+  getDevicePushTokenAsync: jest.Mock<() => Promise<unknown>>;
+  addPushTokenListener: jest.Mock<(l: (t: unknown) => void) => unknown>;
   setNotificationChannelAsync: jest.Mock<(id: string, channel: unknown) => Promise<unknown>>;
   addNotificationResponseReceivedListener: jest.Mock<(l: (r: unknown) => void) => unknown>;
   getLastNotificationResponse: jest.Mock<() => unknown>;
@@ -47,6 +49,7 @@ const notifications = Notifications as unknown as {
 const BASE = "https://orgflow.example.org";
 const PROJECT = "4b8c1f64-9a3e-4d7a-8b1e-2c5d6e7f8a9b";
 const TOKEN = "ExponentPushToken[testtesttesttest]"; // secret-scan: allow (fake)
+const FCM_TOKEN = "fcm-native-token-1:APA91bExample"; // secret-scan: allow (fake)
 const MODULES = [
   { key: "people", features: ["people.directory"] },
   { key: "notifications", features: ["notifications.in-app", "notifications.push"] },
@@ -59,7 +62,7 @@ let order: string[];
 function build(extra: Record<string, unknown> | null) {
   mockConfig = extra === null ? null : { name: "OrgFlow", slug: "orgflow", extra };
 }
-const CONFIGURED = { eas: { projectId: PROJECT }, pushConfigured: true };
+const CONFIGURED = { pushConfigured: true }; // the Firebase file only: no Expo project needed
 
 async function app(modules = MODULES) {
   server.me = meBody({ modules });
@@ -123,6 +126,9 @@ beforeEach(() => {
   notifications.getExpoPushTokenAsync.mockResolvedValue({ type: "expo", data: TOKEN });
   notifications.setNotificationChannelAsync.mockClear();
   notifications.getExpoPushTokenAsync.mockClear();
+  notifications.getDevicePushTokenAsync.mockReset();
+  notifications.getDevicePushTokenAsync.mockResolvedValue({ type: "android", data: FCM_TOKEN });
+  notifications.addPushTokenListener.mockClear();
   notifications.getLastNotificationResponse.mockReturnValue(null);
   build(CONFIGURED);
 });
@@ -137,14 +143,14 @@ const goMe = async () => {
 };
 
 describe("the build slot", () => {
-  it("is configured only with a project ID and the credentials flag", () => {
+  it("is configured by the credentials flag alone; the Expo project is optional", () => {
     build(null);
     expect(pushBuild()).toEqual({ projectId: null, configured: false });
     build({ eas: { projectId: PROJECT } });
     expect(pushBuild()).toEqual({ projectId: PROJECT, configured: false });
     build({ pushConfigured: true });
-    expect(pushBuild()).toEqual({ projectId: null, configured: false });
-    build(CONFIGURED);
+    expect(pushBuild()).toEqual({ projectId: null, configured: true });
+    build({ eas: { projectId: PROJECT }, pushConfigured: true });
     expect(pushBuild()).toEqual({ projectId: PROJECT, configured: true });
   });
 });
@@ -159,7 +165,7 @@ describe("Me > Notifications on this phone", () => {
       "Push notifications are not set up in this app build.",
     );
     expect(screen.queryByTestId("push-switch")).toBeNull();
-    expect(notifications.getExpoPushTokenAsync).not.toHaveBeenCalled();
+    expect(notifications.getDevicePushTokenAsync).not.toHaveBeenCalled();
     expect(devices).toHaveLength(0);
   });
 
@@ -173,23 +179,48 @@ describe("Me > Notifications on this phone", () => {
     expect(devices).toHaveLength(0);
   });
 
-  it("turns push on: system permission, token for the project, registration, channel", async () => {
+  it("turns push on: system permission, native FCM token, registration, channel", async () => {
     await app();
     await goMe();
     await fireEvent(await screen.findByTestId("push-switch"), "valueChange", true);
     await waitFor(() => expect(devices.filter((d) => d.method === "POST")).toHaveLength(1));
     expect(notifications.requestPermissionsAsync).toHaveBeenCalledTimes(1);
-    expect(notifications.getExpoPushTokenAsync).toHaveBeenCalledWith({ projectId: PROJECT });
+    expect(notifications.getDevicePushTokenAsync).toHaveBeenCalledTimes(1);
+    expect(notifications.getExpoPushTokenAsync).not.toHaveBeenCalled(); // no project ID needed
     expect(notifications.setNotificationChannelAsync).toHaveBeenCalledWith(
       "orgflow",
       expect.objectContaining({ name: "OrgFlow" }),
     );
     expect(devices[0]?.body).toEqual({
-      expo_token: TOKEN,
+      token: FCM_TOKEN,
+      kind: "fcm",
       platform: "android",
       app_version: "0.1.0",
     });
     expect(mockSecure.get("orgflow.push.pref.u1")).toBe("on");
+  });
+
+  it("also registers an Expo token when the build has an Expo project", async () => {
+    build({ eas: { projectId: PROJECT }, pushConfigured: true });
+    notifications.getExpoPushTokenAsync.mockResolvedValue({ type: "expo", data: TOKEN });
+    await app();
+    await goMe();
+    await fireEvent(await screen.findByTestId("push-switch"), "valueChange", true);
+    await waitFor(() => expect(devices.filter((d) => d.method === "POST")).toHaveLength(2));
+    expect(notifications.getExpoPushTokenAsync).toHaveBeenCalledWith({ projectId: PROJECT });
+    expect(devices.map((d) => (d.body as { kind: string }).kind)).toEqual(["fcm", "expo"]);
+    expect(JSON.parse(mockSecure.get("orgflow.push.device") ?? "{}").ids).toEqual(["d1", "d1"]);
+  });
+
+  it("keeps the FCM registration when the optional Expo token fails", async () => {
+    build({ eas: { projectId: PROJECT }, pushConfigured: true });
+    notifications.getExpoPushTokenAsync.mockRejectedValue(new Error("no project"));
+    await app();
+    await goMe();
+    await fireEvent(await screen.findByTestId("push-switch"), "valueChange", true);
+    await waitFor(() => expect(mockSecure.has("orgflow.push.device")).toBe(true));
+    expect(devices.filter((d) => d.method === "POST")).toHaveLength(1);
+    expect(screen.queryByTestId("push-failed")).toBeNull();
   });
 
   it("turns push off: removes this phone from the server", async () => {
@@ -218,7 +249,7 @@ describe("Me > Notifications on this phone", () => {
 
   it("shows a failure when the token cannot be fetched, and keeps working", async () => {
     notifications.getPermissionsAsync.mockResolvedValue({ granted: true, canAskAgain: true });
-    notifications.getExpoPushTokenAsync.mockRejectedValue(new Error("SERVICE_NOT_AVAILABLE"));
+    notifications.getDevicePushTokenAsync.mockRejectedValue(new Error("SERVICE_NOT_AVAILABLE"));
     await app();
     await goMe();
     await fireEvent(await screen.findByTestId("push-switch"), "valueChange", true);
@@ -232,6 +263,37 @@ describe("registration", () => {
     notifications.getPermissionsAsync.mockResolvedValue({ granted: true, canAskAgain: true });
     await app();
     await waitFor(() => expect(devices.filter((d) => d.method === "POST")).toHaveLength(1));
+  });
+
+  it("registers again when Firebase issues a new token", async () => {
+    mockSecure.set("orgflow.push.pref.u1", "on");
+    notifications.getPermissionsAsync.mockResolvedValue({ granted: true, canAskAgain: true });
+    await app();
+    await waitFor(() => expect(devices.filter((d) => d.method === "POST")).toHaveLength(1));
+    const listener = notifications.addPushTokenListener.mock.calls.at(-1)?.[0];
+    expect(listener).toBeDefined();
+    notifications.getDevicePushTokenAsync.mockResolvedValue({ type: "android", data: "new-token" });
+    await act(async () => listener?.({ type: "android", data: "new-token" }));
+    await waitFor(() => expect(devices.filter((d) => d.method === "POST")).toHaveLength(2));
+    expect((devices[1]?.body as { token: string }).token).toBe("new-token");
+  });
+
+  it("ignores a new token for a person who has not turned push on", async () => {
+    await app();
+    await act(async () => {});
+    const listener = notifications.addPushTokenListener.mock.calls.at(-1)?.[0];
+    await act(async () => listener?.({ type: "android", data: "new-token" }));
+    expect(devices).toHaveLength(0);
+  });
+
+  it("stops watching for new tokens when the person signs out", async () => {
+    const remove = jest.fn();
+    notifications.addPushTokenListener.mockReturnValue({ remove });
+    await app();
+    await goMe();
+    await fireEvent.press(await screen.findByTestId("sign-out"));
+    await screen.findByTestId("sign-in");
+    expect(remove).toHaveBeenCalled();
   });
 
   it("asks nothing at the first open", async () => {
@@ -280,6 +342,39 @@ describe("registration", () => {
 });
 
 describe("sign out", () => {
+  it("removes every registration of this phone, FCM and Expo, before the session ends", async () => {
+    build({ eas: { projectId: PROJECT }, pushConfigured: true });
+    notifications.getExpoPushTokenAsync.mockResolvedValue({ type: "expo", data: TOKEN });
+    let next = 0;
+    const previous = server.override;
+    server.override = (r) =>
+      r.path === "/api/v1/notifications/devices" && r.method === "POST"
+        ? (devices.push({ method: r.method, path: r.path, body: r.body }),
+          {
+            status: 200,
+            body: {
+              id: `d${++next}`,
+              kind: "fcm",
+              platform: "android",
+              app_version: "0.1.0",
+              last_seen_at: "2030-01-01T00:00:00Z",
+              is_active: true,
+            },
+          })
+        : previous?.(r);
+    mockSecure.set("orgflow.push.pref.u1", "on");
+    notifications.getPermissionsAsync.mockResolvedValue({ granted: true, canAskAgain: true });
+    await app();
+    await goMe();
+    await waitFor(() => expect(mockSecure.has("orgflow.push.device")).toBe(true));
+    await fireEvent.press(await screen.findByTestId("sign-out"));
+    await waitFor(() => expect(order).toContain("logout"));
+    expect(devices.filter((d) => d.method === "DELETE").map((d) => d.path)).toEqual([
+      "/api/v1/notifications/devices/d1",
+      "/api/v1/notifications/devices/d2",
+    ]);
+  });
+
   it("removes this phone from push before the session is revoked", async () => {
     mockSecure.set("orgflow.push.pref.u1", "on");
     notifications.getPermissionsAsync.mockResolvedValue({ granted: true, canAskAgain: true });

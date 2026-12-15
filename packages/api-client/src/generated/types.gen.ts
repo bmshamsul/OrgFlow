@@ -1465,6 +1465,7 @@ export type PermissionPage = {
 
 export type PushDevice = {
     id: string;
+    kind: string;
     platform: string;
     app_version: string;
     last_seen_at: string;
@@ -1472,10 +1473,17 @@ export type PushDevice = {
 };
 
 export type PushDeviceRegister = {
-    expo_token: string;
+    token: string;
+    kind?: PushDeviceRegisterKindEnum;
     platform?: string;
     app_version?: string;
 };
+
+/**
+ * * `fcm` - fcm
+ * * `expo` - expo
+ */
+export type PushDeviceRegisterKindEnum = 'fcm' | 'expo';
 
 export type ReadAll = {
     updated: number;

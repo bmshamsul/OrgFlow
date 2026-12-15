@@ -41,6 +41,7 @@ class Command(BaseCommand):
         self.database_checks()
         self.state_checks()
         self.queue_checks()
+        self.push_checks()
         self.file_checks(options)
         summary = f"{self.failed} failed, {self.warned} warnings"
         if self.failed:
@@ -189,6 +190,17 @@ class Command(BaseCommand):
                 self.warn("job queue", problem)
         else:
             self.ok("job queue", counts)
+
+    def push_checks(self) -> None:
+        """Push is optional: a warning says what is missing, never a failure."""
+        if not settings.ORGFLOW_PUSH_ENABLED:
+            self.ok("push", "switched off (ORGFLOW_PUSH_ENABLED=false)")
+        elif settings.ORGFLOW_PUSH_PROVIDER == "expo":
+            self.ok("push", "through the Expo push service")
+        elif settings.ORGFLOW_FCM_PROJECT_ID:
+            self.ok("push", "through Firebase Cloud Messaging (key file readable, mode checked)")
+        else:
+            self.warn("push", "off: no Firebase key file (ORGFLOW_FCM_CREDENTIALS_FILE)")
 
     def file_checks(self, options: dict[str, Any]) -> None:
         if options["web_root"]:

@@ -22,6 +22,7 @@ from orgflow.modules.accounts.authorization import effective_permissions, role_n
 from orgflow.modules.accounts.models import AuthSession, User
 from orgflow.modules.accounts.tokens import digest
 from orgflow.modules.modules.interface import AUTHENTICATED, PUBLIC, DeclaredAPIView, current
+from orgflow.modules.notifications.interface import push_environment_ready
 from orgflow.modules.organization.interface import organization as find_organization
 
 FEATURE = "accounts.auth"
@@ -395,7 +396,7 @@ _Me = inline_serializer(
 
 def _env_off(feature: str) -> bool:
     """Features the environment switches off whatever the organization chose (push)."""
-    return feature == "notifications.push" and not settings.ORGFLOW_PUSH_ENABLED
+    return feature == "notifications.push" and not push_environment_ready()
 
 
 def enabled_modules() -> list[dict[str, Any]]:

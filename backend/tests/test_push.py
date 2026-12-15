@@ -57,6 +57,12 @@ class FakeExpo:
         return [m for url, body in self.calls if url.endswith("/send") for m in body]
 
 
+@pytest.fixture(autouse=True)
+def _expo_provider(settings: Any) -> None:
+    """These tests cover the Expo provider; test_push_fcm.py covers FCM."""
+    settings.ORGFLOW_PUSH_PROVIDER = "expo"
+
+
 @pytest.fixture
 def expo(monkeypatch: pytest.MonkeyPatch) -> FakeExpo:
     fake = FakeExpo()
@@ -64,10 +70,15 @@ def expo(monkeypatch: pytest.MonkeyPatch) -> FakeExpo:
     return fake
 
 
-def register(lw: LeaveWorld, who: str = "dina", token: str = TOKEN) -> Any:
+def stored(token: str, kind: str = "expo") -> dict[str, str]:
+    """Model fields of a device that is created directly."""
+    return {"token": token, "token_hash": push.token_hash(token), "kind": kind}
+
+
+def register(lw: LeaveWorld, who: str = "dina", token: str = TOKEN, kind: str = "expo") -> Any:
     return lw.client(who).post(
         f"{V}notifications/devices",
-        {"expo_token": token, "platform": "android", "app_version": "0.1.0"},
+        {"token": token, "kind": kind, "platform": "android", "app_version": "0.1.0"},
         format="json",
     )
 
@@ -98,7 +109,7 @@ def test_register_refresh_and_remove_a_device(lw: LeaveWorld) -> None:
     first = register(lw)
     assert first.status_code == 200
     body = first.json()
-    assert set(body) == {"id", "platform", "app_version", "last_seen_at", "is_active"}
+    assert set(body) == {"id", "kind", "platform", "app_version", "last_seen_at", "is_active"}
     assert TOKEN not in str(body)  # the token is never returned
     assert register(lw).json()["id"] == body["id"]  # refresh, not a second row
     assert PushDevice.objects.count() == 1
@@ -111,18 +122,20 @@ def test_register_refresh_and_remove_a_device(lw: LeaveWorld) -> None:
 
 def test_register_validates_input(lw: LeaveWorld) -> None:
     client = lw.client("dina")
-    bad = client.post(f"{V}notifications/devices", {"expo_token": "nope"}, format="json")
+    bad = client.post(f"{V}notifications/devices", {"token": "nope", "kind": "expo"}, format="json")
     assert bad.status_code == 400
-    assert bad.json()["error"]["details"][0]["field"] == "expo_token"
+    assert bad.json()["error"]["details"][0]["field"] == "token"
     assert (
         client.post(
-            f"{V}notifications/devices", {"expo_token": TOKEN, "platform": "web"}, format="json"
+            f"{V}notifications/devices",
+            {"token": TOKEN, "kind": "expo", "platform": "web"},
+            format="json",
         ).status_code
         == 400
     )
     assert (
         client.post(
-            f"{V}notifications/devices", {"expo_token": TOKEN, "extra": 1}, format="json"
+            f"{V}notifications/devices", {"token": TOKEN, "kind": "expo", "extra": 1}, format="json"
         ).status_code
         == 400
     )
@@ -147,7 +160,7 @@ def test_registering_needs_the_push_feature_but_removing_does_not(lw: LeaveWorld
 def test_registering_needs_a_signed_in_user(lw: LeaveWorld) -> None:
     from rest_framework.test import APIClient
 
-    response = APIClient().post(f"{V}notifications/devices", {"expo_token": TOKEN}, format="json")
+    response = APIClient().post(f"{V}notifications/devices", {"token": TOKEN}, format="json")
     assert response.status_code == 401
 
 
@@ -266,7 +279,7 @@ def test_large_sets_go_out_in_batches_of_100(lw: LeaveWorld, expo: FakeExpo) -> 
         PushDevice.objects.create(
             user=device.user,
             session=device.session,
-            expo_token=f"ExponentPushToken[bulk{len(expo.calls)}{_}abcdefgh]",
+            **stored(f"ExponentPushToken[bulk{len(expo.calls)}{_}abcdefgh]"),
         )
     for i in range(40):
         notify([lw.w.users["dina"]], source_module="leave", kind="k", title=f"n{i}")
@@ -503,7 +516,7 @@ def test_only_a_phone_session_can_register(lw: LeaveWorld) -> None:
     web.cookies[dj.ORGFLOW_SESSION_COOKIE] = login.cookie_value
     token = web.get(f"{V}auth/csrf").json()["csrf_token"]
     response = web.post(
-        f"{V}notifications/devices", {"expo_token": TOKEN}, format="json", HTTP_X_CSRFTOKEN=token
+        f"{V}notifications/devices", {"token": TOKEN}, format="json", HTTP_X_CSRFTOKEN=token
     )
     assert response.status_code == 400
     assert response.json()["error"]["details"][0]["field"] == "session"
@@ -514,13 +527,13 @@ def test_a_person_keeps_at_most_ten_active_devices(lw: LeaveWorld) -> None:
     for i in range(12):
         token = f"ExponentPushToken[device{i:02d}abcdefghijkl]"
         assert register(lw, token=token).status_code == 200
-        PushDevice.objects.filter(expo_token=token).update(
+        PushDevice.objects.filter(token_hash=push.token_hash(token)).update(
             last_seen_at=clock.now() + dt.timedelta(seconds=i)
         )
     active = PushDevice.objects.filter(is_active=True)
     assert active.count() <= push.MAX_DEVICES_PER_USER
     assert not PushDevice.objects.get(
-        expo_token="ExponentPushToken[device00abcdefghijkl]"  # secret-scan: allow (fake)
+        **stored("ExponentPushToken[device00abcdefghijkl]")  # secret-scan: allow (fake)
     ).is_active
 
 
@@ -533,7 +546,7 @@ def test_receipt_jobs_are_queued_per_batch_so_a_retry_does_not_lose_them(
         PushDevice.objects.create(
             user=device.user,
             session=device.session,
-            expo_token=f"ExponentPushToken[retry{i:04d}abcdefghij]",
+            **stored(f"ExponentPushToken[retry{i:04d}abcdefghij]"),
         )
     send(lw)
     Job.objects.all().delete()

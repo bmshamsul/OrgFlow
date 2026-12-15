@@ -15303,6 +15303,9 @@
                         "type": "string",
                         "format": "uuid"
                     },
+                    "kind": {
+                        "type": "string"
+                    },
                     "platform": {
                         "type": "string"
                     },
@@ -15321,6 +15324,7 @@
                     "app_version",
                     "id",
                     "is_active",
+                    "kind",
                     "last_seen_at",
                     "platform"
                 ]
@@ -15328,8 +15332,11 @@
             "PushDeviceRegister": {
                 "type": "object",
                 "properties": {
-                    "expo_token": {
+                    "token": {
                         "type": "string"
+                    },
+                    "kind": {
+                        "$ref": "#/components/schemas/PushDeviceRegisterKindEnum"
                     },
                     "platform": {
                         "type": "string"
@@ -15339,8 +15346,16 @@
                     }
                 },
                 "required": [
-                    "expo_token"
+                    "token"
                 ]
+            },
+            "PushDeviceRegisterKindEnum": {
+                "enum": [
+                    "fcm",
+                    "expo"
+                ],
+                "type": "string",
+                "description": "* `fcm` - fcm\n* `expo` - expo"
             },
             "ReadAll": {
                 "type": "object",

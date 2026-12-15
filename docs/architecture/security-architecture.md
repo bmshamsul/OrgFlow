@@ -7,7 +7,7 @@ Status: PROPOSED. Reference checklist: OWASP ASVS Level 2, OWASP API Security To
 2. Deny by default: an endpoint without declared module + permission is rejected at load time.
 3. Two independent gates (module availability, user permission) plus a record-level scope.
 4. Least privilege for people, processes and database roles.
-5. Secrets live in the server environment, never in the repo, logs or client bundles.
+5. Secrets live in the server environment (or, for key files, at a root-set path outside the repository), never in the repo, logs or client bundles. See the secret inventory in section 2a.
 
 ## 2. Organization data boundary
 There is one organization per installation, so there is no tenant boundary to enforce in code. The boundary is the
@@ -15,6 +15,22 @@ installation itself: separate database, separate OS user, separate files, separa
 compromise of one client's server must not give access to another client's. Therefore the installation procedure
 must never share secrets, database credentials, signing keys or push credentials across clients (see DR-06 for the
 mobile push-credential implications).
+
+## 2a. Secret inventory (what is secret, where it lives, how it is protected)
+| Secret | Lives in | Protection | Backed up? |
+|---|---|---|---|
+| Django secret key, database passwords, SMTP password, backup public key setting | `/etc/orgflow/orgflow.env` | `0600 root:root`; read by systemd, never by the service user; not logged (config errors name the variable only) | Yes, separately encrypted (backup-and-restore.md) |
+| Firebase service-account key (push, FCM HTTP v1; `ORGFLOW_FCM_CREDENTIALS_FILE`) | `/etc/orgflow/fcm-service-account.json` | Owner `orgflow`, mode `600`; production refuses to start when group or others can read it. Read once by the process; the one-hour OAuth2 access token derived from it is held in memory only. Neither the key, the token nor device tokens reach logs, audit entries, job arguments or error text (tests assert this) | **No.** Restored from the Product Owner's safe storage; rotation procedure in push-notifications.md |
+| Expo access token (only with `ORGFLOW_PUSH_PROVIDER=expo` and enhanced security) | `/etc/orgflow/orgflow.env` | as the environment file | with it |
+| Push device tokens (FCM or Expo) | database table `PushDevice` | never returned by the API; unique by SHA-256 hash; devices of ended sessions are switched off | with the database |
+| Backup private key (age) | the administrator's own safe storage | never on the server | n/a |
+| `google-services.json` | build machine (`mobile/credentials/`, git-ignored) | not a password; compiled into the APK | no |
+
+Known and accepted risk (DR-07, 2026-12-15 16:24): with one shared app build (DR-06) every client
+installation holds the same Firebase service-account key, which conflicts with the rule in section 2
+that push credentials are not shared across clients. The key can send messages as the app and nothing
+else; push payloads carry no personal data (BR-99). Mitigation when needed: one Firebase project, app
+build and key per client (push-notifications.md, "The shared key").
 
 ## 3. Authentication (PROPOSED, ADR-007)
 | Topic | Design |

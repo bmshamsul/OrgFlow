@@ -35,8 +35,10 @@ class Notification(BaseModel):
 class PushDevice(BaseModel):
     """One app installation that may receive push messages for ``user`` (DR-07).
 
-    ``expo_token`` is the Expo push token. It addresses the device, so it is never written to the
-    audit log, application logs or job arguments. A device is tied to the mobile session it
+    ``token`` is the native FCM registration token or an Expo push token (``kind``). It addresses
+    the device, so it is never written to the audit log, application logs or job arguments, and
+    never returned by the API. ``token_hash`` (SHA-256) carries the uniqueness, because FCM tokens
+    can be longer than a btree index entry allows. A device is tied to the mobile session it
     registered from: once that session is revoked (sign-out, deactivation, password reset) the
     device stops receiving pushes."""
 
@@ -44,7 +46,10 @@ class PushDevice(BaseModel):
     session = models.ForeignKey(
         "accounts.AuthSession", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
-    expo_token = models.CharField(max_length=200, unique=True)
+    # The column keeps its first name (expo_token): renaming it would break a code rollback.
+    token = models.TextField(db_column="expo_token")
+    token_hash = models.CharField(max_length=64, unique=True)
+    kind = models.CharField(max_length=10, db_default="expo")  # fcm | expo
     platform = models.CharField(max_length=20, default="android")
     app_version = models.CharField(max_length=32, blank=True, default="")
     last_seen_at = models.DateTimeField(default=current_time)
@@ -55,7 +60,10 @@ class PushDevice(BaseModel):
         constraints = [
             models.CheckConstraint(
                 condition=models.Q(platform__in=["android", "ios"]), name="chk_pushdevice_platform"
-            )
+            ),
+            models.CheckConstraint(
+                condition=models.Q(kind__in=["fcm", "expo"]), name="chk_pushdevice_kind"
+            ),
         ]
 
     def __str__(self) -> str:
@@ -64,7 +72,8 @@ class PushDevice(BaseModel):
 
 class PushDelivery(BaseModel):
     """One push message sent for one notification to one device. It remembers what was sent, so a
-    retried job never sends twice, and holds the Expo ticket until its receipt is checked."""
+    retried job never sends twice, and holds the Expo ticket until its receipt is checked (FCM
+    answers at once, so it has no ticket)."""
 
     notification = models.ForeignKey(Notification, on_delete=models.CASCADE, related_name="+")
     device = models.ForeignKey(PushDevice, on_delete=models.CASCADE, related_name="deliveries")

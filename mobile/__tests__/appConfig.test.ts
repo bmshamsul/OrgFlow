@@ -48,8 +48,14 @@ describe("withCredentials", () => {
     expect(config.android?.package).toBe("dev.orgflow.mobile");
   });
 
-  it("is not configured with the Firebase file alone", () => {
+  it("is configured with the Firebase file alone: the Expo project is optional", () => {
     const config = withCredentials(BASE, {}, ROOT, () => true);
+    expect(config.extra?.pushConfigured).toBe(true);
+    expect(config.extra?.eas).toBeUndefined();
+  });
+
+  it("is not configured with the Expo project alone", () => {
+    const config = withCredentials(BASE, { ORGFLOW_EAS_PROJECT_ID: PROJECT }, ROOT, never);
     expect(config.extra?.pushConfigured).toBe(false);
   });
 

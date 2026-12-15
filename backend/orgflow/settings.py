@@ -82,6 +82,9 @@ ORGFLOW_FILES_UNATTACHED_MAX_BYTES = CONFIG.files_unattached_max_bytes
 
 # Push delivery (platform service `notifications`, feature notifications.push, DR-07).
 ORGFLOW_PUSH_ENABLED = CONFIG.push_enabled
+ORGFLOW_PUSH_PROVIDER = CONFIG.push_provider
+ORGFLOW_FCM_CREDENTIALS_FILE = CONFIG.fcm_credentials_file
+ORGFLOW_FCM_PROJECT_ID = CONFIG.fcm_project_id
 ORGFLOW_EXPO_PUSH_URL = CONFIG.expo_push_url
 ORGFLOW_EXPO_ACCESS_TOKEN = CONFIG.expo_access_token
 

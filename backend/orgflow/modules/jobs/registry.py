@@ -26,7 +26,13 @@ MAX_BACKOFF = dt.timedelta(hours=1)
 
 
 class TransientError(Exception):
-    """A failure worth retrying later (network, gateway, database connection)."""
+    """A failure worth retrying later (network, gateway, database connection). A service that
+    says when to come back (``Retry-After``) can pass ``retry_after`` seconds: the job waits at
+    least that long (and at most ``MAX_BACKOFF``)."""
+
+    def __init__(self, message: str = "", *, retry_after: float | None = None) -> None:
+        super().__init__(message)
+        self.retry_after = retry_after
 
 
 class PermanentError(Exception):

@@ -19,6 +19,7 @@ import {
   routeForPush,
   setPreference,
   syncRegistration,
+  watchTokenRefresh,
 } from "./push";
 
 export function PushRegistration() {
@@ -51,6 +52,12 @@ export function PushRegistration() {
       arrived.remove();
     };
   }, [userId, refresh]);
+
+  // A new token from Firebase is registered again.
+  useEffect(() => {
+    if (!userId || !featureOn || !pushBuild().configured) return undefined;
+    return watchTokenRefresh(userId);
+  }, [userId, featureOn]);
 
   // Registration: refresh it on sign-in and start; ask once, on the second open.
   useEffect(() => {
