@@ -4,6 +4,9 @@
 export type BrowserPosition = { latitude: number; longitude: number; accuracy_m: number };
 
 export const POSITION_TIMEOUT_MS = 5_000;
+/** A position claiming to be less precise than this (100 km) is a guess from the network address,
+ * not a fix. The server refuses it, so it is never sent. */
+export const MAX_ACCURACY_M = 100_000;
 
 export function readBrowserPosition(
   timeoutMs: number = POSITION_TIMEOUT_MS,
@@ -26,12 +29,11 @@ export function readBrowserPosition(
         (position) => {
           const { latitude, longitude, accuracy } = position.coords;
           done(
-            Number.isFinite(latitude) && Number.isFinite(longitude)
-              ? {
-                  latitude,
-                  longitude,
-                  accuracy_m: Number.isFinite(accuracy) && accuracy >= 0 ? Math.round(accuracy) : 0,
-                }
+            Number.isFinite(latitude) &&
+              Number.isFinite(longitude) &&
+              Number.isFinite(accuracy) &&
+              accuracy <= MAX_ACCURACY_M
+              ? { latitude, longitude, accuracy_m: Math.max(0, Math.round(accuracy)) }
               : null,
           );
         },

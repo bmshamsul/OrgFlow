@@ -1,13 +1,14 @@
 """Push delivery through the Expo push service (DR-07, BR-98, BR-99).
 
-A push message only tells the phone to look: by default it carries no text from the notification
-(``push_preview`` = ``minimal``), and the app fetches the real item after the person is signed in.
-The organization may choose to show the notification title instead. The Expo token addresses a
-device, so it is sent to Expo and stored, and never logged, audited or placed in job arguments.
+A push message only tells the phone to look: it never carries text from the notification (BR-99,
+titles can name people), only the notification id and the in-app link, and the app fetches the real
+item after the person is signed in. The Expo token addresses a device, so it is sent to Expo and
+stored, and never logged, audited or placed in job arguments.
 
 Sending runs in a job (``notifications.push_send``). Every message sent is remembered in
-``PushDelivery``, so a retried job never sends the same message twice, and a second job checks the
-Expo receipts about 15 minutes later (``DeviceNotRegistered`` switches the device off).
+``PushDelivery``, so a retry skips messages already sent (delivery is at least once: a timeout
+after Expo accepted a batch can send that batch again). A second job checks the Expo receipts about
+15 minutes later (``DeviceNotRegistered`` switches the device off).
 """
 
 import datetime as dt
@@ -20,14 +21,15 @@ from collections.abc import Iterable, Iterator, Sequence
 from typing import Any
 
 from django.conf import settings
-from django.db.models import Q, QuerySet
+from django.db import IntegrityError, transaction
+from django.db.models import QuerySet
 
 from orgflow.common import clock
-from orgflow.common.errors import ValidationFailed
+from orgflow.common.errors import FeatureDisabled, ValidationFailed
+from orgflow.modules.accounts.interface import is_mobile_session, live_mobile_session_ids
 from orgflow.modules.jobs.interface import PermanentError, TransientError, enqueue
 from orgflow.modules.modules.interface import current
 from orgflow.modules.notifications.models import Notification, PushDelivery, PushDevice
-from orgflow.modules.organization.interface import get_organization
 
 logger = logging.getLogger("orgflow.notifications")
 
@@ -43,6 +45,7 @@ MINIMAL_BODY = "You have a new notification"
 CHANNEL = "orgflow"
 TOKEN_FORMAT = re.compile(r"^(?:Expo|Exponent)PushToken\[[A-Za-z0-9_-]{8,160}\]$")
 PLATFORMS = ("android", "ios")
+MAX_DEVICES_PER_USER = 10  # the least recently seen active device is switched off beyond this
 _TRANSIENT_STATUS = frozenset({408, 425, 429})
 
 
@@ -59,8 +62,12 @@ def register_device(
 ) -> PushDevice:
     """Register or refresh a device. A token that moves to another person (shared phone) is
     reassigned to the signed-in user."""
-    from django.db import transaction
-
+    if not push_available():
+        raise FeatureDisabled("Push notifications are not enabled for this installation.")
+    if not is_mobile_session(session):
+        raise ValidationFailed(
+            details=[_error("session", "INVALID", "Only the phone app can register for push.")]
+        )
     errors: list[dict[str, str]] = []
     token = str(token or "").strip()
     if not TOKEN_FORMAT.fullmatch(token):
@@ -73,18 +80,38 @@ def register_device(
         errors.append(_error("app_version", "INVALID", "At most 32 characters."))
     if errors:
         raise ValidationFailed(details=errors)
+    for attempt in (1, 2):
+        try:
+            with transaction.atomic():
+                return _save_device(user, session, token, platform, version)
+        except IntegrityError:
+            # Two registrations of a new token raced; the second finds the first one's row.
+            if attempt == 2:
+                raise
+    raise AssertionError("unreachable")  # pragma: no cover
+
+
+def _save_device(user: Any, session: Any, token: str, platform: str, version: str) -> PushDevice:
     now = clock.now()
-    with transaction.atomic():
-        device = PushDevice.objects.select_for_update().filter(expo_token=token).first()
-        if device is None:
-            device = PushDevice(expo_token=token)
-        device.user = user
-        device.session = session
-        device.platform = platform
-        device.app_version = version
-        device.last_seen_at = now
-        device.is_active = True
-        device.save()
+    device = PushDevice.objects.select_for_update().filter(expo_token=token).first()
+    if device is None:
+        device = PushDevice(expo_token=token)
+    device.user = user
+    device.session = session
+    device.platform = platform
+    device.app_version = version
+    device.last_seen_at = now
+    device.is_active = True
+    device.save()
+    # Keep a bounded number of active devices per person: the oldest by last_seen_at go off.
+    keep = list(
+        PushDevice.objects.filter(user_id=user.pk, is_active=True)
+        .order_by("-last_seen_at", "-created_at")
+        .values_list("pk", flat=True)[:MAX_DEVICES_PER_USER]
+    )
+    PushDevice.objects.filter(user_id=user.pk, is_active=True).exclude(pk__in=keep).update(
+        is_active=False, updated_at=now
+    )
     return device
 
 
@@ -137,21 +164,23 @@ def _chunks(items: Sequence[Any], size: int) -> Iterator[list[Any]]:
 
 
 def _live_devices(user_ids: Iterable[Any]) -> QuerySet[PushDevice]:
-    """Active devices whose mobile session is still valid. Devices of revoked sessions are
-    switched off here, so signing out or deactivating an account ends push for it."""
+    """Active devices whose mobile session is still usable (not revoked, not expired, user active,
+    current refresh token). Other devices are switched off here, so signing out, session expiry,
+    a password reset or deactivating an account ends push for the phone."""
     ids = list(user_ids)
-    PushDevice.objects.filter(user_id__in=ids, is_active=True).filter(
-        Q(session__isnull=True) | Q(session__revoked_at__isnull=False)
-    ).update(is_active=False, updated_at=clock.now())
+    active = list(PushDevice.objects.filter(user_id__in=ids, is_active=True))
+    live = live_mobile_session_ids({d.session_id for d in active if d.session_id})
+    dead = [d.pk for d in active if d.session_id not in live]
+    if dead:
+        PushDevice.objects.filter(pk__in=dead).update(is_active=False, updated_at=clock.now())
     return PushDevice.objects.filter(user_id__in=ids, is_active=True)
 
 
-def _message(notification: Notification, device: PushDevice, preview: str) -> dict[str, Any]:
-    title_only = preview == "title"
+def _message(notification: Notification, device: PushDevice) -> dict[str, Any]:
     return {
         "to": device.expo_token,
         "title": MINIMAL_TITLE,
-        "body": notification.title[:200] if title_only else MINIMAL_BODY,
+        "body": MINIMAL_BODY,
         "data": {"notification_id": str(notification.pk), "link": notification.link},
         "channelId": CHANNEL,
         "priority": "high",
@@ -161,6 +190,8 @@ def _message(notification: Notification, device: PushDevice, preview: str) -> di
 
 def send(notification_ids: Sequence[str]) -> dict[str, int]:
     """Push the given notifications to their recipients' devices (the body of the send job)."""
+    if not settings.ORGFLOW_PUSH_ENABLED:
+        return {"sent": 0, "rejected": 0}
     runtime = current()
     visible = [m.key for m in runtime.registry if runtime.state.is_module_enabled(m.key)]
     notifications = list(
@@ -178,7 +209,6 @@ def send(notification_ids: Sequence[str]) -> dict[str, int]:
             "notification_id", "device_id"
         )
     )
-    preview = get_organization().push_preview
     pending = [
         (n, d)
         for n in notifications
@@ -186,10 +216,10 @@ def send(notification_ids: Sequence[str]) -> dict[str, int]:
         if (n.pk, d.pk) not in done
     ]
     sent = rejected = 0
-    to_check: list[str] = []
     for chunk in _chunks(pending, EXPO_BATCH):
+        to_check: list[str] = []
         tickets = _tickets(
-            post_json(settings.ORGFLOW_EXPO_PUSH_URL, [_message(n, d, preview) for n, d in chunk]),
+            post_json(settings.ORGFLOW_EXPO_PUSH_URL, [_message(n, d) for n, d in chunk]),
             len(chunk),
         )
         for (notification, device), ticket in zip(chunk, tickets, strict=True):
@@ -200,13 +230,15 @@ def send(notification_ids: Sequence[str]) -> dict[str, int]:
                 sent += 1
                 if delivery.ticket_id:
                     to_check.append(str(delivery.pk))
-    for batch in _chunks(to_check, JOB_BATCH):
-        enqueue(
-            RECEIPT_TASK,
-            {"delivery_ids": batch},
-            module="notifications",
-            run_at=clock.now() + RECEIPT_DELAY,
-        )
+        # Queued per batch, right after the batch is recorded: if a later batch fails and the job
+        # retries, this batch's receipts are still checked.
+        for ids in _chunks(to_check, JOB_BATCH):
+            enqueue(
+                RECEIPT_TASK,
+                {"delivery_ids": ids},
+                module="notifications",
+                run_at=clock.now() + RECEIPT_DELAY,
+            )
     return {"sent": sent, "rejected": rejected}
 
 
@@ -252,6 +284,8 @@ def _deactivate(device: PushDevice) -> None:
 
 def check_receipts(delivery_ids: Sequence[str]) -> int:
     """Read the Expo receipts of earlier messages; switch off devices Expo reports as gone."""
+    if not settings.ORGFLOW_PUSH_ENABLED:
+        return 0
     deliveries = list(
         PushDelivery.objects.select_related("device").filter(
             pk__in=list(delivery_ids), receipt_checked_at__isnull=True

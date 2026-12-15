@@ -17,6 +17,28 @@ ALLOWED=(
   com.google.android.c2dm.permission.RECEIVE # Firebase Cloud Messaging delivery
 )
 OWN="DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"  # AndroidX, signature level, own package only
+# Parse the XML (attributes may span lines; ``uses-permission-sdk-23`` and similar variants count).
+names="$(python3 - "$MANIFEST" <<'PY'
+import sys
+import xml.etree.ElementTree as ET
+
+ANDROID = "{http://schemas.android.com/apk/res/android}"
+TOOLS = "{http://schemas.android.com/tools}"
+found = set()
+for element in ET.parse(sys.argv[1]).getroot().iter():
+    if not element.tag.startswith("uses-permission"):
+        continue
+    if element.get(TOOLS + "node") == "remove":
+        continue
+    name = element.get(ANDROID + "name")
+    if not name:
+        sys.exit("a uses-permission element without a name")
+    found.add(name)
+if not found:
+    sys.exit("no permissions found: is this a merged manifest?")
+print("\n".join(sorted(found)))
+PY
+)" || { echo "could not read the manifest" >&2; exit 2; }
 status=0
 while IFS= read -r name; do
   case "$name" in *"$OWN") continue ;; esac
@@ -25,6 +47,6 @@ while IFS= read -r name; do
     [ "$name" = "${allowed%% *}" ] && ok=1
   done
   if [ "$ok" = 0 ]; then echo "not allowed: $name" >&2; status=1; fi
-done < <(grep -E '<uses-permission ' "$MANIFEST" | grep -v 'tools:node="remove"' | sed -E 's/.*android:name="([^"]+)".*/\1/' | sort -u)
+done <<< "$names"
 [ "$status" = 0 ] && echo "release manifest permissions are on the allowlist"
 exit "$status"

@@ -46,7 +46,7 @@ const notifications = Notifications as unknown as {
 
 const BASE = "https://orgflow.example.org";
 const PROJECT = "4b8c1f64-9a3e-4d7a-8b1e-2c5d6e7f8a9b";
-const TOKEN = "ExponentPushToken[testtesttesttest]";
+const TOKEN = "ExponentPushToken[testtesttesttest]"; // secret-scan: allow (fake)
 const MODULES = [
   { key: "people", features: ["people.directory"] },
   { key: "notifications", features: ["notifications.in-app", "notifications.push"] },
@@ -156,7 +156,7 @@ describe("Me > Notifications on this phone", () => {
     await app();
     await goMe();
     expect(await screen.findByTestId("push-not-set-up")).toHaveTextContent(
-      "Push notifications are not set up on this server's app build.",
+      "Push notifications are not set up in this app build.",
     );
     expect(screen.queryByTestId("push-switch")).toBeNull();
     expect(notifications.getExpoPushTokenAsync).not.toHaveBeenCalled();

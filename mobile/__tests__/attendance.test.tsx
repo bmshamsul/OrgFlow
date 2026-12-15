@@ -29,11 +29,13 @@ import {
   type LeaveFake,
 } from "../test-support/leaveServer";
 
+const mockSecure = new Map<string, string>();
 jest.mock("expo-secure-store", () => ({
-  getItemAsync: jest.fn(async () => null),
-  setItemAsync: jest.fn(async () => undefined),
-  deleteItemAsync: jest.fn(async () => undefined),
+  getItemAsync: jest.fn(async (key: string) => mockSecure.get(key) ?? null),
+  setItemAsync: jest.fn(async (key: string, value: string) => void mockSecure.set(key, value)),
+  deleteItemAsync: jest.fn(async (key: string) => void mockSecure.delete(key)),
 }));
+beforeEach(() => mockSecure.clear());
 jest.mock("expo-document-picker", () => ({ getDocumentAsync: jest.fn() }));
 jest.mock("expo-sharing", () => ({
   isAvailableAsync: jest.fn(async () => true),
@@ -320,6 +322,45 @@ describe("location on a check-in", () => {
       has("Location was not shared"),
     );
     expect(await screen.findByTestId("att-check-out")).toBeTruthy();
+  });
+
+  it("records the time of the press, not the time the position arrived", async () => {
+    location.getForegroundPermissionsAsync.mockResolvedValue(permissionOf("granted"));
+    await app();
+    const button = await screen.findByTestId("att-check-in");
+    server.fail = true;
+    jest.useFakeTimers({
+      doNotFake: [
+        "setTimeout",
+        "clearTimeout",
+        "setInterval",
+        "clearInterval",
+        "setImmediate",
+        "clearImmediate",
+        "nextTick",
+        "queueMicrotask",
+      ],
+      now: new Date("2026-12-15T08:59:58.000Z"),
+    });
+    location.getCurrentPositionAsync.mockImplementation(async () => {
+      jest.setSystemTime(new Date("2026-12-15T09:00:04.000Z")); // the fix takes six seconds
+      return FIX;
+    });
+    await fireEvent.press(button);
+    await screen.findByTestId("att-saved");
+    jest.useRealTimers();
+    expect(attendanceQueue.snapshot().events[0]?.recordedAt).toBe("2026-12-15T08:59:58.000Z");
+  });
+
+  it("asks only once when the person says not now", async () => {
+    location.getForegroundPermissionsAsync.mockResolvedValue(permissionOf("undetermined"));
+    await app();
+    await fireEvent.press(await screen.findByTestId("att-check-in"));
+    await fireEvent.press(await screen.findByTestId("att-location-ask-cancel"));
+    await waitFor(() => expect(fake.calls("POST", /me\/check-in$/)).toHaveLength(1));
+    await fireEvent.press(await screen.findByTestId("att-check-out"));
+    await waitFor(() => expect(fake.calls("POST", /me\/check-out$/)).toHaveLength(1));
+    expect(screen.queryByTestId("att-location-ask")).toBeNull();
   });
 
   it("never blocks the check-in when the position cannot be read", async () => {

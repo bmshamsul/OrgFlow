@@ -9,7 +9,8 @@ from orgflow.modules.notifications import push
 
 @task("notifications.push_send", module="notifications", feature="notifications.push")
 def push_send(notification_ids: list[str]) -> dict[str, Any]:
-    """Send push messages for new notifications (retried on network errors; never sends twice)."""
+    """Send push messages for new notifications (retried on network errors; a retry skips what
+    was already sent)."""
     return push.send(notification_ids)
 
 

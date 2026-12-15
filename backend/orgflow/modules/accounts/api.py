@@ -385,7 +385,6 @@ _Me = inline_serializer(
                 "language": serializers.CharField(),
                 "base_currency": serializers.CharField(),
                 "weekly_off_days": serializers.ListField(child=serializers.CharField()),
-                "push_preview": serializers.CharField(),
             },
             allow_null=True,
         ),
@@ -394,12 +393,21 @@ _Me = inline_serializer(
 )
 
 
+def _env_off(feature: str) -> bool:
+    """Features the environment switches off whatever the organization chose (push)."""
+    return feature == "notifications.push" and not settings.ORGFLOW_PUSH_ENABLED
+
+
 def enabled_modules() -> list[dict[str, Any]]:
     runtime = current()
     return [
         {
             "key": m.key,
-            "features": [k for k in m.feature_keys() if runtime.state.is_feature_enabled(k)],
+            "features": [
+                k
+                for k in m.feature_keys()
+                if runtime.state.is_feature_enabled(k) and not _env_off(k)
+            ],
         }
         for m in runtime.registry
         if runtime.state.is_module_enabled(m.key)
@@ -457,5 +465,4 @@ def _organization_basics() -> dict[str, Any] | None:
         "language": found.language,
         "base_currency": found.base_currency,
         "weekly_off_days": found.weekly_off_days,
-        "push_preview": found.push_preview,
     }

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { employeesList, me } from "@orgflow/api-client";
 
 import pkg from "../package.json";
-import { SessionManager } from "../src/session";
+import { SIGN_OUT_DEVICE_WAIT_MS, SessionManager } from "../src/session";
 import { APP_PLATFORM, APP_VERSION } from "../src/version";
 import { FakeServer, memoryStorage, meBody } from "../test-support/fakeServer";
 
@@ -288,6 +288,24 @@ describe("sign-in errors and sign-out", () => {
     await manager.logout();
     expect(store.data.has("refresh")).toBe(false);
     expect(manager.getState().phase).toBe("signed_out");
+  });
+
+  it("does not wait long for the phone to be removed from push when signing out", async () => {
+    store.data.set("server", BASE);
+    const manager = new SessionManager({
+      fetch: server.fetch as unknown as typeof fetch,
+      storage: store.storage,
+      beforeSignOut: () => new Promise<void>(() => undefined), // a server that never answers
+    });
+    await manager.start();
+    await manager.login("ana@example.invalid", "right password");
+    jest.useFakeTimers();
+    const done = manager.logout();
+    await jest.advanceTimersByTimeAsync(SIGN_OUT_DEVICE_WAIT_MS + 10);
+    await done;
+    jest.useRealTimers();
+    expect(manager.getState().phase).toBe("signed_out");
+    expect(server.requests.map((r) => r.path)).toContain("/api/v1/auth/logout");
   });
 
   it("revokes this session on logout and all sessions on logout everywhere", async () => {

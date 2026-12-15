@@ -14,7 +14,6 @@ import { space } from "../theme";
 import {
   Button,
   CheckRow,
-  RadioRow,
   EmptyState,
   ErrorText,
   ListGroup,
@@ -63,7 +62,6 @@ type Form = {
   timezone: string;
   language: string;
   weekly_off_days: string[];
-  push_preview: string;
 };
 
 const PROFILE = ["name", "legal_name", "email", "phone", "address", "website"] as const;
@@ -81,7 +79,6 @@ const toForm = (o: Organization): Form => ({
   timezone: o.timezone,
   language: o.language,
   weekly_off_days: o.weekly_off_days,
-  push_preview: o.push_preview || "minimal",
 });
 
 export function OrganizationSettings() {
@@ -155,7 +152,6 @@ function SettingsForm({ organization }: { organization: Organization }) {
     if (canSettings) {
       for (const key of SETTINGS) body[key] = form[key];
       body.weekly_off_days = form.weekly_off_days;
-      body.push_preview = form.push_preview;
     }
     const result = await call(organizationUpdate({ body }));
     setBusy(false);
@@ -278,25 +274,6 @@ function SettingsForm({ organization }: { organization: Organization }) {
               />
             ))}
             {fields.weekly_off_days ? <ErrorText>{fields.weekly_off_days}</ErrorText> : null}
-          </View>
-          <View style={styles.days}>
-            <Txt variant="label" tone="secondary" accessibilityRole="header">
-              {t("pushPreview")}
-            </Txt>
-            {(["minimal", "title"] as const).map((choice) => (
-              <RadioRow
-                key={choice}
-                label={t(choice === "minimal" ? "pushPreviewMinimal" : "pushPreviewTitle")}
-                checked={form.push_preview === choice}
-                disabled={!canSettings}
-                onChange={() => set("push_preview", choice)}
-                testID={`push-preview-${choice}`}
-              />
-            ))}
-            <Txt variant="secondary" tone="secondary">
-              {t("pushPreviewHelp")}
-            </Txt>
-            {fields.push_preview ? <ErrorText>{fields.push_preview}</ErrorText> : null}
           </View>
         </View>
       </SectionCard>

@@ -15,7 +15,12 @@ import { space, useTheme } from "../theme";
 import { Button, Chip, ErrorText, Notice, SectionCard, Skeleton, StatusPill, Txt } from "../ui";
 import { ConfirmDialog } from "../ui/forms";
 import { clock, durationText, elapsed, statusLabel, statusTone, type Today } from "./model";
-import { currentLocation, type LocationNote } from "./location";
+import {
+  currentLocation,
+  explanationDeclined,
+  rememberDeclined,
+  type LocationNote,
+} from "./location";
 import { attendanceQueue, newClientId, type QueuedEvent } from "./queue";
 import { flushQueue, sendEvent, useQueueState, useSynced } from "./sync";
 
@@ -108,19 +113,23 @@ export function CheckCard() {
     setError("");
     setMessage("");
     setLocationNote(null);
+    // The time of the press, taken before waiting for the position or the person's answers.
+    const recordedAt = new Date().toISOString();
     const located = await currentLocation(
       () =>
         new Promise<boolean>((resolve) => {
           answer.current = resolve;
           setAsking(true);
         }),
+      await explanationDeclined(userId),
+      () => void rememberDeclined(userId),
     );
     const position = located.position;
     setLocationNote(located.note);
     const event: QueuedEvent = {
       clientId: newClientId(),
       kind,
-      recordedAt: new Date().toISOString(),
+      recordedAt,
       userId,
       ...(position
         ? {

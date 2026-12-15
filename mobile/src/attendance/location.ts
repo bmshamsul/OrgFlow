@@ -9,6 +9,7 @@
  * The answer is "a position or nothing"; the server never rejects a check-in for a missing or
  * distant position, it only flags one outside the branch area. */
 import * as ExpoLocation from "expo-location";
+import * as SecureStore from "expo-secure-store";
 
 export type Position = { latitude: number; longitude: number; accuracyM: number };
 
@@ -16,6 +17,10 @@ export type Position = { latitude: number; longitude: number; accuracyM: number 
 export type LocationNote = "denied" | "unavailable";
 
 export type LocationResult = { position: Position | null; note: LocationNote | null };
+
+/** A position claiming to be less precise than this (100 km) is a network guess, not a fix; the
+ * server refuses it, so it is never sent (the check-in goes on without a position). */
+export const MAX_ACCURACY_M = 100_000;
 
 /** How long a check-in waits for the phone to find its position. */
 export const LOCATION_TIMEOUT_MS = 5_000;
@@ -30,6 +35,10 @@ function toPosition(reading: Reading): Position | null {
     return null;
   }
   const accuracy = coords.accuracy;
+  // A number that is not finite, or a coarse guess, is not a usable position.
+  if (typeof accuracy === "number" && (!Number.isFinite(accuracy) || accuracy > MAX_ACCURACY_M)) {
+    return null;
+  }
   return {
     latitude: coords.latitude,
     longitude: coords.longitude,
@@ -77,6 +86,26 @@ export async function readPosition(
   return toPosition(known);
 }
 
+// --- "not now" on the explanation (remembered per person, so it is not asked at every check-in) ---
+
+const declinedKey = (userId: string) => `orgflow.location.declined.${userId}`;
+
+export async function explanationDeclined(userId: string): Promise<boolean> {
+  try {
+    return (await SecureStore.getItemAsync(declinedKey(userId))) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export async function rememberDeclined(userId: string): Promise<void> {
+  try {
+    await SecureStore.setItemAsync(declinedKey(userId), "1");
+  } catch {
+    // Not remembering only means the explanation is shown again.
+  }
+}
+
 export type PermissionState = "granted" | "ask" | "denied";
 
 /** ``ask`` only while the system has never been asked; after one answer it is ``granted`` or
@@ -97,11 +126,18 @@ export async function permissionState(): Promise<PermissionState> {
  * person agrees to be asked; it is called at most once, before the system question. */
 export async function currentLocation(
   confirmAsk: () => Promise<boolean> = async () => true,
+  /** The person said "not now" to the explanation before: do not show it again. */
+  alreadyDeclined = false,
+  onDeclined: () => void = () => undefined,
 ): Promise<LocationResult> {
   try {
     let state = await permissionState();
     if (state === "ask") {
-      if (!(await confirmAsk())) return { position: null, note: "denied" };
+      if (alreadyDeclined) return { position: null, note: "denied" };
+      if (!(await confirmAsk())) {
+        onDeclined();
+        return { position: null, note: "denied" };
+      }
       const answer = await ExpoLocation.requestForegroundPermissionsAsync();
       state = answer.granted ? "granted" : "denied";
     }

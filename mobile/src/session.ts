@@ -112,6 +112,9 @@ function hostOf(url: string): string {
   return url.replace(/^https?:\/\//, "");
 }
 
+/** How long sign-out waits for this phone to be removed from push before it signs out anyway. */
+export const SIGN_OUT_DEVICE_WAIT_MS = 3_000;
+
 export class SessionManager {
   private state: SessionState = {
     phase: "loading",
@@ -392,7 +395,18 @@ export class SessionManager {
     try {
       if (this.accessToken) {
         try {
-          await this.deps.beforeSignOut();
+          // Bounded: a slow server must not keep the person signed in.
+          let timer: ReturnType<typeof setTimeout> | undefined;
+          try {
+            await Promise.race([
+              this.deps.beforeSignOut(),
+              new Promise<void>((resolve) => {
+                timer = setTimeout(resolve, SIGN_OUT_DEVICE_WAIT_MS);
+              }),
+            ]);
+          } finally {
+            clearTimeout(timer);
+          }
         } catch {
           // Removing this phone from push must never keep a person signed in.
         }

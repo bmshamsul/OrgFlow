@@ -26,18 +26,12 @@ class Organization(BaseModel):
     timezone = models.CharField(max_length=64, default="UTC")  # IANA name
     language = models.CharField(max_length=16, default="en")
     weekly_off_days = models.JSONField(default=list, blank=True)  # subset of WEEKDAYS
-    # What a push message shows (BR-99): "minimal" (no text) or "title" (the notification title).
-    push_preview = models.CharField(max_length=10, default="minimal")
 
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=["singleton"], name="uniq_organization_singleton"),
             models.CheckConstraint(
                 condition=models.Q(singleton=True), name="chk_organization_singleton"
-            ),
-            models.CheckConstraint(
-                condition=models.Q(push_preview__in=["minimal", "title"]),
-                name="chk_organization_push_preview",
             ),
             models.CheckConstraint(
                 condition=models.Q(country="") | models.Q(country__regex=r"^[A-Z]{2}$"),

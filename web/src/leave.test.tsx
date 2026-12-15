@@ -239,19 +239,6 @@ describe("notifications", () => {
     expect(screen.getByTestId("push-preview-note").textContent).toContain("sends no push messages");
   });
 
-  it("names the title preview when the organization chose it", async () => {
-    const me = withLeave(APPLY);
-    server.use(
-      meHandler({ ...me, organization: { ...me.organization!, push_preview: "title" } }),
-      ...background(),
-      http.get("*/api/v1/notifications", () => page([])),
-    );
-    renderApp("/notifications");
-    expect((await screen.findByTestId("push-preview-note")).textContent).toContain(
-      "shows the notification title",
-    );
-  });
-
   it("says push is off when the feature is switched off", async () => {
     const me = withLeave(APPLY);
     server.use(

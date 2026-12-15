@@ -1168,7 +1168,6 @@ export type MeOrganization = {
     language: string;
     base_currency: string;
     weekly_off_days: Array<string>;
-    push_preview: string;
 };
 
 export type MeRole = {
@@ -1274,7 +1273,6 @@ export type Organization = {
     timezone: string;
     language: string;
     weekly_off_days: Array<string>;
-    push_preview: string;
     updated_at: string;
 };
 
@@ -1434,7 +1432,6 @@ export type PatchedOrganizationUpdate = {
     timezone?: string;
     language?: string;
     weekly_off_days?: Array<string>;
-    push_preview?: string;
 };
 
 export type PatchedRoleWrite = {

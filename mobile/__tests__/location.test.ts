@@ -85,6 +85,27 @@ describe("currentLocation", () => {
     expect(result.position?.accuracyM).toBe(0); // an unknown accuracy is sent as 0
   });
 
+  it("sends no position when the phone only has a network guess", async () => {
+    mocked.getForegroundPermissionsAsync.mockResolvedValue(permission("granted"));
+    mocked.getCurrentPositionAsync.mockResolvedValue(fix(300_000));
+    expect(await currentLocation()).toEqual({ position: null, note: "unavailable" });
+    mocked.getCurrentPositionAsync.mockResolvedValue(fix(Number.NaN));
+    expect(await currentLocation()).toEqual({ position: null, note: "unavailable" });
+  });
+
+  it("does not show the explanation again after the person said not now", async () => {
+    mocked.getForegroundPermissionsAsync.mockResolvedValue(permission("undetermined"));
+    const declined = jest.fn();
+    expect(await currentLocation(async () => false, false, declined)).toEqual({
+      position: null,
+      note: "denied",
+    });
+    expect(declined).toHaveBeenCalledTimes(1);
+    const asked = jest.fn(async () => true);
+    expect(await currentLocation(asked, true)).toEqual({ position: null, note: "denied" });
+    expect(asked).not.toHaveBeenCalled();
+  });
+
   it("goes on without a position when the person says no to the explanation", async () => {
     mocked.getForegroundPermissionsAsync.mockResolvedValue(permission("undetermined"));
     mocked.requestForegroundPermissionsAsync.mockClear();

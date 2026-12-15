@@ -37,7 +37,11 @@ from orgflow.modules.accounts.services import (
     reactivate_user,
     self_service_reset_available,
 )
-from orgflow.modules.accounts.sessions import revoke_all
+from orgflow.modules.accounts.sessions import (
+    is_mobile_session,
+    live_mobile_session_ids,
+    revoke_all,
+)
 
 __all__ = [
     "LOGIN_OUTCOMES",
@@ -74,5 +78,7 @@ __all__ = [
     "link_employee",
     "reactivate_user",
     "revoke_all",
+    "is_mobile_session",
+    "live_mobile_session_ids",
     "self_service_reset_available",
 ]

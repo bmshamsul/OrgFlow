@@ -35,6 +35,17 @@ describe("readBrowserPosition", () => {
     ).toBeNull();
   });
 
+  it("sends no position when the accuracy is a network guess or not a number", async () => {
+    const answer = (accuracy: number) => ({
+      getCurrentPosition: (ok: PositionCallback) =>
+        ok({ coords: { latitude: 1, longitude: 2, accuracy } } as GeolocationPosition),
+    });
+    expect(await readBrowserPosition(5000, answer(300_000))).toBeNull();
+    expect(await readBrowserPosition(5000, answer(Number.NaN))).toBeNull();
+    expect(await readBrowserPosition(5000, answer(Number.POSITIVE_INFINITY))).toBeNull();
+    expect((await readBrowserPosition(5000, answer(100_000)))?.accuracy_m).toBe(100_000);
+  });
+
   it("gives up when the browser never answers", async () => {
     vi.useFakeTimers();
     const pending = readBrowserPosition(POSITION_TIMEOUT_MS, { getCurrentPosition: () => {} });

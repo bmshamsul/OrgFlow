@@ -19,12 +19,11 @@ from orgflow.modules.modules import services as module_services
 from orgflow.modules.notifications import push
 from orgflow.modules.notifications.interface import notify
 from orgflow.modules.notifications.models import Notification, PushDelivery, PushDevice
-from orgflow.modules.organization import services as org_services
 from tests.leave_world import LeaveWorld, V
 
 pytestmark = pytest.mark.django_db
 
-TOKEN = "ExponentPushToken[abcdefghijklmnopqrstuv]"
+TOKEN = "ExponentPushToken[abcdefghijklmnopqrstuv]"  # secret-scan: allow (fake)
 OTHER = "ExponentPushToken[zyxwvutsrqponmlkjihgfe]"
 
 
@@ -176,17 +175,13 @@ def test_a_notification_queues_one_job_and_the_message_is_minimal(
     assert PushDelivery.objects.get().status == "sent"
 
 
-def test_the_title_preview_sends_only_the_notification_title(
+def test_the_message_never_carries_the_title_and_the_setting_is_gone(
     lw: LeaveWorld, expo: FakeExpo
 ) -> None:
-    org_services.update_organization({"push_preview": "title"}, actor=SYSTEM_ACTOR)
     register(lw)
-    send(lw, title="Leave approved")
+    send(lw, title="Leave approved for Maria Khan")
     run_jobs()
-    assert expo.messages[0]["body"] == "Leave approved" and expo.messages[0]["title"] == "OrgFlow"
-
-
-def test_the_preview_setting_is_validated_and_visible(lw: LeaveWorld) -> None:
+    assert "Maria" not in str(expo.messages) and "Leave approved" not in str(expo.messages)
     admin = lw.client("alice")
     lw.grant(
         "alice",
@@ -194,14 +189,10 @@ def test_the_preview_setting_is_validated_and_visible(lw: LeaveWorld) -> None:
         ("organization.profile.update", "organization"),
         ("organization.settings.manage", "organization"),
     )
-    assert admin.get(f"{V}organization").json()["push_preview"] == "minimal"
-    assert (
-        admin.patch(f"{V}organization", {"push_preview": "everything"}, format="json").status_code
-        == 400
-    )
-    assert (
-        admin.patch(f"{V}organization", {"push_preview": "title"}, format="json").status_code == 200
-    )
+    assert "push_preview" not in admin.get(f"{V}organization").json()
+    # The removed setting is not accepted any more.
+    sent = admin.patch(f"{V}organization", {"push_preview": "title"}, format="json")
+    assert sent.status_code == 400
 
 
 def test_no_device_means_no_job(lw: LeaveWorld, expo: FakeExpo) -> None:
@@ -376,7 +367,7 @@ def test_deactivating_the_account_ends_push(lw: LeaveWorld, expo: FakeExpo) -> N
 def test_the_token_never_reaches_the_audit_log_or_the_logs(
     lw: LeaveWorld, expo: FakeExpo, caplog: pytest.LogCaptureFixture, settings: Any
 ) -> None:
-    settings.ORGFLOW_EXPO_ACCESS_TOKEN = "secret-access-token-value"
+    settings.ORGFLOW_EXPO_ACCESS_TOKEN = "secret-access-token-value"  # secret-scan: allow (fake)
     caplog.set_level(logging.DEBUG)
     register(lw)
     expo.errors[TOKEN] = "DeviceNotRegistered"
@@ -449,3 +440,124 @@ def test_cleanup_forgets_old_rows(lw: LeaveWorld, expo: FakeExpo) -> None:
     PushDelivery.objects.update(created_at=old)
     PushDevice.objects.update(updated_at=old)
     assert push.prune() == 2
+
+
+# --- review fixes -------------------------------------------------------------------------------
+
+
+def test_environment_off_refuses_registration_hides_the_feature_and_skips_queued_jobs(
+    lw: LeaveWorld, expo: FakeExpo, settings: Any
+) -> None:
+    register(lw)
+    send(lw)
+    settings.ORGFLOW_PUSH_ENABLED = False
+    run_jobs()
+    assert expo.calls == []  # the job queued earlier sends nothing
+    refused = register(lw, token=OTHER)
+    assert refused.status_code == 403 and refused.json()["error"]["code"] == "FEATURE_DISABLED"
+    me = lw.client("dina").get(f"{V}me").json()
+    notifications = next(m for m in me["modules"] if m["key"] == "notifications")
+    assert "notifications.push" not in notifications["features"]
+    assert push.check_receipts([]) == 0
+
+
+def test_an_expired_mobile_session_ends_push_without_a_sign_out(
+    lw: LeaveWorld, expo: FakeExpo
+) -> None:
+    from orgflow.modules.accounts.models import AuthSession
+
+    register(lw)
+    AuthSession.objects.filter(user=lw.w.users["dina"]).update(
+        absolute_expires_at=clock.now() - dt.timedelta(minutes=1)
+    )
+    send(lw)
+    run_jobs()
+    assert expo.messages == [] and PushDevice.objects.get().is_active is False
+
+
+def test_a_session_without_a_current_refresh_token_ends_push(
+    lw: LeaveWorld, expo: FakeExpo
+) -> None:
+    from orgflow.modules.accounts.models import AuthToken
+
+    register(lw)
+    AuthToken.objects.filter(session__user=lw.w.users["dina"], kind="refresh").update(
+        expires_at=clock.now() - dt.timedelta(minutes=1)
+    )
+    send(lw)
+    run_jobs()
+    assert expo.messages == [] and PushDevice.objects.get().is_active is False
+
+
+def test_only_a_phone_session_can_register(lw: LeaveWorld) -> None:
+    from rest_framework.test import APIClient
+
+    login = sessions.start_web_session(lw.w.users["dina"])
+    from django.conf import settings as dj
+
+    web = APIClient(enforce_csrf_checks=True)
+    web.cookies[dj.ORGFLOW_SESSION_COOKIE] = login.cookie_value
+    token = web.get(f"{V}auth/csrf").json()["csrf_token"]
+    response = web.post(
+        f"{V}notifications/devices", {"expo_token": TOKEN}, format="json", HTTP_X_CSRFTOKEN=token
+    )
+    assert response.status_code == 400
+    assert response.json()["error"]["details"][0]["field"] == "session"
+    assert not PushDevice.objects.exists()
+
+
+def test_a_person_keeps_at_most_ten_active_devices(lw: LeaveWorld) -> None:
+    for i in range(12):
+        token = f"ExponentPushToken[device{i:02d}abcdefghijkl]"
+        assert register(lw, token=token).status_code == 200
+        PushDevice.objects.filter(expo_token=token).update(
+            last_seen_at=clock.now() + dt.timedelta(seconds=i)
+        )
+    active = PushDevice.objects.filter(is_active=True)
+    assert active.count() <= push.MAX_DEVICES_PER_USER
+    assert not PushDevice.objects.get(
+        expo_token="ExponentPushToken[device00abcdefghijkl]"  # secret-scan: allow (fake)
+    ).is_active
+
+
+def test_receipt_jobs_are_queued_per_batch_so_a_retry_does_not_lose_them(
+    lw: LeaveWorld, expo: FakeExpo, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    register(lw)
+    device = PushDevice.objects.get()
+    for i in range(100):  # 101 devices: two Expo batches
+        PushDevice.objects.create(
+            user=device.user,
+            session=device.session,
+            expo_token=f"ExponentPushToken[retry{i:04d}abcdefghij]",
+        )
+    send(lw)
+    Job.objects.all().delete()
+    ids = [str(Notification.objects.get().pk)]
+    calls = {"n": 0}
+    real = expo.__call__
+
+    def flaky(url: str, body: Any) -> Any:
+        if url.endswith("/send"):
+            calls["n"] += 1
+            if calls["n"] == 2:
+                raise TransientError("boom")
+        return real(url, body)
+
+    monkeypatch.setattr(push, "post_json", flaky)
+    with pytest.raises(TransientError):
+        push.send(ids)
+    first_batch = PushDelivery.objects.count()
+    assert first_batch == 100
+    queued = list(Job.objects.filter(task=push.RECEIPT_TASK))
+    assert sum(len(j.args["delivery_ids"]) for j in queued) == 100
+
+
+def test_deactivating_the_account_switches_the_device_off_when_a_notification_is_pending(
+    lw: LeaveWorld, expo: FakeExpo
+) -> None:
+    register(lw)
+    send(lw)  # queued while the account is active
+    account_services.deactivate_user(lw.w.users["dina"].pk, actor=SYSTEM_ACTOR)
+    run_jobs()
+    assert expo.messages == [] and PushDevice.objects.get().is_active is False

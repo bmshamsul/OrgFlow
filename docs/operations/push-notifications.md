@@ -6,12 +6,14 @@ else in OrgFlow works without it (DR-07, DR-47; decision register Part H, 2026-1
 ## What you get
 
 - The OrgFlow Android app can show a phone notification when something needs a person: an approval
-  waiting, a request decided, a reminder. The organization decides what the message shows (Settings >
-  Organization > "What a push message shows"): by default only "You have a new notification" with no
-  details; optionally the notification title. The full text always stays in the app (BR-99).
+  waiting, a request decided, a reminder. The message always says only "You have a new notification".
+  It never carries the title or text of the notification, because titles can name people and a
+  message can appear on a locked screen. The text stays in the app (BR-99). Showing titles would need
+  your written acceptance (BR-99 says "unless the PO accepts richer content") and a code change; it is
+  not available.
 - Messages are delivered by the **Expo push service**, which hands them to Google's Firebase Cloud
-  Messaging (FCM). The OrgFlow server sends only a short message and a notification ID; it never
-  sends personal or payroll data.
+  Messaging (FCM). The OrgFlow server sends only the fixed message, the notification ID and an in-app
+  link. The Expo push token and device details go to Expo; no notification text does.
 - The web app has no push. Its Notifications page shows whether push is on for the organization.
 - Check-in and check-out also read the phone's location (once, after an explanation), to flag a
   check-in away from the branch. This needs no credentials.
@@ -75,8 +77,8 @@ cd android && ./gradlew app:assembleRelease    # or assembleDebug for testing
 
 The build refuses to continue if `ORGFLOW_GOOGLE_SERVICES_JSON` names a file that does not exist or the
 project ID is not a UUID. Without both values the build is the same as before: the app starts and
-works, and Me > "Notifications on this phone" says "Push notifications are not set up on this
-server's app build." Install the APK on the phone as before.
+works, and Me > "Notifications on this phone" says "Push notifications are not set up in this app
+build." Install the APK on the phone as before.
 
 ### 6. Server settings
 
@@ -102,6 +104,9 @@ server's app build." Install the APK on the phone as before.
 ## Location (no setup)
 
 The first check-in or check-out shows an explanation, then Android's own question. If the person
+chooses "Not now" on the explanation, it is not shown again on that phone; they can allow location
+later in Android's app settings, and the next check-in then uses it. A position the phone calls
+less precise than 100 km (a guess from the network) is treated as no position. If the person
 agrees, latitude, longitude and accuracy are sent with the record; if not, or if the phone cannot find
 its position within about 5 seconds, the record is made without a position and a short note says so.
 The app asks for the foreground location only (`ACCESS_COARSE_LOCATION` and `ACCESS_FINE_LOCATION`), never in the background. A check-in
@@ -112,5 +117,7 @@ On the web the browser asks itself; the web page's `Permissions-Policy` allows l
 
 - The Expo push token addresses one phone. It is stored on the server, never shown in the API, never written to the audit log, logs or job arguments.
 - Each message carries the notification ID and an in-app link; the app opens a screen only for links it knows.
-- The Firebase key (value 3) and the Expo access token (value 4) are secrets. They are never committed (the repository's secret scan and `.gitignore` cover `mobile/credentials/`).
-- Switching push off (Modules, or `ORGFLOW_PUSH_ENABLED=false`) stops sending at once; queued jobs are skipped.
+- Delivery is at least once: if a request to Expo times out after Expo accepted it, the retry can send that batch again, so a phone may rarely show the same message twice.
+- A phone stops receiving push when its sign-in ends in any way: sign-out, password reset, deactivation, or expiry of the session (30 days without use, 90 days at most). A person may have at most 10 active phones; the least recently used is switched off beyond that. Only the phone app can register, not a web session.
+- The Firebase key (value 3) and the Expo access token (value 4) are secrets. They are never committed: `.gitignore` excludes `mobile/credentials/` (except its README), and the secret scan reads tracked files.
+- Switching push off (Modules, or `ORGFLOW_PUSH_ENABLED=false`) stops sending at once; queued jobs are skipped. With `ORGFLOW_PUSH_ENABLED=false` registration is refused with `FEATURE_DISABLED` and `/me` no longer lists `notifications.push`, so the app shows push as unavailable.

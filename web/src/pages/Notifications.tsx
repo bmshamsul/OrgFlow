@@ -27,7 +27,6 @@ function PushStatus() {
   const on = Boolean(
     me?.modules.find((m) => m.key === "notifications")?.features.includes("notifications.push"),
   );
-  const title = me?.organization?.push_preview === "title";
   return (
     <SectionCard title={t("pushTitle")} className="push-status">
       <p className="push-status-line" data-testid="push-status">
@@ -36,7 +35,7 @@ function PushStatus() {
       </p>
       {on ? (
         <p className="muted" data-testid="push-preview-note">
-          {title ? t("pushOnTitle") : t("pushOnMinimal")} {t("pushNoWeb")}
+          {t("pushOnMinimal")} {t("pushNoWeb")}
         </p>
       ) : null}
     </SectionCard>

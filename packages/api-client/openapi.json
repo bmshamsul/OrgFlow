@@ -14422,16 +14422,12 @@
                         "items": {
                             "type": "string"
                         }
-                    },
-                    "push_preview": {
-                        "type": "string"
                     }
                 },
                 "required": [
                     "base_currency",
                     "language",
                     "name",
-                    "push_preview",
                     "timezone",
                     "weekly_off_days"
                 ]
@@ -14786,9 +14782,6 @@
                             "type": "string"
                         }
                     },
-                    "push_preview": {
-                        "type": "string"
-                    },
                     "updated_at": {
                         "type": "string",
                         "format": "date-time"
@@ -14804,7 +14797,6 @@
                     "legal_name",
                     "name",
                     "phone",
-                    "push_preview",
                     "timezone",
                     "updated_at",
                     "website",
@@ -15218,9 +15210,6 @@
                         "items": {
                             "type": "string"
                         }
-                    },
-                    "push_preview": {
-                        "type": "string"
                     }
                 }
             },
