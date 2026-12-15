@@ -1,6 +1,6 @@
 # Background Job Architecture
 
-Status: PROPOSED (refines ADR-005 sub-decision DR-03). No job code exists. Phase 1 needs no queue; it implements only the module gate decorator and event gating (tested by calling task functions directly). The queue is introduced in Phase 2 after a spike that must pass the acceptance tests in section 7.
+Status: PROPOSED (refines ADR-005 sub-decision DR-03). **Implemented 2026-12-15 (P2-E) as fallback 1 of section 5, an in-house PostgreSQL table queue; see section 8.** The text below is the original evaluation and is kept as written. Phase 1 needs no queue; it implements only the module gate decorator and event gating (tested by calling task functions directly). The queue is introduced in Phase 2 after a spike that must pass the acceptance tests in section 7.
 
 ## 1. Workload (assumption, DR-26)
 | Job | Expected size | Frequency |
@@ -60,3 +60,15 @@ The interface (`enqueue(task, args, run_at, lock, module)`, `run_worker()`, `per
 9. `pg_dump`/restore round trip leaves a consistent queue.
 10. Memory/connection use of web + worker fits the 2 vCPU / 4 GB sizing.
 If tests 2-4 fail irreparably, use fallback 1 or 2 and record a superseding ADR.
+
+
+## 8. Implementation (P2-E, 2026-12-15)
+Fallback 1 was built instead of adding Procrastinate, because the dependency rule forbids new packages without PO approval and the queue is about 300 lines. Code: `backend/orgflow/modules/jobs/`.
+* **Tables:** `Job` (task, module, args JSON of IDs only, run_at, lock, status queued/running/succeeded/failed/skipped, attempts, max_attempts, last_error, heartbeat_at, started_at, finished_at, request_id) and `PeriodicRun` (when a periodic task was last put on the queue). A partial unique index allows one running job per non-empty `lock`.
+* **Enqueue:** `jobs.interface.enqueue(task, args, module=..., run_at=None, lock=None)` is an insert in the caller's transaction, so it disappears on rollback (acceptance test 2: pattern 1 is transactional here; critical work still keeps its state in the domain row). It refuses unknown tasks, a task of another module, argument names that look like secrets, arguments over 4 KB, and a disabled module or feature.
+* **Tasks:** `@task(name, module=, feature=, max_attempts=, backoff=)` in `orgflow/modules/<key>/jobs.py`, wrapped by the job gate (`module_task`): a disabled module or feature gives status `skipped` and the reason (`MODULE_DISABLED`, `FEATURE_DISABLED`) in `last_error`. `@periodic(every=timedelta)` above `@task` schedules it; the worker puts a due periodic task on the queue once, however long it was down (tasks compute what is due from data). A module that uses `jobs` declares it in `consumes`.
+* **Worker:** `manage.py jobs_worker` (`--once` for checks). It claims with `SELECT ... FOR UPDATE SKIP LOCKED` in a short transaction, runs the task outside any transaction, and a heartbeat thread refreshes `heartbeat_at` every 15 s. Every 15 s it recovers jobs whose heartbeat is older than 2 minutes (queued again, or failed when attempts are used up) and schedules due periodic tasks. A late result of a recovered attempt is ignored (the write is keyed by the attempt number). SIGTERM finishes the running job, then exits.
+* **Retries:** `TransientError`, connection and timeout errors and database operational errors retry with exponential backoff (base 30 s unless the task says otherwise, doubled per attempt, capped at one hour) up to `max_attempts`; every other exception, and `PermanentError`, fails the job at once.
+* **Failed jobs:** `GET /api/v1/jobs/failed` (`jobs.failed.view`) and `POST /api/v1/jobs/failed/{id}/retry` (`jobs.failed.retry`, audited as `job.retry`), both organization-only and in the Administrator baseline. Web: Settings, Background jobs. Android: Administration, Background jobs. Finished jobs are pruned daily (succeeded and skipped after 14 days, failed after 90).
+* **Periodic tasks now on the queue:** `approvals.reroute_unavailable` (hourly), `approvals.remind_waiting` (hourly), `attendance.auto_close` (hourly), `attendance.checkout_reminders` (15 min), `files.purge_unlinked` (daily), `hr.onboarding_reminders` (hourly), `hr.document_expiry_reminders` (6 h), `jobs.prune` (daily). The systemd timers for the first three were removed; their management commands remain.
+* **Tests:** `tests/test_jobs.py` covers acceptance tests 2 to 8 (rollback, two workers and 1,000 jobs exactly once, a killed worker recovered through a stale heartbeat, retry and backoff, periodic catch-up, a disabled module or feature, the failed list and its retry). Tests 1, 9 and 10 (production roles, dump and restore, memory) are covered by the rehearsal scripts and remain to be repeated on the VM.

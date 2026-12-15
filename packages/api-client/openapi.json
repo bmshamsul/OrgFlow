@@ -6929,6 +6929,108 @@
                 "x-orgflow-access": "permission:people.employee.view"
             }
         },
+        "/api/v1/jobs/failed": {
+            "get": {
+                "operationId": "jobsFailedList",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Failed background jobs, newest first",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page number"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page_size",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page size (max 100)"
+                    }
+                ],
+                "tags": [
+                    "jobs"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/FailedJobPage"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "jobs",
+                "x-orgflow-access": "permission:jobs.failed.view"
+            }
+        },
+        "/api/v1/jobs/failed/{job_id}/retry": {
+            "post": {
+                "operationId": "jobsFailedRetry",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Queue a failed job again",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "job_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "jobs"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/FailedJob"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "jobs",
+                "x-orgflow-access": "permission:jobs.failed.retry"
+            }
+        },
         "/api/v1/leave/applications": {
             "get": {
                 "operationId": "leaveApplicationsList",
@@ -12484,6 +12586,80 @@
                 },
                 "required": [
                     "error"
+                ]
+            },
+            "FailedJob": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "task": {
+                        "type": "string"
+                    },
+                    "module": {
+                        "type": "string"
+                    },
+                    "args": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "attempts": {
+                        "type": "integer"
+                    },
+                    "max_attempts": {
+                        "type": "integer"
+                    },
+                    "last_error": {
+                        "type": "string"
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "finished_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "args",
+                    "attempts",
+                    "created_at",
+                    "finished_at",
+                    "id",
+                    "last_error",
+                    "max_attempts",
+                    "module",
+                    "task"
+                ]
+            },
+            "FailedJobPage": {
+                "type": "object",
+                "properties": {
+                    "count": {
+                        "type": "integer"
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "page_size": {
+                        "type": "integer"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/FailedJob"
+                        }
+                    }
+                },
+                "required": [
+                    "count",
+                    "page",
+                    "page_size",
+                    "results"
                 ]
             },
             "FileInfo": {

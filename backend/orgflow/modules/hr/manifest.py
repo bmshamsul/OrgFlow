@@ -14,6 +14,7 @@ MANIFEST = ModuleManifest(
         "files": ("hr.document", "hr.field_file"),
         "notifications": (),
         "audit": (),
+        "jobs": (),
     },
     events_consumed=("people.employee_changed",),
     features=(

@@ -6,6 +6,7 @@ import { ToastProvider } from "./components/Toast";
 import { Loading } from "./components/ui";
 import { can } from "./permissions";
 import { AuditLog, LoginHistory } from "./pages/Audit";
+import { JobsPage } from "./pages/Jobs";
 import { ForcedPasswordChange, ForgotPassword, Login, ResetPassword } from "./pages/Auth";
 import { EmployeeCreate, EmployeeDetail, EmployeeList } from "./pages/Employees";
 import { ApprovalDetail, ApprovalsPage } from "./pages/Approvals";
@@ -204,6 +205,14 @@ function AppRoutes() {
           element={
             <Guard permission="audit.log.view">
               <AuditLog />
+            </Guard>
+          }
+        />
+        <Route
+          path="settings/jobs"
+          element={
+            <Guard permission="jobs.failed.view">
+              <JobsPage />
             </Guard>
           }
         />

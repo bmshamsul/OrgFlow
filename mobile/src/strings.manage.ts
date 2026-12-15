@@ -15,6 +15,8 @@ export const manageEn = {
   adminModulesHint: "Turn business areas on or off",
   adminAudit: "Audit log",
   adminAuditHint: "Who changed what, and when",
+  adminJobs: "Background jobs",
+  adminJobsHint: "Reminders and clean-ups that failed",
   adminLogins: "Login history",
   adminLoginsHint: "Every sign-in attempt",
   notAllowed: "You do not have permission to open this page.",

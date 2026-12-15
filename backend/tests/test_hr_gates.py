@@ -107,7 +107,7 @@ def test_the_permission_metadata_is_as_designed(hw: HrWorld) -> None:
 def test_hr_depends_on_people_and_consumes_the_platform_services() -> None:
     manifest = current().registry.get("hr")
     assert manifest.requires == ("people",) and manifest.available
-    assert set(manifest.consumes) == {"files", "notifications", "audit"}
+    assert set(manifest.consumes) == {"files", "notifications", "audit", "jobs"}
     assert set(manifest.consumes["files"]) == {"hr.document", "hr.field_file"}
     assert [f.key for f in manifest.features] == ["profiles", "documents", "history", "onboarding"]
 

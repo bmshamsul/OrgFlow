@@ -260,7 +260,30 @@ class OnboardingTask(BaseModel):
         "accounts.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
     )
     note = models.CharField(max_length=500, blank=True, default="")
+    # Reminders already sent (the due-soon notice once; the overdue notice once a day, at most 3).
+    due_reminded_on = models.DateField(null=True, blank=True)
+    overdue_reminders = models.PositiveSmallIntegerField(default=0, db_default=0)
+    overdue_reminded_on = models.DateField(null=True, blank=True)
 
     class Meta:
         ordering = ("order", "id")
         indexes = [models.Index(fields=["assignee_user", "done_at"], name="idx_onbtask_assignee")]
+
+
+class DocumentExpiryReminder(BaseModel):
+    """A reminder already sent: one per document, expiry date and bucket (30 or 7 days), so a
+    renewed document (new expiry date) is reminded again and nothing is sent twice."""
+
+    document = models.ForeignKey(
+        EmployeeDocument, on_delete=models.CASCADE, related_name="expiry_reminders"
+    )
+    expires_on = models.DateField()
+    bucket = models.PositiveSmallIntegerField()
+    sent_on = models.DateField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["document", "expires_on", "bucket"], name="uniq_docexpiry_reminder"
+            )
+        ]

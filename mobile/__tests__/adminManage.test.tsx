@@ -824,3 +824,61 @@ describe("direct links", () => {
     expect(fake.calls("GET", /\/modules$/)).toHaveLength(0);
   });
 });
+
+describe("background jobs", () => {
+  const job = (id: string, extra: Record<string, unknown> = {}) => ({
+    id,
+    task: "files.purge_unlinked",
+    module: "files",
+    args: {},
+    attempts: 2,
+    max_attempts: 2,
+    last_error: "OperationalError: the database went away",
+    created_at: "2026-12-13T03:40:00Z",
+    finished_at: "2026-12-13T03:41:00Z",
+    ...extra,
+  });
+
+  it("is listed for people who may view failed jobs, with the error and a retry", async () => {
+    server.me = meBody({
+      modules,
+      permissions: { "jobs.failed.view": all, "jobs.failed.retry": all },
+    });
+    fake.failedJobs = [job("j1"), job("j2", { task: "x.unknown", last_error: "ValueError: bad" })];
+    await openArea("admin-jobs");
+    const row = await screen.findByTestId("job-j1");
+    expect(within(row).getByText("Remove unattached uploads")).toBeTruthy();
+    expect(within(row).getByText(/the database went away/)).toBeTruthy();
+    expect(within(row).getByText(/2 of 2 tries/)).toBeTruthy();
+    expect(within(screen.getByTestId("job-j2")).getByText("x.unknown")).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId("job-retry-j1"));
+    expect(await screen.findByText("The job is queued again")).toBeTruthy();
+    await waitFor(() => expect(screen.queryByTestId("job-j1")).toBeNull());
+    expect(fake.calls("POST", /\/jobs\/failed\/j1\/retry$/)).toHaveLength(1);
+    expect(screen.getByTestId("job-j2")).toBeTruthy();
+  });
+
+  it("shows no retry without the retry permission, and says when nothing failed", async () => {
+    server.me = meBody({ modules, permissions: { "jobs.failed.view": all } });
+    fake.failedJobs = [job("j1")];
+    await openArea("admin-jobs");
+    await screen.findByTestId("job-j1");
+    expect(screen.queryByTestId("job-retry-j1")).toBeNull();
+  });
+
+  it("shows an empty state when no job failed", async () => {
+    server.me = meBody({ modules, permissions: { "jobs.failed.view": all } });
+    await openArea("admin-jobs");
+    expect(await screen.findByTestId("jobs-empty")).toBeTruthy();
+  });
+
+  it("does not list the area without the view permission", async () => {
+    server.me = meBody({ modules, permissions: { "accounts.user.view": all } });
+    await app();
+    await signIn();
+    await fireEvent.press(await screen.findByTestId("section-profile"));
+    await screen.findByTestId("section-administration");
+    expect(screen.queryByTestId("admin-jobs")).toBeNull();
+  });
+});

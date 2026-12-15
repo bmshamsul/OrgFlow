@@ -2,6 +2,7 @@
 (S1), audit masking (S4), open checklists (S5), the saved-values response (S6), the label rule (S7),
 notification links (S2), the dry-run file check and query counts."""
 
+import datetime as dt
 import threading
 from pathlib import Path
 from typing import Any
@@ -483,8 +484,8 @@ def test_hr_lists_do_not_grow_with_the_data(hw: HrWorld, path: str) -> None:
 # --- S8 -----------------------------------------------------------------------------------------
 
 
-def test_the_reroute_timer_runs_hourly() -> None:
-    timer = Path(__file__).resolve().parents[2] / "deploy/systemd/orgflow-approvals-reroute.timer"
-    lines = [ln.strip() for ln in timer.read_text().splitlines()]
-    assert "OnCalendar=hourly" in lines
-    assert not any(ln.startswith("OnCalendar=*-*-*") for ln in lines)
+def test_the_reroute_runs_hourly_as_a_periodic_job() -> None:
+    from orgflow.modules.jobs import registry
+
+    spec = registry.get("approvals.reroute_unavailable")
+    assert spec is not None and spec.every == dt.timedelta(hours=1) and spec.module == "approvals"

@@ -72,8 +72,8 @@ export function routeForLink(link: string): string | null {
   // Onboarding (HR): assignees open their tasks, HR opens the employee's onboarding tab.
   const myHr = /^\/my-hr(?:\?tab=([a-z]+))?$/.exec(link);
   if (myHr) return myHr[1] ? `/hr/me?tab=${myHr[1]}` : "/hr/me";
-  const onboarding = /^\/employees\/([^/?#]+)\?tab=onboarding$/.exec(link);
-  if (onboarding) return `/employee/${onboarding[1]}?tab=onboarding`;
+  const onboarding = /^\/employees\/([^/?#]+)\?tab=(onboarding|documents)$/.exec(link);
+  if (onboarding) return `/employee/${onboarding[1]}?tab=${onboarding[2]}`;
   return null;
 }
 

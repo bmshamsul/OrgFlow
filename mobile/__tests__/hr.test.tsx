@@ -211,6 +211,8 @@ describe("file cache and links", () => {
     expect(routeForLink("/employees/0194c4a2-8b1e-7f00-8a3c-0000000000a1?tab=onboarding")).toBe(
       "/employee/0194c4a2-8b1e-7f00-8a3c-0000000000a1?tab=onboarding",
     );
+    expect(routeForLink("/my-hr?tab=documents")).toBe("/hr/me?tab=documents");
+    expect(routeForLink("/employees/e5?tab=documents")).toBe("/employee/e5?tab=documents");
     expect(routeForLink("/employees/e5?tab=access")).toBeNull();
     expect(routeForLink("https://evil.example/my-hr")).toBeNull();
   });

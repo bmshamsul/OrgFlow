@@ -20,6 +20,7 @@ import {
   MapPin,
   Menu as MenuIcon,
   Network,
+  Cog,
   Settings2,
   Share2,
   ScrollText,
@@ -198,6 +199,12 @@ export function navigation(me: ReturnType<typeof useSession>["me"], pending = 0)
           visible: approvals && can(me, "approvals.workflow.manage"),
         },
         { to: "/audit", label: "auditLog", icon: ScrollText, visible: can(me, "audit.log.view") },
+        {
+          to: "/settings/jobs",
+          label: "jobsNav",
+          icon: Cog,
+          visible: can(me, "jobs.failed.view"),
+        },
         {
           to: "/login-history",
           label: "loginHistory",

@@ -436,6 +436,16 @@ MATRIX: dict[tuple[str, str], Spec] = {
         "org", "modules.config.manage", path=lambda c, i: V + "modules/tasks/disable", ok=409
     ),
     # audit
+    # jobs
+    ("GET", "api/v1/jobs/failed"): Spec(
+        "org", "jobs.failed.view", path=lambda c, i: V + "jobs/failed"
+    ),
+    ("POST", "api/v1/jobs/failed/<str:job_id>/retry"): Spec(
+        "org",
+        "jobs.failed.retry",
+        path=lambda c, i: f"{V}jobs/failed/{c.target['failed_job'].pk}/retry",
+        writes=True,
+    ),
     ("GET", "api/v1/audit-entries"): Spec(
         "org", "audit.log.view", path=lambda c, i: V + "audit-entries"
     ),
@@ -1123,6 +1133,7 @@ def _ctx() -> Ctx:
     _leave_setup(c)
     _hr_setup(c)
     _attendance_setup(c)
+    c.target["failed_job"] = _failed_job()
     return c
 
 
@@ -1232,6 +1243,14 @@ def _bob_open(c: Ctx, want_open: bool) -> dict[str, Any]:
             employee=bob, work_date=now.date(), check_in_at=now, source="mobile", received_at=now
         )
     return {}
+
+
+def _failed_job() -> Any:
+    from orgflow.modules.jobs.models import Job
+
+    return Job.objects.create(
+        task="files.purge_unlinked", module="files", status="failed", last_error="boom"
+    )
 
 
 def _attendance_setup(c: Ctx) -> None:

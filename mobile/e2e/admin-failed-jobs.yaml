@@ -1,0 +1,35 @@
+# Background jobs (P2-E): the Administrator opens the failed jobs, sees the seeded one with its error
+# and queues it again. Run by scripts/e2e-mobile.sh as the Administrator account (the baseline holds
+# jobs.failed.view and jobs.failed.retry). Needs one failed job (task files.purge_unlinked).
+# Env: SERVER, HOST, EMAIL, PASSWORD (as for connect-and-sign-in.yaml).
+appId: dev.orgflow.mobile
+---
+- launchApp:
+    clearState: true
+- runFlow: connect-and-sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: "section-profile"
+    timeout: 15000
+- tapOn:
+    id: "section-profile"
+- scrollUntilVisible:
+    element:
+      id: "admin-jobs"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "admin-jobs"
+- extendedWaitUntil:
+    visible: "Remove unattached uploads"
+    timeout: 15000
+- assertVisible: ".*seeded failure for the flow.*"
+- takeScreenshot: admin-40-failed-jobs
+- tapOn: "Try again"
+- extendedWaitUntil:
+    visible: "The job is queued again"
+    timeout: 10000
+- extendedWaitUntil:
+    visible: "No failed jobs"
+    timeout: 10000
+- takeScreenshot: admin-41-no-failed-jobs

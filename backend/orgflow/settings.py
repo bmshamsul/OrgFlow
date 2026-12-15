@@ -27,6 +27,7 @@ INSTALLED_APPS = [
     "drf_spectacular",
     "orgflow.modules.modules",
     "orgflow.modules.audit",
+    "orgflow.modules.jobs",
     "orgflow.modules.organization",
     "orgflow.modules.people",
     "orgflow.modules.accounts",

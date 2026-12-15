@@ -23,9 +23,9 @@ Pre-checks: read release notes (supported PostgreSQL version, migration notes, m
 2. Download release tarball and checksum; verify.
 3. Extract to `/opt/orgflow/releases/<new>`; build virtualenv with locked dependencies (while the old release still serves).
 4. Add new/changed variables to `/etc/orgflow/orgflow.env`.
-5. (There is no worker service in Phase 1.)
+5. The worker (`orgflow-worker`) runs the background jobs; `deploy/upgrade.sh` restarts it with the web service. Jobs are in the database: a job that was running during the restart is taken back after two minutes (heartbeat) and runs again, which tasks allow because each is safe to run twice.
 6. Run migrations from the new release as migrator: `manage.py migrate` (check `manage.py showmigrations` and that the plan matches release notes first).
-7. Switch: `ln -sfn /opt/orgflow/releases/<new> /opt/orgflow/current`; `systemctl restart orgflow-web`; reload nginx if config changed.
+7. Switch: `ln -sfn /opt/orgflow/releases/<new> /opt/orgflow/current`; `systemctl restart orgflow-web orgflow-worker`; reload nginx if config changed.
 8. Run smoke tests (verification checklist subset): health, login, module list, one write in a safe test record, file download.
 9. Keep previous release directory for rollback; remove releases older than the last two after a week.
 Scripted version: `deploy/upgrade.sh --tarball <file>` performs steps 1-8: checksum, extract, hash-pinned virtualenv, `check`, backup, migration plan with a confirmation prompt, migrate and grants as the schema owner (password asked on the terminal), switch, restart, smoke test (`/api/v1/health` over the socket plus `orgflow_verify_install`). **If the smoke test fails after the switch, the script switches back to the previous release by itself** and prints the backup to restore if the migrations were not backward compatible. The database is never restored automatically.

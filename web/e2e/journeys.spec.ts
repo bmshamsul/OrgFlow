@@ -1676,3 +1676,37 @@ test("attendance pages fit a phone-sized screen and keep their contrast in dark 
   await expectAccessible(admin);
   await admin.context().close();
 });
+
+test("an administrator sees a failed background job and queues it again", async ({
+  browser,
+  problems,
+}) => {
+  const page = await signedInPage(browser, OPERATOR, problems);
+  await goTo(page, "Background jobs");
+  await expect(page.getByRole("heading", { name: "Background jobs", level: 1 })).toBeVisible();
+  const row = page.getByRole("row", { name: /Remove unattached uploads/ });
+  await expect(row).toContainText("seeded failure for the journey");
+  await expect(row).toContainText("2 of 2");
+  await expectAccessible(page);
+  await row.getByRole("button", { name: "Try Remove unattached uploads again" }).click();
+  await expect(page.getByText("The job is queued again")).toBeVisible();
+  await expect(page.getByText("No failed jobs")).toBeVisible();
+  await expectAccessible(page);
+  await page.context().close();
+});
+
+test("background jobs are not offered to someone without the permission", async ({
+  browser,
+  problems,
+}) => {
+  const page = await signedInPage(browser, EMPLOYEE, problems);
+  await openNavigation(page);
+  await expect(
+    page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", {
+      name: "Background jobs",
+    }),
+  ).toHaveCount(0);
+  await page.goto("/settings/jobs");
+  await expect(page.getByRole("heading", { name: "Background jobs" })).toHaveCount(0);
+  await page.context().close();
+});

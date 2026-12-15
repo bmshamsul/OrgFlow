@@ -14,6 +14,7 @@ MANIFEST = ModuleManifest(
         "approvals": ("attendance.correction",),
         "notifications": (),
         "audit": (),
+        "jobs": (),
     },
     features=(
         FeatureSpec("checkin", "Check-in"),

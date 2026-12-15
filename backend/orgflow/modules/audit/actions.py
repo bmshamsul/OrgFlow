@@ -113,6 +113,7 @@ _ENTRIES: tuple[tuple[str, str], ...] = (
     ("onboarding_task.update", "An onboarding task was marked done or not done, or noted."),
     # Attendance (P2-D). Routine check-ins and check-outs are not audited: the record is the trail.
     ("attendance_record.manual", "An attendance record was added on behalf of an employee."),
+    ("job.retry", "A failed background job was queued again."),
     ("attendance_record.auto_close", "An open check-in was closed automatically (incomplete)."),
     ("attendance_correction.create", "An attendance correction was requested."),
     ("attendance_correction.approve", "An attendance correction was approved and applied."),

@@ -65,12 +65,13 @@ unset ORGFLOW_MIGRATOR_PASSWORD
 log "7/9 switch and restart"
 STAGE_NOTE="migrated, switching"; switch_to "$RELEASE"
 "$SYSTEMCTL" restart orgflow-web
+"$SYSTEMCTL" restart orgflow-worker || log "the worker did not restart (is orgflow-worker.service installed?)"
 log "8/9 smoke test"
 if wait_healthy && ( cd "$RELEASE/backend" && "$RELEASE/venv/bin/python" manage.py orgflow_verify_install ${ORGFLOW_VERIFY_ARGS:-} >/dev/null ); then
   log "smoke test passed"; echo "$PREVIOUS" >"$ROOT/.previous"   # recorded only for a release that works
 else
   log "SMOKE TEST FAILED: switching back to ${PREVIOUS:-nothing}"
-  if [ -n "$PREVIOUS" ]; then switch_to "$PREVIOUS"; "$SYSTEMCTL" restart orgflow-web; wait_healthy && log "previous release serves again" || log "previous release does NOT answer: investigate now"; fi
+  if [ -n "$PREVIOUS" ]; then switch_to "$PREVIOUS"; "$SYSTEMCTL" restart orgflow-web; "$SYSTEMCTL" restart orgflow-worker || true; wait_healthy && log "previous release serves again" || log "previous release does NOT answer: investigate now"; fi
   log "The OLD code now runs on the NEW schema. That is safe only if the new migrations were additive. If in doubt, stop the service and restore the database from $BACKUP (deploy/bin/orgflow-restore; confirm the target first); anything written since the backup is lost."
   STAGE_NOTE="smoke test failed, switched back"
   exit 1

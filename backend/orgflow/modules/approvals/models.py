@@ -169,6 +169,9 @@ class ApprovalStep(BaseModel):
     decision = models.CharField(max_length=10, choices=Decision.choices, null=True, blank=True)  # noqa: DJ001
     comment = models.TextField(max_length=2000, blank=True, default="")
     decided_at = models.DateTimeField(null=True, blank=True)
+    # Reminders to the approver while the step waits (at most three, one per day).
+    reminders_sent = models.PositiveSmallIntegerField(default=0, db_default=0)
+    last_reminded_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ("level_order", "created_at", "id")

@@ -375,14 +375,19 @@ def test_the_demo_commands_refuse_to_run_in_production(aw: AttWorld) -> None:
             call_command(name)
 
 
-def test_the_auto_close_timer_runs_the_command_hourly() -> None:
+def test_the_auto_close_runs_hourly_as_a_periodic_job_and_the_command_remains() -> None:
     from pathlib import Path
 
+    from orgflow.modules.jobs import registry
+
+    spec = registry.get("attendance.auto_close")
+    assert spec is not None and spec.every == dt.timedelta(hours=1)
+    assert spec.module == "attendance" and spec.feature == "attendance.checkin"
     systemd = Path(__file__).resolve().parents[2] / "deploy/systemd"
-    timer = (systemd / "orgflow-attendance-autoclose.timer").read_text().splitlines()
-    assert "OnCalendar=hourly" in [line.strip() for line in timer]
-    service = (systemd / "orgflow-attendance-autoclose.service").read_text()
-    assert "orgflow-manage attendance_auto_close" in service
-    assert "ProtectSystem=strict" in service and "NoNewPrivileges=yes" in service
+    worker = (systemd / "orgflow-worker.service").read_text()
+    assert "jobs_worker" in worker and "Restart=always" in worker
+    assert "ReadWritePaths=/var/lib/orgflow/files" in worker
+    assert "ProtectSystem=strict" in worker and "NoNewPrivileges=yes" in worker
+    assert not (systemd / "orgflow-attendance-autoclose.timer").exists()  # the worker runs it
     guide = (systemd.parents[1] / "docs/operations/deployment-guide.md").read_text()
-    assert "orgflow-attendance-autoclose.timer" in guide
+    assert "orgflow-worker" in guide

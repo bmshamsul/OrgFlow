@@ -211,4 +211,12 @@ print('hr module on; required onboarding field T-shirt size; default template E2
 sleep 3  # the API re-reads module state every ORGFLOW_MODULE_STATE_TTL_SECONDS (2 s by default)
 echo "== flow: HR: add an employee with a required HR field, then mark an onboarding task done"
 "$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" "${ADMIN[@]}" hr-onboarding.yaml
+# Background jobs (P2-E): one failed job for the Administrator to list and queue again.
+ORGFLOW_DB_USER=orgflow_migrator manage shell -v0 -c "
+from orgflow.common import clock
+from orgflow.modules.jobs.models import Job
+Job.objects.create(task='files.purge_unlinked', module='files', status='failed', attempts=2, max_attempts=2, last_error='OperationalError: seeded failure for the flow', finished_at=clock.now())
+print('one failed background job seeded')"
+echo "== flow: background jobs: list a failed job and queue it again"
+"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" "${ADMIN[@]}" admin-failed-jobs.yaml
 echo "== all mobile E2E flows passed; screenshots in $OUT"

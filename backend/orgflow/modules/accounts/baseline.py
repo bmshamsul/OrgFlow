@@ -46,6 +46,7 @@ ADMINISTRATOR_BASELINE: tuple[str, ...] = (
     "audit.log.view",
     "audit.login_history.view",
     "jobs.failed.view",
+    "jobs.failed.retry",
 )
 
 # Permissions that may carry category "management". Same list as the baseline in Phase 1.
@@ -77,6 +78,7 @@ ORGANIZATION_ONLY: frozenset[str] = frozenset(
         "audit.log.view",
         "audit.login_history.view",
         "jobs.failed.view",
+        "jobs.failed.retry",
     }
 )
 

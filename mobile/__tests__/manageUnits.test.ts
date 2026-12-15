@@ -14,6 +14,7 @@ import { timezoneChoices } from "../src/admin/refOptions";
 import { baseEn } from "../src/strings";
 import { adminEn } from "../src/strings.admin";
 import { attendanceEn } from "../src/strings.attendance";
+import { jobsEn } from "../src/strings.jobs";
 import { hrEn } from "../src/strings.hr";
 import { leaveEn } from "../src/strings.leave";
 import { manageEn } from "../src/strings.manage";
@@ -28,6 +29,7 @@ describe("strings", () => {
       "strings.leave.ts": leaveEn,
       "strings.hr.ts": hrEn,
       "strings.attendance.ts": attendanceEn,
+      "strings.jobs.ts": jobsEn,
     };
     for (const [file, dictionary] of Object.entries(dictionaries))
       for (const key of Object.keys(dictionary)) {

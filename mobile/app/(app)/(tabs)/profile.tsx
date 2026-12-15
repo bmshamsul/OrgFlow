@@ -17,6 +17,7 @@ import {
   Tags,
   History,
   IdCard,
+  Cog,
   Info,
   KeyRound,
   Layers,
@@ -293,6 +294,15 @@ export default function Profile() {
                 subtitle={t("adminAuditHint")}
                 onPress={() => router.push("/admin/audit")}
                 testID="admin-audit"
+              />
+            ) : null}
+            {areas.jobs ? (
+              <ListRow
+                icon={Cog}
+                title={t("adminJobs")}
+                subtitle={t("adminJobsHint")}
+                onPress={() => router.push("/admin/jobs")}
+                testID="admin-jobs"
               />
             ) : null}
             {workflows ? (

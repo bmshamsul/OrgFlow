@@ -248,3 +248,13 @@ class AttendanceCorrection(BaseModel):
                 name="uniq_attcorr_pending",
             ),
         ]
+
+
+class CheckoutReminder(BaseModel):
+    """The reminder to check out that was sent for an open record (at most one per record). A
+    record is a fact and is never edited, so the reminder is kept apart from it."""
+
+    record = models.OneToOneField(
+        AttendanceRecord, on_delete=models.PROTECT, related_name="checkout_reminder"
+    )
+    sent_at = models.DateTimeField()

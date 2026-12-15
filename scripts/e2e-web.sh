@@ -90,6 +90,10 @@ att_employee = leave_role('E2E attendance employee', [('attendance.record.checki
 att_manager = leave_role('E2E attendance manager', [('attendance.record.checkin', 'own'), ('attendance.correction.request', 'own'), ('attendance.record.view', 'reports'), ('attendance.correction.approve', 'reports'), ('attendance.report.view', 'reports'), ('people.employee.view', 'reports')])
 for email, role in (('employee@example.invalid', att_employee), ('manager@example.invalid', att_manager)):
     UserRole.objects.create(user=User.objects.get(email=email), role=role)
+# Background jobs journey (P2-E): one failed job to list and retry (no worker runs in the journeys).
+from orgflow.common import clock
+from orgflow.modules.jobs.models import Job
+Job.objects.create(task='files.purge_unlinked', module='files', status='failed', attempts=2, max_attempts=2, last_error='OperationalError: seeded failure for the journey', finished_at=clock.now())
 print('users: operator, revoked, deactivated, target, forced, deep, employee, manager, hr, hrrecords')
 "
 

@@ -635,6 +635,27 @@ export type ErrorResponse = {
     error: ErrorBody;
 };
 
+export type FailedJob = {
+    id: string;
+    task: string;
+    module: string;
+    args: {
+        [key: string]: unknown;
+    };
+    attempts: number;
+    max_attempts: number;
+    last_error: string;
+    created_at: string;
+    finished_at: string | null;
+};
+
+export type FailedJobPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<FailedJob>;
+};
+
 export type FileInfo = {
     id: string;
     name: string;
@@ -4710,6 +4731,52 @@ export type JobTitlesListResponses = {
 };
 
 export type JobTitlesListResponse = JobTitlesListResponses[keyof JobTitlesListResponses];
+
+export type JobsFailedListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+    };
+    url: '/api/v1/jobs/failed';
+};
+
+export type JobsFailedListResponses = {
+    200: FailedJobPage;
+};
+
+export type JobsFailedListResponse = JobsFailedListResponses[keyof JobsFailedListResponses];
+
+export type JobsFailedRetryData = {
+    body?: never;
+    path: {
+        job_id: string;
+    };
+    query?: never;
+    url: '/api/v1/jobs/failed/{job_id}/retry';
+};
+
+export type JobsFailedRetryErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type JobsFailedRetryError = JobsFailedRetryErrors[keyof JobsFailedRetryErrors];
+
+export type JobsFailedRetryResponses = {
+    200: FailedJob;
+};
+
+export type JobsFailedRetryResponse = JobsFailedRetryResponses[keyof JobsFailedRetryResponses];
 
 export type LeaveApplicationsListData = {
     body?: never;

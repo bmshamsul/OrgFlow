@@ -43,8 +43,12 @@ fi
 if [ "$REPLACE" = 1 ]; then
   # Replacing a database is the dangerous case: say so twice and never under a running service.
   [ "$CONFIRM_REPLACE" = "REPLACE $TARGET" ] || { echo "--replace needs --confirm-replace \"REPLACE $TARGET\"" >&2; exit 2; }
-  if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet orgflow-web 2>/dev/null; then
-    echo "orgflow-web is running; stop it first (systemctl stop orgflow-web)" >&2; exit 2
+  if command -v systemctl >/dev/null 2>&1; then
+    for unit in orgflow-web orgflow-worker; do
+      if systemctl is-active --quiet "$unit" 2>/dev/null; then
+        echo "$unit is running; stop it first (systemctl stop orgflow-web orgflow-worker)" >&2; exit 2
+      fi
+    done
   fi
 fi
 HOST="${ORGFLOW_DB_HOST:-127.0.0.1}"; PORT="${ORGFLOW_DB_PORT:-5432}"; ROLE="${ORGFLOW_RESTORE_USER:-orgflow_migrator}"
