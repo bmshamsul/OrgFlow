@@ -207,7 +207,10 @@ describe("Me > Notifications on this phone", () => {
     await goMe();
     await fireEvent(await screen.findByTestId("push-switch"), "valueChange", true);
     await waitFor(() => expect(devices.filter((d) => d.method === "POST")).toHaveLength(2));
-    expect(notifications.getExpoPushTokenAsync).toHaveBeenCalledWith({ projectId: PROJECT });
+    expect(notifications.getExpoPushTokenAsync).toHaveBeenCalledWith({
+      projectId: PROJECT,
+      devicePushToken: { type: "android", data: FCM_TOKEN },
+    });
     expect(devices.map((d) => (d.body as { kind: string }).kind)).toEqual(["fcm", "expo"]);
     expect(JSON.parse(mockSecure.get("orgflow.push.device") ?? "{}").ids).toEqual(["d1", "d1"]);
   });
@@ -276,6 +279,42 @@ describe("registration", () => {
     await act(async () => listener?.({ type: "android", data: "new-token" }));
     await waitFor(() => expect(devices.filter((d) => d.method === "POST")).toHaveLength(2));
     expect((devices[1]?.body as { token: string }).token).toBe("new-token");
+  });
+
+  it("does not loop when asking for the token fires the token listener, as Android does", async () => {
+    mockSecure.set("orgflow.push.pref.u1", "on");
+    notifications.getPermissionsAsync.mockResolvedValue({ granted: true, canAskAgain: true });
+    // The native code resolves the promise and then emits the token event, on every call.
+    notifications.getDevicePushTokenAsync.mockImplementation(async () => {
+      const token = { type: "android", data: FCM_TOKEN };
+      const listener = notifications.addPushTokenListener.mock.calls.at(-1)?.[0];
+      queueMicrotask(() => listener?.(token));
+      return token;
+    });
+    await app();
+    await waitFor(() => expect(devices.filter((d) => d.method === "POST")).toHaveLength(1));
+    for (let i = 0; i < 10; i++) await act(async () => {});
+    expect(devices.filter((d) => d.method === "POST")).toHaveLength(1);
+    expect(notifications.getDevicePushTokenAsync).toHaveBeenCalledTimes(1);
+    // A real refresh registers once more, and still asks the system for nothing.
+    const listener = notifications.addPushTokenListener.mock.calls.at(-1)?.[0];
+    await act(async () => listener?.({ type: "android", data: "refreshed-token" }));
+    await waitFor(() => expect(devices.filter((d) => d.method === "POST")).toHaveLength(2));
+    expect(notifications.getDevicePushTokenAsync).toHaveBeenCalledTimes(1);
+    await act(async () => listener?.({ type: "android", data: "refreshed-token" }));
+    expect(devices.filter((d) => d.method === "POST")).toHaveLength(2);
+  });
+
+  it("hands the native token to Expo so it is not fetched twice", async () => {
+    build({ pushConfigured: true, eas: { projectId: PROJECT } });
+    mockSecure.set("orgflow.push.pref.u1", "on");
+    notifications.getPermissionsAsync.mockResolvedValue({ granted: true, canAskAgain: true });
+    await app();
+    await waitFor(() => expect(notifications.getExpoPushTokenAsync).toHaveBeenCalled());
+    expect(notifications.getExpoPushTokenAsync.mock.calls[0]?.[0]).toMatchObject({
+      projectId: PROJECT,
+      devicePushToken: { data: FCM_TOKEN },
+    });
   });
 
   it("ignores a new token for a person who has not turned push on", async () => {

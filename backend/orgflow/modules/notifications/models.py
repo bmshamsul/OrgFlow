@@ -48,7 +48,9 @@ class PushDevice(BaseModel):
     )
     # The column keeps its first name (expo_token): renaming it would break a code rollback.
     token = models.TextField(db_column="expo_token")
-    token_hash = models.CharField(max_length=64, unique=True)
+    # Nullable so that rows written by the previous release (which knows no hash) are accepted
+    # after a code rollback; the current code always sets it (PostgreSQL treats NULLs as distinct).
+    token_hash = models.CharField(max_length=64, unique=True, null=True, blank=True)
     kind = models.CharField(max_length=10, db_default="expo")  # fcm | expo
     platform = models.CharField(max_length=20, default="android")
     app_version = models.CharField(max_length=32, blank=True, default="")

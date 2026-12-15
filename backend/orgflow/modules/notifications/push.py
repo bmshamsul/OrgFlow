@@ -49,7 +49,7 @@ MINIMAL_TITLE = "OrgFlow"
 MINIMAL_BODY = "You have a new notification"
 CHANNEL = "orgflow"
 EXPO_TOKEN_FORMAT = re.compile(r"^(?:Expo|Exponent)PushToken\[[A-Za-z0-9_-]{8,160}\]$")
-FCM_TOKEN_FORMAT = re.compile(r"^\S{1,4096}$")
+FCM_TOKEN_FORMAT = re.compile(r"^[A-Za-z0-9_:\-]{20,4096}$")
 KINDS = ("fcm", "expo")
 PLATFORMS = ("android", "ios")
 MAX_DEVICES_PER_USER = 10  # the least recently seen active device is switched off beyond this
@@ -126,7 +126,15 @@ def _save_device(
     digest = token_hash(token)
     device = PushDevice.objects.select_for_update().filter(token_hash=digest).first()
     if device is None:
-        device = PushDevice(token=token, token_hash=digest)
+        # A row written by a previous release has no hash yet: adopt it instead of duplicating.
+        device = (
+            PushDevice.objects.select_for_update()
+            .filter(token_hash__isnull=True, token=token)
+            .first()
+        )
+    if device is None:
+        device = PushDevice(token=token)
+    device.token_hash = digest
     device.kind = kind
     device.user = user
     device.session = session
@@ -281,7 +289,7 @@ def _send_fcm(pending: Sequence[tuple[Notification, PushDevice]]) -> dict[str, i
     transient failure carries on with the devices that are left."""
     if not fcm.configured():
         return {"sent": 0, "rejected": 0}
-    sent = rejected = 0
+    sent = rejected = switched_off = 0
     for notification, device in pending:
         payload = fcm.message(
             device.token,
@@ -291,9 +299,16 @@ def _send_fcm(pending: Sequence[tuple[Notification, PushDevice]]) -> dict[str, i
             body=MINIMAL_BODY,
         )
         outcome = fcm.send(payload)
-        if outcome == "unregistered":
+        if outcome.result == "unregistered":
             _deactivate(device)
-        status = "sent" if outcome == "sent" else "rejected"
+            switched_off += 1
+            # Status and error code only (never the token). Many of these at once usually mean
+            # the server key belongs to another Firebase project than the app's build.
+            logger.warning(
+                "push device switched off",
+                extra={"fcm_status": outcome.status, "fcm_error": outcome.code},
+            )
+        status = "sent" if outcome.result == "sent" else "rejected"
         PushDelivery.objects.get_or_create(
             notification=notification, device=device, defaults={"status": status}
         )
@@ -301,7 +316,7 @@ def _send_fcm(pending: Sequence[tuple[Notification, PushDevice]]) -> dict[str, i
             sent += 1
         else:
             rejected += 1
-    return {"sent": sent, "rejected": rejected}
+    return {"sent": sent, "rejected": rejected, "switched_off": switched_off}
 
 
 def _tickets(response: Any, expected: int) -> list[dict[str, Any]]:
@@ -422,7 +437,7 @@ def post_json(url: str, body: Any) -> Any:
     )
     try:
         # The URL comes from the installation's configuration (validated at start), not from users.
-        with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:  # noqa: S310  # nosec B310
+        with fcm.urlopen_no_redirect(request, TIMEOUT_SECONDS) as response:
             raw = response.read(2_000_000)
     except urllib.error.HTTPError as exc:
         if exc.code in _TRANSIENT_STATUS or exc.code >= 500:

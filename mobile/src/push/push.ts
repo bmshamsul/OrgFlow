@@ -123,31 +123,60 @@ async function registerToken(kind: Kind, token: string): Promise<string | null> 
   return result.ok ? result.data.id : null;
 }
 
+/** The FCM token this app run last registered. On Android every ``getDevicePushTokenAsync`` call
+ * also fires the token listener, so the listener must compare, never fetch. */
+let lastFcmToken: string | null = null;
+
+async function rememberDevices(userId: string, ids: string[]): Promise<void> {
+  await SecureStore.setItemAsync(DEVICE, JSON.stringify({ ids, userId }));
+}
+
 /** Get this phone's tokens and register them with the server (also refreshes existing entries).
  * The FCM token is the one that counts; the Expo token (only with a project ID) is a bonus for
  * servers that send through Expo, and its failure never fails the registration. */
-export async function registerDevice(userId: string): Promise<Enabled> {
+export function registerDevice(userId: string): Promise<Enabled> {
+  const run = registerNow(userId);
+  inflight = run;
+  const clear = () => {
+    if (inflight === run) inflight = null;
+  };
+  void run.then(clear, clear);
+  return run;
+}
+
+/** The registration in progress, if any. The token event that our own token request causes
+ * arrives while it runs; the listener waits for it and then finds nothing new. */
+let inflight: Promise<unknown> | null = null;
+
+async function registerNow(userId: string): Promise<Enabled> {
   const build = pushBuild();
   if (!build.configured) return "not_configured";
   try {
     if (!(await notificationPermission(false))) return "blocked";
     await ensureChannel();
-    const native = (await Notifications.getDevicePushTokenAsync()).data;
+    const device = await Notifications.getDevicePushTokenAsync();
+    const native = device.data;
     if (typeof native !== "string" || !native) return "failed";
     const fcmId = await registerToken("fcm", native);
     if (!fcmId) return "failed";
+    lastFcmToken = native;
     const ids = [fcmId];
     if (build.projectId) {
       try {
-        const expo = (await Notifications.getExpoPushTokenAsync({ projectId: build.projectId }))
-          .data;
+        // Handing over the native token keeps Expo from fetching it a second time.
+        const expo = (
+          await Notifications.getExpoPushTokenAsync({
+            projectId: build.projectId,
+            devicePushToken: device,
+          })
+        ).data;
         const expoId = await registerToken("expo", expo);
         if (expoId) ids.push(expoId);
       } catch {
         // The FCM registration above is enough for a server that sends through FCM.
       }
     }
-    await SecureStore.setItemAsync(DEVICE, JSON.stringify({ ids, userId }));
+    await rememberDevices(userId, ids);
     return "ok";
   } catch {
     return "failed";
@@ -155,11 +184,31 @@ export async function registerDevice(userId: string): Promise<Enabled> {
 }
 
 /** Firebase issues a new token now and then; tell the server about it (only for a person who
- * turned push on). Returns the subscription to remove. */
+ * turned push on). The listener works with the token it is given. It never asks for one: on
+ * Android that would fire this listener again, for ever. Returns the subscription to remove. */
 export function watchTokenRefresh(userId: string): () => void {
-  const subscription = Notifications.addPushTokenListener(() => {
+  const subscription = Notifications.addPushTokenListener(({ data }) => {
     void (async () => {
-      if ((await getPreference(userId)) === "on") await registerDevice(userId);
+      try {
+        if (typeof data !== "string" || !data) return;
+        if (inflight) await inflight.catch(() => undefined);
+        if (data === lastFcmToken) return;
+        if ((await getPreference(userId)) !== "on") return;
+        if (!pushBuild().configured) return;
+        const id = await registerToken("fcm", data);
+        if (!id) return;
+        lastFcmToken = data;
+        if ((await getPreference(userId)) !== "on") {
+          // Turned off while the call was in flight: take this phone off the server again.
+          await unregisterDevice();
+          return;
+        }
+        const stored = await storedDevices();
+        const others = stored && stored.userId === userId ? stored.ids.slice(1) : [];
+        await rememberDevices(userId, [id, ...others]);
+      } catch {
+        // A token that was not passed on is passed on at the next start.
+      }
     })();
   });
   return () => subscription.remove();
@@ -169,6 +218,7 @@ export function watchTokenRefresh(userId: string): () => void {
  * the server when the session ends (a device of a revoked session receives nothing). */
 export async function unregisterDevice(): Promise<void> {
   try {
+    lastFcmToken = null;
     const devices = await storedDevices();
     if (!devices) return;
     await SecureStore.deleteItemAsync(DEVICE);

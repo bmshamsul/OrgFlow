@@ -39,6 +39,22 @@ MAX_ANSWER_BYTES = 1_000_000
 MAX_RETRY_AFTER = 3600.0
 _TOKEN_ERRORS = frozenset({"UNREGISTERED", "SENDER_ID_MISMATCH"})
 
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Never follow a redirect: the bearer token must only ever go to the address we chose."""
+
+    def redirect_request(self, *args: Any, **kwargs: Any) -> urllib.request.Request | None:
+        return None
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
+
+
+def urlopen_no_redirect(request: urllib.request.Request, timeout: float) -> Any:
+    """``urlopen`` without redirects (a 3xx answer surfaces as an HTTPError). Tests replace it."""
+    return _OPENER.open(request, timeout=timeout)  # noqa: S310  # nosec B310
+
+
 _lock = threading.Lock()
 _cache: dict[str, Any] = {"path": None, "credentials": None}
 
@@ -105,7 +121,7 @@ class UrllibRequest(transport.Request):
             url, data=body, headers=dict(headers or {}), method=method
         )
         try:
-            with urllib.request.urlopen(request, timeout=timeout or TIMEOUT_SECONDS) as reply:  # noqa: S310  # nosec B310
+            with urlopen_no_redirect(request, timeout or TIMEOUT_SECONDS) as reply:
                 return _Reply(reply.status, dict(reply.headers), reply.read(MAX_ANSWER_BYTES))
         except urllib.error.HTTPError as exc:
             return _Reply(exc.code, dict(exc.headers or {}), exc.read(MAX_ANSWER_BYTES))
@@ -161,7 +177,7 @@ def post(url: str, body: dict[str, Any], token: str) -> Answer:
         method="POST",
     )
     try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as reply:  # noqa: S310  # nosec B310
+        with urlopen_no_redirect(request, TIMEOUT_SECONDS) as reply:
             return Answer(reply.status, _json(reply.read(MAX_ANSWER_BYTES)))
     except urllib.error.HTTPError as exc:
         return Answer(
@@ -235,10 +251,20 @@ def _about_token(body: dict[str, Any]) -> bool:
     return "registration token" in str(error.get("message", "")).lower()
 
 
-def send(payload: dict[str, Any]) -> str:
-    """Deliver one message. Returns ``sent`` or ``unregistered`` (the device token is gone and the
-    caller switches the device off). Raises ``TransientError`` (network, 429, 5xx, with the
-    ``Retry-After`` the service gave) or ``PermanentError`` (credentials or message refused)."""
+@dataclass(frozen=True)
+class Outcome:
+    """What happened to one message: ``sent``, ``unregistered`` (the device token is gone; the
+    caller switches the device off) or ``rejected`` (FCM refused this one message)."""
+
+    result: str
+    status: int
+    code: str
+
+
+def send(payload: dict[str, Any]) -> Outcome:
+    """Deliver one message. Raises ``TransientError`` (network, 429, 5xx, with the ``Retry-After``
+    the service gave) or ``PermanentError`` when the whole setup is wrong (credentials refused, a
+    404 that is not about the device token such as a wrong project, a disabled API)."""
     url = SEND_URL.format(project=settings.ORGFLOW_FCM_PROJECT_ID)
     answer = post(url, payload, access_token())
     if answer.status == 401:
@@ -246,13 +272,17 @@ def send(payload: dict[str, Any]) -> str:
         answer = post(url, payload, access_token(force=True))
     status, code = answer.status, _error_code(answer.body)
     if 200 <= status < 300:
-        return "sent"
-    if status == 404 or code in _TOKEN_ERRORS or (status == 400 and _about_token(answer.body)):
-        return "unregistered"
+        return Outcome("sent", status, code)
+    if code in _TOKEN_ERRORS or (status == 400 and _about_token(answer.body)):
+        return Outcome("unregistered", status, code)
     logger.warning("fcm refused a message", extra={"fcm_status": status, "fcm_error": code})
     what = f"{status} {code}".strip()
     if status in (408, 425, 429) or status >= 500:
         raise TransientError(f"FCM answered {what}.", retry_after=answer.retry_after)
     if status == 401:
         raise PermanentError("FCM refused the service-account credentials (401).")
-    raise PermanentError(f"FCM refused the message ({what}).")
+    if status in (403, 404):
+        # Not about this device: a wrong project, a disabled API or missing rights. Every later
+        # message would fail the same way, so the job fails and shows up under failed jobs.
+        raise PermanentError(f"FCM refused the request ({what}); check the server key and project.")
+    return Outcome("rejected", status, code)

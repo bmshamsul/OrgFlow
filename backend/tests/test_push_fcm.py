@@ -252,16 +252,57 @@ def test_sender_mismatch_switches_the_device_off(lw: LeaveWorld, fake: FakeFcm) 
     assert not PushDevice.objects.get().is_active
 
 
-def test_a_bad_message_is_a_permanent_failure_and_keeps_the_device(
+def test_a_refused_message_is_recorded_and_the_next_device_still_gets_its_message(
+    lw: LeaveWorld, fake: FakeFcm
+) -> None:
+    register_fcm(lw)
+    register_fcm(lw, "dina", DEVICE_2)
+    send(lw)
+    fake.queue.append(error(400, "INVALID_ARGUMENT", "Invalid value at 'message.data'"))
+    run_jobs()
+    assert len(fake.calls) == 2  # the second device was not held up by the first
+    assert PushDevice.objects.filter(is_active=True).count() == 2  # nobody is switched off
+    assert sorted(PushDelivery.objects.values_list("status", flat=True)) == ["rejected", "sent"]
+    assert push_jobs()[0].status == "succeeded"
+
+
+def test_a_404_that_is_not_about_the_token_fails_the_job_and_keeps_every_device(
     lw: LeaveWorld, fake: FakeFcm
 ) -> None:
     register_fcm(lw)
     send(lw)
-    fake.queue.append(error(400, "INVALID_ARGUMENT", "Invalid value at 'message.data'"))
+    fake.queue.append(error(404, "", "Requested entity was not found."))  # wrong project or path
     run_jobs()
     assert PushDevice.objects.get().is_active
+    assert PushDelivery.objects.count() == 0
     job = push_jobs()[0]
-    assert job.status == "failed" and "400" in job.last_error
+    assert job.status == "failed" and "404" in job.last_error
+
+
+def test_403_other_than_a_token_error_fails_the_job(lw: LeaveWorld, fake: FakeFcm) -> None:
+    register_fcm(lw)
+    send(lw)
+    fake.queue.append(error(403, "PERMISSION_DENIED", "API disabled"))
+    run_jobs()
+    assert PushDevice.objects.get().is_active
+    assert push_jobs()[0].status == "failed"
+
+
+def test_switching_a_device_off_is_logged_and_counted(
+    lw: LeaveWorld, fake: FakeFcm, caplog: pytest.LogCaptureFixture
+) -> None:
+    register_fcm(lw)
+    register_fcm(lw, "dina", DEVICE_2)
+    send(lw)
+    ids = [str(Notification.objects.get().pk)]
+    fake.queue.extend([error(403, "SENDER_ID_MISMATCH", "SenderId mismatch"), fcm.Answer(200, {})])
+    caplog.set_level(logging.WARNING, logger="orgflow.notifications")
+    result = push.send(ids)
+    assert result == {"sent": 1, "rejected": 1, "switched_off": 1}
+    switched = [r for r in caplog.records if r.getMessage() == "push device switched off"]
+    assert len(switched) == 1
+    assert (switched[0].fcm_status, switched[0].fcm_error) == (403, "SENDER_ID_MISMATCH")  # type: ignore[attr-defined]
+    assert DEVICE not in caplog.text and DEVICE_2 not in caplog.text
 
 
 def test_401_refreshes_the_access_token_once_and_then_succeeds(
@@ -528,7 +569,7 @@ def test_post_sends_json_with_a_bearer_header_and_a_timeout(
         seen["body"] = json.loads(request.data)
         return Reply()
 
-    monkeypatch.setattr(urllib.request, "urlopen", fake_open)
+    monkeypatch.setattr(fcm, "urlopen_no_redirect", fake_open)
     answer = fcm.post("https://fcm.googleapis.com/v1/projects/p/messages:send", {"a": 1}, "tok")
     assert answer.status == 200 and seen["auth"] == "Bearer tok" and seen["timeout"] == 10
     assert seen["body"] == {"a": 1}
@@ -548,7 +589,7 @@ def test_post_reads_http_errors_and_retry_after(monkeypatch: pytest.MonkeyPatch)
             io.BytesIO(b'{"error": {"status": "RESOURCE_EXHAUSTED"}}'),
         )
 
-    monkeypatch.setattr(urllib.request, "urlopen", refused)
+    monkeypatch.setattr(fcm, "urlopen_no_redirect", refused)
     answer = fcm.post("https://fcm.googleapis.com/v1/projects/p/messages:send", {}, ACCESS)
     assert answer.status == 429 and answer.retry_after == 120.0
     assert answer.body["error"]["status"] == "RESOURCE_EXHAUSTED"
@@ -556,7 +597,7 @@ def test_post_reads_http_errors_and_retry_after(monkeypatch: pytest.MonkeyPatch)
     def down(request: Any, timeout: float) -> Reply:
         raise urllib.error.URLError(f"no route with {ACCESS}")
 
-    monkeypatch.setattr(urllib.request, "urlopen", down)
+    monkeypatch.setattr(fcm, "urlopen_no_redirect", down)
     with pytest.raises(TransientError) as caught:
         fcm.post("https://fcm.googleapis.com/v1/projects/p/messages:send", {}, ACCESS)
     assert ACCESS not in str(caught.value)
@@ -687,15 +728,53 @@ def test_a_settings_error_is_raised_as_improperly_configured(tmp_path: Path) -> 
 def test_existing_devices_become_expo_devices(lw: LeaveWorld) -> None:
     user = lw.w.users["dina"]
     with connection.cursor() as cursor:
-        # A row written without the new column (an older release) gets the database default.
+        # A row written by the previous release (a code rollback): no kind and no hash.
         cursor.execute(
             "INSERT INTO notifications_pushdevice (id, created_at, updated_at, user_id,"
-            " expo_token, token_hash, platform, app_version, last_seen_at, is_active)"
-            " VALUES (gen_random_uuid(), now(), now(), %s, %s, %s, 'android', '', now(), true)",
-            [user.pk, EXPO_OTHER, push.token_hash(EXPO_OTHER)],
+            " expo_token, platform, app_version, last_seen_at, is_active)"
+            " VALUES (gen_random_uuid(), now(), now(), %s, %s, 'android', '', now(), true)",
+            [user.pk, EXPO_OTHER],
         )
-    assert PushDevice.objects.get().kind == "expo"
-    assert PushDevice.objects.get().token == EXPO_OTHER  # the old column name still holds it
+    device = PushDevice.objects.get()
+    assert device.kind == "expo" and device.token_hash is None
+    assert device.token == EXPO_OTHER  # the old column name still holds it
+
+
+def test_a_device_the_previous_release_wrote_is_adopted_not_duplicated(
+    lw: LeaveWorld, fake: FakeFcm
+) -> None:
+    user = lw.w.users["dina"]
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "INSERT INTO notifications_pushdevice (id, created_at, updated_at, user_id,"
+            " expo_token, platform, app_version, last_seen_at, is_active)"
+            " VALUES (gen_random_uuid(), now(), now(), %s, %s, 'android', '', now(), true)",
+            [user.pk, EXPO_OTHER],
+        )
+    response = register(lw, "dina", EXPO_OTHER, kind="expo")
+    assert response.status_code == 200
+    device = PushDevice.objects.get()
+    assert device.token_hash == push.token_hash(EXPO_OTHER)
+
+
+def test_two_rows_without_a_hash_do_not_collide(lw: LeaveWorld) -> None:
+    user = lw.w.users["dina"]
+    with connection.cursor() as cursor:
+        for token in (EXPO_OTHER, EXPO_TOKEN):
+            cursor.execute(
+                "INSERT INTO notifications_pushdevice (id, created_at, updated_at, user_id,"
+                " expo_token, platform, app_version, last_seen_at, is_active)"
+                " VALUES (gen_random_uuid(), now(), now(), %s, %s, 'android', '', now(), true)",
+                [user.pk, token],
+            )
+    assert PushDevice.objects.count() == 2
+
+
+def test_the_http_clients_do_not_follow_redirects() -> None:
+    handler = fcm._NoRedirect()
+    request = urllib.request.Request("https://fcm.googleapis.com/v1/x", headers={"X": "y"})
+    target = "https://evil.example/"
+    assert handler.redirect_request(request, None, 302, "Found", {}, target) is None
 
 
 def test_the_migration_fills_the_hash_of_existing_rows(lw: LeaveWorld) -> None:

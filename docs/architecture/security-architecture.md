@@ -26,10 +26,15 @@ mobile push-credential implications).
 | Backup private key (age) | the administrator's own safe storage | never on the server | n/a |
 | `google-services.json` | build machine (`mobile/credentials/`, git-ignored) | not a password; compiled into the APK | no |
 
-Known and accepted risk (DR-07, 2026-12-15 16:24): with one shared app build (DR-06) every client
-installation holds the same Firebase service-account key, which conflicts with the rule in section 2
-that push credentials are not shared across clients. The key can send messages as the app and nothing
-else; push payloads carry no personal data (BR-99). Mitigation when needed: one Firebase project, app
+Known and accepted risk (DR-07, 2026-12-15 16:24; wording corrected afterwards and awaiting the PO's
+confirmation): with one shared app build (DR-06) every client installation holds the same Firebase
+service-account key, which conflicts with the rule in section 2 that push credentials are not shared
+across clients. A holder of the key can send any title and text, under the app's name, to any device
+token they hold (for example phishing text on a lock screen). It cannot read organization data, and
+reaching another client's phones needs their device tokens (the app subscribes to no topics). OrgFlow's
+own messages carry no personal data (BR-99). Least privilege: the key is created for a dedicated
+service account with only `roles/firebasecloudmessaging.admin`, never the default `firebase-adminsdk`
+account (administrator of all Firebase products). Mitigation when needed: one Firebase project, app
 build and key per client (push-notifications.md, "The shared key").
 
 ## 3. Authentication (PROPOSED, ADR-007)
@@ -233,7 +238,7 @@ record is in scope.
 
 ## 11. Infrastructure and operations security
 - Firewall allows 22 (key-only SSH), 80, 443. PostgreSQL listens on localhost/unix socket only.
-- Separate OS user for the app; env file `0640 root:orgflow`; app cannot write to its code directory.
+- Separate OS user for the app; env file `0600 root:root` (the directory `/etc/orgflow` is `0750 root:orgflow` so the service user can reach the FCM key file); app cannot write to its code directory.
 - Database roles: `orgflow_migrator` (DDL, used only during upgrade) and `orgflow_app` (DML, no DDL, no
   UPDATE/DELETE on audit tables).
 - Unattended security upgrades; fail2ban for SSH.
@@ -249,6 +254,9 @@ Accepted by the PO at the P1-A G1 gate (2026-12-10, decision-register.md Part H)
 | GHSA-3g3m-2fjr-6pw4 | glob | >=9.0.0 <13.0.7 | >=13.0.7 | Accepted, revisit | Kiro reports; PO accepts or defers (G-2) | Next milestone gate report (P1-B), and no later than **2027-01-11 (PROPOSED by Kiro, needs PO confirmation)**; formal review at P1-K and every Expo SDK upgrade |
 | GHSA-qxr8-q827-836c | glob | >=13.0.5 <=14.0.5 | >=14.0.6 | Accepted, revisit | Kiro reports; PO accepts or defers (G-2) | Next milestone gate report (P1-B), and no later than **2027-01-11 (PROPOSED by Kiro, needs PO confirmation)**; formal review at P1-K and every Expo SDK upgrade |
 | GHSA-c6wh-w8c3-cv3g | glob | <=14.0.5 | >=14.0.6 | Accepted, revisit | Kiro reports; PO accepts or defers (G-2) | Next milestone gate report (P1-B), and no later than **2027-01-11 (PROPOSED by Kiro, needs PO confirmation)**; formal review at P1-K and every Expo SDK upgrade |
+| GHSA-4x64-245j-54h4 | css-what (via react-native-svg > css-select) | >=3.0.0 <8.1.0 | >=8.1.0 | Reported 2026-12-15 (review of the FCM change); **not yet accepted by the PO**. Parses CSS selectors of SVG content; OrgFlow renders only its own fixed SVG charts, never SVG from the network | Kiro reports; PO accepts or defers | 2027-01-11 (proposed, needs PO confirmation); revisit at the next react-native-svg or Expo SDK upgrade |
+| GHSA-2xp8-p559-r942 | css-what (via react-native-svg > css-select) | >=2.0.0 <8.1.0 | >=8.1.0 | Reported 2026-12-15 (review of the FCM change); **not yet accepted by the PO**. Parses CSS selectors of SVG content; OrgFlow renders only its own fixed SVG charts, never SVG from the network | Kiro reports; PO accepts or defers | 2027-01-11 (proposed, needs PO confirmation); revisit at the next react-native-svg or Expo SDK upgrade |
+| GHSA-9j36-46c5-8qff | css-what (via react-native-svg > css-select) | >=3.0.0 <8.1.0 | >=8.1.0 | Reported 2026-12-15 (review of the FCM change); **not yet accepted by the PO**. Parses CSS selectors of SVG content; OrgFlow renders only its own fixed SVG charts, never SVG from the network | Kiro reports; PO accepts or defers | 2027-01-11 (proposed, needs PO confirmation); revisit at the next react-native-svg or Expo SDK upgrade |
 Owner and review-by columns added 2026-12-11 to meet decision D-4 (moderate findings are tracked with an owner and a review-by date). The other columns and the acceptance rationale above are unchanged. **The review-by date is a proposal, not a PO decision:** the governance schedule is milestone-based and gives no calendar date, so the date 2027-01-11 (one month after the D-4 decision) is offered for the PO to confirm or replace. Until the PO confirms it, the binding trigger is the milestone-gate report required by G-2. Scope: these eight findings are reported by `pnpm audit --prod` because the packages sit under the runtime dependency `expo` (Expo CLI) and under Jest tooling; the rationale above states they are build-time and test-time tooling. No fix or compatibility result for them has been verified: newer `minimatch` (11.0.12) and `glob` (15.0.3) releases exist on npm, but whether their dependents accept them was not tested.
 Resolved earlier: three high-severity `js-yaml` advisories, removed by a root pnpm override to `js-yaml` >=4.3.2 (approved deviation; Expo doctor, export and prebuild still pass).
 

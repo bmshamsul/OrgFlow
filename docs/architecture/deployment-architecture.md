@@ -43,7 +43,7 @@ No Redis, no Celery, no Docker, no Node.js on the server in the proposed baselin
 /opt/orgflow/
   releases/<version>/       # extracted release artifacts (code, venv, web dist)
   current -> releases/<version>   # symlink switched on upgrade/rollback
-/etc/orgflow/orgflow.env    # environment configuration, 0640 root:orgflow (never in repo)
+/etc/orgflow/orgflow.env    # environment configuration, 0600 root:root (never in repo); the directory is 0750 root:orgflow
 /var/lib/orgflow/media/     # uploaded files, owner orgflow, 0750
 /var/lib/orgflow/backups/   # local backup staging (offsite copy required)
 /var/log/orgflow/           # optional; default is journald

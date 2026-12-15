@@ -25,7 +25,7 @@ Expo account is needed.**
 | # | Value | Where you get it | Where it goes | Secret? |
 |---|---|---|---|---|
 | 1 | `google-services.json` (Firebase config of the Android app) | Firebase console > Project settings > Your apps > Android | `mobile/credentials/google-services.json` on the build machine, or any path named by `ORGFLOW_GOOGLE_SERVICES_JSON` when you build the app. It is compiled into the APK | Not a password, but do not publish it |
-| 2 | Service-account key (a JSON file, "private key") | Firebase console > Project settings > Service accounts > **Generate new private key** | **Only on each server**: `/etc/orgflow/fcm-service-account.json`, owner `orgflow`, mode `600`; `ORGFLOW_FCM_CREDENTIALS_FILE=/etc/orgflow/fcm-service-account.json` in `/etc/orgflow/orgflow.env` | **Yes** |
+| 2 | Key of a **dedicated** service account (a JSON file, "private key") | Google Cloud console > IAM & Admin > Service Accounts > your push account > Keys > **Add key > Create new key > JSON** (step 2) | **Only on each server**: `/etc/orgflow/fcm-service-account.json`, owner `orgflow`, mode `600`; `ORGFLOW_FCM_CREDENTIALS_FILE=/etc/orgflow/fcm-service-account.json` in `/etc/orgflow/orgflow.env` | **Yes** |
 
 Nothing else. In particular there is no Expo account, no Expo project ID and no access token for the
 default setup (see "Alternative: the Expo push service" at the end).
@@ -51,8 +51,10 @@ Firebase asks for the Android application ID.
 ### 2. Enable the FCM API and create the key (value 2)
 
 1. In the Google Cloud console for the same project (<https://console.cloud.google.com/apis/library/fcm.googleapis.com>) make sure **Firebase Cloud Messaging API** is **enabled**. (In Firebase: Project settings > Cloud Messaging shows "Firebase Cloud Messaging API (V1): Enabled". The old "Cloud Messaging API (Legacy)" is not used and may stay disabled.)
-2. Firebase console > **Project settings** (gear icon) > **Service accounts** > **Generate new private key**. A JSON file downloads. Anyone holding it can send messages as your app. Keep it off shared drives, chat and git.
-3. Copy it to the server (step 3) and store the original in your safe storage. Delete other copies.
+2. **Create a dedicated service account with only the right to send.** Google Cloud console > IAM & Admin > **Service Accounts** > **Create service account** (name it for example `orgflow-push`) > in "Grant this service account access to the project" choose the single role **Firebase Cloud Messaging API Admin** (`roles/firebasecloudmessaging.admin`) > Done.
+3. Open that service account > **Keys** > **Add key** > **Create new key** > **JSON**. A file downloads. This is value 2.
+4. Do **not** use Firebase console > Project settings > Service accounts > "Generate new private key" for this. That key belongs to the `firebase-adminsdk` account, which has administrator rights over every Firebase product in the project (database, storage, authentication), not only messaging. It works with OrgFlow, but a leak would cost far more.
+5. Copy the file to the server (step 3) and store the original in your safe storage. Delete other copies. Anyone holding it can send phone notifications with text of their own choosing (see "The shared key"); keep it off shared drives, chat and git.
 
 ### 3. Install the key on each server
 
@@ -115,26 +117,41 @@ switches push off for the whole installation.
 2. Sign in on the phone with the new build. On the second app start OrgFlow explains push and asks; choose **Allow**, then accept the Android question. You can also use Me > Notifications on this phone > Push notifications.
 3. Cause a notification for that person, for example submit a leave request that names them as approver.
 4. The phone shows "OrgFlow: You have a new notification". Tapping it opens the request.
-5. If nothing arrives: Settings > Background jobs lists failed jobs with the reason. `FCM refused the service-account credentials (401)` or `Google refused the FCM service-account key`: the key is wrong, revoked or belongs to another project than the app's `google-services.json`. `FCM refused the message (403 ...)` or `(404 ...)`: the Firebase Cloud Messaging API (V1) is not enabled for the project (step 2.1). `could not be reached`: outbound HTTPS is blocked (step 4). Also check the phone's notification settings for OrgFlow.
+5. If nothing arrives: Settings > Background jobs lists failed jobs with the reason.
+   - `Google refused the FCM service-account key` or `FCM refused the service-account credentials (401)`: the key is wrong or revoked.
+   - `FCM refused the request (403 ...)` or `(404 ...)`: the Firebase Cloud Messaging API (V1) is not enabled for the project (step 2.1), the service account lacks the role (step 2.2), or the key belongs to another project. A 404 that is not "UNREGISTERED" always fails the job; it never switches phones off.
+   - `could not be reached`: outbound HTTPS is blocked (step 4).
+   - The job succeeds but nothing arrives and the server log says `push device switched off` for many phones (fields `fcm_status`, `fcm_error`, never the token): FCM answered `SENDER_ID_MISMATCH`, which nearly always means the key's project differs from the project of the app's `google-services.json`. Phones are switched off, not lost: once the key matches the build, each phone registers again at its next app start.
+   - Also check the phone's notification settings for OrgFlow.
 6. Signing out on the phone removes it from push; deactivating an account or revoking its sessions ends push for it.
 
 ### Rotating the key
 
-1. Firebase console > Project settings > Service accounts > **Generate new private key** (a second key now exists).
+1. Google Cloud console > IAM & Admin > Service Accounts > the push account > Keys > **Add key > Create new key > JSON** (a second key now exists).
 2. Install it on every server as in step 3 (same path; `install` replaces the file) and restart `orgflow-web orgflow-worker`. Send a test notification (step 7).
-3. When all servers use the new key, delete the old one: Google Cloud console > IAM & Admin > Service Accounts > the Firebase service account > Keys > delete the old key.
-4. If a key leaked: delete it in the Google Cloud console first, then generate and install a new one. Messages cannot be sent in between; in-app notifications are unaffected.
+3. When all servers use the new key, delete the old one: the same Keys tab > delete the old key.
+4. If a key leaked: delete it there first, then create and install a new one. Messages cannot be sent in between; in-app notifications are unaffected.
 
 ## The shared key (accepted risk)
 
 With one shared app (DR-06) all client installations hold the same service-account key, and
 security-architecture.md section 2 says push credentials are not shared across clients. You accepted
-this on 2026-12-15 16:24 (decision register Part H, DR-07). What the key allows: sending messages as
-the OrgFlow app to any phone that registered with that Firebase project, including phones of other
-clients, and nothing else (it cannot read organization data). Because every message is only the fixed
-text plus an ID and a link, the worst case is a spoofed "You have a new notification" and an in-app
-link that the app opens only when it is a known screen (the app then loads the real item from the
-signed-in person's own server). A client who can read the key file (root on their server) holds it.
+this on 2026-12-15 16:24 (decision register Part H, DR-07). **The wording of that acceptance was
+corrected afterwards and needs your confirmation** (decision register Part H, 2026-12-15 evening).
+
+What the key allows, stated plainly:
+
+- Whoever holds the key writes their own requests to Google. They can send **any title and any text**
+  to **any phone token they hold**, with OrgFlow's name and icon on it (for example a phishing text
+  on a locked screen). The fixed text "You have a new notification" is a rule of OrgFlow's own server
+  code, not something the key enforces.
+- The key cannot read organization data: that never passes through Google. The phones of other
+  clients can be reached only if the holder also has their device tokens (the server of that client
+  stores them; the app subscribes to no topics, so there is no list to guess from).
+- A key created as in step 2 can do only this (messaging). A key of the default `firebase-adminsdk`
+  account can also administer every other Firebase product in the project, which is why step 2 uses
+  a dedicated account with the single messaging role.
+- A client who can read the key file (root on their server) holds it.
 
 Mitigation, when it matters: give each client (or group of clients) its own Firebase project, its own
 `google-services.json` in a separate app build, and its own key on that client's server. No code

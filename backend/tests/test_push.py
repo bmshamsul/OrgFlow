@@ -16,7 +16,7 @@ from orgflow.modules.jobs import services as job_services
 from orgflow.modules.jobs.models import Job
 from orgflow.modules.jobs.registry import PermanentError, TransientError
 from orgflow.modules.modules import services as module_services
-from orgflow.modules.notifications import push
+from orgflow.modules.notifications import fcm, push
 from orgflow.modules.notifications.interface import notify
 from orgflow.modules.notifications.models import Notification, PushDelivery, PushDevice
 from tests.leave_world import LeaveWorld, V
@@ -421,14 +421,14 @@ def test_the_access_token_is_sent_as_a_bearer_header_and_not_in_errors(
         seen["timeout"] = timeout
         return Reply()
 
-    monkeypatch.setattr(urllib.request, "urlopen", fake_open)
+    monkeypatch.setattr(fcm, "urlopen_no_redirect", fake_open)
     assert push.post_json("https://exp.host/--/api/v2/push/send", []) == {"data": []}
     assert seen == {"auth": "Bearer tok-123", "timeout": 10}
 
     def boom(request: Any, timeout: float) -> Reply:
         raise urllib.error.HTTPError(request.full_url, 503, "bad", {}, io.BytesIO(b"tok-123"))  # type: ignore[arg-type]
 
-    monkeypatch.setattr(urllib.request, "urlopen", boom)
+    monkeypatch.setattr(fcm, "urlopen_no_redirect", boom)
     with pytest.raises(TransientError) as caught:
         push.post_json("https://exp.host/--/api/v2/push/send", [])
     assert "tok-123" not in str(caught.value)
@@ -436,14 +436,14 @@ def test_the_access_token_is_sent_as_a_bearer_header_and_not_in_errors(
     def refused(request: Any, timeout: float) -> Reply:
         raise urllib.error.HTTPError(request.full_url, 401, "no", {}, io.BytesIO(b""))  # type: ignore[arg-type]
 
-    monkeypatch.setattr(urllib.request, "urlopen", refused)
+    monkeypatch.setattr(fcm, "urlopen_no_redirect", refused)
     with pytest.raises(PermanentError):
         push.post_json("https://exp.host/--/api/v2/push/send", [])
 
     def down(request: Any, timeout: float) -> Reply:
         raise urllib.error.URLError("no route")
 
-    monkeypatch.setattr(urllib.request, "urlopen", down)
+    monkeypatch.setattr(fcm, "urlopen_no_redirect", down)
     with pytest.raises(TransientError):
         push.post_json("https://exp.host/--/api/v2/push/send", [])
 
