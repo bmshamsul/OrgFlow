@@ -2218,6 +2218,10 @@ export type AttendanceEmployeeRecordCreateErrors = {
      */
     400: ErrorResponse;
     /**
+     * SELF_RECORD
+     */
+    403: ErrorResponse;
+    /**
      * NOT_FOUND
      */
     404: ErrorResponse;

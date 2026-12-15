@@ -818,6 +818,32 @@ describe("employee profile", () => {
     expect(await screen.findByText("Record added")).toBeTruthy();
   });
 
+  it("does not offer adding a record on your own profile", async () => {
+    server.use(
+      meHandler(
+        withAtt([
+          "people.employee.view",
+          "attendance.record.view",
+          "attendance.record.manage",
+          "attendance.correction.request",
+        ]),
+      ),
+      csrf,
+      ...background(),
+      http.get("*/api/v1/employees/e1", () => HttpResponse.json({ ...EMPLOYEE, id: "e1" })),
+      http.get("*/api/v1/attendance/employees/e1/history", () =>
+        HttpResponse.json({
+          ...history([day("2026-12-14", "absent"), day("2026-12-15", "not_yet")]),
+          employee: { id: "e1", employee_code: "E1", full_name: "Asha Rahman" },
+        }),
+      ),
+    );
+    renderApp("/employees/e1?tab=attendance");
+    fireEvent.click(await screen.findByRole("button", { name: /Dec 14.*Absent/ }));
+    await screen.findByRole("button", { name: "Request a correction" });
+    expect(screen.queryByRole("button", { name: "Add a record" })).toBeNull();
+  });
+
   it("has no Attendance tab without the view permission", async () => {
     server.use(
       meHandler(withAtt(["people.employee.view"])),

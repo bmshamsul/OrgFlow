@@ -13,7 +13,7 @@ Status: the upgrade, rollback and automatic-rollback paths were rehearsed locall
 
 ## 2. Monitoring (baseline)
 - External uptime check on `/api/v1/health` (client's tool of choice).
-- Local timer script checks: disk usage > 80%, failed systemd units, backup older than 26 h, certificate expiring < 14 days (set `ORGFLOW_CHECK_CERT` to a readable copy of the certificate; certbot's `live/` directory is root-only); reports via email if SMTP is configured, otherwise to journald.
+- Local timer script checks: disk usage > 80%, failed systemd units, `orgflow-worker` not running or restarting repeatedly, the job queue (`manage.py jobs_health`: a due job waiting more than 10 minutes, a running job with no heartbeat for 5 minutes, failures in the last 24 hours), backup older than 26 h, certificate expiring < 14 days (set `ORGFLOW_CHECK_CERT` to a readable copy of the certificate; certbot's `live/` directory is root-only); reports via email if SMTP is configured, otherwise to journald.
 - Logs: `journalctl -u orgflow-web`; nginx logs in `/var/log/nginx/`. Logs contain request IDs; error responses show the same ID for support.
 - No metrics stack in the baseline.
 

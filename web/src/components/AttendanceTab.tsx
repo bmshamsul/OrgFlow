@@ -166,6 +166,7 @@ export function AttendanceTab({ employee, active }: { employee: Employee; active
   const chosen = selected ?? (month === monthKey(today) ? today : null);
   const chosenDay = days.find((d) => d.date === chosen);
   const mayManage = can(me, "attendance.record.manage");
+  const ownProfile = me?.employee?.id === employee.id;
   return (
     <div className="tab-stack">
       <SectionCard
@@ -198,9 +199,11 @@ export function AttendanceTab({ employee, active }: { employee: Employee; active
           <DayDetail day={chosenDay} date={chosen} zone={zone}>
             {mayManage && chosen <= today ? (
               <div className="section-actions att-actions">
-                <Button icon={Plus} onClick={() => setAdding(chosen)}>
-                  {t("attAddRecord")}
-                </Button>
+                {ownProfile ? null : ( // BR-41, BR-63: your own days change by correction only
+                  <Button icon={Plus} onClick={() => setAdding(chosen)}>
+                    {t("attAddRecord")}
+                  </Button>
+                )}
                 {correctionsOn ? (
                   <Button
                     icon={CalendarClock}

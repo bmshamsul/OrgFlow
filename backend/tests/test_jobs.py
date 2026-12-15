@@ -437,3 +437,120 @@ def test_the_database_allows_one_running_job_per_lock(at: Any) -> None:
     with pytest.raises(IntegrityError), transaction.atomic():
         Job.objects.create(task="test.count", module="files", status="running", lock="L")
     assert connection.is_usable()
+
+
+# --- a broken periodic task does not stop the others; declarations are checked -------------------
+
+
+def _broken_spec() -> registry.TaskSpec:
+    return registry.TaskSpec(
+        name="a.broken",
+        module="leave",  # an optional module that does not declare that it consumes "jobs"
+        feature=None,
+        func=lambda: None,
+        max_attempts=1,
+        backoff=dt.timedelta(seconds=1),
+        every=dt.timedelta(hours=1),
+    )
+
+
+@pytest.mark.django_db
+def test_one_broken_periodic_task_does_not_stop_the_ones_after_it(
+    lw: LeaveWorld, at: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    only_jobs_of()
+    monkeypatch.setitem(registry._tasks, "a.broken", _broken_spec())
+    queued = services.schedule_due()
+    assert queued >= 1
+    assert Job.objects.filter(task="test.hourly").exists()
+    assert not Job.objects.filter(task="a.broken").exists()
+
+
+def test_the_system_check_finds_tasks_whose_module_did_not_declare_jobs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from orgflow.modules.jobs.apps import check_task_declarations
+
+    assert check_task_declarations() == []  # the real tasks are all declared correctly
+    monkeypatch.setitem(registry._tasks, "a.broken", _broken_spec())
+    wrong_feature = registry.TaskSpec(
+        **{
+            **_broken_spec().__dict__,
+            "name": "a.wrong",
+            "module": "files",
+            "feature": "leave.types",
+        }
+    )
+    monkeypatch.setitem(registry._tasks, "a.wrong", wrong_feature)
+    ids = sorted(str(m.id) for m in check_task_declarations())
+    assert ids == ["orgflow.E003", "orgflow.E004"]
+
+
+@pytest.mark.django_db
+def test_secret_looking_names_are_refused_at_any_depth(at: Any) -> None:
+    with pytest.raises(ValidationFailed):
+        enqueue("test.count", {"n": {"inner": {"api_key": "x"}}}, module="files")
+    with pytest.raises(ValidationFailed):
+        enqueue("test.count", {"n": [{"password": "x"}]}, module="files")
+
+
+@pytest.mark.django_db
+def test_a_database_error_keeps_only_its_type_on_the_job(at: Any) -> None:
+    from django.db import IntegrityError
+
+    text = services._short(IntegrityError("Key (email)=(a@b.example) already exists."))
+    assert "a@b.example" not in text and text.startswith("IntegrityError")
+    assert "a bug" in services._short(RuntimeError("a bug"))
+
+
+# --- health report ------------------------------------------------------------------------------
+
+
+@pytest.mark.django_db
+def test_health_reports_a_stuck_queue_a_dead_heartbeat_and_recent_failures(at: Any) -> None:
+    from django.core.management import call_command
+
+    only_jobs_of()
+    quiet = services.health()
+    assert quiet["problems"] == [] and quiet["queued"] == 0
+    # A job due 20 minutes ago that nobody takes: no worker is running.
+    Job.objects.create(
+        task="test.count", module="files", run_at=NOW - dt.timedelta(minutes=20), max_attempts=1
+    )
+    # A running job whose heartbeat stopped 10 minutes ago.
+    Job.objects.create(
+        task="test.count",
+        module="files",
+        status="running",
+        attempts=1,
+        started_at=NOW - dt.timedelta(minutes=30),
+        heartbeat_at=NOW - dt.timedelta(minutes=10),
+    )
+    Job.objects.create(
+        task="test.crash",
+        module="files",
+        status="failed",
+        finished_at=NOW - dt.timedelta(hours=2),
+    )
+    Job.objects.create(  # failed two days ago: no longer counted
+        task="test.crash",
+        module="files",
+        status="failed",
+        finished_at=NOW - dt.timedelta(days=2),
+    )
+    report = services.health()
+    assert report["queued"] == 1 and report["running"] == 1 and report["failed_24h"] == 1
+    assert report["stale_running"] == 1 and report["oldest_due_seconds"] == 20 * 60
+    assert len(report["problems"]) == 3
+    with pytest.raises(SystemExit) as stopped:
+        call_command("jobs_health")
+    assert stopped.value.code == 1
+
+
+@pytest.mark.django_db
+def test_a_job_due_a_moment_ago_is_not_a_problem(at: Any) -> None:
+    only_jobs_of()
+    Job.objects.create(
+        task="test.count", module="files", run_at=NOW - dt.timedelta(minutes=2), max_attempts=1
+    )
+    assert services.health()["problems"] == []

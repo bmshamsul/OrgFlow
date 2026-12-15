@@ -11,6 +11,17 @@ if command -v systemctl >/dev/null 2>&1 && [ -z "${ORGFLOW_CHECK_SKIP_SYSTEMD:-}
   FAILED="$(systemctl --failed --no-legend 'orgflow-*' 2>/dev/null | awk '{print $1}' | tr '\n' ' ')"
   [ -z "$FAILED" ] || note "WARN systemd: failed units: $FAILED"
 fi
+# The worker runs auto-close, reminders, purging and re-routing. A crash loop never reaches the
+# "failed" state (Restart=always), and a stopped worker is just inactive, so ask for both.
+if command -v systemctl >/dev/null 2>&1 && [ -z "${ORGFLOW_CHECK_SKIP_SYSTEMD:-}" ]; then
+  systemctl is-active --quiet orgflow-worker 2>/dev/null || note "WARN worker: orgflow-worker is not running"
+  RESTARTS="$(systemctl show orgflow-worker -p NRestarts --value 2>/dev/null || true)"
+  [ -z "$RESTARTS" ] || [ "$RESTARTS" -le "${ORGFLOW_CHECK_WORKER_RESTARTS:-5}" ] || note "WARN worker: orgflow-worker restarted $RESTARTS times since it was started (crash loop?)"
+fi
+ROOT="${ORGFLOW_ROOT:-/opt/orgflow}"
+if [ -z "${ORGFLOW_CHECK_SKIP_QUEUE:-}" ] && [ -x "$ROOT/current/venv/bin/python" ]; then
+  QUEUE="$(cd "$ROOT/current/backend" && "$ROOT/current/venv/bin/python" manage.py jobs_health 2>&1)" || note "$(echo "$QUEUE" | grep '^WARN' || echo "WARN job queue: could not read the queue")"
+fi
 BACKUPS="${ORGFLOW_BACKUP_DIR:-/var/lib/orgflow/backups}"; MAX_AGE="${ORGFLOW_CHECK_BACKUP_MAX_HOURS:-26}"
 NEWEST="$(ls -1t "$BACKUPS"/orgflow-*.sha256 2>/dev/null | head -1 || true)"
 if [ -z "$NEWEST" ]; then note "WARN backup: no backup found in $BACKUPS"

@@ -36,12 +36,26 @@ SECRET_WORDS = ("password", "secret", "token", "credential", "api_key", "apikey"
 STALE_MESSAGE = "The worker stopped while running this job."
 
 
+def _check_names(value: Any, depth: int = 0) -> None:
+    """No argument name, at any depth, may look like a secret."""
+    if depth > 8:
+        return
+    if isinstance(value, Mapping):
+        for key, inner in value.items():
+            if any(word in str(key).lower() for word in SECRET_WORDS):
+                raise ValidationFailed(
+                    f"Job argument {key!r} looks like a secret; pass an ID instead."
+                )
+            _check_names(inner, depth + 1)
+    elif isinstance(value, list | tuple):
+        for inner in value:
+            _check_names(inner, depth + 1)
+
+
 def _check_args(args: Mapping[str, Any]) -> dict[str, Any]:
     import json
 
-    for key in args:
-        if any(word in str(key).lower() for word in SECRET_WORDS):
-            raise ValidationFailed(f"Job argument {key!r} looks like a secret; pass an ID instead.")
+    _check_names(args)
     try:
         text = json.dumps(dict(args), sort_keys=True)
     except (TypeError, ValueError):
@@ -124,6 +138,10 @@ def claim(*, now: dt.datetime | None = None) -> Job | None:
 
 
 def _short(exc: BaseException) -> str:
+    """The error text kept on the job (shown to administrators). A database error can quote the
+    data of a row, so only its type is kept; the full text is in the server log."""
+    if isinstance(exc, DatabaseError):
+        return f"{type(exc).__name__}: database error (details are in the server log)"
     return f"{type(exc).__name__}: {exc}"[:MAX_ERROR]
 
 
@@ -253,29 +271,80 @@ def schedule_due(*, now: dt.datetime | None = None) -> int:
         except (ModuleDisabled, FeatureDisabled):
             logger.debug("periodic task is inert", extra={"job": spec.name})
             continue
-        with transaction.atomic():
-            row, created = PeriodicRun.objects.get_or_create(
-                task=spec.name, defaults={"last_enqueued_at": moment}
-            )
-            if created:
-                due = True
-            else:
-                due = bool(
-                    PeriodicRun.objects.filter(
-                        pk=row.pk, last_enqueued_at__lte=moment - every
-                    ).update(last_enqueued_at=moment, updated_at=moment)
-                )
-            if not due:
-                continue
-            already = Job.objects.filter(
-                task=spec.name, status__in=[Job.Status.QUEUED, Job.Status.RUNNING]
-            ).exists()
-            if not already:
-                enqueue(
-                    spec.name, {}, module=spec.module, run_at=moment, lock=f"periodic:{spec.name}"
-                )
-                queued += 1
+        try:
+            queued += _schedule_one(spec, every, moment)
+        except Exception:
+            # one broken task (a module that did not declare "jobs", say) must not stop the rest
+            logger.exception("periodic task could not be scheduled", extra={"job": spec.name})
     return queued
+
+
+def _schedule_one(spec: registry.TaskSpec, every: dt.timedelta, moment: dt.datetime) -> int:
+    with transaction.atomic():
+        row, created = PeriodicRun.objects.get_or_create(
+            task=spec.name, defaults={"last_enqueued_at": moment}
+        )
+        if created:
+            due = True
+        else:
+            due = bool(
+                PeriodicRun.objects.filter(pk=row.pk, last_enqueued_at__lte=moment - every).update(
+                    last_enqueued_at=moment, updated_at=moment
+                )
+            )
+        if not due:
+            return 0
+        already = Job.objects.filter(
+            task=spec.name, status__in=[Job.Status.QUEUED, Job.Status.RUNNING]
+        ).exists()
+        if already:
+            return 0
+        enqueue(spec.name, {}, module=spec.module, run_at=moment, lock=f"periodic:{spec.name}")
+        return 1
+
+
+# --- health -------------------------------------------------------------------------------------
+
+DUE_TOO_LONG = dt.timedelta(minutes=10)
+HEARTBEAT_TOO_OLD = dt.timedelta(minutes=5)
+
+
+def health(*, now: dt.datetime | None = None) -> dict[str, Any]:
+    """Counts for the health report (background-jobs.md section 3) and what looks wrong: a job
+    that was due long ago and still waits (no worker is taking jobs), a running job whose
+    heartbeat stopped (a worker died and no other one recovered it), and failed jobs of the last
+    24 hours."""
+    moment = now or clock.now()
+    queued = Job.objects.filter(status=Job.Status.QUEUED)
+    oldest = queued.filter(run_at__lte=moment).order_by("run_at").values_list("run_at", flat=True)
+    oldest_due = oldest.first()
+    running = Job.objects.filter(status=Job.Status.RUNNING)
+    stale = running.filter(
+        Q(heartbeat_at__lt=moment - HEARTBEAT_TOO_OLD)
+        | Q(heartbeat_at__isnull=True, started_at__lt=moment - HEARTBEAT_TOO_OLD)
+    ).count()
+    failed = Job.objects.filter(
+        status=Job.Status.FAILED, finished_at__gte=moment - dt.timedelta(hours=24)
+    ).count()
+    waiting_for = (moment - oldest_due) if oldest_due is not None else None
+    problems: list[str] = []
+    if waiting_for is not None and waiting_for > DUE_TOO_LONG:
+        problems.append(
+            f"the oldest due job has waited {int(waiting_for.total_seconds() // 60)} minutes "
+            "(is orgflow-worker running?)"
+        )
+    if stale:
+        problems.append(f"{stale} running job(s) have not sent a heartbeat for 5 minutes")
+    if failed:
+        problems.append(f"{failed} job(s) failed in the last 24 hours (see Background jobs)")
+    return {
+        "queued": queued.count(),
+        "running": running.count(),
+        "failed_24h": failed,
+        "oldest_due_seconds": int(waiting_for.total_seconds()) if waiting_for else None,
+        "stale_running": stale,
+        "problems": problems,
+    }
 
 
 # --- failed jobs --------------------------------------------------------------------------------

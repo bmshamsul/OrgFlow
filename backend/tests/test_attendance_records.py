@@ -307,6 +307,43 @@ def test_on_behalf_needs_a_reason_and_is_audited(aw: AttWorld) -> None:
     assert open_one.status_code == 201 and open_one.json()["check_out_at"] is None
 
 
+def test_nobody_adds_a_record_for_themselves(aw: AttWorld) -> None:
+    """BR-41, BR-63: your own days change only through a correction someone else approves."""
+    aw.grant("bob", ("attendance.record.manage", "organization"))
+    client = aw.client("bob")
+    payload = {
+        "check_in_at": utc(aw.day(-1), "09:00"),
+        "check_out_at": utc(aw.day(-1), "17:30"),
+        "note": "Forgot to check in",
+    }
+    own = client.post(f"{V}attendance/employees/{aw.emp('bob')}/records", payload, format="json")
+    assert own.status_code == 403 and code(own) == "SELF_RECORD"
+    assert AttendanceRecord.objects.count() == 0
+    assert AuditEntry.objects.filter(action="attendance_record.manual").count() == 0
+    other = client.post(f"{V}attendance/employees/{aw.emp('dina')}/records", payload, format="json")
+    assert other.status_code == 201  # for someone else it is still allowed
+
+
+def test_an_open_record_cannot_be_added_before_later_records(aw: AttWorld) -> None:
+    """Otherwise the employee could not check in until auto-close ran."""
+    aw.grant("bob", ("attendance.record.manage", "organization"))
+    client = aw.client("bob")
+    path = f"{V}attendance/employees/{aw.emp('dina')}/records"
+    later = {
+        "check_in_at": utc(aw.day(-1), "09:00"),
+        "check_out_at": utc(aw.day(-1), "17:30"),
+        "note": "Later day",
+    }
+    assert client.post(path, later, format="json").status_code == 201
+    early_open = {"check_in_at": utc(aw.day(-3), "09:00"), "note": "Left open"}
+    refused = client.post(path, early_open, format="json")
+    assert refused.status_code == 409 and code(refused) == "RECORD_OVERLAPS"
+    assert AttendanceRecord.objects.count() == 1
+    # A closed record before the later one is fine.
+    closed = {**early_open, "check_out_at": utc(aw.day(-3), "17:00")}
+    assert client.post(path, closed, format="json").status_code == 201
+
+
 def test_on_behalf_is_limited_to_the_scope_of_the_manager(aw: AttWorld) -> None:
     aw.grant("carol", ("attendance.record.manage", "reports"))
     client = aw.client("carol")
@@ -393,3 +430,57 @@ def test_routine_check_ins_leave_no_audit_noise(aw: AttWorld) -> None:
     before = AuditEntry.objects.count()
     check_in(aw.client("dina"))
     assert AuditEntry.objects.count() == before
+
+
+# --- two check-ins at the same moment (advisory lock plus the unique index) ----------------------
+
+
+def _race(aw: AttWorld, ids: tuple[str, str]) -> list[Any]:
+    import threading
+
+    from django.db import connections
+
+    user, employee = aw.user("dina"), aw.emp("dina")
+    results: list[Any] = [None, None]
+    barrier = threading.Barrier(2)
+
+    def work(slot: int) -> None:
+        try:
+            barrier.wait(timeout=10)
+            results[slot] = records.check_in(
+                employee, {"client_id": ids[slot]}, user=user, channel="mobile"
+            )
+        except BaseException as exc:  # reported by the test
+            results[slot] = exc
+        finally:
+            connections.close_all()
+
+    threads = [threading.Thread(target=work, args=(i,)) for i in range(2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=60)
+    return results
+
+
+@pytest.mark.django_db(transaction=True)
+def test_two_simultaneous_check_ins_with_different_ids_make_one_record(aw: AttWorld) -> None:
+    aw.at(aw.day(), "09:05")
+    outcomes = _race(
+        aw, ("11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222")
+    )
+    created = [o for o in outcomes if isinstance(o, tuple) and o[1]]
+    refused = [o for o in outcomes if getattr(o, "code", "") == "ALREADY_CHECKED_IN"]
+    assert len(created) == 1 and len(refused) == 1, outcomes
+    assert AttendanceRecord.objects.count() == 1
+
+
+@pytest.mark.django_db(transaction=True)
+def test_two_simultaneous_check_ins_with_the_same_id_make_one_record(aw: AttWorld) -> None:
+    aw.at(aw.day(), "09:05")
+    same = "33333333-3333-4333-8333-333333333333"
+    outcomes = _race(aw, (same, same))
+    assert all(isinstance(o, tuple) for o in outcomes), outcomes
+    assert sorted(o[1] for o in outcomes) == [False, True]
+    assert outcomes[0][0].pk == outcomes[1][0].pk
+    assert AttendanceRecord.objects.count() == 1

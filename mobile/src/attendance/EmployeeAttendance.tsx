@@ -50,7 +50,8 @@ export function EmployeeAttendance({ employee }: { employee: Employee }) {
 
   return (
     <View style={styles.gap} testID="att-employee">
-      {access.manage ? (
+      {access.manage && me?.employee?.id !== employee.id ? (
+        // BR-41, BR-63: nobody adds a record for themself; their own days change by correction.
         <Button
           label={t("attEmployeeAddRecord")}
           kind="tonal"

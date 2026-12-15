@@ -757,9 +757,9 @@ describe("an employee's attendance", () => {
     "attendance.record.manage": all,
     "people.employee.view": all,
   };
-  const open = async () => {
-    server.employeeDetails.e2 = {
-      id: "e2",
+  const open = async (id = "e2") => {
+    server.employeeDetails[id] = {
+      id,
       employee_code: "E00002",
       first_name: "Ben",
       last_name: "Okoye",
@@ -773,7 +773,7 @@ describe("an employee's attendance", () => {
     };
     fake.days = [day("2026-12-14", "absent")];
     await app();
-    await go("/employee/e2?tab=attendance");
+    await go(`/employee/${id}?tab=attendance`);
     await screen.findByTestId("att-employee");
   };
 
@@ -813,6 +813,14 @@ describe("an employee's attendance", () => {
     expect(fake.calls("POST", /records$/)).toHaveLength(0);
     // The day is chosen first: the record needs a day.
     expect(screen.getByTestId("att-correction-day")).toBeTruthy();
+  });
+
+  it("does not offer adding a record on your own profile (a correction is the way)", async () => {
+    asUser(MANAGE);
+    await open("e1"); // the signed-in person is e1
+    expect(screen.queryByTestId("att-employee-add-record")).toBeNull();
+    await fireEvent.press(await screen.findByTestId("att-day-2026-12-14"));
+    expect(await screen.findByTestId("att-employee-request")).toBeTruthy(); // approved by someone else
   });
 
   it("offers neither action without the manage permission", async () => {

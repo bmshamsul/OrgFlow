@@ -1248,6 +1248,16 @@
                         },
                         "description": "VALIDATION_ERROR"
                     },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "SELF_RECORD"
+                    },
                     "404": {
                         "content": {
                             "application/json": {

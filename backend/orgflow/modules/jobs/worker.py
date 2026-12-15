@@ -91,8 +91,17 @@ class Worker:
     def drain(self, *, limit: int | None = None) -> int:
         """Run due jobs until none is left (or ``limit`` ran). Used by tests and ``--once``."""
         ran = 0
-        while (limit is None or ran < limit) and self.run_one():
-            ran += 1
+        owned = not self.heartbeat.is_alive()
+        if owned:
+            if self.heartbeat.ident is not None:  # a thread can be started only once
+                self.heartbeat = _Heartbeat(self.heartbeat.interval)
+            self.heartbeat.start()  # a long job must not look stale to another worker
+        try:
+            while (limit is None or ran < limit) and self.run_one():
+                ran += 1
+        finally:
+            if owned:
+                self.heartbeat.stop_event.set()
         return ran
 
     # -- the loop ---------------------------------------------------------------------------

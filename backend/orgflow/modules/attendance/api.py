@@ -10,6 +10,7 @@ import datetime as dt
 from collections.abc import Mapping
 from typing import Any
 
+from django.db.models import Q
 from django.http import HttpResponse
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema, inline_serializer
@@ -478,10 +479,12 @@ def _own_employee(request: Request) -> Any:
     return employee
 
 
-def _employee_in_scope(request: Request, code: str, employee_id: Any) -> Any:
+def _employee_in_scope(
+    request: Request, code: str, employee_id: Any, *, leavers: bool = False
+) -> Any:
     employee = None
     if employee_id:
-        employee = find_employee(employee_id)
+        employee = find_employee(employee_id, include_inactive=leavers)
     in_scope_or_404(
         employee is not None and scope(request, code).contains_employee(employee),
         "Employee not found.",
@@ -516,13 +519,24 @@ def _history(employee: Any, start: dt.date, end: dt.date) -> dict[str, Any]:
     }
 
 
-def _scoped_employees(request: Request, code: str, found: Mapping[str, str]) -> list[Any]:
+def _scoped_employees(
+    request: Request,
+    code: str,
+    found: Mapping[str, str],
+    *,
+    left_since: dt.date | None = None,
+) -> list[Any]:
+    """The employees in scope. With ``left_since`` people who left on or after that day are
+    kept too, so a month's report and the Payroll inputs still cover them."""
     queryset = people_employees(
         q=found.get("q") or None,
         department_id=uuid_param(found, "department"),
         include_sub_departments=True,
         branch_id=uuid_param(found, "branch"),
+        include_inactive=left_since is not None,
     ).filter(scope(request, code).employee_q())
+    if left_since is not None:
+        queryset = queryset.filter(Q(status="active") | Q(left_on__gte=left_since))
     rows = list(
         queryset.order_by("first_name", "last_name", "employee_code")[: MAX_REPORT_EMPLOYEES + 1]
     )
@@ -839,9 +853,11 @@ class EmployeeHistoryView(_Checkin):
         responses={200: _History, 404: error_response("NOT_FOUND")},
     )
     def get(self, request: Request, employee_id: str) -> Response:
-        employee = _employee_in_scope(request, VIEW, employee_id)
         found = query(request, {"month"})
         start, end = _month(found)
+        employee = _employee_in_scope(request, VIEW, employee_id, leavers=True)
+        if employee.status != "active" and (employee.left_on is None or employee.left_on < start):
+            raise NotFound("Employee not found.")
         return Response(plain(_history(employee, start, end)))
 
 
@@ -855,6 +871,7 @@ class EmployeeRecordsView(_Checkin):
         responses={
             201: _Record,
             400: error_response("VALIDATION_ERROR"),
+            403: error_response("SELF_RECORD"),
             404: error_response("NOT_FOUND"),
             409: error_response("RECORD_OVERLAPS"),
         },
@@ -1210,7 +1227,7 @@ def _report(request: Request) -> dict[str, Any]:
     found = query(request, {"month", "group", "department", "branch", "employee"})
     start, end = _month(found)
     group = choice_param(found, "group", reports.GROUPS, "employee")
-    people = _scoped_employees(request, REPORT_VIEW, found)
+    people = _scoped_employees(request, REPORT_VIEW, found, left_since=start)
     only = uuid_param(found, "employee")
     if only is not None:
         people = [p for p in people if p.pk == only]
@@ -1265,5 +1282,5 @@ class InputsView(_Reports):
     def get(self, request: Request) -> Response:
         found = query(request, {"month", "department", "branch"})
         start, end = _month(found)
-        people = _scoped_employees(request, REPORT_VIEW, found)
+        people = _scoped_employees(request, REPORT_VIEW, found, left_since=start)
         return Response(plain(reports.inputs(people, start, end)))

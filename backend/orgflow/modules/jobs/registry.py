@@ -118,6 +118,11 @@ def get(name: str) -> TaskSpec | None:
     return _tasks.get(name)
 
 
+def all_tasks() -> list[TaskSpec]:
+    autodiscover()
+    return sorted(_tasks.values(), key=lambda t: t.name)
+
+
 def periodic_tasks() -> list[TaskSpec]:
     autodiscover()
     return sorted((t for t in _tasks.values() if t.every is not None), key=lambda t: t.name)

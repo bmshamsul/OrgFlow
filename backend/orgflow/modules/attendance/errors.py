@@ -23,3 +23,11 @@ class RecordOverlaps(Conflict):
 class WebCheckinDisabled(PermissionDenied):
     code = "WEB_CHECKIN_DISABLED"
     default_message = "Check-in from the web is not switched on. Use the mobile app."
+
+
+class SelfRecord(PermissionDenied):
+    code = "SELF_RECORD"
+    default_message = (
+        "You cannot add attendance records for yourself. Ask for a correction, "
+        "which someone else approves."
+    )

@@ -36,6 +36,7 @@ from orgflow.modules.attendance.errors import (
     AlreadyCheckedIn,
     NotCheckedIn,
     RecordOverlaps,
+    SelfRecord,
     WebCheckinDisabled,
 )
 from orgflow.modules.attendance.models import AttendanceRecord, BranchGeofence, Shift
@@ -201,6 +202,14 @@ def _overlapping(employee_id: Any, start: dt.datetime, end: dt.datetime) -> bool
     )
 
 
+def _has_record_after(employee_id: Any, at: dt.datetime) -> bool:
+    return (
+        AttendanceRecord.objects.filter(employee_id=employee_id, check_in_at__gt=at)
+        .exclude(source=AttendanceRecord.Source.CORRECTION)
+        .exists()
+    )
+
+
 def _open_record(employee_id: Any, *, lock: bool = False) -> AttendanceRecord | None:
     queryset = AttendanceRecord.objects.filter(
         employee_id=employee_id, check_out_at__isnull=True, auto_closed_at__isnull=True
@@ -244,12 +253,7 @@ def check_in(
         raise AlreadyCheckedIn()
     if _overlapping(employee.pk, at, at + dt.timedelta(seconds=1)):
         raise RecordOverlaps()
-    newer = (
-        AttendanceRecord.objects.filter(employee_id=employee.pk, check_in_at__gt=at)
-        .exclude(source=AttendanceRecord.Source.CORRECTION)
-        .exists()
-    )
-    if newer:
+    if _has_record_after(employee.pk, at):
         raise RecordOverlaps()
     settings = get_settings()
     work_date = work_date_of(employee.pk, at)
@@ -353,6 +357,8 @@ def record_on_behalf(employee_id: Any, data: Mapping[str, Any], *, user: Any) ->
     if unknown:
         raise _bad(unknown[0], "UNKNOWN", "This field does not exist.")
     employee = _employee(employee_id)
+    if getattr(user, "employee_id", None) == employee.pk:
+        raise SelfRecord()  # BR-41, BR-63: your own days change only through an approved correction
     lock_employee(employee.pk)
     now = clock.now()
     start = timeutil.parse_datetime(data.get("check_in_at"), "check_in_at")
@@ -373,6 +379,9 @@ def record_on_behalf(employee_id: Any, data: Mapping[str, Any], *, user: Any) ->
     if end is None and _open_record(employee.pk) is not None:
         raise AlreadyCheckedIn()
     if _overlapping(employee.pk, start, end or start + dt.timedelta(seconds=1)):
+        raise RecordOverlaps()
+    if end is None and _has_record_after(employee.pk, start):
+        # an open record placed before later records would block the next check-in
         raise RecordOverlaps()
     settings = get_settings()
     work_date = work_date_of(employee.pk, start)

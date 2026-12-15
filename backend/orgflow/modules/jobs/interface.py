@@ -6,6 +6,6 @@
 """
 
 from orgflow.modules.jobs.registry import PermanentError, TransientError, periodic, task
-from orgflow.modules.jobs.services import enqueue
+from orgflow.modules.jobs.services import enqueue, health
 
-__all__ = ["PermanentError", "TransientError", "enqueue", "periodic", "task"]
+__all__ = ["PermanentError", "TransientError", "enqueue", "health", "periodic", "task"]

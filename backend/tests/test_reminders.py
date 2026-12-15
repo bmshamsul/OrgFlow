@@ -96,6 +96,31 @@ def test_no_reminder_while_the_owning_module_is_off(
     assert sent("approval.reminder") == 0
 
 
+def test_no_reminder_while_the_consuming_feature_is_off(
+    lw: LeaveWorld, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """BR-12, BR-98: the module is on but leave.applications is off: nobody is nagged."""
+    request_of(lw.apply("dina", 7))
+    module_services.set_feature("leave.applications", False, actor=SYSTEM_ACTOR)
+    move(monkeypatch, MONDAY + dt.timedelta(days=5))
+    assert approval_reminders.remind_waiting() == 0
+    assert sent("approval.reminder") == 0
+    module_services.set_feature("leave.applications", True, actor=SYSTEM_ACTOR)
+    assert approval_reminders.remind_waiting() == 1
+
+
+def test_approval_reminders_work_through_every_batch(
+    lw: LeaveWorld, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    request_of(lw.apply("dina", 7))
+    request_of(lw.apply("dina", 8))
+    request_of(lw.apply("dina", 9))
+    monkeypatch.setattr(approval_reminders, "BATCH", 1)
+    move(monkeypatch, MONDAY + dt.timedelta(days=3))
+    assert approval_reminders.remind_waiting() == 3
+    assert approval_reminders.remind_waiting() == 0
+
+
 # --- onboarding tasks ---------------------------------------------------------------------------
 
 
@@ -132,6 +157,26 @@ def test_tasks_due_tomorrow_and_overdue_are_reminded(
     assert Notification.objects.filter(title="An onboarding task is overdue").count() == 6
     task = OnboardingTask.objects.get(title="Prepare laptop")
     assert task.overdue_reminders == 3
+
+
+def test_onboarding_reminders_skip_unreachable_tasks_in_sql_and_use_every_batch(
+    hw: HrWorld, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    start(hw, due_offset_days=1)
+    Notification.objects.all().delete()
+    # A task for the employee themself has no one to remind; it must not take a batch place.
+    OnboardingTask.objects.filter(title="Introduce the team").update(
+        assignee_rule="employee", assignee_user=None
+    )
+    monkeypatch.setattr(hr_reminders, "BATCH", 1)
+    assert hr_reminders.remind_onboarding() == 1
+    assert sent("hr.onboarding_reminder", hw.user("bob")) == 1
+    # Already reminded today: out of the query, not just skipped.
+    OnboardingTask.objects.filter(title="Introduce the team").update(
+        assignee_rule="line_manager", assignee_user=hw.user("carol")
+    )
+    assert hr_reminders.remind_onboarding() == 1  # only the other one: Bob's is done for today
+    assert hr_reminders.remind_onboarding() == 0
 
 
 def test_done_tasks_and_left_employees_are_not_reminded(

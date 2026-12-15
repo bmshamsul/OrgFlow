@@ -13,8 +13,8 @@ APK="$ROOT/mobile/android/app/build/outputs/apk/debug/app-debug.apk"
 # Every adb and Maestro command names the emulator: a connected phone is never touched.
 SERIAL="${ORGFLOW_EMULATOR_SERIAL:-emulator-5554}"
 # Host port of the throwaway API. The emulator always reaches it as localhost:8000 (adb reverse), so
-# another server may keep 8000 on the host (ORGFLOW_E2E_API_PORT=8200, for example).
-API_PORT="${ORGFLOW_E2E_API_PORT:-8000}"
+# another server may keep 8000 on the host, so the throwaway API defaults to 8200.
+API_PORT="${ORGFLOW_E2E_API_PORT:-8200}"
 case "$SERIAL" in emulator-*) ;; *) echo "ORGFLOW_EMULATOR_SERIAL must name an emulator (emulator-NNNN)" >&2; exit 2;; esac
 ADB_BIN="$ANDROID_HOME/platform-tools/adb"
 ADB=("$ADB_BIN" -s "$SERIAL")

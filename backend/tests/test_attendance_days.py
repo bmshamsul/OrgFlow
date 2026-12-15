@@ -416,6 +416,30 @@ def test_inputs_give_per_employee_days_for_payroll(aw: AttWorld) -> None:
     assert client.get(f"{V}attendance/inputs?month=bad").status_code == 400
 
 
+def test_someone_who_left_during_the_month_stays_in_its_report_inputs_and_history(
+    aw: AttWorld,
+) -> None:
+    report_world(aw)  # Dina: Monday and Tuesday present/late, Wednesday leave, Friday open
+    people.deactivate_employee(aw.emp("dina"), left_on=aw.day(2))
+    aw.grant("bob", REPORT, VIEW)
+    client = aw.client("bob")
+    report = client.get(f"{V}attendance/reports/monthly?month=2031-03").json()
+    dina = row_of(report, "Dina")
+    assert dina["days_present"] == 2 and dina["days_absent"] == 0  # nothing after the last day
+    inputs = client.get(f"{V}attendance/inputs?month=2031-03").json()
+    assert any(r["full_name"] == "Dina" for r in inputs["rows"])
+    history = client.get(f"{V}attendance/employees/{aw.emp('dina')}/history?month=2031-03")
+    assert history.status_code == 200
+    # Next month she is gone from the report and her history is not found any more.
+    april = client.get(f"{V}attendance/reports/monthly?month=2031-04").json()
+    assert all(r["employee"]["full_name"] != "Dina" for r in april["rows"])
+    gone = client.get(f"{V}attendance/employees/{aw.emp('dina')}/history?month=2031-04")
+    assert gone.status_code == 404
+    # The board of a day still lists active people only.
+    board = client.get(f"{V}attendance/board?date={aw.day(4)}").json()
+    assert all(r["employee"]["full_name"] != "Dina" for r in board["results"])
+
+
 def test_payroll_does_not_depend_on_attendance() -> None:
     from orgflow.modules.modules.interface import current
 

@@ -103,3 +103,22 @@ def test_a_runtime_role_that_can_change_login_history_fails() -> None:
     out, error = run()
     assert error is not None
     assert "FAIL  login history is append-only for the runtime role" in out
+
+
+def test_a_stuck_job_queue_is_a_warning_not_a_failure() -> None:
+    import datetime as dt
+
+    from orgflow.common import clock
+    from orgflow.modules.jobs.models import Job
+
+    installed()
+    out, error = run()
+    assert error is None and "PASS  job queue" in out
+    Job.objects.create(
+        task="files.purge_unlinked",
+        module="files",
+        run_at=clock.now() - dt.timedelta(hours=1),
+    )
+    out, error = run()
+    assert error is None, out  # a warning: the worker may just have been restarted by an upgrade
+    assert "WARN  job queue: the oldest due job has waited" in out

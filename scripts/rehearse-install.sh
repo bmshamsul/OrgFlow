@@ -200,7 +200,13 @@ MASTER="$(cat "$RUN/gunicorn.pid")"; pkill -9 -P "$MASTER" || true; kill -9 "$MA
 get http://localhost/api/v1/health >/dev/null 2>&1 && fail "the server still answers after kill -9" || echo "  after kill -9 the API does not answer (systemd Restart=on-failure would restart it: VM only)"
 "$FAKE" restart orgflow-web; healthy && echo "  restarted: the API answers again"
 [ -f "$RUN/worker.pid" ] && kill -0 "$(cat "$RUN/worker.pid")" 2>/dev/null && echo "  the worker survived the web server's kill (separate unit)"
-echo "  orgflow-check with a 1% disk limit:"; ORGFLOW_BACKUP_DIR="$WORK/backups" ORGFLOW_CHECK_SKIP_SYSTEMD=1 ORGFLOW_CHECK_DISK_PATH="$WORK" ORGFLOW_CHECK_DISK_PERCENT=1 "$REL/current/deploy/bin/orgflow-check" 2>&1 | sed 's/^/    /' || true
-touch -t 202001010000 "$WORK"/backups/orgflow-*.manifest
-echo "  orgflow-check with a backup that is years old:"; ORGFLOW_BACKUP_DIR="$WORK/backups" ORGFLOW_CHECK_SKIP_SYSTEMD=1 ORGFLOW_CHECK_DISK_PATH="$WORK" ORGFLOW_CHECK_DISK_PERCENT=100 "$REL/current/deploy/bin/orgflow-check" 2>&1 | sed 's/^/    /' || true
+check() { ( set -a; . "$ETC/orgflow.env"; set +a; ORGFLOW_BACKUP_DIR="$WORK/backups" ORGFLOW_CHECK_SKIP_SYSTEMD=1 ORGFLOW_CHECK_DISK_PATH="$WORK" ORGFLOW_CHECK_DISK_PERCENT="$1" "$REL/current/deploy/bin/orgflow-check" 2>&1 | sed 's/^/    /' ) || true; }
+echo "  orgflow-check with a 1% disk limit (the job queue is read too):"; check 1
+touch -t 202001010000 "$WORK"/backups/orgflow-*.sha256
+echo "  orgflow-check with a backup that is years old:"; check 100
+# A worker that is gone: a job due an hour ago still waits, and the check says so (the job is removed again).
+jobs_count "INSERT INTO jobs_job (id, created_at, updated_at, task, module, args, run_at, lock, status, attempts, max_attempts, last_error, request_id) VALUES (gen_random_uuid(), now(), now(), 'rehearsal.stuck', 'files', '{}', now() - interval '1 hour', '', 'queued', 0, 1, '', '')" >/dev/null
+echo "  orgflow-check with a job that has waited an hour:"; OUT="$(check 100)"; echo "$OUT"
+echo "$OUT" | grep -q "WARN job queue: the oldest due job has waited" || fail "orgflow-check did not report the stuck job"
+jobs_count "DELETE FROM jobs_job WHERE task = 'rehearsal.stuck'" >/dev/null
 echo; echo "rehearsal passed"

@@ -31,7 +31,13 @@ export ORGFLOW_DB_NAME=$SRC ORGFLOW_DB_USER=orgflow_app ORGFLOW_DB_HOST=localhos
 expect_fail "unencrypted backup without the rehearsal override" "$BIN/orgflow-backup"
 mkdir -p "$WORK/offsite"
 printf '#!/bin/sh\ncp "$@" "%s/"\n' "$WORK/offsite" >"$WORK/copy.sh"; chmod +x "$WORK/copy.sh"
+# The worker writes while a backup runs: a writer inserts job rows the whole time, and the manifest
+# must still match the dump exactly (the counts are taken in the dump's snapshot).
+( while :; do psql -X -q -d $SRC -U orgflow_migrator -h localhost -c "INSERT INTO jobs_job (id, created_at, updated_at, task, module, args, run_at, lock, status, attempts, max_attempts, last_error, request_id) VALUES (gen_random_uuid(), now(), now(), 'drill.write', 'files', '{}', now(), '', 'queued', 0, 1, '', '')" >/dev/null 2>&1 || true; done ) &
+WRITER=$!
 ORGFLOW_BACKUP_AGE_RECIPIENT="$RECIPIENT" ORGFLOW_BACKUP_COPY_COMMAND="$WORK/copy.sh" "$BIN/orgflow-backup"
+kill $WRITER 2>/dev/null || true; wait $WRITER 2>/dev/null || true
+echo "  rows written by the concurrent writer: $(psql -X -At -d $SRC -U orgflow_migrator -h localhost -c "SELECT count(*) FROM jobs_job WHERE task = 'drill.write'")"
 FILE="$(ls "$WORK"/backups/orgflow-*.dump.age)"; ls -l "$WORK/backups" | sed 's/^/  /' | awk '{print $1, $5, $9}'
 file "$FILE" | sed 's/^/  /'
 head -c 200 "$FILE" | grep -q "orgflow" && { echo "PLAINTEXT LEAK in the encrypted file"; exit 1; } || echo "the encrypted file contains no readable data"

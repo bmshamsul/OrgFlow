@@ -309,6 +309,8 @@ export const attendanceStrings = {
     "Check-in on the web is switched off. Use the OrgFlow app on your phone.",
   "error.RECORD_OVERLAPS":
     "This overlaps attendance already recorded. Ask for a correction of that day instead.",
+  "error.SELF_RECORD":
+    "You cannot add attendance records for yourself. Ask for a correction, which someone else approves.",
   "error.NO_EMPLOYEE":
     "Your account is not linked to an employee, so there is no attendance to show.",
 } as const;
