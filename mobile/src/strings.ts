@@ -1,4 +1,5 @@
 import { adminEn } from "./strings.admin";
+import { attendanceEn } from "./strings.attendance";
 import { hrEn } from "./strings.hr";
 import { leaveEn } from "./strings.leave";
 import { manageEn } from "./strings.manage";
@@ -220,7 +221,7 @@ const base = {
 
 export { base as baseEn };
 
-const en = { ...base, ...adminEn, ...manageEn, ...leaveEn, ...hrEn } as const;
+const en = { ...base, ...adminEn, ...manageEn, ...leaveEn, ...hrEn, ...attendanceEn } as const;
 
 export type MessageKey = keyof typeof en;
 const dictionaries: Record<string, Record<MessageKey, string>> = { en };

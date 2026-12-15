@@ -148,9 +148,12 @@ export function Combobox({
     const move = () => place();
     window.addEventListener("resize", move);
     window.addEventListener("scroll", move, true);
+    // A dialog that opens with an animation moves for a moment: measure again when it has settled.
+    document.addEventListener("animationend", move, true);
     return () => {
       window.removeEventListener("resize", move);
       window.removeEventListener("scroll", move, true);
+      document.removeEventListener("animationend", move, true);
     };
   }, [open, place]);
 

@@ -173,6 +173,23 @@ ApprovalLevel.objects.filter(workflow__subject_type='leave.application').update(
 print('leave approval levels wait for an approver on leave')"
 echo "== flow: leave: a superior two levels up approves from the team tab"
 "$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$JUNIOR_EMAIL" -e SUPERIOR_EMAIL="$ADMIN_EMAIL" -e PASSWORD="$PASSWORD" leave-superior-approves.yaml
+# Attendance (P2-D): switched on only now, so the earlier flows run as before. The employee (E00003)
+# may check in and out and ask for corrections; the line manager (the Administrator account, E00001)
+# decides them through Approvals (the line-manager rule needs no extra permission).
+ORGFLOW_DB_USER=orgflow_migrator manage shell -v0 -c "
+from orgflow.modules.accounts.interface import User
+from orgflow.modules.accounts.models import Permission, Role, RolePermission, UserRole
+from orgflow.modules.audit.services import SYSTEM_ACTOR
+from orgflow.modules.modules import services as module_services
+module_services.set_module('attendance', True, actor=SYSTEM_ACTOR)
+role = Role.objects.create(name='Attendance user', description='Checks in and out, asks for corrections')
+for code in ('attendance.record.checkin', 'attendance.correction.request'):
+    RolePermission.objects.create(role=role, permission=Permission.objects.get(code=code), scope='own')
+UserRole.objects.create(user=User.objects.get(email='$LEAVE_EMAIL'), role=role)
+print('attendance module on; $LEAVE_EMAIL may check in and ask for corrections')"
+sleep 3  # the API re-reads module state every ORGFLOW_MODULE_STATE_TTL_SECONDS (2 s by default)
+echo "== flow: attendance: check in and out, ask for a correction, the line manager approves it"
+"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e APPROVER_EMAIL="$ADMIN_EMAIL" -e PASSWORD="$PASSWORD" attendance-check-and-correct.yaml
 # HR records (P2-B): switched on only now, so the earlier flows run as before. A required onboarding
 # field, a default onboarding template with one HR task, and an "HR e2e" access level for the
 # Administrator account (the Administrator holds no HR data rights of its own).

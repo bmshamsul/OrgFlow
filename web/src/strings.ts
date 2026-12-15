@@ -2,6 +2,7 @@
  * User-facing strings (coding-standards.md 4; DR-12: English first). A language is added by adding
  * a dictionary with the same keys; ``setLanguage`` follows the organization setting.
  */
+import { attendanceStrings } from "./strings.attendance";
 import { hrStrings } from "./strings.hr";
 import { leaveStrings } from "./strings.leave";
 import { more } from "./strings.more";
@@ -493,6 +494,7 @@ const en = {
   ...more,
   ...leaveStrings,
   ...hrStrings,
+  ...attendanceStrings,
 } as const;
 
 export type MessageKey = keyof typeof en;

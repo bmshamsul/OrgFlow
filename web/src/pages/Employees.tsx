@@ -47,6 +47,7 @@ import { Stepper } from "../components/Stepper";
 import { Menu, MenuItem } from "../components/Menu";
 import { OneTimePassword } from "../components/OneTimePassword";
 import { LeaveTab } from "../components/LeaveTab";
+import { AttendanceTab } from "../components/AttendanceTab";
 import { DocumentsPanel, HistoryPanel, OnboardingPanel } from "../components/HrTabs";
 import { HrCompletenessChip, HrFieldsBlock, HrProfileSections } from "../components/HrSections";
 import { Tabs } from "../components/Tabs";
@@ -94,6 +95,7 @@ import {
   type HrFieldDef,
 } from "../hrData";
 import { callingCountries, formatPhone } from "../phone";
+import { attendanceOn } from "../attendanceData";
 import { can, featureOn, moduleOn } from "../permissions";
 import { useSession } from "../session";
 import { t } from "../strings";
@@ -1394,6 +1396,15 @@ export function EmployeeDetail() {
     { key: "job", label: t("tabJob"), panel: job },
     ...(showLeave
       ? [{ key: "leave", label: t("tabLeave"), panel: <LeaveTab employee={e} /> }]
+      : []),
+    ...(attendanceOn(me, "checkin") && can(me, "attendance.record.view")
+      ? [
+          {
+            key: "attendance",
+            label: t("tabAttendance"),
+            panel: <AttendanceTab employee={e} active={tab === "attendance"} />,
+          },
+        ]
       : []),
     ...(hrAllowed(me, "documents", "hr.document.view")
       ? [

@@ -1,0 +1,188 @@
+# Attendance round trip (P2-D): an employee checks in and out on the phone, asks for a correction of
+# today, the line manager approves it from Approvals, and the employee sees it approved. Run by
+# scripts/e2e-mobile.sh.
+# Env: SERVER, HOST, EMAIL and PASSWORD (the employee), APPROVER_EMAIL (the line manager; same PASSWORD).
+# Needs: the attendance module on, the employee holding attendance.record.checkin and
+# attendance.correction.request (own), a line manager with an account. The correction asks for
+# 00:01 to 00:02 so that it is never in the future (the organization time zone is UTC in the demo
+# data); it fails only in the first two minutes of a UTC day.
+appId: dev.orgflow.mobile
+---
+- launchApp:
+    clearState: true
+- runFlow: connect-and-sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: "att-card"
+    timeout: 20000
+- assertVisible:
+    id: "att-check-in"
+- takeScreenshot: attendance-01-home
+# Check in: the clock starts and the button becomes Check out.
+- tapOn:
+    id: "att-check-in"
+- extendedWaitUntil:
+    visible:
+      id: "att-elapsed"
+    timeout: 15000
+- assertVisible:
+    id: "att-check-out"
+- takeScreenshot: attendance-02-checked-in
+# Check out.
+- tapOn:
+    id: "att-check-out"
+- extendedWaitUntil:
+    visible:
+      id: "att-done"
+    timeout: 15000
+- assertVisible:
+    id: "att-check-in"
+- takeScreenshot: attendance-03-checked-out
+# My attendance: today is in the calendar with its record.
+- evalScript: ${output.today = new Date().toISOString().slice(0, 10)}
+- tapOn:
+    id: "att-open"
+- extendedWaitUntil:
+    visible:
+      id: "att-calendar"
+    timeout: 15000
+- tapOn:
+    id: "att-day-${output.today}"
+- extendedWaitUntil:
+    visible:
+      id: "att-day-detail"
+    timeout: 10000
+- takeScreenshot: attendance-04-day
+- scrollUntilVisible:
+    element:
+      id: "att-request-correction"
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: "att-request-correction"
+- extendedWaitUntil:
+    visible:
+      id: "att-correction-form"
+    timeout: 10000
+- tapOn:
+    id: "att-correction-in"
+- inputText: "0001"
+- tapOn:
+    id: "att-correction-out"
+- inputText: "0002"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "att-correction-reason"
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: "att-correction-reason"
+- inputText: "Maestro correction"
+- hideKeyboard
+- takeScreenshot: attendance-05-correction-form
+- scrollUntilVisible:
+    element:
+      id: "att-correction-send"
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: "att-correction-send"
+- extendedWaitUntil:
+    visible: "Correction sent for approval."
+    timeout: 15000
+- scrollUntilVisible:
+    element: "Waiting for approval"
+    direction: DOWN
+    timeout: 10000
+- takeScreenshot: attendance-06-requested
+# Sign out and sign in as the line manager.
+- back
+- extendedWaitUntil:
+    visible:
+      id: "section-profile"
+    timeout: 10000
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: "section-profile"
+      - extendedWaitUntil:
+          visible:
+            id: "me"
+          timeout: 5000
+- scrollUntilVisible:
+    element:
+      id: "sign-out"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "sign-out"
+- runFlow:
+    file: sign-in-again.yaml
+    env:
+      EMAIL: ${APPROVER_EMAIL}
+- extendedWaitUntil:
+    visible:
+      id: "home-approvals"
+    timeout: 20000
+- tapOn:
+    id: "home-approvals-open"
+- extendedWaitUntil:
+    visible:
+      id: "approvals"
+    timeout: 10000
+- tapOn: "Attendance correction from.*"
+- extendedWaitUntil:
+    visible:
+      id: "approval-approve"
+    timeout: 15000
+- assertVisible:
+    id: "approval-field-recorded"
+- takeScreenshot: attendance-07-approval
+- tapOn:
+    id: "approval-approve"
+- extendedWaitUntil:
+    visible:
+      id: "approval-confirm"
+    timeout: 5000
+- tapOn:
+    id: "approval-confirm-confirm"
+- extendedWaitUntil:
+    visible: "Request approved."
+    timeout: 15000
+- takeScreenshot: attendance-08-approved
+# Back out and sign out; the employee is told and sees the request approved.
+- back
+- back
+- tapOn:
+    id: "section-profile"
+- scrollUntilVisible:
+    element:
+      id: "sign-out"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "sign-out"
+- runFlow: sign-in-again.yaml
+- extendedWaitUntil:
+    visible:
+      id: "notification-badge"
+    timeout: 20000
+- tapOn:
+    id: "section-profile"
+- extendedWaitUntil:
+    visible:
+      id: "open-attendance"
+    timeout: 15000
+- tapOn:
+    id: "open-attendance"
+- extendedWaitUntil:
+    visible:
+      id: "att-calendar"
+    timeout: 15000
+- scrollUntilVisible:
+    element: "Approved"
+    direction: DOWN
+    timeout: 10000
+- takeScreenshot: attendance-09-approved

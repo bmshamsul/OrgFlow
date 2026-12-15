@@ -1389,3 +1389,290 @@ test("HR pages fit a phone-sized screen and keep their contrast in dark mode", a
   await expectAccessible(admin);
   await admin.context().close();
 });
+
+// --- Phase 2, P2-D: Attendance ---------------------------------------------------------------------
+
+/** The most recent weekday before today (the seeded organization rests on Saturday and Sunday). */
+function lastWeekday(): Date {
+  const date = new Date();
+  do date.setDate(date.getDate() - 1);
+  while (date.getDay() === 0 || date.getDay() === 6);
+  return date;
+}
+
+/** "Tue, Dec 15", the way the calendar names a day. */
+const dayName = (date: Date) =>
+  new Intl.DateTimeFormat("en", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())));
+
+let attendanceEmployee = ""; // the full name of the employee behind EMPLOYEE
+
+test("an administrator turns Attendance on, allows web check-in and sets up a shift and a check-in area", async ({
+  browser,
+  problems,
+}) => {
+  const employee = await signedInPage(browser, EMPLOYEE, problems);
+  attendanceEmployee = await whoAmI(employee);
+  await employee.context().close();
+
+  const page = await signedInPage(browser, OPERATOR, problems);
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  await openNavigation(page);
+  await expect(nav.getByRole("link", { name: "My attendance", exact: true })).toHaveCount(0);
+  await goTo(page, "Modules");
+  const toggle = page.getByRole("switch", { name: "Attendance", exact: true });
+  await expect(toggle).not.toBeChecked();
+  await toggle.click();
+  await expect(toggle).toBeChecked();
+  await openNavigation(page);
+  for (const link of [
+    "My attendance",
+    "Team attendance",
+    "Attendance report",
+    "Attendance settings",
+  ])
+    await expect(nav.getByRole("link", { name: link, exact: true })).toBeVisible();
+
+  await goTo(page, "Attendance settings");
+  await expect(
+    page.getByRole("heading", { name: "Attendance settings", exact: true }),
+  ).toBeVisible();
+  const web = page.getByRole("switch", { name: "Allow check-in on the web" });
+  await expect(web).not.toBeChecked();
+  await web.click();
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Attendance settings saved")).toBeVisible();
+  await expect(web).toBeChecked();
+
+  // A shift, assigned to the employee.
+  await page.getByRole("tab", { name: "Shifts", exact: true }).click();
+  await page.getByRole("button", { name: "Add a shift" }).click();
+  const shift = page.getByRole("dialog");
+  await shift.getByLabel("Name", { exact: true }).fill(`General ${run}`);
+  await expectAccessible(page);
+  await shift.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Shift saved")).toBeVisible();
+  await expect(page.getByRole("cell", { name: `General ${run}`, exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Assign a shift" }).click();
+  const assign = page.getByRole("dialog");
+  await pick(assign, "People", attendanceEmployee, attendanceEmployee);
+  await expect(assign.getByRole("button", { name: `Remove ${attendanceEmployee}` })).toBeVisible();
+  await assign.getByRole("button", { name: "Assign a shift" }).click();
+  await expect(page.getByText("Shift assigned")).toBeVisible();
+  await expect(
+    page.getByRole("row", { name: new RegExp(attendanceEmployee) }).first(),
+  ).toBeVisible();
+  await expectAccessible(page);
+
+  // A check-in area for a branch.
+  await page.getByRole("tab", { name: "Check-in areas", exact: true }).click();
+  await page
+    .getByRole("button", { name: /^Set the area of / })
+    .first()
+    .click();
+  const area = page.getByRole("dialog");
+  await area.getByLabel("Latitude").fill("23.8103");
+  await area.getByLabel("Longitude").fill("90.4125");
+  await expectAccessible(page);
+  await area.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Check-in area saved")).toBeVisible();
+  await expect(page.getByRole("cell", { name: "23.810300" })).toBeVisible();
+  await expectAccessible(page);
+  await page.context().close();
+});
+
+test("an employee checks in and out and the manager sees them on the team board", async ({
+  browser,
+  problems,
+}) => {
+  const employee = await signedInPage(browser, EMPLOYEE, problems);
+  const manager = await signedInPage(browser, MANAGER, problems);
+  await goTo(employee, "My attendance");
+  await expect(employee.getByRole("heading", { name: "My attendance", exact: true })).toBeVisible();
+  await expect(employee.getByText("You have not checked in today.")).toBeVisible();
+  await expect(employee.getByRole("list", { name: "Legend" })).toBeVisible();
+  await expectAccessible(employee);
+  await employee.getByRole("button", { name: "Check in" }).click();
+  await expect(employee.getByText("Checked in", { exact: true })).toBeVisible();
+  await expect(employee.getByText(/^Checked in at \d\d:\d\d$/)).toBeVisible();
+  await expect(employee.getByRole("button", { name: "Check out" })).toBeVisible();
+  await expect(employee.getByRole("button", { name: "Check in" })).toHaveCount(0);
+  await expectAccessible(employee);
+
+  // The manager sees the person who is in, still without a check-out.
+  await goTo(manager, "Team attendance");
+  await expect(
+    manager.getByRole("heading", { name: "Team attendance", exact: true }),
+  ).toBeVisible();
+  const row = manager.getByRole("row", { name: new RegExp(attendanceEmployee) });
+  await expect(row).toBeVisible();
+  await expect(row.getByText("Still in")).toBeVisible();
+  await expectAccessible(manager);
+  await manager.getByRole("combobox", { name: "Filter by status" }).selectOption("absent");
+  await expect(manager.getByRole("row", { name: new RegExp(attendanceEmployee) })).toHaveCount(0);
+  await manager.getByRole("combobox", { name: "Filter by status" }).selectOption("");
+  await expect(manager.getByRole("row", { name: new RegExp(attendanceEmployee) })).toBeVisible();
+
+  // Check out a moment later; the board shows the check-out time instead.
+  await employee.waitForTimeout(1200);
+  await employee.getByRole("button", { name: "Check out" }).click();
+  await expect(employee.getByText("Checked out", { exact: true })).toBeVisible();
+  await expect(employee.getByText(/Checked in at \d\d:\d\d and out at \d\d:\d\d\./)).toBeVisible();
+  await manager.reload();
+  const after = manager.getByRole("row", { name: new RegExp(attendanceEmployee) });
+  await expect(after).toBeVisible();
+  await expect(after.getByText("Still in")).toHaveCount(0);
+
+  // Home counts the person who is in.
+  await manager.goto("/");
+  await expect(manager.getByText("Present today")).toBeVisible();
+  const present = Number(await manager.getByTestId("att-home-present").innerText());
+  expect(present).toBeGreaterThanOrEqual(1);
+  await expectAccessible(manager);
+  await employee.context().close();
+  await manager.context().close();
+});
+
+test("an employee requests a correction, the manager approves it in the inbox, and the report shows it", async ({
+  browser,
+  problems,
+}) => {
+  const target = lastWeekday();
+  const targetDay = isoDay(target);
+  const employee = await signedInPage(browser, EMPLOYEE, problems);
+  const manager = await signedInPage(browser, MANAGER, problems);
+
+  await goTo(employee, "My attendance");
+  await employee.getByRole("button", { name: "Request a correction" }).first().click();
+  const form = employee.getByRole("dialog");
+  await form.getByLabel("Day", { exact: true }).fill(targetDay);
+  await form.getByLabel("Check-in", { exact: true }).fill("09:00");
+  await form.getByLabel("Check-out", { exact: true }).fill("17:30");
+  await form.getByLabel("Reason").fill(`Phone battery died ${run}`);
+  await expectAccessible(employee);
+  await form.getByRole("button", { name: "Send request" }).click();
+  await expect(employee.getByText("Correction request sent")).toBeVisible();
+  await expect(employee.getByText(`Phone battery died ${run}`)).toBeVisible();
+  await expect(employee.getByText("Waiting for approval")).toBeVisible();
+
+  // The manager finds it in the inbox, with the recorded and requested times side by side.
+  await manager.reload();
+  await goTo(manager, "Approvals");
+  await manager
+    .getByRole("link", { name: `Attendance correction from ${attendanceEmployee}` })
+    .first()
+    .click();
+  const compare = manager.getByRole("group", { name: "Recorded and requested" });
+  await expect(compare).toBeVisible();
+  await expect(compare.getByText("Nothing recorded")).toBeVisible();
+  await expect(compare.getByText(/09:00/)).toBeVisible();
+  await expect(compare.getByText(/17:30/)).toBeVisible();
+  await expect(manager.getByText(`Phone battery died ${run}`)).toBeVisible();
+  await expectAccessible(manager);
+  await manager.getByRole("button", { name: "Approve", exact: true }).click();
+  const decision = manager.getByRole("dialog");
+  await decision.getByRole("button", { name: "Approve", exact: true }).click();
+  await expect(manager.getByText("Request approved")).toBeVisible();
+
+  // The employee sees the result on the day itself.
+  await employee.reload();
+  await goTo(employee, "My attendance");
+  await expect(employee.getByText("Approved", { exact: true }).first()).toBeVisible();
+  if (target.getMonth() !== new Date().getMonth())
+    await employee.getByRole("button", { name: "Previous month" }).click();
+  await employee.getByRole("button", { name: new RegExp(`^${dayName(target)}, `) }).click();
+  const detail = employee.locator(".att-detail");
+  await expect(detail.getByText("Corrected", { exact: true })).toBeVisible();
+  await expect(detail.getByText("09:00", { exact: true })).toBeVisible();
+  await expect(detail.getByText("17:30", { exact: true })).toBeVisible();
+  await expectAccessible(employee);
+
+  // The manager's monthly report counts the day.
+  await goTo(manager, "Attendance report");
+  await expect(
+    manager.getByRole("heading", { name: "Attendance report", exact: true }),
+  ).toBeVisible();
+  if (target.getMonth() !== new Date().getMonth())
+    await manager.getByRole("button", { name: "Previous month" }).click();
+  const line = manager.getByRole("row", { name: new RegExp(attendanceEmployee) });
+  await expect(line).toBeVisible();
+  const cells = line.getByRole("cell");
+  expect(Number(await cells.nth(1).innerText())).toBeGreaterThanOrEqual(1);
+  expect(Number(await cells.nth(7).innerText())).toBeGreaterThanOrEqual(7.5);
+  await expectAccessible(manager);
+  const download = manager.waitForEvent("download");
+  await manager.getByRole("button", { name: "Download CSV" }).click();
+  expect((await download).suggestedFilename()).toMatch(/^attendance-\d{4}-\d{2}\.csv$/);
+
+  // The same person on the team board's profile tab.
+  await manager.goto("/employees");
+  await manager.getByRole("link", { name: attendanceEmployee }).first().click();
+  await manager.getByRole("tab", { name: "Attendance" }).click();
+  await expect(manager.getByRole("list", { name: "Legend" })).toBeVisible();
+  await expectAccessible(manager);
+  await employee.context().close();
+  await manager.context().close();
+});
+
+test("attendance pages fit a phone-sized screen and keep their contrast in dark mode", async ({
+  browser,
+  problems,
+}) => {
+  const employee = await signedInPage(browser, EMPLOYEE, problems);
+  await employee.setViewportSize({ width: 375, height: 800 });
+  const overflows = (page: Page) =>
+    page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    );
+  await goTo(employee, "My attendance");
+  await expect(employee.getByRole("heading", { name: "My attendance", exact: true })).toBeVisible();
+  expect(await overflows(employee), "My attendance overflows the page").toBe(false);
+  await expectAccessible(employee);
+  await employee.emulateMedia({ colorScheme: "dark" });
+  await expectAccessible(employee);
+  await employee.getByRole("button", { name: "Request a correction" }).first().click();
+  expect(await overflows(employee), "the correction dialog overflows the page").toBe(false);
+  await expectAccessible(employee);
+  await employee.context().close();
+
+  const manager = await signedInPage(browser, MANAGER, problems);
+  await manager.setViewportSize({ width: 375, height: 800 });
+  await goTo(manager, "Team attendance");
+  await expect(
+    manager.getByRole("heading", { name: "Team attendance", exact: true }),
+  ).toBeVisible();
+  expect(await overflows(manager), "the team board overflows the page").toBe(false);
+  await manager.emulateMedia({ colorScheme: "dark" });
+  await expectAccessible(manager);
+  await goTo(manager, "Attendance report");
+  await expect(
+    manager.getByRole("heading", { name: "Attendance report", exact: true }),
+  ).toBeVisible();
+  expect(await overflows(manager), "the report overflows the page").toBe(false);
+  await expectAccessible(manager);
+  await manager.context().close();
+
+  const admin = await signedInPage(browser, OPERATOR, problems);
+  await admin.setViewportSize({ width: 375, height: 800 });
+  await admin.emulateMedia({ colorScheme: "dark" });
+  await goTo(admin, "Attendance settings");
+  await expect(
+    admin.getByRole("heading", { name: "Attendance settings", exact: true }),
+  ).toBeVisible();
+  expect(await overflows(admin), "the settings overflow the page").toBe(false);
+  await expectAccessible(admin);
+  await admin.getByRole("tab", { name: "Shifts", exact: true }).click();
+  await expect(admin.getByRole("heading", { name: "Shift assignments" })).toBeVisible();
+  expect(await overflows(admin), "the shifts overflow the page").toBe(false);
+  await expectAccessible(admin);
+  await admin.getByRole("tab", { name: "Check-in areas", exact: true }).click();
+  await expect(admin.getByRole("heading", { name: "Check-in areas", exact: true })).toBeVisible();
+  expect(await overflows(admin), "the areas overflow the page").toBe(false);
+  await expectAccessible(admin);
+  await admin.context().close();
+});

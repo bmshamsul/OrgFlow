@@ -6,9 +6,11 @@ import {
   CalendarCheck,
   CalendarCog,
   CalendarRange,
+  Clock,
   CheckSquare,
   CircleUser,
   ClipboardList,
+  ClipboardCheck,
   FileBarChart,
   GitBranch,
   History,
@@ -18,9 +20,11 @@ import {
   MapPin,
   Menu as MenuIcon,
   Network,
+  Settings2,
   Share2,
   ScrollText,
   ShieldCheck,
+  UserCheck,
   UserCog,
   Users,
   X,
@@ -33,6 +37,7 @@ import { call } from "../api";
 import markImage from "../assets/brand/mark-128.png";
 import wordmark from "../assets/brand/wordmark.png";
 import wordmarkDark from "../assets/brand/wordmark-dark.png";
+import { attendanceOn } from "../attendanceData";
 import { hrOn } from "../hrData";
 import { approvalsAvailable, usePendingApprovals, useApprovalsAvailable } from "../leaveData";
 import { can, featureOn, moduleOn } from "../permissions";
@@ -128,6 +133,38 @@ export function navigation(me: ReturnType<typeof useSession>["me"], pending = 0)
           label: "leaveSettings",
           icon: CalendarCog,
           visible: leave && featureOn(me, "leave", "types") && can(me, "leave.type.manage"),
+        },
+      ],
+    },
+    {
+      label: "navAttendance",
+      items: [
+        {
+          to: "/attendance",
+          label: "attMine",
+          icon: Clock,
+          visible: attendanceOn(me, "checkin") && can(me, "attendance.record.checkin"),
+        },
+        {
+          to: "/attendance/team",
+          label: "attTeam",
+          icon: UserCheck,
+          visible: attendanceOn(me, "checkin") && can(me, "attendance.record.view"),
+        },
+        {
+          to: "/attendance/report",
+          label: "attReport",
+          icon: ClipboardCheck,
+          visible: attendanceOn(me, "reports") && can(me, "attendance.report.view"),
+        },
+        {
+          to: "/attendance/settings",
+          label: "attSettings",
+          icon: Settings2,
+          visible:
+            attendanceOn(me) &&
+            (can(me, "attendance.settings.manage") ||
+              (attendanceOn(me, "shifts") && can(me, "attendance.shift.manage"))),
         },
       ],
     },
@@ -250,7 +287,7 @@ export function Layout() {
                   <li key={item.to}>
                     <NavLink
                       to={item.to}
-                      end={item.to === "/" || item.to === "/leave"}
+                      end={item.to === "/" || item.to === "/leave" || item.to === "/attendance"}
                       aria-describedby={item.badge ? `badge-${item.to.slice(1)}` : undefined}
                     >
                       <item.icon size={20} aria-hidden="true" />

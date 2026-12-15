@@ -125,12 +125,14 @@ export function StatusPill({
   tone = "success",
 }: {
   label: string;
-  tone?: "success" | "neutral" | "warning";
+  tone?: "success" | "neutral" | "warning" | "danger" | "info";
 }) {
   const theme = useTheme();
   const colors = {
     success: { bg: theme.successSubtle, fg: theme.success },
     warning: { bg: theme.warningSubtle, fg: theme.warning },
+    danger: { bg: theme.dangerSubtle, fg: theme.danger },
+    info: { bg: theme.primarySubtle, fg: theme.primary },
     neutral: { bg: theme.surfaceMuted, fg: theme.textSecondary },
   }[tone];
   return (

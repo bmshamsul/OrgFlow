@@ -284,6 +284,7 @@ export function ApprovalDetail() {
     toast(message);
     void queryClient.invalidateQueries({ queryKey: ["approvals"] });
     void queryClient.invalidateQueries({ queryKey: ["leave"] });
+    void queryClient.invalidateQueries({ queryKey: ["attendance"] });
     void queryClient.invalidateQueries({ queryKey: ["notifications"] });
   };
   const decide = useMutation({
@@ -393,7 +394,12 @@ export function ApprovalDetail() {
     events.push({ key: "ended", at: r.decided_at, tone: "ended", text: t("eventWithdrawn") });
   events.sort((a, b) => (a.at ?? "9999").localeCompare(b.at ?? "9999"));
 
-  const rows = (subject.fields ?? []).map((f) => ({ label: f.label, value: f.value }));
+  const isCorrection = r.subject_type === "attendance.correction";
+  const field = (key: string) => subject.fields?.find((f) => f.key === key)?.value ?? "";
+  // A correction shows what is recorded next to what is asked for; the rest stays in the list.
+  const rows = (subject.fields ?? [])
+    .filter((f) => !isCorrection || !["recorded", "check_in", "check_out"].includes(f.key))
+    .map((f) => ({ label: f.label, value: f.value }));
   const current = levels.find((l) => l.order === r.current_level);
   const error = decide.error ?? withdraw.error;
   const asSuperior = r.decide_as === "superior";
@@ -468,6 +474,25 @@ export function ApprovalDetail() {
               ...rows,
             ]}
           />
+          {isCorrection ? (
+            <div className="att-compare" role="group" aria-label={t("attApprovalCompare")}>
+              <div>
+                <h3 className="att-compare-title">{t("attApprovalRecorded")}</h3>
+                <p>{field("recorded")}</p>
+              </div>
+              <div>
+                <h3 className="att-compare-title">{t("attRequestedTimes")}</h3>
+                <p>
+                  <span className="att-compare-label">{t("attCorrectionIn")}</span>{" "}
+                  {field("check_in")}
+                </p>
+                <p>
+                  <span className="att-compare-label">{t("attCorrectionOut")}</span>{" "}
+                  {field("check_out")}
+                </p>
+              </div>
+            </div>
+          ) : null}
           <AttachmentList files={subject.attachments ?? []} />
           {r.subject_type === "leave.application" ? (
             <p>

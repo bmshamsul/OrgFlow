@@ -30,12 +30,13 @@ import { PersonPicker, type PersonRef } from "../../../src/admin/PersonPicker";
 import { callingCountries, formatPhone } from "../../../src/admin/phone";
 import { useReferenceData } from "../../../src/referenceData";
 import { capitalize, longDay } from "../../../src/format";
-import { leaveAccess } from "../../../src/features";
+import { attendanceAccess, leaveAccess } from "../../../src/features";
 import { hrAccess } from "../../../src/hr/access";
 import { HrDocuments } from "../../../src/hr/Documents";
 import { HrHistory } from "../../../src/hr/History";
 import { EmployeeOnboarding } from "../../../src/hr/Onboarding";
 import { HrProfile } from "../../../src/hr/Profile";
+import { EmployeeAttendance } from "../../../src/attendance/EmployeeAttendance";
 import { EmployeeLeave } from "../../../src/leave/EmployeeLeave";
 import { accessFor } from "../../../src/navigation";
 import { useSession } from "../../../src/SessionContext";
@@ -62,7 +63,16 @@ import {
   Txt,
 } from "../../../src/ui";
 
-type Tab = "job" | "contact" | "hr" | "documents" | "history" | "onboarding" | "access" | "leave";
+type Tab =
+  | "job"
+  | "contact"
+  | "hr"
+  | "documents"
+  | "history"
+  | "onboarding"
+  | "access"
+  | "leave"
+  | "attendance";
 
 /** Read-only employee profile in two tabs, Job and Contact. The server returns only fields the
  * caller may see and 404 for employees outside the caller's scope. */
@@ -78,6 +88,7 @@ function EmployeeView({ id, requestedTab }: { id: string; requestedTab?: string 
   const admin = adminAccess(me);
   const leave = leaveAccess(me);
   const hr = hrAccess(me);
+  const attendance = attendanceAccess(me);
   const countries = callingCountries(useReferenceData());
   const [employee, setEmployee] = useState<Employee | null>(null);
   const [missing, setMissing] = useState(false);
@@ -89,7 +100,9 @@ function EmployeeView({ id, requestedTab }: { id: string; requestedTab?: string 
       ? "onboarding"
       : requestedTab === "documents" && hr.viewDocuments
         ? "documents"
-        : "job",
+        : requestedTab === "attendance" && attendance.team
+          ? "attendance"
+          : "job",
   );
   const [nonce, setNonce] = useState(0);
   const [stopping, setStopping] = useState(false);
@@ -260,6 +273,9 @@ function EmployeeView({ id, requestedTab }: { id: string; requestedTab?: string 
             : []),
           ...(leave.viewBalances
             ? [{ key: "leave", label: t("tabLeave"), testID: "tab-leave" }]
+            : []),
+          ...(attendance.team
+            ? [{ key: "attendance", label: t("tabAttendance"), testID: "tab-attendance" }]
             : []),
         ]}
       />
@@ -444,6 +460,8 @@ function EmployeeView({ id, requestedTab }: { id: string; requestedTab?: string 
         <EmployeeOnboarding employeeId={id} canManage={hr.manageOnboarding} notify={setMessage} />
       ) : tab === "leave" && leave.viewBalances ? (
         <EmployeeLeave employeeId={id} />
+      ) : tab === "attendance" && attendance.team ? (
+        <EmployeeAttendance employee={employee} />
       ) : tab === "access" && admin.viewAccess ? (
         <AccessTab
           employee={employee}

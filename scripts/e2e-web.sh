@@ -84,6 +84,12 @@ for p in Permission.objects.all():
         RolePermission.objects.create(role=hr_records, permission=p, scope='organization')
 records_user = User.objects.create(email='hrrecords@example.invalid', display_name='E2E HR Records', password=password)
 UserRole.objects.create(user=records_user, role=hr_records)
+# Attendance journeys (P2-D): the employee and the manager also get attendance access levels (union
+# with their leave levels). The module itself is enabled by the journey through the UI.
+att_employee = leave_role('E2E attendance employee', [('attendance.record.checkin', 'own'), ('attendance.correction.request', 'own'), ('attendance.record.view', 'own')])
+att_manager = leave_role('E2E attendance manager', [('attendance.record.checkin', 'own'), ('attendance.correction.request', 'own'), ('attendance.record.view', 'reports'), ('attendance.correction.approve', 'reports'), ('attendance.report.view', 'reports'), ('people.employee.view', 'reports')])
+for email, role in (('employee@example.invalid', att_employee), ('manager@example.invalid', att_manager)):
+    UserRole.objects.create(user=User.objects.get(email=email), role=role)
 print('users: operator, revoked, deactivated, target, forced, deep, employee, manager, hr, hrrecords')
 "
 

@@ -13,6 +13,7 @@ import { Link } from "react-router";
 import { call } from "../api";
 import { Avatar, PersonCell, SystemAvatar } from "../components/Avatar";
 import { HrHomeCards } from "../components/HrHome";
+import { AttendanceHomeCards } from "../components/AttendanceHome";
 import { LeaveHomeCards } from "../components/LeaveHome";
 import { BarChart, Columns, Donut, StatTile, topSlices } from "../components/charts";
 import {
@@ -281,6 +282,7 @@ export function Home() {
       actions={actions.length ? actions : undefined}
     >
       <LeaveHomeCards />
+      <AttendanceHomeCards />
       <HrHomeCards />
       {browse ? <Dashboard /> : <Myself />}
       {!browse && can(me, "audit.log.view") ? <RecentChanges /> : null}

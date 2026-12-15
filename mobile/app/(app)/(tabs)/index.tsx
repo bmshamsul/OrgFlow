@@ -18,6 +18,7 @@ import {
   monthParts,
   shortDay,
 } from "../../../src/format";
+import { CheckCard } from "../../../src/attendance/CheckCard";
 import { AwayTodayCard, MyLeaveCard, PendingApprovalsCard } from "../../../src/leave/HomeCards";
 import { accessFor } from "../../../src/navigation";
 import { NotificationBell } from "../../../src/notifications/NotificationBell";
@@ -140,6 +141,7 @@ export default function Home() {
       onRefresh={access.directory ? refresh : undefined}
       testID="home"
     >
+      <CheckCard />
       <PendingApprovalsCard />
       <MyLeaveCard />
       <AwayTodayCard />

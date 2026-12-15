@@ -14,3 +14,9 @@ ROOT_URLCONF = "tests.urls_dummy_app"
 _rates: dict[str, str] = dict(_BASE_REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"])  # type: ignore[arg-type]
 _rates["auth"] = "1000/min"
 REST_FRAMEWORK = {**_BASE_REST_FRAMEWORK, "DEFAULT_THROTTLE_RATES": _rates}
+
+# The journeys run against a threaded development server where every request gets its own thread;
+# persistent connections would pile up on a shared local PostgreSQL (max_connections is 100).
+DATABASES = {  # noqa: F405
+    "default": {**DATABASES["default"], "CONN_MAX_AGE": 0},  # noqa: F405
+}
