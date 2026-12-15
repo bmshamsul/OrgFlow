@@ -149,9 +149,9 @@ def _save_device(
         .order_by("-last_seen_at", "-created_at")
         .values_list("pk", flat=True)[:MAX_DEVICES_PER_USER]
     )
-    PushDevice.objects.filter(user_id=user.pk, is_active=True).exclude(pk__in=keep).update(
-        is_active=False, updated_at=now
-    )
+    # Beyond the cap the rows are deleted, not switched off, so repeated registrations cannot
+    # pile up stored tokens.
+    PushDevice.objects.filter(user_id=user.pk, is_active=True).exclude(pk__in=keep).delete()
     return device
 
 

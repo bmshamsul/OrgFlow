@@ -119,6 +119,7 @@ switches push off for the whole installation.
 4. The phone shows "OrgFlow: You have a new notification". Tapping it opens the request.
 5. If nothing arrives: Settings > Background jobs lists failed jobs with the reason.
    - `Google refused the FCM service-account key` or `FCM refused the service-account credentials (401)`: the key is wrong or revoked.
+   - `The Google token service is unavailable`: a short Google outage; the job retries by itself.
    - `FCM refused the request (403 ...)` or `(404 ...)`: the Firebase Cloud Messaging API (V1) is not enabled for the project (step 2.1), the service account lacks the role (step 2.2), or the key belongs to another project. A 404 that is not "UNREGISTERED" always fails the job; it never switches phones off.
    - `could not be reached`: outbound HTTPS is blocked (step 4).
    - The job succeeds but nothing arrives and the server log says `push device switched off` for many phones (fields `fcm_status`, `fcm_error`, never the token): FCM answered `SENDER_ID_MISMATCH`, which nearly always means the key's project differs from the project of the app's `google-services.json`. Phones are switched off, not lost: once the key matches the build, each phone registers again at its next app start.

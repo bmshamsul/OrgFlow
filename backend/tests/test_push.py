@@ -532,9 +532,11 @@ def test_a_person_keeps_at_most_ten_active_devices(lw: LeaveWorld) -> None:
         )
     active = PushDevice.objects.filter(is_active=True)
     assert active.count() <= push.MAX_DEVICES_PER_USER
-    assert not PushDevice.objects.get(
+    # Rows beyond the cap are deleted, so repeated registrations cannot pile up tokens.
+    assert PushDevice.objects.count() == push.MAX_DEVICES_PER_USER
+    assert not PushDevice.objects.filter(
         **stored("ExponentPushToken[device00abcdefghijkl]")  # secret-scan: allow (fake)
-    ).is_active
+    ).exists()
 
 
 def test_receipt_jobs_are_queued_per_batch_so_a_retry_does_not_lose_them(

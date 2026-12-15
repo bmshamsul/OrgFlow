@@ -787,3 +787,26 @@ def test_the_migration_fills_the_hash_of_existing_rows(lw: LeaveWorld) -> None:
     PushDevice.objects.filter(pk=device.pk).update(token_hash="x" * 64)
     migration.fill_hashes(apps, None)
     assert PushDevice.objects.get(pk=device.pk).token_hash == push.token_hash(EXPO_OTHER)
+
+
+def test_a_busy_google_token_service_is_retried_not_blamed_on_the_key(
+    settings: Any, key_file: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settings.ORGFLOW_FCM_CREDENTIALS_FILE = str(key_file)
+    fcm.reset_cache()
+
+    class Busy(fcm.UrllibRequest):
+        def __call__(
+            self,
+            url: str,
+            method: str = "GET",
+            body: Any = None,
+            headers: Any = None,
+            timeout: Any = None,
+            **kw: Any,
+        ) -> fcm._Reply:
+            return fcm._Reply(503, {}, b'{"error": "temporarily_unavailable"}')
+
+    monkeypatch.setattr(fcm, "UrllibRequest", Busy)
+    with pytest.raises(TransientError):
+        fcm.access_token()

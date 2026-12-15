@@ -152,7 +152,10 @@ def access_token(*, force: bool = False) -> str:
                 credentials.refresh(UrllibRequest())
             except google_exceptions.TransportError:
                 raise TransientError("The Google token service could not be reached.") from None
-            except google_exceptions.RefreshError:
+            except google_exceptions.RefreshError as exc:
+                if getattr(exc, "retryable", False):
+                    # Google's token service is briefly unavailable (5xx, 429, timeout).
+                    raise TransientError("The Google token service is unavailable.") from None
                 # The key was revoked or is not accepted; nothing the job can fix by retrying.
                 raise PermanentError("Google refused the FCM service-account key.") from None
         return str(credentials.token)
