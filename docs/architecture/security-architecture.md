@@ -7,7 +7,7 @@ Status: PROPOSED. Reference checklist: OWASP ASVS Level 2, OWASP API Security To
 2. Deny by default: an endpoint without declared module + permission is rejected at load time.
 3. Two independent gates (module availability, user permission) plus a record-level scope.
 4. Least privilege for people, processes and database roles.
-5. Secrets live in the server environment, never in the repo, logs or client bundles.
+5. Secrets live in the server environment (or, for key files, at a root-set path outside the repository), never in the repo, logs or client bundles. See the secret inventory in section 2a.
 
 ## 2. Organization data boundary
 There is one organization per installation, so there is no tenant boundary to enforce in code. The boundary is the
@@ -15,6 +15,27 @@ installation itself: separate database, separate OS user, separate files, separa
 compromise of one client's server must not give access to another client's. Therefore the installation procedure
 must never share secrets, database credentials, signing keys or push credentials across clients (see DR-06 for the
 mobile push-credential implications).
+
+## 2a. Secret inventory (what is secret, where it lives, how it is protected)
+| Secret | Lives in | Protection | Backed up? |
+|---|---|---|---|
+| Django secret key, database passwords, SMTP password, backup public key setting | `/etc/orgflow/orgflow.env` | `0600 root:root`; read by systemd, never by the service user; not logged (config errors name the variable only) | Yes, separately encrypted (backup-and-restore.md) |
+| Firebase service-account key (push, FCM HTTP v1; `ORGFLOW_FCM_CREDENTIALS_FILE`) | `/etc/orgflow/fcm-service-account.json` | Owner `orgflow`, mode `600`; production refuses to start when group or others can read it. Read once by the process; the one-hour OAuth2 access token derived from it is held in memory only. Neither the key, the token nor device tokens reach logs, audit entries, job arguments or error text (tests assert this) | **No.** Restored from the Product Owner's safe storage; rotation procedure in push-notifications.md |
+| Expo access token (only with `ORGFLOW_PUSH_PROVIDER=expo` and enhanced security) | `/etc/orgflow/orgflow.env` | as the environment file | with it |
+| Push device tokens (FCM or Expo) | database table `PushDevice` | never returned by the API; unique by SHA-256 hash; devices of ended sessions are switched off | with the database |
+| Backup private key (age) | the administrator's own safe storage | never on the server | n/a |
+| `google-services.json` | build machine (`mobile/credentials/`, git-ignored) | not a password; compiled into the APK | no |
+
+Known and accepted risk (DR-07, 2026-12-15 16:24; wording corrected afterwards and awaiting the PO's
+confirmation): with one shared app build (DR-06) every client installation holds the same Firebase
+service-account key, which conflicts with the rule in section 2 that push credentials are not shared
+across clients. A holder of the key can send any title and text, under the app's name, to any device
+token they hold (for example phishing text on a lock screen). It cannot read organization data, and
+reaching another client's phones needs their device tokens (the app subscribes to no topics). OrgFlow's
+own messages carry no personal data (BR-99). Least privilege: the key is created for a dedicated
+service account with only `roles/firebasecloudmessaging.admin`, never the default `firebase-adminsdk`
+account (administrator of all Firebase products). Mitigation when needed: one Firebase project, app
+build and key per client (push-notifications.md, "The shared key").
 
 ## 3. Authentication (PROPOSED, ADR-007)
 | Topic | Design |
@@ -155,7 +176,7 @@ record is in scope.
 ## 5. Sensitive data
 | Data | Controls |
 |---|---|
-| Employee personal/employment data | Dedicated permissions (`hr.employee_private.view`) separate from the directory; directory exposes minimal fields. |
+| Employee personal/employment data | Dedicated permissions (`hr.private.view` (and `hr.private.update`, `hr.document_private.view`)) separate from the directory; directory exposes minimal fields. |
 | Payroll (salary, payslips, bank details) | Separate `payroll.*` permissions; payslip endpoint is `own` scope for employees; reports require explicit permission; every payroll view of an individual salary by someone other than the owner is audited (read-audit limited to payroll and private HR data). |
 | Bank/national ID numbers | Field-level encryption at the application layer is an option (DR-39); at minimum, masked in responses/logs/audit and host disk is encrypted. |
 | Audit logs | Read restricted to `audit.log.view` (part of the Administrator baseline); contents mask sensitive values (BR-97), so viewing audit does not expose payroll or private HR data. |
@@ -217,7 +238,7 @@ record is in scope.
 
 ## 11. Infrastructure and operations security
 - Firewall allows 22 (key-only SSH), 80, 443. PostgreSQL listens on localhost/unix socket only.
-- Separate OS user for the app; env file `0640 root:orgflow`; app cannot write to its code directory.
+- Separate OS user for the app; env file `0600 root:root` (the directory `/etc/orgflow` is `0750 root:orgflow` so the service user can reach the FCM key file); app cannot write to its code directory.
 - Database roles: `orgflow_migrator` (DDL, used only during upgrade) and `orgflow_app` (DML, no DDL, no
   UPDATE/DELETE on audit tables).
 - Unattended security upgrades; fail2ban for SSH.
@@ -233,6 +254,9 @@ Accepted by the PO at the P1-A G1 gate (2026-12-10, decision-register.md Part H)
 | GHSA-3g3m-2fjr-6pw4 | glob | >=9.0.0 <13.0.7 | >=13.0.7 | Accepted, revisit | Kiro reports; PO accepts or defers (G-2) | Next milestone gate report (P1-B), and no later than **2027-01-11 (PROPOSED by Kiro, needs PO confirmation)**; formal review at P1-K and every Expo SDK upgrade |
 | GHSA-qxr8-q827-836c | glob | >=13.0.5 <=14.0.5 | >=14.0.6 | Accepted, revisit | Kiro reports; PO accepts or defers (G-2) | Next milestone gate report (P1-B), and no later than **2027-01-11 (PROPOSED by Kiro, needs PO confirmation)**; formal review at P1-K and every Expo SDK upgrade |
 | GHSA-c6wh-w8c3-cv3g | glob | <=14.0.5 | >=14.0.6 | Accepted, revisit | Kiro reports; PO accepts or defers (G-2) | Next milestone gate report (P1-B), and no later than **2027-01-11 (PROPOSED by Kiro, needs PO confirmation)**; formal review at P1-K and every Expo SDK upgrade |
+| GHSA-4x64-245j-54h4 | css-what (via react-native-svg > css-select) | >=3.0.0 <8.1.0 | >=8.1.0 | Reported 2026-12-15 (review of the FCM change); **not yet accepted by the PO**. Parses CSS selectors of SVG content; OrgFlow renders only its own fixed SVG charts, never SVG from the network | Kiro reports; PO accepts or defers | 2027-01-11 (proposed, needs PO confirmation); revisit at the next react-native-svg or Expo SDK upgrade |
+| GHSA-2xp8-p559-r942 | css-what (via react-native-svg > css-select) | >=2.0.0 <8.1.0 | >=8.1.0 | Reported 2026-12-15 (review of the FCM change); **not yet accepted by the PO**. Parses CSS selectors of SVG content; OrgFlow renders only its own fixed SVG charts, never SVG from the network | Kiro reports; PO accepts or defers | 2027-01-11 (proposed, needs PO confirmation); revisit at the next react-native-svg or Expo SDK upgrade |
+| GHSA-9j36-46c5-8qff | css-what (via react-native-svg > css-select) | >=3.0.0 <8.1.0 | >=8.1.0 | Reported 2026-12-15 (review of the FCM change); **not yet accepted by the PO**. Parses CSS selectors of SVG content; OrgFlow renders only its own fixed SVG charts, never SVG from the network | Kiro reports; PO accepts or defers | 2027-01-11 (proposed, needs PO confirmation); revisit at the next react-native-svg or Expo SDK upgrade |
 Owner and review-by columns added 2026-12-11 to meet decision D-4 (moderate findings are tracked with an owner and a review-by date). The other columns and the acceptance rationale above are unchanged. **The review-by date is a proposal, not a PO decision:** the governance schedule is milestone-based and gives no calendar date, so the date 2027-01-11 (one month after the D-4 decision) is offered for the PO to confirm or replace. Until the PO confirms it, the binding trigger is the milestone-gate report required by G-2. Scope: these eight findings are reported by `pnpm audit --prod` because the packages sit under the runtime dependency `expo` (Expo CLI) and under Jest tooling; the rationale above states they are build-time and test-time tooling. No fix or compatibility result for them has been verified: newer `minimatch` (11.0.12) and `glob` (15.0.3) releases exist on npm, but whether their dependents accept them was not tested.
 Resolved earlier: three high-severity `js-yaml` advisories, removed by a root pnpm override to `js-yaml` >=4.3.2 (approved deviation; Expo doctor, export and prebuild still pass).
 

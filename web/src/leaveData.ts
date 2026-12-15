@@ -16,7 +16,10 @@ import { useSession } from "./session";
 
 /** Consumers of the approvals service: the Approvals area exists only while one has its module and
  * the feature that submits requests switched on (the server hides requests of an off feature). */
-export const APPROVAL_CONSUMERS = [{ module: "leave", feature: "applications" }] as const;
+export const APPROVAL_CONSUMERS = [
+  { module: "leave", feature: "applications" },
+  { module: "attendance", feature: "corrections" },
+] as const;
 
 /** The API types many nested objects as free-form maps; these are the shapes it really sends. */
 export type TypeRef = { id: string; name: string; code: string; color: number; paid: boolean };

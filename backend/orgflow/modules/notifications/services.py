@@ -17,6 +17,7 @@ from django.db.models import QuerySet
 from orgflow.common import clock
 from orgflow.common.errors import NotFound, ValidationFailed
 from orgflow.modules.modules.interface import Consumer, check_consumer, current, ensure_enabled
+from orgflow.modules.notifications import push
 from orgflow.modules.notifications.models import Notification
 
 
@@ -58,6 +59,9 @@ def notify(
         for user_id in sorted(active, key=str)
     ]
     Notification.objects.bulk_create(rows)
+    # Push follows the in-app item (BR-98): a job, queued in this transaction, only when the
+    # feature is on and a recipient has a device.
+    push.queue(rows)
     return len(rows)
 
 

@@ -12,7 +12,7 @@ WORK="$(mktemp -d)"; REL="$WORK/opt/orgflow"; ETC="$WORK/etc"; RUN="$WORK/run"; 
 mkdir -p "$REL" "$ETC" "$RUN" "$TARB" "$WORK/backups"
 SOCK="$RUN/gunicorn.sock"; FAKE="$ROOT/scripts/rehearsal/fake-systemctl.sh"
 PYTHON="$(cd "$ROOT/backend" && uv python find 3.12)"
-cleanup() { [ -f "$RUN/gunicorn.pid" ] && kill "$(cat "$RUN/gunicorn.pid")" 2>/dev/null || true; pkill -f "$WORK" 2>/dev/null || true; dropdb --if-exists $DB 2>/dev/null || true; rm -rf "$WORK"; }
+cleanup() { [ -f "$RUN/gunicorn.pid" ] && kill "$(cat "$RUN/gunicorn.pid")" 2>/dev/null || true; [ -f "$RUN/worker.pid" ] && kill "$(cat "$RUN/worker.pid")" 2>/dev/null || true; pkill -f "$WORK" 2>/dev/null || true; dropdb --if-exists $DB 2>/dev/null || true; rm -rf "$WORK"; }
 trap cleanup EXIT
 step() { printf '\n== %s\n' "$1"; }
 fail() { echo "REHEARSAL FAILED: $1"; exit 1; }
@@ -79,6 +79,21 @@ TOKEN_JSON="$(get -X POST -H 'Content-Type: application/json' -d "{\"email\":\"a
 ACCESS="$(echo "$TOKEN_JSON" | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')"
 get -H "Authorization: Bearer $ACCESS" http://localhost/api/v1/me | python3 -c 'import json,sys; d=json.load(sys.stdin); print("  signed in as", d["user"]["email"], "| must change password:", d["user"]["must_change_password"], "| roles:", [r["name"] for r in d["roles"]])'
 unset ACCESS TOKEN_JSON BOOT
+
+step "background worker: periodic jobs run, a killed worker is replaced and its job is recovered"
+"$FAKE" restart orgflow-worker
+jobs_count() { psql -X -h localhost -U orgflow_migrator -d $DB -At -c "$1"; }
+for _ in $(seq 1 30); do [ "$(jobs_count "SELECT count(*) FROM jobs_job WHERE status='succeeded'")" -ge 3 ] && break; sleep 1; done
+[ "$(jobs_count "SELECT count(*) FROM jobs_job WHERE status='succeeded'")" -ge 3 ] || fail "the worker ran no periodic jobs (see $RUN/worker.log)"
+jobs_count "SELECT '  ' || task || ': ' || status FROM jobs_job ORDER BY task" | sort -u
+[ "$(jobs_count "SELECT count(*) FROM jobs_job WHERE status='failed'")" = 0 ] || fail "a periodic job failed"
+# kill -9 the worker in the middle of a job: a stale heartbeat and a running row stay behind.
+kill -9 "$(cat "$RUN/worker.pid")"; sleep 1
+jobs_count "INSERT INTO jobs_job (id, created_at, updated_at, task, module, args, run_at, lock, status, attempts, max_attempts, last_error, started_at, heartbeat_at, request_id) VALUES (gen_random_uuid(), now(), now(), 'files.purge_unlinked', 'files', '{}', now(), '', 'running', 1, 2, '', now() - interval '10 minutes', now() - interval '10 minutes', '')" >/dev/null
+"$FAKE" restart orgflow-worker
+for _ in $(seq 1 40); do [ "$(jobs_count "SELECT count(*) FROM jobs_job WHERE status='running'")" = 0 ] && break; sleep 1; done
+[ "$(jobs_count "SELECT count(*) FROM jobs_job WHERE status='running'")" = 0 ] || fail "the stale job was not recovered"
+echo "  the job left running by the killed worker was taken back and finished"
 
 step "upgrade 0.1.0 -> 0.1.1 with a forward-compatible migration"
 ORGFLOW_MIGRATOR_PASSWORD=unused-local ORGFLOW_VERIFY_ARGS="--web-root $REL/current/web" "$ROOT/deploy/upgrade.sh" --tarball "$TARB/orgflow-0.1.1.tar.gz" --yes 2>&1 | sed 's/^/  /'
@@ -184,7 +199,14 @@ step "failure injection"
 MASTER="$(cat "$RUN/gunicorn.pid")"; pkill -9 -P "$MASTER" || true; kill -9 "$MASTER"; sleep 1  # systemd stops the whole control group
 get http://localhost/api/v1/health >/dev/null 2>&1 && fail "the server still answers after kill -9" || echo "  after kill -9 the API does not answer (systemd Restart=on-failure would restart it: VM only)"
 "$FAKE" restart orgflow-web; healthy && echo "  restarted: the API answers again"
-echo "  orgflow-check with a 1% disk limit:"; ORGFLOW_BACKUP_DIR="$WORK/backups" ORGFLOW_CHECK_SKIP_SYSTEMD=1 ORGFLOW_CHECK_DISK_PATH="$WORK" ORGFLOW_CHECK_DISK_PERCENT=1 "$REL/current/deploy/bin/orgflow-check" 2>&1 | sed 's/^/    /' || true
-touch -t 202001010000 "$WORK"/backups/orgflow-*.manifest
-echo "  orgflow-check with a backup that is years old:"; ORGFLOW_BACKUP_DIR="$WORK/backups" ORGFLOW_CHECK_SKIP_SYSTEMD=1 ORGFLOW_CHECK_DISK_PATH="$WORK" ORGFLOW_CHECK_DISK_PERCENT=100 "$REL/current/deploy/bin/orgflow-check" 2>&1 | sed 's/^/    /' || true
+[ -f "$RUN/worker.pid" ] && kill -0 "$(cat "$RUN/worker.pid")" 2>/dev/null && echo "  the worker survived the web server's kill (separate unit)"
+check() { ( set -a; . "$ETC/orgflow.env"; set +a; ORGFLOW_BACKUP_DIR="$WORK/backups" ORGFLOW_CHECK_SKIP_SYSTEMD=1 ORGFLOW_CHECK_DISK_PATH="$WORK" ORGFLOW_CHECK_DISK_PERCENT="$1" "$REL/current/deploy/bin/orgflow-check" 2>&1 | sed 's/^/    /' ) || true; }
+echo "  orgflow-check with a 1% disk limit (the job queue is read too):"; check 1
+touch -t 202001010000 "$WORK"/backups/orgflow-*.sha256
+echo "  orgflow-check with a backup that is years old:"; check 100
+# A worker that is gone: a job due an hour ago still waits, and the check says so (the job is removed again).
+jobs_count "INSERT INTO jobs_job (id, created_at, updated_at, task, module, args, run_at, lock, status, attempts, max_attempts, last_error, request_id) VALUES (gen_random_uuid(), now(), now(), 'rehearsal.stuck', 'files', '{}', now() - interval '1 hour', '', 'queued', 0, 1, '', '')" >/dev/null
+echo "  orgflow-check with a job that has waited an hour:"; OUT="$(check 100)"; echo "$OUT"
+echo "$OUT" | grep -q "WARN job queue: the oldest due job has waited" || fail "orgflow-check did not report the stuck job"
+jobs_count "DELETE FROM jobs_job WHERE task = 'rehearsal.stuck'" >/dev/null
 echo; echo "rehearsal passed"

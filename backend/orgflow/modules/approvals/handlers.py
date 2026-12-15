@@ -94,3 +94,11 @@ def on_user_deactivated(payload: Mapping[str, Any]) -> None:
     from orgflow.modules.approvals import services
 
     services.reroute_steps_of(str(payload["user_id"]))
+
+
+def on_leave_approved(payload: Mapping[str, Any]) -> None:
+    """Event handler (chain of command): leave was approved for someone, so levels waiting for them
+    move on when the leave covers today."""
+    from orgflow.modules.approvals import services
+
+    services.reroute_unavailable([payload["employee_id"]])

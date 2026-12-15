@@ -23,6 +23,16 @@ smoke() { if [ -n "${ORGFLOW_SMOKE_COMMAND:-}" ]; then bash -c "$ORGFLOW_SMOKE_C
           else curl -fsS --unix-socket "${ORGFLOW_SOCKET:-/run/orgflow/gunicorn.sock}" http://localhost/api/v1/health -H "Host: ${ORGFLOW_ALLOWED_HOSTS%%,*}" -H 'X-Forwarded-Proto: https' >/dev/null; fi; }
 wait_healthy() { for _ in $(seq 1 30); do smoke 2>/dev/null && return 0; sleep 1; done; return 1; }
 switch_to() { ln -sfn "$1" "$ROOT/current.new" && mv -T "$ROOT/current.new" "$ROOT/current" 2>/dev/null || mv -fh "$ROOT/current.new" "$ROOT/current"; }
+# A release from before the worker existed has no jobs_worker command; restarting the unit would
+# make it crash every 3 seconds (Restart=always), so it is stopped instead.
+restart_worker() {
+  if ( cd "$1/backend" && "$1/venv/bin/python" manage.py help jobs_worker >/dev/null 2>&1 ); then
+    "$SYSTEMCTL" restart orgflow-worker || log "the worker did not restart (is orgflow-worker.service installed?)"
+  else
+    "$SYSTEMCTL" stop orgflow-worker 2>/dev/null || true
+    log "$1 has no job worker; orgflow-worker is stopped"
+  fi
+}
 
 log "1/9 verify the checksum"
 ( cd "$(dirname "$TARBALL")" && { sha256sum -c "$(basename "$TARBALL").sha256" || shasum -a 256 -c "$(basename "$TARBALL").sha256"; } >/dev/null )
@@ -65,12 +75,13 @@ unset ORGFLOW_MIGRATOR_PASSWORD
 log "7/9 switch and restart"
 STAGE_NOTE="migrated, switching"; switch_to "$RELEASE"
 "$SYSTEMCTL" restart orgflow-web
+restart_worker "$RELEASE"
 log "8/9 smoke test"
 if wait_healthy && ( cd "$RELEASE/backend" && "$RELEASE/venv/bin/python" manage.py orgflow_verify_install ${ORGFLOW_VERIFY_ARGS:-} >/dev/null ); then
   log "smoke test passed"; echo "$PREVIOUS" >"$ROOT/.previous"   # recorded only for a release that works
 else
   log "SMOKE TEST FAILED: switching back to ${PREVIOUS:-nothing}"
-  if [ -n "$PREVIOUS" ]; then switch_to "$PREVIOUS"; "$SYSTEMCTL" restart orgflow-web; wait_healthy && log "previous release serves again" || log "previous release does NOT answer: investigate now"; fi
+  if [ -n "$PREVIOUS" ]; then switch_to "$PREVIOUS"; "$SYSTEMCTL" restart orgflow-web; restart_worker "$PREVIOUS"; wait_healthy && log "previous release serves again" || log "previous release does NOT answer: investigate now"; fi
   log "The OLD code now runs on the NEW schema. That is safe only if the new migrations were additive. If in doubt, stop the service and restore the database from $BACKUP (deploy/bin/orgflow-restore; confirm the target first); anything written since the backup is lost."
   STAGE_NOTE="smoke test failed, switched back"
   exit 1

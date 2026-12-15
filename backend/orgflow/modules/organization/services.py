@@ -25,7 +25,13 @@ from orgflow.modules.organization.reference import country_codes, currency_codes
 MODULE = "organization"
 SUPPORTED_LANGUAGES = ("en",)  # DR-12: English first; strings are externalized for later languages
 PROFILE_FIELDS = ("name", "legal_name", "email", "phone", "address", "website")
-SETTINGS_FIELDS = ("country", "base_currency", "timezone", "language", "weekly_off_days")
+SETTINGS_FIELDS = (
+    "country",
+    "base_currency",
+    "timezone",
+    "language",
+    "weekly_off_days",
+)
 DEPARTMENT_FIELDS = ("name", "code", "description", "parent_id", "head_id")
 BRANCH_FIELDS = ("name", "code", "address", "city", "country", "phone", "head_id")
 _TIMEZONES: frozenset[str] | None = None

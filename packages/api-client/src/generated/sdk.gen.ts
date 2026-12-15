@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { ApprovalsApproveData, ApprovalsApproveErrors, ApprovalsApproveResponses, ApprovalsCancelData, ApprovalsCancelErrors, ApprovalsCancelResponses, ApprovalsCommentData, ApprovalsCommentErrors, ApprovalsCommentResponses, ApprovalsGetData, ApprovalsGetErrors, ApprovalsGetResponses, ApprovalsHistoryData, ApprovalsHistoryResponses, ApprovalsInboxData, ApprovalsInboxResponses, ApprovalsRejectData, ApprovalsRejectErrors, ApprovalsRejectResponses, ApprovalWorkflowsGetData, ApprovalWorkflowsGetErrors, ApprovalWorkflowsGetResponses, ApprovalWorkflowsListData, ApprovalWorkflowsListResponses, ApprovalWorkflowsPutData, ApprovalWorkflowsPutErrors, ApprovalWorkflowsPutResponses, AuditEntriesListData, AuditEntriesListResponses, AuthCsrfData, AuthCsrfResponses, AuthLoginData, AuthLoginErrors, AuthLoginResponses, AuthLogoutAllData, AuthLogoutAllResponses, AuthLogoutData, AuthLogoutResponses, AuthPasswordChangeData, AuthPasswordChangeErrors, AuthPasswordChangeResponses, AuthPasswordResetConfirmData, AuthPasswordResetConfirmErrors, AuthPasswordResetConfirmResponses, AuthPasswordResetRequestData, AuthPasswordResetRequestErrors, AuthPasswordResetRequestResponses, AuthTokenData, AuthTokenErrors, AuthTokenRefreshData, AuthTokenRefreshErrors, AuthTokenRefreshResponses, AuthTokenResponses, BranchesCreateData, BranchesCreateResponses, BranchesDeactivateData, BranchesDeactivateResponses, BranchesGetData, BranchesGetErrors, BranchesGetResponses, BranchesListData, BranchesListResponses, BranchesReactivateData, BranchesReactivateResponses, BranchesUpdateData, BranchesUpdateResponses, DepartmentsCreateData, DepartmentsCreateErrors, DepartmentsCreateResponses, DepartmentsDeactivateData, DepartmentsDeactivateErrors, DepartmentsDeactivateResponses, DepartmentsGetData, DepartmentsGetErrors, DepartmentsGetResponses, DepartmentsListData, DepartmentsListResponses, DepartmentsReactivateData, DepartmentsReactivateResponses, DepartmentsUpdateData, DepartmentsUpdateErrors, DepartmentsUpdateResponses, EmployeesCreateData, EmployeesCreateErrors, EmployeesCreateResponses, EmployeesDeactivateData, EmployeesDeactivateErrors, EmployeesDeactivateResponses, EmployeesGetData, EmployeesGetErrors, EmployeesGetResponses, EmployeesListData, EmployeesListErrors, EmployeesListResponses, EmployeesManagerSuggestionsData, EmployeesManagerSuggestionsErrors, EmployeesManagerSuggestionsResponses, EmployeesNextCodeData, EmployeesNextCodeResponses, EmployeesReactivateData, EmployeesReactivateResponses, EmployeesSummaryData, EmployeesSummaryResponses, EmployeesTransferData, EmployeesTransferResponses, EmployeesUpdateData, EmployeesUpdateResponses, FeaturesDisableData, FeaturesDisableErrors, FeaturesDisableResponses, FeaturesEnableData, FeaturesEnableErrors, FeaturesEnableResponses, FilesDownloadData, FilesDownloadErrors, FilesDownloadResponses, FilesUploadData, FilesUploadErrors, FilesUploadResponses, HealthData, HealthErrors, HealthResponses, HolidaysCreateData, HolidaysCreateErrors, HolidaysCreateResponses, HolidaysDeleteData, HolidaysDeleteErrors, HolidaysDeleteResponses, HolidaysListData, HolidaysListResponses, HolidaysUpdateData, HolidaysUpdateErrors, HolidaysUpdateResponses, JobTitlesListData, JobTitlesListResponses, LeaveApplicationsCancelData, LeaveApplicationsCancelErrors, LeaveApplicationsCancelResponses, LeaveApplicationsCreateData, LeaveApplicationsCreateErrors, LeaveApplicationsCreateResponses, LeaveApplicationsGetData, LeaveApplicationsGetErrors, LeaveApplicationsGetResponses, LeaveApplicationsListData, LeaveApplicationsListResponses, LeaveApplicationsPreviewData, LeaveApplicationsPreviewErrors, LeaveApplicationsPreviewResponses, LeaveCalendarData, LeaveCalendarErrors, LeaveCalendarResponses, LeaveEmployeeAdjustData, LeaveEmployeeAdjustErrors, LeaveEmployeeAdjustResponses, LeaveEmployeeBalancesData, LeaveEmployeeBalancesErrors, LeaveEmployeeBalancesResponses, LeaveEmployeeLedgerData, LeaveEmployeeLedgerErrors, LeaveEmployeeLedgerResponses, LeaveMyApplicationsCancelData, LeaveMyApplicationsCancelErrors, LeaveMyApplicationsCancelResponses, LeaveMyApplicationsCreateData, LeaveMyApplicationsCreateErrors, LeaveMyApplicationsCreateResponses, LeaveMyApplicationsGetData, LeaveMyApplicationsGetErrors, LeaveMyApplicationsGetResponses, LeaveMyApplicationsListData, LeaveMyApplicationsListResponses, LeaveMyApplicationsResubmitData, LeaveMyApplicationsResubmitErrors, LeaveMyApplicationsResubmitResponses, LeaveMyBalancesData, LeaveMyBalancesErrors, LeaveMyBalancesResponses, LeaveMyPreviewData, LeaveMyPreviewErrors, LeaveMyPreviewResponses, LeaveReportExportData, LeaveReportExportErrors, LeaveReportExportResponses, LeaveReportSummaryData, LeaveReportSummaryErrors, LeaveReportSummaryResponses, LeaveTypesCreateData, LeaveTypesCreateErrors, LeaveTypesCreateResponses, LeaveTypesDeleteData, LeaveTypesDeleteErrors, LeaveTypesDeleteResponses, LeaveTypesGetData, LeaveTypesGetErrors, LeaveTypesGetResponses, LeaveTypesListData, LeaveTypesListResponses, LeaveTypesUpdateData, LeaveTypesUpdateErrors, LeaveTypesUpdateResponses, LoginEventsListData, LoginEventsListResponses, MeData, MeResponses, ModulesDisableData, ModulesDisableErrors, ModulesDisableResponses, ModulesEnableData, ModulesEnableErrors, ModulesEnableResponses, ModulesListData, ModulesListResponses, NotificationsListData, NotificationsListResponses, NotificationsReadAllData, NotificationsReadAllResponses, NotificationsReadData, NotificationsReadErrors, NotificationsReadResponses, NotificationsUnreadCountData, NotificationsUnreadCountResponses, OrganizationGetData, OrganizationGetResponses, OrganizationUpdateData, OrganizationUpdateErrors, OrganizationUpdateResponses, PermissionsListData, PermissionsListResponses, ReferenceDataData, ReferenceDataResponses, RoleAssignmentsCreateData, RoleAssignmentsCreateErrors, RoleAssignmentsCreateResponses, RoleAssignmentsDeleteData, RoleAssignmentsDeleteErrors, RoleAssignmentsDeleteResponses, RoleAssignmentsGetData, RoleAssignmentsGetResponses, RoleAssignmentsListData, RoleAssignmentsListResponses, RoleAssignmentTargetsAddData, RoleAssignmentTargetsAddResponses, RoleAssignmentTargetsRemoveData, RoleAssignmentTargetsRemoveResponses, RolesCreateData, RolesCreateErrors, RolesCreateResponses, RolesDeactivateData, RolesDeactivateResponses, RolesDeleteData, RolesDeleteErrors, RolesDeleteResponses, RolesGetData, RolesGetResponses, RolesListData, RolesListResponses, RolesReactivateData, RolesReactivateResponses, RolesUpdateData, RolesUpdateResponses, SensitiveAccessData, SensitiveAccessResponses, SystemInfoData, SystemInfoErrors, SystemInfoResponses, UsersActivateData, UsersActivateResponses, UsersCreateData, UsersCreateErrors, UsersCreateResponses, UsersDeactivateData, UsersDeactivateErrors, UsersDeactivateResponses, UsersEffectiveAccessData, UsersEffectiveAccessResponses, UsersGetData, UsersGetErrors, UsersGetResponses, UsersLinkEmployeeData, UsersLinkEmployeeResponses, UsersListData, UsersListResponses, UsersResetPasswordData, UsersResetPasswordResponses, UsersRevokeSessionsData, UsersRevokeSessionsResponses, UsersUpdateData, UsersUpdateResponses } from './types.gen';
+import type { ApprovalsApproveData, ApprovalsApproveErrors, ApprovalsApproveResponses, ApprovalsCancelData, ApprovalsCancelErrors, ApprovalsCancelResponses, ApprovalsCommentData, ApprovalsCommentErrors, ApprovalsCommentResponses, ApprovalsGetData, ApprovalsGetErrors, ApprovalsGetResponses, ApprovalsHistoryData, ApprovalsHistoryResponses, ApprovalsInboxData, ApprovalsInboxResponses, ApprovalsRejectData, ApprovalsRejectErrors, ApprovalsRejectResponses, ApprovalWorkflowsGetData, ApprovalWorkflowsGetErrors, ApprovalWorkflowsGetResponses, ApprovalWorkflowsListData, ApprovalWorkflowsListResponses, ApprovalWorkflowsPutData, ApprovalWorkflowsPutErrors, ApprovalWorkflowsPutResponses, AttendanceBoardData, AttendanceBoardErrors, AttendanceBoardResponses, AttendanceCorrectionsCancelData, AttendanceCorrectionsCancelErrors, AttendanceCorrectionsCancelResponses, AttendanceCorrectionsCreateData, AttendanceCorrectionsCreateErrors, AttendanceCorrectionsCreateResponses, AttendanceCorrectionsGetData, AttendanceCorrectionsGetErrors, AttendanceCorrectionsGetResponses, AttendanceCorrectionsListData, AttendanceCorrectionsListResponses, AttendanceEmployeeHistoryData, AttendanceEmployeeHistoryErrors, AttendanceEmployeeHistoryResponses, AttendanceEmployeeRecordCreateData, AttendanceEmployeeRecordCreateErrors, AttendanceEmployeeRecordCreateResponses, AttendanceGeofenceRemoveData, AttendanceGeofenceRemoveErrors, AttendanceGeofenceRemoveResponses, AttendanceGeofenceSetData, AttendanceGeofenceSetErrors, AttendanceGeofenceSetResponses, AttendanceGeofencesListData, AttendanceGeofencesListResponses, AttendanceInputsData, AttendanceInputsErrors, AttendanceInputsResponses, AttendanceMyCheckInData, AttendanceMyCheckInErrors, AttendanceMyCheckInResponses, AttendanceMyCheckOutData, AttendanceMyCheckOutErrors, AttendanceMyCheckOutResponses, AttendanceMyCorrectionsCancelData, AttendanceMyCorrectionsCancelErrors, AttendanceMyCorrectionsCancelResponses, AttendanceMyCorrectionsCreateData, AttendanceMyCorrectionsCreateErrors, AttendanceMyCorrectionsCreateResponses, AttendanceMyCorrectionsGetData, AttendanceMyCorrectionsGetErrors, AttendanceMyCorrectionsGetResponses, AttendanceMyCorrectionsListData, AttendanceMyCorrectionsListResponses, AttendanceMyHistoryData, AttendanceMyHistoryErrors, AttendanceMyHistoryResponses, AttendanceMyTodayData, AttendanceMyTodayErrors, AttendanceMyTodayResponses, AttendanceReportMonthlyData, AttendanceReportMonthlyErrors, AttendanceReportMonthlyExportData, AttendanceReportMonthlyExportErrors, AttendanceReportMonthlyExportResponses, AttendanceReportMonthlyResponses, AttendanceSettingsGetData, AttendanceSettingsGetResponses, AttendanceSettingsUpdateData, AttendanceSettingsUpdateErrors, AttendanceSettingsUpdateResponses, AttendanceShiftAssignmentsCreateData, AttendanceShiftAssignmentsCreateErrors, AttendanceShiftAssignmentsCreateResponses, AttendanceShiftAssignmentsDeleteData, AttendanceShiftAssignmentsDeleteErrors, AttendanceShiftAssignmentsDeleteResponses, AttendanceShiftAssignmentsEndData, AttendanceShiftAssignmentsEndErrors, AttendanceShiftAssignmentsEndResponses, AttendanceShiftAssignmentsListData, AttendanceShiftAssignmentsListResponses, AttendanceShiftsCreateData, AttendanceShiftsCreateErrors, AttendanceShiftsCreateResponses, AttendanceShiftsDeleteData, AttendanceShiftsDeleteErrors, AttendanceShiftsDeleteResponses, AttendanceShiftsGetData, AttendanceShiftsGetErrors, AttendanceShiftsGetResponses, AttendanceShiftsListData, AttendanceShiftsListResponses, AttendanceShiftsUpdateData, AttendanceShiftsUpdateErrors, AttendanceShiftsUpdateResponses, AuditEntriesListData, AuditEntriesListResponses, AuthCsrfData, AuthCsrfResponses, AuthLoginData, AuthLoginErrors, AuthLoginResponses, AuthLogoutAllData, AuthLogoutAllResponses, AuthLogoutData, AuthLogoutResponses, AuthPasswordChangeData, AuthPasswordChangeErrors, AuthPasswordChangeResponses, AuthPasswordResetConfirmData, AuthPasswordResetConfirmErrors, AuthPasswordResetConfirmResponses, AuthPasswordResetRequestData, AuthPasswordResetRequestErrors, AuthPasswordResetRequestResponses, AuthTokenData, AuthTokenErrors, AuthTokenRefreshData, AuthTokenRefreshErrors, AuthTokenRefreshResponses, AuthTokenResponses, BranchesCreateData, BranchesCreateResponses, BranchesDeactivateData, BranchesDeactivateResponses, BranchesGetData, BranchesGetErrors, BranchesGetResponses, BranchesListData, BranchesListResponses, BranchesReactivateData, BranchesReactivateResponses, BranchesUpdateData, BranchesUpdateResponses, DepartmentsCreateData, DepartmentsCreateErrors, DepartmentsCreateResponses, DepartmentsDeactivateData, DepartmentsDeactivateErrors, DepartmentsDeactivateResponses, DepartmentsGetData, DepartmentsGetErrors, DepartmentsGetResponses, DepartmentsListData, DepartmentsListResponses, DepartmentsReactivateData, DepartmentsReactivateResponses, DepartmentsUpdateData, DepartmentsUpdateErrors, DepartmentsUpdateResponses, EmployeesCreateData, EmployeesCreateErrors, EmployeesCreateResponses, EmployeesDeactivateData, EmployeesDeactivateErrors, EmployeesDeactivateResponses, EmployeesGetData, EmployeesGetErrors, EmployeesGetResponses, EmployeesListData, EmployeesListErrors, EmployeesListResponses, EmployeesManagerSuggestionsData, EmployeesManagerSuggestionsErrors, EmployeesManagerSuggestionsResponses, EmployeesNextCodeData, EmployeesNextCodeResponses, EmployeesReactivateData, EmployeesReactivateResponses, EmployeesSummaryData, EmployeesSummaryResponses, EmployeesTransferData, EmployeesTransferResponses, EmployeesUpdateData, EmployeesUpdateResponses, FeaturesDisableData, FeaturesDisableErrors, FeaturesDisableResponses, FeaturesEnableData, FeaturesEnableErrors, FeaturesEnableResponses, FilesDownloadData, FilesDownloadErrors, FilesDownloadResponses, FilesUploadData, FilesUploadErrors, FilesUploadResponses, HealthData, HealthErrors, HealthResponses, HolidaysCreateData, HolidaysCreateErrors, HolidaysCreateResponses, HolidaysDeleteData, HolidaysDeleteErrors, HolidaysDeleteResponses, HolidaysListData, HolidaysListResponses, HolidaysUpdateData, HolidaysUpdateErrors, HolidaysUpdateResponses, HrDocumentsDeleteData, HrDocumentsDeleteErrors, HrDocumentsDeleteResponses, HrDocumentsExpiringData, HrDocumentsExpiringResponses, HrDocumentsUpdateData, HrDocumentsUpdateErrors, HrDocumentsUpdateResponses, HrDocumentTypesCreateData, HrDocumentTypesCreateErrors, HrDocumentTypesCreateResponses, HrDocumentTypesDeleteData, HrDocumentTypesDeleteErrors, HrDocumentTypesDeleteResponses, HrDocumentTypesListData, HrDocumentTypesListResponses, HrDocumentTypesUpdateData, HrDocumentTypesUpdateErrors, HrDocumentTypesUpdateResponses, HrEmployeeDocumentsCreateData, HrEmployeeDocumentsCreateErrors, HrEmployeeDocumentsCreateResponses, HrEmployeeDocumentsListData, HrEmployeeDocumentsListErrors, HrEmployeeDocumentsListResponses, HrEmployeeHistoryCreateData, HrEmployeeHistoryCreateErrors, HrEmployeeHistoryCreateResponses, HrEmployeeHistoryListData, HrEmployeeHistoryListErrors, HrEmployeeHistoryListResponses, HrEmployeeOnboardingListData, HrEmployeeOnboardingListErrors, HrEmployeeOnboardingListResponses, HrEmployeeOnboardingStartData, HrEmployeeOnboardingStartErrors, HrEmployeeOnboardingStartResponses, HrEmployeeProfileGetData, HrEmployeeProfileGetErrors, HrEmployeeProfileGetResponses, HrEmployeeValuesUpdateData, HrEmployeeValuesUpdateErrors, HrEmployeeValuesUpdateResponses, HrFieldsCreateData, HrFieldsCreateErrors, HrFieldsCreateResponses, HrFieldsDeleteData, HrFieldsDeleteErrors, HrFieldsDeleteResponses, HrFieldsGetData, HrFieldsGetErrors, HrFieldsGetResponses, HrFieldsListData, HrFieldsListResponses, HrFieldsReorderData, HrFieldsReorderErrors, HrFieldsReorderResponses, HrFieldsUpdateData, HrFieldsUpdateErrors, HrFieldsUpdateResponses, HrFieldTypesListData, HrFieldTypesListResponses, HrMyDocumentsListData, HrMyDocumentsListResponses, HrMyHistoryListData, HrMyHistoryListResponses, HrMyOnboardingTasksData, HrMyOnboardingTasksResponses, HrMyProfileGetData, HrMyProfileGetResponses, HrMyValuesUpdateData, HrMyValuesUpdateErrors, HrMyValuesUpdateResponses, HrOnboardingChecklistCancelData, HrOnboardingChecklistCancelErrors, HrOnboardingChecklistCancelResponses, HrOnboardingTaskUpdateData, HrOnboardingTaskUpdateErrors, HrOnboardingTaskUpdateResponses, HrOnboardingTemplatesCreateData, HrOnboardingTemplatesCreateErrors, HrOnboardingTemplatesCreateResponses, HrOnboardingTemplatesDeleteData, HrOnboardingTemplatesDeleteErrors, HrOnboardingTemplatesDeleteResponses, HrOnboardingTemplatesGetData, HrOnboardingTemplatesGetErrors, HrOnboardingTemplatesGetResponses, HrOnboardingTemplatesListData, HrOnboardingTemplatesListResponses, HrOnboardingTemplatesUpdateData, HrOnboardingTemplatesUpdateErrors, HrOnboardingTemplatesUpdateResponses, HrSectionsCreateData, HrSectionsCreateErrors, HrSectionsCreateResponses, HrSectionsDeleteData, HrSectionsDeleteErrors, HrSectionsDeleteResponses, HrSectionsReorderData, HrSectionsReorderErrors, HrSectionsReorderResponses, HrSectionsUpdateData, HrSectionsUpdateErrors, HrSectionsUpdateResponses, HrValuesValidateData, HrValuesValidateErrors, HrValuesValidateResponses, JobsFailedListData, JobsFailedListResponses, JobsFailedRetryData, JobsFailedRetryErrors, JobsFailedRetryResponses, JobTitlesListData, JobTitlesListResponses, LeaveApplicationsCancelData, LeaveApplicationsCancelErrors, LeaveApplicationsCancelResponses, LeaveApplicationsCreateData, LeaveApplicationsCreateErrors, LeaveApplicationsCreateResponses, LeaveApplicationsGetData, LeaveApplicationsGetErrors, LeaveApplicationsGetResponses, LeaveApplicationsListData, LeaveApplicationsListResponses, LeaveApplicationsPreviewData, LeaveApplicationsPreviewErrors, LeaveApplicationsPreviewResponses, LeaveCalendarData, LeaveCalendarErrors, LeaveCalendarResponses, LeaveEmployeeAdjustData, LeaveEmployeeAdjustErrors, LeaveEmployeeAdjustResponses, LeaveEmployeeBalancesData, LeaveEmployeeBalancesErrors, LeaveEmployeeBalancesResponses, LeaveEmployeeLedgerData, LeaveEmployeeLedgerErrors, LeaveEmployeeLedgerResponses, LeaveMyApplicationsCancelData, LeaveMyApplicationsCancelErrors, LeaveMyApplicationsCancelResponses, LeaveMyApplicationsCreateData, LeaveMyApplicationsCreateErrors, LeaveMyApplicationsCreateResponses, LeaveMyApplicationsGetData, LeaveMyApplicationsGetErrors, LeaveMyApplicationsGetResponses, LeaveMyApplicationsListData, LeaveMyApplicationsListResponses, LeaveMyApplicationsResubmitData, LeaveMyApplicationsResubmitErrors, LeaveMyApplicationsResubmitResponses, LeaveMyBalancesData, LeaveMyBalancesErrors, LeaveMyBalancesResponses, LeaveMyPreviewData, LeaveMyPreviewErrors, LeaveMyPreviewResponses, LeaveReportExportData, LeaveReportExportErrors, LeaveReportExportResponses, LeaveReportSummaryData, LeaveReportSummaryErrors, LeaveReportSummaryResponses, LeaveTypesCreateData, LeaveTypesCreateErrors, LeaveTypesCreateResponses, LeaveTypesDeleteData, LeaveTypesDeleteErrors, LeaveTypesDeleteResponses, LeaveTypesGetData, LeaveTypesGetErrors, LeaveTypesGetResponses, LeaveTypesListData, LeaveTypesListResponses, LeaveTypesUpdateData, LeaveTypesUpdateErrors, LeaveTypesUpdateResponses, LoginEventsListData, LoginEventsListResponses, MeData, MeResponses, ModulesDisableData, ModulesDisableErrors, ModulesDisableResponses, ModulesEnableData, ModulesEnableErrors, ModulesEnableResponses, ModulesListData, ModulesListResponses, NotificationsDevicesDeleteData, NotificationsDevicesDeleteErrors, NotificationsDevicesDeleteResponses, NotificationsDevicesRegisterData, NotificationsDevicesRegisterErrors, NotificationsDevicesRegisterResponses, NotificationsListData, NotificationsListResponses, NotificationsReadAllData, NotificationsReadAllResponses, NotificationsReadData, NotificationsReadErrors, NotificationsReadResponses, NotificationsUnreadCountData, NotificationsUnreadCountResponses, OrganizationGetData, OrganizationGetResponses, OrganizationUpdateData, OrganizationUpdateErrors, OrganizationUpdateResponses, PermissionsListData, PermissionsListResponses, ReferenceDataData, ReferenceDataResponses, RoleAssignmentsCreateData, RoleAssignmentsCreateErrors, RoleAssignmentsCreateResponses, RoleAssignmentsDeleteData, RoleAssignmentsDeleteErrors, RoleAssignmentsDeleteResponses, RoleAssignmentsGetData, RoleAssignmentsGetResponses, RoleAssignmentsListData, RoleAssignmentsListResponses, RoleAssignmentTargetsAddData, RoleAssignmentTargetsAddResponses, RoleAssignmentTargetsRemoveData, RoleAssignmentTargetsRemoveResponses, RolesCreateData, RolesCreateErrors, RolesCreateResponses, RolesDeactivateData, RolesDeactivateResponses, RolesDeleteData, RolesDeleteErrors, RolesDeleteResponses, RolesGetData, RolesGetResponses, RolesListData, RolesListResponses, RolesReactivateData, RolesReactivateResponses, RolesUpdateData, RolesUpdateResponses, SensitiveAccessData, SensitiveAccessResponses, SystemInfoData, SystemInfoErrors, SystemInfoResponses, UsersActivateData, UsersActivateResponses, UsersCreateData, UsersCreateErrors, UsersCreateResponses, UsersDeactivateData, UsersDeactivateErrors, UsersDeactivateResponses, UsersEffectiveAccessData, UsersEffectiveAccessResponses, UsersGetData, UsersGetErrors, UsersGetResponses, UsersLinkEmployeeData, UsersLinkEmployeeResponses, UsersListData, UsersListResponses, UsersResetPasswordData, UsersResetPasswordResponses, UsersRevokeSessionsData, UsersRevokeSessionsResponses, UsersUpdateData, UsersUpdateResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -195,6 +195,594 @@ export const approvalWorkflowsPut = <ThrowOnError extends boolean = false>(optio
             type: 'apiKey'
         }, { scheme: 'bearer', type: 'http' }],
     url: '/api/v1/approvals/workflows/{key}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Who is present, late, absent or on leave on a day
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const attendanceBoard = <ThrowOnError extends boolean = false>(options?: Options<AttendanceBoardData, ThrowOnError>): RequestResult<AttendanceBoardResponses, AttendanceBoardErrors, ThrowOnError> => (options?.client ?? client).get<AttendanceBoardResponses, AttendanceBoardErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/attendance/board',
+    ...options
+});
+
+/**
+ * Remove the check-in area of a branch
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const attendanceGeofenceRemove = <ThrowOnError extends boolean = false>(options: Options<AttendanceGeofenceRemoveData, ThrowOnError>): RequestResult<AttendanceGeofenceRemoveResponses, AttendanceGeofenceRemoveErrors, ThrowOnError> => (options.client ?? client).delete<AttendanceGeofenceRemoveResponses, AttendanceGeofenceRemoveErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/attendance/branches/{branch_id}/geofence',
+    ...options
+});
+
+/**
+ * Set the check-in area of a branch (records outside it are flagged, not blocked)
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const attendanceGeofenceSet = <ThrowOnError extends boolean = false>(options: Options<AttendanceGeofenceSetData, ThrowOnError>): RequestResult<AttendanceGeofenceSetResponses, AttendanceGeofenceSetErrors, ThrowOnError> => (options.client ?? client).put<AttendanceGeofenceSetResponses, AttendanceGeofenceSetErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/attendance/branches/{branch_id}/geofence',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Correction requests of the people I may see
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const attendanceCorrectionsList = <ThrowOnError extends boolean = false>(options?: Options<AttendanceCorrectionsListData, ThrowOnError>): RequestResult<AttendanceCorrectionsListResponses, unknown, ThrowOnError> => (options?.client ?? client).get<AttendanceCorrectionsListResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/attendance/corrections',
+    ...options
+});
+
+/**
+ * Ask for a correction on behalf of an employee
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const attendanceCorrectionsCreate = <ThrowOnError extends boolean = false>(options: Options<AttendanceCorrectionsCreateData, ThrowOnError>): RequestResult<AttendanceCorrectionsCreateResponses, AttendanceCorrectionsCreateErrors, ThrowOnError> => (options.client ?? client).post<AttendanceCorrectionsCreateResponses, AttendanceCorrectionsCreateErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/attendance/corrections',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * A correction request of someone I may see
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const attendanceCorrectionsGet = <ThrowOnError extends boolean = false>(options: Options<AttendanceCorrectionsGetData, ThrowOnError>): RequestResult<AttendanceCorrectionsGetResponses, AttendanceCorrectionsGetErrors, ThrowOnError> => (options.client ?? client).get<AttendanceCorrectionsGetResponses, AttendanceCorrectionsGetErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/attendance/corrections/{correction_id}',
+    ...options
+});
+
+/**
+ * Withdraw someone's correction request while it is pending
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const attendanceCorrectionsCancel = <ThrowOnError extends boolean = false>(options: Options<AttendanceCorrectionsCancelData, ThrowOnError>): RequestResult<AttendanceCorrectionsCancelResponses, AttendanceCorrectionsCancelErrors, ThrowOnError> => (options.client ?? client).post<AttendanceCorrectionsCancelResponses, AttendanceCorrectionsCancelErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/attendance/corrections/{correction_id}/cancel',
+    ...options
+});
+
+/**
+ * An employee's attendance for a month (originals and corrections)
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const attendanceEmployeeHistory = <ThrowOnError extends boolean = false>(options: Options<AttendanceEmployeeHistoryData, ThrowOnError>): RequestResult<AttendanceEmployeeHistoryResponses, AttendanceEmployeeHistoryErrors, ThrowOnError> => (options.client ?? client).get<AttendanceEmployeeHistoryResponses, AttendanceEmployeeHistoryErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/attendance/employees/{employee_id}/history',
+    ...options
+});
+
+/**
+ * Add a record on behalf of an employee (a reason is required)
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const attendanceEmployeeRecordCreate = <ThrowOnError extends boolean = false>(options: Options<AttendanceEmployeeRecordCreateData, ThrowOnError>): RequestResult<AttendanceEmployeeRecordCreateResponses, AttendanceEmployeeRecordCreateErrors, ThrowOnError> => (options.client ?? client).post<AttendanceEmployeeRecordCreateResponses, AttendanceEmployeeRecordCreateErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/attendance/employees/{employee_id}/records',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Check-in areas of branches
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const attendanceGeofencesList = <ThrowOnError extends boolean = false>(options?: Options<AttendanceGeofencesListData, ThrowOnError>): RequestResult<AttendanceGeofencesListResponses, unknown, ThrowOnError> => (options?.client ?? client).get<AttendanceGeofencesListResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/attendance/geofences',
+    ...options
+});
+
+/**
+ * Days present, absent, late and on leave per employee for a month
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const attendanceInputs = <ThrowOnError extends boolean = false>(options?: Options<AttendanceInputsData, ThrowOnError>): RequestResult<AttendanceInputsResponses, AttendanceInputsErrors, ThrowOnError> => (options?.client ?? client).get<AttendanceInputsResponses, AttendanceInputsErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/attendance/inputs',
+    ...options
+});
+
+/**
+ * Check in (a queued record is sent with recorded_at and client_id)
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const attendanceMyCheckIn = <ThrowOnError extends boolean = false>(options?: Options<AttendanceMyCheckInData, ThrowOnError>): RequestResult<AttendanceMyCheckInResponses, AttendanceMyCheckInErrors, ThrowOnError> => (options?.client ?? client).post<AttendanceMyCheckInResponses, AttendanceMyCheckInErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/attendance/me/check-in',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options?.headers
+    }
+});
+
+/**
+ * Check out
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const attendanceMyCheckOut = <ThrowOnError extends boolean = false>(options?: Options<AttendanceMyCheckOutData, ThrowOnError>): RequestResult<AttendanceMyCheckOutResponses, AttendanceMyCheckOutErrors, ThrowOnError> => (options?.client ?? client).post<AttendanceMyCheckOutResponses, AttendanceMyCheckOutErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/attendance/me/check-out',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options?.headers
+    }
+});
+
+/**
+ * My correction requests
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const attendanceMyCorrectionsList = <ThrowOnError extends boolean = false>(options?: Options<AttendanceMyCorrectionsListData, ThrowOnError>): RequestResult<AttendanceMyCorrectionsListResponses, unknown, ThrowOnError> => (options?.client ?? client).get<AttendanceMyCorrectionsListResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/attendance/me/corrections',
+    ...options
+});
+
+/**
+ * Ask for a correction of one of my days (goes to approval)
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const attendanceMyCorrectionsCreate = <ThrowOnError extends boolean = false>(options: Options<AttendanceMyCorrectionsCreateData, ThrowOnError>): RequestResult<AttendanceMyCorrectionsCreateResponses, AttendanceMyCorrectionsCreateErrors, ThrowOnError> => (options.client ?? client).post<AttendanceMyCorrectionsCreateResponses, AttendanceMyCorrectionsCreateErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/attendance/me/corrections',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * One of my correction requests
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const attendanceMyCorrectionsGet = <ThrowOnError extends boolean = false>(options: Options<AttendanceMyCorrectionsGetData, ThrowOnError>): RequestResult<AttendanceMyCorrectionsGetResponses, AttendanceMyCorrectionsGetErrors, ThrowOnError> => (options.client ?? client).get<AttendanceMyCorrectionsGetResponses, AttendanceMyCorrectionsGetErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/attendance/me/corrections/{correction_id}',
+    ...options
+});
+
+/**
+ * Withdraw my correction request while it is pending
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const attendanceMyCorrectionsCancel = <ThrowOnError extends boolean = false>(options: Options<AttendanceMyCorrectionsCancelData, ThrowOnError>): RequestResult<AttendanceMyCorrectionsCancelResponses, AttendanceMyCorrectionsCancelErrors, ThrowOnError> => (options.client ?? client).post<AttendanceMyCorrectionsCancelResponses, AttendanceMyCorrectionsCancelErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/attendance/me/corrections/{correction_id}/cancel',
+    ...options
+});
+
+/**
+ * My attendance for a month
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const attendanceMyHistory = <ThrowOnError extends boolean = false>(options?: Options<AttendanceMyHistoryData, ThrowOnError>): RequestResult<AttendanceMyHistoryResponses, AttendanceMyHistoryErrors, ThrowOnError> => (options?.client ?? client).get<AttendanceMyHistoryResponses, AttendanceMyHistoryErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/attendance/me/history',
+    ...options
+});
+
+/**
+ * My attendance today and what I can do now
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const attendanceMyToday = <ThrowOnError extends boolean = false>(options?: Options<AttendanceMyTodayData, ThrowOnError>): RequestResult<AttendanceMyTodayResponses, AttendanceMyTodayErrors, ThrowOnError> => (options?.client ?? client).get<AttendanceMyTodayResponses, AttendanceMyTodayErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/attendance/me/today',
+    ...options
+});
+
+/**
+ * Attendance of a month per employee, department or branch
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const attendanceReportMonthly = <ThrowOnError extends boolean = false>(options?: Options<AttendanceReportMonthlyData, ThrowOnError>): RequestResult<AttendanceReportMonthlyResponses, AttendanceReportMonthlyErrors, ThrowOnError> => (options?.client ?? client).get<AttendanceReportMonthlyResponses, AttendanceReportMonthlyErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/attendance/reports/monthly',
+    ...options
+});
+
+/**
+ * The same report as a CSV file
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const attendanceReportMonthlyExport = <ThrowOnError extends boolean = false>(options?: Options<AttendanceReportMonthlyExportData, ThrowOnError>): RequestResult<AttendanceReportMonthlyExportResponses, AttendanceReportMonthlyExportErrors, ThrowOnError> => (options?.client ?? client).get<AttendanceReportMonthlyExportResponses, AttendanceReportMonthlyExportErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/attendance/reports/monthly/export',
+    ...options
+});
+
+/**
+ * Attendance settings
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const attendanceSettingsGet = <ThrowOnError extends boolean = false>(options?: Options<AttendanceSettingsGetData, ThrowOnError>): RequestResult<AttendanceSettingsGetResponses, unknown, ThrowOnError> => (options?.client ?? client).get<AttendanceSettingsGetResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/attendance/settings',
+    ...options
+});
+
+/**
+ * Change attendance settings
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const attendanceSettingsUpdate = <ThrowOnError extends boolean = false>(options?: Options<AttendanceSettingsUpdateData, ThrowOnError>): RequestResult<AttendanceSettingsUpdateResponses, AttendanceSettingsUpdateErrors, ThrowOnError> => (options?.client ?? client).patch<AttendanceSettingsUpdateResponses, AttendanceSettingsUpdateErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/attendance/settings',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options?.headers
+    }
+});
+
+/**
+ * Shift assignments
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const attendanceShiftAssignmentsList = <ThrowOnError extends boolean = false>(options?: Options<AttendanceShiftAssignmentsListData, ThrowOnError>): RequestResult<AttendanceShiftAssignmentsListResponses, unknown, ThrowOnError> => (options?.client ?? client).get<AttendanceShiftAssignmentsListResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/attendance/shift-assignments',
+    ...options
+});
+
+/**
+ * Give one or more employees a shift from a date
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const attendanceShiftAssignmentsCreate = <ThrowOnError extends boolean = false>(options: Options<AttendanceShiftAssignmentsCreateData, ThrowOnError>): RequestResult<AttendanceShiftAssignmentsCreateResponses, AttendanceShiftAssignmentsCreateErrors, ThrowOnError> => (options.client ?? client).post<AttendanceShiftAssignmentsCreateResponses, AttendanceShiftAssignmentsCreateErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/attendance/shift-assignments',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Remove an assignment that has not started
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const attendanceShiftAssignmentsDelete = <ThrowOnError extends boolean = false>(options: Options<AttendanceShiftAssignmentsDeleteData, ThrowOnError>): RequestResult<AttendanceShiftAssignmentsDeleteResponses, AttendanceShiftAssignmentsDeleteErrors, ThrowOnError> => (options.client ?? client).delete<AttendanceShiftAssignmentsDeleteResponses, AttendanceShiftAssignmentsDeleteErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/attendance/shift-assignments/{assignment_id}',
+    ...options
+});
+
+/**
+ * Set the last day of an assignment (null makes it open-ended)
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const attendanceShiftAssignmentsEnd = <ThrowOnError extends boolean = false>(options: Options<AttendanceShiftAssignmentsEndData, ThrowOnError>): RequestResult<AttendanceShiftAssignmentsEndResponses, AttendanceShiftAssignmentsEndErrors, ThrowOnError> => (options.client ?? client).patch<AttendanceShiftAssignmentsEndResponses, AttendanceShiftAssignmentsEndErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/attendance/shift-assignments/{assignment_id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Shifts
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const attendanceShiftsList = <ThrowOnError extends boolean = false>(options?: Options<AttendanceShiftsListData, ThrowOnError>): RequestResult<AttendanceShiftsListResponses, unknown, ThrowOnError> => (options?.client ?? client).get<AttendanceShiftsListResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/attendance/shifts',
+    ...options
+});
+
+/**
+ * Create a shift
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const attendanceShiftsCreate = <ThrowOnError extends boolean = false>(options?: Options<AttendanceShiftsCreateData, ThrowOnError>): RequestResult<AttendanceShiftsCreateResponses, AttendanceShiftsCreateErrors, ThrowOnError> => (options?.client ?? client).post<AttendanceShiftsCreateResponses, AttendanceShiftsCreateErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/attendance/shifts',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options?.headers
+    }
+});
+
+/**
+ * Delete a shift that was never used
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const attendanceShiftsDelete = <ThrowOnError extends boolean = false>(options: Options<AttendanceShiftsDeleteData, ThrowOnError>): RequestResult<AttendanceShiftsDeleteResponses, AttendanceShiftsDeleteErrors, ThrowOnError> => (options.client ?? client).delete<AttendanceShiftsDeleteResponses, AttendanceShiftsDeleteErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/attendance/shifts/{shift_id}',
+    ...options
+});
+
+/**
+ * A shift
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const attendanceShiftsGet = <ThrowOnError extends boolean = false>(options: Options<AttendanceShiftsGetData, ThrowOnError>): RequestResult<AttendanceShiftsGetResponses, AttendanceShiftsGetErrors, ThrowOnError> => (options.client ?? client).get<AttendanceShiftsGetResponses, AttendanceShiftsGetErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/attendance/shifts/{shift_id}',
+    ...options
+});
+
+/**
+ * Change a shift
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const attendanceShiftsUpdate = <ThrowOnError extends boolean = false>(options: Options<AttendanceShiftsUpdateData, ThrowOnError>): RequestResult<AttendanceShiftsUpdateResponses, AttendanceShiftsUpdateErrors, ThrowOnError> => (options.client ?? client).patch<AttendanceShiftsUpdateResponses, AttendanceShiftsUpdateErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/attendance/shifts/{shift_id}',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -838,6 +1426,741 @@ export const filesDownload = <ThrowOnError extends boolean = false>(options: Opt
 export const health = <ThrowOnError extends boolean = false>(options?: Options<HealthData, ThrowOnError>): RequestResult<HealthResponses, HealthErrors, ThrowOnError> => (options?.client ?? client).get<HealthResponses, HealthErrors, ThrowOnError>({ url: '/api/v1/health', ...options });
 
 /**
+ * Document types (inactive ones only for managers)
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const hrDocumentTypesList = <ThrowOnError extends boolean = false>(options?: Options<HrDocumentTypesListData, ThrowOnError>): RequestResult<HrDocumentTypesListResponses, unknown, ThrowOnError> => (options?.client ?? client).get<HrDocumentTypesListResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/hr/document-types',
+    ...options
+});
+
+/**
+ * Add a document type
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const hrDocumentTypesCreate = <ThrowOnError extends boolean = false>(options?: Options<HrDocumentTypesCreateData, ThrowOnError>): RequestResult<HrDocumentTypesCreateResponses, HrDocumentTypesCreateErrors, ThrowOnError> => (options?.client ?? client).post<HrDocumentTypesCreateResponses, HrDocumentTypesCreateErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/hr/document-types',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options?.headers
+    }
+});
+
+/**
+ * Delete a document type that was never used
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const hrDocumentTypesDelete = <ThrowOnError extends boolean = false>(options: Options<HrDocumentTypesDeleteData, ThrowOnError>): RequestResult<HrDocumentTypesDeleteResponses, HrDocumentTypesDeleteErrors, ThrowOnError> => (options.client ?? client).delete<HrDocumentTypesDeleteResponses, HrDocumentTypesDeleteErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/hr/document-types/{type_id}',
+    ...options
+});
+
+/**
+ * Change a document type
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const hrDocumentTypesUpdate = <ThrowOnError extends boolean = false>(options: Options<HrDocumentTypesUpdateData, ThrowOnError>): RequestResult<HrDocumentTypesUpdateResponses, HrDocumentTypesUpdateErrors, ThrowOnError> => (options.client ?? client).patch<HrDocumentTypesUpdateResponses, HrDocumentTypesUpdateErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/hr/document-types/{type_id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Remove a document from the employee's file
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const hrDocumentsDelete = <ThrowOnError extends boolean = false>(options: Options<HrDocumentsDeleteData, ThrowOnError>): RequestResult<HrDocumentsDeleteResponses, HrDocumentsDeleteErrors, ThrowOnError> => (options.client ?? client).delete<HrDocumentsDeleteResponses, HrDocumentsDeleteErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/hr/documents/{document_id}',
+    ...options
+});
+
+/**
+ * Change a document's title or dates
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const hrDocumentsUpdate = <ThrowOnError extends boolean = false>(options: Options<HrDocumentsUpdateData, ThrowOnError>): RequestResult<HrDocumentsUpdateResponses, HrDocumentsUpdateErrors, ThrowOnError> => (options.client ?? client).patch<HrDocumentsUpdateResponses, HrDocumentsUpdateErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/hr/documents/{document_id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Documents that expire within N days or already expired (active employees)
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const hrDocumentsExpiring = <ThrowOnError extends boolean = false>(options?: Options<HrDocumentsExpiringData, ThrowOnError>): RequestResult<HrDocumentsExpiringResponses, unknown, ThrowOnError> => (options?.client ?? client).get<HrDocumentsExpiringResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/hr/documents/expiring',
+    ...options
+});
+
+/**
+ * An employee's documents (private types only with hr.document_private.view)
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const hrEmployeeDocumentsList = <ThrowOnError extends boolean = false>(options: Options<HrEmployeeDocumentsListData, ThrowOnError>): RequestResult<HrEmployeeDocumentsListResponses, HrEmployeeDocumentsListErrors, ThrowOnError> => (options.client ?? client).get<HrEmployeeDocumentsListResponses, HrEmployeeDocumentsListErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/hr/employees/{employee_id}/documents',
+    ...options
+});
+
+/**
+ * Add a document (upload the file first with purpose hr.document)
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const hrEmployeeDocumentsCreate = <ThrowOnError extends boolean = false>(options: Options<HrEmployeeDocumentsCreateData, ThrowOnError>): RequestResult<HrEmployeeDocumentsCreateResponses, HrEmployeeDocumentsCreateErrors, ThrowOnError> => (options.client ?? client).post<HrEmployeeDocumentsCreateResponses, HrEmployeeDocumentsCreateErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/hr/employees/{employee_id}/documents',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * An employee's employment history, newest first
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const hrEmployeeHistoryList = <ThrowOnError extends boolean = false>(options: Options<HrEmployeeHistoryListData, ThrowOnError>): RequestResult<HrEmployeeHistoryListResponses, HrEmployeeHistoryListErrors, ThrowOnError> => (options.client ?? client).get<HrEmployeeHistoryListResponses, HrEmployeeHistoryListErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/hr/employees/{employee_id}/history',
+    ...options
+});
+
+/**
+ * Add a note or a confirmation to the history
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const hrEmployeeHistoryCreate = <ThrowOnError extends boolean = false>(options: Options<HrEmployeeHistoryCreateData, ThrowOnError>): RequestResult<HrEmployeeHistoryCreateResponses, HrEmployeeHistoryCreateErrors, ThrowOnError> => (options.client ?? client).post<HrEmployeeHistoryCreateResponses, HrEmployeeHistoryCreateErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/hr/employees/{employee_id}/history',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * An employee's onboarding checklists
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const hrEmployeeOnboardingList = <ThrowOnError extends boolean = false>(options: Options<HrEmployeeOnboardingListData, ThrowOnError>): RequestResult<HrEmployeeOnboardingListResponses, HrEmployeeOnboardingListErrors, ThrowOnError> => (options.client ?? client).get<HrEmployeeOnboardingListResponses, HrEmployeeOnboardingListErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/hr/employees/{employee_id}/onboarding',
+    ...options
+});
+
+/**
+ * Start a checklist from a template
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const hrEmployeeOnboardingStart = <ThrowOnError extends boolean = false>(options: Options<HrEmployeeOnboardingStartData, ThrowOnError>): RequestResult<HrEmployeeOnboardingStartResponses, HrEmployeeOnboardingStartErrors, ThrowOnError> => (options.client ?? client).post<HrEmployeeOnboardingStartResponses, HrEmployeeOnboardingStartErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/hr/employees/{employee_id}/onboarding',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * An employee's HR profile (private fields only with hr.private.view)
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const hrEmployeeProfileGet = <ThrowOnError extends boolean = false>(options: Options<HrEmployeeProfileGetData, ThrowOnError>): RequestResult<HrEmployeeProfileGetResponses, HrEmployeeProfileGetErrors, ThrowOnError> => (options.client ?? client).get<HrEmployeeProfileGetResponses, HrEmployeeProfileGetErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/hr/employees/{employee_id}/profile',
+    ...options
+});
+
+/**
+ * Save a batch of profile values (all or nothing)
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const hrEmployeeValuesUpdate = <ThrowOnError extends boolean = false>(options: Options<HrEmployeeValuesUpdateData, ThrowOnError>): RequestResult<HrEmployeeValuesUpdateResponses, HrEmployeeValuesUpdateErrors, ThrowOnError> => (options.client ?? client).put<HrEmployeeValuesUpdateResponses, HrEmployeeValuesUpdateErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/hr/employees/{employee_id}/values',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Field definitions the caller may see (onboarding: the ones to fill)
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const hrFieldsList = <ThrowOnError extends boolean = false>(options?: Options<HrFieldsListData, ThrowOnError>): RequestResult<HrFieldsListResponses, unknown, ThrowOnError> => (options?.client ?? client).get<HrFieldsListResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/hr/fields',
+    ...options
+});
+
+/**
+ * Add a field
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const hrFieldsCreate = <ThrowOnError extends boolean = false>(options: Options<HrFieldsCreateData, ThrowOnError>): RequestResult<HrFieldsCreateResponses, HrFieldsCreateErrors, ThrowOnError> => (options.client ?? client).post<HrFieldsCreateResponses, HrFieldsCreateErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/hr/fields',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete a field that has no values (otherwise make it inactive)
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const hrFieldsDelete = <ThrowOnError extends boolean = false>(options: Options<HrFieldsDeleteData, ThrowOnError>): RequestResult<HrFieldsDeleteResponses, HrFieldsDeleteErrors, ThrowOnError> => (options.client ?? client).delete<HrFieldsDeleteResponses, HrFieldsDeleteErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/hr/fields/{field_id}',
+    ...options
+});
+
+/**
+ * A field definition
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const hrFieldsGet = <ThrowOnError extends boolean = false>(options: Options<HrFieldsGetData, ThrowOnError>): RequestResult<HrFieldsGetResponses, HrFieldsGetErrors, ThrowOnError> => (options.client ?? client).get<HrFieldsGetResponses, HrFieldsGetErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/hr/fields/{field_id}',
+    ...options
+});
+
+/**
+ * Change a field (options can be added, relabelled or retired)
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const hrFieldsUpdate = <ThrowOnError extends boolean = false>(options: Options<HrFieldsUpdateData, ThrowOnError>): RequestResult<HrFieldsUpdateResponses, HrFieldsUpdateErrors, ThrowOnError> => (options.client ?? client).patch<HrFieldsUpdateResponses, HrFieldsUpdateErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/hr/fields/{field_id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Set the order of the fields of one section
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const hrFieldsReorder = <ThrowOnError extends boolean = false>(options: Options<HrFieldsReorderData, ThrowOnError>): RequestResult<HrFieldsReorderResponses, HrFieldsReorderErrors, ThrowOnError> => (options.client ?? client).post<HrFieldsReorderResponses, HrFieldsReorderErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/hr/fields/reorder',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * The field types an HR field can have
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const hrFieldTypesList = <ThrowOnError extends boolean = false>(options?: Options<HrFieldTypesListData, ThrowOnError>): RequestResult<HrFieldTypesListResponses, unknown, ThrowOnError> => (options?.client ?? client).get<HrFieldTypesListResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/hr/fields/types',
+    ...options
+});
+
+/**
+ * Your own documents
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const hrMyDocumentsList = <ThrowOnError extends boolean = false>(options?: Options<HrMyDocumentsListData, ThrowOnError>): RequestResult<HrMyDocumentsListResponses, unknown, ThrowOnError> => (options?.client ?? client).get<HrMyDocumentsListResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/hr/me/documents',
+    ...options
+});
+
+/**
+ * Your own employment history
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const hrMyHistoryList = <ThrowOnError extends boolean = false>(options?: Options<HrMyHistoryListData, ThrowOnError>): RequestResult<HrMyHistoryListResponses, unknown, ThrowOnError> => (options?.client ?? client).get<HrMyHistoryListResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/hr/me/history',
+    ...options
+});
+
+/**
+ * Onboarding tasks you have to do
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const hrMyOnboardingTasks = <ThrowOnError extends boolean = false>(options?: Options<HrMyOnboardingTasksData, ThrowOnError>): RequestResult<HrMyOnboardingTasksResponses, unknown, ThrowOnError> => (options?.client ?? client).get<HrMyOnboardingTasksResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/hr/me/onboarding/tasks',
+    ...options
+});
+
+/**
+ * Your own HR profile (private fields included: it is your data)
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const hrMyProfileGet = <ThrowOnError extends boolean = false>(options?: Options<HrMyProfileGetData, ThrowOnError>): RequestResult<HrMyProfileGetResponses, unknown, ThrowOnError> => (options?.client ?? client).get<HrMyProfileGetResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/hr/me/profile',
+    ...options
+});
+
+/**
+ * Save the profile fields you may edit yourself
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const hrMyValuesUpdate = <ThrowOnError extends boolean = false>(options: Options<HrMyValuesUpdateData, ThrowOnError>): RequestResult<HrMyValuesUpdateResponses, HrMyValuesUpdateErrors, ThrowOnError> => (options.client ?? client).put<HrMyValuesUpdateResponses, HrMyValuesUpdateErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/hr/me/values',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Cancel a checklist that is in progress
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const hrOnboardingChecklistCancel = <ThrowOnError extends boolean = false>(options: Options<HrOnboardingChecklistCancelData, ThrowOnError>): RequestResult<HrOnboardingChecklistCancelResponses, HrOnboardingChecklistCancelErrors, ThrowOnError> => (options.client ?? client).post<HrOnboardingChecklistCancelResponses, HrOnboardingChecklistCancelErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/hr/onboarding/checklists/{checklist_id}/cancel',
+    ...options
+});
+
+/**
+ * Mark a task done or not done, or change its note
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const hrOnboardingTaskUpdate = <ThrowOnError extends boolean = false>(options: Options<HrOnboardingTaskUpdateData, ThrowOnError>): RequestResult<HrOnboardingTaskUpdateResponses, HrOnboardingTaskUpdateErrors, ThrowOnError> => (options.client ?? client).patch<HrOnboardingTaskUpdateResponses, HrOnboardingTaskUpdateErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/hr/onboarding/tasks/{task_id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Onboarding templates
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const hrOnboardingTemplatesList = <ThrowOnError extends boolean = false>(options?: Options<HrOnboardingTemplatesListData, ThrowOnError>): RequestResult<HrOnboardingTemplatesListResponses, unknown, ThrowOnError> => (options?.client ?? client).get<HrOnboardingTemplatesListResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/hr/onboarding/templates',
+    ...options
+});
+
+/**
+ * Add an onboarding template
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const hrOnboardingTemplatesCreate = <ThrowOnError extends boolean = false>(options: Options<HrOnboardingTemplatesCreateData, ThrowOnError>): RequestResult<HrOnboardingTemplatesCreateResponses, HrOnboardingTemplatesCreateErrors, ThrowOnError> => (options.client ?? client).post<HrOnboardingTemplatesCreateResponses, HrOnboardingTemplatesCreateErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/hr/onboarding/templates',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete an onboarding template
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const hrOnboardingTemplatesDelete = <ThrowOnError extends boolean = false>(options: Options<HrOnboardingTemplatesDeleteData, ThrowOnError>): RequestResult<HrOnboardingTemplatesDeleteResponses, HrOnboardingTemplatesDeleteErrors, ThrowOnError> => (options.client ?? client).delete<HrOnboardingTemplatesDeleteResponses, HrOnboardingTemplatesDeleteErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/hr/onboarding/templates/{template_id}',
+    ...options
+});
+
+/**
+ * An onboarding template
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const hrOnboardingTemplatesGet = <ThrowOnError extends boolean = false>(options: Options<HrOnboardingTemplatesGetData, ThrowOnError>): RequestResult<HrOnboardingTemplatesGetResponses, HrOnboardingTemplatesGetErrors, ThrowOnError> => (options.client ?? client).get<HrOnboardingTemplatesGetResponses, HrOnboardingTemplatesGetErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/hr/onboarding/templates/{template_id}',
+    ...options
+});
+
+/**
+ * Change an onboarding template (tasks are replaced as a list)
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const hrOnboardingTemplatesUpdate = <ThrowOnError extends boolean = false>(options: Options<HrOnboardingTemplatesUpdateData, ThrowOnError>): RequestResult<HrOnboardingTemplatesUpdateResponses, HrOnboardingTemplatesUpdateErrors, ThrowOnError> => (options.client ?? client).patch<HrOnboardingTemplatesUpdateResponses, HrOnboardingTemplatesUpdateErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/hr/onboarding/templates/{template_id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Add a section
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const hrSectionsCreate = <ThrowOnError extends boolean = false>(options?: Options<HrSectionsCreateData, ThrowOnError>): RequestResult<HrSectionsCreateResponses, HrSectionsCreateErrors, ThrowOnError> => (options?.client ?? client).post<HrSectionsCreateResponses, HrSectionsCreateErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/hr/sections',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options?.headers
+    }
+});
+
+/**
+ * Delete an empty section
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const hrSectionsDelete = <ThrowOnError extends boolean = false>(options: Options<HrSectionsDeleteData, ThrowOnError>): RequestResult<HrSectionsDeleteResponses, HrSectionsDeleteErrors, ThrowOnError> => (options.client ?? client).delete<HrSectionsDeleteResponses, HrSectionsDeleteErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/hr/sections/{section_id}',
+    ...options
+});
+
+/**
+ * Rename or deactivate a section
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const hrSectionsUpdate = <ThrowOnError extends boolean = false>(options: Options<HrSectionsUpdateData, ThrowOnError>): RequestResult<HrSectionsUpdateResponses, HrSectionsUpdateErrors, ThrowOnError> => (options.client ?? client).patch<HrSectionsUpdateResponses, HrSectionsUpdateErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/hr/sections/{section_id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Set the order of the sections
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const hrSectionsReorder = <ThrowOnError extends boolean = false>(options: Options<HrSectionsReorderData, ThrowOnError>): RequestResult<HrSectionsReorderResponses, HrSectionsReorderErrors, ThrowOnError> => (options.client ?? client).post<HrSectionsReorderResponses, HrSectionsReorderErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/hr/sections/reorder',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Check the onboarding values of an employee that is about to be created
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const hrValuesValidate = <ThrowOnError extends boolean = false>(options: Options<HrValuesValidateData, ThrowOnError>): RequestResult<HrValuesValidateResponses, HrValuesValidateErrors, ThrowOnError> => (options.client ?? client).post<HrValuesValidateResponses, HrValuesValidateErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/hr/values/validate',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
  * Job titles to choose from
  *
  * Job titles in use in the organization; a new one is added when an employee first gets it.
@@ -849,6 +2172,40 @@ export const jobTitlesList = <ThrowOnError extends boolean = false>(options?: Op
             type: 'apiKey'
         }, { scheme: 'bearer', type: 'http' }],
     url: '/api/v1/job-titles',
+    ...options
+});
+
+/**
+ * Failed background jobs, newest first
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const jobsFailedList = <ThrowOnError extends boolean = false>(options?: Options<JobsFailedListData, ThrowOnError>): RequestResult<JobsFailedListResponses, unknown, ThrowOnError> => (options?.client ?? client).get<JobsFailedListResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/jobs/failed',
+    ...options
+});
+
+/**
+ * Queue a failed job again
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const jobsFailedRetry = <ThrowOnError extends boolean = false>(options: Options<JobsFailedRetryData, ThrowOnError>): RequestResult<JobsFailedRetryResponses, JobsFailedRetryErrors, ThrowOnError> => (options.client ?? client).post<JobsFailedRetryResponses, JobsFailedRetryErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/jobs/failed/{job_id}/retry',
     ...options
 });
 
@@ -1469,6 +2826,44 @@ export const notificationsRead = <ThrowOnError extends boolean = false>(options:
             type: 'apiKey'
         }, { scheme: 'bearer', type: 'http' }],
     url: '/api/v1/notifications/{notification_id}/read',
+    ...options
+});
+
+/**
+ * Register or refresh this device for push notifications
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const notificationsDevicesRegister = <ThrowOnError extends boolean = false>(options: Options<NotificationsDevicesRegisterData, ThrowOnError>): RequestResult<NotificationsDevicesRegisterResponses, NotificationsDevicesRegisterErrors, ThrowOnError> => (options.client ?? client).post<NotificationsDevicesRegisterResponses, NotificationsDevicesRegisterErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/notifications/devices',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Remove one of my push devices (on sign-out or when the person turns push off)
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const notificationsDevicesDelete = <ThrowOnError extends boolean = false>(options: Options<NotificationsDevicesDeleteData, ThrowOnError>): RequestResult<NotificationsDevicesDeleteResponses, NotificationsDevicesDeleteErrors, ThrowOnError> => (options.client ?? client).delete<NotificationsDevicesDeleteResponses, NotificationsDevicesDeleteErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/notifications/devices/{device_id}',
     ...options
 });
 

@@ -17,6 +17,7 @@ from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 
 from orgflow.modules.accounts.interface import User
+from orgflow.modules.jobs.interface import health as job_health
 from orgflow.modules.modules import interface as modules
 from orgflow.modules.organization.interface import organization
 
@@ -39,6 +40,8 @@ class Command(BaseCommand):
         self.config_checks(options)
         self.database_checks()
         self.state_checks()
+        self.queue_checks()
+        self.push_checks()
         self.file_checks(options)
         summary = f"{self.failed} failed, {self.warned} warnings"
         if self.failed:
@@ -170,6 +173,34 @@ class Command(BaseCommand):
             )
         except Exception as error:  # noqa: BLE001
             self.fail("first-run state", type(error).__name__)
+
+    def queue_checks(self) -> None:
+        """A warning, not a failure: right after an upgrade the worker has only just restarted."""
+        try:
+            report = job_health()
+        except Exception as error:  # noqa: BLE001
+            self.fail("job queue", type(error).__name__)
+            return
+        counts = (
+            f"{report['queued']} queued, {report['running']} running, "
+            f"{report['failed_24h']} failed in 24 h"
+        )
+        if report["problems"]:
+            for problem in report["problems"]:
+                self.warn("job queue", problem)
+        else:
+            self.ok("job queue", counts)
+
+    def push_checks(self) -> None:
+        """Push is optional: a warning says what is missing, never a failure."""
+        if not settings.ORGFLOW_PUSH_ENABLED:
+            self.ok("push", "switched off (ORGFLOW_PUSH_ENABLED=false)")
+        elif settings.ORGFLOW_PUSH_PROVIDER == "expo":
+            self.ok("push", "through the Expo push service")
+        elif settings.ORGFLOW_FCM_PROJECT_ID:
+            self.ok("push", "through Firebase Cloud Messaging (key file readable, mode checked)")
+        else:
+            self.warn("push", "off: no Firebase key file (ORGFLOW_FCM_CREDENTIALS_FILE)")
 
     def file_checks(self, options: dict[str, Any]) -> None:
         if options["web_root"]:

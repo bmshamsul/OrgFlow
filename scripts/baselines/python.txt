@@ -12,6 +12,7 @@ cfgv==3.5.0
 charset-normalizer==3.5.3
 click==8.5.1
 colorama==0.4.6
+cryptography==51.0.1
 cyclonedx-python-lib==11.14.0
 defusedxml==0.7.1
 distlib==0.4.5
@@ -22,6 +23,7 @@ djangorestframework-stubs==3.18.2
 djangorestframework==3.18.3
 drf-spectacular==0.30.0
 filelock==4.4.2
+google-auth==2.63.6
 grimp==3.20
 gunicorn==27.0.1
 identify==2.6.20
@@ -52,6 +54,8 @@ pre-commit==4.7.0
 psycopg-binary==3.3.10
 psycopg==3.3.10
 py-serializable==2.2.0
+pyasn1-modules==0.4.2
+pyasn1==0.6.5
 pycparser==3.12
 pygments==2.21.0
 pyparsing==3.3.3

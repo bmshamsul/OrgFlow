@@ -60,6 +60,8 @@ export type AdminFake = {
   modules: Json[];
   auditRows: Json[];
   loginRows: Json[];
+  /** Failed background jobs (GET /jobs/failed; a retry removes the row). */
+  failedJobs: Json[];
   calls: (method: string, pattern: RegExp) => Recorded[];
 };
 
@@ -97,6 +99,7 @@ export function installAdmin(server: FakeServer): AdminFake {
     modules: [],
     auditRows: [],
     loginRows: [],
+    failedJobs: [],
     calls: (method, pattern) =>
       server.requests.filter((r) => r.method === method && pattern.test(r.path)),
   };
@@ -154,6 +157,7 @@ export function installAdmin(server: FakeServer): AdminFake {
         };
       }
       if (path === "/api/v1/permissions") return { status: 200, body: page(fake.permissions) };
+      if (path === "/api/v1/jobs/failed") return { status: 200, body: page(fake.failedJobs) };
       if (path === "/api/v1/modules") return { status: 200, body: { results: fake.modules } };
       const effective = /^\/api\/v1\/users\/[^/]+\/effective-access$/.test(path);
       if (effective)
@@ -209,6 +213,13 @@ export function installAdmin(server: FakeServer): AdminFake {
     if (path === "/api/v1/organization" && r.method === "PATCH") {
       server.organization = { ...(server.organization ?? {}), ...body };
       return { status: 200, body: server.organization };
+    }
+    const retried = /^\/api\/v1\/jobs\/failed\/([^/]+)\/retry$/.exec(path);
+    if (retried && r.method === "POST") {
+      const found = fake.failedJobs.find((x) => x.id === retried[1]);
+      if (!found) return failure(404, "NOT_FOUND", "Failed job not found.");
+      fake.failedJobs = fake.failedJobs.filter((x) => x !== found);
+      return { status: 200, body: found };
     }
     if (path === "/api/v1/roles" && r.method === "POST") {
       counter += 1;

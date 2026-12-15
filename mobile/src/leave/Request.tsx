@@ -9,7 +9,7 @@ import {
   leaveTypesList,
   type LeaveType,
 } from "@orgflow/api-client";
-import { CalendarCheck, Paperclip } from "lucide-react-native";
+import { CalendarCheck } from "lucide-react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
@@ -33,7 +33,9 @@ import {
   Txt,
   type PickerOption,
 } from "../ui";
+import { AttachmentField } from "./Attachments";
 import { daysText, num, type Application } from "./common";
+import type { UploadedFile } from "../files";
 
 type Preview = {
   days: string;
@@ -67,6 +69,8 @@ export function RequestLeave() {
   const [reason, setReason] = useState("");
   const [preview, setPreview] = useState<{ key: string; value: Preview | null } | null>(null);
   const [previewFailed, setPreviewFailed] = useState(false);
+  const [file, setFile] = useState<UploadedFile | null>(null);
+  const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<Outcome<unknown> | null>(null);
 
@@ -125,6 +129,7 @@ export function RequestLeave() {
       end_date: end,
       half_day: half,
       reason: reason.trim(),
+      attachment_file_id: file?.id ?? null,
     };
     const result = await call(
       again
@@ -227,11 +232,13 @@ export function RequestLeave() {
         testID="leave-reason"
       />
 
-      {needsFile ? (
-        <Notice icon={Paperclip} testID="leave-attachment-web">
-          {t("leaveAttachmentWeb")}
-        </Notice>
-      ) : null}
+      <AttachmentField
+        required={needsFile}
+        value={file}
+        onChange={setFile}
+        onBusy={setUploading}
+        error={fields.attachment_file_id}
+      />
 
       <View style={styles.preview} accessibilityLiveRegion="polite" testID="leave-preview">
         {!ready ? (
@@ -282,7 +289,7 @@ export function RequestLeave() {
       <Button
         label={current?.notice_only ? t("leaveNoticeSubmit") : t("leaveSubmit")}
         busy={busy}
-        disabled={!current?.ok || needsFile}
+        disabled={!current?.ok || (needsFile && !file) || uploading}
         onPress={() => void submit()}
         testID="leave-submit"
       />

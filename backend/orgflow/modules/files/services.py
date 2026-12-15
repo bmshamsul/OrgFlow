@@ -120,6 +120,7 @@ def upload(*, user: Any, purpose: str, filename: str, content: bytes) -> FileObj
             actor=Actor(user_id=user.pk),
             after={"name": row.original_name, "size": row.size, "type": row.content_type},
             context={"purpose": purpose, "sha256": row.sha256},
+            sensitive_fields=("name",),
         )
         # Bytes last: if the store fails the row rolls back.
         storage().save(key, content)
@@ -132,7 +133,10 @@ def _check_unattached_limit(user: Any, size: int, now: dt.datetime) -> None:
     waiting within the purge window. Attached files do not count."""
     since = now - dt.timedelta(hours=PURGE_AFTER_HOURS)
     waiting = FileObject.objects.filter(
-        uploaded_by_id=user.pk, created_at__gte=since, links__isnull=True
+        uploaded_by_id=user.pk,
+        created_at__gte=since,
+        links__isnull=True,
+        status=FileObject.Status.ACTIVE,
     ).aggregate(count=Count("pk"), total=Sum("size"))
     count, total = waiting["count"] or 0, waiting["total"] or 0
     if (
@@ -187,6 +191,58 @@ def link(
         owner_id=str(owner_id),
         purpose=purpose,
     )
+
+
+def is_attachable(file_id: uuid.UUID | str, *, user: Any, purpose: str) -> bool:
+    """Whether ``user`` may still attach this upload for ``purpose`` (dry-run checks; ``link``
+    stays the authority at save time)."""
+    try:
+        row = FileObject.objects.get(pk=file_id, status="active")
+    except (FileObject.DoesNotExist, ValueError, TypeError, DjangoValidationError):
+        return False
+    return row.uploaded_by_id == user.pk and row.purpose == purpose and not row.links.exists()
+
+
+def retire(
+    file_id: uuid.UUID | str,
+    *,
+    owner_type: str,
+    owner_id: Any,
+    actor: Actor = SYSTEM_ACTOR,
+) -> bool:
+    """Detach a file from a record that no longer shows it (a replaced or cleared value). The file
+    is marked purged, so nobody can download it any more, and its content is deleted once the
+    transaction commits. Returns False when the file is not linked to that record or is shared with
+    another record (then only this link is removed)."""
+    try:
+        row = FileObject.objects.select_for_update().get(pk=file_id, status="active")
+    except (FileObject.DoesNotExist, ValueError, TypeError, DjangoValidationError):
+        return False
+    links = list(row.links.select_for_update())
+    mine = [
+        item for item in links if item.owner_type == owner_type and item.owner_id == str(owner_id)
+    ]
+    if not mine:
+        return False
+    for item in mine:
+        item.delete()
+    if len(mine) < len(links):
+        return True
+    row.status = FileObject.Status.PURGED
+    row.save(update_fields=["status", "updated_at"])
+    record(
+        module=MODULE,
+        action="file.retire",
+        entity_type=ENTITY,
+        entity_id=row.pk,
+        actor=actor,
+        before={"name": row.original_name, "size": row.size},
+        context={"owner_type": owner_type, "reason": "replaced or cleared"},
+        sensitive_fields=("name",),
+    )
+    key = row.storage_key
+    transaction.on_commit(lambda: storage().delete(key))
+    return True
 
 
 def links_of(owner_type: str, owner_id: Any) -> list[FileObject]:
@@ -254,9 +310,9 @@ def purge_unlinked(*, older_than_hours: int = PURGE_AFTER_HOURS) -> int:
     cutoff = clock.now() - dt.timedelta(hours=older_than_hours)
     removed = 0
     ids = list(
-        FileObject.objects.filter(created_at__lt=cutoff, links__isnull=True).values_list(
-            "pk", flat=True
-        )
+        FileObject.objects.filter(
+            created_at__lt=cutoff, links__isnull=True, status=FileObject.Status.ACTIVE
+        ).values_list("pk", flat=True)
     )
     for pk in ids:
         with transaction.atomic():
@@ -270,6 +326,7 @@ def purge_unlinked(*, older_than_hours: int = PURGE_AFTER_HOURS) -> int:
                 entity_id=row.pk,
                 actor=SYSTEM_ACTOR,
                 before={"name": row.original_name, "size": row.size},
+                sensitive_fields=("name",),
                 context={"reason": "never attached"},
             )
             key = row.storage_key

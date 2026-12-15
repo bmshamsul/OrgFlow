@@ -13,6 +13,7 @@ MANIFEST = ModuleManifest(
         "files": ("leave.attachment",),
         "audit": (),
     },
+    events_published=("leave.application_approved",),
     features=(
         FeatureSpec("types", "Leave types"),
         FeatureSpec("applications", "Applications"),

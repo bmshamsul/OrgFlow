@@ -2,14 +2,22 @@ import {
   ArrowLeftRight,
   Blocks,
   Building2,
+  CalendarClock,
   CalendarDays,
   CalendarOff,
+  Clock,
   ClipboardCheck,
+  ClipboardList,
+  FileClock,
+  FileText,
+  LayoutList,
+  UserRound,
   FileBarChart,
   GitBranch,
   Tags,
   History,
   IdCard,
+  Cog,
   Info,
   KeyRound,
   Layers,
@@ -20,16 +28,25 @@ import {
   ServerCog,
   ShieldCheck,
   Smartphone,
+  SlidersHorizontal,
   UserCog,
+  Users,
 } from "lucide-react-native";
 import { router } from "expo-router";
 import { StyleSheet, View } from "react-native";
 
 import { adminAreas, hasAdminAreas } from "../../../src/admin/permissions";
-import { approvalsOn, canManageWorkflows, leaveAccess } from "../../../src/features";
+import {
+  approvalsOn,
+  attendanceAccess,
+  canManageWorkflows,
+  leaveAccess,
+} from "../../../src/features";
+import { hrAccess } from "../../../src/hr/access";
 import { fullNameOf } from "../../../src/format";
 import { accessFor } from "../../../src/navigation";
 import { NotificationBell } from "../../../src/notifications/NotificationBell";
+import { PushSettings } from "../../../src/push/PushSettings";
 import { useSession, useSessionManager } from "../../../src/SessionContext";
 import { t } from "../../../src/strings";
 import { space } from "../../../src/theme";
@@ -53,6 +70,8 @@ export default function Profile() {
   const areas = adminAreas(me);
   const leave = leaveAccess(me);
   const approvals = approvalsOn(me);
+  const hr = hrAccess(me);
+  const attendance = attendanceAccess(me);
   const workflows = canManageWorkflows(me);
   const name = fullNameOf(me);
   const employee = me?.employee;
@@ -95,6 +114,40 @@ export default function Profile() {
           <ListRow icon={Building2} title={t("organization")} value={me?.organization?.name} />
         </ListGroup>
       </SectionCard>
+
+      {hr.self || hr.selfTasks || hr.viewDocuments ? (
+        <SectionCard title={t("hrSection")} padded={false} testID="section-hr">
+          <ListGroup>
+            {hr.self ? (
+              <ListRow
+                icon={UserRound}
+                title={t("hrMyRecord")}
+                subtitle={t("hrMyRecordHint")}
+                onPress={() => router.push("/hr/me")}
+                testID="open-my-hr"
+              />
+            ) : null}
+            {hr.viewDocuments ? (
+              <ListRow
+                icon={FileClock}
+                title={t("hrExpiringRow")}
+                subtitle={t("hrExpiringHint")}
+                onPress={() => router.push("/hr/expiring")}
+                testID="open-expiring-documents"
+              />
+            ) : null}
+            {hr.selfTasks ? (
+              <ListRow
+                icon={ClipboardList}
+                title={t("hrMyTasks")}
+                subtitle={t("hrMyTasksHint")}
+                onPress={() => router.push({ pathname: "/hr/me", params: { tab: "tasks" } })}
+                testID="open-my-tasks"
+              />
+            ) : null}
+          </ListGroup>
+        </SectionCard>
+      ) : null}
 
       {leave.any || leave.manageTypes || leave.report || approvals ? (
         <SectionCard title={t("leaveAndApprovals")} padded={false} testID="section-leave">
@@ -145,7 +198,58 @@ export default function Profile() {
         </SectionCard>
       ) : null}
 
-      {hasAdminAreas(me) || workflows ? (
+      {attendance.any ? (
+        <SectionCard title={t("attendanceSection")} padded={false} testID="section-attendance">
+          <ListGroup>
+            {attendance.mine ? (
+              <ListRow
+                icon={Clock}
+                title={t("attendanceMine")}
+                subtitle={t("attendanceHint")}
+                onPress={() => router.push("/attendance")}
+                testID="open-attendance"
+              />
+            ) : null}
+            {attendance.team || attendance.teamCorrections ? (
+              <ListRow
+                icon={Users}
+                title={t("attendanceTeam")}
+                subtitle={t("attendanceTeamHint")}
+                onPress={() => router.push("/attendance/team")}
+                testID="open-attendance-team"
+              />
+            ) : null}
+            {attendance.shifts ? (
+              <ListRow
+                icon={CalendarClock}
+                title={t("attShifts")}
+                subtitle={t("attShiftsHint")}
+                onPress={() => router.push("/attendance/shifts")}
+                testID="admin-attendance-shifts"
+              />
+            ) : null}
+            {attendance.settings ? (
+              <ListRow
+                icon={SlidersHorizontal}
+                title={t("attSettings")}
+                onPress={() => router.push("/attendance/settings")}
+                testID="admin-attendance-settings"
+              />
+            ) : null}
+            {attendance.report ? (
+              <ListRow
+                icon={FileBarChart}
+                title={t("attReport")}
+                subtitle={t("attReportHint")}
+                onPress={() => router.push("/attendance/report")}
+                testID="admin-attendance-report"
+              />
+            ) : null}
+          </ListGroup>
+        </SectionCard>
+      ) : null}
+
+      {hasAdminAreas(me) || workflows || hr.configure || hr.viewOnboarding ? (
         <SectionCard title={t("administration")} padded={false} testID="section-administration">
           <ListGroup>
             {areas.organization ? (
@@ -193,6 +297,15 @@ export default function Profile() {
                 testID="admin-audit"
               />
             ) : null}
+            {areas.jobs ? (
+              <ListRow
+                icon={Cog}
+                title={t("adminJobs")}
+                subtitle={t("adminJobsHint")}
+                onPress={() => router.push("/admin/jobs")}
+                testID="admin-jobs"
+              />
+            ) : null}
             {workflows ? (
               <ListRow
                 icon={GitBranch}
@@ -200,6 +313,33 @@ export default function Profile() {
                 subtitle={t("adminWorkflowsHint")}
                 onPress={() => router.push("/admin/workflows")}
                 testID="admin-workflows"
+              />
+            ) : null}
+            {hr.configure ? (
+              <ListRow
+                icon={LayoutList}
+                title={t("adminHrFields")}
+                subtitle={t("adminHrFieldsHint")}
+                onPress={() => router.push("/hr/fields")}
+                testID="admin-hr-fields"
+              />
+            ) : null}
+            {hr.configure ? (
+              <ListRow
+                icon={FileText}
+                title={t("adminHrDocumentTypes")}
+                subtitle={t("adminHrDocumentTypesHint")}
+                onPress={() => router.push("/hr/document-types")}
+                testID="admin-hr-document-types"
+              />
+            ) : null}
+            {hr.configure || hr.viewOnboarding ? (
+              <ListRow
+                icon={ClipboardList}
+                title={t("adminHrTemplates")}
+                subtitle={t("adminHrTemplatesHint")}
+                onPress={() => router.push("/hr/templates")}
+                testID="admin-hr-templates"
               />
             ) : null}
             {areas.logins ? (
@@ -214,6 +354,8 @@ export default function Profile() {
           </ListGroup>
         </SectionCard>
       ) : null}
+
+      <PushSettings />
 
       <SectionCard title={t("security")} padded={false}>
         <ListGroup>

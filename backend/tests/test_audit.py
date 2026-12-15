@@ -278,7 +278,7 @@ def test_invalid_codes_and_fields_are_rejected(kwargs: dict[str, Any]) -> None:
 @pytest.mark.django_db
 def test_module_must_declare_that_it_consumes_audit() -> None:
     with pytest.raises(ConsumerNotDeclared):
-        _record(module="jobs")  # jobs does not consume audit
+        _record(module="notifications")  # notifications does not consume audit
     with pytest.raises(ConsumerNotDeclared):
         _record(module="unknown")
 

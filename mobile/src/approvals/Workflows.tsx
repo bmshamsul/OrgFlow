@@ -40,12 +40,15 @@ import {
 const RULES = ["line_manager", "department_head", "branch_head", "role", "user"] as const;
 const ruleLabel = (rule: string) => t(`rule.${rule}` as MessageKey);
 
-type LevelDraft = { rule: string; param: string; label: string; name: string };
+const WHEN = ["pass_up", "wait"] as const;
+type When = (typeof WHEN)[number];
+type LevelDraft = { rule: string; param: string; label: string; name: string; when: When };
 type StoredLevel = {
   approver_rule: string;
   rule_param: string;
   rule_label?: string;
   name: string;
+  when_unavailable?: When;
 };
 
 export function WorkflowList() {
@@ -101,7 +104,7 @@ export function WorkflowList() {
   );
 }
 
-function UserChoice({
+export function UserChoice({
   label,
   value,
   error,
@@ -192,6 +195,7 @@ function toDrafts(workflow: ApprovalWorkflow): LevelDraft[] {
     param: l.rule_param,
     label: l.rule_label ?? "",
     name: l.name,
+    when: l.when_unavailable === "wait" ? "wait" : "pass_up",
   }));
 }
 
@@ -233,6 +237,7 @@ function Editor({
   const [levels, setLevels] = useState<LevelDraft[]>(() => toDrafts(workflow));
   const [pickRule, setPickRule] = useState<number | null>(null);
   const [pickRole, setPickRole] = useState<number | null>(null);
+  const [pickWhen, setPickWhen] = useState<number | null>(null);
   const [noticeRoles, setNoticeRoles] = useState<{ id: string; name: string }[]>(
     () => (workflow.notice_only_roles ?? []) as { id: string; name: string }[],
   );
@@ -244,6 +249,10 @@ function Editor({
 
   const ruleOptions = useMemo<PickerOption[]>(
     () => RULES.map((r) => ({ key: r, label: ruleLabel(r) })),
+    [],
+  );
+  const whenOptions = useMemo<PickerOption[]>(
+    () => WHEN.map((w) => ({ key: w, label: t(`workflowWhen.${w}` as MessageKey) })),
     [],
   );
   const roleOptions = useMemo<PickerOption[]>(
@@ -279,6 +288,7 @@ function Editor({
             approver_rule: l.rule as (typeof RULES)[number],
             rule_param: l.rule === "user" || l.rule === "role" ? l.param : "",
             name: l.name.trim(),
+            when_unavailable: l.when,
           })),
         },
       }),
@@ -310,6 +320,9 @@ function Editor({
       />
       <Txt variant="sectionTitle" accessibilityRole="header">
         {t("workflowLevels")}
+      </Txt>
+      <Txt variant="secondary" tone="secondary">
+        {t("workflowWhenHelp")}
       </Txt>
       {levels.map((level, index) => (
         <SectionCard
@@ -352,6 +365,13 @@ function Editor({
               error={fields[`levels[${index}].name`]}
               testID={`workflow-level-name-${index + 1}`}
             />
+            <PickerField
+              label={t("workflowWhenUnavailable")}
+              value={t(`workflowWhen.${level.when}` as MessageKey)}
+              onPress={() => setPickWhen(index)}
+              error={fields[`levels[${index}].when_unavailable`]}
+              testID={`workflow-when-${index + 1}`}
+            />
             {levels.length > 1 ? (
               <View style={styles.moves}>
                 <Button
@@ -390,7 +410,10 @@ function Editor({
         kind="outlined"
         icon={Plus}
         onPress={() =>
-          setLevels((all) => [...all, { rule: "line_manager", param: "", label: "", name: "" }])
+          setLevels((all) => [
+            ...all,
+            { rule: "line_manager", param: "", label: "", name: "", when: "pass_up" },
+          ])
         }
         testID="workflow-add-level"
       />
@@ -442,6 +465,19 @@ function Editor({
           setPickRule(null);
         }}
         testID="workflow-rule-picker"
+      />
+      <Picker
+        visible={pickWhen !== null}
+        title={t("workflowWhenUnavailable")}
+        options={whenOptions}
+        selected={pickWhen !== null ? (levels[pickWhen]?.when ?? null) : null}
+        onClose={() => setPickWhen(null)}
+        onSelect={(key) => {
+          if (pickWhen !== null && (key === "pass_up" || key === "wait"))
+            patch(pickWhen, { when: key });
+          setPickWhen(null);
+        }}
+        testID="workflow-when-picker"
       />
       <Picker
         visible={pickNotice}

@@ -13,8 +13,8 @@ APK="$ROOT/mobile/android/app/build/outputs/apk/debug/app-debug.apk"
 # Every adb and Maestro command names the emulator: a connected phone is never touched.
 SERIAL="${ORGFLOW_EMULATOR_SERIAL:-emulator-5554}"
 # Host port of the throwaway API. The emulator always reaches it as localhost:8000 (adb reverse), so
-# another server may keep 8000 on the host (ORGFLOW_E2E_API_PORT=8200, for example).
-API_PORT="${ORGFLOW_E2E_API_PORT:-8000}"
+# another server may keep 8000 on the host, so the throwaway API defaults to 8200.
+API_PORT="${ORGFLOW_E2E_API_PORT:-8200}"
 case "$SERIAL" in emulator-*) ;; *) echo "ORGFLOW_EMULATOR_SERIAL must name an emulator (emulator-NNNN)" >&2; exit 2;; esac
 ADB_BIN="$ANDROID_HOME/platform-tools/adb"
 ADB=("$ADB_BIN" -s "$SERIAL")
@@ -132,6 +132,10 @@ echo "== servers"
 for _ in $(seq 1 120); do curl -s -o /dev/null "http://127.0.0.1:$API_PORT/api/v1/health" && curl -s -o /dev/null "http://127.0.0.1:8081/status" && break; sleep 1; done
 "${ADB[@]}" reverse tcp:8000 tcp:$API_PORT >/dev/null; "${ADB[@]}" reverse tcp:8081 tcp:8081 >/dev/null
 "${ADB[@]}" install -r "$APK" >/dev/null && echo "installed $(basename "$APK")"
+# A small PDF in the emulator's Downloads folder, for the leave flow to attach through the system
+# file chooser (ADB addresses the emulator serial only).
+printf '%%PDF-1.4\n%% OrgFlow e2e attachment\n' > "$LOGS/orgflow-e2e.pdf"
+"${ADB[@]}" push "$LOGS/orgflow-e2e.pdf" /sdcard/Download/orgflow-e2e.pdf >/dev/null
 # Warm the JS bundle so the first launch does not time out.
 curl -s -o /dev/null "http://127.0.0.1:8081/node_modules/expo-router/entry.bundle?platform=android&dev=true&minify=false" || true
 
@@ -160,6 +164,59 @@ echo "== flow: administration: organization settings"
 "$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" "${ADMIN[@]}" admin-organization-settings.yaml
 echo "== flow: leave: an employee requests leave, the line manager approves it, the employee is told"
 "$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e APPROVER_EMAIL="$ADMIN_EMAIL" -e PASSWORD="$PASSWORD" leave-request-and-approve.yaml
+# The first leave flow approved a day of leave today for the junior's line manager (E00003). With
+# the default chain of command the junior's request would pass up to the Administrator account and
+# be assigned to it; this flow is about a superior who is not assigned, so the level waits instead.
+ORGFLOW_DB_USER=orgflow_migrator manage shell -v0 -c "
+from orgflow.modules.approvals.models import ApprovalLevel
+ApprovalLevel.objects.filter(workflow__subject_type='leave.application').update(when_unavailable='wait')
+print('leave approval levels wait for an approver on leave')"
 echo "== flow: leave: a superior two levels up approves from the team tab"
 "$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$JUNIOR_EMAIL" -e SUPERIOR_EMAIL="$ADMIN_EMAIL" -e PASSWORD="$PASSWORD" leave-superior-approves.yaml
+# Attendance (P2-D): switched on only now, so the earlier flows run as before. The employee (E00003)
+# may check in and out and ask for corrections; the line manager (the Administrator account, E00001)
+# decides them through Approvals (the line-manager rule needs no extra permission).
+ORGFLOW_DB_USER=orgflow_migrator manage shell -v0 -c "
+from orgflow.modules.accounts.interface import User
+from orgflow.modules.accounts.models import Permission, Role, RolePermission, UserRole
+from orgflow.modules.audit.services import SYSTEM_ACTOR
+from orgflow.modules.modules import services as module_services
+module_services.set_module('attendance', True, actor=SYSTEM_ACTOR)
+role = Role.objects.create(name='Attendance user', description='Checks in and out, asks for corrections')
+for code in ('attendance.record.checkin', 'attendance.correction.request'):
+    RolePermission.objects.create(role=role, permission=Permission.objects.get(code=code), scope='own')
+UserRole.objects.create(user=User.objects.get(email='$LEAVE_EMAIL'), role=role)
+print('attendance module on; $LEAVE_EMAIL may check in and ask for corrections')"
+sleep 3  # the API re-reads module state every ORGFLOW_MODULE_STATE_TTL_SECONDS (2 s by default)
+echo "== flow: attendance: check in and out, ask for a correction, the line manager approves it"
+"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e APPROVER_EMAIL="$ADMIN_EMAIL" -e PASSWORD="$PASSWORD" attendance-check-and-correct.yaml
+# HR records (P2-B): switched on only now, so the earlier flows run as before. A required onboarding
+# field, a default onboarding template with one HR task, and an "HR e2e" access level for the
+# Administrator account (the Administrator holds no HR data rights of its own).
+ORGFLOW_DB_USER=orgflow_migrator manage shell -v0 -c "
+from orgflow.modules.accounts.interface import User
+from orgflow.modules.accounts.models import Permission, Role, RolePermission, UserRole
+from orgflow.modules.audit.services import SYSTEM_ACTOR
+from orgflow.modules.hr.models import HrField, HrFieldSection, OnboardingTaskTemplate, OnboardingTemplate
+from orgflow.modules.modules import services as module_services
+module_services.set_module('hr', True, actor=SYSTEM_ACTOR)
+HrField.objects.create(key='tshirt_size', label='T-shirt size', field_type='text', section=HrFieldSection.objects.get(key='personal'), required=True, on_onboarding=True, order=999)
+template = OnboardingTemplate.objects.create(name='E2E onboarding', is_default=True)
+OnboardingTaskTemplate.objects.create(template=template, order=10, title='Issue laptop', assignee_rule='hr', due_offset_days=0)
+role = Role.objects.create(name='HR e2e', description='HR records for the E2E flow')
+for code in ('hr.profile.view', 'hr.profile.update', 'hr.onboarding.view', 'hr.onboarding.manage'):
+    RolePermission.objects.create(role=role, permission=Permission.objects.get(code=code), scope='organization')
+UserRole.objects.create(user=User.objects.get(email='$ADMIN_EMAIL'), role=role)
+print('hr module on; required onboarding field T-shirt size; default template E2E onboarding')"
+sleep 3  # the API re-reads module state every ORGFLOW_MODULE_STATE_TTL_SECONDS (2 s by default)
+echo "== flow: HR: add an employee with a required HR field, then mark an onboarding task done"
+"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" "${ADMIN[@]}" hr-onboarding.yaml
+# Background jobs (P2-E): one failed job for the Administrator to list and queue again.
+ORGFLOW_DB_USER=orgflow_migrator manage shell -v0 -c "
+from orgflow.common import clock
+from orgflow.modules.jobs.models import Job
+Job.objects.create(task='files.purge_unlinked', module='files', status='failed', attempts=2, max_attempts=2, last_error='OperationalError: seeded failure for the flow', finished_at=clock.now())
+print('one failed background job seeded')"
+echo "== flow: background jobs: list a failed job and queue it again"
+"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" "${ADMIN[@]}" admin-failed-jobs.yaml
 echo "== all mobile E2E flows passed; screenshots in $OUT"

@@ -13,7 +13,7 @@ Status: the upgrade, rollback and automatic-rollback paths were rehearsed locall
 
 ## 2. Monitoring (baseline)
 - External uptime check on `/api/v1/health` (client's tool of choice).
-- Local timer script checks: disk usage > 80%, failed systemd units, backup older than 26 h, certificate expiring < 14 days (set `ORGFLOW_CHECK_CERT` to a readable copy of the certificate; certbot's `live/` directory is root-only); reports via email if SMTP is configured, otherwise to journald.
+- Local timer script checks: disk usage > 80%, failed systemd units, `orgflow-worker` not running or restarting repeatedly, the job queue (`manage.py jobs_health`: a due job waiting more than 10 minutes, a running job with no heartbeat for 5 minutes, failures in the last 24 hours), backup older than 26 h, certificate expiring < 14 days (set `ORGFLOW_CHECK_CERT` to a readable copy of the certificate; certbot's `live/` directory is root-only); reports via email if SMTP is configured, otherwise to journald.
 - Logs: `journalctl -u orgflow-web`; nginx logs in `/var/log/nginx/`. Logs contain request IDs; error responses show the same ID for support.
 - No metrics stack in the baseline.
 
@@ -23,9 +23,9 @@ Pre-checks: read release notes (supported PostgreSQL version, migration notes, m
 2. Download release tarball and checksum; verify.
 3. Extract to `/opt/orgflow/releases/<new>`; build virtualenv with locked dependencies (while the old release still serves).
 4. Add new/changed variables to `/etc/orgflow/orgflow.env`.
-5. (There is no worker service in Phase 1.)
+5. The worker (`orgflow-worker`) runs the background jobs; `deploy/upgrade.sh` restarts it with the web service. Jobs are in the database: a job that was running during the restart is taken back after two minutes (heartbeat) and runs again, which tasks allow because each is safe to run twice.
 6. Run migrations from the new release as migrator: `manage.py migrate` (check `manage.py showmigrations` and that the plan matches release notes first).
-7. Switch: `ln -sfn /opt/orgflow/releases/<new> /opt/orgflow/current`; `systemctl restart orgflow-web`; reload nginx if config changed.
+7. Switch: `ln -sfn /opt/orgflow/releases/<new> /opt/orgflow/current`; `systemctl restart orgflow-web orgflow-worker`; reload nginx if config changed.
 8. Run smoke tests (verification checklist subset): health, login, module list, one write in a safe test record, file download.
 9. Keep previous release directory for rollback; remove releases older than the last two after a week.
 Scripted version: `deploy/upgrade.sh --tarball <file>` performs steps 1-8: checksum, extract, hash-pinned virtualenv, `check`, backup, migration plan with a confirmation prompt, migrate and grants as the schema owner (password asked on the terminal), switch, restart, smoke test (`/api/v1/health` over the socket plus `orgflow_verify_install`). **If the smoke test fails after the switch, the script switches back to the previous release by itself** and prints the backup to restore if the migrations were not backward compatible. The database is never restored automatically.
@@ -51,7 +51,7 @@ roles, leave types) is changed in the application and audited.
 ## 7a. Rotating the secret key (security-architecture.md 3a.8 item 6)
 `ORGFLOW_SECRET_KEY` signs CSRF tokens and keys the login-history identifier hashes. OrgFlow sessions and mobile tokens are random values stored as SHA-256 hashes, so they do **not** depend on the key.
 1. Generate a new key on the server: `python3 -c 'import secrets;print(secrets.token_urlsafe(50))'` (at least 50 characters).
-2. Replace the value in `/etc/orgflow/orgflow.env` (0640 root:orgflow); never paste it into tickets or logs.
+2. Replace the value in `/etc/orgflow/orgflow.env` (0600 root:root); never paste it into tickets or logs.
 3. Restart the web service (`systemctl restart orgflow-web`).
 Effects: web pages must fetch a new CSRF token (the SPA does this on the next 403 `CSRF_FAILED`); signed-in web sessions and mobile token families stay valid; login-throttling counters restart, because identifier hashes change. To sign everyone out as well (suspected compromise), revoke all sessions with the administrator tools (P1-F) after the restart.
 

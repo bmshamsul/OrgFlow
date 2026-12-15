@@ -58,6 +58,7 @@ export type AdminAreas = {
   accessLevels: boolean;
   modules: boolean;
   audit: boolean;
+  jobs: boolean;
   logins: boolean;
 };
 
@@ -69,6 +70,7 @@ export function adminAreas(me: Me | null): AdminAreas {
     accessLevels: can(me, "accounts.role.view"),
     modules: can(me, "modules.config.manage"),
     audit: can(me, "audit.log.view"),
+    jobs: can(me, "jobs.failed.view"),
     logins: can(me, "audit.login_history.view"),
   };
 }

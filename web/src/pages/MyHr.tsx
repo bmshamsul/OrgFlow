@@ -1,0 +1,77 @@
+/** "My HR record": the signed-in person's own HR details, documents, history and tasks. Everything
+ * here is their own data; what they may change is set per field by the administrator. */
+import { UserRound } from "lucide-react";
+import { useSearchParams } from "react-router";
+
+import { DocumentsPanel, HistoryPanel, MyTasksPanel } from "../components/HrTabs";
+import { HrProfileSections, useHrProfile } from "../components/HrSections";
+import { Tabs } from "../components/Tabs";
+import { EmptyState, ErrorBanner, Loading, Page, SectionCard } from "../components/ui";
+import { hrOn } from "../hrData";
+import { useSession } from "../session";
+import { t } from "../strings";
+import { NotFound } from "./Status";
+
+function Details() {
+  const profile = useHrProfile("me", true);
+  if (profile.isPending) return <Loading />;
+  if (profile.error) return <ErrorBanner error={profile.error} />;
+  if (profile.data.sections.length === 0)
+    return (
+      <SectionCard>
+        <EmptyState icon={UserRound} title={t("hrNoHrSections")} />
+      </SectionCard>
+    );
+  return (
+    <div className="tab-stack">
+      <HrProfileSections who="me" place="personal" enabled />
+      <HrProfileSections who="me" place="job" enabled />
+    </div>
+  );
+}
+
+export function MyHr() {
+  const { me } = useSession();
+  const [params, setParams] = useSearchParams();
+  // An account without an employee record has no details, documents or history, but may still
+  // hold onboarding tasks assigned to it.
+  const own = Boolean(me?.employee);
+  if (!hrOn(me) || !(own || hrOn(me, "onboarding"))) return <NotFound />;
+  const tabs = [
+    ...(own && hrOn(me, "profiles")
+      ? [{ key: "details", label: t("hrTabDetails"), panel: <Details /> }]
+      : []),
+    ...(own && hrOn(me, "documents")
+      ? [
+          {
+            key: "documents",
+            label: t("hrTabDocuments"),
+            panel: <DocumentsPanel who="me" canManage={false} />,
+          },
+        ]
+      : []),
+    ...(hrOn(me, "onboarding")
+      ? [{ key: "tasks", label: t("hrTabMyTasks"), panel: <MyTasksPanel /> }]
+      : []),
+    ...(own && hrOn(me, "history")
+      ? [
+          {
+            key: "history",
+            label: t("hrTabHistory"),
+            panel: <HistoryPanel who="me" canManage={false} />,
+          },
+        ]
+      : []),
+  ];
+  if (tabs.length === 0) return <NotFound />;
+  return (
+    <Page title={t("hrMineTitle")} description={t("hrMineDescription")}>
+      <Tabs
+        label={t("hrMineTabs")}
+        tabs={tabs}
+        active={params.get("tab") ?? tabs[0]!.key}
+        onChange={(key) => setParams({ tab: key }, { replace: true })}
+      />
+    </Page>
+  );
+}

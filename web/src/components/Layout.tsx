@@ -6,19 +6,26 @@ import {
   CalendarCheck,
   CalendarCog,
   CalendarRange,
+  Clock,
   CheckSquare,
   CircleUser,
+  ClipboardList,
+  ClipboardCheck,
   FileBarChart,
   GitBranch,
   History,
+  IdCard,
   LayoutDashboard,
   LogOut,
   MapPin,
   Menu as MenuIcon,
   Network,
+  Cog,
+  Settings2,
   Share2,
   ScrollText,
   ShieldCheck,
+  UserCheck,
   UserCog,
   Users,
   X,
@@ -31,6 +38,8 @@ import { call } from "../api";
 import markImage from "../assets/brand/mark-128.png";
 import wordmark from "../assets/brand/wordmark.png";
 import wordmarkDark from "../assets/brand/wordmark-dark.png";
+import { attendanceOn } from "../attendanceData";
+import { hrOn } from "../hrData";
 import { approvalsAvailable, usePendingApprovals, useApprovalsAvailable } from "../leaveData";
 import { can, featureOn, moduleOn } from "../permissions";
 import { useSession } from "../session";
@@ -83,6 +92,12 @@ export function navigation(me: ReturnType<typeof useSession>["me"], pending = 0)
           visible: moduleOn(me, "organization"),
         },
         {
+          to: "/my-hr",
+          label: "hrNavMine",
+          icon: IdCard,
+          visible: hrOn(me) && (Boolean(me?.employee) || hrOn(me, "onboarding")),
+        },
+        {
           to: "/approvals",
           label: "approvals",
           icon: CheckSquare,
@@ -123,6 +138,38 @@ export function navigation(me: ReturnType<typeof useSession>["me"], pending = 0)
       ],
     },
     {
+      label: "navAttendance",
+      items: [
+        {
+          to: "/attendance",
+          label: "attMine",
+          icon: Clock,
+          visible: attendanceOn(me, "checkin") && can(me, "attendance.record.checkin"),
+        },
+        {
+          to: "/attendance/team",
+          label: "attTeam",
+          icon: UserCheck,
+          visible: attendanceOn(me, "checkin") && can(me, "attendance.record.view"),
+        },
+        {
+          to: "/attendance/report",
+          label: "attReport",
+          icon: ClipboardCheck,
+          visible: attendanceOn(me, "reports") && can(me, "attendance.report.view"),
+        },
+        {
+          to: "/attendance/settings",
+          label: "attSettings",
+          icon: Settings2,
+          visible:
+            attendanceOn(me) &&
+            (can(me, "attendance.settings.manage") ||
+              (attendanceOn(me, "shifts") && can(me, "attendance.shift.manage"))),
+        },
+      ],
+    },
+    {
       label: "navAdministration",
       items: [
         {
@@ -140,12 +187,24 @@ export function navigation(me: ReturnType<typeof useSession>["me"], pending = 0)
           visible: can(me, "modules.config.manage"),
         },
         {
+          to: "/settings/hr",
+          label: "hrNavSettings",
+          icon: ClipboardList,
+          visible: hrOn(me) && can(me, "hr.field.manage"),
+        },
+        {
           to: "/settings/approvals",
           label: "approvalWorkflows",
           icon: GitBranch,
           visible: approvals && can(me, "approvals.workflow.manage"),
         },
         { to: "/audit", label: "auditLog", icon: ScrollText, visible: can(me, "audit.log.view") },
+        {
+          to: "/settings/jobs",
+          label: "jobsNav",
+          icon: Cog,
+          visible: can(me, "jobs.failed.view"),
+        },
         {
           to: "/login-history",
           label: "loginHistory",
@@ -235,7 +294,7 @@ export function Layout() {
                   <li key={item.to}>
                     <NavLink
                       to={item.to}
-                      end={item.to === "/" || item.to === "/leave"}
+                      end={item.to === "/" || item.to === "/leave" || item.to === "/attendance"}
                       aria-describedby={item.badge ? `badge-${item.to.slice(1)}` : undefined}
                     >
                       <item.icon size={20} aria-hidden="true" />

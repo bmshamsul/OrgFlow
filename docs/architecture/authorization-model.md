@@ -72,7 +72,7 @@ Assume departments: Company > Engineering (Backend, Mobile), Finance; branches: 
 | 3 | Bob has *HR Officer* with `employee.view: organization` | ALL. Branch/department grants of other roles are irrelevant. |
 | 4 | Bob has *HR Officer* with `employee.view: department` and targets Engineering (include descendants) + Finance | Exactly those departments (explicit targets replace the implicit default for this assignment). HR's own department is NOT included unless added as a target. |
 | 5 | Carol has *Employee* with `leave.application.view: own` and also *Team Lead* with `leave.application.view: reports` | Own + her reports. Her own applications are in scope through `own`, not `reports`. |
-| 6 | Dan has *Administrator* (installation-management baseline only, section 6a) | ALL (organization scope) for the management permissions in the baseline, for example `accounts.user.create`, `modules.config.manage`, `audit.log.view`. **EMPTY** for every business-data permission, for example `payroll.run.view` or `hr.employee_private.view`. Dan has no employee, so `own` grants give him nothing. |
+| 6 | Dan has *Administrator* (installation-management baseline only, section 6a) | ALL (organization scope) for the management permissions in the baseline, for example `accounts.user.create`, `modules.config.manage`, `audit.log.view`. **EMPTY** for every business-data permission, for example `payroll.run.view` or `hr.private.view`. Dan has no employee, so `own` grants give him nothing. |
 | 7 | Alice has `leave.application.approve: reports` and `leave.application.view: own` | She may approve Carol's leave (she must also be the assigned approver in the workflow). She can list only her own leave applications, because listing needs `view` with `reports`. Approve and view are separate permissions. |
 | 8 | Role *Payroll Clerk* has `payroll.run.view: organization`; payroll module disabled | EMPTY: the module gate wins over any permission. |
 | 9 | Eve holds role X (`employee.view: department`) and role Y (`employee.view: own`) | Union of department set (implicit) and own: no surprise reduction. |
@@ -117,7 +117,7 @@ The `Administrator` system role holds **only** the permissions below, all at `or
 | Roles | `accounts.role.view`, `accounts.role.manage`, `accounts.user.assign_role`, `accounts.admin_role.assign`, `accounts.role.grant_sensitive` (see DR-10f f2), `accounts.sensitive_access.view` |
 | Module configuration | `modules.config.manage` |
 | Audit and operations | `audit.log.view`, `audit.login_history.view`, `jobs.failed.view` (Phase 2) |
-Explicitly **not** in the baseline: every `payroll.*`, `hr.employee_private.*`, `hr.document.*`, finance, sales, leave and attendance business data, and permissions of any module not yet built.
+Explicitly **not** in the baseline: every `payroll.*`, every `hr.*` permission (`hr.profile.*`, `hr.private.view`, `hr.private.update`, `hr.document.*`, `hr.document_private.view`, `hr.history.*`, `hr.onboarding.*`, and `hr.field.manage`, which is sensitive and organization-only because it decides which HR fields and document types are private), finance, sales, leave and attendance business data, and permissions of any module not yet built.
 Audit entries never contain unmasked sensitive values (BR-97), so audit viewing does not expose payroll or private HR data.
 
 ### 6a.3 Rules

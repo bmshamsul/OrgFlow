@@ -223,6 +223,41 @@ describe("notifications", () => {
     await waitFor(() => expect(marked).toBe(true));
   });
 
+  it("says whether push is on for the organization, and that the web sends none", async () => {
+    server.use(
+      meHandler(withLeave(APPLY)),
+      ...background(),
+      http.get("*/api/v1/notifications", () => page([])),
+    );
+    renderApp("/notifications");
+    expect((await screen.findByTestId("push-status")).textContent).toContain(
+      "Push notifications are on for this organization.",
+    );
+    expect(screen.getByTestId("push-preview-note").textContent).toContain(
+      "only says there is something new",
+    );
+    expect(screen.getByTestId("push-preview-note").textContent).toContain("sends no push messages");
+  });
+
+  it("says push is off when the feature is switched off", async () => {
+    const me = withLeave(APPLY);
+    server.use(
+      meHandler({
+        ...me,
+        modules: me.modules.map((m) =>
+          m.key === "notifications" ? { ...m, features: ["notifications.in-app"] } : m,
+        ),
+      }),
+      ...background(),
+      http.get("*/api/v1/notifications", () => page([])),
+    );
+    renderApp("/notifications");
+    expect((await screen.findByTestId("push-status")).textContent).toContain(
+      "Push notifications are switched off for this organization.",
+    );
+    expect(screen.queryByTestId("push-preview-note")).toBeNull();
+  });
+
   it("says so when there is nothing", async () => {
     server.use(
       meHandler(withLeave(APPLY)),
@@ -497,10 +532,53 @@ describe("approval workflow settings", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save workflow" }));
     await waitFor(() => expect(sent).not.toBeNull());
     expect(sent!.levels).toEqual([
-      { approver_rule: "role", rule_param: "ro1", name: "" },
-      { approver_rule: "line_manager", rule_param: "", name: "" },
+      { approver_rule: "role", rule_param: "ro1", name: "", when_unavailable: "pass_up" },
+      { approver_rule: "line_manager", rule_param: "", name: "", when_unavailable: "pass_up" },
     ]);
     expect(await screen.findByText("Workflow saved")).toBeTruthy();
+  });
+
+  it("offers pass up or wait for each level and saves the choice", async () => {
+    let sent: { levels: Record<string, unknown>[] } | null = null;
+    server.use(
+      meHandler(withLeave({ "approvals.workflow.manage": ["organization"] })),
+      ...background(),
+      http.get("*/api/v1/approvals/workflows", () => HttpResponse.json([workflow])),
+      http.put("*/api/v1/approvals/workflows/leave.application", async ({ request }) => {
+        sent = (await request.json()) as { levels: Record<string, unknown>[] };
+        return HttpResponse.json({ ...workflow, is_default: false, id: "w1", updated_at: "x" });
+      }),
+    );
+    renderApp("/settings/approvals");
+    const choice = (await screen.findByLabelText(
+      "If the approver is away or has no account (level 1)",
+    )) as HTMLSelectElement;
+    expect(choice.value).toBe("pass_up");
+    expect(Array.from(choice.options).map((o) => o.textContent)).toEqual([
+      "Pass to their manager (chain of command)",
+      "Wait",
+    ]);
+    fireEvent.change(choice, { target: { value: "wait" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save workflow" }));
+    await waitFor(() => expect(sent).not.toBeNull());
+    expect(sent!.levels[0]?.when_unavailable).toBe("wait");
+  });
+
+  it("shows the stored choice of a level", async () => {
+    server.use(
+      meHandler(withLeave({ "approvals.workflow.manage": ["organization"] })),
+      ...background(),
+      http.get("*/api/v1/approvals/workflows", () =>
+        HttpResponse.json([
+          { ...workflow, levels: [{ ...workflow.levels[0], when_unavailable: "wait" }] },
+        ]),
+      ),
+    );
+    renderApp("/settings/approvals");
+    const choice = (await screen.findByLabelText(
+      "If the approver is away or has no account (level 1)",
+    )) as HTMLSelectElement;
+    expect(choice.value).toBe("wait");
   });
 
   it("does not offer yourself or the system access level as an approver", async () => {
@@ -1620,6 +1698,38 @@ describe("superiors and notices", () => {
     expect(
       screen.getByText("Zara Ahmed approved as Dina Das's superior (Line manager)"),
     ).toBeTruthy();
+  });
+
+  it("says a step was sent on because the approver is on leave", async () => {
+    const decided = {
+      ...SUPERIOR,
+      can_decide: false,
+      steps: [
+        {
+          ...SUPERIOR.steps[0],
+          approver: { id: "u2", name: "Alice Roy" },
+          escalated_from: { id: "e3", name: "Carol Khan" },
+          escalation_reason: "on_leave",
+          decision: null,
+        },
+      ],
+    };
+    server.use(
+      meHandler(withLeave(APPLY)),
+      ...background(),
+      http.get("*/api/v1/approvals/requests/r1", () => HttpResponse.json(decided)),
+    );
+    renderApp("/approvals/r1");
+    expect(
+      await screen.findByText("Sent to Alice Roy because Carol Khan is on leave (Line manager)"),
+    ).toBeTruthy();
+  });
+
+  it("describes the team tab as acting on requests of anyone below me", async () => {
+    server.use(meHandler(withLeave(APPLY)), ...background());
+    renderApp("/approvals?tab=team");
+    expect(await screen.findByText(/You can act on requests of anyone below you\./)).toBeTruthy();
+    expect(screen.getByText(/You are not notified about them\./)).toBeTruthy();
   });
 
   it("shows a leave notice in the history without an approver", async () => {

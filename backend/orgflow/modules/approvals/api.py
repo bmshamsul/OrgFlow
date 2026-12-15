@@ -93,6 +93,13 @@ _Level = inline_serializer(
         "approver_rule": serializers.ChoiceField(choices=services.RULES),
         "rule_param": serializers.CharField(required=False),
         "name": serializers.CharField(required=False),
+        "when_unavailable": serializers.ChoiceField(
+            choices=services.WHEN_UNAVAILABLE,
+            required=False,
+            help_text="pass_up (default): when the approver is on leave or has no account the "
+            "level goes to the next available person up their reporting line; wait: an approver "
+            "on leave keeps the level.",
+        ),
     },
 )
 _Workflow = inline_serializer(

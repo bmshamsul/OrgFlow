@@ -53,7 +53,34 @@ export type ServerCheck =
   | { ok: true; url: string; host: string; info: SystemInfo }
   | { ok: false; problem: UrlProblem | Exclude<Discovery["kind"], "ok"> };
 
-type Deps = { fetch: typeof fetch; storage: Storage; allowInsecureLocalhost: boolean };
+/** Sends a multipart form (React Native file parts are ``{ uri, name, type }``). */
+export type FormSender = (
+  url: string,
+  headers: Record<string, string>,
+  form: FormData,
+) => Promise<{ status: number; body: string }>;
+
+/** React Native's request objects cannot carry file parts, so uploads go through XMLHttpRequest. */
+const xhrSender: FormSender = (url, headers, form) =>
+  new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", url);
+    for (const [name, value] of Object.entries(headers)) xhr.setRequestHeader(name, value);
+    xhr.onload = () => resolve({ status: xhr.status, body: xhr.responseText });
+    xhr.onerror = () => reject(new TypeError("Network request failed"));
+    xhr.send(form);
+  });
+
+type Deps = {
+  /** Removes cached copies of files (downloaded attachments, the chooser's copies). */
+  purgeCache: () => Promise<void>;
+  /** Runs while the session is still valid, before it is revoked (push: remove this phone). */
+  beforeSignOut: () => Promise<void>;
+  fetch: typeof fetch;
+  storage: Storage;
+  allowInsecureLocalhost: boolean;
+  upload: FormSender;
+};
 
 const AUTH_ENDPOINT = /\/api\/v1\/auth\/token(\/refresh)?$/;
 
@@ -85,6 +112,9 @@ function hostOf(url: string): string {
   return url.replace(/^https?:\/\//, "");
 }
 
+/** How long sign-out waits for this phone to be removed from push before it signs out anyway. */
+export const SIGN_OUT_DEVICE_WAIT_MS = 3_000;
+
 export class SessionManager {
   private state: SessionState = {
     phase: "loading",
@@ -104,6 +134,9 @@ export class SessionManager {
       fetch: deps.fetch ?? ((...args) => fetch(...args)),
       storage: deps.storage ?? secureStorage,
       allowInsecureLocalhost: deps.allowInsecureLocalhost ?? false,
+      purgeCache: deps.purgeCache ?? (async () => undefined),
+      beforeSignOut: deps.beforeSignOut ?? (async () => undefined),
+      upload: deps.upload ?? xhrSender,
     };
     client.setConfig({ fetch: this.authFetch });
   }
@@ -163,6 +196,32 @@ export class SessionManager {
     return this.deps.fetch(new Request(request, { headers, credentials: "omit" }));
   }
 
+  /** POST a multipart form with the session token; refreshes the token once on a 401. The reply
+   * is the status and the parsed JSON body (``null`` when it is not JSON). */
+  async postForm(path: string, form: FormData): Promise<{ status: number; json: unknown }> {
+    const url = `${this.state.serverUrl ?? ""}${path}`;
+    const send = async () => {
+      const headers: Record<string, string> = {
+        "X-App-Version": APP_VERSION,
+        "X-App-Platform": APP_PLATFORM,
+        Accept: "application/json",
+      };
+      if (this.accessToken) headers.Authorization = `Bearer ${this.accessToken}`;
+      return this.deps.upload(url, headers, form);
+    };
+    let reply = await send();
+    if (reply.status === 401 && this.accessToken !== null && (await this.refresh()))
+      reply = await send();
+    if (reply.status === 426) this.set({ phase: "update_required" });
+    let json: unknown = null;
+    try {
+      json = JSON.parse(reply.body);
+    } catch {
+      // Not JSON: the caller sees the status only.
+    }
+    return { status: reply.status, json };
+  }
+
   /** Single-flight refresh: concurrent callers share one request (3a.2). */
   refresh(): Promise<boolean> {
     if (!this.refreshing) {
@@ -199,9 +258,19 @@ export class SessionManager {
     return false;
   }
 
+  /** A person's downloaded files must not outlive their session. Never blocks sign-out. */
+  private async purgeFiles(): Promise<void> {
+    try {
+      await this.deps.purgeCache();
+    } catch {
+      // A cache that cannot be cleaned now is cleaned at the next start.
+    }
+  }
+
   private async signOutLocally(notice: Notice): Promise<void> {
     this.accessToken = null;
     await this.deps.storage.clearRefreshToken();
+    await this.purgeFiles();
     if (this.state.phase !== "update_required" && this.state.phase !== "server_too_old") {
       this.set({ phase: this.state.serverUrl ? "signed_out" : "no_server", me: null, notice });
     } else {
@@ -212,6 +281,7 @@ export class SessionManager {
   // --- lifecycle -------------------------------------------------------------------------------
 
   async start(): Promise<void> {
+    await this.purgeFiles(); // leftovers of an earlier run (a crash, or the app closed mid-share)
     const serverUrl = await this.deps.storage.getServer();
     if (!serverUrl) {
       this.set({ phase: "no_server" });
@@ -323,7 +393,25 @@ export class SessionManager {
   /** Revoke this session (or all) on the server, and wipe locally even if the call fails (3a.2). */
   async logout(everywhere = false): Promise<void> {
     try {
-      if (this.accessToken) await (everywhere ? authLogoutAll() : authLogout());
+      if (this.accessToken) {
+        try {
+          // Bounded: a slow server must not keep the person signed in.
+          let timer: ReturnType<typeof setTimeout> | undefined;
+          try {
+            await Promise.race([
+              this.deps.beforeSignOut(),
+              new Promise<void>((resolve) => {
+                timer = setTimeout(resolve, SIGN_OUT_DEVICE_WAIT_MS);
+              }),
+            ]);
+          } finally {
+            clearTimeout(timer);
+          }
+        } catch {
+          // Removing this phone from push must never keep a person signed in.
+        }
+        await (everywhere ? authLogoutAll() : authLogout());
+      }
     } catch {
       // The local wipe below happens regardless.
     }

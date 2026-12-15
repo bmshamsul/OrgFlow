@@ -49,6 +49,9 @@ web/playwright-report/
 *.tsbuildinfo
 .mypy_cache/
 .DS_Store
+Firebase/*
 
 # Uploaded files in development (platform service files)
-backend/var/
+# Build credentials (mobile/credentials/README.md)
+mobile/credentials/*
+!mobile/credentials/README.md

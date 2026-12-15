@@ -1,0 +1,305 @@
+/** Shapes, loaders and value helpers shared by the HR screens (settings, profile, add employee). */
+import {
+  hrDocumentTypesList,
+  hrFieldsList,
+  hrFieldTypesList,
+  hrOnboardingTemplatesList,
+  type Me,
+} from "@orgflow/api-client";
+import { useQuery } from "@tanstack/react-query";
+
+import { call } from "./api";
+import { can, featureOn, moduleOn } from "./permissions";
+import { useSession } from "./session";
+
+/** The API types many nested objects as free-form maps; these are the shapes it really sends. */
+export type HrOption = { value: string; label: string; retired?: boolean };
+export type HrFieldDef = {
+  id: string;
+  key: string;
+  label: string;
+  help_text: string;
+  section_id: string;
+  field_type: string;
+  options: HrOption[];
+  validation: Record<string, unknown>;
+  required: boolean;
+  on_onboarding: boolean;
+  private: boolean;
+  employee_can_edit: boolean;
+  is_active: boolean;
+  is_system: boolean;
+  order: number;
+  editable?: boolean;
+};
+export type HrSectionDef = {
+  id: string;
+  key: string;
+  name: string;
+  order: number;
+  is_active: boolean;
+};
+export type HrDefinitionSet = { sections: HrSectionDef[]; fields: HrFieldDef[] };
+export type StoredFile = { id: string; name: string; size: number };
+export type ProfileItem = HrFieldDef & {
+  editable: boolean;
+  value: unknown;
+  file?: StoredFile | null;
+};
+export type ProfileSectionData = { id: string; key: string; name: string; fields: ProfileItem[] };
+export type HrProfileData = {
+  employee: { id: string; employee_code: string; full_name: string } | null;
+  sections: ProfileSectionData[];
+  completeness: { required: number; filled: number; missing: string[]; complete: boolean };
+  can_edit: boolean;
+};
+export type PersonLabel = { id: string; display_name: string };
+export type HrDocumentRow = {
+  id: string;
+  title: string;
+  document_type: { id: string; name: string; private: boolean };
+  issued_on: string | null;
+  expires_on: string | null;
+  expired: boolean;
+  file: StoredFile | null;
+  created_at: string;
+};
+export type HrEventRow = {
+  id: string;
+  kind: string;
+  effective_date: string;
+  details: Record<string, string | undefined>;
+  created_by: PersonLabel | null;
+  created_at: string;
+};
+export type HrTaskRow = {
+  id: string;
+  checklist_id: string;
+  title: string;
+  description: string;
+  assignee_rule: string;
+  assignee: PersonLabel | null;
+  due_on: string | null;
+  overdue: boolean;
+  done_at: string | null;
+  done_by: PersonLabel | null;
+  note: string;
+  employee?: { id: string; employee_code?: string; full_name?: string };
+};
+export type HrChecklist = {
+  id: string;
+  employee: { id: string; full_name: string };
+  template_name: string;
+  status: string;
+  started_on: string;
+  progress: { done: number; total: number };
+  tasks: HrTaskRow[];
+};
+export type HrTemplateTask = {
+  title: string;
+  description: string;
+  assignee_rule: string;
+  assignee_user: PersonLabel | null;
+  due_offset_days: number;
+};
+export type HrTemplate = {
+  id: string;
+  name: string;
+  is_active: boolean;
+  is_default: boolean;
+  tasks: HrTemplateTask[];
+};
+export type HrDocType = {
+  id: string;
+  name: string;
+  private: boolean;
+  requires_expiry: boolean;
+  is_active: boolean;
+};
+export type HrFieldTypeInfo = {
+  type: string;
+  label: string;
+  has_options: boolean;
+  limits: string[];
+};
+
+export function as<T>(value: unknown): T {
+  return value as T;
+}
+
+// --- availability ---------------------------------------------------------------------------------
+
+export function hrOn(me: Me | null | undefined, feature?: string): boolean {
+  return moduleOn(me, "hr") && (feature ? featureOn(me, "hr", feature) : true);
+}
+
+/** Module, feature and permission together (visibility only; the server enforces each call). */
+export function hrAllowed(
+  me: Me | null | undefined,
+  feature: string,
+  permission?: string,
+): boolean {
+  return hrOn(me, feature) && (permission ? can(me, permission) : true);
+}
+
+export function useHrOn(feature?: string): boolean {
+  const { me } = useSession();
+  return hrOn(me, feature);
+}
+
+// --- loaders --------------------------------------------------------------------------------------
+
+export function useFieldTypes(enabled = true) {
+  return useQuery({
+    enabled,
+    queryKey: ["hr", "field-types"],
+    staleTime: 300_000,
+    queryFn: (): Promise<HrFieldTypeInfo[]> => call(hrFieldTypesList()),
+  });
+}
+
+export function useHrDefinitions(enabled = true, includeInactive = false) {
+  return useQuery({
+    enabled,
+    queryKey: ["hr", "definitions", { includeInactive }],
+    queryFn: async (): Promise<HrDefinitionSet> =>
+      as<HrDefinitionSet>(
+        await call(hrFieldsList({ query: { include_inactive: includeInactive || undefined } })),
+      ),
+  });
+}
+
+/** The fields asked when adding an employee (only the ones the caller may fill in). */
+export function useOnboardingFields(enabled: boolean) {
+  return useQuery({
+    enabled,
+    queryKey: ["hr", "onboarding-fields"],
+    queryFn: async (): Promise<HrDefinitionSet> =>
+      as<HrDefinitionSet>(await call(hrFieldsList({ query: { onboarding: true } }))),
+  });
+}
+
+export function useDocumentTypes(enabled = true, includeInactive = false) {
+  return useQuery({
+    enabled,
+    queryKey: ["hr", "document-types", { includeInactive }],
+    queryFn: async (): Promise<HrDocType[]> =>
+      as<HrDocType[]>(
+        await call(
+          hrDocumentTypesList({ query: { include_inactive: includeInactive || undefined } }),
+        ),
+      ),
+  });
+}
+
+export function useTemplates(enabled = true) {
+  return useQuery({
+    enabled,
+    queryKey: ["hr", "templates"],
+    queryFn: async (): Promise<HrTemplate[]> =>
+      as<HrTemplate[]>(await call(hrOnboardingTemplatesList())),
+  });
+}
+
+// --- values ---------------------------------------------------------------------------------------
+
+/** A draft value as held by the form controls: strings for text-like inputs, booleans for yes/no,
+ * string lists for several choices, a stored file for files. */
+export type DraftValue = string | boolean | string[] | StoredFile | null;
+export type Draft = Record<string, DraftValue>;
+
+/** The choices to offer: active ones, plus the one the person already has even if it was retired. */
+export function offeredOptions(field: HrFieldDef, current: DraftValue): HrOption[] {
+  const held = new Set(
+    Array.isArray(current) ? current : typeof current === "string" ? [current] : [],
+  );
+  return field.options.filter((o) => !o.retired || held.has(o.value));
+}
+
+export function draftFromItem(item: ProfileItem): DraftValue {
+  const stored = item.value;
+  switch (item.field_type) {
+    case "yes_no":
+      return typeof stored === "boolean" ? stored : null;
+    case "multi_choice":
+      return Array.isArray(stored) ? (stored as string[]) : [];
+    case "file":
+      return item.file ?? null;
+    case "number":
+    case "decimal":
+      return stored === null || stored === undefined ? "" : String(stored);
+    default:
+      return typeof stored === "string" ? stored : "";
+  }
+}
+
+export function emptyDraft(field: HrFieldDef): DraftValue {
+  if (field.field_type === "yes_no") return null;
+  if (field.field_type === "multi_choice") return [];
+  if (field.field_type === "file") return null;
+  return "";
+}
+
+export function isBlank(value: unknown): boolean {
+  if (value === null || value === undefined) return true;
+  if (typeof value === "string") return value.trim() === "";
+  return Array.isArray(value) && value.length === 0;
+}
+
+/** What the server is sent for a draft value (empty clears the field). */
+export function payloadValue(field: HrFieldDef, value: DraftValue | undefined): unknown {
+  if (value === undefined || isBlank(value)) return null;
+  if (field.field_type === "file") return (value as StoredFile).id;
+  if (typeof value === "string") return value.trim();
+  return value;
+}
+
+/** Same value as the stored one? Used to send only what changed. */
+export function sameValue(field: HrFieldDef, draft: DraftValue | undefined, item: ProfileItem) {
+  return JSON.stringify(payloadValue(field, draft)) === JSON.stringify(normalizeStored(item));
+}
+
+function normalizeStored(item: ProfileItem): unknown {
+  const value = item.value;
+  if (isBlank(value)) return null;
+  if (typeof value === "string") return value.trim();
+  return value;
+}
+
+/** The message the server gave for a field, from ``values.<key>`` detail entries. */
+export function valueError(errors: Record<string, string>, key: string): string | undefined {
+  return errors[`values.${key}`] ?? errors[key];
+}
+
+/** Section groups of the add-employee flow: personal in step 1, employment in step 2, the rest in
+ * "More details". */
+export function stepOfSection(key: string): "personal" | "job" | "more" {
+  return key === "personal" ? "personal" : key === "employment" ? "job" : "more";
+}
+
+export function bySection(set: HrDefinitionSet | undefined, group: "personal" | "job" | "more") {
+  if (!set) return [];
+  return set.sections
+    .filter((s) => s.is_active && stepOfSection(s.key) === group)
+    .map((s) => ({
+      section: s,
+      fields: set.fields.filter((f) => f.section_id === s.id && f.is_active),
+    }))
+    .filter((group) => group.fields.length > 0);
+}
+
+/** "Blood group" becomes "blood_group" (an option value: lowercase letters, digits, underscores). */
+export function optionValue(label: string, taken: Set<string>): string {
+  const base =
+    label
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/\p{Diacritic}/gu, "")
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_+|_+$/g, "")
+      .slice(0, 36) || "option";
+  const start = /^[a-z0-9]/.test(base) ? base : `o_${base}`;
+  let candidate = start;
+  for (let n = 2; taken.has(candidate); n += 1) candidate = `${start}_${n}`;
+  return candidate;
+}

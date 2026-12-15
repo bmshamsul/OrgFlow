@@ -13,8 +13,12 @@ import { auditSentence, dayLabel, fieldChanges, humanize } from "../src/admin/au
 import { timezoneChoices } from "../src/admin/refOptions";
 import { baseEn } from "../src/strings";
 import { adminEn } from "../src/strings.admin";
+import { attendanceEn } from "../src/strings.attendance";
+import { jobsEn } from "../src/strings.jobs";
+import { hrEn } from "../src/strings.hr";
 import { leaveEn } from "../src/strings.leave";
 import { manageEn } from "../src/strings.manage";
+import { pushEn } from "../src/strings.push";
 
 describe("strings", () => {
   it("never repeat a key across the dictionaries", () => {
@@ -24,6 +28,10 @@ describe("strings", () => {
       "strings.admin.ts": adminEn,
       "strings.manage.ts": manageEn,
       "strings.leave.ts": leaveEn,
+      "strings.hr.ts": hrEn,
+      "strings.attendance.ts": attendanceEn,
+      "strings.jobs.ts": jobsEn,
+      "strings.push.ts": pushEn,
     };
     for (const [file, dictionary] of Object.entries(dictionaries))
       for (const key of Object.keys(dictionary)) {

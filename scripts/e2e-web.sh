@@ -75,7 +75,26 @@ for email, name, person, role in (
 ):
     user = User.objects.create(email=email, display_name=name, password=password, employee=person)
     UserRole.objects.create(user=user, role=role)
-print('users: operator, revoked, deactivated, target, forced, deep, employee, manager, hr')
+# HR records journeys (P2-B): a records officer with every HR, people and organization permission at
+# organization scope (test only; the Administrator never holds the HR permissions, see 6a).
+import re
+hr_records = Role.objects.create(name='E2E HR records')
+for p in Permission.objects.all():
+    if re.match(r'^(hr|people|organization)[.]', p.code):
+        RolePermission.objects.create(role=hr_records, permission=p, scope='organization')
+records_user = User.objects.create(email='hrrecords@example.invalid', display_name='E2E HR Records', password=password)
+UserRole.objects.create(user=records_user, role=hr_records)
+# Attendance journeys (P2-D): the employee and the manager also get attendance access levels (union
+# with their leave levels). The module itself is enabled by the journey through the UI.
+att_employee = leave_role('E2E attendance employee', [('attendance.record.checkin', 'own'), ('attendance.correction.request', 'own'), ('attendance.record.view', 'own')])
+att_manager = leave_role('E2E attendance manager', [('attendance.record.checkin', 'own'), ('attendance.correction.request', 'own'), ('attendance.record.view', 'reports'), ('attendance.correction.approve', 'reports'), ('attendance.report.view', 'reports'), ('people.employee.view', 'reports')])
+for email, role in (('employee@example.invalid', att_employee), ('manager@example.invalid', att_manager)):
+    UserRole.objects.create(user=User.objects.get(email=email), role=role)
+# Background jobs journey (P2-E): one failed job to list and retry (no worker runs in the journeys).
+from orgflow.common import clock
+from orgflow.modules.jobs.models import Job
+Job.objects.create(task='files.purge_unlinked', module='files', status='failed', attempts=2, max_attempts=2, last_error='OperationalError: seeded failure for the journey', finished_at=clock.now())
+print('users: operator, revoked, deactivated, target, forced, deep, employee, manager, hr, hrrecords')
 "
 
 echo "== backend on :$API_PORT"

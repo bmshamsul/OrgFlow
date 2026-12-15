@@ -5,13 +5,20 @@
 Messages name the variable but never include its value.
 """
 
+import json
+import logging
+import os
 import re
+import stat
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
 from django.core.exceptions import ImproperlyConfigured
 
+logger = logging.getLogger("orgflow.config")
+
+PUSH_PROVIDERS = ("fcm", "expo")
 ENVIRONMENTS = ("development", "test", "production")
 LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR")
 MIN_SECRET_KEY_LENGTH = 50
@@ -28,6 +35,7 @@ DEFAULT_FILES_MAX_BYTES = 10 * 1024 * 1024
 MAX_FILES_MAX_BYTES = 100 * 1024 * 1024
 DEFAULT_UNATTACHED_COUNT = 20
 DEFAULT_UNATTACHED_BYTES = 100 * 1024 * 1024
+DEFAULT_EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send"
 
 
 def _positive_int(
@@ -71,6 +79,14 @@ class Config:
     files_allowed_types: tuple[str, ...]
     files_unattached_max_count: int
     files_unattached_max_bytes: int
+    # Push delivery (DR-07): Firebase Cloud Messaging (default) or the Expo push service. The FCM
+    # key file and the Expo access token are secrets; only the path of the file is configuration.
+    push_enabled: bool = True
+    push_provider: str = "fcm"
+    fcm_credentials_file: str = ""
+    fcm_project_id: str = ""
+    expo_push_url: str = DEFAULT_EXPO_PUSH_URL
+    expo_access_token: str = field(default="", repr=False)
 
     @property
     def email_configured(self) -> bool:
@@ -79,6 +95,58 @@ class Config:
     @property
     def is_production(self) -> bool:
         return self.environment == "production"
+
+
+def _check_fcm_file(path: str, production: bool, problems: list[str]) -> str:
+    """Check the Firebase service-account file and return its project ID ("" when unusable).
+
+    Production refuses to start when the file is missing, unreadable, not a service-account key or
+    readable by group or others; development only warns and leaves push unavailable. Messages name
+    the variable, never the path contents or any value from the file.
+    """
+    name = "ORGFLOW_FCM_CREDENTIALS_FILE"
+    found: list[str] = []
+    project = ""
+    if not os.path.isabs(path):
+        found.append(f"{name} must be an absolute path")
+    else:
+        try:
+            info = os.stat(path)
+            if not stat.S_ISREG(info.st_mode):
+                found.append(f"{name} must point to a regular file")
+            else:
+                if info.st_mode & 0o077:
+                    found.append(
+                        f"{name} must be readable only by the service user (chmod 600); "
+                        "group or others can read it"
+                    )
+                with open(path, encoding="utf-8") as handle:
+                    data = json.load(handle)
+                project = _service_account_project(data)
+                if not project:
+                    found.append(f"{name} must be a Firebase service-account key file")
+        except (OSError, ValueError):
+            found.append(f"{name} must name a readable JSON file")
+    if found and production:
+        problems.extend(found)
+    for message in found if not production else ():
+        logger.warning("push through FCM is unavailable: %s", message)
+    return "" if found else project
+
+
+def _service_account_project(data: object) -> str:
+    if not isinstance(data, dict):
+        return ""
+    project = data.get("project_id")
+    if (
+        data.get("type") != "service_account"
+        or not isinstance(project, str)
+        or not project
+        or not data.get("private_key")
+        or not data.get("client_email")
+    ):
+        return ""
+    return project
 
 
 def _bool(env: Mapping[str, str], name: str, default: bool, problems: list[str]) -> bool:
@@ -224,6 +292,30 @@ def load_config(env: Mapping[str, str]) -> Config:
         env, "ORGFLOW_FILES_UNATTACHED_MAX_BYTES", DEFAULT_UNATTACHED_BYTES, 10**11, problems
     )
 
+    push_enabled = _bool(env, "ORGFLOW_PUSH_ENABLED", True, problems)
+    expo_push_url = env.get("ORGFLOW_EXPO_PUSH_URL", "").strip() or DEFAULT_EXPO_PUSH_URL
+    push_parts = urlsplit(expo_push_url)
+    if (
+        push_parts.scheme not in ("https", "http")
+        or not push_parts.hostname
+        or push_parts.username
+        or not push_parts.path.endswith("/send")
+        or (production and push_parts.scheme != "https")
+    ):
+        problems.append(
+            "ORGFLOW_EXPO_PUSH_URL must be an https URL ending in /send"
+            " (http is accepted outside production)"
+        )
+
+    push_provider = env.get("ORGFLOW_PUSH_PROVIDER", "").strip().lower() or "fcm"
+    if push_provider not in PUSH_PROVIDERS:
+        problems.append(f"ORGFLOW_PUSH_PROVIDER must be one of: {', '.join(PUSH_PROVIDERS)}")
+        push_provider = "fcm"
+    fcm_file = env.get("ORGFLOW_FCM_CREDENTIALS_FILE", "").strip()
+    fcm_project_id = ""
+    if fcm_file:
+        fcm_project_id = _check_fcm_file(fcm_file, production, problems)
+
     if problems:
         raise ImproperlyConfigured(
             "OrgFlow refuses to start; fix the environment:\n- " + "\n- ".join(problems)
@@ -256,4 +348,10 @@ def load_config(env: Mapping[str, str]) -> Config:
         files_allowed_types=files_allowed_types,
         files_unattached_max_count=files_unattached_max_count,
         files_unattached_max_bytes=files_unattached_max_bytes,
+        push_enabled=push_enabled,
+        push_provider=push_provider,
+        fcm_credentials_file=fcm_file,
+        fcm_project_id=fcm_project_id,
+        expo_push_url=expo_push_url,
+        expo_access_token=env.get("ORGFLOW_EXPO_ACCESS_TOKEN", "").strip(),
     )

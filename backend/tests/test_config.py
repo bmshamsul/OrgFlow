@@ -42,6 +42,26 @@ def test_email_is_optional_and_validated() -> None:
     assert config.email_configured and config.email_port == 587 and config.email_use_tls
 
 
+def test_push_settings_default_on_and_are_validated() -> None:
+    config = load_config(PRODUCTION)
+    assert config.push_enabled and config.expo_push_url.endswith("/--/api/v2/push/send")
+    assert config.expo_access_token == "" and "secret-value" not in repr(config)
+    custom = load_config(
+        {**PRODUCTION, "ORGFLOW_PUSH_ENABLED": "false", "ORGFLOW_EXPO_ACCESS_TOKEN": "secret-value"}
+    )
+    assert not custom.push_enabled and custom.expo_access_token == "secret-value"
+    assert "secret-value" not in repr(custom)  # never printed with the rest of the config
+    for bad in (
+        "http://exp.host/send",
+        "https://exp.host/other",
+        "ftp://x/send",
+        "https://u:p@x/send",
+    ):
+        text = problems({**PRODUCTION, "ORGFLOW_EXPO_PUSH_URL": bad})
+        assert "ORGFLOW_EXPO_PUSH_URL" in text and "p@x" not in text
+    assert "ORGFLOW_PUSH_ENABLED" in problems({**PRODUCTION, "ORGFLOW_PUSH_ENABLED": "maybe"})
+
+
 def test_valid_production_config() -> None:
     config = load_config(PRODUCTION)
     assert config.is_production and not config.debug

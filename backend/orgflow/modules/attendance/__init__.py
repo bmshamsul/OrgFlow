@@ -1,1 +1,1 @@
-"""Attendance (optional module; planned for Phase 2, metadata only in Phase 1)."""
+"""Attendance: check-in and check-out, history, corrections, shifts and reports (P2-D)."""

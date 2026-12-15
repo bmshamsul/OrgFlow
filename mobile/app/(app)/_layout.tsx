@@ -1,6 +1,8 @@
 import { Stack } from "expo-router";
 
+import { AttendanceSync } from "../../src/attendance/sync";
 import { UnreadProvider } from "../../src/notifications/Unread";
+import { PushRegistration } from "../../src/push/PushRegistration";
 import { t } from "../../src/strings";
 import { fonts, useTheme } from "../../src/theme";
 
@@ -9,6 +11,8 @@ export default function SignedInLayout() {
   const theme = useTheme();
   return (
     <UnreadProvider>
+      <AttendanceSync />
+      <PushRegistration />
       <Stack
         screenOptions={{
           headerStyle: { backgroundColor: theme.surface },
@@ -53,6 +57,28 @@ export default function SignedInLayout() {
         <Stack.Screen name="leave/type/[id]" options={{ title: t("leaveTypeEdit") }} />
         <Stack.Screen name="leave/holidays" options={{ title: t("adminHolidays") }} />
         <Stack.Screen name="leave/report" options={{ title: t("leaveReportTitle") }} />
+        <Stack.Screen name="attendance/index" options={{ title: t("attendanceMine") }} />
+        <Stack.Screen name="attendance/team" options={{ title: t("attendanceTeam") }} />
+        <Stack.Screen name="attendance/correction/new" options={{ title: t("attCorrectionNew") }} />
+        <Stack.Screen
+          name="attendance/correction/[id]"
+          options={{ title: t("attCorrectionTitle") }}
+        />
+        <Stack.Screen name="attendance/shifts" options={{ title: t("attShifts") }} />
+        <Stack.Screen name="attendance/shift/new" options={{ title: t("attShiftNew") }} />
+        <Stack.Screen name="attendance/shift/[id]" options={{ title: t("attShiftEdit") }} />
+        <Stack.Screen name="attendance/settings" options={{ title: t("attSettings") }} />
+        <Stack.Screen name="attendance/geofences" options={{ title: t("attGeofences") }} />
+        <Stack.Screen name="attendance/report" options={{ title: t("attReport") }} />
+        <Stack.Screen name="hr/me" options={{ title: t("hrMyRecord") }} />
+        <Stack.Screen name="hr/expiring" options={{ title: t("hrExpiringTitle") }} />
+        <Stack.Screen name="hr/fields" options={{ title: t("adminHrFields") }} />
+        <Stack.Screen name="hr/field/new" options={{ title: t("hrAddField") }} />
+        <Stack.Screen name="hr/field/[id]" options={{ title: t("hrEditField") }} />
+        <Stack.Screen name="hr/document-types" options={{ title: t("adminHrDocumentTypes") }} />
+        <Stack.Screen name="hr/templates" options={{ title: t("adminHrTemplates") }} />
+        <Stack.Screen name="hr/template/new" options={{ title: t("hrAddTemplate") }} />
+        <Stack.Screen name="hr/template/[id]" options={{ title: t("hrEditTemplate") }} />
       </Stack>
     </UnreadProvider>
   );

@@ -33,12 +33,21 @@ const MAX_LEVELS = 5;
 type Rule = "line_manager" | "department_head" | "branch_head" | "user" | "role";
 const RULES: Rule[] = ["line_manager", "department_head", "branch_head", "user", "role"];
 
-type Draft = { id: number; rule: Rule; param: string; label: string; name: string };
+type WhenUnavailable = "pass_up" | "wait";
+type Draft = {
+  id: number;
+  rule: Rule;
+  param: string;
+  label: string;
+  name: string;
+  when: WhenUnavailable;
+};
 type StoredLevel = {
   approver_rule: Rule;
   rule_param: string;
   rule_label?: string;
   name: string;
+  when_unavailable?: WhenUnavailable;
 };
 
 let nextId = 1;
@@ -49,6 +58,7 @@ const fromWorkflow = (workflow: ApprovalWorkflow): Draft[] =>
     param: level.rule_param,
     label: level.rule_label ?? "",
     name: level.name,
+    when: level.when_unavailable ?? "pass_up",
   }));
 
 type Choice = { value: string; label: string; keywords?: string };
@@ -99,6 +109,7 @@ function WorkflowCard({
               approver_rule: level.rule,
               rule_param: level.rule === "user" || level.rule === "role" ? level.param : "",
               name: level.name.trim(),
+              when_unavailable: level.when,
             })),
           },
         }),
@@ -122,6 +133,7 @@ function WorkflowCard({
   return (
     <SectionCard title={subjectLabel(workflow.subject_type)} description={t("workflowDescription")}>
       {workflow.is_default && !dirty ? <Notice>{t("workflowIsDefault")}</Notice> : null}
+      <p className="muted">{t("whenUnavailableHelp")}</p>
       <ol className="level-list" aria-label={t("approvalLevels")}>
         {levels.map((level, index) => {
           const n = index + 1;
@@ -167,6 +179,18 @@ function WorkflowCard({
                   placeholder={t("levelNumber", { level: n })}
                   onChange={(event) => patch(level.id, { name: event.target.value })}
                   error={errors[`levels[${index}].name`]}
+                />
+                <SelectField
+                  label={t("whenUnavailable", { level: n })}
+                  value={level.when}
+                  onChange={(event) =>
+                    patch(level.id, { when: event.target.value as WhenUnavailable })
+                  }
+                  options={(["pass_up", "wait"] as const).map((value) => ({
+                    value,
+                    label: t(`whenUnavailable.${value}`),
+                  }))}
+                  error={errors[`levels[${index}].when_unavailable`]}
                 />
               </div>
               <div className="level-actions">
@@ -239,7 +263,14 @@ function WorkflowCard({
           onClick={() =>
             change([
               ...levels,
-              { id: nextId++, rule: "line_manager", param: "", label: "", name: "" },
+              {
+                id: nextId++,
+                rule: "line_manager",
+                param: "",
+                label: "",
+                name: "",
+                when: "pass_up",
+              },
             ])
           }
         >

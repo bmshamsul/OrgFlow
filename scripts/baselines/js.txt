@@ -7,10 +7,15 @@
 @orgflow/mobile: @testing-library/react-native@14.1.1
 @orgflow/mobile: @types/react@19.3.3
 @orgflow/mobile: expo-constants@58.0.16
+@orgflow/mobile: expo-document-picker@58.0.5
+@orgflow/mobile: expo-file-system@58.0.18
 @orgflow/mobile: expo-font@58.0.12
 @orgflow/mobile: expo-linking@58.0.17
+@orgflow/mobile: expo-location@58.0.24
+@orgflow/mobile: expo-notifications@58.1.11
 @orgflow/mobile: expo-router@58.0.35
 @orgflow/mobile: expo-secure-store@58.0.4
+@orgflow/mobile: expo-sharing@58.0.24
 @orgflow/mobile: expo@58.1.2
 @orgflow/mobile: jest-expo@58.0.16
 @orgflow/mobile: jest@30.5.2

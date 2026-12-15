@@ -1,0 +1,343 @@
+import { attendanceBoard, attendanceCorrectionsList } from "@orgflow/api-client";
+import { useQuery } from "@tanstack/react-query";
+import { CalendarClock, ChevronLeft, ChevronRight, UsersRound } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router";
+
+import { call } from "../api";
+import { CorrectionRow, DayStatus, WithdrawDialog } from "../components/AttendanceBits";
+import { PersonCell } from "../components/Avatar";
+import { StatTile } from "../components/charts";
+import { Combobox } from "../components/Combobox";
+import { Tabs } from "../components/Tabs";
+import {
+  Button,
+  Chip,
+  EmptyState,
+  ErrorBanner,
+  FilterSelect,
+  Loading,
+  Page,
+  Pager,
+  SearchField,
+  SectionCard,
+  SkeletonRows,
+  TableWrap,
+  TextField,
+} from "../components/ui";
+import {
+  STATUS_ORDER,
+  addDays,
+  as,
+  clockTime,
+  dayTitle,
+  minutesText,
+  statusLabel,
+  useAttendanceOn,
+  useOrgZone,
+  type AttBoardRow,
+  type AttBoardSummary,
+  type AttCorrection,
+} from "../attendanceData";
+import { departmentOptions, useBranches, useDepartments } from "../data";
+import { can } from "../permissions";
+import { useSession } from "../session";
+import { t } from "../strings";
+import { NotFound } from "./Status";
+
+const PAGE_SIZE = 20;
+
+function Board() {
+  const { me } = useSession();
+  const zone = useOrgZone();
+  const [date, setDate] = useState("");
+  const [status, setStatus] = useState("");
+  const [department, setDepartment] = useState("");
+  const [branch, setBranch] = useState("");
+  const [text, setText] = useState("");
+  const [q, setQ] = useState("");
+  const [page, setPage] = useState(1);
+  const departments = useDepartments();
+  const branches = useBranches();
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setQ(text.trim());
+      setPage(1);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [text]);
+  const board = useQuery({
+    queryKey: ["attendance", "board", { date, status, department, branch, q, page }],
+    queryFn: () =>
+      call(
+        attendanceBoard({
+          query: {
+            date: date || undefined,
+            status: status || undefined,
+            department: department || undefined,
+            branch: branch || undefined,
+            q: q || undefined,
+            page,
+            page_size: PAGE_SIZE,
+          },
+        }),
+      ),
+    placeholderData: (previous) => previous,
+    refetchOnWindowFocus: "always",
+  });
+  const shownDate = board.data?.date ?? date;
+  // The first answer without a chosen day tells which day "today" is in the organization's zone.
+  const [todayDate, setTodayDate] = useState("");
+  if (!date && board.data?.date && board.data.date !== todayDate) setTodayDate(board.data.date);
+  const summary = as<AttBoardSummary>(board.data?.summary ?? {});
+  const rows = as<AttBoardRow[]>(board.data?.results ?? []);
+  const mayOpenProfile = can(me, "people.employee.view");
+  const reset = (apply: () => void) => {
+    apply();
+    setPage(1);
+  };
+  const count = (key: string) => summary[key] ?? 0;
+  return (
+    <div className="tab-stack">
+      <div className="stat-row att-stat-row" role="group" aria-label={t("attSummary")}>
+        <StatTile label={t("attPresentCount")} value={count("present") + count("late")} />
+        <StatTile label={t("attDaysLate")} value={count("late")} />
+        <StatTile label={t("attDaysIncomplete")} value={count("incomplete")} />
+        <StatTile label={t("attDaysAbsent")} value={count("absent")} />
+        <StatTile label={t("attDaysOnLeave")} value={count("on_leave")} />
+      </div>
+      <SectionCard
+        title={shownDate ? t("attBoardFor", { date: dayTitle(shownDate, true) }) : t("attBoard")}
+        description={board.data ? t("attBoardTotal", { count: summary.total ?? 0 }) : undefined}
+        flush
+      >
+        <div className="toolbar toolbar-fields att-toolbar">
+          <div className="att-day-switch" role="group" aria-label={t("attBoardDay")}>
+            <Button
+              icon={ChevronLeft}
+              aria-label={t("attPreviousDay")}
+              disabled={!shownDate}
+              onClick={() => reset(() => setDate(addDays(shownDate, -1)))}
+            />
+            <TextField
+              label={t("attBoardDay")}
+              type="date"
+              value={shownDate}
+              max={todayDate || undefined}
+              onChange={(event) => reset(() => setDate(event.target.value))}
+            />
+            <Button
+              icon={ChevronRight}
+              aria-label={t("attNextDayButton")}
+              disabled={!date || !todayDate || shownDate >= todayDate}
+              onClick={() => reset(() => setDate(addDays(shownDate, 1)))}
+            />
+            <Button disabled={!date} onClick={() => reset(() => setDate(""))}>
+              {t("attGoToday")}
+            </Button>
+          </div>
+          <FilterSelect
+            label={t("attFilterStatus")}
+            value={status}
+            onChange={(event) => reset(() => setStatus(event.target.value))}
+            options={[
+              { value: "", label: t("attAllStatuses") },
+              ...STATUS_ORDER.map((s) => ({ value: s, label: statusLabel(s) })),
+            ]}
+          />
+          <Combobox
+            label={t("department")}
+            hideLabel
+            className="toolbar-combo"
+            options={departmentOptions(departments.data)}
+            value={department}
+            onChange={(value) => reset(() => setDepartment(value))}
+            placeholder={t("allDepartments")}
+            clearable
+          />
+          <Combobox
+            label={t("branch")}
+            hideLabel
+            className="toolbar-combo"
+            options={(branches.data ?? [])
+              .filter((b) => b.is_active)
+              .map((b) => ({ value: b.id, label: b.name }))}
+            value={branch}
+            onChange={(value) => reset(() => setBranch(value))}
+            placeholder={t("allBranches")}
+            clearable
+          />
+          <SearchField
+            label={t("attSearchPeople")}
+            placeholder={t("attSearchPeople")}
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+          />
+        </div>
+        <ErrorBanner error={board.error} />
+        {board.error && !board.data ? null : !board.isPending && rows.length === 0 ? (
+          <EmptyState
+            icon={UsersRound}
+            title={t("attNoBoardRows")}
+            body={t("attNoBoardRowsBody")}
+          />
+        ) : (
+          <TableWrap label={t("attBoard")}>
+            <table className="data-table" aria-busy={board.isFetching || undefined}>
+              <thead>
+                <tr>
+                  <th scope="col">{t("attColEmployee")}</th>
+                  <th scope="col">{t("attColStatus")}</th>
+                  <th scope="col">{t("attColIn")}</th>
+                  <th scope="col">{t("attColOut")}</th>
+                  <th scope="col" className="num">
+                    {t("attColWorked")}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {board.isPending ? <SkeletonRows columns={5} /> : null}
+                {rows.map((row) => {
+                  const still =
+                    Boolean(row.check_in_at) && !row.check_out_at && row.status !== "incomplete";
+                  return (
+                    <tr key={row.employee.id}>
+                      <td>
+                        <PersonCell
+                          name={row.employee.full_name}
+                          seed={row.employee.id}
+                          secondary={[row.employee.department?.name, row.employee.branch?.name]
+                            .filter(Boolean)
+                            .join(" · ")}
+                          link={
+                            mayOpenProfile ? (
+                              <Link to={`/employees/${row.employee.id}?tab=attendance`}>
+                                {row.employee.full_name}
+                              </Link>
+                            ) : undefined
+                          }
+                        />
+                      </td>
+                      <td>
+                        <div className="att-status-cell">
+                          <DayStatus status={row.status} />
+                          {row.flagged ? <Chip tone="warning">{t("attFlagged")}</Chip> : null}
+                        </div>
+                      </td>
+                      <td>{clockTime(row.check_in_at, zone)}</td>
+                      <td>
+                        {row.check_out_at
+                          ? clockTime(row.check_out_at, zone)
+                          : still
+                            ? t("attInNow")
+                            : "—"}
+                      </td>
+                      <td className="num">
+                        {row.worked_minutes > 0 ? minutesText(row.worked_minutes) : "—"}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </TableWrap>
+        )}
+        {board.data && board.data.count > PAGE_SIZE ? (
+          <Pager page={page} pageSize={PAGE_SIZE} count={board.data.count} onPage={setPage} />
+        ) : null}
+      </SectionCard>
+    </div>
+  );
+}
+
+function TeamCorrections() {
+  const zone = useOrgZone();
+  const { me } = useSession();
+  const [status, setStatus] = useState("pending");
+  const [page, setPage] = useState(1);
+  const [withdrawing, setWithdrawing] = useState<AttCorrection | null>(null);
+  const list = useQuery({
+    queryKey: ["attendance", "team-corrections", { status, page }],
+    queryFn: () =>
+      call(
+        attendanceCorrectionsList({
+          query: { status: status || undefined, page, page_size: PAGE_SIZE },
+        }),
+      ),
+    placeholderData: (previous) => previous,
+  });
+  const rows = as<AttCorrection[]>(list.data?.results ?? []);
+  return (
+    <SectionCard
+      title={t("attTeamCorrections")}
+      actions={
+        <FilterSelect
+          label={t("attFilterStatus")}
+          value={status}
+          onChange={(event) => {
+            setStatus(event.target.value);
+            setPage(1);
+          }}
+          options={[
+            { value: "", label: t("attAllRequests") },
+            { value: "pending", label: t("attCorrectionStatus.pending") },
+            { value: "approved", label: t("attCorrectionStatus.approved") },
+            { value: "rejected", label: t("attCorrectionStatus.rejected") },
+            { value: "cancelled", label: t("attCorrectionStatus.cancelled") },
+          ]}
+        />
+      }
+    >
+      <ErrorBanner error={list.error} />
+      {list.isPending ? (
+        <Loading />
+      ) : rows.length === 0 ? (
+        <EmptyState
+          icon={CalendarClock}
+          title={t("attNoTeamCorrections")}
+          body={t("attNoTeamCorrectionsBody")}
+        />
+      ) : (
+        <ul className="att-corrections">
+          {rows.map((row) => (
+            <CorrectionRow
+              key={row.id}
+              correction={row}
+              zone={zone}
+              showEmployee
+              onWithdraw={can(me, "attendance.record.manage") ? setWithdrawing : undefined}
+            />
+          ))}
+        </ul>
+      )}
+      {list.data && list.data.count > PAGE_SIZE ? (
+        <Pager page={page} pageSize={PAGE_SIZE} count={list.data.count} onPage={setPage} />
+      ) : null}
+      <WithdrawDialog correction={withdrawing} asManager onClose={() => setWithdrawing(null)} />
+    </SectionCard>
+  );
+}
+
+export function TeamAttendance() {
+  const { me } = useSession();
+  const on = useAttendanceOn("checkin");
+  const correctionsOn = useAttendanceOn("corrections");
+  const [params, setParams] = useSearchParams();
+  if (!on || !can(me, "attendance.record.view")) return <NotFound />;
+  const tabs = [
+    { key: "board", label: t("attBoard"), panel: <Board /> },
+    ...(correctionsOn
+      ? [{ key: "corrections", label: t("attTeamCorrections"), panel: <TeamCorrections /> }]
+      : []),
+  ];
+  return (
+    <Page title={t("attBoardTitle")} description={t("attBoardDescription")}>
+      <Tabs
+        label={t("attBoardTitle")}
+        tabs={tabs}
+        active={params.get("tab") ?? "board"}
+        onChange={(key) => setParams(key === "board" ? {} : { tab: key }, { replace: true })}
+      />
+    </Page>
+  );
+}

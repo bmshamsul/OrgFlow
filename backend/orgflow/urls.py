@@ -15,6 +15,9 @@ urlpatterns = [
     path("api/v1/", include("orgflow.modules.notifications.urls")),
     path("api/v1/", include("orgflow.modules.approvals.urls")),
     path("api/v1/", include("orgflow.modules.leave.urls")),
+    path("api/v1/", include("orgflow.modules.hr.urls")),
+    path("api/v1/", include("orgflow.modules.attendance.urls")),
+    path("api/v1/", include("orgflow.modules.jobs.urls")),
 ]
 
 # Every route must declare its module/feature and access; an undeclared route stops the process.

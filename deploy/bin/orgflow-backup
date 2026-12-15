@@ -13,11 +13,27 @@ STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 STEM="$DIR/orgflow-$STAMP"
 export PGPASSWORD="${ORGFLOW_DB_PASSWORD:-}"  # secret-scan: allow (variable reference, no value)
 PSQL=(psql -X -h "${ORGFLOW_DB_HOST:-127.0.0.1}" -p "${ORGFLOW_DB_PORT:-5432}" -U "${ORGFLOW_DB_USER}" -d "${ORGFLOW_DB_NAME}")
-mkdir -p "$DIR"; TMP="$(mktemp -d "$DIR/.tmp.XXXXXX")"; trap 'rm -rf "$TMP"' EXIT
+mkdir -p "$DIR"; TMP="$(mktemp -d "$DIR/.tmp.XXXXXX")"
+SNAP_PID=""
+cleanup() { exec 3>&- 2>/dev/null || true; [ -z "$SNAP_PID" ] || kill "$SNAP_PID" 2>/dev/null || true; rm -rf "$TMP"; }
+trap cleanup EXIT
 
 if [ -z "${ORGFLOW_BACKUP_AGE_RECIPIENT:-}" ] && [ "${ORGFLOW_BACKUP_ALLOW_UNENCRYPTED:-0}" != 1 ]; then
   echo "refusing to write an unencrypted backup: set ORGFLOW_BACKUP_AGE_RECIPIENT" >&2; exit 2
 fi
+
+# One snapshot for the dump and for the row counts. The background worker writes to the database
+# while a backup runs (job rows, notifications), so counting in a separate statement after the dump
+# would sometimes disagree with the dump. A session holds a REPEATABLE READ transaction open, exports
+# its snapshot, pg_dump reads that snapshot, and the counts below run in the same transaction.
+mkfifo "$TMP/snap.in"
+"${PSQL[@]}" -At -F ' ' -v ON_ERROR_STOP=1 <"$TMP/snap.in" >"$TMP/snap.log" 2>&1 &
+SNAP_PID=$!
+exec 3>"$TMP/snap.in"
+printf '%s\n' "BEGIN ISOLATION LEVEL REPEATABLE READ;" "\\o '$TMP/snapshot'" "SELECT pg_export_snapshot();" "\\o" >&3
+for _ in $(seq 1 60); do [ -s "$TMP/snapshot" ] && break; kill -0 "$SNAP_PID" 2>/dev/null || break; sleep 0.5; done
+SNAPSHOT="$(head -1 "$TMP/snapshot" 2>/dev/null || true)"
+[ -n "$SNAPSHOT" ] || { echo "could not export a database snapshot: $(head -3 "$TMP/snap.log" 2>/dev/null)" >&2; exit 5; }
 
 # Database first, then the files (restore order: database, then files). Files uploaded between the
 # two steps are in the archive without a database row (harmless); the reverse order could leave a
@@ -25,7 +41,7 @@ fi
 # With a recipient the dump streams straight into age: no plaintext copy ever touches the disk
 # (review finding O-07). A side branch of the stream checks that the dump is readable; it must read
 # to the end (cat) or tee would die of SIGPIPE and the encrypted copy would be cut short.
-DUMP=(pg_dump -Fc -Z 6 -h "${ORGFLOW_DB_HOST:-127.0.0.1}" -p "${ORGFLOW_DB_PORT:-5432}" -U "$ORGFLOW_DB_USER" -d "$ORGFLOW_DB_NAME")
+DUMP=(pg_dump -Fc -Z 6 --snapshot="$SNAPSHOT" -h "${ORGFLOW_DB_HOST:-127.0.0.1}" -p "${ORGFLOW_DB_PORT:-5432}" -U "$ORGFLOW_DB_USER" -d "$ORGFLOW_DB_NAME")
 if [ -n "${ORGFLOW_BACKUP_AGE_RECIPIENT:-}" ]; then
   OUT="$STEM.dump.age"
   "${DUMP[@]}" | tee >(pg_restore --list >/dev/null 2>&1; rc=$?; cat >/dev/null; echo "$rc" >"$TMP/list.rc") | age -r "$ORGFLOW_BACKUP_AGE_RECIPIENT" -o "$OUT"
@@ -51,11 +67,15 @@ if [ -n "${ORGFLOW_FILES_DIR:-}" ] && [ -d "$ORGFLOW_FILES_DIR" ]; then
   echo "files archived: $FILES_COUNT file(s), $FILES_BYTES bytes"
 fi
 
-# Exact row counts per table: the restore check compares against these.
-"${PSQL[@]}" -At -F ' ' -c "
+# Exact row counts per table, taken in the snapshot the dump used: the restore check compares them.
+printf '%s\n' "\\o '$TMP/counts'" "
 SELECT table_name, (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I.%I', table_schema, table_name), false, true, '')))[1]::text
-FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY table_name" >"$TMP/counts"
-MIGRATIONS="$("${PSQL[@]}" -At -c "SELECT count(*) FROM django_migrations")"
+FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY table_name;" "\\o" \
+  "\\o '$TMP/migrations'" "SELECT count(*) FROM django_migrations;" "\\o" "COMMIT;" "\\q" >&3
+exec 3>&-
+wait "$SNAP_PID" || { echo "the row count session failed: $(head -3 "$TMP/snap.log")" >&2; exit 5; }
+SNAP_PID=""
+MIGRATIONS="$(tr -d '[:space:]' <"$TMP/migrations")"
 { echo "orgflow-backup 1"; echo "created $STAMP"; echo "database $ORGFLOW_DB_NAME"; echo "migrations $MIGRATIONS"
   [ -z "$FILES_ARCHIVE" ] || { echo "filesarchive $(basename "$FILES_ARCHIVE")"; echo "files $FILES_COUNT $FILES_BYTES"; }
   sed 's/^/rows /' "$TMP/counts"; } >"$TMP/manifest"

@@ -17,7 +17,7 @@
 
 import datetime as dt
 import uuid
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any
@@ -46,7 +46,7 @@ from orgflow.modules.leave.models import (
     LeaveLedgerEntry,
     LeaveType,
 )
-from orgflow.modules.modules.interface import requires_module
+from orgflow.modules.modules.interface import publish, requires_module
 from orgflow.modules.notifications.interface import notify
 from orgflow.modules.organization.interface import WEEKDAYS, get_organization
 from orgflow.modules.people.interface import employee as find_employee
@@ -76,6 +76,25 @@ def q2(value: Decimal | int | str) -> Decimal:
 
 
 # --- clock, calendar and locks ------------------------------------------------------------------
+
+
+def employees_on_leave(employee_ids: Collection[Any], on: dt.date) -> set[Any]:
+    """Employees among ``employee_ids`` with approved leave covering ``on``. Half days do not
+    count: the person is at work part of the day."""
+    return set(
+        LeaveApplication.objects.filter(
+            employee_id__in=list(employee_ids),
+            status=LeaveApplication.Status.APPROVED,
+            half_day=False,
+            start_date__lte=on,
+            end_date__gte=on,
+        ).values_list("employee_id", flat=True)
+    )
+
+
+def holidays_between(start: dt.date, end: dt.date) -> set[dt.date]:
+    """The holiday dates from ``start`` to ``end`` (asked by Attendance through a provider)."""
+    return set(Holiday.objects.filter(date__range=(start, end)).values_list("date", flat=True))
 
 
 def today() -> dt.date:
@@ -1033,6 +1052,16 @@ def mark_approved(
         before={"status": "pending"},
         after={"status": "approved"},
         context={"approval_request": request_id, **({"notice": True} if notice else {})},
+    )
+    # Approvals moves levels that wait for this person on to the next available superior.
+    publish(
+        "leave.application_approved",
+        {
+            "employee_id": str(application.employee_id),
+            "start_date": application.start_date.isoformat(),
+            "end_date": application.end_date.isoformat(),
+        },
+        module=MODULE,
     )
 
 

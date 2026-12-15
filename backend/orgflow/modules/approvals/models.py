@@ -30,6 +30,11 @@ class ApprovalWorkflow(BaseModel):
         return self.name
 
 
+class WhenUnavailable(models.TextChoices):
+    PASS_UP = "pass_up", "Pass to their manager (chain of command)"
+    WAIT = "wait", "Wait for them"
+
+
 class ApprovalLevel(BaseModel):
     class Rule(models.TextChoices):
         USER = "user", "A specific user"
@@ -43,6 +48,15 @@ class ApprovalLevel(BaseModel):
     approver_rule = models.CharField(max_length=20, choices=Rule.choices)
     rule_param = models.CharField(max_length=100, blank=True, default="")
     name = models.CharField(max_length=100, blank=True, default="")
+    # What happens when the approver is away (on approved leave): the level goes to the next
+    # available person up their reporting line, or keeps waiting for them (PO decision
+    # 2026-12-14 17:42). A missing account always passes up (BR-61).
+    when_unavailable = models.CharField(
+        max_length=10,
+        choices=WhenUnavailable.choices,
+        default=WhenUnavailable.PASS_UP,
+        db_default=WhenUnavailable.PASS_UP,
+    )
 
     class Meta:
         ordering = ("order",)
@@ -50,6 +64,10 @@ class ApprovalLevel(BaseModel):
             models.UniqueConstraint(fields=["workflow", "order"], name="uniq_approvallevel_order"),
             models.CheckConstraint(
                 condition=models.Q(order__gte=1), name="chk_approvallevel_order"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(when_unavailable__in=["pass_up", "wait"]),
+                name="chk_approvallevel_when_unavailable",
             ),
         ]
 
@@ -151,6 +169,9 @@ class ApprovalStep(BaseModel):
     decision = models.CharField(max_length=10, choices=Decision.choices, null=True, blank=True)  # noqa: DJ001
     comment = models.TextField(max_length=2000, blank=True, default="")
     decided_at = models.DateTimeField(null=True, blank=True)
+    # Reminders to the approver while the step waits (at most three, one per day).
+    reminders_sent = models.PositiveSmallIntegerField(default=0, db_default=0)
+    last_reminded_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ("level_order", "created_at", "id")

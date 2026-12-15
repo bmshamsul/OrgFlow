@@ -1,7 +1,8 @@
-from orgflow.modules.modules.interface import FeatureSpec, ModuleManifest
+from orgflow.modules.modules.interface import FeatureSpec, ModuleManifest, PermissionSpec
 
-# Metadata only: the module is built in Phase 2 (product-roadmap.md). Permissions are added
-# with the module, so registering it now grants and exposes nothing.
+# Human resources records (P2-B): configurable profile fields, employee documents, employment
+# history and onboarding checklists. Private HR data (``hr.private.*``, private document types) is
+# sensitive and never part of the Administrator baseline (authorization-model.md 6a).
 MANIFEST = ModuleManifest(
     key="hr",
     kind="optional",
@@ -9,12 +10,44 @@ MANIFEST = ModuleManifest(
     description="Employee profiles, documents, employment history and onboarding.",
     requires=("people",),
     optional=(),
-    consumes={"files": (), "audit": ()},
+    consumes={
+        "files": ("hr.document", "hr.field_file"),
+        "notifications": (),
+        "audit": (),
+        "jobs": (),
+    },
+    events_consumed=("people.employee_changed",),
     features=(
         FeatureSpec("profiles", "Employee profiles"),
         FeatureSpec("documents", "Employee documents"),
         FeatureSpec("history", "Employment history"),
         FeatureSpec("onboarding", "Onboarding"),
     ),
-    available=False,
+    permissions=(
+        PermissionSpec("hr.profile.view", "View HR profile fields of employees in scope."),
+        PermissionSpec("hr.profile.update", "Change HR profile fields of employees in scope."),
+        PermissionSpec(
+            "hr.private.view",
+            "View private HR profile fields (for example date of birth and national ID).",
+            sensitive=True,
+        ),
+        PermissionSpec("hr.private.update", "Change private HR profile fields.", sensitive=True),
+        PermissionSpec(
+            "hr.field.manage",
+            "Configure HR fields, sections, document types and onboarding templates, including"
+            " which of them are private.",
+            sensitive=True,
+        ),
+        PermissionSpec("hr.document.view", "View employee documents (not the private types)."),
+        PermissionSpec("hr.document.manage", "Add, change and remove employee documents."),
+        PermissionSpec(
+            "hr.document_private.view",
+            "View and manage employee documents of private types (contracts, ID copies).",
+            sensitive=True,
+        ),
+        PermissionSpec("hr.history.view", "View employment history."),
+        PermissionSpec("hr.history.manage", "Add notes and confirmations to employment history."),
+        PermissionSpec("hr.onboarding.view", "View onboarding checklists."),
+        PermissionSpec("hr.onboarding.manage", "Start and manage onboarding checklists."),
+    ),
 )

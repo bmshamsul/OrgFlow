@@ -6,11 +6,18 @@ import { ToastProvider } from "./components/Toast";
 import { Loading } from "./components/ui";
 import { can } from "./permissions";
 import { AuditLog, LoginHistory } from "./pages/Audit";
+import { JobsPage } from "./pages/Jobs";
 import { ForcedPasswordChange, ForgotPassword, Login, ResetPassword } from "./pages/Auth";
 import { EmployeeCreate, EmployeeDetail, EmployeeList } from "./pages/Employees";
 import { ApprovalDetail, ApprovalsPage } from "./pages/Approvals";
 import { ApprovalWorkflowsPage } from "./pages/ApprovalWorkflows";
+import { CorrectionPage, MyAttendance } from "./pages/Attendance";
+import { AttendanceSettings } from "./pages/AttendanceAdmin";
+import { AttendanceReport } from "./pages/AttendanceReport";
+import { TeamAttendance } from "./pages/AttendanceTeam";
 import { LeaveApplicationPage, LeaveRequest, MyLeave } from "./pages/Leave";
+import { HrSettings } from "./pages/HrSettings";
+import { MyHr } from "./pages/MyHr";
 import { LeaveSettings } from "./pages/LeaveAdmin";
 import { LeaveReport } from "./pages/LeaveReport";
 import { TeamLeave } from "./pages/LeaveTeam";
@@ -64,6 +71,13 @@ function AppRoutes() {
             </Guard>
           }
         />
+        <Route path="attendance" element={<MyAttendance />} />
+        <Route path="attendance/team" element={<TeamAttendance />} />
+        <Route path="attendance/report" element={<AttendanceReport />} />
+        <Route path="attendance/settings" element={<AttendanceSettings />} />
+        <Route path="attendance/corrections/:id" element={<CorrectionPage />} />
+        <Route path="my-hr" element={<MyHr />} />
+        <Route path="settings/hr" element={<HrSettings />} />
         <Route path="leave" element={<MyLeave />} />
         <Route path="leave/request" element={<LeaveRequest />} />
         <Route path="leave/team" element={<TeamLeave />} />
@@ -191,6 +205,14 @@ function AppRoutes() {
           element={
             <Guard permission="audit.log.view">
               <AuditLog />
+            </Guard>
+          }
+        />
+        <Route
+          path="settings/jobs"
+          element={
+            <Guard permission="jobs.failed.view">
+              <JobsPage />
             </Guard>
           }
         />

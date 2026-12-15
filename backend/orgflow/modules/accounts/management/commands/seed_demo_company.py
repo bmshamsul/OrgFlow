@@ -51,6 +51,13 @@ LEVELS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("people.employee.view", "own"),
             ("leave.application.apply", "own"),
             ("leave.balance.view", "own"),
+            ("hr.profile.view", "own"),
+            ("hr.document.view", "own"),
+            ("hr.history.view", "own"),
+            ("hr.onboarding.view", "own"),
+            ("attendance.record.checkin", "own"),
+            ("attendance.record.view", "own"),
+            ("attendance.correction.request", "own"),
         ),
     ),
     "Line Manager": (
@@ -60,6 +67,8 @@ LEVELS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("leave.application.view", "reports"),
             ("leave.application.approve", "reports"),
             ("leave.balance.view", "reports"),
+            ("attendance.record.view", "reports"),
+            ("attendance.correction.approve", "reports"),
         ),
     ),
     "Department Head": (
@@ -70,6 +79,10 @@ LEVELS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("leave.application.approve", "department"),
             ("leave.balance.view", "department"),
             ("leave.report.view", "department"),
+            ("hr.profile.view", "department"),
+            ("hr.history.view", "department"),
+            ("attendance.record.view", "department"),
+            ("attendance.correction.approve", "department"),
         ),
     ),
     "Branch Manager": (
@@ -81,6 +94,10 @@ LEVELS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("leave.application.manage", "branch"),
             ("leave.balance.view", "branch"),
             ("leave.report.view", "branch"),
+            ("hr.profile.view", "branch"),
+            ("hr.history.view", "branch"),
+            ("attendance.record.view", "branch"),
+            ("attendance.correction.approve", "branch"),
         ),
     ),
     "HR Manager": (
@@ -98,6 +115,23 @@ LEVELS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("leave.balance.view", "organization"),
             ("leave.balance.adjust", "organization"),
             ("leave.report.view", "organization"),
+            ("hr.profile.view", "organization"),
+            ("hr.profile.update", "organization"),
+            ("hr.private.view", "organization"),
+            ("hr.private.update", "organization"),
+            ("hr.field.manage", "organization"),
+            ("hr.document.view", "organization"),
+            ("hr.document.manage", "organization"),
+            ("hr.document_private.view", "organization"),
+            ("hr.history.view", "organization"),
+            ("hr.history.manage", "organization"),
+            ("hr.onboarding.view", "organization"),
+            ("hr.onboarding.manage", "organization"),
+            ("attendance.record.view", "organization"),
+            ("attendance.record.manage", "organization"),
+            ("attendance.shift.manage", "organization"),
+            ("attendance.settings.manage", "organization"),
+            ("attendance.report.view", "organization"),
         ),
     ),
     "HR Officer": (
@@ -111,6 +145,17 @@ LEVELS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("leave.application.manage", "organization"),
             ("leave.balance.view", "organization"),
             ("leave.balance.adjust", "organization"),
+            ("hr.profile.view", "organization"),
+            ("hr.profile.update", "organization"),
+            ("hr.document.view", "organization"),
+            ("hr.document.manage", "organization"),
+            ("hr.history.view", "organization"),
+            ("hr.onboarding.view", "organization"),
+            ("hr.onboarding.manage", "organization"),
+            ("attendance.record.view", "organization"),
+            ("attendance.record.manage", "organization"),
+            ("attendance.shift.manage", "organization"),
+            ("attendance.report.view", "organization"),
         ),
     ),
     "Management": (
@@ -120,6 +165,8 @@ LEVELS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("leave.application.view", "organization"),
             ("leave.balance.view", "organization"),
             ("leave.report.view", "organization"),
+            ("attendance.record.view", "organization"),
+            ("attendance.report.view", "organization"),
         ),
     ),
 }
@@ -359,4 +406,8 @@ class Command(BaseCommand):
             call_command(
                 "seed_demo_leave", notice_role_id=[str(roles["Management"].pk)], stdout=self.stdout
             )
+        if "seed_demo_hr" in get_commands():
+            call_command("seed_demo_hr", stdout=self.stdout)
+        if "seed_demo_attendance" in get_commands():
+            call_command("seed_demo_attendance", stdout=self.stdout)
         return created

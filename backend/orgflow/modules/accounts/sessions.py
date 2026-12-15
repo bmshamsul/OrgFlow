@@ -2,7 +2,9 @@
 exists once (security-architecture.md 3a.8 item 4). Callers wrap calls in their transaction."""
 
 import datetime as dt
+from collections.abc import Iterable
 from dataclasses import dataclass
+from uuid import UUID
 
 from django.conf import settings
 from django.db import transaction
@@ -114,6 +116,36 @@ def _check_session(session: AuthSession, now: dt.datetime) -> None:
         session.idle_expires_at and now >= session.idle_expires_at
     ):
         raise not_authenticated()
+
+
+def live_mobile_session_ids(session_ids: Iterable[UUID]) -> set[UUID]:
+    """The given sessions that can still be used from a phone: a mobile session of an active user
+    that is not revoked, inside its absolute limit, with a refresh token that is current and
+    unexpired. Expiry ends a session without revoking it, so callers that act for a signed-in
+    device (push) must ask here instead of reading ``revoked_at``."""
+    ids = list(session_ids)
+    if not ids:
+        return set()
+    now = clock.now()
+    sessions = AuthSession.objects.filter(
+        pk__in=ids,
+        kind=AuthSession.Kind.MOBILE,
+        revoked_at__isnull=True,
+        user__is_active=True,
+        absolute_expires_at__gt=now,
+    )
+    with_refresh = AuthToken.objects.filter(
+        session__in=sessions,
+        kind=AuthToken.Kind.REFRESH,
+        rotated_at__isnull=True,
+        revoked_at__isnull=True,
+        expires_at__gt=now,
+    ).values_list("session_id", flat=True)
+    return set(with_refresh)
+
+
+def is_mobile_session(session: object) -> bool:
+    return isinstance(session, AuthSession) and session.kind == AuthSession.Kind.MOBILE
 
 
 def authenticate_web(cookie_value: str) -> AuthSession:

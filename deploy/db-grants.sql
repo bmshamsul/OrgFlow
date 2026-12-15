@@ -38,3 +38,8 @@ GRANT SELECT, INSERT ON approvals_approvalcomment TO :"app_role";
 -- Append-only leave ledger: a balance is explained by its entries.
 REVOKE UPDATE, DELETE, TRUNCATE ON leave_leaveledgerentry FROM :"app_role";
 GRANT SELECT, INSERT ON leave_leaveledgerentry TO :"app_role";
+
+-- Attendance records and corrections are facts (BR-41): never deleted. A record is closed by its
+-- check-out or automatically, so updates stay allowed.
+REVOKE DELETE, TRUNCATE ON attendance_attendancerecord FROM :"app_role";
+REVOKE DELETE, TRUNCATE ON attendance_attendancecorrection FROM :"app_role";

@@ -8,6 +8,8 @@ export type Recorded = {
   headers: Record<string, string>;
   body: unknown;
   credentials: string;
+  /** The raw body when it is not JSON (a multipart upload). */
+  text?: string;
 };
 type Reply = { status: number; body?: unknown; headers?: Record<string, string> };
 
@@ -76,7 +78,15 @@ export class FakeServer {
     if (this.fail) throw new TypeError("Network request failed");
     const request = input instanceof Request ? input : new Request(String(input), init);
     const path = request.url.replace(/^https?:\/\/[^/]+/, "");
-    const text = request.method === "GET" ? "" : await request.text();
+    let text = "";
+    if (request.method !== "GET") {
+      try {
+        text = await request.text();
+      } catch {
+        // A multipart upload (FormData) has no text form; its parts are listed below.
+        text = "";
+      }
+    }
     const headers: Record<string, string> = {};
     request.headers.forEach((value, key) => {
       headers[key.toLowerCase()] = value;
@@ -85,7 +95,8 @@ export class FakeServer {
       method: request.method,
       path,
       headers,
-      body: text ? JSON.parse(text) : null,
+      body: text && /^\s*[[{]/.test(text) ? JSON.parse(text) : null,
+      text: text && !/^\s*[[{]/.test(text) ? text : undefined,
       credentials: request.credentials,
     };
     this.requests.push(recorded);

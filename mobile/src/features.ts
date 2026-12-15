@@ -11,11 +11,15 @@ export function featureOn(me: Me | null, feature: string): boolean {
   return Boolean(me?.modules.find((m) => m.key === module)?.features.includes(feature));
 }
 
+export const pushFeatureOn = (me: Me | null): boolean => featureOn(me, "notifications.push");
+
 export const notificationsOn = (me: Me | null): boolean => featureOn(me, "notifications.in-app");
 
-/** Approvals exist for a user when the module is on and a consumer (Leave) has its feature on. */
+/** Approvals exist for a user when the module is on and a consumer (Leave applications, attendance
+ * corrections) has its feature on. */
 export const approvalsOn = (me: Me | null): boolean =>
-  Boolean(me?.modules.some((m) => m.key === "approvals")) && featureOn(me, "leave.applications");
+  Boolean(me?.modules.some((m) => m.key === "approvals")) &&
+  (featureOn(me, "leave.applications") || featureOn(me, "attendance.corrections"));
 
 export type LeaveAccess = {
   /** My leave: balances and applications (leave.application.apply). */
@@ -63,5 +67,59 @@ export function routeForLink(link: string): string | null {
   const leave = /^\/leave\/applications\/([^/?#]+)$/.exec(link);
   if (leave) return `/leave/application/${leave[1]}`;
   if (link === "/settings/approvals") return "/admin/workflows";
+  // Attendance: a correction (the person's own or one in their scope) and the attendance page.
+  const correction = /^\/attendance\/corrections\/([^/?#]+)$/.exec(link);
+  if (correction) return `/attendance/correction/${correction[1]}`;
+  if (link === "/attendance") return "/attendance";
+  // Onboarding (HR): assignees open their tasks, HR opens the employee's onboarding tab.
+  const myHr = /^\/my-hr(?:\?tab=([a-z]+))?$/.exec(link);
+  if (myHr) return myHr[1] ? `/hr/me?tab=${myHr[1]}` : "/hr/me";
+  const onboarding = /^\/employees\/([^/?#]+)\?tab=(onboarding|documents)$/.exec(link);
+  if (onboarding) return `/employee/${onboarding[1]}?tab=${onboarding[2]}`;
   return null;
+}
+
+export type AttendanceAccess = {
+  /** Check in and out for yourself (Home card): needs a linked employee. */
+  checkin: boolean;
+  /** Ask for a correction of your own day. */
+  correct: boolean;
+  /** The "My attendance" screen. */
+  mine: boolean;
+  /** The daily board and the month of a person in scope. */
+  team: boolean;
+  /** Correction requests of people in scope. */
+  teamCorrections: boolean;
+  /** Add a record or ask for a correction for someone in scope. */
+  manage: boolean;
+  manageCorrections: boolean;
+  shifts: boolean;
+  settings: boolean;
+  report: boolean;
+  /** Anything under Attendance on the Me tab. */
+  any: boolean;
+};
+
+export function attendanceAccess(me: Me | null): AttendanceAccess {
+  const on = Boolean(me?.modules.some((m) => m.key === "attendance"));
+  const checkinFeature = on && featureOn(me, "attendance.checkin");
+  const correctionsFeature = on && featureOn(me, "attendance.corrections");
+  const a: Omit<AttendanceAccess, "any"> = {
+    checkin: checkinFeature && can(me, "attendance.record.checkin") && Boolean(me?.employee),
+    correct:
+      correctionsFeature && can(me, "attendance.correction.request") && Boolean(me?.employee),
+    mine: false,
+    team: checkinFeature && can(me, "attendance.record.view"),
+    teamCorrections: correctionsFeature && can(me, "attendance.record.view"),
+    manage: checkinFeature && can(me, "attendance.record.manage"),
+    manageCorrections: correctionsFeature && can(me, "attendance.record.manage"),
+    shifts: on && featureOn(me, "attendance.shifts") && can(me, "attendance.shift.manage"),
+    settings: on && can(me, "attendance.settings.manage"),
+    report: on && featureOn(me, "attendance.reports") && can(me, "attendance.report.view"),
+  };
+  a.mine = a.checkin || a.correct;
+  return {
+    ...a,
+    any: a.mine || a.team || a.teamCorrections || a.shifts || a.settings || a.report,
+  };
 }

@@ -4,11 +4,13 @@ per purpose, link uploaded files to their records and list them; nothing else is
 from orgflow.modules.files.policies import FileAccessPolicy, register_policy
 from orgflow.modules.files.services import (
     PURGE_AFTER_HOURS,
+    is_attachable,
     link,
     links_of,
     links_of_many,
     may_read,
     purge_unlinked,
+    retire,
 )
 from orgflow.modules.files.storage import FileStorage, LocalDiskStorage, storage
 
@@ -17,11 +19,13 @@ __all__ = [
     "FileAccessPolicy",
     "FileStorage",
     "LocalDiskStorage",
+    "is_attachable",
     "link",
     "links_of",
     "links_of_many",
     "may_read",
     "purge_unlinked",
     "register_policy",
+    "retire",
     "storage",
 ]

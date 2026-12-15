@@ -30,6 +30,7 @@ import {
   Skeleton,
   Snackbar,
 } from "../ui";
+import { AttachmentRow } from "./Attachments";
 import { LeaveStatus, daysText, rangeText, type Application } from "./common";
 
 export function ApplicationDetail() {
@@ -135,7 +136,7 @@ export function ApplicationDetail() {
           {a.reason ? <ListRow title={t("leaveReason")} value={a.reason} /> : null}
           <ListRow title={t("leaveSubmittedOn")} value={relativeTime(a.created_at)} />
           {a.attachments.map((f) => (
-            <ListRow key={f.id} title={t("leaveAttachments")} value={f.name} />
+            <AttachmentRow key={f.id} file={f} />
           ))}
           {a.resubmission_of ? <ListRow title={t("leaveResubmitOf")} chevron={false} /> : null}
         </ListGroup>

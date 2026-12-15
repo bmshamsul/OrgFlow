@@ -1,6 +1,10 @@
 import { adminEn } from "./strings.admin";
+import { attendanceEn } from "./strings.attendance";
+import { hrEn } from "./strings.hr";
 import { leaveEn } from "./strings.leave";
+import { jobsEn } from "./strings.jobs";
 import { manageEn } from "./strings.manage";
+import { pushEn } from "./strings.push";
 
 /**
  * User-facing strings (coding-standards.md 4: an i18n layer from the start; DR-12: English first).
@@ -219,7 +223,16 @@ const base = {
 
 export { base as baseEn };
 
-const en = { ...base, ...adminEn, ...manageEn, ...leaveEn } as const;
+const en = {
+  ...base,
+  ...adminEn,
+  ...manageEn,
+  ...leaveEn,
+  ...hrEn,
+  ...attendanceEn,
+  ...jobsEn,
+  ...pushEn,
+} as const;
 
 export type MessageKey = keyof typeof en;
 const dictionaries: Record<string, Record<MessageKey, string>> = { en };
