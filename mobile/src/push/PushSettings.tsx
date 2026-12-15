@@ -1,19 +1,20 @@
 /** Me > Notifications on this phone: turn push on or off for this phone, and say why it cannot be
  * turned on (not set up in this build, switched off for the organization, blocked by the phone). */
 import { useEffect, useState } from "react";
-import { View } from "react-native";
+import { AppState, Linking, View } from "react-native";
 
 import { useSession } from "../SessionContext";
 import { pushFeatureOn } from "../features";
 import { t } from "../strings";
 import { space } from "../theme";
-import { ErrorText, SectionCard, Txt } from "../ui";
+import { Button, ErrorText, SectionCard, Txt } from "../ui";
 import { SwitchRow } from "../ui/forms";
 import {
   disablePush,
   enablePush,
   getPreference,
   notificationPermission,
+  permissionState,
   pushBuild,
   type Enabled,
 } from "./push";
@@ -26,6 +27,28 @@ export function PushSettings() {
   const [on, setOn] = useState(false);
   const [problem, setProblem] = useState<Enabled | null>(null);
   const [busy, setBusy] = useState(false);
+  const [blocked, setBlocked] = useState(false);
+
+  // Denied for good: only the app's system settings can allow notifications. Looked at again
+  // whenever the person returns to the app (they may have changed it there).
+  useEffect(() => {
+    if (!userId || !featureOn || !configured) return undefined;
+    let cancelled = false;
+    const check = async () => {
+      const state = await permissionState();
+      if (cancelled) return;
+      setBlocked(state === "blocked");
+      if (state === "blocked") setOn(false);
+    };
+    void check();
+    const subscription = AppState.addEventListener("change", (next) => {
+      if (next === "active") void check();
+    });
+    return () => {
+      cancelled = true;
+      subscription.remove();
+    };
+  }, [userId, featureOn, configured]);
 
   useEffect(() => {
     if (!userId || !featureOn || !configured) return;
@@ -49,6 +72,7 @@ export function PushSettings() {
     if (next) {
       const result = await enablePush(userId);
       setOn(result === "ok");
+      if (result === "blocked") setBlocked((await permissionState()) === "blocked");
       if (result !== "ok") setProblem(result);
     } else {
       await disablePush(userId);
@@ -79,7 +103,17 @@ export function PushSettings() {
               }}
               testID="push-switch"
             />
-            {problem === "blocked" ? (
+            {blocked ? (
+              <View style={{ gap: space.sm }}>
+                <ErrorText testID="push-blocked-settings">{t("pushBlockedSettings")}</ErrorText>
+                <Button
+                  label={t("pushOpenSettings")}
+                  kind="tonal"
+                  onPress={() => void Linking.openSettings()}
+                  testID="push-open-settings"
+                />
+              </View>
+            ) : problem === "blocked" ? (
               <ErrorText testID="push-blocked">{t("pushBlocked")}</ErrorText>
             ) : problem ? (
               <ErrorText testID="push-failed">{t("pushFailed")}</ErrorText>

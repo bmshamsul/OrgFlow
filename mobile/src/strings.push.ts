@@ -8,6 +8,8 @@ export const pushEn = {
   pushOffForOrganization: "Push notifications are switched off for this organization.",
   pushBlocked:
     "Notifications are blocked for OrgFlow in the phone's settings. Allow them there to turn this on.",
+  pushBlockedSettings: "Notifications are blocked for OrgFlow in Android settings",
+  pushOpenSettings: "Open Android settings",
   pushFailed: "Push notifications could not be turned on. Try again later.",
   pushAskTitle: "Get notified on this phone?",
   pushAskBody:

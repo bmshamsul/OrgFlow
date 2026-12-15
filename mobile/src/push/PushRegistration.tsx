@@ -1,5 +1,5 @@
 /** Keeps this phone registered for push while a person is signed in, asks once (with an
- * explanation) on the second open, and opens the screen of a message that was tapped. Renders only
+ * explanation) right after the person lands on Home, and opens the screen of a message that was tapped. Renders only
  * the explanation dialog. */
 import * as Notifications from "expo-notifications";
 import { router } from "expo-router";
@@ -11,9 +11,9 @@ import { useUnread } from "../notifications/Unread";
 import { t } from "../strings";
 import { ConfirmDialog } from "../ui/forms";
 import {
-  countOpen,
   enablePush,
   getPreference,
+  permissionState,
   installForegroundHandler,
   pushBuild,
   routeForPush,
@@ -21,6 +21,9 @@ import {
   syncRegistration,
   watchTokenRefresh,
 } from "./push";
+
+/** Time given to Home to render before the explanation covers it. */
+export const ASK_DELAY_MS = 1000;
 
 export function PushRegistration() {
   const { me } = useSession();
@@ -59,19 +62,29 @@ export function PushRegistration() {
     return watchTokenRefresh(userId);
   }, [userId, featureOn]);
 
-  // Registration: refresh it on sign-in and start; ask once, on the second open.
+  // Registration: refresh it on sign-in and start. A person who has not decided yet (no stored
+  // choice) gets the explanation once, a moment after Home appears, then the system question. When
+  // Android no longer asks (denied for good) the explanation is skipped; Me explains and links to
+  // the app's settings.
   useEffect(() => {
-    if (!userId || !featureOn || !pushBuild().configured) return;
+    if (!userId || !featureOn || !pushBuild().configured) return undefined;
     let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     void (async () => {
-      const opens = await countOpen(userId);
       const preference = await getPreference(userId);
       if (cancelled) return;
-      if (preference === "on") void syncRegistration(userId);
-      else if (preference === null && opens >= 2) setAsking(true);
+      if (preference === "on") {
+        void syncRegistration(userId);
+      } else if (preference === null && (await permissionState()) !== "blocked") {
+        if (cancelled) return;
+        timer = setTimeout(() => {
+          if (!cancelled) setAsking(true);
+        }, ASK_DELAY_MS);
+      }
     })();
     return () => {
       cancelled = true;
+      if (timer) clearTimeout(timer);
     };
   }, [userId, featureOn]);
 

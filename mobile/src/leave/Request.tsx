@@ -1,8 +1,10 @@
-/** Request leave: the type, the dates and, for a type that allows it, a half day. The server counts
+/** Request leave: the type, the days (one calendar: tap a day, or a first and a last day) and, for a type that allows it, a half day. The server counts
  * the working days (weekly off days and holidays are left out) and says what the balance would be;
  * the form shows that live and submits only when the server says the request is possible. */
 import {
+  holidaysList,
   leaveMyApplicationsCreate,
+  leaveMyApplicationsList,
   leaveMyApplicationsGet,
   leaveMyApplicationsResubmit,
   leaveMyPreview,
@@ -16,11 +18,11 @@ import { StyleSheet, View } from "react-native";
 
 import { call, errorText, fieldErrors, useLoad, type Outcome } from "../admin/api";
 import { flash } from "../admin/flash";
+import { useSession } from "../SessionContext";
 import { t, type MessageKey } from "../strings";
 import { space } from "../theme";
 import {
   Button,
-  DateField,
   EmptyState,
   ErrorText,
   Notice,
@@ -34,7 +36,8 @@ import {
   type PickerOption,
 } from "../ui";
 import { AttachmentField } from "./Attachments";
-import { daysText, num, type Application } from "./common";
+import { num, type Application } from "./common";
+import { DayCalendar, dayKey, describeSelection, parseDay, type BookedDay } from "./DayCalendar";
 import type { UploadedFile } from "../files";
 
 type Preview = {
@@ -61,6 +64,7 @@ export function RequestLeave() {
     `again-${again ?? ""}`,
     Boolean(again),
   );
+  const { me } = useSession();
   const [typeId, setTypeId] = useState("");
   const [picking, setPicking] = useState(false);
   const [start, setStart] = useState("");
@@ -73,6 +77,36 @@ export function RequestLeave() {
   const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<Outcome<unknown> | null>(null);
+
+  // What the calendar marks: weekly days off, the holidays of the year shown, and the days of my
+  // pending and approved applications.
+  const [year, setYear] = useState(() => new Date().getFullYear());
+  const holidayList = useLoad(() => call(holidaysList({ query: { year } })), `holidays-${year}`);
+  const mine = useLoad(() => call(leaveMyApplicationsList({ query: { page_size: 100 } })), "mine");
+  const weeklyOff = useMemo(
+    () => new Set(me?.organization?.weekly_off_days ?? []),
+    [me?.organization?.weekly_off_days],
+  );
+  const holidayNames = useMemo(
+    () => new Map((holidayList.data ?? []).map((h) => [h.date, h.name] as const)),
+    [holidayList.data],
+  );
+  const booked = useMemo(() => {
+    const marks = new Map<string, BookedDay>();
+    for (const a of mine.data?.results ?? []) {
+      if (a.status !== "pending" && a.status !== "approved") continue;
+      if (again && a.id === again) continue;
+      for (
+        let day = parseDay(a.start_date), guard = 0;
+        dayKey(day) <= a.end_date && guard < 400;
+        day.setDate(day.getDate() + 1), guard += 1
+      ) {
+        const key = dayKey(day);
+        if (marks.get(key) !== "approved") marks.set(key, a.status as BookedDay);
+      }
+    }
+    return marks;
+  }, [mine.data, again]);
 
   const active = useMemo(() => (types.data ?? []).filter((x) => x.is_active), [types.data]);
   const type: LeaveType | undefined = active.find((x) => x.id === typeId);
@@ -193,53 +227,30 @@ export function RequestLeave() {
         }}
         testID="leave-type-picker"
       />
-      <DateField
-        label={t("leaveStart")}
-        value={start}
-        onChange={(v) => {
-          setStart(v);
-          if (!end || end < v || half) setEnd(v);
-        }}
-        error={fields.start_date}
-        testID="leave-start"
-      />
-      <DateField
-        label={t("leaveEnd")}
-        value={end}
-        onChange={setEnd}
-        error={fields.end_date}
-        testID="leave-end"
-      />
-      {type?.allows_half_day ? (
-        <SwitchRow
-          label={t("leaveHalfDay")}
-          help={t("leaveHalfDayHelp")}
-          value={half}
-          onChange={(v) => {
-            setHalf(v);
-            if (v && start) setEnd(start);
+      <View style={styles.days} testID="leave-days">
+        <Txt variant="label" accessibilityRole="header">
+          {t("leaveChooseDays")}
+        </Txt>
+        <Txt variant="secondary" tone="muted">
+          {t("leaveChooseDaysHelp")}
+        </Txt>
+        <DayCalendar
+          start={start}
+          end={end}
+          weeklyOff={weeklyOff}
+          holidays={holidayNames}
+          booked={booked}
+          onYear={setYear}
+          onChange={(first, last) => {
+            setStart(first);
+            setEnd(last);
+            if (first !== last) setHalf(false);
           }}
-          testID="leave-half"
         />
-      ) : null}
-      <TextField
-        label={t("leaveReason")}
-        helper={t("leaveReasonHelp")}
-        value={reason}
-        onChangeText={setReason}
-        multiline
-        error={fields.reason}
-        testID="leave-reason"
-      />
-
-      <AttachmentField
-        required={needsFile}
-        value={file}
-        onChange={setFile}
-        onBusy={setUploading}
-        error={fields.attachment_file_id}
-      />
-
+        {fields.start_date || fields.end_date ? (
+          <ErrorText>{fields.start_date ?? fields.end_date}</ErrorText>
+        ) : null}
+      </View>
       <View style={styles.preview} accessibilityLiveRegion="polite" testID="leave-preview">
         {!ready ? (
           <Txt variant="secondary" tone="muted">
@@ -254,7 +265,10 @@ export function RequestLeave() {
         ) : (
           <>
             <Txt variant="cardTitle" testID="leave-preview-days">
-              {`${t("leavePreviewDays")}: ${daysText(current.days)}`}
+              {`${describeSelection(start, end)}, ${t(
+                Number(current.days) === 1 ? "leaveWorkingDay" : "leaveWorkingDays",
+                { count: num(current.days) },
+              )}`}
             </Txt>
             {current.years.map((y) => (
               <Txt
@@ -279,6 +293,33 @@ export function RequestLeave() {
         )}
       </View>
 
+      {type?.allows_half_day && start && start === end ? (
+        <SwitchRow
+          label={t("leaveHalfDay")}
+          help={t("leaveHalfDayHelp")}
+          value={half}
+          onChange={setHalf}
+          testID="leave-half"
+        />
+      ) : null}
+      <TextField
+        label={t("leaveReason")}
+        helper={t("leaveReasonHelp")}
+        value={reason}
+        onChangeText={setReason}
+        multiline
+        error={fields.reason}
+        testID="leave-reason"
+      />
+
+      <AttachmentField
+        required={needsFile}
+        value={file}
+        onChange={setFile}
+        onBusy={setUploading}
+        error={fields.attachment_file_id}
+      />
+
       {current?.notice_only ? (
         <Notice testID="leave-notice-note">{t("leaveNoticeNote")}</Notice>
       ) : null}
@@ -297,4 +338,4 @@ export function RequestLeave() {
   );
 }
 
-const styles = StyleSheet.create({ preview: { gap: space.xs } });
+const styles = StyleSheet.create({ preview: { gap: space.xs }, days: { gap: space.xs } });
