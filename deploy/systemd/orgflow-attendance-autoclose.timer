@@ -1,0 +1,12 @@
+[Unit]
+Description=Hourly closing of attendance check-ins left open too long
+
+[Timer]
+# The command closes only check-ins older than the configured number of hours, so running it
+# every hour is enough and running it twice does nothing. Skipped while Attendance is off.
+OnCalendar=hourly
+RandomizedDelaySec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

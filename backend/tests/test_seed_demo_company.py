@@ -79,3 +79,38 @@ def test_the_demo_company_can_test_escalation_and_leave_notices(tmp_path: Path) 
     chairman = User.objects.get(email="chairman@meghna.test")
     notice = leave.apply(chairman.employee_id, {k: str(v) for k, v in data.items()}, user=chairman)
     assert ApprovalRequest.objects.get(pk=str(notice.approval_request_id)).is_notice
+
+
+def test_the_demo_company_has_attendance_setup_and_access_levels(tmp_path: Path) -> None:
+    from io import StringIO
+
+    from orgflow.modules.accounts.models import Role
+    from orgflow.modules.attendance.config import get_settings
+    from orgflow.modules.attendance.models import AttendanceRecord, BranchGeofence, Shift
+
+    call_command("seed_demo_company", passwords_file=str(tmp_path / "accounts.txt"))
+    general = Shift.objects.get(name="General")
+    assert (general.start_time.hour, general.end_time.hour) == (9, 18)
+    assert get_settings().default_shift_id == general.pk
+    assert BranchGeofence.objects.get().branch.name == "Head Office"
+
+    def grants(level: str) -> set[str]:
+        return {
+            g.permission.code
+            for g in Role.objects.get(name=level).grants.select_related("permission")
+            if g.permission.code.startswith("attendance.")
+        }
+
+    assert grants("Employee") == {
+        "attendance.record.checkin",
+        "attendance.record.view",
+        "attendance.correction.request",
+    }
+    assert {"attendance.record.view", "attendance.correction.approve"} <= grants("Line Manager")
+    assert {"attendance.record.manage", "attendance.shift.manage", "attendance.report.view"} <= (
+        grants("HR Officer")
+    )
+    assert "attendance.settings.manage" in grants("HR Manager")
+    assert not any(c.endswith(".manage") for c in grants("Branch Manager"))
+    call_command("seed_demo_attendance_history", stdout=StringIO())
+    assert AttendanceRecord.objects.exists()

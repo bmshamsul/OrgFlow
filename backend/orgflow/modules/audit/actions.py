@@ -111,6 +111,22 @@ _ENTRIES: tuple[tuple[str, str], ...] = (
     ("onboarding_checklist.reopen", "A finished onboarding checklist has open tasks again."),
     ("onboarding_checklist.cancel", "An onboarding checklist was cancelled."),
     ("onboarding_task.update", "An onboarding task was marked done or not done, or noted."),
+    # Attendance (P2-D). Routine check-ins and check-outs are not audited: the record is the trail.
+    ("attendance_record.manual", "An attendance record was added on behalf of an employee."),
+    ("attendance_record.auto_close", "An open check-in was closed automatically (incomplete)."),
+    ("attendance_correction.create", "An attendance correction was requested."),
+    ("attendance_correction.approve", "An attendance correction was approved and applied."),
+    ("attendance_correction.reject", "An attendance correction was rejected."),
+    ("attendance_correction.cancel", "An attendance correction was withdrawn."),
+    ("attendance_shift.create", "A shift was created."),
+    ("attendance_shift.update", "A shift was changed."),
+    ("attendance_shift.delete", "An unused shift was deleted."),
+    ("attendance_shift_assignment.create", "An employee was given a shift."),
+    ("attendance_shift_assignment.update", "A shift assignment was ended or changed."),
+    ("attendance_shift_assignment.delete", "A shift assignment that had not started was removed."),
+    ("attendance_settings.update", "Attendance settings changed."),
+    ("attendance_geofence.set", "The check-in area of a branch was set or changed."),
+    ("attendance_geofence.remove", "The check-in area of a branch was removed."),
 )
 
 KNOWN_ACTIONS: dict[str, str] = dict(_ENTRIES)

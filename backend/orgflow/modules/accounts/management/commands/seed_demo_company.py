@@ -55,6 +55,9 @@ LEVELS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("hr.document.view", "own"),
             ("hr.history.view", "own"),
             ("hr.onboarding.view", "own"),
+            ("attendance.record.checkin", "own"),
+            ("attendance.record.view", "own"),
+            ("attendance.correction.request", "own"),
         ),
     ),
     "Line Manager": (
@@ -64,6 +67,8 @@ LEVELS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("leave.application.view", "reports"),
             ("leave.application.approve", "reports"),
             ("leave.balance.view", "reports"),
+            ("attendance.record.view", "reports"),
+            ("attendance.correction.approve", "reports"),
         ),
     ),
     "Department Head": (
@@ -76,6 +81,8 @@ LEVELS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("leave.report.view", "department"),
             ("hr.profile.view", "department"),
             ("hr.history.view", "department"),
+            ("attendance.record.view", "department"),
+            ("attendance.correction.approve", "department"),
         ),
     ),
     "Branch Manager": (
@@ -89,6 +96,8 @@ LEVELS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("leave.report.view", "branch"),
             ("hr.profile.view", "branch"),
             ("hr.history.view", "branch"),
+            ("attendance.record.view", "branch"),
+            ("attendance.correction.approve", "branch"),
         ),
     ),
     "HR Manager": (
@@ -118,6 +127,11 @@ LEVELS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("hr.history.manage", "organization"),
             ("hr.onboarding.view", "organization"),
             ("hr.onboarding.manage", "organization"),
+            ("attendance.record.view", "organization"),
+            ("attendance.record.manage", "organization"),
+            ("attendance.shift.manage", "organization"),
+            ("attendance.settings.manage", "organization"),
+            ("attendance.report.view", "organization"),
         ),
     ),
     "HR Officer": (
@@ -138,6 +152,10 @@ LEVELS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("hr.history.view", "organization"),
             ("hr.onboarding.view", "organization"),
             ("hr.onboarding.manage", "organization"),
+            ("attendance.record.view", "organization"),
+            ("attendance.record.manage", "organization"),
+            ("attendance.shift.manage", "organization"),
+            ("attendance.report.view", "organization"),
         ),
     ),
     "Management": (
@@ -147,6 +165,8 @@ LEVELS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("leave.application.view", "organization"),
             ("leave.balance.view", "organization"),
             ("leave.report.view", "organization"),
+            ("attendance.record.view", "organization"),
+            ("attendance.report.view", "organization"),
         ),
     ),
 }
@@ -388,4 +408,6 @@ class Command(BaseCommand):
             )
         if "seed_demo_hr" in get_commands():
             call_command("seed_demo_hr", stdout=self.stdout)
+        if "seed_demo_attendance" in get_commands():
+            call_command("seed_demo_attendance", stdout=self.stdout)
         return created

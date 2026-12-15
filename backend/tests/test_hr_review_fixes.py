@@ -101,7 +101,10 @@ def test_field_management_is_sensitive_and_listed_in_the_sensitive_access_report
     assert report.status_code == 200
     by_code = {row["permission"]: row["users"] for row in report.json()["results"]}
     assert [u["email"] for u in by_code["hr.field.manage"]] == [hw.user("alice").email]
-    listed = {p["code"]: p for p in hw.client("dan").get(f"{V}permissions").json()["results"]}
+    listed = {
+        p["code"]: p
+        for p in hw.client("dan").get(f"{V}permissions?page_size=100").json()["results"]
+    }
     assert listed["hr.field.manage"]["sensitive"] is True
     # The Administrator role does not carry it.
     assert "hr.field.manage" not in hw.client("dan").get(f"{V}me").json()["permissions"]

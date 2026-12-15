@@ -92,6 +92,11 @@ def employees_on_leave(employee_ids: Collection[Any], on: dt.date) -> set[Any]:
     )
 
 
+def holidays_between(start: dt.date, end: dt.date) -> set[dt.date]:
+    """The holiday dates from ``start`` to ``end`` (asked by Attendance through a provider)."""
+    return set(Holiday.objects.filter(date__range=(start, end)).values_list("date", flat=True))
+
+
 def today() -> dt.date:
     """Today's date in the organization's time zone."""
     try:

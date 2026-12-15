@@ -866,6 +866,192 @@ MATRIX: dict[tuple[str, str], Spec] = {
     ("GET", "api/v1/hr/me/onboarding/tasks"): Spec(
         "authenticated", path=lambda c, i: V + "hr/me/onboarding/tasks"
     ),
+    # Attendance (P2-D)
+    ("GET", "api/v1/attendance/me/today"): Spec(
+        "org", "attendance.record.checkin", path=lambda c, i: V + "attendance/me/today"
+    ),
+    ("POST", "api/v1/attendance/me/check-in"): Spec(
+        "org",
+        "attendance.record.checkin",
+        path=lambda c, i: V + "attendance/me/check-in",
+        data=lambda c, i: _bob_open(c, False),
+        ok=201,
+        reason="routine check-ins are not audited: the record is the trail",
+    ),
+    ("POST", "api/v1/attendance/me/check-out"): Spec(
+        "org",
+        "attendance.record.checkin",
+        path=lambda c, i: V + "attendance/me/check-out",
+        data=lambda c, i: _bob_open(c, True),
+    ),
+    ("GET", "api/v1/attendance/me/history"): Spec(
+        "org", "attendance.record.checkin", path=lambda c, i: V + "attendance/me/history"
+    ),
+    ("GET", "api/v1/attendance/me/corrections"): Spec(
+        "org", "attendance.correction.request", path=lambda c, i: V + "attendance/me/corrections"
+    ),
+    ("POST", "api/v1/attendance/me/corrections"): Spec(
+        "org",
+        "attendance.correction.request",
+        path=lambda c, i: V + "attendance/me/corrections",
+        data=lambda c, i: _correction_data(10),
+        ok=201,
+        writes=True,
+    ),
+    ("GET", "api/v1/attendance/me/corrections/<str:correction_id>"): Spec(
+        "org",
+        "attendance.correction.request",
+        path=lambda c, i: f"{V}attendance/me/corrections/{c.target['bob_corr'].pk}",
+    ),
+    ("POST", "api/v1/attendance/me/corrections/<str:correction_id>/cancel"): Spec(
+        "org",
+        "attendance.correction.request",
+        path=lambda c, i: f"{V}attendance/me/corrections/{c.target['bob_corr2'].pk}/cancel",
+        writes=True,
+    ),
+    ("GET", "api/v1/attendance/board"): Spec(
+        "list", "attendance.record.view", path=lambda c, i: V + "attendance/board"
+    ),
+    ("GET", "api/v1/attendance/employees/<str:employee_id>/history"): Spec(
+        "record",
+        "attendance.record.view",
+        path=lambda c, i: f"{V}attendance/employees/{emp(c, i).pk}/history",
+    ),
+    ("POST", "api/v1/attendance/employees/<str:employee_id>/records"): Spec(
+        "record",
+        "attendance.record.manage",
+        path=lambda c, i: f"{V}attendance/employees/{emp(c, i).pk}/records",
+        data=lambda c, i: {
+            "check_in_at": _days_ago(1, "09:00"),
+            "check_out_at": _days_ago(1, "17:00"),
+            "note": "No phone",
+        },
+        ok=201,
+        writes=True,
+    ),
+    ("GET", "api/v1/attendance/corrections"): Spec(
+        "list", "attendance.record.view", path=lambda c, i: V + "attendance/corrections"
+    ),
+    ("POST", "api/v1/attendance/corrections"): Spec(
+        "record",
+        "attendance.record.manage",
+        path=lambda c, i: V + "attendance/corrections",
+        data=lambda c, i: {**_correction_data(12), "employee_id": str(emp(c, i).pk)},
+        ok=201,
+        writes=True,
+    ),
+    ("GET", "api/v1/attendance/corrections/<str:correction_id>"): Spec(
+        "record",
+        "attendance.record.view",
+        path=lambda c, i: (
+            f"{V}attendance/corrections/{c.target['hana_corr' if i else 'carol_corr'].pk}"
+        ),
+    ),
+    ("POST", "api/v1/attendance/corrections/<str:correction_id>/cancel"): Spec(
+        "record",
+        "attendance.record.manage",
+        path=lambda c, i: (
+            f"{V}attendance/corrections/{c.target['hana_corr' if i else 'carol_corr'].pk}/cancel"
+        ),
+        writes=True,
+    ),
+    ("GET", "api/v1/attendance/shifts"): Spec(
+        "org", "attendance.shift.manage", path=lambda c, i: V + "attendance/shifts"
+    ),
+    ("POST", "api/v1/attendance/shifts"): Spec(
+        "org",
+        "attendance.shift.manage",
+        path=lambda c, i: V + "attendance/shifts",
+        data=lambda c, i: {"name": "Late", "start_time": "12:00", "end_time": "20:00"},
+        ok=201,
+        writes=True,
+    ),
+    ("GET", "api/v1/attendance/shifts/<str:shift_id>"): Spec(
+        "org",
+        "attendance.shift.manage",
+        path=lambda c, i: f"{V}attendance/shifts/{c.target['shift'].pk}",
+    ),
+    ("PATCH", "api/v1/attendance/shifts/<str:shift_id>"): Spec(
+        "org",
+        "attendance.shift.manage",
+        path=lambda c, i: f"{V}attendance/shifts/{c.target['shift'].pk}",
+        data=lambda c, i: {"break_minutes": 30},
+        writes=True,
+    ),
+    ("DELETE", "api/v1/attendance/shifts/<str:shift_id>"): Spec(
+        "org",
+        "attendance.shift.manage",
+        path=lambda c, i: f"{V}attendance/shifts/{c.target['spare_shift'].pk}",
+        ok=204,
+        writes=True,
+    ),
+    ("GET", "api/v1/attendance/shift-assignments"): Spec(
+        "org", "attendance.shift.manage", path=lambda c, i: V + "attendance/shift-assignments"
+    ),
+    ("POST", "api/v1/attendance/shift-assignments"): Spec(
+        "org",
+        "attendance.shift.manage",
+        path=lambda c, i: V + "attendance/shift-assignments",
+        data=lambda c, i: {
+            "employee_ids": [str(c.w.employees["carol"].pk)],
+            "shift_id": str(c.target["shift"].pk),
+            "valid_from": "2098-01-01",
+        },
+        ok=201,
+        writes=True,
+    ),
+    ("PATCH", "api/v1/attendance/shift-assignments/<str:assignment_id>"): Spec(
+        "org",
+        "attendance.shift.manage",
+        path=lambda c, i: f"{V}attendance/shift-assignments/{c.target['shift_assignment'].pk}",
+        data=lambda c, i: {"valid_to": "2099-12-31"},
+        writes=True,
+    ),
+    ("DELETE", "api/v1/attendance/shift-assignments/<str:assignment_id>"): Spec(
+        "org",
+        "attendance.shift.manage",
+        path=lambda c, i: f"{V}attendance/shift-assignments/{c.target['shift_assignment'].pk}",
+        ok=204,
+        writes=True,
+    ),
+    ("GET", "api/v1/attendance/settings"): Spec(
+        "org", "attendance.settings.manage", path=lambda c, i: V + "attendance/settings"
+    ),
+    ("PATCH", "api/v1/attendance/settings"): Spec(
+        "org",
+        "attendance.settings.manage",
+        path=lambda c, i: V + "attendance/settings",
+        data=lambda c, i: {"late_after_minutes": 10},
+        writes=True,
+    ),
+    ("GET", "api/v1/attendance/geofences"): Spec(
+        "org", "attendance.settings.manage", path=lambda c, i: V + "attendance/geofences"
+    ),
+    ("PUT", "api/v1/attendance/branches/<str:branch_id>/geofence"): Spec(
+        "org",
+        "attendance.settings.manage",
+        path=lambda c, i: f"{V}attendance/branches/{c.w.branches['HQ'].pk}/geofence",
+        data=lambda c, i: {"latitude": 23.78, "longitude": 90.41, "radius_m": 250},
+        writes=True,
+    ),
+    ("DELETE", "api/v1/attendance/branches/<str:branch_id>/geofence"): Spec(
+        "org",
+        "attendance.settings.manage",
+        path=lambda c, i: f"{V}attendance/branches/{c.w.branches['HQ'].pk}/geofence",
+        ok=204,
+        writes=True,
+    ),
+    ("GET", "api/v1/attendance/reports/monthly"): Spec(
+        "list", "attendance.report.view", path=lambda c, i: V + "attendance/reports/monthly"
+    ),
+    ("GET", "api/v1/attendance/reports/monthly/export"): Spec(
+        "list",
+        "attendance.report.view",
+        path=lambda c, i: V + "attendance/reports/monthly/export",
+    ),
+    ("GET", "api/v1/attendance/inputs"): Spec(
+        "list", "attendance.report.view", path=lambda c, i: V + "attendance/inputs"
+    ),
 }
 
 
@@ -936,6 +1122,7 @@ def _ctx() -> Ctx:
     people.deactivate_employee(c.target["gone"].pk)
     _leave_setup(c)
     _hr_setup(c)
+    _attendance_setup(c)
     return c
 
 
@@ -1015,6 +1202,73 @@ def _hr_setup(c: Ctx) -> None:
         c.target[key] = hr_onboarding.start_checklist(
             who.pk, c.target["hr_template"].pk, actor=SYSTEM_ACTOR
         )
+
+
+def _days_ago(days: int, time: str) -> str:
+    day = dt.date.today() - dt.timedelta(days=days)
+    return f"{day}T{time}:00Z"
+
+
+def _correction_data(days: int) -> dict[str, str]:
+    return {
+        "work_date": str(dt.date.today() - dt.timedelta(days=days)),
+        "check_in_at": _days_ago(days, "09:00"),
+        "check_out_at": _days_ago(days, "17:00"),
+        "reason": "Phone was off",
+    }
+
+
+def _bob_open(c: Ctx, want_open: bool) -> dict[str, Any]:
+    """Make Bob checked out (for the check-in route) or checked in (for the check-out route)
+    directly, so the call works whatever the module state is."""
+    from orgflow.common import clock
+    from orgflow.modules.attendance.models import AttendanceRecord
+
+    bob = c.w.employees["bob"]
+    AttendanceRecord.objects.filter(employee=bob).delete()
+    if want_open:
+        now = clock.now() - dt.timedelta(hours=1)
+        AttendanceRecord.objects.create(
+            employee=bob, work_date=now.date(), check_in_at=now, source="mobile", received_at=now
+        )
+    return {}
+
+
+def _attendance_setup(c: Ctx) -> None:
+    """Attendance enabled with shifts, a check-in area and corrections of Bob, Hana and Carol."""
+    from orgflow.modules.attendance import config as attendance_config
+    from orgflow.modules.attendance import corrections as attendance_corrections
+    from orgflow.modules.audit.interface import SYSTEM_ACTOR
+    from orgflow.modules.modules import services as module_services
+
+    module_services.set_module("attendance", True, actor=SYSTEM_ACTOR)
+    c.target["shift"] = attendance_config.create_shift(
+        {"name": "General", "start_time": "09:00", "end_time": "18:00"}
+    )
+    c.target["spare_shift"] = attendance_config.create_shift(
+        {"name": "Spare", "start_time": "10:00", "end_time": "16:00"}
+    )
+    attendance_config.update_settings({"default_shift_id": str(c.target["shift"].pk)})
+    c.target["shift_assignment"] = attendance_config.assign_shift(
+        {
+            "employee_ids": [str(c.target["hana"].pk)],
+            "shift_id": str(c.target["shift"].pk),
+            "valid_from": "2099-01-01",
+        }
+    )[0]
+    attendance_config.set_geofence(
+        c.w.branches["HQ"].pk, {"latitude": 23.78, "longitude": 90.41, "radius_m": 200}
+    )
+
+    def correction(user: User, days: int) -> Any:
+        return attendance_corrections.request_correction(
+            user.employee_id, _correction_data(days), user=user
+        )
+
+    c.target["bob_corr"] = correction(c.w.users["bob"], 5)
+    c.target["bob_corr2"] = correction(c.w.users["bob"], 6)
+    c.target["hana_corr"] = correction(c.target["hana_user"], 4)
+    c.target["carol_corr"] = correction(c.w.users["carol"], 4)
 
 
 def _holder(c: Ctx, spec: Spec) -> User:
