@@ -133,6 +133,7 @@ export const ADMIN: Me = {
     language: "en",
     base_currency: "USD",
     weekly_off_days: [],
+    push_preview: "minimal",
   },
   minimum_app_version: "0.0.0",
 };

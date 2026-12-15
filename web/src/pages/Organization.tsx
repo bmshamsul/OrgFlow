@@ -14,6 +14,7 @@ import {
   Loading,
   Page,
   SectionCard,
+  SelectField,
   TextField,
   fieldError,
 } from "../components/ui";
@@ -33,6 +34,7 @@ const PROFILE = ["name", "legal_name", "email", "phone", "address", "website"] a
 const SETTINGS = ["country", "base_currency", "timezone", "language"] as const;
 type Form = Record<(typeof PROFILE)[number] | (typeof SETTINGS)[number], string> & {
   weekly_off_days: string[];
+  push_preview: string;
 };
 
 const LABELS = {
@@ -68,6 +70,7 @@ function toForm(o: Organization): Form {
     timezone: o.timezone,
     language: o.language,
     weekly_off_days: o.weekly_off_days,
+    push_preview: o.push_preview,
   };
 }
 
@@ -110,6 +113,7 @@ export function OrganizationPage() {
     if (canSettings) {
       for (const key of SETTINGS) body[key] = form[key];
       body.weekly_off_days = form.weekly_off_days;
+      body.push_preview = form.push_preview;
     }
     save.mutate(body);
   }
@@ -182,6 +186,18 @@ export function OrganizationPage() {
               ))}
             </div>
           </fieldset>
+          <SelectField
+            label={t("pushPreview")}
+            value={form.push_preview}
+            disabled={!canSettings}
+            onChange={(e) => setForm({ ...form, push_preview: e.target.value })}
+            options={[
+              { value: "minimal", label: t("pushPreviewMinimal") },
+              { value: "title", label: t("pushPreviewTitle") },
+            ]}
+            error={fieldError(save.error, "push_preview")}
+          />
+          <p className="field-hint">{t("pushPreviewHelp")}</p>
         </SectionCard>
         {canEdit ? (
           <div className="form-actions form-actions-end">

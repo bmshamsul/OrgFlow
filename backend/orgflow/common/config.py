@@ -7,7 +7,7 @@ Messages name the variable but never include its value.
 
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
 from django.core.exceptions import ImproperlyConfigured
@@ -28,6 +28,7 @@ DEFAULT_FILES_MAX_BYTES = 10 * 1024 * 1024
 MAX_FILES_MAX_BYTES = 100 * 1024 * 1024
 DEFAULT_UNATTACHED_COUNT = 20
 DEFAULT_UNATTACHED_BYTES = 100 * 1024 * 1024
+DEFAULT_EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send"
 
 
 def _positive_int(
@@ -71,6 +72,10 @@ class Config:
     files_allowed_types: tuple[str, ...]
     files_unattached_max_count: int
     files_unattached_max_bytes: int
+    # Push delivery through the Expo push service (DR-07). The access token is optional and secret.
+    push_enabled: bool = True
+    expo_push_url: str = DEFAULT_EXPO_PUSH_URL
+    expo_access_token: str = field(default="", repr=False)
 
     @property
     def email_configured(self) -> bool:
@@ -224,6 +229,21 @@ def load_config(env: Mapping[str, str]) -> Config:
         env, "ORGFLOW_FILES_UNATTACHED_MAX_BYTES", DEFAULT_UNATTACHED_BYTES, 10**11, problems
     )
 
+    push_enabled = _bool(env, "ORGFLOW_PUSH_ENABLED", True, problems)
+    expo_push_url = env.get("ORGFLOW_EXPO_PUSH_URL", "").strip() or DEFAULT_EXPO_PUSH_URL
+    push_parts = urlsplit(expo_push_url)
+    if (
+        push_parts.scheme not in ("https", "http")
+        or not push_parts.hostname
+        or push_parts.username
+        or not push_parts.path.endswith("/send")
+        or (production and push_parts.scheme != "https")
+    ):
+        problems.append(
+            "ORGFLOW_EXPO_PUSH_URL must be an https URL ending in /send"
+            " (http is accepted outside production)"
+        )
+
     if problems:
         raise ImproperlyConfigured(
             "OrgFlow refuses to start; fix the environment:\n- " + "\n- ".join(problems)
@@ -256,4 +276,7 @@ def load_config(env: Mapping[str, str]) -> Config:
         files_allowed_types=files_allowed_types,
         files_unattached_max_count=files_unattached_max_count,
         files_unattached_max_bytes=files_unattached_max_bytes,
+        push_enabled=push_enabled,
+        expo_push_url=expo_push_url,
+        expo_access_token=env.get("ORGFLOW_EXPO_ACCESS_TOKEN", "").strip(),
     )

@@ -2,6 +2,7 @@ import { Stack } from "expo-router";
 
 import { AttendanceSync } from "../../src/attendance/sync";
 import { UnreadProvider } from "../../src/notifications/Unread";
+import { PushRegistration } from "../../src/push/PushRegistration";
 import { t } from "../../src/strings";
 import { fonts, useTheme } from "../../src/theme";
 
@@ -11,6 +12,7 @@ export default function SignedInLayout() {
   return (
     <UnreadProvider>
       <AttendanceSync />
+      <PushRegistration />
       <Stack
         screenOptions={{
           headerStyle: { backgroundColor: theme.surface },

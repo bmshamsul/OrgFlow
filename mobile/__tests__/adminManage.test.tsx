@@ -140,6 +140,7 @@ describe("organization settings", () => {
       timezone: "Asia/Dhaka",
       language: "en",
       weekly_off_days: ["friday"],
+      push_preview: "minimal",
       updated_at: "2026-12-01T00:00:00Z",
     };
   });
@@ -162,6 +163,8 @@ describe("organization settings", () => {
     await fireEvent.press(await screen.findByTestId("picker-org-country-option-IN"));
     // Days off: Friday off, Saturday on.
     await fireEvent.press(screen.getByTestId("weekday-saturday"));
+    // What a push message shows: the notification title instead of the default.
+    await fireEvent.press(screen.getByTestId("push-preview-title"));
     await fireEvent.press(screen.getByTestId("org-save"));
 
     expect(await screen.findByText("Organization saved")).toBeTruthy();
@@ -179,6 +182,7 @@ describe("organization settings", () => {
       timezone: "Europe/London",
       language: "bn",
       weekly_off_days: ["friday", "saturday"],
+      push_preview: "title",
     });
     // The session reloads /me so the rest of the app sees the new settings.
     expect(server.requests.filter((r) => r.path === "/api/v1/me").length).toBeGreaterThan(1);

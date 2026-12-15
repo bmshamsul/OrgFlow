@@ -2450,3 +2450,20 @@ h2.profile-name {
     width: 100%;
   }
 }
+
+.push-status {
+  margin-bottom: 16px;
+}
+.push-status-line {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 0 0 8px;
+}
+.push-status-line svg {
+  flex: none;
+  margin-top: 2px;
+}
+.push-status p.muted {
+  margin: 0;
+}

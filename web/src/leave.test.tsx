@@ -223,6 +223,54 @@ describe("notifications", () => {
     await waitFor(() => expect(marked).toBe(true));
   });
 
+  it("says whether push is on for the organization, and that the web sends none", async () => {
+    server.use(
+      meHandler(withLeave(APPLY)),
+      ...background(),
+      http.get("*/api/v1/notifications", () => page([])),
+    );
+    renderApp("/notifications");
+    expect((await screen.findByTestId("push-status")).textContent).toContain(
+      "Push notifications are on for this organization.",
+    );
+    expect(screen.getByTestId("push-preview-note").textContent).toContain(
+      "only says there is something new",
+    );
+    expect(screen.getByTestId("push-preview-note").textContent).toContain("sends no push messages");
+  });
+
+  it("names the title preview when the organization chose it", async () => {
+    const me = withLeave(APPLY);
+    server.use(
+      meHandler({ ...me, organization: { ...me.organization!, push_preview: "title" } }),
+      ...background(),
+      http.get("*/api/v1/notifications", () => page([])),
+    );
+    renderApp("/notifications");
+    expect((await screen.findByTestId("push-preview-note")).textContent).toContain(
+      "shows the notification title",
+    );
+  });
+
+  it("says push is off when the feature is switched off", async () => {
+    const me = withLeave(APPLY);
+    server.use(
+      meHandler({
+        ...me,
+        modules: me.modules.map((m) =>
+          m.key === "notifications" ? { ...m, features: ["notifications.in-app"] } : m,
+        ),
+      }),
+      ...background(),
+      http.get("*/api/v1/notifications", () => page([])),
+    );
+    renderApp("/notifications");
+    expect((await screen.findByTestId("push-status")).textContent).toContain(
+      "Push notifications are switched off for this organization.",
+    );
+    expect(screen.queryByTestId("push-preview-note")).toBeNull();
+  });
+
   it("says so when there is nothing", async () => {
     server.use(
       meHandler(withLeave(APPLY)),

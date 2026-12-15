@@ -13,6 +13,7 @@ import { useState } from "react";
 import { Link, useParams } from "react-router";
 
 import { ApiError, call } from "../api";
+import { readBrowserPosition } from "../geolocation";
 import {
   AttendanceCalendar,
   CorrectionDialog,
@@ -77,15 +78,25 @@ function TodayCard({ today, mayManageSettings }: { today: AttToday; mayManageSet
   const zone = today.time_zone || "UTC";
   const open = today.open_record;
   const day = today.day;
+  // Whether the last press sent a position (null before any press): a short note when it did not.
+  const [shared, setShared] = useState<boolean | null>(null);
   const checkIn = useMutation({
-    mutationFn: () => call(attendanceMyCheckIn({ body: {} })),
+    mutationFn: async () => {
+      const position = await readBrowserPosition();
+      setShared(position !== null);
+      return call(attendanceMyCheckIn({ body: position ?? {} }));
+    },
     onSuccess: () => {
       toast(t("attCheckedInToast"));
       invalidateAttendance(queryClient);
     },
   });
   const checkOut = useMutation({
-    mutationFn: () => call(attendanceMyCheckOut({ body: {} })),
+    mutationFn: async () => {
+      const position = await readBrowserPosition();
+      setShared(position !== null);
+      return call(attendanceMyCheckOut({ body: position ?? {} }));
+    },
     onSuccess: () => {
       toast(t("attCheckedOutToast"));
       invalidateAttendance(queryClient);
@@ -148,6 +159,11 @@ function TodayCard({ today, mayManageSettings }: { today: AttToday; mayManageSet
         </div>
       </div>
       <ErrorBanner error={checkIn.error ?? checkOut.error} />
+      {shared === false && (checkIn.isSuccess || checkOut.isSuccess) ? (
+        <p className="att-location-note" role="status">
+          {t("attLocationNotShared")}
+        </p>
+      ) : null}
       {!today.web_checkin_enabled ? (
         <div className="att-phone-note">
           <Smartphone size={18} aria-hidden="true" />

@@ -1500,6 +1500,8 @@ test("an employee checks in and out and the manager sees them on the team board"
   await employee.getByRole("button", { name: "Check in" }).click();
   await expect(employee.getByText("Checked in", { exact: true })).toBeVisible();
   await expect(employee.getByText(/^Checked in at \d\d:\d\d$/)).toBeVisible();
+  // The browser shared its position, so there is no "not shared" note.
+  await expect(employee.getByText(/Your location was not shared/)).toHaveCount(0);
   await expect(employee.getByRole("button", { name: "Check out" })).toBeVisible();
   await expect(employee.getByRole("button", { name: "Check in" })).toHaveCount(0);
   await expectAccessible(employee);

@@ -1168,6 +1168,7 @@ export type MeOrganization = {
     language: string;
     base_currency: string;
     weekly_off_days: Array<string>;
+    push_preview: string;
 };
 
 export type MeRole = {
@@ -1273,6 +1274,7 @@ export type Organization = {
     timezone: string;
     language: string;
     weekly_off_days: Array<string>;
+    push_preview: string;
     updated_at: string;
 };
 
@@ -1432,6 +1434,7 @@ export type PatchedOrganizationUpdate = {
     timezone?: string;
     language?: string;
     weekly_off_days?: Array<string>;
+    push_preview?: string;
 };
 
 export type PatchedRoleWrite = {
@@ -1461,6 +1464,20 @@ export type PermissionPage = {
     page: number;
     page_size: number;
     results: Array<Permission>;
+};
+
+export type PushDevice = {
+    id: string;
+    platform: string;
+    app_version: string;
+    last_seen_at: string;
+    is_active: boolean;
+};
+
+export type PushDeviceRegister = {
+    expo_token: string;
+    platform?: string;
+    app_version?: string;
 };
 
 export type ReadAll = {
@@ -5731,6 +5748,59 @@ export type NotificationsReadResponses = {
 };
 
 export type NotificationsReadResponse = NotificationsReadResponses[keyof NotificationsReadResponses];
+
+export type NotificationsDevicesRegisterData = {
+    body: PushDeviceRegister;
+    path?: never;
+    query?: never;
+    url: '/api/v1/notifications/devices';
+};
+
+export type NotificationsDevicesRegisterErrors = {
+    /**
+     * VALIDATION_FAILED
+     */
+    400: ErrorResponse;
+    /**
+     * FEATURE_DISABLED
+     */
+    403: ErrorResponse;
+};
+
+export type NotificationsDevicesRegisterError = NotificationsDevicesRegisterErrors[keyof NotificationsDevicesRegisterErrors];
+
+export type NotificationsDevicesRegisterResponses = {
+    200: PushDevice;
+};
+
+export type NotificationsDevicesRegisterResponse = NotificationsDevicesRegisterResponses[keyof NotificationsDevicesRegisterResponses];
+
+export type NotificationsDevicesDeleteData = {
+    body?: never;
+    path: {
+        device_id: string;
+    };
+    query?: never;
+    url: '/api/v1/notifications/devices/{device_id}';
+};
+
+export type NotificationsDevicesDeleteErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type NotificationsDevicesDeleteError = NotificationsDevicesDeleteErrors[keyof NotificationsDevicesDeleteErrors];
+
+export type NotificationsDevicesDeleteResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type NotificationsDevicesDeleteResponse = NotificationsDevicesDeleteResponses[keyof NotificationsDevicesDeleteResponses];
 
 export type NotificationsReadAllData = {
     body?: never;

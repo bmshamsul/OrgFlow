@@ -80,6 +80,11 @@ ORGFLOW_FILES_ALLOWED_TYPES = CONFIG.files_allowed_types
 ORGFLOW_FILES_UNATTACHED_MAX_COUNT = CONFIG.files_unattached_max_count
 ORGFLOW_FILES_UNATTACHED_MAX_BYTES = CONFIG.files_unattached_max_bytes
 
+# Push delivery (platform service `notifications`, feature notifications.push, DR-07).
+ORGFLOW_PUSH_ENABLED = CONFIG.push_enabled
+ORGFLOW_EXPO_PUSH_URL = CONFIG.expo_push_url
+ORGFLOW_EXPO_ACCESS_TOKEN = CONFIG.expo_access_token
+
 MIDDLEWARE = [
     "orgflow.common.middleware.RequestIdMiddleware",
     "orgflow.common.middleware.AccessLogMiddleware",

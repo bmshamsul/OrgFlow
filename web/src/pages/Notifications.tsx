@@ -1,9 +1,10 @@
 import { notificationsList } from "@orgflow/api-client";
 import { useQuery } from "@tanstack/react-query";
-import { Bell, CheckCheck } from "lucide-react";
+import { Bell, BellRing, CheckCheck } from "lucide-react";
 import { useState } from "react";
 
 import { call } from "../api";
+import { useSession } from "../session";
 import { NotificationItem, useNotificationActions } from "../components/Notifications";
 import {
   Button,
@@ -18,6 +19,29 @@ import {
 import { t } from "../strings";
 
 const PAGE_SIZE = 20;
+
+/** Whether push is on for the organization (the notifications.push feature). Push goes to the
+ * phone app only; the web has no push. */
+function PushStatus() {
+  const { me } = useSession();
+  const on = Boolean(
+    me?.modules.find((m) => m.key === "notifications")?.features.includes("notifications.push"),
+  );
+  const title = me?.organization?.push_preview === "title";
+  return (
+    <SectionCard title={t("pushTitle")} className="push-status">
+      <p className="push-status-line" data-testid="push-status">
+        <BellRing size={18} aria-hidden="true" />
+        <span>{on ? t("pushOn") : t("pushOff")}</span>
+      </p>
+      {on ? (
+        <p className="muted" data-testid="push-preview-note">
+          {title ? t("pushOnTitle") : t("pushOnMinimal")} {t("pushNoWeb")}
+        </p>
+      ) : null}
+    </SectionCard>
+  );
+}
 
 export function NotificationsPage() {
   const [filter, setFilter] = useState("all");
@@ -43,6 +67,7 @@ export function NotificationsPage() {
         </Button>
       }
     >
+      <PushStatus />
       <ErrorBanner error={list.error ?? readAll.error} />
       <Segmented
         label={t("notificationFilter")}

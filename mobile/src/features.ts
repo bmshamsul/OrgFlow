@@ -11,6 +11,8 @@ export function featureOn(me: Me | null, feature: string): boolean {
   return Boolean(me?.modules.find((m) => m.key === module)?.features.includes(feature));
 }
 
+export const pushFeatureOn = (me: Me | null): boolean => featureOn(me, "notifications.push");
+
 export const notificationsOn = (me: Me | null): boolean => featureOn(me, "notifications.in-app");
 
 /** Approvals exist for a user when the module is on and a consumer (Leave applications, attendance

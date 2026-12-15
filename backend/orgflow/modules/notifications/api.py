@@ -9,10 +9,11 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from orgflow.common.api import PAGE_DOC, PAGE_PARAMS, bool_param, page, paged, params, query
+from orgflow.common.errors import ValidationFailed
 from orgflow.common.schema import error_response
 from orgflow.modules.modules.interface import AUTHENTICATED, DeclaredAPIView
-from orgflow.modules.notifications import services
-from orgflow.modules.notifications.models import Notification
+from orgflow.modules.notifications import push, services
+from orgflow.modules.notifications.models import Notification, PushDevice
 
 _Notification = inline_serializer(
     "Notification",
@@ -99,3 +100,86 @@ class NotificationReadAllView(_View):
     )
     def post(self, request: Request) -> Response:
         return Response({"updated": services.mark_all_read(request.user)})
+
+
+# --- push devices (DR-07) -----------------------------------------------------------------------
+
+_Device = inline_serializer(
+    "PushDevice",
+    {
+        "id": serializers.UUIDField(),
+        "platform": serializers.CharField(),
+        "app_version": serializers.CharField(),
+        "last_seen_at": serializers.DateTimeField(),
+        "is_active": serializers.BooleanField(),
+    },
+)
+
+
+def device_body(d: PushDevice) -> dict[str, Any]:
+    # The Expo token is never returned: the app already has it and nothing else needs it.
+    return {
+        "id": d.pk,
+        "platform": d.platform,
+        "app_version": d.app_version,
+        "last_seen_at": d.last_seen_at,
+        "is_active": d.is_active,
+    }
+
+
+class PushDeviceRegisterView(DeclaredAPIView):
+    module = "notifications"
+    feature = "notifications.push"
+    access = AUTHENTICATED
+
+    @extend_schema(
+        operation_id="notificationsDevicesRegister",
+        summary="Register or refresh this device for push notifications",
+        request=inline_serializer(
+            "PushDeviceRegister",
+            {
+                "expo_token": serializers.CharField(),
+                "platform": serializers.CharField(required=False),
+                "app_version": serializers.CharField(required=False),
+            },
+        ),
+        responses={
+            200: _Device,
+            400: error_response("VALIDATION_FAILED"),
+            403: error_response("FEATURE_DISABLED"),
+        },
+    )
+    def post(self, request: Request) -> Response:
+        data = request.data if isinstance(request.data, dict) else {}
+        unknown = sorted(set(data) - {"expo_token", "platform", "app_version"})
+        if unknown:
+            raise ValidationFailed(
+                details=[
+                    {"field": f, "code": "UNKNOWN", "message": "This field is not accepted."}
+                    for f in unknown
+                ]
+            )
+        device = push.register_device(
+            request.user,
+            session=request.auth,
+            token=data.get("expo_token"),
+            platform=data.get("platform"),
+            app_version=data.get("app_version"),
+        )
+        return Response(device_body(device))
+
+
+class PushDeviceDetailView(DeclaredAPIView):
+    module = "notifications"
+    # Removing a device must keep working when push was switched off, so sign-out stays clean.
+    feature = "notifications.in-app"
+    access = AUTHENTICATED
+
+    @extend_schema(
+        operation_id="notificationsDevicesDelete",
+        summary="Remove one of my push devices (on sign-out or when the person turns push off)",
+        responses={204: None, 404: error_response("NOT_FOUND")},
+    )
+    def delete(self, request: Request, device_id: str) -> Response:
+        push.unregister_device(request.user, device_id)
+        return Response(status=204)

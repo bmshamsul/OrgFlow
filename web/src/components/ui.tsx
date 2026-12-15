@@ -55,6 +55,7 @@ export function SectionCard({
   actions,
   children,
   flush = false,
+  className,
 }: {
   title?: string;
   description?: string;
@@ -62,11 +63,12 @@ export function SectionCard({
   children: ReactNode;
   /** No inner padding: the content (a table) runs edge to edge. */
   flush?: boolean;
+  className?: string;
 }) {
   const id = useId();
   return (
     <section
-      className={`card${flush ? " card-flush" : ""}`}
+      className={`card${flush ? " card-flush" : ""}${className ? ` ${className}` : ""}`}
       aria-labelledby={title ? id : undefined}
     >
       {title || actions ? (

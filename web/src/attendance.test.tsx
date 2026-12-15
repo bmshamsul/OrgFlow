@@ -1,7 +1,7 @@
 /** Attendance (P2-D): one test group per page, with the API mocked. */
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Me } from "@orgflow/api-client";
 
 import {
@@ -251,6 +251,66 @@ describe("my attendance", () => {
     expect(
       await screen.findByText("Checked in at 09:02 and out at 17:30. Worked 7h 28m."),
     ).toBeTruthy();
+  });
+
+  it("sends the browser's position with a check-in and says nothing when it was shared", async () => {
+    const sent: unknown[] = [];
+    vi.stubGlobal("navigator", {
+      ...navigator,
+      geolocation: {
+        getCurrentPosition: (ok: (p: unknown) => void) =>
+          ok({ coords: { latitude: 23.8103, longitude: 90.4125, accuracy: 9.6 } }),
+      },
+    });
+    server.use(
+      meHandler(withAtt(MINE)),
+      csrf,
+      ...background(),
+      http.get("*/api/v1/attendance/me/today", () =>
+        HttpResponse.json(today({ can_check_in: true, day: day("2026-12-15", "not_yet") })),
+      ),
+      http.get("*/api/v1/attendance/me/history", () => HttpResponse.json(history())),
+      http.get("*/api/v1/attendance/me/corrections", () => page([])),
+      http.post("*/api/v1/attendance/me/check-in", async ({ request }) => {
+        sent.push(await request.json());
+        return HttpResponse.json(record(), { status: 201 });
+      }),
+    );
+    renderApp("/attendance");
+    fireEvent.click(await screen.findByRole("button", { name: "Check in" }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toEqual({ latitude: 23.8103, longitude: 90.4125, accuracy_m: 10 });
+    expect(screen.queryByText(/Your location was not shared/)).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
+  it("checks in without a position when the browser refuses, and says so", async () => {
+    const sent: unknown[] = [];
+    vi.stubGlobal("navigator", {
+      ...navigator,
+      geolocation: {
+        getCurrentPosition: (_ok: unknown, fail: (e: unknown) => void) => fail({ code: 1 }),
+      },
+    });
+    server.use(
+      meHandler(withAtt(MINE)),
+      csrf,
+      ...background(),
+      http.get("*/api/v1/attendance/me/today", () =>
+        HttpResponse.json(today({ can_check_in: true, day: day("2026-12-15", "not_yet") })),
+      ),
+      http.get("*/api/v1/attendance/me/history", () => HttpResponse.json(history())),
+      http.get("*/api/v1/attendance/me/corrections", () => page([])),
+      http.post("*/api/v1/attendance/me/check-in", async ({ request }) => {
+        sent.push(await request.json());
+        return HttpResponse.json(record(), { status: 201 });
+      }),
+    );
+    renderApp("/attendance");
+    fireEvent.click(await screen.findByRole("button", { name: "Check in" }));
+    expect(await screen.findByText(/Your location was not shared/)).toBeTruthy();
+    expect(sent[0]).toEqual({});
+    vi.unstubAllGlobals();
   });
 
   it("says check-in is on the phone when the web switch is off", async () => {

@@ -2,7 +2,7 @@
 
 from django.db import models
 
-from orgflow.common.models import BaseModel
+from orgflow.common.models import BaseModel, current_time
 
 
 class Notification(BaseModel):
@@ -29,4 +29,59 @@ class Notification(BaseModel):
                 name="idx_notification_unread",
                 condition=models.Q(read_at__isnull=True),
             ),
+        ]
+
+
+class PushDevice(BaseModel):
+    """One app installation that may receive push messages for ``user`` (DR-07).
+
+    ``expo_token`` is the Expo push token. It addresses the device, so it is never written to the
+    audit log, application logs or job arguments. A device is tied to the mobile session it
+    registered from: once that session is revoked (sign-out, deactivation, password reset) the
+    device stops receiving pushes."""
+
+    user = models.ForeignKey("accounts.User", on_delete=models.CASCADE, related_name="push_devices")
+    session = models.ForeignKey(
+        "accounts.AuthSession", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    expo_token = models.CharField(max_length=200, unique=True)
+    platform = models.CharField(max_length=20, default="android")
+    app_version = models.CharField(max_length=32, blank=True, default="")
+    last_seen_at = models.DateTimeField(default=current_time)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["user", "is_active"], name="idx_pushdevice_user")]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(platform__in=["android", "ios"]), name="chk_pushdevice_platform"
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"push device {self.pk} of {self.user_id}"
+
+
+class PushDelivery(BaseModel):
+    """One push message sent for one notification to one device. It remembers what was sent, so a
+    retried job never sends twice, and holds the Expo ticket until its receipt is checked."""
+
+    notification = models.ForeignKey(Notification, on_delete=models.CASCADE, related_name="+")
+    device = models.ForeignKey(PushDevice, on_delete=models.CASCADE, related_name="deliveries")
+    ticket_id = models.CharField(max_length=100, blank=True, default="")
+    status = models.CharField(max_length=10, default="sent")  # sent | rejected
+    receipt_checked_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["notification", "device"], name="uniq_pushdelivery_notification_device"
+            )
+        ]
+        indexes = [
+            models.Index(
+                fields=["created_at"],
+                name="idx_pushdelivery_unchecked",
+                condition=models.Q(ticket_id__gt="", receipt_checked_at__isnull=True),
+            )
         ]

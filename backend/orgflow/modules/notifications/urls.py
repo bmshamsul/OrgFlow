@@ -15,6 +15,16 @@ urlpatterns = [
         name="notifications-read-all",
     ),
     path(
+        "notifications/devices",
+        api.PushDeviceRegisterView.as_view(),
+        name="notifications-devices",
+    ),
+    path(
+        "notifications/devices/<str:device_id>",
+        api.PushDeviceDetailView.as_view(),
+        name="notifications-device",
+    ),
+    path(
         "notifications/<str:notification_id>/read",
         api.NotificationReadView.as_view(),
         name="notification-read",

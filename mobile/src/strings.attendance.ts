@@ -23,6 +23,13 @@ export const attendanceEn = {
   attWeeklyOffToday: "Today is a weekly off day.",
   attCheckedInDone: "Checked in.",
   attCheckedOutDone: "Checked out.",
+  attLocationAskTitle: "Share your location?",
+  attLocationAskBody:
+    "OrgFlow can add where you are to a check-in or check-out, so a record made away from your branch is marked for review. It is read only at that moment, never in the background. You can check in without it.",
+  attLocationAskContinue: "Continue",
+  attLocationDenied: "Location was not shared. The check-in is recorded without it.",
+  attLocationUnavailable:
+    "Your location could not be read in time. The check-in is recorded without it.",
   attSavedOffline: "Saved, will send when online.",
   attSavedOfflineDetail:
     "{count} saved on this phone. They are sent when the connection is back, in order.",

@@ -21,6 +21,8 @@ export const attendanceStrings = {
   attDoneToday: "Checked in at {in} and out at {out}. Worked {worked}.",
   attCheckIn: "Check in",
   attCheckOut: "Check out",
+  attLocationNotShared:
+    "Your location was not shared, so this was recorded without it. Allow location in the browser to add it next time.",
   attCheckedInToast: "Checked in",
   attCheckedOutToast: "Checked out",
   attWebCheckinOff:

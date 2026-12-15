@@ -74,6 +74,8 @@ const xhrSender: FormSender = (url, headers, form) =>
 type Deps = {
   /** Removes cached copies of files (downloaded attachments, the chooser's copies). */
   purgeCache: () => Promise<void>;
+  /** Runs while the session is still valid, before it is revoked (push: remove this phone). */
+  beforeSignOut: () => Promise<void>;
   fetch: typeof fetch;
   storage: Storage;
   allowInsecureLocalhost: boolean;
@@ -130,6 +132,7 @@ export class SessionManager {
       storage: deps.storage ?? secureStorage,
       allowInsecureLocalhost: deps.allowInsecureLocalhost ?? false,
       purgeCache: deps.purgeCache ?? (async () => undefined),
+      beforeSignOut: deps.beforeSignOut ?? (async () => undefined),
       upload: deps.upload ?? xhrSender,
     };
     client.setConfig({ fetch: this.authFetch });
@@ -387,7 +390,14 @@ export class SessionManager {
   /** Revoke this session (or all) on the server, and wipe locally even if the call fails (3a.2). */
   async logout(everywhere = false): Promise<void> {
     try {
-      if (this.accessToken) await (everywhere ? authLogoutAll() : authLogout());
+      if (this.accessToken) {
+        try {
+          await this.deps.beforeSignOut();
+        } catch {
+          // Removing this phone from push must never keep a person signed in.
+        }
+        await (everywhere ? authLogoutAll() : authLogout());
+      }
     } catch {
       // The local wipe below happens regardless.
     }

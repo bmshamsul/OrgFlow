@@ -4,6 +4,7 @@ import { hrEn } from "./strings.hr";
 import { leaveEn } from "./strings.leave";
 import { jobsEn } from "./strings.jobs";
 import { manageEn } from "./strings.manage";
+import { pushEn } from "./strings.push";
 
 /**
  * User-facing strings (coding-standards.md 4: an i18n layer from the start; DR-12: English first).
@@ -230,6 +231,7 @@ const en = {
   ...hrEn,
   ...attendanceEn,
   ...jobsEn,
+  ...pushEn,
 } as const;
 
 export type MessageKey = keyof typeof en;

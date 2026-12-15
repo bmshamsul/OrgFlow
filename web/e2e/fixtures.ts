@@ -48,7 +48,12 @@ export async function signedInPage(
   email: string,
   problems: string[],
 ): Promise<Page> {
-  const context = await browser.newContext();
+  // Location is allowed and fixed (the check-in area of the attendance journey), so a check-in
+  // sends a position instead of waiting for a permission question nobody answers in a test.
+  const context = await browser.newContext({
+    permissions: ["geolocation"],
+    geolocation: { latitude: 23.8103, longitude: 90.4125, accuracy: 20 },
+  });
   const page = await context.newPage();
   watch(page, problems);
   await signInOk(page, email);

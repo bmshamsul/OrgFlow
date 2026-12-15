@@ -80,6 +80,7 @@ def PLANT(c: Ctx) -> Any:  # noqa: N802
 
 
 AUTH = "covered by test_auth_web.py, test_auth_mobile.py and test_auth_accounts.py"
+PUSH = "covered by test_push.py (own devices only; registering needs notifications.push)"
 NOTES = "covered by test_notifications.py (own notifications only; others get 404)"
 FILES = "covered by test_files.py (multipart upload; download follows the owner's policy)"
 APPROVALS = "covered by test_approvals_api.py (participants only; everyone else gets 404)"
@@ -461,6 +462,9 @@ MATRIX: dict[tuple[str, str], Spec] = {
         "authenticated", path=lambda c, i: V + "notifications/read-all"
     ),
     ("POST", "api/v1/notifications/<str:notification_id>/read"): Spec("skip", reason=NOTES),
+    # push devices (own devices only; covered by test_push.py)
+    ("POST", "api/v1/notifications/devices"): Spec("skip", reason=PUSH),
+    ("DELETE", "api/v1/notifications/devices/<str:device_id>"): Spec("skip", reason=PUSH),
     # files
     ("POST", "api/v1/files"): Spec("skip", reason=FILES),
     ("GET", "api/v1/files/<str:file_id>"): Spec("skip", reason=FILES),

@@ -25,7 +25,15 @@ from orgflow.modules.organization.reference import country_codes, currency_codes
 MODULE = "organization"
 SUPPORTED_LANGUAGES = ("en",)  # DR-12: English first; strings are externalized for later languages
 PROFILE_FIELDS = ("name", "legal_name", "email", "phone", "address", "website")
-SETTINGS_FIELDS = ("country", "base_currency", "timezone", "language", "weekly_off_days")
+SETTINGS_FIELDS = (
+    "country",
+    "base_currency",
+    "timezone",
+    "language",
+    "weekly_off_days",
+    "push_preview",
+)
+PUSH_PREVIEWS = ("minimal", "title")
 DEPARTMENT_FIELDS = ("name", "code", "description", "parent_id", "head_id")
 BRANCH_FIELDS = ("name", "code", "address", "city", "country", "phone", "head_id")
 _TIMEZONES: frozenset[str] | None = None
@@ -125,6 +133,11 @@ def _validate_settings(data: Mapping[str, Any]) -> dict[str, Any]:
             )
         else:
             clean["weekly_off_days"] = [d for d in WEEKDAYS if d in set(days)]
+    if "push_preview" in data:
+        preview = str(data["push_preview"] or "").strip().lower()
+        if preview not in PUSH_PREVIEWS:
+            errors.append(_error("push_preview", "INVALID", "Choose what a push message shows."))
+        clean["push_preview"] = preview
     if errors:
         raise ValidationFailed(details=errors)
     return clean

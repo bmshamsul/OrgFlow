@@ -47,6 +47,7 @@ def organization_body(o: Organization) -> dict[str, Any]:
         "timezone": o.timezone,
         "language": o.language,
         "weekly_off_days": o.weekly_off_days,
+        "push_preview": o.push_preview,
         "updated_at": o.updated_at,
     }
 
@@ -92,6 +93,7 @@ _Organization = inline_serializer(
         "timezone": serializers.CharField(),
         "language": serializers.CharField(),
         "weekly_off_days": serializers.ListField(child=serializers.CharField()),
+        "push_preview": serializers.CharField(),
         "updated_at": serializers.DateTimeField(),
     },
 )
@@ -110,6 +112,7 @@ _OrganizationUpdate = inline_serializer(
             "timezone": serializers.CharField(required=False),
             "language": serializers.CharField(required=False),
             "weekly_off_days": serializers.ListField(child=serializers.CharField(), required=False),
+            "push_preview": serializers.CharField(required=False),
         }
     ),
 )

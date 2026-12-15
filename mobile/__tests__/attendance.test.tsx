@@ -3,6 +3,7 @@
  * administration screens. Nothing shows unless the module is on and the permission held. */
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import * as Location from "expo-location";
 import { router } from "expo-router";
 import { renderRouter } from "expo-router/testing-library";
 import { AppState, Share } from "react-native";
@@ -254,6 +255,111 @@ describe("check in and out", () => {
     await app();
     await fireEvent.press(await screen.findByTestId("att-open"));
     expect(await screen.findByTestId("attendance")).toBeTruthy();
+  });
+});
+
+const location = Location as unknown as {
+  getForegroundPermissionsAsync: jest.Mock<() => Promise<unknown>>;
+  requestForegroundPermissionsAsync: jest.Mock<() => Promise<unknown>>;
+  getCurrentPositionAsync: jest.Mock<(options: unknown) => Promise<unknown>>;
+};
+const permissionOf = (status: string, canAskAgain = true) => ({
+  status,
+  granted: status === "granted",
+  canAskAgain,
+  expires: "never",
+});
+const FIX = { coords: { latitude: 23.8103, longitude: 90.4125, accuracy: 9.6 }, timestamp: 1 };
+
+describe("location on a check-in", () => {
+  afterEach(() => {
+    // Back to the default of the rest of this file: location refused, so no position is sent.
+    location.getForegroundPermissionsAsync.mockResolvedValue(permissionOf("denied", false));
+  });
+  beforeEach(() => {
+    asUser(CHECKIN);
+    location.requestForegroundPermissionsAsync.mockClear();
+  });
+
+  it("sends latitude, longitude and accuracy when location is allowed", async () => {
+    location.getForegroundPermissionsAsync.mockResolvedValue(permissionOf("granted"));
+    location.getCurrentPositionAsync.mockResolvedValue(FIX);
+    await app();
+    await fireEvent.press(await screen.findByTestId("att-check-in"));
+    await waitFor(() => expect(fake.calls("POST", /me\/check-in$/)).toHaveLength(1));
+    const sent = fake.calls("POST", /me\/check-in$/)[0]?.body as Record<string, unknown>;
+    expect(sent).toMatchObject({ latitude: 23.8103, longitude: 90.4125, accuracy_m: 10 });
+    expect(screen.queryByTestId("att-location-note")).toBeNull();
+  });
+
+  it("explains once before the system asks, then sends the position", async () => {
+    location.getForegroundPermissionsAsync.mockResolvedValue(permissionOf("undetermined"));
+    location.requestForegroundPermissionsAsync.mockResolvedValue(permissionOf("granted"));
+    location.getCurrentPositionAsync.mockResolvedValue(FIX);
+    await app();
+    await fireEvent.press(await screen.findByTestId("att-check-in"));
+    expect(await screen.findByTestId("att-location-ask")).toBeTruthy();
+    expect(location.requestForegroundPermissionsAsync).not.toHaveBeenCalled();
+    expect(fake.calls("POST", /me\/check-in$/)).toHaveLength(0);
+    await fireEvent.press(screen.getByTestId("att-location-ask-confirm"));
+    await waitFor(() => expect(fake.calls("POST", /me\/check-in$/)).toHaveLength(1));
+    expect(location.requestForegroundPermissionsAsync).toHaveBeenCalledTimes(1);
+    expect(fake.calls("POST", /me\/check-in$/)[0]?.body).toMatchObject({ latitude: 23.8103 });
+  });
+
+  it("checks in without a position when the person declines, and says so", async () => {
+    location.getForegroundPermissionsAsync.mockResolvedValue(permissionOf("undetermined"));
+    await app();
+    await fireEvent.press(await screen.findByTestId("att-check-in"));
+    await fireEvent.press(await screen.findByTestId("att-location-ask-cancel"));
+    await waitFor(() => expect(fake.calls("POST", /me\/check-in$/)).toHaveLength(1));
+    const sent = fake.calls("POST", /me\/check-in$/)[0]?.body as Record<string, unknown>;
+    expect(sent.latitude).toBeUndefined();
+    expect(location.requestForegroundPermissionsAsync).not.toHaveBeenCalled();
+    expect(await screen.findByTestId("att-location-note")).toHaveTextContent(
+      has("Location was not shared"),
+    );
+    expect(await screen.findByTestId("att-check-out")).toBeTruthy();
+  });
+
+  it("never blocks the check-in when the position cannot be read", async () => {
+    location.getForegroundPermissionsAsync.mockResolvedValue(permissionOf("granted"));
+    location.getCurrentPositionAsync.mockRejectedValue(new Error("no fix"));
+    await app();
+    await fireEvent.press(await screen.findByTestId("att-check-in"));
+    await waitFor(() => expect(fake.calls("POST", /me\/check-in$/)).toHaveLength(1));
+    expect(
+      (fake.calls("POST", /me\/check-in$/)[0]?.body as Record<string, unknown>).latitude,
+    ).toBeUndefined();
+    expect(await screen.findByTestId("att-location-note")).toHaveTextContent(
+      has("could not be read in time"),
+    );
+  });
+
+  it("keeps the position in the offline queue and sends it later", async () => {
+    location.getForegroundPermissionsAsync.mockResolvedValue(permissionOf("granted"));
+    location.getCurrentPositionAsync.mockResolvedValue(FIX);
+    await app();
+    const button = await screen.findByTestId("att-check-in");
+    server.fail = true;
+    await fireEvent.press(button);
+    await screen.findByTestId("att-saved");
+    expect(attendanceQueue.snapshot().events[0]).toMatchObject({
+      latitude: 23.8103,
+      longitude: 90.4125,
+      accuracyM: 10,
+    });
+    expect(
+      JSON.parse(mockDisk.get("file:///doc/attendance-queue.json") ?? "{}").events[0].latitude,
+    ).toBe(23.8103);
+    server.fail = false;
+    await fireEvent.press(await screen.findByTestId("att-send-now"));
+    await waitFor(() => expect(fake.calls("POST", /me\/check-in$/)).toHaveLength(1));
+    expect(fake.calls("POST", /me\/check-in$/)[0]?.body).toMatchObject({
+      latitude: 23.8103,
+      longitude: 90.4125,
+      accuracy_m: 10,
+    });
   });
 });
 

@@ -445,3 +445,9 @@ button.att-day:focus-visible {
     min-width: 0;
   }
 }
+
+.att-location-note {
+  margin: 12px 0 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+}

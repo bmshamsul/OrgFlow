@@ -13,8 +13,9 @@ import { useSession } from "../SessionContext";
 import { t } from "../strings";
 import { space, useTheme } from "../theme";
 import { Button, Chip, ErrorText, Notice, SectionCard, Skeleton, StatusPill, Txt } from "../ui";
+import { ConfirmDialog } from "../ui/forms";
 import { clock, durationText, elapsed, statusLabel, statusTone, type Today } from "./model";
-import { currentLocation } from "./location";
+import { currentLocation, type LocationNote } from "./location";
 import { attendanceQueue, newClientId, type QueuedEvent } from "./queue";
 import { flushQueue, sendEvent, useQueueState, useSynced } from "./sync";
 
@@ -66,6 +67,10 @@ export function CheckCard() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [locationNote, setLocationNote] = useState<LocationNote | null>(null);
+  // The explanation shown once before the system's location question; resolves with the answer.
+  const [asking, setAsking] = useState(false);
+  const answer = useRef<((agreed: boolean) => void) | null>(null);
   const today = (loaded.data as unknown as Today | null) ?? null;
   const { openSince, lastOut } = effectiveToday(today, pending);
   const now = useNow(openSince !== null);
@@ -102,7 +107,16 @@ export function CheckCard() {
     setBusy(true);
     setError("");
     setMessage("");
-    const position = await currentLocation();
+    setLocationNote(null);
+    const located = await currentLocation(
+      () =>
+        new Promise<boolean>((resolve) => {
+          answer.current = resolve;
+          setAsking(true);
+        }),
+    );
+    const position = located.position;
+    setLocationNote(located.note);
     const event: QueuedEvent = {
       clientId: newClientId(),
       kind,
@@ -269,6 +283,12 @@ export function CheckCard() {
           <Notice testID="att-message">{message}</Notice>
         ) : null}
 
+        {locationNote ? (
+          <Txt variant="secondary" tone="muted" testID="att-location-note">
+            {locationNote === "denied" ? t("attLocationDenied") : t("attLocationUnavailable")}
+          </Txt>
+        ) : null}
+
         {rejected.map((r) => (
           <View key={r.clientId} style={styles.saved} testID={`att-rejected-${r.clientId}`}>
             <Notice tone="danger">
@@ -287,6 +307,23 @@ export function CheckCard() {
 
         <ErrorText testID="att-error">{error}</ErrorText>
       </View>
+      <ConfirmDialog
+        visible={asking}
+        title={t("attLocationAskTitle")}
+        body={t("attLocationAskBody")}
+        confirmLabel={t("attLocationAskContinue")}
+        onConfirm={() => {
+          setAsking(false);
+          answer.current?.(true);
+          answer.current = null;
+        }}
+        onCancel={() => {
+          setAsking(false);
+          answer.current?.(false);
+          answer.current = null;
+        }}
+        testID="att-location-ask"
+      />
     </SectionCard>
   );
 }

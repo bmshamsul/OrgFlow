@@ -8,8 +8,14 @@
 # data); it fails only in the first two minutes of a UTC day.
 appId: dev.orgflow.mobile
 ---
+# Every permission is allowed up front, location included (naming permissions here replaces
+# Maestro's default of allowing all, which the debug build's local-network prompt needs). The in-app
+# explanation and the system question are covered by the jest tests; a check-in with a slow or
+# missing fix on the emulator must still go through.
 - launchApp:
     clearState: true
+    permissions:
+      all: allow
 - runFlow: connect-and-sign-in.yaml
 - extendedWaitUntil:
     visible:

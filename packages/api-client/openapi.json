@@ -9148,6 +9148,115 @@
                 "x-orgflow-access": "authenticated"
             }
         },
+        "/api/v1/notifications/devices": {
+            "post": {
+                "operationId": "notificationsDevicesRegister",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Register or refresh this device for push notifications",
+                "tags": [
+                    "notifications"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PushDeviceRegister"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PushDevice"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_FAILED"
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "FEATURE_DISABLED"
+                    }
+                },
+                "x-orgflow-module": "notifications",
+                "x-orgflow-feature": "notifications.push",
+                "x-orgflow-access": "authenticated"
+            }
+        },
+        "/api/v1/notifications/devices/{device_id}": {
+            "delete": {
+                "operationId": "notificationsDevicesDelete",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Remove one of my push devices (on sign-out or when the person turns push off)",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "device_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "notifications"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "notifications",
+                "x-orgflow-feature": "notifications.in-app",
+                "x-orgflow-access": "authenticated"
+            }
+        },
         "/api/v1/notifications/read-all": {
             "post": {
                 "operationId": "notificationsReadAll",
@@ -14313,12 +14422,16 @@
                         "items": {
                             "type": "string"
                         }
+                    },
+                    "push_preview": {
+                        "type": "string"
                     }
                 },
                 "required": [
                     "base_currency",
                     "language",
                     "name",
+                    "push_preview",
                     "timezone",
                     "weekly_off_days"
                 ]
@@ -14673,6 +14786,9 @@
                             "type": "string"
                         }
                     },
+                    "push_preview": {
+                        "type": "string"
+                    },
                     "updated_at": {
                         "type": "string",
                         "format": "date-time"
@@ -14688,6 +14804,7 @@
                     "legal_name",
                     "name",
                     "phone",
+                    "push_preview",
                     "timezone",
                     "updated_at",
                     "website",
@@ -15101,6 +15218,9 @@
                         "items": {
                             "type": "string"
                         }
+                    },
+                    "push_preview": {
+                        "type": "string"
                     }
                 }
             },
@@ -15185,6 +15305,52 @@
                     "page",
                     "page_size",
                     "results"
+                ]
+            },
+            "PushDevice": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "platform": {
+                        "type": "string"
+                    },
+                    "app_version": {
+                        "type": "string"
+                    },
+                    "last_seen_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "is_active": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "app_version",
+                    "id",
+                    "is_active",
+                    "last_seen_at",
+                    "platform"
+                ]
+            },
+            "PushDeviceRegister": {
+                "type": "object",
+                "properties": {
+                    "expo_token": {
+                        "type": "string"
+                    },
+                    "platform": {
+                        "type": "string"
+                    },
+                    "app_version": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "expo_token"
                 ]
             },
             "ReadAll": {

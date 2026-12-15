@@ -46,6 +46,7 @@ import { hrAccess } from "../../../src/hr/access";
 import { fullNameOf } from "../../../src/format";
 import { accessFor } from "../../../src/navigation";
 import { NotificationBell } from "../../../src/notifications/NotificationBell";
+import { PushSettings } from "../../../src/push/PushSettings";
 import { useSession, useSessionManager } from "../../../src/SessionContext";
 import { t } from "../../../src/strings";
 import { space } from "../../../src/theme";
@@ -353,6 +354,8 @@ export default function Profile() {
           </ListGroup>
         </SectionCard>
       ) : null}
+
+      <PushSettings />
 
       <SectionCard title={t("security")} padded={false}>
         <ListGroup>

@@ -385,6 +385,7 @@ _Me = inline_serializer(
                 "language": serializers.CharField(),
                 "base_currency": serializers.CharField(),
                 "weekly_off_days": serializers.ListField(child=serializers.CharField()),
+                "push_preview": serializers.CharField(),
             },
             allow_null=True,
         ),
@@ -456,4 +457,5 @@ def _organization_basics() -> dict[str, Any] | None:
         "language": found.language,
         "base_currency": found.base_currency,
         "weekly_off_days": found.weekly_off_days,
+        "push_preview": found.push_preview,
     }
