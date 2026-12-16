@@ -36,3 +36,13 @@ appId: dev.orgflow.mobile
 - hideKeyboard
 - tapOn:
     id: "sign-in"
+# A build with push set up explains notifications once, a moment after Home appears (the person
+# has not decided yet). These flows are not about push: answer "Not now" if the question shows.
+- extendedWaitUntil:
+    visible:
+      id: "push-ask-cancel"
+    timeout: 3500
+    optional: true
+- tapOn:
+    id: "push-ask-cancel"
+    optional: true

@@ -26,15 +26,14 @@ appId: dev.orgflow.mobile
 - tapOn:
     id: "leave-type"
 - tapOn: "Annual"
+# One calendar: "Today" selects today as a one-day request.
 - tapOn:
-    id: "leave-start"
-- tapOn:
-    id: "leave-start-today"
+    id: "leave-calendar-today"
 - extendedWaitUntil:
     visible:
       id: "leave-preview-days"
     timeout: 15000
-- assertVisible: "Working days counted: 1 day"
+- assertVisible: ".*, 1 working day"
 - tapOn:
     id: "leave-reason"
 - inputText: "Maestro leave"
@@ -67,10 +66,34 @@ appId: dev.orgflow.mobile
     timeout: 20000
 - assertVisible: "orgflow-e2e.pdf"
 - takeScreenshot: leave-02b-attached
+# The calendar makes the form taller than the screen: scroll to the button.
+- scrollUntilVisible:
+    element:
+      id: "leave-submit"
+    direction: DOWN
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+# The button is enabled once the day count is back from the server; tap again if the first
+# tap came before that.
+- extendedWaitUntil:
+    visible:
+      id: "leave-preview-days"
+    timeout: 15000
 - tapOn:
     id: "leave-submit"
+- waitForAnimationToEnd:
+    timeout: 3000
+- runFlow:
+    when:
+      visible:
+        id: "leave-submit"
+    commands:
+      - tapOn:
+          id: "leave-submit"
+# The confirmation is a short message; the pending application in the list is the lasting proof.
 - extendedWaitUntil:
-    visible: "Leave requested."
+    visible: "Pending"
     timeout: 15000
 - assertVisible: "Pending"
 - takeScreenshot: leave-03-submitted

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import * as Notifications from "expo-notifications";
 import { renderRouter } from "expo-router/testing-library";
-import { AppState } from "react-native";
+import { AppState, Linking } from "react-native";
 
 import { pushBuild, routeForPush, unregisterDevice } from "../src/push/push";
 import { SessionManager } from "../src/session";
@@ -137,6 +137,8 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
+jest.setTimeout(20000);
+const ASK_WAIT = { timeout: 4000 };
 const goMe = async () => {
   await fireEvent.press(await screen.findByTestId("section-profile"));
   await screen.findByTestId("me");
@@ -246,8 +248,34 @@ describe("Me > Notifications on this phone", () => {
     await app();
     await goMe();
     await fireEvent(await screen.findByTestId("push-switch"), "valueChange", true);
-    expect(await screen.findByTestId("push-blocked")).toBeTruthy();
+    expect(await screen.findByTestId("push-blocked-settings")).toHaveTextContent(
+      "Notifications are blocked for OrgFlow in Android settings",
+    );
     expect(devices).toHaveLength(0);
+  });
+
+  it("offers the app's system settings when blocked, and checks again on resume", async () => {
+    const handlers: ((state: string) => void)[] = [];
+    jest.spyOn(AppState, "addEventListener").mockImplementation(((
+      _type: string,
+      handler: (state: string) => void,
+    ) => {
+      handlers.push(handler);
+      return { remove: () => undefined };
+    }) as never);
+    const openSettings = jest.spyOn(Linking, "openSettings").mockResolvedValue(undefined);
+    notifications.getPermissionsAsync.mockResolvedValue({ granted: false, canAskAgain: false });
+    await app();
+    await goMe();
+    await fireEvent.press(await screen.findByTestId("push-open-settings"));
+    expect(openSettings).toHaveBeenCalledTimes(1);
+    // The person allows notifications in Android settings and comes back.
+    notifications.getPermissionsAsync.mockResolvedValue({ granted: true, canAskAgain: true });
+    await act(async () => {
+      for (const handler of handlers) handler("active");
+    });
+    await waitFor(() => expect(screen.queryByTestId("push-blocked-settings")).toBeNull());
+    expect(screen.getByTestId("push-switch")).toBeTruthy();
   });
 
   it("shows a failure when the token cannot be fetched, and keeps working", async () => {
@@ -335,18 +363,9 @@ describe("registration", () => {
     expect(remove).toHaveBeenCalled();
   });
 
-  it("asks nothing at the first open", async () => {
+  it("explains once right after sign-in, then asks the system only when the person agrees", async () => {
     await app();
-    await act(async () => {});
-    expect(screen.queryByTestId("push-ask")).toBeNull();
-    expect(notifications.requestPermissionsAsync).not.toHaveBeenCalled();
-    expect(mockSecure.get("orgflow.push.opens.u1")).toBe("1");
-  });
-
-  it("explains once at the second open, then asks the system only when the person agrees", async () => {
-    mockSecure.set("orgflow.push.opens.u1", "1");
-    await app();
-    expect(await screen.findByTestId("push-ask")).toBeTruthy();
+    expect(await screen.findByTestId("push-ask", {}, ASK_WAIT)).toBeTruthy();
     expect(notifications.requestPermissionsAsync).not.toHaveBeenCalled(); // explanation first
     await fireEvent.press(screen.getByTestId("push-ask-confirm"));
     await waitFor(() => expect(devices.filter((d) => d.method === "POST")).toHaveLength(1));
@@ -354,28 +373,50 @@ describe("registration", () => {
     expect(mockSecure.get("orgflow.push.pref.u1")).toBe("on");
   });
 
-  it("remembers 'not now' and asks the system nothing", async () => {
-    mockSecure.set("orgflow.push.opens.u1", "1");
+  it("waits a moment so Home renders first", async () => {
     await app();
-    await fireEvent.press(await screen.findByTestId("push-ask-cancel"));
+    expect(screen.getByTestId("home")).toBeTruthy();
+    expect(screen.queryByTestId("push-ask")).toBeNull();
+    expect(await screen.findByTestId("push-ask", {}, ASK_WAIT)).toBeTruthy();
+  });
+
+  it("remembers 'not now', asks the system nothing, and never asks again by itself", async () => {
+    await app();
+    await fireEvent.press(await screen.findByTestId("push-ask-cancel", {}, ASK_WAIT));
     expect(mockSecure.get("orgflow.push.pref.u1")).toBe("off");
     expect(notifications.requestPermissionsAsync).not.toHaveBeenCalled();
     expect(devices).toHaveLength(0);
+    // The switch in Me still works.
+    await goMe();
+    await fireEvent(await screen.findByTestId("push-switch"), "valueChange", true);
+    await waitFor(() => expect(devices.filter((d) => d.method === "POST")).toHaveLength(1));
+    expect(notifications.requestPermissionsAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it("skips the explanation when Android will not ask again", async () => {
+    notifications.getPermissionsAsync.mockResolvedValue({ granted: false, canAskAgain: false });
+    await app();
+    await act(async () => {
+      jest.advanceTimersByTime(1300); // expo-router's test renderer fakes timers
+    });
+    expect(screen.queryByTestId("push-ask")).toBeNull();
   });
 
   it("does not ask a person who already decided", async () => {
-    mockSecure.set("orgflow.push.opens.u1", "7");
     mockSecure.set("orgflow.push.pref.u1", "off");
     await app();
-    await act(async () => {});
+    await act(async () => {
+      jest.advanceTimersByTime(1300); // expo-router's test renderer fakes timers
+    });
     expect(screen.queryByTestId("push-ask")).toBeNull();
   });
 
   it("never asks when push is not set up in this build", async () => {
     build({});
-    mockSecure.set("orgflow.push.opens.u1", "5");
     await app();
-    await act(async () => {});
+    await act(async () => {
+      jest.advanceTimersByTime(1300); // expo-router's test renderer fakes timers
+    });
     expect(screen.queryByTestId("push-ask")).toBeNull();
   });
 });

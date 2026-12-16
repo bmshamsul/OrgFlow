@@ -13,12 +13,18 @@ import {
 } from "@orgflow/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarPlus, ChevronLeft, ChevronRight, Paperclip, X } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
 import { ApiError, call } from "../api";
 import { Combobox } from "../components/Combobox";
 import { ConfirmDialog } from "../components/Dialog";
+import {
+  DayRangeCalendar,
+  describeSelection,
+  parseDay,
+  type BookedDay,
+} from "../components/DayRangeCalendar";
 import {
   AttachmentList,
   RequestStatus,
@@ -42,7 +48,6 @@ import {
   SectionCard,
   SkeletonRows,
   TableWrap,
-  TextField,
   fieldError,
   rowOpener,
 } from "../components/ui";
@@ -51,6 +56,8 @@ import {
   as,
   formatDays,
   formatRange,
+  isoDate,
+  useHolidays,
   useLeaveOn,
   useLeaveTypes,
   type Attachment,
@@ -370,6 +377,46 @@ export function LeaveRequest() {
     retry: false,
   });
   const notice = Boolean(preview.data?.notice_only);
+  // What the calendar marks: weekly days off, holidays (the years the calendar can show) and the
+  // days of my pending and approved applications.
+  const weeklyOff = useMemo(
+    () => new Set(me?.organization?.weekly_off_days ?? []),
+    [me?.organization?.weekly_off_days],
+  );
+  const shownYear = start ? Number(start.slice(0, 4)) : new Date().getFullYear();
+  const holidayYears = [shownYear - 1, shownYear, shownYear + 1];
+  const holidayLists = [
+    useHolidays(holidayYears[0], on),
+    useHolidays(holidayYears[1], on),
+    useHolidays(holidayYears[2], on),
+  ];
+  const holidayNames = useMemo(
+    () => new Map(holidayLists.flatMap((q) => q.data ?? []).map((h) => [h.date, h.name] as const)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [holidayLists.map((q) => q.dataUpdatedAt).join()],
+  );
+  const mine = useQuery({
+    enabled: on,
+    queryKey: ["leave", "mine", "calendar"],
+    queryFn: () => call(leaveMyApplicationsList({ query: { page_size: 100 } })),
+    retry: false,
+  });
+  const booked = useMemo(() => {
+    const marks = new Map<string, BookedDay>();
+    for (const a of mine.data?.results ?? []) {
+      if (a.status !== "pending" && a.status !== "approved") continue;
+      if (again && a.id === again) continue;
+      for (
+        let day = parseDay(a.start_date), guard = 0;
+        isoDate(day) <= a.end_date && guard < 400;
+        day.setDate(day.getDate() + 1), guard += 1
+      ) {
+        const key = isoDate(day);
+        if (marks.get(key) !== "approved") marks.set(key, a.status as BookedDay);
+      }
+    }
+    return marks;
+  }, [mine.data, again]);
   const submit = useMutation({
     mutationFn: () => {
       const data = { ...body, reason: reason.trim(), attachment_file_id: file?.id ?? null };
@@ -399,6 +446,11 @@ export function LeaveRequest() {
     .filter((x) => x.is_active)
     .map((x) => ({ value: x.id, label: x.name, keywords: x.code }));
   const problemFor = (field: string) => problems.find((p) => p.field === field)?.message;
+  const dateError =
+    fieldError(submit.error, "start_date") ??
+    fieldError(submit.error, "end_date") ??
+    problemFor("start_date") ??
+    problemFor("end_date");
 
   async function upload(chosen: File | undefined) {
     if (!chosen) return;
@@ -443,31 +495,38 @@ export function LeaveRequest() {
             placeholder={t("choose")}
             error={fieldError(submit.error, "leave_type_id") ?? problemFor("leave_type_id")}
           />
-          <span />
-          <TextField
-            label={t("startDate")}
-            type="date"
-            value={start}
-            onChange={(event) => {
-              setStart(event.target.value);
-              if (!end || end < event.target.value) setEnd(event.target.value);
-            }}
-            error={fieldError(submit.error, "start_date") ?? problemFor("start_date")}
-          />
-          <TextField
-            label={t("endDate")}
-            type="date"
-            min={start || undefined}
-            value={end}
-            onChange={(event) => setEnd(event.target.value)}
-            error={fieldError(submit.error, "end_date") ?? problemFor("end_date")}
-          />
         </div>
-        {type?.allows_half_day ? (
+        <div className="field" role="group" aria-labelledby="leave-days-label">
+          <span className="field-label" id="leave-days-label">
+            {t("chooseDays")}
+          </span>
+          <small className="field-hint" id="leave-days-hint">
+            {t("chooseDaysHint")}
+          </small>
+          <DayRangeCalendar
+            start={start}
+            end={end}
+            label={t("chooseDays")}
+            describedBy="leave-days-hint"
+            weeklyOff={weeklyOff}
+            holidays={holidayNames}
+            booked={booked}
+            invalid={Boolean(dateError)}
+            onChange={(first, last) => {
+              setStart(first);
+              setEnd(last);
+            }}
+          />
+          {dateError ? (
+            <small className="field-error" role="alert">
+              {dateError}
+            </small>
+          ) : null}
+        </div>
+        {type?.allows_half_day && halfAllowed ? (
           <Checkbox
             label={t("halfDayOnly")}
             checked={halfDay}
-            disabled={!halfAllowed}
             onChange={(event) => setHalf(event.target.checked)}
           />
         ) : null}
@@ -481,7 +540,12 @@ export function LeaveRequest() {
           ) : preview.data && range ? (
             <>
               <p>
-                <strong>{t("previewDays", { days: formatDays(preview.data.days) })}</strong>
+                <strong>{describeSelection(start, end)}</strong>,{" "}
+                <strong>
+                  {t(Number(preview.data.days) === 1 ? "previewDay" : "previewDays", {
+                    days: formatDays(preview.data.days),
+                  })}
+                </strong>
               </p>
               {years.map((y) => (
                 <p key={y.year} className="muted">

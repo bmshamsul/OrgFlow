@@ -1,6 +1,6 @@
 /** Push notifications on this phone (DR-07), through Firebase Cloud Messaging.
  *
- * What the phone does: ask the system for permission (after the app's own explanation), get the
+ * What the phone does: ask the system for permission (after the app's own explanation, shown once right after the person lands on Home), get the
  * native FCM token, tell the OrgFlow server about it (again whenever Firebase issues a new one),
  * and tell the server when the person signs out or turns push off. A build that has an Expo
  * project ID also registers an Expo token (kind ``expo``) for servers that send through Expo. The server sends; a message only says "you have a new notification" (or the
@@ -55,22 +55,6 @@ export async function setPreference(userId: string, value: "on" | "off"): Promis
   }
 }
 
-/** How many times the signed-in app was opened by this person (the first explanation waits for
- * the second open, so the first thing a person sees is not a permission question). */
-export async function countOpen(userId: string): Promise<number> {
-  try {
-    const before = Number.parseInt(
-      (await SecureStore.getItemAsync(key("opens", userId))) ?? "0",
-      10,
-    );
-    const next = (Number.isFinite(before) ? before : 0) + 1;
-    await SecureStore.setItemAsync(key("opens", userId), String(next));
-    return next;
-  } catch {
-    return 0;
-  }
-}
-
 const DEVICE = "orgflow.push.device";
 
 /** The registrations of this phone: one per token kind. An older build stored a single ``id``. */
@@ -109,6 +93,20 @@ export async function notificationPermission(askIfNeeded: boolean): Promise<bool
     return (await Notifications.requestPermissionsAsync()).granted;
   } catch {
     return false;
+  }
+}
+
+/** What the phone says about notification permission: ``granted``, ``ask`` (the system may still
+ * ask) or ``blocked`` (denied and Android will not ask again; only the app's settings can change it). */
+export type PermissionState = "granted" | "ask" | "blocked";
+
+export async function permissionState(): Promise<PermissionState> {
+  try {
+    const current = await Notifications.getPermissionsAsync();
+    if (current.granted) return "granted";
+    return current.canAskAgain ? "ask" : "blocked";
+  } catch {
+    return "ask";
   }
 }
 

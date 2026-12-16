@@ -842,6 +842,31 @@ describe("my leave", () => {
   });
 });
 
+/** Shows the month of `day` in the request calendar (it opens on today's month). */
+async function showMonthOf(day: string) {
+  const want = new Intl.DateTimeFormat("en", { month: "long", year: "numeric" }).format(
+    new Date(`${day}T00:00:00`),
+  );
+  for (let guard = 0; guard < 60; guard += 1) {
+    if (document.getElementById("day-picker-title")?.textContent === want) return;
+    const now = new Date();
+    const target = new Date(`${day}T00:00:00`);
+    const later = target > new Date(now.getFullYear(), now.getMonth(), 1);
+    fireEvent.click(screen.getByRole("button", { name: later ? "Next month" : "Previous month" }));
+  }
+  throw new Error(`could not show ${day}`);
+}
+
+/** Taps the first and last day in the request calendar (both in the same month here). */
+async function pickDays(first: string, last = first) {
+  await showMonthOf(first);
+  fireEvent.click(await screen.findByTestId(`leave-day-${first}`));
+  if (last !== first) {
+    await showMonthOf(last);
+    fireEvent.click(screen.getByTestId(`leave-day-${last}`));
+  }
+}
+
 describe("request leave", () => {
   const preview = {
     days: "2.00",
@@ -873,8 +898,7 @@ describe("request leave", () => {
     const type = await screen.findByRole("combobox", { name: "Leave type" });
     fireEvent.focus(type);
     fireEvent.click(await screen.findByRole("option", { name: "Annual" }));
-    fireEvent.change(screen.getByLabelText("First day"), { target: { value: "2027-03-03" } });
-    fireEvent.change(screen.getByLabelText("Last day"), { target: { value: "2027-03-04" } });
+    await pickDays("2027-03-03", "2027-03-04");
     expect(await screen.findByText("2 working days")).toBeTruthy();
     expect(screen.getByText(/Balance after, 2027: 15 days \(now 17\)/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "Family event" } });
@@ -904,11 +928,89 @@ describe("request leave", () => {
     renderApp("/leave/request");
     fireEvent.focus(await screen.findByRole("combobox", { name: "Leave type" }));
     fireEvent.click(await screen.findByRole("option", { name: "Annual" }));
-    fireEvent.change(screen.getByLabelText("First day"), { target: { value: "2027-03-03" } });
-    fireEvent.change(screen.getByLabelText("Last day"), { target: { value: "2027-03-04" } });
-    expect((screen.getByLabelText("Half day") as HTMLInputElement).disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText("Last day"), { target: { value: "2027-03-03" } });
+    await pickDays("2027-03-03", "2027-03-04");
+    expect(screen.queryByLabelText("Half day")).toBeNull();
+    expect(screen.getByText("A half day is possible for a single day.")).toBeTruthy();
+    await pickDays("2027-03-03");
     expect((screen.getByLabelText("Half day") as HTMLInputElement).disabled).toBe(false);
+    fireEvent.click(screen.getByLabelText("Half day"));
+    expect(await screen.findByText("0.5 working days")).toBeTruthy();
+  });
+
+  it("marks days off, holidays and leave I already have, and summarises the choice from the preview", async () => {
+    const me = withLeave(APPLY);
+    me.organization = { ...me.organization, weekly_off_days: ["friday", "saturday"] } as never;
+    server.use(
+      meHandler(me),
+      ...background(),
+      http.get("*/api/v1/leave/types", () => HttpResponse.json([TYPE()])),
+      http.get("*/api/v1/leave/holidays", () =>
+        HttpResponse.json([{ id: "h1", date: "2027-03-17", name: "Independence Day" }]),
+      ),
+      http.get("*/api/v1/leave/me/applications", () =>
+        page([
+          APPLICATION({ start_date: "2027-03-22", end_date: "2027-03-23", status: "approved" }),
+          APPLICATION({ id: "a9", start_date: "2027-03-25", end_date: "2027-03-25" }),
+          APPLICATION({
+            id: "a8",
+            start_date: "2027-03-29",
+            end_date: "2027-03-29",
+            status: "rejected",
+          }),
+        ]),
+      ),
+      http.post("*/api/v1/leave/me/applications/preview", () =>
+        HttpResponse.json({ ...preview, days: "3.00" }),
+      ),
+    );
+    renderApp("/leave/request");
+    fireEvent.focus(await screen.findByRole("combobox", { name: "Leave type" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Annual" }));
+    await showMonthOf("2027-03-01");
+    await waitFor(() =>
+      expect(screen.getByTestId("leave-day-2027-03-17").getAttribute("aria-label")).toContain(
+        "holiday, Independence Day",
+      ),
+    );
+    expect(screen.getByTestId("leave-day-2027-03-05").getAttribute("aria-label")).toContain(
+      "Weekly day off",
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("leave-day-2027-03-22").getAttribute("aria-label")).toContain(
+        "leave already approved",
+      ),
+    );
+    expect(screen.getByTestId("leave-day-2027-03-23").getAttribute("aria-label")).toContain(
+      "leave already approved",
+    );
+    expect(screen.getByTestId("leave-day-2027-03-25").getAttribute("aria-label")).toContain(
+      "waiting for approval",
+    );
+    // A rejected application does not block its days.
+    expect(screen.getByTestId("leave-day-2027-03-29").getAttribute("aria-label")).not.toContain(
+      "leave already",
+    );
+    await pickDays("2027-03-03", "2027-03-07");
+    expect(await screen.findByText("3 to 7 Mar")).toBeTruthy();
+    expect(screen.getByText("3 working days")).toBeTruthy();
+    expect(screen.getByText(/Balance after, 2027: 15 days \(now 17\)/)).toBeTruthy();
+  });
+
+  it("says one working day for a single day", async () => {
+    server.use(
+      meHandler(withLeave(APPLY)),
+      ...background(),
+      http.get("*/api/v1/leave/types", () => HttpResponse.json([TYPE()])),
+      http.post("*/api/v1/leave/me/applications/preview", () =>
+        HttpResponse.json({ ...preview, days: "1.00" }),
+      ),
+    );
+    renderApp("/leave/request");
+    fireEvent.focus(await screen.findByRole("combobox", { name: "Leave type" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Annual" }));
+    await pickDays("2027-03-03");
+    expect(await screen.findByText("Wed 3 Mar")).toBeTruthy();
+    expect(screen.getByText("1 working day")).toBeTruthy();
   });
 
   it("shows what is wrong and blocks sending", async () => {
@@ -934,8 +1036,7 @@ describe("request leave", () => {
     renderApp("/leave/request");
     fireEvent.focus(await screen.findByRole("combobox", { name: "Leave type" }));
     fireEvent.click(await screen.findByRole("option", { name: "Annual" }));
-    fireEvent.change(screen.getByLabelText("First day"), { target: { value: "2027-03-03" } });
-    fireEvent.change(screen.getByLabelText("Last day"), { target: { value: "2027-03-07" } });
+    await pickDays("2027-03-03", "2027-03-07");
     expect(
       (await screen.findAllByText("You already have leave on some of these dates.")).length,
     ).toBeGreaterThan(0);
@@ -977,8 +1078,7 @@ describe("request leave", () => {
     renderApp("/leave/request");
     fireEvent.focus(await screen.findByRole("combobox", { name: "Leave type" }));
     fireEvent.click(await screen.findByRole("option", { name: "Sick" }));
-    fireEvent.change(screen.getByLabelText("First day"), { target: { value: "2027-03-03" } });
-    fireEvent.change(screen.getByLabelText("Last day"), { target: { value: "2027-03-04" } });
+    await pickDays("2027-03-03", "2027-03-04");
     await screen.findByText("2 working days");
     const send = screen.getByRole("button", { name: "Send request" }) as HTMLButtonElement;
     expect(send.disabled).toBe(true);
@@ -1070,8 +1170,11 @@ describe("apply again", () => {
     await waitFor(() =>
       expect((screen.getByLabelText("Reason") as HTMLTextAreaElement).value).toBe("Trip"),
     );
-    expect((screen.getByLabelText("First day") as HTMLInputElement).value).toBe("2027-03-03");
-    fireEvent.change(screen.getByLabelText("Last day"), { target: { value: "2027-03-04" } });
+    // The rejected request's days are selected in the calendar; choose again.
+    expect((await screen.findByTestId("leave-day-2027-03-03")).getAttribute("aria-selected")).toBe(
+      "true",
+    );
+    await pickDays("2027-03-03", "2027-03-04");
     const send = await screen.findByRole("button", { name: "Send request" });
     await waitFor(() => expect((send as HTMLButtonElement).disabled).toBe(false), {
       timeout: 4000,
@@ -1789,8 +1892,7 @@ describe("superiors and notices", () => {
       const type = await screen.findByRole("combobox", { name: "Leave type" });
       fireEvent.focus(type);
       fireEvent.click(await screen.findByRole("option", { name: "Annual" }));
-      fireEvent.change(screen.getByLabelText("First day"), { target: { value: "2027-03-03" } });
-      fireEvent.change(screen.getByLabelText("Last day"), { target: { value: "2027-03-04" } });
+      await pickDays("2027-03-03", "2027-03-04");
       expect(
         await screen.findByText(
           "Your leave is recorded and your team is informed; no approval is needed.",
@@ -1816,8 +1918,7 @@ describe("superiors and notices", () => {
       renderApp("/leave/request");
       fireEvent.focus(await screen.findByRole("combobox", { name: "Leave type" }));
       fireEvent.click(await screen.findByRole("option", { name: "Annual" }));
-      fireEvent.change(screen.getByLabelText("First day"), { target: { value: "2027-03-03" } });
-      fireEvent.change(screen.getByLabelText("Last day"), { target: { value: "2027-03-04" } });
+      await pickDays("2027-03-03", "2027-03-04");
       expect(await screen.findByText("2 working days")).toBeTruthy();
       expect(screen.queryByText(/no approval is needed/)).toBeNull();
       expect(screen.getByRole("button", { name: "Send request" })).toBeTruthy();

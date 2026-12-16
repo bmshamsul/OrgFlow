@@ -70,6 +70,9 @@ let fake: LeaveFake;
 let store: ReturnType<typeof memoryStorage>;
 
 const own = ["own"];
+const now = new Date();
+/** The month the request calendar opens on, as yyyy-mm. */
+const MONTH = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 const all = ["organization"];
 const EMPLOYEE = {
   id: "e1",
@@ -457,9 +460,8 @@ describe("leave", () => {
     await go("/leave/request");
     await fireEvent.press(await screen.findByTestId("leave-type"));
     await fireEvent.press(await screen.findByTestId("leave-type-picker-option-t1"));
-    await fireEvent.press(screen.getByTestId("leave-start"));
-    await fireEvent.press(await screen.findByTestId("leave-start-today"));
-    expect(await screen.findByTestId("leave-preview-days")).toHaveTextContent(/1 day/);
+    await fireEvent.press(await screen.findByTestId("leave-calendar-today"));
+    expect(await screen.findByTestId("leave-preview-days")).toHaveTextContent(/1 working day/);
     expect(screen.getByTestId("leave-preview-2026")).toHaveTextContent(/15 after/);
     await fireEvent.changeText(screen.getByTestId("leave-reason"), "Family");
     await fireEvent.press(screen.getByTestId("leave-submit"));
@@ -478,7 +480,94 @@ describe("leave", () => {
     expect(screen.queryByTestId("leave-half")).toBeNull();
     await fireEvent.press(screen.getByTestId("leave-type"));
     await fireEvent.press(await screen.findByTestId("leave-type-picker-option-t1"));
+    // The option appears with one day chosen, not before and not for a range.
+    expect(screen.queryByTestId("leave-half")).toBeNull();
+    await fireEvent.press(await screen.findByTestId(`leave-day-${MONTH}-10`));
     expect(await screen.findByTestId("leave-half")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId(`leave-day-${MONTH}-12`));
+    await waitFor(() => expect(screen.queryByTestId("leave-half")).toBeNull());
+  });
+
+  it("chooses the days in one calendar: one tap is one day, two taps a range, a third starts over", async () => {
+    await app();
+    await go("/leave/request");
+    await fireEvent.press(await screen.findByTestId("leave-type"));
+    await fireEvent.press(await screen.findByTestId("leave-type-picker-option-t1"));
+    expect(screen.queryByTestId("leave-start")).toBeNull();
+    expect(screen.queryByTestId("leave-end")).toBeNull();
+    await fireEvent.press(await screen.findByTestId(`leave-day-${MONTH}-14`));
+    expect(await screen.findByTestId("leave-preview-days")).toHaveTextContent(/1 working day/);
+    await fireEvent.press(screen.getByTestId(`leave-day-${MONTH}-11`)); // earlier than the first tap
+    expect(await screen.findByTestId("leave-preview-days")).toHaveTextContent(
+      /11 to 14 .*4 working days/,
+    );
+    expect(screen.getByTestId(`leave-day-${MONTH}-12`).props.accessibilityState).toMatchObject({
+      selected: true,
+    });
+    await fireEvent.press(screen.getByTestId(`leave-day-${MONTH}-20`)); // a third tap starts over
+    expect(await screen.findByTestId("leave-preview-days")).toHaveTextContent(/1 working day/);
+    await fireEvent.press(screen.getByTestId(`leave-day-${MONTH}-21`));
+    await fireEvent.changeText(screen.getByTestId("leave-reason"), "Trip");
+    await waitFor(() => expect(screen.getByTestId("leave-submit")).toBeEnabled());
+    await fireEvent.press(screen.getByTestId("leave-submit"));
+    await waitFor(() => expect(fake.calls("POST", /me\/applications$/)).toHaveLength(1));
+    expect(fake.calls("POST", /me\/applications$/)[0]?.body).toMatchObject({
+      start_date: `${MONTH}-20`,
+      end_date: `${MONTH}-21`,
+      half_day: false,
+    });
+  });
+
+  it("marks days off, holidays and leave I already have, in the label of each day", async () => {
+    asUser({ "leave.application.apply": own });
+    server.me = {
+      ...server.me,
+      organization: {
+        name: "Example",
+        timezone: "UTC",
+        language: "en",
+        base_currency: "",
+        weekly_off_days: ["friday", "saturday"],
+      },
+    } as never;
+    fake.holidays = [{ id: "h1", date: `${MONTH}-17`, name: "Founders Day" }];
+    fake.myApplications = [
+      application("a1", { start_date: `${MONTH}-22`, end_date: `${MONTH}-23`, status: "approved" }),
+      application("a2", { start_date: `${MONTH}-25`, end_date: `${MONTH}-25`, status: "pending" }),
+      application("a3", { start_date: `${MONTH}-27`, end_date: `${MONTH}-27`, status: "rejected" }),
+    ];
+    await app();
+    await go("/leave/request");
+    const label = (day: number) =>
+      screen.getByTestId(`leave-day-${MONTH}-${String(day).padStart(2, "0")}`).props
+        .accessibilityLabel as string;
+    await screen.findByTestId(`leave-day-${MONTH}-10`);
+    await waitFor(() => expect(label(17)).toContain("holiday, Founders Day"));
+    await waitFor(() => expect(label(22)).toContain("leave already approved"));
+    expect(label(23)).toContain("leave already approved");
+    expect(label(25)).toContain("waiting for approval");
+    expect(label(27)).not.toContain("leave already");
+    const friday = Array.from({ length: 28 }, (_, i) => i + 1).find(
+      (d) => new Date(`${MONTH}-${String(d).padStart(2, "0")}T00:00:00`).getDay() === 5,
+    );
+    expect(label(friday ?? 1)).toContain("weekly day off");
+    expect(label(10)).toMatch(/^\w+day, 10 \w+ \d{4}/);
+  });
+
+  it("moves between months and says the range across them", async () => {
+    await app();
+    await go("/leave/request");
+    await fireEvent.press(await screen.findByTestId("leave-type"));
+    await fireEvent.press(await screen.findByTestId("leave-type-picker-option-t1"));
+    await fireEvent.press(await screen.findByTestId(`leave-day-${MONTH}-28`));
+    await fireEvent.press(screen.getByTestId("leave-calendar-next"));
+    const next = new Date(`${MONTH}-01T00:00:00`);
+    next.setMonth(next.getMonth() + 1);
+    const key = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}`;
+    await fireEvent.press(await screen.findByTestId(`leave-day-${key}-02`));
+    expect(await screen.findByTestId("leave-preview-days")).toHaveTextContent(
+      /28 \w+ to 2 \w+, 6 working days/,
+    );
   });
 
   it("blocks submitting when the preview reports a problem", async () => {
@@ -487,8 +576,7 @@ describe("leave", () => {
     await go("/leave/request");
     await fireEvent.press(await screen.findByTestId("leave-type"));
     await fireEvent.press(await screen.findByTestId("leave-type-picker-option-t1"));
-    await fireEvent.press(screen.getByTestId("leave-start"));
-    await fireEvent.press(await screen.findByTestId("leave-start-today"));
+    await fireEvent.press(await screen.findByTestId("leave-calendar-today"));
     expect(await screen.findByText("Not enough leave left for these dates.")).toBeTruthy();
     expect(screen.getByTestId("leave-submit")).toBeDisabled();
   });
@@ -1116,8 +1204,7 @@ describe("superiors and notices", () => {
       await go("/leave/request");
       await fireEvent.press(await screen.findByTestId("leave-type"));
       await fireEvent.press(await screen.findByTestId("leave-type-picker-option-t1"));
-      await fireEvent.press(screen.getByTestId("leave-start"));
-      await fireEvent.press(await screen.findByTestId("leave-start-today"));
+      await fireEvent.press(await screen.findByTestId("leave-calendar-today"));
       expect(await screen.findByTestId("leave-preview-days")).toBeTruthy();
     }
 
@@ -1224,8 +1311,7 @@ describe("attachments", () => {
     await go("/leave/request");
     await fireEvent.press(await screen.findByTestId("leave-type"));
     await fireEvent.press(await screen.findByTestId("leave-type-picker-option-t2"));
-    await fireEvent.press(screen.getByTestId("leave-start"));
-    await fireEvent.press(await screen.findByTestId("leave-start-today"));
+    await fireEvent.press(await screen.findByTestId("leave-calendar-today"));
     expect(await screen.findByTestId("leave-preview-days")).toBeTruthy();
   }
 

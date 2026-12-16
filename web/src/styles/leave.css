@@ -688,3 +688,164 @@
   padding: 0;
   list-style: none;
 }
+
+/* --- day picker (leave request) ------------------------------------------------------------ */
+.day-picker {
+  max-width: 420px;
+  padding: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  user-select: none;
+}
+.day-picker[data-invalid] {
+  border-color: var(--danger);
+}
+.day-picker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.day-grid {
+  display: grid;
+  gap: 2px;
+}
+.day-row {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+.day-head {
+  padding: 4px 0;
+  text-align: center;
+  color: var(--text-secondary);
+  font-size: var(--text-caption);
+  font-weight: 600;
+}
+.day {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 2px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+  touch-action: manipulation;
+}
+.day:hover {
+  background: var(--surface-muted);
+}
+.day:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.day-number {
+  font-weight: 600;
+}
+.day-outside .day-number {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+.day-off,
+.day-holiday {
+  background: var(--surface-muted);
+  color: var(--text-secondary);
+}
+.day-holiday {
+  background: var(--warning-subtle);
+}
+.day-note {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--warning);
+  font-size: 10px;
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.day-booked {
+  border-color: var(--border-strong);
+  border-style: dashed;
+}
+.day-booked-approved {
+  border-style: solid;
+}
+.day-dot {
+  position: absolute;
+  bottom: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--text-secondary);
+}
+.day-today .day-number {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.day-selected,
+.day-selected:hover {
+  background: var(--primary-subtle);
+  border-color: var(--primary);
+  color: var(--text);
+}
+.day-selected.day-first,
+.day-selected.day-last {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+.day-selected.day-first:hover,
+.day-selected.day-last:hover {
+  background: var(--primary-hover);
+}
+.day-first .day-note,
+.day-last .day-note {
+  color: var(--on-primary);
+}
+.day-first .day-dot,
+.day-last .day-dot {
+  background: var(--on-primary);
+}
+.day-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-secondary);
+  font-size: var(--text-caption);
+}
+.day-key {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: 3px;
+  vertical-align: -2px;
+}
+.day-key-off {
+  background: var(--surface-muted);
+}
+.day-key-holiday {
+  background: var(--warning-subtle);
+}
+.day-key-booked {
+  border-style: dashed;
+}
+@media (max-width: 600px) {
+  .day-picker {
+    max-width: none;
+    padding: 8px;
+  }
+  .day {
+    min-height: 40px;
+  }
+  .day-note {
+    display: none;
+  }
+}

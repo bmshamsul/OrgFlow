@@ -731,6 +731,31 @@ function workdays(weeksAhead: number): { start: string; end: string; year: numbe
   return { start: isoDay(date), end: isoDay(next), year: date.getFullYear() };
 }
 
+/** Shows the month of `day` in the leave request calendar. */
+async function showMonth(page: Page, day: string): Promise<void> {
+  const want = new Intl.DateTimeFormat("en", { month: "long", year: "numeric" }).format(
+    new Date(`${day}T00:00:00`),
+  );
+  const title = page.locator("#day-picker-title");
+  for (let guard = 0; guard < 24 && (await title.innerText()) !== want; guard += 1) {
+    const target = new Date(`${day}T00:00:00`);
+    const now = new Date();
+    const later = target > new Date(now.getFullYear(), now.getMonth() + 1, 0);
+    await page.getByRole("button", { name: later ? "Next month" : "Previous month" }).click();
+  }
+  await expect(title).toHaveText(want);
+}
+
+/** Chooses the days of a leave request in the one calendar: a tap on the first, a tap on the last. */
+async function pickDays(page: Page, start: string, end: string): Promise<void> {
+  await showMonth(page, start);
+  await page.getByTestId(`leave-day-${start}`).click();
+  if (end !== start) {
+    await showMonth(page, end);
+    await page.getByTestId(`leave-day-${end}`).click();
+  }
+}
+
 async function whoAmI(page: Page): Promise<string> {
   const me = (await (await page.request.get("/api/v1/me")).json()) as {
     employee: { full_name: string };
@@ -785,6 +810,58 @@ test("an administrator turns Leave on through the Modules page and its areas app
   await expectAccessible(page);
 });
 
+test("the leave request has one calendar: tap, drag and keyboard choose the days", async ({
+  browser,
+  problems,
+}) => {
+  const { start, end } = workdays(7);
+  const employee = await signedInPage(browser, EMPLOYEE, problems);
+  await goTo(employee, "My leave");
+  await employee.getByRole("link", { name: "Request leave" }).first().click();
+  await expect(employee.getByLabel("First day")).toHaveCount(0);
+  await pick(employee, "Leave type", "Annual");
+  await showMonth(employee, start);
+  await expectAccessible(employee);
+
+  // One tap is one day, and the half day option appears.
+  await employee.getByTestId(`leave-day-${start}`).click();
+  await expect(employee.getByText("1 working day", { exact: true })).toBeVisible();
+  await expect(employee.getByLabel("Half day")).toBeEnabled();
+  // A second tap makes the range; a third starts again.
+  await employee.getByTestId(`leave-day-${end}`).click();
+  await expect(employee.getByText("2 working days")).toBeVisible();
+  await expect(employee.getByLabel("Half day")).toHaveCount(0);
+  await employee.getByTestId(`leave-day-${start}`).click();
+  await expect(employee.getByText("1 working day", { exact: true })).toBeVisible();
+
+  // Dragging across days selects the range.
+  const from = await employee.getByTestId(`leave-day-${start}`).boundingBox();
+  const to = await employee.getByTestId(`leave-day-${end}`).boundingBox();
+  if (!from || !to) throw new Error("calendar days are not visible");
+  await employee.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await employee.mouse.down();
+  await employee.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 6 });
+  await employee.mouse.up();
+  await expect(employee.getByText("2 working days")).toBeVisible();
+  await expect(employee.getByTestId(`leave-day-${end}`)).toHaveAttribute("aria-selected", "true");
+
+  // Keyboard: Enter selects the focused day, Shift + arrow extends.
+  await employee.getByTestId(`leave-day-${start}`).focus();
+  await employee.keyboard.press("Enter");
+  await expect(employee.getByText("1 working day", { exact: true })).toBeVisible();
+  await employee.keyboard.press("Shift+ArrowRight");
+  await expect(employee.getByText("2 working days")).toBeVisible();
+  await expect(employee.getByTestId(`leave-day-${end}`)).toHaveAttribute("aria-selected", "true");
+
+  // Phone width and dark mode stay readable and accessible.
+  await employee.setViewportSize({ width: 375, height: 800 });
+  await employee.emulateMedia({ colorScheme: "dark" });
+  await expectAccessible(employee);
+  const box = await employee.locator(".day-picker").boundingBox();
+  expect(box && box.x >= 0 && box.x + box.width <= 375).toBe(true);
+  await employee.context().close();
+});
+
 test("an employee requests leave, the manager approves it, and the employee sees the result", async ({
   browser,
   problems,
@@ -803,8 +880,7 @@ test("an employee requests leave, the manager approves it, and the employee sees
 
   await employee.getByRole("link", { name: "Request leave" }).first().click();
   await pick(employee, "Leave type", "Annual");
-  await employee.getByLabel("First day").fill(start);
-  await employee.getByLabel("Last day").fill(end);
+  await pickDays(employee, start, end);
   await expect(employee.getByText("2 working days")).toBeVisible();
   await expect(employee.getByText(/Balance after, \d{4}:/)).toBeVisible();
   await employee.getByLabel("Reason").fill("Family event");
@@ -869,8 +945,7 @@ test("a superior two levels up approves a request from the team tab", async ({
   await goTo(junior, "My leave");
   await junior.getByRole("link", { name: "Request leave" }).first().click();
   await pick(junior, "Leave type", "Annual");
-  await junior.getByLabel("First day").fill(start);
-  await junior.getByLabel("Last day").fill(end);
+  await pickDays(junior, start, end);
   await expect(junior.getByText("2 working days")).toBeVisible();
   await expect(junior.getByText(/no approval is needed/)).toHaveCount(0);
   await junior.getByRole("button", { name: "Send request" }).click();
@@ -915,8 +990,7 @@ test("a manager rejects a request with a comment and the employee gets the days 
   const before = await balanceOf(employee, year);
   await employee.getByRole("link", { name: "Request leave" }).first().click();
   await pick(employee, "Leave type", "Annual");
-  await employee.getByLabel("First day").fill(start);
-  await employee.getByLabel("Last day").fill(end);
+  await pickDays(employee, start, end);
   await expect(employee.getByText("2 working days")).toBeVisible();
   await employee.getByRole("button", { name: "Send request" }).click();
   await expect(employee.getByText("Leave request sent")).toBeVisible();
@@ -954,8 +1028,7 @@ test("an employee applies again after a rejection, once", async ({ browser, prob
   await goTo(employee, "My leave");
   await employee.getByRole("link", { name: "Request leave" }).first().click();
   await pick(employee, "Leave type", "Annual");
-  await employee.getByLabel("First day").fill(start);
-  await employee.getByLabel("Last day").fill(end);
+  await pickDays(employee, start, end);
   await expect(employee.getByText("2 working days")).toBeVisible();
   await employee.getByLabel("Reason").fill("Conference");
   await employee.getByRole("button", { name: "Send request" }).click();
@@ -981,7 +1054,7 @@ test("an employee applies again after a rejection, once", async ({ browser, prob
   await employee.getByRole("link", { name: "Apply again" }).click();
   await expect(employee.getByRole("heading", { name: "Apply again" })).toBeVisible();
   await expect(employee.getByLabel("Reason")).toHaveValue("Conference");
-  await expect(employee.getByLabel("First day")).toHaveValue(start);
+  await expect(employee.getByTestId(`leave-day-${start}`)).toHaveAttribute("aria-selected", "true");
   await expect(employee.getByText("2 working days")).toBeVisible();
   await expectAccessible(employee);
   await employee.getByRole("button", { name: "Send request" }).click();
