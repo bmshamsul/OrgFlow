@@ -310,3 +310,78 @@ def test_the_period_of_a_new_run_is_open_and_discarding_reopens_it(pw: PayWorld)
     assert PayrollPeriod.objects.get(year=2031, month=2).status == "calculated"
     runs.discard_run(run.pk)
     assert PayrollPeriod.objects.get(year=2031, month=2).status == "open"
+
+
+# --- SF-1: a change made while a run is being calculated is never lost ---------------------------
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_salary_change_waits_for_a_calculation_in_progress_and_marks_the_result_stale(
+    pw: PayWorld,
+) -> None:
+    """The first calculation of a draft run clears ``stale`` when it commits. A change made
+    meanwhile must wait for it and then mark the finished run, or the old pay could be final."""
+    import threading
+
+    from django.db import connections, transaction
+
+    run = runs.create_run(2031, 2)
+    holding, release = threading.Event(), threading.Event()
+    marked = threading.Event()
+    errors: list[BaseException] = []
+
+    def calculation() -> None:
+        try:
+            with transaction.atomic():
+                locked = PayrollRun.objects.select_for_update().get(pk=run.pk)
+                holding.set()
+                assert release.wait(timeout=10)
+                locked.status = PayrollRun.Status.CALCULATED
+                locked.stale = False
+                locked.save()
+        except BaseException as exc:  # noqa: BLE001
+            errors.append(exc)
+        finally:
+            connections.close_all()
+
+    def change() -> None:
+        try:
+            with transaction.atomic():
+                config.mark_stale()
+            marked.set()
+        except BaseException as exc:  # noqa: BLE001
+            errors.append(exc)
+        finally:
+            connections.close_all()
+
+    first = threading.Thread(target=calculation)
+    first.start()
+    assert holding.wait(timeout=10)
+    second = threading.Thread(target=change)
+    second.start()
+    assert not marked.wait(timeout=1.0)  # it waits for the calculation's lock
+    release.set()
+    first.join(timeout=15)
+    second.join(timeout=15)
+    assert not errors
+    done = PayrollRun.objects.get(pk=run.pk)
+    assert done.status == "calculated" and done.stale is True
+
+
+def test_marking_stale_covers_calculated_and_calculating_runs_and_skips_final_ones(
+    pw: PayWorld,
+) -> None:
+    calculated = pw.new_run()
+    PayrollRun.objects.filter(pk=calculated.pk).update(stale=True)  # already stale: stays stale
+    other = runs.create_run(2031, 3)
+    config.mark_stale()
+    assert PayrollRun.objects.get(pk=calculated.pk).stale is True
+    assert PayrollRun.objects.get(pk=other.pk).stale is False  # a draft has nothing to go stale
+    PayrollRun.objects.filter(pk=other.pk).update(status="calculating")
+    config.mark_stale()
+    assert PayrollRun.objects.get(pk=other.pk).stale is True
+    PayrollRun.objects.filter(pk=other.pk).update(status="draft", stale=False)
+    PayrollRun.objects.filter(pk=calculated.pk).update(stale=False)
+    runs.finalize_run(calculated.pk)
+    config.mark_stale()
+    assert PayrollRun.objects.get(pk=calculated.pk).stale is False

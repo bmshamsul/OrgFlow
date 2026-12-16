@@ -214,7 +214,7 @@ export function PayrollRuns() {
             label={t("payMonth")}
             value={month}
             onChange={(event) => setMonth(event.target.value)}
-            options={recentMonths(18)}
+            options={recentMonths(18, zone)}
             error={fieldError(create.error, "month")}
           />
           <p className="pay-hint">{t("payStartRunHint")}</p>

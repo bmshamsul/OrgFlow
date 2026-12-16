@@ -14,7 +14,7 @@ import {
   server,
   startMockServer,
 } from "./test-utils";
-import { currentMonth, warningText } from "./payrollData";
+import { currentMonth, recentMonths, warningText } from "./payrollData";
 
 startMockServer();
 
@@ -1240,5 +1240,17 @@ describe("my payslips", () => {
     );
     renderApp("/payroll/payslips/other");
     expect(await screen.findByText("Not found, or not available to you.")).toBeTruthy();
+  });
+});
+
+describe("month chooser in the organization's time zone", () => {
+  it("starts at the organization's month, not the browser's", () => {
+    // 2031-03-31 20:00 UTC is already April in Dhaka (UTC+6) and still March in UTC.
+    const now = new Date("2031-03-31T20:00:00Z");
+    expect(recentMonths(2, "Asia/Dhaka", now)[0]?.value).toBe("2031-04");
+    expect(recentMonths(2, "UTC", now).map((m) => m.value)).toEqual(["2031-03", "2031-02"]);
+    expect(
+      recentMonths(3, "Asia/Dhaka", new Date("2031-01-31T20:00:00Z")).map((m) => m.value),
+    ).toEqual(["2031-02", "2031-01", "2030-12"]);
   });
 });

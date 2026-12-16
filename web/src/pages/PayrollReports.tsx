@@ -1,3 +1,4 @@
+import { useOrgZone } from "../attendanceData";
 import {
   payrollReportComponents,
   payrollReportMonthOverMonth,
@@ -211,7 +212,8 @@ function RunReports({ run, currency }: { run: string; currency: string }) {
 }
 
 function Trend({ currency }: { currency: string }) {
-  const months = recentMonths(24);
+  const zone = useOrgZone();
+  const months = recentMonths(24, zone);
   const [from, setFrom] = useState(months[Math.min(5, months.length - 1)]?.value ?? "");
   const [to, setTo] = useState(months[0]?.value ?? "");
   const { failed, run: download } = useDownload();

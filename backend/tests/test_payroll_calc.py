@@ -187,7 +187,7 @@ def test_rounding_is_half_up_not_bankers() -> None:
     assert calc.q2(D("2.675")) == D("2.68") and calc.q2(D("2.665")) == D("2.67")
 
 
-def test_per_day_amounts_are_not_prorated_but_unpaid_days_use_the_full_month_rate() -> None:
+def test_per_day_amounts_are_not_prorated_and_unpaid_days_use_the_part_month_daily_rate() -> None:
     result = calc.compute(
         snap(
             days={"calendar": 28, "employed": 14, "working_month": 20, "working_employed": 10},
@@ -196,7 +196,9 @@ def test_per_day_amounts_are_not_prorated_but_unpaid_days_use_the_full_month_rat
         )
     )
     assert amounts(result)["MEAL"] == D("800.00")  # 8 payable days of the 10 worked
-    assert amounts(result)["UNPAID_LEAVE"] == D("4000.00")  # 2 x 40000 / 20 (the full month)
+    assert amounts(result)["UNPAID_LEAVE"] == D(
+        "4000.00"
+    )  # 2 x (40000 x 14/28 = 20000) / 10 working days employed
 
 
 def test_a_joiner_with_every_working_day_unpaid_never_goes_below_zero_for_basic() -> None:

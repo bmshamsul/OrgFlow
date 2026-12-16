@@ -375,7 +375,7 @@ def plan_rows(
                 {
                     "row": number,
                     "values": list(row),
-                    "parsed": _parsed_text(values),
+                    "parsed": {} if problems_here else _parsed_text(values),
                     "errors": problems_here,
                 }
             )
@@ -387,8 +387,7 @@ def _parsed_text(values: Mapping[str, Any]) -> dict[str, str]:
     return {
         name: str(value)
         for name, value in values.items()
-        if name in ("kind", "label", "amount", "note") or name not in ("component", "row")
-        if value is not None and not hasattr(value, "pk")
+        if name not in ("component", "row") and value is not None and not hasattr(value, "pk")
     }
 
 

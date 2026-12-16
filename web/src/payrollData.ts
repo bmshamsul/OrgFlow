@@ -268,11 +268,15 @@ export function monthName(month: string): string {
 }
 
 /** The twelve months ending this month, newest first, for a month chooser. */
-export function recentMonths(count = 12): { value: string; label: string }[] {
-  const now = new Date();
+export function recentMonths(
+  count = 12,
+  zone?: string,
+  now: Date = new Date(),
+): { value: string; label: string }[] {
+  const { year, month } = splitMonth(currentMonth(zone, now));
   return Array.from({ length: count }, (_, i) => {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    const value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    const d = new Date(Date.UTC(year, month - 1 - i, 1));
+    const value = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
     return { value, label: monthName(value) };
   });
 }

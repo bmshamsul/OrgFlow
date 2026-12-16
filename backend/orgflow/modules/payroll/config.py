@@ -112,12 +112,23 @@ def is_own(user: Any, employee_id: Any) -> bool:
 
 
 def mark_stale() -> None:
-    """Runs that were calculated and are not final no longer match their inputs. A run that is
-    still calculating in the background is marked too; the calculation clears the mark only when
-    it finishes, and it holds the month's lock while it reads, so a change made meanwhile waits
-    and marks the finished run."""
+    """Runs that were calculated and are not final no longer match their inputs.
+
+    First every run that is not final is locked (in primary-key order, so two callers cannot
+    deadlock). A calculation holds its run's row lock until it commits, so this waits for any
+    calculation in progress, including the first calculation of a draft run. The update then
+    reads the committed status, so the finished run is marked stale even when the calculation
+    cleared the mark and read the old values. Calculations never lock salaries, structures or
+    components, so the wait cannot be circular."""
+    open_ids = list(
+        PayrollRun.objects.select_for_update()
+        .exclude(status=PayrollRun.Status.FINALIZED)
+        .order_by("pk")
+        .values_list("pk", flat=True)
+    )
     PayrollRun.objects.filter(
-        status__in=[PayrollRun.Status.CALCULATED, PayrollRun.Status.CALCULATING], stale=False
+        pk__in=open_ids,
+        status__in=[PayrollRun.Status.CALCULATED, PayrollRun.Status.CALCULATING],
     ).update(stale=True, updated_at=clock.now())
 
 
