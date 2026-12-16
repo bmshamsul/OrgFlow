@@ -1,0 +1,89 @@
+# Payroll (Phase 3): an employee is told that a payslip is ready, opens it from the notification,
+# opens its PDF through the system share sheet, and finds it again under Me > My payslips. Run by
+# scripts/e2e-mobile.sh.
+# Env: SERVER, HOST, EMAIL and PASSWORD (the employee).
+# Needs: the payroll module on and a finalized, published run for last month that holds a payslip of
+# the employee (the script seeds it; the organization time zone is UTC in the demo data).
+appId: dev.orgflow.mobile
+---
+- launchApp:
+    clearState: true
+- runFlow: connect-and-sign-in.yaml
+- evalScript: ${output.month = (function(){var d=new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth()-1); return d.toISOString().slice(0,7)})()}
+- extendedWaitUntil:
+    visible:
+      id: "notification-badge"
+    timeout: 20000
+- takeScreenshot: payroll-01-home
+# The notification opens the payslip.
+- tapOn:
+    id: "notification-bell"
+- extendedWaitUntil:
+    visible:
+      id: "notifications"
+    timeout: 10000
+- tapOn: "Your payslip for .* is ready"
+- extendedWaitUntil:
+    visible:
+      id: "payslip-detail"
+    timeout: 15000
+- assertVisible:
+    id: "payslip-net"
+- assertVisible: "BDT .*"
+- assertVisible:
+    id: "payslip-item-BASIC"
+- takeScreenshot: payroll-02-payslip
+# The PDF opens in the share sheet; closing it returns to the payslip.
+- scrollUntilVisible:
+    element:
+      id: "payslip-open-pdf"
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: "payslip-open-pdf"
+- waitForAnimationToEnd
+- back
+- extendedWaitUntil:
+    visible:
+      id: "payslip-detail"
+    timeout: 15000
+- assertNotVisible:
+    id: "payslip-error"
+# Back to Home, then Me > My payslips.
+- back
+- back
+- extendedWaitUntil:
+    visible:
+      id: "section-profile"
+    timeout: 10000
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: "section-profile"
+      - extendedWaitUntil:
+          visible:
+            id: "me"
+          timeout: 5000
+- scrollUntilVisible:
+    element:
+      id: "open-payslips"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "open-payslips"
+- extendedWaitUntil:
+    visible:
+      id: "my-payslips"
+    timeout: 15000
+- assertVisible:
+    id: "payslip-${output.month}"
+- takeScreenshot: payroll-03-list
+- tapOn:
+    id: "payslip-${output.month}"
+- extendedWaitUntil:
+    visible:
+      id: "payslip-detail"
+    timeout: 15000
+- assertVisible:
+    id: "payslip-net"

@@ -1,11 +1,12 @@
 """Background tasks of Payroll: calculating a large run and generating payslips."""
 
+import datetime as dt
 from typing import Any
 
 from orgflow.common.errors import DomainError
 from orgflow.modules.accounts.interface import active_users_by_ids
 from orgflow.modules.audit.interface import Actor
-from orgflow.modules.jobs.interface import PermanentError, task
+from orgflow.modules.jobs.interface import PermanentError, periodic, task
 from orgflow.modules.payroll import payslips, runs
 from orgflow.modules.payroll.models import PayrollRun
 
@@ -43,3 +44,10 @@ def publish_payslips(run_id: str, user_id: str) -> int:
     if run is None or run.status != PayrollRun.Status.FINALIZED:
         raise PermanentError("The payroll run is not finalized.")
     return payslips.publish_pending(run, user)
+
+
+@periodic(every=dt.timedelta(minutes=10))
+@task("payroll.reconcile_runs", module="payroll", feature="payroll.runs", max_attempts=1)
+def reconcile_runs() -> int:
+    """Return runs whose calculation job ended without finishing to draft (safety net)."""
+    return runs.reconcile_calculating()

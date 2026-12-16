@@ -9,6 +9,10 @@ import {
   ClipboardCheck,
   ClipboardList,
   FileClock,
+  FileSpreadsheet,
+  Calculator,
+  Pencil,
+  Receipt,
   FileText,
   LayoutList,
   UserRound,
@@ -43,6 +47,7 @@ import {
   leaveAccess,
 } from "../../../src/features";
 import { hrAccess } from "../../../src/hr/access";
+import { payrollAccess } from "../../../src/payroll/access";
 import { fullNameOf } from "../../../src/format";
 import { accessFor } from "../../../src/navigation";
 import { NotificationBell } from "../../../src/notifications/NotificationBell";
@@ -72,6 +77,7 @@ export default function Profile() {
   const approvals = approvalsOn(me);
   const hr = hrAccess(me);
   const attendance = attendanceAccess(me);
+  const payroll = payrollAccess(me);
   const workflows = canManageWorkflows(me);
   const name = fullNameOf(me);
   const employee = me?.employee;
@@ -243,6 +249,67 @@ export default function Profile() {
                 subtitle={t("attReportHint")}
                 onPress={() => router.push("/attendance/report")}
                 testID="admin-attendance-report"
+              />
+            ) : null}
+          </ListGroup>
+        </SectionCard>
+      ) : null}
+
+      {payroll.any ? (
+        <SectionCard title={t("paySection")} padded={false} testID="section-payroll">
+          <ListGroup>
+            {payroll.mine ? (
+              <ListRow
+                icon={Receipt}
+                title={t("payMyPayslips")}
+                subtitle={t("payMyPayslipsHint")}
+                onPress={() => router.push("/payroll/payslips")}
+                testID="open-payslips"
+              />
+            ) : null}
+            {payroll.runs ? (
+              <ListRow
+                icon={Calculator}
+                title={t("payRuns")}
+                subtitle={t("payRunsHint")}
+                onPress={() => router.push("/payroll/runs")}
+                testID="open-payroll-runs"
+              />
+            ) : null}
+            {payroll.inputs ? (
+              <ListRow
+                icon={Pencil}
+                title={t("payInputs")}
+                subtitle={t("payInputsHint")}
+                onPress={() => router.push("/payroll/inputs")}
+                testID="open-payroll-inputs"
+              />
+            ) : null}
+            {payroll.viewSetup ? (
+              <ListRow
+                icon={Layers}
+                title={t("payComponents")}
+                subtitle={t("payComponentsHint")}
+                onPress={() => router.push("/payroll/components")}
+                testID="open-payroll-components"
+              />
+            ) : null}
+            {payroll.viewSetup ? (
+              <ListRow
+                icon={Layers}
+                title={t("payStructures")}
+                subtitle={t("payStructuresHint")}
+                onPress={() => router.push("/payroll/structures")}
+                testID="open-payroll-structures"
+              />
+            ) : null}
+            {payroll.imports ? (
+              <ListRow
+                icon={FileSpreadsheet}
+                title={t("payImports")}
+                subtitle={t("payImportsHint")}
+                onPress={() => router.push("/payroll/imports")}
+                testID="open-payroll-imports"
               />
             ) : null}
           </ListGroup>

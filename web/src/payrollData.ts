@@ -1,0 +1,322 @@
+/** Shapes, loaders and formatting shared by the Payroll screens (Phase 3). Everything here is
+ * sensitive pay data: pages show it only when the API returned it (the server decides). */
+import { payrollComponentsList, payrollStructuresList } from "@orgflow/api-client";
+import type { Me } from "@orgflow/api-client";
+import { useQuery } from "@tanstack/react-query";
+
+import { call } from "./api";
+import { featureOn, moduleOn, can } from "./permissions";
+import { useSession } from "./session";
+import { hasMessage, t, type MessageKey } from "./strings";
+
+/** The API types many nested objects as free-form maps; these are the shapes it really sends. */
+export type PayComponent = {
+  id: string;
+  code: string;
+  name: string;
+  kind: "earning" | "deduction";
+  calculation: string;
+  default_amount: string | null;
+  default_percent: string | null;
+  taxable: boolean;
+  is_active: boolean;
+  order: number;
+};
+export type PayStructureLine = {
+  component: { id: string; code: string; name: string; kind: string; calculation: string };
+  amount: string | null;
+  percent: string | null;
+};
+export type PayStructure = {
+  id: string;
+  name: string;
+  description: string;
+  is_active: boolean;
+  lines: PayStructureLine[];
+};
+export type PayOverride = {
+  component: { id: string; code: string; name: string };
+  amount: string | null;
+  percent: string | null;
+};
+export type PaySalary = {
+  id: string;
+  employee_id: string;
+  structure: { id: string; name: string };
+  basic: string;
+  effective_from: string;
+  effective_to: string | null;
+  overrides: PayOverride[];
+};
+export type PayPerson = {
+  id: string;
+  employee_code: string;
+  full_name: string;
+  job_title?: string;
+  department: { id: string; name: string } | null;
+  branch: { id: string; name: string } | null;
+};
+export type PayRunStatus = "draft" | "calculating" | "calculated" | "finalized";
+export type PayRun = {
+  id: string;
+  month: string;
+  status: PayRunStatus;
+  stale: boolean;
+  currency: string;
+  employee_count: number;
+  totals: { gross: string; deductions: string; net: string };
+  calculated_at: string | null;
+  finalized_at: string | null;
+  calculation_error: string;
+  warnings: string[];
+  skipped: { employee_id: string; code: string; reason: string }[];
+  modules_used: string[];
+  payslips: { total: number; published: number; pending: number };
+  can: { calculate: boolean; finalize: boolean; publish: boolean; discard: boolean };
+};
+export type PayItem = { code: string; name: string; kind: string; amount: string; basis: string };
+export type PayDays = {
+  calendar: number;
+  employed: number;
+  working: number;
+  payable: string | number;
+  unpaid: string | number;
+  absent: string | number;
+};
+export type PayLine = {
+  id: string;
+  employee: PayPerson;
+  gross: string;
+  deductions: string;
+  net: string;
+  days: PayDays;
+  overtime_hours: string;
+  inputs: { values?: Record<string, string>; sources?: Record<string, string> };
+  warnings: string[];
+  items: PayItem[];
+};
+export type PayAdjustment = {
+  id: string;
+  employee: PayPerson;
+  kind: "earning" | "deduction";
+  component_id: string | null;
+  label: string;
+  amount: string;
+  note: string;
+  corrects_run_id: string | null;
+  created_at: string;
+};
+export const INPUT_FIELDS = [
+  "present_days",
+  "absent_days",
+  "unpaid_leave_days",
+  "overtime_hours",
+  "late_count",
+] as const;
+export type InputField = (typeof INPUT_FIELDS)[number];
+export type PayInputRow = {
+  employee: PayPerson;
+  by_source: Record<string, Partial<Record<InputField, string | number | null>>>;
+  values: Partial<Record<InputField, string | number>>;
+  sources: Partial<Record<InputField, string>>;
+  overrides: {
+    field: string;
+    used: string;
+    value: string;
+    ignored: { source: string; value: string }[];
+  }[];
+};
+export type PayImportField = { field: string; label: string; required: boolean };
+export type PayImportTemplate = {
+  id: string;
+  name: string;
+  kind: string;
+  column_mapping: Record<string, string | number>;
+  has_header: boolean;
+  sheet_name: string;
+};
+export type PayImportBatch = {
+  id: string;
+  kind: "attendance" | "adjustments";
+  month: string;
+  status: "uploaded" | "validated" | "committed" | "failed";
+  file_name: string;
+  file_type: string;
+  sheet_name: string;
+  has_header: boolean;
+  mapping: Record<string, string | number>;
+  columns: string[];
+  template: { id: string; name: string } | null;
+  total_rows: number;
+  valid_rows: number;
+  error_rows: number;
+  imported_rows: number;
+  errors: { row: number; errors: { field: string | null; code: string; message: string }[] }[];
+  preview: {
+    row: number;
+    values: string[];
+    parsed?: Record<string, string>;
+    errors: { message: string }[];
+  }[];
+  fields: PayImportField[];
+  uploaded_at: string;
+  committed_at: string | null;
+};
+export type PayslipRow = {
+  id: string;
+  month: string;
+  currency: string;
+  employee: PayPerson;
+  gross: string;
+  deductions: string;
+  net: string;
+  published_at: string;
+  file_id: string | null;
+  days: PayDays;
+  items: PayItem[];
+};
+
+export function as<T>(value: unknown): T {
+  return value as T;
+}
+
+// --- gating --------------------------------------------------------------------------------------
+
+export function payrollOn(me: Me | null | undefined, feature?: string): boolean {
+  return moduleOn(me, "payroll") && (feature ? featureOn(me, "payroll", feature) : true);
+}
+
+export function usePayrollOn(feature?: string): boolean {
+  const { me } = useSession();
+  return payrollOn(me, feature);
+}
+
+/** Someone who may read payroll runs (the server limits what the lines show to their scope). */
+export const mayViewRuns = (me: Me | null | undefined): boolean =>
+  can(me, "payroll.run.view") || can(me, "payroll.run.process") || can(me, "payroll.run.finalize");
+
+// --- money, months, labels --------------------------------------------------------------------
+
+/** "BDT 50,000.00": the currency of the run or, failing that, of the organization. An installation
+ * that has set no currency still gets grouped digits and two decimals. */
+export function formatMoney(value: string | number | null | undefined, currency: string): string {
+  if (value === null || value === undefined || value === "") return "—";
+  const number = Number(value);
+  if (!Number.isFinite(number)) return String(value);
+  if (/^[A-Za-z]{3}$/.test(currency)) {
+    try {
+      return new Intl.NumberFormat("en", {
+        style: "currency",
+        currency,
+        currencyDisplay: "code",
+      })
+        .format(number)
+        .replace(/\u00a0/g, " ");
+    } catch {
+      // an unknown code: fall through to plain digits with the code in front
+    }
+  }
+  const digits = new Intl.NumberFormat("en", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(number);
+  return currency ? `${currency} ${digits}` : digits;
+}
+
+export function useCurrency(): string {
+  const { me } = useSession();
+  return me?.organization?.base_currency ?? "";
+}
+
+/** Days and hours without trailing zeros: "12", "12.5". */
+export function formatQuantity(value: string | number | null | undefined): string {
+  if (value === null || value === undefined || value === "") return "—";
+  const number = Number(value);
+  return Number.isFinite(number) ? String(Number(number.toFixed(2))) : String(value);
+}
+
+/** The month it is now in the organization's time zone (not the browser's). */
+export const currentMonth = (zone?: string, now: Date = new Date()): string => {
+  let year = now.getFullYear();
+  let month = now.getMonth() + 1;
+  if (zone) {
+    try {
+      const found = new Intl.DateTimeFormat("en-CA", {
+        timeZone: zone,
+        year: "numeric",
+        month: "2-digit",
+      }).formatToParts(now);
+      year = Number(found.find((p) => p.type === "year")?.value ?? year);
+      month = Number(found.find((p) => p.type === "month")?.value ?? month);
+    } catch {
+      // an unknown zone name: fall back to the browser's clock
+    }
+  }
+  return `${year}-${String(month).padStart(2, "0")}`;
+};
+
+export function splitMonth(month: string): { year: number; month: number } {
+  const [year = 1970, mon = 1] = month.split("-").map(Number);
+  return { year, month: mon };
+}
+
+export function monthName(month: string): string {
+  const { year, month: mon } = splitMonth(month);
+  return new Intl.DateTimeFormat("en", { month: "long", year: "numeric", timeZone: "UTC" }).format(
+    new Date(Date.UTC(year, mon - 1, 1)),
+  );
+}
+
+/** The twelve months ending this month, newest first, for a month chooser. */
+export function recentMonths(count = 12): { value: string; label: string }[] {
+  const now = new Date();
+  return Array.from({ length: count }, (_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    return { value, label: monthName(value) };
+  });
+}
+
+const label = (prefix: string, code: string): string =>
+  hasMessage(`${prefix}.${code}`) ? t(`${prefix}.${code}` as MessageKey) : code;
+
+export const calculationLabel = (code: string): string => label("payCalc", code);
+export const kindLabel = (code: string): string => label("payKind", code);
+export const runStatusLabel = (code: string): string => label("payRunStatus", code);
+export const inputFieldLabel = (code: string): string => label("payInput", code);
+export const sourceLabel = (code: string): string => label("paySource", code);
+
+/** Warning codes from the calculation: "no_amount:HRA" carries the component code. */
+export function warningText(code: string): string {
+  const [head = "", rest = ""] = code.split(":");
+  const key = `payWarning.${head}`;
+  return hasMessage(key) ? t(key as MessageKey, { code: rest }) : code;
+}
+
+export const skipReasonText = (code: string): string => label("paySkip", code);
+
+// --- shared loaders -----------------------------------------------------------------------------
+
+export function usePayComponents(includeInactive: boolean, enabled = true) {
+  return useQuery({
+    enabled,
+    queryKey: ["payroll", "components", includeInactive],
+    queryFn: () =>
+      call(payrollComponentsList({ query: { include_inactive: includeInactive } })).then((rows) =>
+        as<PayComponent[]>(rows),
+      ),
+    retry: false,
+  });
+}
+
+export function usePayStructures(includeInactive: boolean, enabled = true) {
+  return useQuery({
+    enabled,
+    queryKey: ["payroll", "structures", includeInactive],
+    queryFn: () =>
+      call(payrollStructuresList({ query: { include_inactive: includeInactive } })).then((rows) =>
+        as<PayStructure[]>(rows),
+      ),
+    retry: false,
+  });
+}

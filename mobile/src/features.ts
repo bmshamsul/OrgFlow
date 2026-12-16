@@ -76,6 +76,9 @@ export function routeForLink(link: string): string | null {
   if (myHr) return myHr[1] ? `/hr/me?tab=${myHr[1]}` : "/hr/me";
   const onboarding = /^\/employees\/([^/?#]+)\?tab=(onboarding|documents)$/.exec(link);
   if (onboarding) return `/employee/${onboarding[1]}?tab=${onboarding[2]}`;
+  // Payroll: "your payslip is ready" opens the payslip.
+  const payslip = /^\/payroll\/payslips\/([^/?#]+)$/.exec(link);
+  if (payslip) return `/payroll/payslip/${payslip[1]}`;
   return null;
 }
 

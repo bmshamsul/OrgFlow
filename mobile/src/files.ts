@@ -176,6 +176,16 @@ export async function openAttachment(file: { id: string; name: string }): Promis
   if (!isUuid(file.id)) return "failed";
   const result = await call(filesDownload({ path: { file_id: file.id }, parseAs: "arrayBuffer" }));
   if (!result.ok) return "failed";
+  return shareDownloaded(file, result.data as unknown as ArrayBuffer);
+}
+
+/** Writes downloaded bytes to the cache directory and opens the share/open sheet for them. Used by
+ * every download that is not a plain stored file (payslip PDFs come from their own endpoint). */
+export async function shareDownloaded(
+  file: { id: string; name: string },
+  data: ArrayBuffer,
+): Promise<OpenResult> {
+  if (!isUuid(file.id)) return "failed";
   try {
     // The receiving app may still be reading the previous copy, so it is removed only when the
     // next file is opened (and at sign-out and app start), never right after the share sheet.
@@ -185,7 +195,7 @@ export async function openAttachment(file: { id: string; name: string }): Promis
     const target = new File(folder, safeName(file.name));
     if (target.exists) target.delete();
     target.create();
-    target.write(new Uint8Array(result.data as unknown as ArrayBuffer));
+    target.write(new Uint8Array(data));
     if (!(await Sharing.isAvailableAsync())) return "unavailable";
     await Sharing.shareAsync(target.uri, {
       mimeType: mimeOf(file.name),

@@ -322,7 +322,6 @@ def plan_rows(
             at = columns.get(name)
             return row[at].strip() if at is not None and at < len(row) else ""
 
-        raw = {name: cell(name) for name in columns}
         problems_here: list[dict[str, Any]] = []
         employee = None
         code = cell("employee_code")
@@ -372,8 +371,25 @@ def plan_rows(
             else:
                 plan.adjustments.append({"employee": employee, **values, "row": number})
         if len(plan.preview) < PREVIEW_ROWS:
-            plan.preview.append({"row": number, "values": raw, "errors": problems_here})
+            plan.preview.append(
+                {
+                    "row": number,
+                    "values": list(row),
+                    "parsed": _parsed_text(values),
+                    "errors": problems_here,
+                }
+            )
     return plan
+
+
+def _parsed_text(values: Mapping[str, Any]) -> dict[str, str]:
+    """What will be stored, as text, so the preview shows the number and not the typed cell."""
+    return {
+        name: str(value)
+        for name, value in values.items()
+        if name in ("kind", "label", "amount", "note") or name not in ("component", "row")
+        if value is not None and not hasattr(value, "pk")
+    }
 
 
 def _attendance_values(

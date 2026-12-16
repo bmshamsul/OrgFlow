@@ -13,7 +13,7 @@ from decimal import Decimal
 from typing import Any
 
 from django.conf import settings
-from django.db.models import Q
+from django.db.models import Count, Q, Sum
 from django.http import HttpResponse
 from django.utils.http import content_disposition_header
 from drf_spectacular.types import OpenApiTypes
@@ -328,6 +328,20 @@ def _employee_summary(e: Any) -> dict[str, Any]:
     }
 
 
+def _line_employee(line: Any) -> dict[str, Any]:
+    """Who the person was in the run's month (copied onto the line), not who they are today."""
+    return {
+        "id": line.employee_id,
+        "employee_code": line.employee_code,
+        "full_name": line.employee_name,
+        "job_title": line.job_title,
+        "department": (
+            {"id": line.department_id, "name": line.department_name} if line.department_id else None
+        ),
+        "branch": {"id": line.branch_id, "name": line.branch_name} if line.branch_id else None,
+    }
+
+
 def _employee_in_scope(scope_set: ScopeSet, employee_id: Any) -> Any:
     employee = find_employee(employee_id, include_inactive=True) if employee_id else None
     in_scope_or_404(
@@ -455,7 +469,7 @@ def _days_body(line: RunLine) -> dict[str, Any]:
 def line_body(line: RunLine) -> dict[str, Any]:
     return {
         "id": line.pk,
-        "employee": _employee_summary(line.employee),
+        "employee": _line_employee(line),
         "gross": line.gross,
         "deductions": line.deductions,
         "net": line.net,
@@ -467,8 +481,66 @@ def line_body(line: RunLine) -> dict[str, Any]:
     }
 
 
-def run_body(run: PayrollRun, scope_set: ScopeSet | None = None) -> dict[str, Any]:
-    """The run with totals over the people ``scope_set`` reaches (everyone when ``None``/all)."""
+def _scoped_skipped(snapshot: Mapping[str, Any], scope_set: ScopeSet | None) -> list[Any]:
+    """People left out of the run for want of a salary, limited to those the caller's scope reaches
+    (a scoped viewer must not learn the codes of people outside it)."""
+    skipped = list(snapshot.get("skipped", []))
+    if not skipped or scope_set is None or scope_set.all:
+        return skipped
+    reachable = {
+        str(pk)
+        for pk in people_employees(include_inactive=True)
+        .filter(pk__in=[item["employee_id"] for item in skipped])
+        .filter(scope_set.employee_q())
+        .values_list("pk", flat=True)
+    }
+    return [item for item in skipped if item["employee_id"] in reachable]
+
+
+def run_extras(run_ids: list[Any], scope_set: ScopeSet | None) -> dict[str, dict[Any, Any]]:
+    """Totals (for a scoped caller) and payslip counts of many runs in three grouped queries."""
+    lines = RunLine.objects.filter(run_id__in=run_ids)
+    scoped = (
+        lines
+        if scope_set is None or scope_set.all
+        else lines.filter(scope_set.employee_q("employee__"))
+    )
+    totals = {
+        row["run_id"]: row
+        for row in scoped.values("run_id").annotate(
+            employees=Count("pk"),
+            gross=Sum("gross"),
+            deductions=Sum("deductions"),
+            net=Sum("net"),
+        )
+    }
+    counts = {row["run_id"]: row["n"] for row in lines.values("run_id").annotate(n=Count("pk"))}
+    published = {
+        row["run_line__run_id"]: row["n"]
+        for row in Payslip.objects.filter(run_line__run_id__in=run_ids, published_at__isnull=False)
+        .values("run_line__run_id")
+        .annotate(n=Count("pk"))
+    }
+    publish = {
+        run_id: {
+            "total": counts.get(run_id, 0),
+            "published": published.get(run_id, 0),
+            "pending": counts.get(run_id, 0) - published.get(run_id, 0),
+        }
+        for run_id in run_ids
+    }
+    return {"totals": totals, "publish": publish}
+
+
+def run_body(
+    run: PayrollRun,
+    scope_set: ScopeSet | None = None,
+    *,
+    extras: Mapping[str, Mapping[Any, Any]] | None = None,
+) -> dict[str, Any]:
+    """The run with totals over the people ``scope_set`` reaches (everyone when ``None``/all).
+    ``extras`` (from ``run_extras``) saves the per-run queries when listing many runs."""
+    zero = Decimal("0.00")
     if scope_set is None or scope_set.all:
         totals = {
             "gross": run.total_gross,
@@ -477,15 +549,17 @@ def run_body(run: PayrollRun, scope_set: ScopeSet | None = None) -> dict[str, An
             "employees": run.employee_count,
         }
     else:
-        t = reports._totals(
-            RunLine.objects.filter(run=run).filter(scope_set.employee_q("employee__"))
-        )
-        zero = Decimal("0.00")
+        if extras is not None:
+            t: Mapping[str, Any] = extras["totals"].get(run.pk, {})
+        else:
+            t = reports._totals(
+                RunLine.objects.filter(run=run).filter(scope_set.employee_q("employee__"))
+            )
         totals = {
-            "gross": t["gross"] or zero,
-            "deductions": t["deductions"] or zero,
-            "net": t["net"] or zero,
-            "employees": t["employees"] or 0,
+            "gross": t.get("gross") or zero,
+            "deductions": t.get("deductions") or zero,
+            "net": t.get("net") or zero,
+            "employees": t.get("employees") or 0,
         }
     snapshot = run.snapshot or {}
     final = run.status == PayrollRun.Status.FINALIZED
@@ -502,11 +576,13 @@ def run_body(run: PayrollRun, scope_set: ScopeSet | None = None) -> dict[str, An
         "finalized_at": run.finalized_at,
         "calculation_error": run.calculation_error,
         "warnings": snapshot.get("warnings", []),
-        "skipped": snapshot.get("skipped", []),
+        "skipped": _scoped_skipped(snapshot, scope_set),
         "modules_used": snapshot.get("modules_used", []),
-        "payslips": payslips.publish_status(run)
-        if final
-        else {"total": 0, "published": 0, "pending": 0},
+        "payslips": (
+            (extras["publish"][run.pk] if extras is not None else payslips.publish_status(run))
+            if final
+            else {"total": 0, "published": 0, "pending": 0}
+        ),
         "can": {
             "calculate": open_run,
             "finalize": run.status == PayrollRun.Status.CALCULATED and not run.stale,
@@ -573,7 +649,7 @@ def payslip_body(p: Payslip, *, detail: bool = True) -> dict[str, Any]:
         "id": p.pk,
         "month": run.period.label,
         "currency": run.currency,
-        "employee": _employee_summary(line.employee),
+        "employee": _line_employee(line),
         "gross": line.gross,
         "deductions": line.deductions,
         "net": line.net,
@@ -883,7 +959,18 @@ class RunListView(_Runs):
         queryset = PayrollRun.objects.select_related("period").order_by(
             "-period__year", "-period__month"
         )
-        return page(request, self, queryset, lambda r: plain(run_body(r, scope_set)))
+        extras: dict[str, Any] = {}
+
+        def prepare(rows: list[Any]) -> None:
+            extras.update(run_extras([r.pk for r in rows], scope_set))
+
+        return page(
+            request,
+            self,
+            queryset,
+            lambda r: plain(run_body(r, scope_set, extras=extras)),
+            prepare=prepare,
+        )
 
     @extend_schema(
         operation_id="payrollRunsCreate",
@@ -1033,21 +1120,20 @@ class RunLinesView(_Runs):
         queryset = runs.lines_of(run).filter(scope_set.employee_q("employee__"))
         for word in (found.get("q") or "").split()[:5]:
             queryset = queryset.filter(
-                Q(employee__first_name__icontains=word)
-                | Q(employee__last_name__icontains=word)
-                | Q(employee__employee_code__icontains=word)
+                Q(employee_name__icontains=word) | Q(employee_code__icontains=word)
             )
+        # The month's placement stored on the line (a later transfer does not move the line).
         department = uuid_param(found, "department")
         if department is not None:
             queryset = queryset.filter(
-                employee__department_id__in=subtree_ids(department, include_inactive=True)
+                department_id__in=subtree_ids(department, include_inactive=True)
             )
         branch = uuid_param(found, "branch")
         if branch is not None:
-            queryset = queryset.filter(employee__branch_id=branch)
+            queryset = queryset.filter(branch_id=branch)
         if bool_param(found, "warnings"):
             queryset = queryset.exclude(warnings=[])
-        queryset = queryset.prefetch_related("items").order_by("employee__employee_code")
+        queryset = queryset.prefetch_related("items").order_by("employee_code")
         return page(request, self, queryset, lambda line: plain(line_body(line)))
 
 
@@ -1191,7 +1277,15 @@ class PeriodInputsView(_Runs):
         grid: dict[Any, dict[str, Any]] = {}
 
         def prepare(rows: list[Any]) -> None:
-            for row in inputs.grid(year, mon, period, rows):
+            frozen = None
+            if period is not None and period.status == PayrollPeriod.Status.FINALIZED:
+                # A finalized month shows what its run used, not today's live numbers.
+                frozen = dict(
+                    RunLine.objects.filter(
+                        run__period=period, employee_id__in=[r.pk for r in rows]
+                    ).values_list("employee_id", "inputs")
+                )
+            for row in inputs.grid(year, mon, period, rows, frozen=frozen):
                 grid[row["employee"].pk] = row
 
         def serialize(e: Any) -> Any:

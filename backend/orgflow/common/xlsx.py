@@ -10,7 +10,10 @@ The file is untrusted, so the reader refuses what could exhaust memory or time:
 * an XML part that declares a ``DOCTYPE`` or ``ENTITY`` is refused before it is parsed, which
   closes the entity-expansion ("billion laughs") and external-entity routes; parts that are not
   UTF-8 compatible (for example UTF-16, which would hide such a declaration) are refused too;
-* at most ``MAX_ROWS`` rows (by spreadsheet row number) and ``MAX_COLUMNS`` columns.
+* at most ``MAX_ROWS`` rows (by spreadsheet row number) and ``MAX_COLUMNS`` columns;
+* a cell holds at most ``MAX_CELL_CHARS`` characters and the whole result at most
+  ``MAX_TOTAL_CHARS``, so one big shared string used by every cell cannot multiply in memory;
+* the sheet part is read as a stream and each row is released once it is copied.
 """
 
 import io
@@ -27,6 +30,8 @@ MAX_MEMBERS = 200
 MAX_SHEET_BYTES = 20 * 1024 * 1024
 MAX_SMALL_BYTES = 5 * 1024 * 1024
 MAX_TOTAL_BYTES = 30 * 1024 * 1024
+MAX_CELL_CHARS = 1000
+MAX_TOTAL_CHARS = 10_000_000
 
 _MAIN = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 _REL = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
@@ -75,12 +80,16 @@ class _Reader:
         return parse_xml(data)
 
 
-def parse_xml(data: bytes) -> ElementTree.Element:
-    """Parse one XML part after refusing declarations that could expand or fetch content."""
+def _check_xml_bytes(data: bytes) -> None:
     if data[:2] in (b"\xff\xfe", b"\xfe\xff") or b"\x00" in data[:200]:
         raise XlsxError("This Excel file uses an unsupported text encoding.")
     if _DANGEROUS.search(data):
         raise XlsxError("This Excel file contains unsafe XML and was not read.")
+
+
+def parse_xml(data: bytes) -> ElementTree.Element:
+    """Parse one XML part after refusing declarations that could expand or fetch content."""
+    _check_xml_bytes(data)
     try:
         # Safe: a DOCTYPE or ENTITY declaration was refused above and the size is capped.
         return ElementTree.fromstring(data)  # noqa: S314  # nosec B314
@@ -156,48 +165,86 @@ def read_xlsx(content: bytes, sheet: str | None = None) -> list[list[str]]:
     else:
         path = sheets[0][1]
     shared = _shared_strings(reader)
-    root = reader.xml(path, MAX_SHEET_BYTES)
-    if root is None:
+    raw = reader.read(path, MAX_SHEET_BYTES)
+    if raw is None:
         raise XlsxError("This Excel file has an empty or missing sheet.")
-    data = root.find(f"{_MAIN}sheetData")
+    _check_xml_bytes(raw)
     rows: list[list[str]] = []
-    if data is None:
-        return rows
-    for position, row in enumerate(data.findall(f"{_MAIN}row"), start=1):
-        number = int(row.get("r") or position) if (row.get("r") or "").isdigit() else position
-        if number > MAX_ROWS:
-            raise XlsxError(f"This file has more than {MAX_ROWS} rows; split it.")
-        cells: dict[int, str] = {}
-        for offset, cell in enumerate(row.findall(f"{_MAIN}c")):
-            ref = _CELL_REF.match(cell.get("r", ""))
-            column = _column_index(ref.group(1)) if ref else offset
-            if column >= MAX_COLUMNS:
-                raise XlsxError(f"This file has more than {MAX_COLUMNS} columns; remove some.")
-            cells[column] = _cell_text(cell, shared)
-        while len(rows) < number - 1:
-            rows.append([])
-        line = [""] * (max(cells) + 1) if cells else []
-        for column, value in cells.items():
-            line[column] = value
-        if len(rows) >= number:
-            raise XlsxError("This Excel file lists its rows out of order.")
-        rows.append(line)
+    budget = _Budget()
+    position = 0
+    try:
+        # Safe: DOCTYPE and ENTITY were refused above and the size is capped.
+        for _event, element in ElementTree.iterparse(io.BytesIO(raw), events=("end",)):  # noqa: S314  # nosec B314
+            if element.tag != f"{_MAIN}row":
+                continue
+            position += 1
+            _add_row(rows, element, position, shared, budget)
+            element.clear()
+    except ElementTree.ParseError:
+        raise XlsxError("This is not a valid Excel (.xlsx) file.") from None
     while rows and not any(value.strip() for value in rows[-1]):
         rows.pop()
     return rows
 
 
+class _Budget:
+    """Characters handed out so far; the file is refused once it holds too much text."""
+
+    def __init__(self) -> None:
+        self.used = 0
+
+    def take(self, text: str) -> str:
+        self.used += len(text)
+        if self.used > MAX_TOTAL_CHARS:
+            raise XlsxError("This Excel file holds too much text to read.")
+        return text
+
+
+def _add_row(
+    rows: list[list[str]],
+    row: ElementTree.Element,
+    position: int,
+    shared: list[str],
+    budget: _Budget,
+) -> None:
+    number = int(row.get("r") or position) if (row.get("r") or "").isdigit() else position
+    if number > MAX_ROWS:
+        raise XlsxError(f"This file has more than {MAX_ROWS} rows; split it.")
+    cells: dict[int, str] = {}
+    for offset, cell in enumerate(row.findall(f"{_MAIN}c")):
+        ref = _CELL_REF.match(cell.get("r", ""))
+        column = _column_index(ref.group(1)) if ref else offset
+        if column >= MAX_COLUMNS:
+            raise XlsxError(f"This file has more than {MAX_COLUMNS} columns; remove some.")
+        cells[column] = budget.take(_cell_text(cell, shared))
+    while len(rows) < number - 1:
+        rows.append([])
+    line = [""] * (max(cells) + 1) if cells else []
+    for column, value in cells.items():
+        line[column] = value
+    if len(rows) >= number:
+        raise XlsxError("This Excel file lists its rows out of order.")
+    rows.append(line)
+
+
+def _limited(text: str) -> str:
+    if len(text) > MAX_CELL_CHARS:
+        raise XlsxError(f"A cell holds more than {MAX_CELL_CHARS} characters; shorten it.")
+    return text.strip()
+
+
 def _cell_text(cell: ElementTree.Element, shared: list[str]) -> str:
     kind = cell.get("t", "n")
     if kind == "inlineStr":
-        return _text(cell.find(f"{_MAIN}is")).strip()
+        return _limited(_text(cell.find(f"{_MAIN}is")))
     value = cell.find(f"{_MAIN}v")
     raw = (value.text or "") if value is not None else ""
     if kind == "s":
         try:
-            return shared[int(raw)].strip()
+            text = shared[int(raw)]
         except (ValueError, IndexError):
             raise XlsxError("This Excel file refers to text that is not there.") from None
+        return _limited(text)
     if kind == "b":
         return "TRUE" if raw.strip() == "1" else "FALSE"
-    return raw.strip()
+    return _limited(raw)

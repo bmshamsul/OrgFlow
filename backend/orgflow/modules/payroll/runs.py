@@ -12,18 +12,19 @@ from collections.abc import Mapping
 from decimal import Decimal
 from typing import Any
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 
 from orgflow.common import clock
 from orgflow.common.errors import Conflict, NotFound, StateInvalid
 from orgflow.modules.audit.interface import SYSTEM_ACTOR, Actor, record
-from orgflow.modules.jobs.interface import enqueue
+from orgflow.modules.jobs.interface import enqueue, has_open_job
 from orgflow.modules.modules.interface import requires_module
 from orgflow.modules.organization.interface import get_organization
 from orgflow.modules.payroll import calc, inputs
 from orgflow.modules.payroll.config import (
     bad,
     get_component,
+    is_own,
     money,
     text,
     unknown_fields,
@@ -79,12 +80,48 @@ def _locked(run_id: Any) -> PayrollRun:
     found = get_run(run_id)
     if found is None:
         raise NotFound("Payroll run not found.")
-    return PayrollRun.objects.select_for_update().select_related("period").get(pk=found.pk)
+    # One lock order everywhere: the month first, then its run (inputs and imports lock the month
+    # and then mark the run stale), so two requests can never wait on each other.
+    PayrollPeriod.objects.select_for_update().get(pk=found.period_id)
+    return (
+        PayrollRun.objects.select_for_update(of=("self",)).select_related("period").get(pk=found.pk)
+    )
+
+
+def calculation_lock(run_id: Any) -> str:
+    return f"payroll-run-{run_id}"
+
+
+def release_dead_calculation(run: PayrollRun) -> bool:
+    """A run marked ``calculating`` whose job is no longer queued or running (it failed, was
+    skipped because the feature was off, or was recovered after a crash) goes back to ``draft``
+    so it can be calculated again or discarded. The run must be locked by the caller."""
+    if run.status != PayrollRun.Status.CALCULATING or has_open_job(calculation_lock(run.pk)):
+        return False
+    run.status = PayrollRun.Status.DRAFT
+    run.calculation_error = "The calculation did not finish. Calculate again."
+    run.save(update_fields=["status", "calculation_error"])
+    return True
+
+
+def reconcile_calculating() -> int:
+    """Return every run whose calculation job has ended to ``draft`` (the periodic safety net)."""
+    released = 0
+    ids = list(
+        PayrollRun.objects.filter(status=PayrollRun.Status.CALCULATING).values_list("pk", flat=True)
+    )
+    for run_id in ids:
+        with transaction.atomic():
+            run = PayrollRun.objects.select_for_update().filter(pk=run_id).first()
+            if run is not None and release_dead_calculation(run):
+                released += 1
+    return released
 
 
 def _editable(run: PayrollRun) -> None:
     if run.status == PayrollRun.Status.FINALIZED:
         raise RunFinalized()
+    release_dead_calculation(run)
     if run.status == PayrollRun.Status.CALCULATING:
         raise RunBusy()
 
@@ -120,9 +157,13 @@ def create_run(
     period = inputs.get_or_create_period(year, month)
     if PayrollRun.objects.filter(period=period).exists():
         raise Conflict("A payroll run already exists for this month.")
-    run = PayrollRun.objects.create(
-        period=period, created_by=user if getattr(user, "pk", None) else None
-    )
+    try:
+        with transaction.atomic():
+            run = PayrollRun.objects.create(
+                period=period, created_by=user if getattr(user, "pk", None) else None
+            )
+    except IntegrityError:  # two requests started the same month at once
+        raise Conflict("A payroll run already exists for this month.") from None
     record(
         module=MODULE,
         action="payroll_run.create",
@@ -321,6 +362,13 @@ def _store(run: PayrollRun, snapshot: dict[str, Any]) -> None:
             run=run,
             employee_id=emp["employee_id"],
             salary_id=emp["salary_id"],
+            employee_code=emp["code"],
+            employee_name=emp["name"],
+            job_title=emp["job_title"],
+            department_id=emp["department_id"],
+            department_name=emp["department"],
+            branch_id=emp["branch_id"],
+            branch_name=emp["branch"],
             gross=result.gross,
             deductions=result.deductions,
             net=result.net,
@@ -389,7 +437,7 @@ def request_calculation(
                     "user_id": str(user.pk) if getattr(user, "pk", None) else "",
                 },
                 module=MODULE,
-                lock=f"payroll-run-{run.pk}",
+                lock=calculation_lock(run.pk),
             )
             return run
     return calculate_now(run_id, user=user, actor=actor)
@@ -516,7 +564,12 @@ def add_adjustment(
         actor=actor,
         after=adjustment_snapshot(adjustment),
         sensitive_fields=("amount", "note", "label"),
-        context={"run": str(run.pk), "month": run.period.label},
+        context={
+            "run": str(run.pk),
+            "month": run.period.label,
+            **({"own_record": True} if is_own(user, employee.pk) else {}),
+        },
+        security=is_own(user, employee.pk),
     )
     return adjustment
 
@@ -571,6 +624,7 @@ def finalize_run(
     run = _locked(run_id)
     if run.status == PayrollRun.Status.FINALIZED:
         raise RunFinalized("This payroll run is already finalized.")
+    release_dead_calculation(run)
     if run.status == PayrollRun.Status.CALCULATING:
         raise RunBusy()
     if run.status != PayrollRun.Status.CALCULATED:
@@ -640,6 +694,4 @@ def request_publish(run_id: Any, *, user: Any, actor: Actor = SYSTEM_ACTOR) -> P
 
 
 def lines_of(run: PayrollRun) -> Any:
-    return RunLine.objects.filter(run=run).select_related(
-        "employee", "employee__department", "employee__branch"
-    )
+    return RunLine.objects.filter(run=run).select_related("employee")

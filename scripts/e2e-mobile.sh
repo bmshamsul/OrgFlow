@@ -211,6 +211,38 @@ print('hr module on; required onboarding field T-shirt size; default template E2
 sleep 3  # the API re-reads module state every ORGFLOW_MODULE_STATE_TTL_SECONDS (2 s by default)
 echo "== flow: HR: add an employee with a required HR field, then mark an onboarding task done"
 "$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" "${ADMIN[@]}" hr-onboarding.yaml
+# Payroll (Phase 3): switched on only now. Demo components, a structure and a salary for everybody
+# (seed_demo_payroll), a "Payroll e2e" access level for the Administrator account (it holds no pay
+# rights of its own), and last month's run calculated, finalized and published, so that the
+# employee (E00003) has a payslip and a notification. The run is built through the payroll services.
+ORGFLOW_DB_USER=orgflow_migrator manage seed_demo_payroll >/dev/null
+ORGFLOW_DB_USER=orgflow_migrator manage shell -v0 -c "
+from datetime import datetime, timezone
+from orgflow.modules.accounts.interface import User
+from orgflow.modules.accounts.models import Permission, Role, RolePermission, UserRole
+from orgflow.modules.audit.services import SYSTEM_ACTOR
+from orgflow.modules.modules import services as module_services
+from orgflow.modules.organization.models import Organization
+from orgflow.modules.payroll import payslips, runs
+module_services.set_module('payroll', True, actor=SYSTEM_ACTOR)
+Organization.objects.update(base_currency='BDT')
+role = Role.objects.create(name='Payroll e2e', description='Payroll rights for the E2E flow')
+for code in ('payroll.component.manage', 'payroll.structure.manage', 'payroll.salary.view', 'payroll.salary.manage', 'payroll.input.manage', 'payroll.import.manage', 'payroll.run.view', 'payroll.run.process', 'payroll.run.finalize', 'payroll.payslip.view', 'payroll.report.view', 'people.employee.view'):
+    RolePermission.objects.create(role=role, permission=Permission.objects.get(code=code), scope='organization')
+officer = User.objects.get(email='$ADMIN_EMAIL')
+UserRole.objects.create(user=officer, role=role)
+now = datetime.now(timezone.utc)
+year, month = (now.year, now.month - 1) if now.month > 1 else (now.year - 1, 12)
+run = runs.create_run(year, month, user=officer)
+runs.request_calculation(run.pk, user=officer)
+runs.finalize_run(run.pk, user=officer, confirm_own_line=True)
+made = payslips.publish_pending(runs.get_run(run.pk), officer)
+print(f'payroll module on; run {year}-{month:02d} finalized; {made} payslips published')"
+sleep 3  # the API re-reads module state every ORGFLOW_MODULE_STATE_TTL_SECONDS (2 s by default)
+echo "== flow: payroll: an employee opens a published payslip from the notification and from Me"
+"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e PASSWORD="$PASSWORD" payroll-payslip.yaml
+echo "== flow: payroll: an officer reviews the finalized run and one pay line"
+"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" "${ADMIN[@]}" -e EMPLOYEE_CODE=E00003 payroll-run-review.yaml
 # Background jobs (P2-E): one failed job for the Administrator to list and queue again.
 ORGFLOW_DB_USER=orgflow_migrator manage shell -v0 -c "
 from orgflow.common import clock

@@ -104,11 +104,21 @@ def unknown_fields(data: Mapping[str, Any], known: set[str]) -> None:
         raise bad(extra[0], "UNKNOWN", "This field does not exist.")
 
 
+def is_own(user: Any, employee_id: Any) -> bool:
+    """Whether ``employee_id`` is the person ``user`` is. Payroll work on your own pay is allowed
+    (the business rule is open with the Product Owner) but is recorded as a security entry."""
+    own = getattr(user, "employee_id", None)
+    return bool(own) and str(own) == str(employee_id)
+
+
 def mark_stale() -> None:
-    """Runs that were calculated and are not final no longer match their inputs."""
-    PayrollRun.objects.filter(status=PayrollRun.Status.CALCULATED, stale=False).update(
-        stale=True, updated_at=clock.now()
-    )
+    """Runs that were calculated and are not final no longer match their inputs. A run that is
+    still calculating in the background is marked too; the calculation clears the mark only when
+    it finishes, and it holds the month's lock while it reads, so a change made meanwhile waits
+    and marks the finished run."""
+    PayrollRun.objects.filter(
+        status__in=[PayrollRun.Status.CALCULATED, PayrollRun.Status.CALCULATING], stale=False
+    ).update(stale=True, updated_at=clock.now())
 
 
 # --- components ---------------------------------------------------------------------------------
@@ -145,6 +155,22 @@ def _check_values(
             raise bad(
                 f"{prefix}percent", "INVALID", "Only a percent-of-basic component has a percentage."
             )
+
+
+_DEDUCTION_ONLY = ("per_unpaid_day", "per_absent_day")
+
+
+def _check_kind(calculation: str, kind: str) -> None:
+    if calculation in _DEDUCTION_ONLY and kind != "deduction":
+        raise bad("kind", "INVALID", "A per-unpaid-day or per-absent-day component is a deduction.")
+
+
+def _in_use(component: SalaryComponent) -> bool:
+    """Used by a structure or a person's override (their values depend on the calculation)."""
+    return (
+        StructureLine.objects.filter(component=component).exists()
+        or SalaryOverride.objects.filter(component=component).exists()
+    )
 
 
 _COMPONENT_FIELDS = {
@@ -206,6 +232,7 @@ def create_component(data: Mapping[str, Any], *, actor: Actor = SYSTEM_ACTOR) ->
         values.get("default_percent"),
         "default_",
     )
+    _check_kind(values["calculation"], values["kind"])
     try:
         with transaction.atomic():
             component = SalaryComponent.objects.create(**values)
@@ -234,11 +261,19 @@ def update_component(
     component = SalaryComponent.objects.select_for_update().get(pk=found.pk)
     before = component_snapshot(component)
     values = _component_values(data, component)
+    if values.get("calculation", component.calculation) != component.calculation and _in_use(
+        component
+    ):
+        raise DependencyViolation(
+            "This component is used by a salary structure or an employee. Create a new component "
+            "for the other way of calculating instead of changing this one."
+        )
     for name, value in values.items():
         setattr(component, name, value)
     _check_values(
         component.calculation, component.default_amount, component.default_percent, "default_"
     )
+    _check_kind(component.calculation, component.kind)
     try:
         with transaction.atomic():
             component.save()
@@ -524,6 +559,8 @@ def assign_salary(
         actor=actor,
         after={"employee": str(employee.pk), **salary_snapshot(salary)},
         sensitive_fields=_SENSITIVE,
+        context={"own_record": True} if is_own(user, employee.pk) else None,
+        security=is_own(user, employee.pk),
     )
     if closed is not None:
         record(

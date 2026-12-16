@@ -102,6 +102,14 @@ def enqueue(
 # --- claiming and running -----------------------------------------------------------------------
 
 
+def has_open_job(lock: str) -> bool:
+    """Whether a job with this lock is still queued or running (a finished, failed or skipped job
+    is not). Lets a module notice that the work it waits for will never complete."""
+    return Job.objects.filter(
+        lock=lock, status__in=[Job.Status.QUEUED, Job.Status.RUNNING]
+    ).exists()
+
+
 def claim(*, now: dt.datetime | None = None) -> Job | None:
     """Mark the oldest due job running and return it, or ``None`` when nothing is due.
 

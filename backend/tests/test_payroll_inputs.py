@@ -163,7 +163,8 @@ def test_manual_entry_validates_and_audits_every_change(pw: PayWorld) -> None:
     row = stored(pw, "dina", "manual")
     assert row.absent_days == D("1.26") and row.late_count == 2
     entry = AuditEntry.objects.filter(action="payroll_input.update").latest("at")
-    assert entry.changes["absent_days"]["new"] in ("1.26", D("1.26"), 1.26)
+    assert "1.26" not in str(entry.changes)  # days are pay data: the audit log shows no number
+    assert "absent_days" in entry.changes
     for bad in (
         {"absent_days": "-1"},
         {"absent_days": "abc"},

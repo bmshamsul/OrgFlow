@@ -1,3 +1,6 @@
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test as base, type Browser, type Locator, type Page } from "@playwright/test";
 
@@ -117,4 +120,17 @@ export async function pick(
   if (search !== undefined) await box.fill(search);
   const options = page.getByRole("listbox", { name: label, exact: true }).getByRole("option");
   await (option ? options.filter({ hasText: option }) : options).first().click();
+}
+
+/**
+ * Runs the queued background jobs once. The journeys start no worker (so a seeded failed job stays
+ * put); a journey that needs a job done (publishing payslips) calls this. The database role is the
+ * runtime one, like the production worker; the rest of the environment comes from scripts/e2e-web.sh.
+ */
+export function runQueuedJobs(): string {
+  return execFileSync("uv", ["run", "python", "manage.py", "jobs_worker", "--once"], {
+    cwd: path.resolve(process.cwd(), "../backend"),
+    env: { ...process.env, ORGFLOW_DB_USER: "orgflow_app" },
+    encoding: "utf8",
+  });
 }

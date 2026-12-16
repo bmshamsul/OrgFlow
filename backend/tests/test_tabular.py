@@ -16,7 +16,7 @@ from orgflow.common.tabular import (
     resolve_columns,
     serial_to_date,
 )
-from tests.xlsx_fixture import make_xlsx
+from tests.xlsx_fixture import MAIN, make_xlsx
 
 # --- CSV ----------------------------------------------------------------------------------------
 
@@ -229,6 +229,58 @@ def test_parse_decimal_rounds_half_up_and_checks_ranges() -> None:
         parse_decimal("-1", minimum=Decimal(0))
     with pytest.raises(ValueError, match="at most"):
         parse_decimal("32", maximum=Decimal(31))
+
+
+def test_parse_decimal_accepts_commas_only_as_thousands_grouping() -> None:
+    assert parse_decimal("5,000") == Decimal("5000.00")
+    assert parse_decimal("-1,234,567.5") == Decimal("-1234567.50")
+    for bad in ("1,5", "12,5", "1.234,50", "1,23", "5,0000", ",5", "1,,000"):
+        with pytest.raises(ValueError, match="Use a point for decimals"):
+            parse_decimal(bad)
+
+
+def test_xlsx_one_big_shared_string_used_by_every_cell_is_refused() -> None:
+    big = "x" * (xlsx.MAX_CELL_CHARS + 1)
+    sheet = (
+        f'<?xml version="1.0"?><worksheet xmlns="{MAIN}"><sheetData>'
+        + "".join(
+            f'<row r="{r}">' + "".join('<c t="s"><v>0</v></c>' for _ in range(50)) + "</row>"
+            for r in range(1, 20)
+        )
+        + "</sheetData></worksheet>"
+    )
+    content = _replace_sheet(make_xlsx([["z"]]), sheet)
+    content = _replace_part(content, "xl/sharedStrings.xml", _shared_xml([" " + big]))
+    with pytest.raises(TableError, match="more than 1000 characters"):
+        read_table(content)
+
+
+def test_xlsx_total_text_is_capped(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(xlsx, "MAX_TOTAL_CHARS", 100)
+    with pytest.raises(TableError, match="too much text"):
+        read_table(make_xlsx([["a" * 30] * 5]))
+    assert read_table(make_xlsx([["a" * 10] * 5])).rows[0] == ["a" * 10] * 5
+
+
+def test_csv_cell_and_total_text_are_capped(monkeypatch: pytest.MonkeyPatch) -> None:
+    with pytest.raises(TableError, match="more than 1000 characters"):
+        read_table(("a," + "b" * 1001).encode())
+    monkeypatch.setattr(tabular, "MAX_TOTAL_CHARS", 50)
+    with pytest.raises(TableError, match="too much text"):
+        read_table(b"\n".join([b"a" * 20] * 4))
+
+
+def _shared_xml(items: list[str]) -> str:
+    body = "".join(f'<si><t xml:space="preserve">{item}</t></si>' for item in items)
+    return f'<?xml version="1.0"?><sst xmlns="{MAIN}">{body}</sst>'
+
+
+def _replace_part(content: bytes, name: str, data: str) -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(content)) as src, zipfile.ZipFile(buffer, "w") as out:
+        for item in src.infolist():
+            out.writestr(item, data if item.filename == name else src.read(item))
+    return buffer.getvalue()
 
 
 def test_excel_date_serials() -> None:

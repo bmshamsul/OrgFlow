@@ -259,6 +259,16 @@ class RunLine(BaseModel):
     unpaid_days = models.DecimalField(default=0, max_digits=6, decimal_places=2)
     absent_days = models.DecimalField(default=0, max_digits=6, decimal_places=2)
     overtime_hours = models.DecimalField(default=0, max_digits=6, decimal_places=2)
+    # Who the person was and where they worked in the month, copied from the snapshot so a report or
+    # a payslip of a finalized month never changes after a transfer (BR-54). The ids are plain
+    # values (no foreign key): the placement of that month, not the current one.
+    employee_code = models.CharField(max_length=30, blank=True, default="")
+    employee_name = models.CharField(max_length=250, blank=True, default="")
+    job_title = models.CharField(max_length=150, blank=True, default="")
+    department_id = models.UUIDField(null=True, blank=True)
+    department_name = models.CharField(max_length=150, blank=True, default="")
+    branch_id = models.UUIDField(null=True, blank=True)
+    branch_name = models.CharField(max_length=150, blank=True, default="")
     # Where each input came from and every value a higher-precedence source replaced (BR-52).
     inputs = models.JSONField(default=dict, blank=True)
     warnings = models.JSONField(default=list, blank=True)

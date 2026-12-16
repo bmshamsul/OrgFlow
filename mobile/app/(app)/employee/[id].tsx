@@ -37,6 +37,8 @@ import { HrHistory } from "../../../src/hr/History";
 import { EmployeeOnboarding } from "../../../src/hr/Onboarding";
 import { HrProfile } from "../../../src/hr/Profile";
 import { EmployeeAttendance } from "../../../src/attendance/EmployeeAttendance";
+import { payrollAccess } from "../../../src/payroll/access";
+import { EmployeePay } from "../../../src/payroll/EmployeePay";
 import { EmployeeLeave } from "../../../src/leave/EmployeeLeave";
 import { accessFor } from "../../../src/navigation";
 import { useSession } from "../../../src/SessionContext";
@@ -72,7 +74,8 @@ type Tab =
   | "onboarding"
   | "access"
   | "leave"
-  | "attendance";
+  | "attendance"
+  | "pay";
 
 /** Read-only employee profile in two tabs, Job and Contact. The server returns only fields the
  * caller may see and 404 for employees outside the caller's scope. */
@@ -89,6 +92,7 @@ function EmployeeView({ id, requestedTab }: { id: string; requestedTab?: string 
   const leave = leaveAccess(me);
   const hr = hrAccess(me);
   const attendance = attendanceAccess(me);
+  const payroll = payrollAccess(me);
   const countries = callingCountries(useReferenceData());
   const [employee, setEmployee] = useState<Employee | null>(null);
   const [missing, setMissing] = useState(false);
@@ -102,7 +106,9 @@ function EmployeeView({ id, requestedTab }: { id: string; requestedTab?: string 
         ? "documents"
         : requestedTab === "attendance" && attendance.team
           ? "attendance"
-          : "job",
+          : requestedTab === "pay" && payroll.profileTab
+            ? "pay"
+            : "job",
   );
   const [nonce, setNonce] = useState(0);
   const [stopping, setStopping] = useState(false);
@@ -274,6 +280,7 @@ function EmployeeView({ id, requestedTab }: { id: string; requestedTab?: string 
           ...(leave.viewBalances
             ? [{ key: "leave", label: t("tabLeave"), testID: "tab-leave" }]
             : []),
+          ...(payroll.profileTab ? [{ key: "pay", label: t("payTabPay"), testID: "tab-pay" }] : []),
           ...(attendance.team
             ? [{ key: "attendance", label: t("tabAttendance"), testID: "tab-attendance" }]
             : []),
@@ -460,6 +467,8 @@ function EmployeeView({ id, requestedTab }: { id: string; requestedTab?: string 
         <EmployeeOnboarding employeeId={id} canManage={hr.manageOnboarding} notify={setMessage} />
       ) : tab === "leave" && leave.viewBalances ? (
         <EmployeeLeave employeeId={id} />
+      ) : tab === "pay" && payroll.profileTab ? (
+        <EmployeePay employeeId={id} notify={setMessage} />
       ) : tab === "attendance" && attendance.team ? (
         <EmployeeAttendance employee={employee} />
       ) : tab === "access" && admin.viewAccess ? (

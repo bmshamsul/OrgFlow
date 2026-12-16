@@ -199,6 +199,24 @@ def test_per_day_amounts_are_not_prorated_but_unpaid_days_use_the_full_month_rat
     assert amounts(result)["UNPAID_LEAVE"] == D("4000.00")  # 2 x 40000 / 20 (the full month)
 
 
+def test_a_joiner_with_every_working_day_unpaid_never_goes_below_zero_for_basic() -> None:
+    # Joined on the 21st of a 30-day month: 10 days employed, 8 of the month's 22 working days.
+    days = {"calendar": 30, "employed": 10, "working_month": 22, "working_employed": 8}
+    result = calc.compute(snap(days=days, inputs={"unpaid_leave_days": "8"}))
+    assert amounts(result)["BASIC"] == D("13333.33")
+    assert amounts(result)["UNPAID_LEAVE"] == D("13333.33")  # the whole pro-rata basic, no more
+    assert result.net == D("0.00")
+    assert "negative_net" not in result.warnings
+    absent = calc.compute(
+        snap(
+            days=days,
+            components=[comp("ABSENT", "deduction", "per_absent_day")],
+            inputs={"absent_days": "8"},
+        )
+    )
+    assert absent.net == D("0.00")
+
+
 def test_adjustments_add_earnings_and_deductions() -> None:
     result = calc.compute(
         snap(
@@ -384,6 +402,38 @@ def test_an_inactive_component_is_not_paid(pw: PayWorld) -> None:
 
     config.update_component(pw.components["CONV"].pk, {"is_active": False})
     assert "CONV" not in pw.items(pw.new_run(), "dina")
+
+
+def test_the_calculation_of_a_component_in_use_cannot_change(pw: PayWorld) -> None:
+    from orgflow.common.errors import DependencyViolation
+    from orgflow.modules.payroll import config
+
+    with pytest.raises(DependencyViolation):
+        config.update_component(pw.components["MED"].pk, {"calculation": "percent_of_basic"})
+    # Other settings of a used component still change, and an unused one may change calculation.
+    config.update_component(pw.components["MED"].pk, {"name": "Medical allowance"})
+    spare = config.create_component(
+        {"code": "SPARE", "name": "Spare", "kind": "earning", "calculation": "fixed"}
+    )
+    updated = config.update_component(spare.pk, {"calculation": "percent_of_basic"})
+    assert updated.calculation == "percent_of_basic"
+
+
+def test_per_unpaid_and_per_absent_day_components_must_be_deductions(pw: PayWorld) -> None:
+    from orgflow.modules.payroll import config
+
+    for calculation in ("per_unpaid_day", "per_absent_day"):
+        with pytest.raises(ValidationFailed):
+            config.create_component(
+                {"code": "BAD", "name": "Bad", "kind": "earning", "calculation": calculation}
+            )
+    with pytest.raises(ValidationFailed):
+        config.update_component(pw.components["UNPAID"].pk, {"kind": "earning"})
+    spare = config.create_component(
+        {"code": "SPARE", "name": "Spare", "kind": "earning", "calculation": "fixed"}
+    )
+    with pytest.raises(ValidationFailed):
+        config.update_component(spare.pk, {"calculation": "per_absent_day"})
 
 
 # --- the snapshot (BR-54) and immutability (BR-55) --------------------------------------------
@@ -588,3 +638,22 @@ def test_one_run_per_month(pw: PayWorld) -> None:
 
 def test_the_run_is_for_the_month_label(pw: PayWorld) -> None:
     assert pw.new_run().period.label == FEB
+
+
+def test_a_person_the_modules_found_no_attendance_for_gets_a_warning() -> None:
+    days = {"calendar": 28, "employed": 28, "working_month": 20, "working_employed": 20}
+    flagged = calc.compute(
+        snap(
+            days=days,
+            inputs={"absent_days": "20", "present_days": "0"},
+            sources={"absent_days": "attendance", "present_days": "attendance"},
+        )
+    )
+    assert "no_attendance_records" in flagged.warnings
+    # Somebody who really was absent some days, or an absence typed by hand, is not flagged.
+    for inputs_, sources in (
+        ({"absent_days": "5", "present_days": "15"}, {"absent_days": "attendance"}),
+        ({"absent_days": "20", "present_days": "0"}, {"absent_days": "manual"}),
+    ):
+        result = calc.compute(snap(days=days, inputs=inputs_, sources=sources))
+        assert "no_attendance_records" not in result.warnings

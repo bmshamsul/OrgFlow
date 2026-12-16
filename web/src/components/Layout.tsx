@@ -21,6 +21,9 @@ import {
   Menu as MenuIcon,
   Network,
   Cog,
+  Receipt,
+  Upload,
+  WalletCards,
   Settings2,
   Share2,
   ScrollText,
@@ -40,6 +43,7 @@ import wordmark from "../assets/brand/wordmark.png";
 import wordmarkDark from "../assets/brand/wordmark-dark.png";
 import { attendanceOn } from "../attendanceData";
 import { hrOn } from "../hrData";
+import { mayViewRuns, payrollOn } from "../payrollData";
 import { approvalsAvailable, usePendingApprovals, useApprovalsAvailable } from "../leaveData";
 import { can, featureOn, moduleOn } from "../permissions";
 import { useSession } from "../session";
@@ -170,6 +174,64 @@ export function navigation(me: ReturnType<typeof useSession>["me"], pending = 0)
       ],
     },
     {
+      label: "navPayroll",
+      items: [
+        {
+          to: "/payroll",
+          label: "payNavHome",
+          icon: WalletCards,
+          visible:
+            payrollOn(me) &&
+            (mayViewRuns(me) ||
+              [
+                "input.manage",
+                "import.manage",
+                "component.manage",
+                "structure.manage",
+                "salary.manage",
+              ].some((code) => can(me, `payroll.${code}`))),
+        },
+        {
+          to: "/payroll/inputs",
+          label: "payNavInputs",
+          icon: ClipboardList,
+          visible: payrollOn(me, "runs") && can(me, "payroll.input.manage"),
+        },
+        {
+          to: "/payroll/imports",
+          label: "payNavImports",
+          icon: Upload,
+          visible: payrollOn(me, "imports") && can(me, "payroll.import.manage"),
+        },
+        {
+          to: "/payroll/runs",
+          label: "payNavRuns",
+          icon: Receipt,
+          visible: payrollOn(me, "runs") && mayViewRuns(me),
+        },
+        {
+          to: "/payroll/reports",
+          label: "payNavReports",
+          icon: FileBarChart,
+          visible: payrollOn(me, "reports") && can(me, "payroll.report.view"),
+        },
+        {
+          to: "/payroll/settings",
+          label: "payNavSettings",
+          icon: Settings2,
+          visible:
+            payrollOn(me, "structures") &&
+            (can(me, "payroll.component.manage") || can(me, "payroll.structure.manage")),
+        },
+        {
+          to: "/payroll/payslips",
+          label: "payMyPayslips",
+          icon: Receipt,
+          visible: payrollOn(me, "payslips") && Boolean(me?.employee),
+        },
+      ],
+    },
+    {
       label: "navAdministration",
       items: [
         {
@@ -294,7 +356,12 @@ export function Layout() {
                   <li key={item.to}>
                     <NavLink
                       to={item.to}
-                      end={item.to === "/" || item.to === "/leave" || item.to === "/attendance"}
+                      end={
+                        item.to === "/" ||
+                        item.to === "/leave" ||
+                        item.to === "/attendance" ||
+                        item.to === "/payroll"
+                      }
                       aria-describedby={item.badge ? `badge-${item.to.slice(1)}` : undefined}
                     >
                       <item.icon size={20} aria-hidden="true" />

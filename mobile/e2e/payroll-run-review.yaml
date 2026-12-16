@@ -1,0 +1,64 @@
+# Payroll (Phase 3): a payroll officer opens last month's finalized run, sees its totals and the
+# publication state, and reviews the pay lines and one line with its items. Run by
+# scripts/e2e-mobile.sh.
+# Env: SERVER, HOST, EMAIL and PASSWORD (the officer), EMPLOYEE_CODE (an employee in the run).
+# Needs: the payroll module on, the officer holding the payroll permissions, a finalized run for
+# last month (the script seeds it).
+appId: dev.orgflow.mobile
+---
+- launchApp:
+    clearState: true
+- runFlow: connect-and-sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: "section-profile"
+    timeout: 20000
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: "section-profile"
+      - extendedWaitUntil:
+          visible:
+            id: "me"
+          timeout: 5000
+- scrollUntilVisible:
+    element:
+      id: "open-payroll-runs"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "open-payroll-runs"
+- extendedWaitUntil:
+    visible:
+      id: "payroll-runs"
+    timeout: 15000
+- takeScreenshot: payroll-10-runs
+- tapOn: "Finalized"
+- extendedWaitUntil:
+    visible:
+      id: "payroll-run"
+    timeout: 15000
+- assertVisible:
+    id: "run-net"
+- assertVisible:
+    id: "run-payslips"
+- takeScreenshot: payroll-11-run
+# Nothing can be finalized twice: a finalized run offers publishing only.
+- assertNotVisible:
+    id: "run-finalize"
+- tapOn:
+    id: "run-tab-lines"
+- extendedWaitUntil:
+    visible:
+      id: "run-line-${EMPLOYEE_CODE}"
+    timeout: 15000
+- tapOn:
+    id: "run-line-${EMPLOYEE_CODE}"
+- extendedWaitUntil:
+    visible:
+      id: "payroll-line"
+    timeout: 15000
+- assertVisible:
+    id: "line-item-BASIC"
+- takeScreenshot: payroll-12-line

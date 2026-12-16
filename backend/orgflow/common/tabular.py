@@ -7,13 +7,14 @@ mapping then picks the columns a caller needs by header name or by position.
 
 import csv
 import io
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any
 
 from orgflow.common import xlsx
-from orgflow.common.xlsx import MAX_COLUMNS, MAX_ROWS, XlsxError
+from orgflow.common.xlsx import MAX_CELL_CHARS, MAX_COLUMNS, MAX_ROWS, MAX_TOTAL_CHARS, XlsxError
 
 __all__ = [
     "MAX_COLUMNS",
@@ -82,13 +83,20 @@ def _read_csv(content: bytes) -> list[list[str]]:
     except csv.Error:
         dialect = csv.excel
     rows: list[list[str]] = []
+    total = 0
     try:
         for row in csv.reader(io.StringIO(text, newline=""), dialect):
             if len(rows) >= MAX_ROWS:
                 raise TableError(f"This file has more than {MAX_ROWS} rows; split it.")
             if len(row) > MAX_COLUMNS:
                 raise TableError(f"This file has more than {MAX_COLUMNS} columns; remove some.")
-            rows.append([cell.strip() for cell in row])
+            cells = [cell.strip() for cell in row]
+            total += sum(len(cell) for cell in cells)
+            if any(len(cell) > MAX_CELL_CHARS for cell in cells):
+                raise TableError(f"A cell holds more than {MAX_CELL_CHARS} characters; shorten it.")
+            if total > MAX_TOTAL_CHARS:
+                raise TableError("This file holds too much text to read.")
+            rows.append(cells)
     except csv.Error:
         raise TableError("This does not look like a CSV text file.") from None
     while rows and not any(rows[-1]):
@@ -128,6 +136,9 @@ def resolve_columns(
     return columns, problems
 
 
+_GROUPED = re.compile(r"^\d{1,3}(,\d{3})+(\.\d+)?$")
+
+
 def parse_decimal(
     text: str,
     *,
@@ -135,12 +146,19 @@ def parse_decimal(
     minimum: Decimal | None = None,
     maximum: Decimal | None = None,
 ) -> Decimal:
-    """A decimal from user text: thousands commas allowed, rounded half up to ``places``.
+    """A decimal from user text, rounded half up to ``places``.
+
+    A comma is accepted only as thousands grouping ("5,000"); "1,5" is refused because it could be a
+    decimal comma (10 times too large if read as grouping).
 
     Raises ``ValueError`` with a message that is safe to show."""
-    cleaned = text.strip().replace(",", "").replace(" ", "")
+    cleaned = text.strip().replace(" ", "")
     if not cleaned:
         raise ValueError("A number is needed.")
+    if "," in cleaned:
+        if not _GROUPED.match(cleaned.lstrip("+-")):
+            raise ValueError(f"{text.strip()!r} is not a number. Use a point for decimals.")
+        cleaned = cleaned.replace(",", "")
     try:
         value = Decimal(cleaned)
     except InvalidOperation:

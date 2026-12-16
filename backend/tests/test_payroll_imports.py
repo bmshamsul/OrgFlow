@@ -81,12 +81,8 @@ def test_upload_validate_preview_and_commit_a_csv(pw: PayWorld) -> None:
     assert (checked["total_rows"], checked["valid_rows"], checked["error_rows"]) == (2, 2, 0)
     assert checked["preview"][0] == {
         "row": 2,
-        "values": {
-            "employee_code": "E4",
-            "absent_days": "2",
-            "overtime_hours": "4",
-            "late_count": "1",
-        },
+        "values": ["E4", "2", "4", "1", "Dina"],  # the file's own cells, in column order
+        "parsed": {"absent_days": "2.00", "overtime_hours": "4.00", "late_count": "1"},
         "errors": [],
     }
     assert not AttendanceInput.objects.filter(source="import").exists()  # nothing written yet

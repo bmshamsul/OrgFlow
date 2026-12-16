@@ -643,11 +643,13 @@ def test_audit_records_every_write_and_masks_pay_amounts(pw: PayWorld) -> None:
     )
     for secret in ("12345", "77777", "Secret bonus", "private", "250000", "274100", "20000.00"):
         assert secret not in everything, secret
-    calc = AuditEntry.objects.filter(action="payroll_run.calculate").order_by("id").first()
-    assert calc is not None
-    assert (
-        calc.changes["total_net"]["masked"] is True and calc.changes["employee_count"]["new"] == 5
-    )
+    # The clock is fixed in tests, so entry ids do not sort by time: look at the entry that changed
+    # the totals (the first calculation) rather than at "the first one".
+    calcs = AuditEntry.objects.filter(action="payroll_run.calculate")
+    first = [c for c in calcs if "employee_count" in c.changes]
+    assert len(first) == 1
+    assert first[0].changes["total_net"]["masked"] is True
+    assert first[0].changes["employee_count"]["new"] == 5
 
 
 # --- query counts --------------------------------------------------------------------------------

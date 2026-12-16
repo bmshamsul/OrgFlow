@@ -18,7 +18,7 @@ from orgflow.common.errors import NotFound
 from orgflow.modules.audit.interface import SYSTEM_ACTOR, Actor, record
 from orgflow.modules.modules.interface import requires_module
 from orgflow.modules.payroll import providers
-from orgflow.modules.payroll.config import bad, mark_stale, unknown_fields
+from orgflow.modules.payroll.config import bad, is_own, mark_stale, unknown_fields
 from orgflow.modules.payroll.errors import RunFinalized
 from orgflow.modules.payroll.models import AttendanceInput, PayrollPeriod
 from orgflow.modules.people.interface import Employee
@@ -205,6 +205,7 @@ def save_manual(
     for employee_id, given in parsed.items():
         row = existing.get(employee_id)
         before = _own_snapshot(row)
+        own = {"own_record": True} if is_own(user, employee_id) else {}
         merged = {**before, **given}
         merged = {name: value for name, value in merged.items() if value is not None}
         if merged == before:
@@ -220,7 +221,9 @@ def save_manual(
                     entity_id=row.pk,
                     actor=actor,
                     before=before,
-                    context={"employee_id": str(employee_id), "month": f"{period.label}"},
+                    sensitive_fields=FIELDS,
+                    context={"employee_id": str(employee_id), "month": f"{period.label}", **own},
+                    security=bool(own),
                 )
             continue
         if row is None:
@@ -242,25 +245,61 @@ def save_manual(
             actor=actor,
             before=before,
             after=merged,
-            context={"employee_id": str(employee_id), "month": period.label},
+            sensitive_fields=FIELDS,
+            context={"employee_id": str(employee_id), "month": period.label, **own},
+            security=bool(own),
         )
     if changed:
         mark_stale()
     return changed
 
 
+def _frozen_row(stored: Mapping[str, Mapping[str, Any]], used: Mapping[str, Any]) -> dict[str, Any]:
+    """The row of a finalized month: what the run used (``used`` is the line's ``inputs``), with the
+    OrgFlow modules' answer taken from the run and not asked again."""
+    by_source: dict[str, dict[str, Any]] = {
+        source: dict(values) for source, values in stored.items() if source != "attendance"
+    }
+    values = dict(used.get("values", {}))
+    sources = dict(used.get("sources", {}))
+    overrides = list(used.get("overrides", []))
+    system = {name: values[name] for name, source in sources.items() if source == "attendance"}
+    for override in overrides:
+        for ignored in override.get("ignored", []):
+            if ignored.get("source") == "attendance":
+                system[override["field"]] = ignored["value"]
+    if system:
+        by_source["attendance"] = system
+    return {"by_source": by_source, "values": values, "sources": sources, "overrides": overrides}
+
+
 def grid(
-    year: int, month: int, period: PayrollPeriod | None, employees: Iterable[Employee]
+    year: int,
+    month: int,
+    period: PayrollPeriod | None,
+    employees: Iterable[Employee],
+    *,
+    frozen: Mapping[Any, Mapping[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
     """One row per employee: what each source says (the OrgFlow modules' answer is read live),
-    the resolved values and where each came from. ``period`` is ``None`` before any input exists."""
+    the resolved values and where each came from. ``period`` is ``None`` before any input exists.
+    For a finalized month ``frozen`` (employee id -> the run line's ``inputs``) is shown instead of
+    today's live numbers, so the grid matches the payslips."""
     people = list(employees)
     start = dt.date(year, month, 1)
     end = dt.date(year + (month == 12), month % 12 + 1, 1) - dt.timedelta(days=1)
     stored = stored_by_employee(period) if period is not None else {}
-    live, _ = system_values([e.pk for e in people], start, end)
+    live, _ = system_values([e.pk for e in people], start, end) if frozen is None else ({}, [])
     rows = []
     for employee in people:
+        if frozen is not None and employee.pk in frozen:
+            rows.append(
+                {
+                    "employee": employee,
+                    **_frozen_row(stored.get(employee.pk, {}), frozen[employee.pk]),
+                }
+            )
+            continue
         by_source: dict[str, dict[str, Any]] = dict(stored.get(employee.pk, {}))
         by_source.pop("attendance", None)
         if employee.pk in live:

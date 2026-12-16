@@ -4,7 +4,7 @@ month, and a formula-safe CSV export. Every figure covers only the employees the
 
 import csv
 import io
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from django.db.models import Count, Q, Sum
@@ -41,17 +41,18 @@ def _clean(value: dict[str, Any]) -> dict[str, Any]:
 def run_summary(run: PayrollRun, scope_q: Q, group: str) -> dict[str, Any]:
     _reportable(run)
     lines = RunLine.objects.filter(run=run).filter(scope_q)
-    key = f"employee__{group}"
+    # Where the person worked in that month (stored on the line), not where they work today.
+    ident, label = f"{group}_id", f"{group}_name"
     grouped = (
-        lines.values(f"{key}__id", f"{key}__name")
+        lines.values(ident, label)
         .annotate(
             employees=Count("pk"), gross=Sum("gross"), deductions=Sum("deductions"), net=Sum("net")
         )
-        .order_by(f"{key}__name")
+        .order_by(label, ident)
     )
     rows = [
         {
-            group: {"id": g[f"{key}__id"], "name": g[f"{key}__name"]} if g[f"{key}__id"] else None,
+            group: {"id": g[ident], "name": g[label]} if g[ident] else None,
             "employees": g["employees"],
             "gross": g["gross"],
             "deductions": g["deductions"],
@@ -104,6 +105,13 @@ def _prefixed(scope_q: Q) -> Q:
     return Q(line__in=RunLine.objects.filter(scope_q))
 
 
+def change_percent(net: Decimal, previous: Decimal) -> Decimal | None:
+    """The change from ``previous`` to ``net`` in percent, rounded half up (never half even)."""
+    if previous == 0:
+        return None
+    return ((net - previous) * 100 / previous).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
 def month_over_month(start: tuple[int, int], end: tuple[int, int], scope_q: Q) -> dict[str, Any]:
     runs = (
         PayrollRun.objects.filter(
@@ -120,11 +128,7 @@ def month_over_month(start: tuple[int, int], end: tuple[int, int], scope_q: Q) -
             continue
         totals = _clean(_totals(RunLine.objects.filter(run=run).filter(scope_q)))
         change = None if previous is None else totals["net"] - previous
-        percent = (
-            None
-            if previous is None or previous == 0
-            else ((totals["net"] - previous) * 100 / previous).quantize(Decimal("0.01"))
-        )
+        percent = None if previous is None else change_percent(totals["net"], previous)
         rows.append(
             {
                 "month": run.period.label,
@@ -140,18 +144,13 @@ def month_over_month(start: tuple[int, int], end: tuple[int, int], scope_q: Q) -
 
 def lines_report(run: PayrollRun, scope_q: Q) -> dict[str, Any]:
     _reportable(run)
-    lines = (
-        RunLine.objects.filter(run=run)
-        .filter(scope_q)
-        .select_related("employee", "employee__department", "employee__branch")
-        .order_by("employee__employee_code")
-    )
+    lines = RunLine.objects.filter(run=run).filter(scope_q).order_by("employee_code")
     rows = [
         {
-            "code": line.employee.employee_code,
-            "name": line.employee.full_name,
-            "department": line.employee.department.name if line.employee.department else "",
-            "branch": line.employee.branch.name if line.employee.branch else "",
+            "code": line.employee_code,
+            "name": line.employee_name,
+            "department": line.department_name,
+            "branch": line.branch_name,
             "gross": line.gross,
             "deductions": line.deductions,
             "net": line.net,

@@ -12,7 +12,9 @@ Rules (docs/planning/phase-3-implementation-plan.md section 3):
   employment in it (``employed / calendar`` days); fixed amounts and percentages of basic are
   scaled by that fraction, while per-day and per-hour amounts are not (they count real days).
 * Working days: the days of the month that are not weekly off days (and not holidays while Leave
-  provides them). The daily rate is ``basic / working days of the whole month``.
+  provides them). The daily rate is ``basic / working days of the whole month``; for a person
+  employed part of the month it is the pro-rata basic over their working days, so no number of
+  unpaid days takes more than the pro-rata basic.
 * Unpaid leave reduces salary: through a ``per_unpaid_day`` component, or, when the employee's
   lines have none, through the built-in "Unpaid leave" deduction at the daily rate.
 * No tax or statutory calculation (BR-57).
@@ -68,6 +70,10 @@ def _span(employed: int, calendar: int) -> str:
     return f" x {employed}/{calendar} days" if employed != calendar else ""
 
 
+def scaled_basic(basic: Decimal, employed: int, calendar: int) -> Decimal:
+    return basic * employed / calendar if calendar else Decimal(0)
+
+
 def compute(snap: dict[str, Any]) -> Result:
     """The pay of one employee for one month from their snapshot."""
     result = Result()
@@ -86,7 +92,21 @@ def compute(snap: dict[str, Any]) -> Result:
     if absent < raw_absent:
         result.warnings.append("absent_days_capped")
     payable = max(Decimal(working_employed) - unpaid - absent, Decimal(0))
-    daily_rate = basic / Decimal(working_month) if working_month else Decimal(0)
+    sources = snap.get("sources", {})
+    if (
+        sources.get("absent_days") == "attendance"
+        and absent > 0
+        and D(inputs.get("present_days") or 0) == 0
+    ):
+        # The OrgFlow modules counted every day as absent and no day as present: the person may
+        # simply have no attendance records, which is not the same as being absent.
+        result.warnings.append("no_attendance_records")
+    if employed == calendar:
+        daily_rate = basic / Decimal(working_month) if working_month else Decimal(0)
+    else:
+        # A part-month person is paid pro rata, so a day without pay costs a share of what they
+        # earn in the month and never more than it (all days unpaid takes the whole pro-rata basic).
+        daily_rate = scaled_basic(basic, employed, calendar) / Decimal(working_employed or 1)
 
     def scaled(value: Decimal) -> Decimal:
         return value * employed / calendar if calendar else Decimal(0)

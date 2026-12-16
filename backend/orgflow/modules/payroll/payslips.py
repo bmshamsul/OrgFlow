@@ -27,6 +27,9 @@ PURPOSE = "payroll.payslip"
 OWNER_TYPE = "payroll.payslip"
 LINK = "/payroll/payslips"
 LEFT, RIGHT, TOP, BOTTOM = 50.0, 545.0, 790.0, 60.0
+# The values start 100pt in and the day labels on the right start near x=395, so a value (drawn
+# bold) gets at most this width and is shortened with an ellipsis beyond it.
+DETAIL_WIDTH = 230.0
 
 
 def month_name(year: int, month: int) -> str:
@@ -49,12 +52,11 @@ def _fit(text: str, size: float, width: float, *, bold: bool = False) -> str:
 def render_pdf(line: RunLine) -> bytes:
     """The payslip of one run line as PDF bytes."""
     run = line.run
-    employee = line.employee
     organization = get_organization()
     currency = run.currency or organization.base_currency
     period = run.period
     pdf = Pdf(
-        f"Payslip {month_name(period.year, period.month)} {employee.employee_code}",
+        f"Payslip {month_name(period.year, period.month)} {line.employee_code}",
         created=run.finalized_at or clock.now(),
     )
     page = pdf.new_page()
@@ -63,15 +65,15 @@ def render_pdf(line: RunLine) -> bytes:
     page.line(LEFT, TOP - 30, RIGHT, TOP - 30, width=1)
     y = TOP - 52
     details = (
-        ("Employee", employee.full_name),
-        ("Employee code", employee.employee_code),
-        ("Department", employee.department.name if employee.department else "-"),
-        ("Branch", employee.branch.name if employee.branch else "-"),
-        ("Job title", employee.job_title or "-"),
+        ("Employee", line.employee_name),
+        ("Employee code", line.employee_code),
+        ("Department", line.department_name or "-"),
+        ("Branch", line.branch_name or "-"),
+        ("Job title", line.job_title or "-"),
     )
     for label, value in details:
         page.text(LEFT, y, label, size=9)
-        page.text(LEFT + 100, y, _fit(value, 10, 330), size=10, bold=True)
+        page.text(LEFT + 100, y, _fit(value, 10, DETAIL_WIDTH, bold=True), size=10, bold=True)
         y -= 15
     right = (
         ("Calendar days", f"{line.calendar_days}"),
@@ -152,9 +154,7 @@ def publish_pending(run: PayrollRun, user: Any) -> int:
         with transaction.atomic():
             line = (
                 RunLine.objects.select_for_update(of=("self",))
-                .select_related(
-                    "run", "run__period", "employee", "employee__department", "employee__branch"
-                )
+                .select_related("run", "run__period", "employee")
                 .prefetch_related("items")
                 .get(pk=line_id)
             )
@@ -166,7 +166,7 @@ def publish_pending(run: PayrollRun, user: Any) -> int:
             stored = files.upload(
                 user=user,
                 purpose=PURPOSE,
-                filename=f"payslip-{period.label}-{line.employee.employee_code}.pdf",
+                filename=f"payslip-{period.label}-{line.employee_code}.pdf",
                 content=content,
             )
             files.link(
@@ -203,11 +203,7 @@ def payslips_of(employee_id: Any) -> Any:
     """Published payslips of one employee, newest month first."""
     return (
         Payslip.objects.filter(run_line__employee_id=employee_id, published_at__isnull=False)
-        .select_related(
-            "run_line__run__period",
-            "run_line__employee__department",
-            "run_line__employee__branch",
-        )
+        .select_related("run_line__run__period", "run_line__employee")
         .order_by("-run_line__run__period__year", "-run_line__run__period__month")
     )
 
@@ -215,11 +211,7 @@ def payslips_of(employee_id: Any) -> Any:
 def get_payslip(payslip_id: Any) -> Payslip | None:
     try:
         return (
-            Payslip.objects.select_related(
-                "run_line__run__period",
-                "run_line__employee__department",
-                "run_line__employee__branch",
-            )
+            Payslip.objects.select_related("run_line__run__period", "run_line__employee")
             .prefetch_related("run_line__items")
             .filter(pk=payslip_id, published_at__isnull=False)
             .first()

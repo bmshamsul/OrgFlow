@@ -48,6 +48,8 @@ import { Menu, MenuItem } from "../components/Menu";
 import { OneTimePassword } from "../components/OneTimePassword";
 import { LeaveTab } from "../components/LeaveTab";
 import { AttendanceTab } from "../components/AttendanceTab";
+import { PayTab } from "../components/PayTab";
+import { payrollOn } from "../payrollData";
 import { DocumentsPanel, HistoryPanel, OnboardingPanel } from "../components/HrTabs";
 import { HrCompletenessChip, HrFieldsBlock, HrProfileSections } from "../components/HrSections";
 import { Tabs } from "../components/Tabs";
@@ -1403,6 +1405,17 @@ export function EmployeeDetail() {
             key: "attendance",
             label: t("tabAttendance"),
             panel: <AttendanceTab employee={e} active={tab === "attendance"} />,
+          },
+        ]
+      : []),
+    // The same rule on Android: the salary (salary.view) or the payslips (payslip.view) of the person.
+    ...((payrollOn(me, "structures") && can(me, "payroll.salary.view")) ||
+    (payrollOn(me, "payslips") && can(me, "payroll.payslip.view"))
+      ? [
+          {
+            key: "pay",
+            label: t("tabPay"),
+            panel: <PayTab employee={e} active={tab === "pay"} />,
           },
         ]
       : []),

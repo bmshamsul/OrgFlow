@@ -79,6 +79,19 @@ export default function SignedInLayout() {
         <Stack.Screen name="hr/templates" options={{ title: t("adminHrTemplates") }} />
         <Stack.Screen name="hr/template/new" options={{ title: t("hrAddTemplate") }} />
         <Stack.Screen name="hr/template/[id]" options={{ title: t("hrEditTemplate") }} />
+        <Stack.Screen name="payroll/payslips" options={{ title: t("payMyPayslips") }} />
+        <Stack.Screen name="payroll/payslip/[id]" options={{ title: t("payPayslipsTitle") }} />
+        <Stack.Screen name="payroll/runs" options={{ title: t("payRunsTitle") }} />
+        <Stack.Screen name="payroll/run/[id]" options={{ title: t("payRunTitle") }} />
+        <Stack.Screen name="payroll/line" options={{ title: t("payLineTitle") }} />
+        <Stack.Screen name="payroll/inputs" options={{ title: t("payInputsTitle") }} />
+        <Stack.Screen name="payroll/components" options={{ title: t("payComponentsTitle") }} />
+        <Stack.Screen name="payroll/component/new" options={{ title: t("payComponentNew") }} />
+        <Stack.Screen name="payroll/component/[id]" options={{ title: t("payComponentEdit") }} />
+        <Stack.Screen name="payroll/structures" options={{ title: t("payStructuresTitle") }} />
+        <Stack.Screen name="payroll/structure/new" options={{ title: t("payStructureNew") }} />
+        <Stack.Screen name="payroll/structure/[id]" options={{ title: t("payStructureEdit") }} />
+        <Stack.Screen name="payroll/imports" options={{ title: t("payImportsTitle") }} />
       </Stack>
     </UnreadProvider>
   );

@@ -99,9 +99,9 @@ Every write is audited: `payroll_component.*`, `payroll_structure.*`, `employee_
 | Milestone | Content | Status |
 |---|---|---|
 | P3-A Backend | module, calculation, runs, inputs, imports, payslips, reports, jobs, seeds, tests | built (this branch) |
-| P3-B Web | components, structures, salaries, inputs grid, runs and review, imports wizard, payslips, reports | not built |
-| P3-C Android | my payslips (list, detail, PDF), payroll officer review | not built |
-| P3-D Review | security and authorization review, cross-client E2E | not started |
+| P3-B Web | components, structures, salaries, inputs grid, runs and review, imports wizard, payslips, reports | built (this branch) |
+| P3-C Android | my payslips (list, detail, PDF), payroll officer review, inputs, setup | built (this branch) |
+| P3-D Review | security and authorization review, cross-client E2E | first review done; its fixes are in (section 9) |
 
 ## 8. Open for the PO
 - DR-17 (PDF engine): the in-house writer is plain (no logo, no custom fonts, no non-Latin text). A library or a template needs a decision and a dependency approval.
@@ -110,3 +110,13 @@ Every write is audited: `payroll_component.*`, `payroll_structure.*`, `employee_
 - Should Attendance send overtime (assumption: no; overtime is manual or imported)?
 - Should the finalizing person be barred from a run with their own line instead of confirming (assumption: confirmation flag)?
 - Bank transfer files, payslip emailing and tax tables are future scope.
+- **Own pay (needs a decision, review S1).** Holders of `payroll.salary.manage`, `payroll.input.manage` and `payroll.run.process` can currently change their own salary, inputs and adjustments (finalizing a run with your own line already needs a second confirmation). Implemented as the minimum: such work is a security-severity audit entry with `own_record` in its context. Refusing it (SELF_SALARY, SELF_INPUT, SELF_ADJUSTMENT, as Attendance refuses SELF_RECORD) is a business rule and is not built until the PO decides.
+
+## 9. Review fixes (2026-12-16)
+- Imports: a cell is at most 1,000 characters and a file at most 10 million characters of text (XLSX and CSV); the sheet is read as a stream. A comma is accepted only as thousands grouping ("5,000"); "1,5" or "1.234,50" is refused ("Use a point for decimals"). The preview shows the numbers that will be saved.
+- Calculation: for a person employed part of the month a day without pay costs the pro-rata basic over their working days, so unpaid and absent days never take more than the pro-rata basic. A line gets the warning `no_attendance_records` when the OrgFlow modules report every working day as absent and none as present.
+- Components: the calculation of a component used by a structure or an override cannot change; per-unpaid-day and per-absent-day components must be deductions.
+- Reproducibility: a run line stores the person's code, name, job title, department and branch of the month (migration payroll.0003, filled from the snapshot of existing runs). Reports, the line API, filters and the payslip PDF read those. A finalized month's input grid shows what its run used.
+- Jobs: a run marked `calculating` whose job ended (failed, skipped, recovered) returns to `draft` through a periodic task (`payroll.reconcile_runs`, every 10 minutes) and when someone calculates or discards it. The month is locked before its run everywhere; a change made while a background calculation runs marks the run stale.
+- Data: a scoped viewer sees only the skipped people their scope reaches; the run list uses grouped queries; pay inputs are masked in the audit log; the adjustment note says the employee sees it; a PDF value is at most 230 points wide.
+- Clients: the Pay tab of a profile shows with the salary right or the payslip right on both clients; the current month follows the organization's time zone.

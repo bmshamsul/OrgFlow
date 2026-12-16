@@ -21,6 +21,13 @@ import { MyHr } from "./pages/MyHr";
 import { LeaveSettings } from "./pages/LeaveAdmin";
 import { LeaveReport } from "./pages/LeaveReport";
 import { TeamLeave } from "./pages/LeaveTeam";
+import { MyPayslips, PayslipPage } from "./pages/MyPayslips";
+import { PayrollHome } from "./pages/PayrollHome";
+import { PayrollImports } from "./pages/PayrollImports";
+import { PayrollInputs } from "./pages/PayrollInputs";
+import { PayrollReports } from "./pages/PayrollReports";
+import { PayrollRunPage, PayrollRuns } from "./pages/PayrollRuns";
+import { PayrollSettings } from "./pages/PayrollSettings";
 import { ModulesPage } from "./pages/Modules";
 import { NotificationsPage } from "./pages/Notifications";
 import { OrganizationPage } from "./pages/Organization";
@@ -76,6 +83,15 @@ function AppRoutes() {
         <Route path="attendance/report" element={<AttendanceReport />} />
         <Route path="attendance/settings" element={<AttendanceSettings />} />
         <Route path="attendance/corrections/:id" element={<CorrectionPage />} />
+        <Route path="payroll" element={<PayrollHome />} />
+        <Route path="payroll/inputs" element={<PayrollInputs />} />
+        <Route path="payroll/imports" element={<PayrollImports />} />
+        <Route path="payroll/runs" element={<PayrollRuns />} />
+        <Route path="payroll/runs/:id" element={<PayrollRunPage />} />
+        <Route path="payroll/reports" element={<PayrollReports />} />
+        <Route path="payroll/settings" element={<PayrollSettings />} />
+        <Route path="payroll/payslips" element={<MyPayslips />} />
+        <Route path="payroll/payslips/:id" element={<PayslipPage />} />
         <Route path="my-hr" element={<MyHr />} />
         <Route path="settings/hr" element={<HrSettings />} />
         <Route path="leave" element={<MyLeave />} />
