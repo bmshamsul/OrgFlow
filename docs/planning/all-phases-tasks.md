@@ -1,6 +1,6 @@
 # OrgFlow: all phases and tasks
 
-Status as of 2026-12-16. Updated by Kiro after each milestone. Sources: `docs/product/product-roadmap.md`
+Status as of 2026-12-16 (evening). Updated by Kiro after each milestone. Sources: `docs/product/product-roadmap.md`
 (phases) and `docs/product/feature-catalogue.md` (feature IDs). Clients: W = web, M = Android (iOS later).
 
 Legend: **Done** (built, tested, merged into `main`) · **In progress** · **Waiting** (needs a PO decision or
@@ -13,7 +13,7 @@ input) · **Planned** (not started).
 | 0 | Discovery, architecture, planning | Done |
 | 1 | Core organization platform | Done (PO, 2026-12-14) |
 | 2 | HR and workflow foundations | Done (merged 2026-12-15); final Phase 2 review P2-F planned |
-| 3 | Payroll | In progress (started 2026-12-16) |
+| 3 | Payroll | Built, ready for the PO's test (2026-12-16; not merged) |
 | 4 | Requisitions, tasks, projects, forms | Planned |
 | 5 | Finance | Planned |
 | 6 | Sales and business records | Planned |
@@ -57,7 +57,7 @@ input) · **Planned** (not started).
 | Push-only Firebase key for real servers; shared-key risk reconfirmation | DR-07 | Waiting |
 | Phase 2 final review (P2-F) | | Planned |
 
-## Phase 3: Payroll (In progress)
+## Phase 3: Payroll (Built, waiting for the PO's test)
 
 Agreed rules (PO, 2026-12-15): no tax calculation; unpaid leave reduces salary; attendance input precedence
 manual > import > Attendance module; monthly pay with earnings and deductions. Payroll never requires the
@@ -65,17 +65,17 @@ Attendance module.
 
 | Task | IDs | Status |
 |---|---|---|
-| Salary components (earnings, deductions; fixed, percentage of basic, per day) | PAY-03..05 | In progress |
-| Salary structures and assignment to employees, basic salary, history of changes | PAY-01, PAY-02 | In progress |
-| Payroll period and run: draft, calculate, review, finalize, lock (immutable after finalize) | PAY-06, PAY-07 | In progress |
-| Attendance inputs: Attendance module, manual entry, CSV and Excel import | PAY-11..14, PAY-21 | In progress |
-| Import framework: column mapping, validation, preview, errors, history, templates | PAY-15..20, INT-03 | In progress |
-| Unpaid leave deduction from the Leave module (when enabled) | DR-32 | In progress |
-| Bonuses and one-off adjustments per run | PAY-04 | In progress |
-| Payslips (PDF), employee view and download on web and Android | PAY-09 | In progress |
-| Payroll history and reports, CSV export | PAY-08, PAY-10, RPT-04 | In progress |
-| Payroll notifications (payslip ready) | NTF-07 | In progress |
-| Sensitive access: payroll data only for payroll roles, employee sees own payslips | BR-56 | In progress |
+| Salary components (earnings, deductions; fixed, percentage of basic, per day) | PAY-03..05 | Built |
+| Salary structures and assignment to employees, basic salary, history of changes | PAY-01, PAY-02 | Built |
+| Payroll period and run: draft, calculate, review, finalize, lock (immutable after finalize) | PAY-06, PAY-07 | Built |
+| Attendance inputs: Attendance module, manual entry, CSV and Excel import | PAY-11..14, PAY-21 | Built |
+| Import framework: column mapping, validation, preview, errors, history, templates | PAY-15..20, INT-03 | Built |
+| Unpaid leave deduction from the Leave module (when enabled) | DR-32 | Built |
+| Bonuses and one-off adjustments per run | PAY-04 | Built |
+| Payslips (PDF), employee view and download on web and Android | PAY-09 | Built |
+| Payroll history and reports, CSV export | PAY-08, PAY-10, RPT-04 | Built |
+| Payroll notifications (payslip ready) | NTF-07 | Built |
+| Sensitive access: payroll data only for payroll roles, employee sees own payslips | BR-56 | Built |
 
 ## Phase 4: Requisitions, tasks, projects, forms (Planned)
 
@@ -126,6 +126,8 @@ Attendance module.
 | DR-44 | Leave year and carry-forward rules (assumptions in use) |
 | DR-07 | Reconfirm the shared Firebase key risk; create a push-only key for real servers |
 | DR-31 | Are employee advances recovered through payroll? (Phase 5) |
-| DR-17 | PDF engine for payslips, quotations and invoices (Phase 3: Kiro proposes a library; needs approval) |
+| DR-17 | PDF engine: payslips use a plain in-house PDF writer; a library would give nicer layouts (approval needed) |
+| Payroll S1 | Should payroll staff be blocked from changing their own pay, or is the security log entry enough? |
+| Payroll rules | Should absent days reduce pay automatically? Should Attendance send overtime? Split a mid-month salary change by days? |
 | DR-19 | Labor, tax and invoicing rules per market (tax is out of scope for now) |
 | Deferred | Review of unnecessary data on each screen (PO: "not now") |
