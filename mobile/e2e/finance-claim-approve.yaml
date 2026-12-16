@@ -91,8 +91,17 @@ appId: dev.orgflow.mobile
       id: "item-done"
     direction: DOWN
     timeout: 10000
+- hideKeyboard
 - tapOn:
     id: "item-done"
+# A first tap can land while the keyboard closes: tap again if the sheet is still open.
+- runFlow:
+    when:
+      visible:
+        id: "item-done"
+    commands:
+      - tapOn:
+          id: "item-done"
 - extendedWaitUntil:
     visible:
       id: "claim-item-0"
