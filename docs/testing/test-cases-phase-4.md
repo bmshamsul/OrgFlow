@@ -52,7 +52,7 @@ department in any branch; branch = everyone working in the branch).
 | A1 | Requisitions > My requisitions > New requisition. Type: Purchase | Fields: What do you need?, Description, Estimated amount, Needed by, Supplier, Quantity, Budget line |
 | A2 | Leave the amount empty, fill the rest, press Send for approval | Not sent; the amount field shows "Enter the estimated amount." |
 | A3 | Title "Laptops", amount 1200.50, Supplier "Acme", Quantity 2, Budget line IT, Send for approval | Toast "Requisition sent for approval."; the requisition has a number `REQ-<year>-00001` and the status "Waiting for approval"; History lists it |
-| A4 | Make a second requisition and press Save as draft | Status "Draft", no number; it appears only in your list; Edit draft and Send for approval work |
+| A4 | Make a second requisition and press Save as draft | Status "Draft", no number; it appears only in your list; Edit (the page is titled "Edit draft") and Send for approval work |
 | A5 | Make a draft, Attach a file (a PDF), send it | The file is listed on the requisition |
 | A6 | Press Send for approval on a form with a missing required field, fix it, press again | Exactly one draft is made (no duplicates in My requisitions) |
 | A7 | Open the sent requisition from A3 > Withdraw, confirm | Status "Cancelled"; it leaves `ctg.salesmanager`'s Approvals |
@@ -96,12 +96,12 @@ Use the requisition of A3 (sent again if you withdrew it).
 | D1 | `ctg.sales` | Tasks > My tasks: look at Today, Upcoming, Overdue, All my tasks | One task from her manager in Upcoming; one "Overdue" (she has one, shown with the word Overdue) |
 | D2 | `ctg.sales` | Add a task "Prepare the quarterly review" with tomorrow's date (Add a task) | Appears under Upcoming and All my tasks |
 | D3 | `ctg.sales` | Mark a task done; open Today | Status Done, it leaves the open views; "Reopen" brings it back |
-| D4 | `ctg.sales` | Open a task: set Priority High, add three checklist items (Add item), tick one, post a comment, attach a file | The list row shows "1 of 3 done"; the comment shows your name |
+| D4 | `ctg.sales` | Open the task made in D2 (she made it, so she may change all of it): set Priority High, add three checklist items (Add item), tick one, post a comment, attach a file | The list row shows "1 of 3 done"; the comment shows your name |
 | D5 | `ctg.sales` | Create the list "Errands" (Add list), add two tasks (Add to Errands), take one out, rename it and rename it back. Create a second list "Trial" and delete it | The tasks stay when "Trial" is deleted; "Errands" stays for D11 |
-| D6 | `ctg.sales` | Open a task and look at Assigned to | Only yourself can be chosen |
-| D7 | `ctg.salesmanager` | Add a task and give it to Shirin Akter | `ctg.sales` is notified "A task was assigned to you"; it is under Assigned by me for the manager |
-| D8 | `ctg.sales` | Open that task: change the status and tick a checklist item; try to add or rename a checklist item; try to rename the task | Status and ticks work; the checklist and title cannot be edited by the assignee (read-only); no Delete button |
-| D9 | `ctg.salesmanager` | Tasks > Team tasks | Tasks of Shirin and Habib (Tania has none); none from Sylhet. Can open them; cannot edit tasks she did not make (no manage right) |
+| D6 | `ctg.sales` | Open the task made in D2 and look at Assigned to | Only yourself can be chosen |
+| D7 | `ctg.salesmanager` | Add a task, open it, set Assigned to: Shirin Akter, add two checklist items (Add item), Save | `ctg.sales` is notified "A task was assigned to you"; it is under Assigned by me for the manager |
+| D8 | `ctg.sales` | Open the task from D7: change the status and tick a checklist item; try to add or rename a checklist item; try to rename the task | Status and ticks work; the checklist and title cannot be edited by the assignee (read-only); no Delete button |
+| D9 | `ctg.salesmanager` | Tasks > Team tasks | Tasks of Shirin and Habib (Tania has none); none from Sylhet. Can open them; cannot edit tasks he did not make (no manage right) |
 | D10 | `ctg.manager` | Team tasks, open a task of `ctg.sales` | Can edit and delete it (branch manager manages tasks of the branch) |
 | D11 | `ctg.salesmanager`, then `ctg.sales` | `ctg.salesmanager` adds a task for Habib Rahman with Shirin as a watcher; `ctg.sales` opens it and puts it on her list "Errands"; `ctg.salesmanager` then removes her as a watcher | The task leaves her list and no longer opens for her ("Not found"); the list count drops by one |
 | D12 | `ctg.salesmanager` | Open a task of `ctg.salesmanager`'s own due tomorrow after the worker ran | Notification "A task is due tomorrow" once. Overdue tasks send "A task is overdue" once a day, at most three times; saving the task without changing its date does not restart them |
@@ -157,10 +157,12 @@ Use the requisition of A3 (sent again if you withdrew it).
 | G1 | `ho.sales` | Open a requisition, a task, a project and a submission of someone else by address | "Not found" every time (never "forbidden", never the data) |
 | G2 | `ctg.manager` | Open a requisition of `syl.sales` | "Not found" |
 | G3 | `admin` | Open every Phase 4 address | No data; no menu entries; the module switches work |
-| G4 | `chairman` | Reports | Requisition, Task and Project reports show company-wide counts; no list of individual items |
+| G4 | `chairman` | Reports | Requisition, Task and Project reports show company-wide counts; the Project report also lists each project (code, name, owner) and the workload per person, but no individual tasks or requisitions |
 | G5 | `admin` | Modules: switch Requisitions off, then on | Its menu entries, addresses and reminders stop while off; the data returns when switched on |
 | G6 | `admin` | Administration > Audit log, filter by Tasks, Requisitions, Projects, Forms | Entries `task.*`, `requisition.*`, `project.*`, `form_submission.*` with who and when; form answers do not appear in the log |
 | G7 | `ctg.sales` | Draft a requisition and ask `ctg.salesmanager` to open it by address | "Not found" while it is a draft |
+
+Note: which demo accounts hold the overdue and due-tomorrow tasks depends on the order of the account emails in the database (byte order on a C collation or PostgreSQL on macOS). If a different account has them, use that account for D1 and D12.
 
 ## H. Phone (Android)
 
@@ -177,6 +179,7 @@ today". Repeat:
 | H6 | `ctg.sales`: Forms (F1 to F6) | Same as the web, screenshot via the system chooser |
 | H7 | `hr.head`: Me > Work administration > Requisition types and Manage forms (C1, C2, F7 to F11) | The same field editor; a used choice can only be retired |
 | H8 | `sales.head`: the Requisition report and Task report CSVs, using "Share" | The share sheet opens with the CSV |
+| H10 | `ctg.sales`: New requisition, Purchase, leave the amount empty, Send for approval, then fill it and send again | "Enter the estimated amount." stays under the field after the first press; the second press sends the same draft (one draft in My requisitions) |
 | H9 | Notifications for approvals, assigned tasks and fulfilled requisitions | Tapping one opens that requisition, task or project |
 
 Known differences: the web Home shows "Pending requisitions" for approvers, the phone Home does not (they use Approvals); on

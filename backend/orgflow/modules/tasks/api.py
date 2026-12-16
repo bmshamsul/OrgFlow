@@ -412,7 +412,7 @@ class ListDetailView(_ListView):
     )
     def patch(self, request: Request, list_id: str) -> Response:
         row = services.rename_list(list_id, body(request), user=request.user)
-        return Response(plain(_list_body(row, row.items.count())))
+        return Response(plain(_list_body(row, selectors.visible_count(row, request.user))))
 
     @extend_schema(
         operation_id="taskListsDelete",
@@ -434,7 +434,7 @@ class ListItemsView(_ListView):
     def post(self, request: Request, list_id: str) -> Response:
         services.add_to_list(list_id, body(request).get("task_id"), user=request.user)
         row = TaskList.objects.get(pk=list_id)
-        return Response(plain(_list_body(row, row.items.count())))
+        return Response(plain(_list_body(row, selectors.visible_count(row, request.user))))
 
     @extend_schema(
         operation_id="taskListsOrderTasks",

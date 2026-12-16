@@ -308,3 +308,6 @@ Single-client self-hosted; no multi-tenancy; no Docker; no microservices; Web+An
 
 ## 2026-12-16: Phase 4 re-review fixes (no ADR change)
 - A form submission without approval shows "Sent" (web and Android `submissionStatus`: status submitted and no approval request); only one with a request shows "Waiting for approval". Test cases are in docs/testing/test-cases-phase-4.md (supersedes the name test-cases-phase-4-work.md in earlier entries) and now match the demo data and real messages.
+
+## 2026-12-16: Phase 4 second re-review fixes (no ADR change)
+- Android requisition form keeps the draft id in a ref and stays on the screen when sending fails (field messages stay, one draft, files attached once). Personal list rename/add responses count only tasks the owner may see (`selectors.visible_count`). Test cases are in docs/testing/test-cases-phase-4.md (earlier entries name test-cases-phase-4-work.md).

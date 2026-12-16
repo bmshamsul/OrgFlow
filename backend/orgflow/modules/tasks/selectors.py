@@ -50,6 +50,12 @@ def mine(user: Any, view: str, day: dt.date, *, list_id: Any = None) -> QuerySet
     return queryset.filter(Q(due_on__gt=day) | Q(due_on__isnull=True))
 
 
+def visible_count(row: TaskList, user: Any) -> int:
+    """How many tasks of a list the user may still see."""
+    seen = access.visible(Task.objects.all(), user).values("pk")
+    return row.items.filter(task_id__in=seen).count()
+
+
 def lists_of(user: Any) -> QuerySet[TaskList]:
     seen = access.visible(Task.objects.all(), user).values("pk")
     return (

@@ -19,7 +19,7 @@ import {
 } from "@orgflow/api-client";
 import { ClipboardList, FileBarChart, PackageCheck, Plus } from "lucide-react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Share, StyleSheet, View } from "react-native";
 
 import { call, errorText, fieldErrors, useLoad } from "../admin/api";
@@ -277,6 +277,11 @@ export function RequisitionForm() {
   const kind = kinds.find((k) => k.id === current.typeId);
   const set = (patch: Partial<Form>) => setForm({ ...current, ...patch });
 
+  // The draft this screen has made (or is editing) and the files already attached to it, so a
+  // failed send never leaves a second draft or attaches a file twice.
+  const madeRef = useRef<string | null>(null);
+  const attachedRef = useRef<Set<string>>(new Set());
+
   async function save(submit: boolean) {
     setBusy(true);
     setProblem("");
@@ -289,8 +294,9 @@ export function RequisitionForm() {
       needed_by: current.neededBy || null,
       values: valuesPayload(kind?.fields ?? [], current.draft),
     };
-    const saved = await (id
-      ? call(requisitionsMyUpdate({ path: { requisition_id: String(id) }, body }))
+    const draftId = id ? String(id) : madeRef.current;
+    const saved = await (draftId
+      ? call(requisitionsMyUpdate({ path: { requisition_id: draftId }, body }))
       : call(requisitionsMyCreate({ body })));
     if (!saved.ok) {
       setBusy(false);
@@ -299,7 +305,9 @@ export function RequisitionForm() {
       return;
     }
     const made = saved.data as unknown as Requisition;
+    madeRef.current = made.id;
     for (const file of files) {
+      if (attachedRef.current.has(file.id)) continue;
       const attached = await call(
         requisitionsMyAttach({ path: { requisition_id: made.id }, body: { file_id: file.id } }),
       );
@@ -308,6 +316,7 @@ export function RequisitionForm() {
         setProblem(errorText(attached));
         return;
       }
+      attachedRef.current.add(file.id);
     }
     if (submit) {
       const sent = await call(requisitionsMySubmit({ path: { requisition_id: made.id } }));
@@ -315,8 +324,7 @@ export function RequisitionForm() {
         setBusy(false);
         setErrors(fieldErrors(sent));
         setProblem(errorText(sent));
-        // The draft exists now: edit it from here on.
-        router.replace({ pathname: "/requisitions/edit", params: { id: made.id } });
+        // The draft exists now; stay here so the messages stay, and update it on the next press.
         return;
       }
     }

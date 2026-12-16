@@ -11,7 +11,7 @@ import { approvalsOn, routeForLink } from "../src/features";
 import { SessionManager } from "../src/session";
 import { workAccess } from "../src/work/access";
 import { draftFrom, valuesPayload, type FieldDef } from "../src/work/model";
-import { installAdmin } from "../test-support/adminServer";
+import { failure, installAdmin } from "../test-support/adminServer";
 import { FakeServer, memoryStorage, meBody } from "../test-support/fakeServer";
 import {
   WORK_MODULES,
@@ -229,6 +229,30 @@ describe("requisitions", () => {
       amount: "1200.50",
       values: { vendor: "Acme" },
     });
+  });
+
+  it("keeps the message and makes one draft when sending fails", async () => {
+    asUser({ "requisitions.request.create": OWN });
+    await app();
+    await go("/requisitions/new");
+    await fireEvent.press(await screen.findByTestId("requisition-type"));
+    await fireEvent.press(await screen.findByText("Purchase"));
+    await fireEvent.changeText(screen.getByTestId("requisition-title"), "Laptops");
+    fake.fail.set(
+      "POST /api/v1/requisitions/me/q9/submit",
+      failure(400, "VALIDATION_ERROR", "Invalid", [
+        { field: "amount", code: "REQUIRED", message: "Enter the estimated amount." },
+      ]),
+    );
+    await fireEvent.press(screen.getByTestId("requisition-send"));
+    expect(await screen.findByText("Enter the estimated amount.")).toBeTruthy();
+    await fireEvent.changeText(screen.getByTestId("requisition-amount"), "50");
+    await fireEvent.press(screen.getByTestId("requisition-send"));
+    await waitFor(() =>
+      expect(fake.calls("POST", /requisitions\/me\/q9\/submit$/)).toHaveLength(1),
+    );
+    expect(fake.calls("POST", /requisitions\/me$/)).toHaveLength(1);
+    expect(fake.calls("PATCH", /requisitions\/me\/q9$/)).toHaveLength(1);
   });
 
   it("withdraws a waiting requisition after a confirmation", async () => {

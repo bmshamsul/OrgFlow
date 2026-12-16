@@ -488,6 +488,8 @@ def test_a_personal_list_never_outlives_the_right_to_see_the_task(p4: P4World) -
     services.update_task(task.pk, {"watcher_ids": []}, user=p4.user("alice"))
     assert dina.get(url).json()["results"] == []
     assert dina.get(f"{V}tasks/lists").json()[0]["count"] == 0
+    renamed = dina.patch(f"{V}tasks/lists/{mine['id']}", {"name": "Watch 2"}, format="json")
+    assert renamed.json()["count"] == 0
 
 
 def test_a_project_task_goes_only_to_members_even_with_the_assign_scope(p4: P4World) -> None:

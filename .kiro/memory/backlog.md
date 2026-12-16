@@ -59,3 +59,5 @@ Append status changes below with date.
 - 2026-12-15: Push now sent through FCM HTTP v1 from the server (DR-07 decision 16:24; Expo stays optional). Needs from the PO: Firebase project, `google-services.json` for the build, service-account key on each server (docs/operations/push-notifications.md). Committed on feature/orgflow-phase2-p2d-attendance, not pushed.
 
 - 2026-12-16: Phase 4 (requisitions, tasks, projects, forms) built on feature/orgflow-phase4-work (stacked on Phase 3; committed, not pushed): backend, web and Android, test cases docs/testing/test-cases-phase-4-work.md. Open for the PO: one workflow for all requisition types, project member picker scope, who fulfils requisitions in the demo. E2E (Playwright, Maestro) for Phase 4 not written.
+
+- 2026-12-16 (supersedes the 2026-12-16 Phase 4 entry): Phase 4 test cases are in docs/testing/test-cases-phase-4.md (not the "-work" name). Playwright journeys and Maestro flows for Phase 4 are written and pass.
