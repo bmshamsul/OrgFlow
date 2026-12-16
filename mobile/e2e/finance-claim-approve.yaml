@@ -1,0 +1,207 @@
+# Expense claim (Phase 5): an employee makes a claim with one expense and a receipt, the line manager
+# gets the notification and approves it, and the employee sees it approved. Run by
+# scripts/e2e-mobile.sh.
+# Env: SERVER, HOST, EMAIL and PASSWORD (the employee), APPROVER_EMAIL (the line manager; same PASSWORD).
+# Needs: the finance module on, expense categories seeded (Travel needs a receipt above 50), the
+# employee holding finance.expense.create, the manager's approval, and orgflow-e2e.pdf in Downloads.
+appId: dev.orgflow.mobile
+---
+- launchApp:
+    clearState: true
+- runFlow: connect-and-sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: "section-profile"
+    timeout: 20000
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: "section-profile"
+      - extendedWaitUntil:
+          visible:
+            id: "me"
+          timeout: 5000
+- scrollUntilVisible:
+    element:
+      id: "open-claims"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "open-claims"
+- extendedWaitUntil:
+    visible:
+      id: "my-claims"
+    timeout: 15000
+- tapOn:
+    id: "claim-new"
+- extendedWaitUntil:
+    visible:
+      id: "claim-title"
+    timeout: 15000
+- tapOn:
+    id: "claim-title"
+- inputText: "Maestro client visit"
+- hideKeyboard
+# One expense: Travel, 120, with a receipt.
+- tapOn:
+    id: "claim-add-item"
+- extendedWaitUntil:
+    visible:
+      id: "item-category"
+    timeout: 10000
+- tapOn:
+    id: "item-category"
+- tapOn: "Travel"
+- tapOn:
+    id: "item-description"
+- inputText: "Taxi to the client"
+- hideKeyboard
+- tapOn:
+    id: "item-amount"
+- inputText: "120"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "item-receipt-choose"
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: "item-receipt-choose"
+- extendedWaitUntil:
+    visible:
+      text: "Recent|Downloads|Documents|Show roots"
+    timeout: 15000
+- runFlow:
+    when:
+      notVisible: "orgflow-e2e.pdf"
+    commands:
+      - tapOn:
+          text: "Show roots"
+      - tapOn:
+          text: "Downloads"
+- tapOn: "orgflow-e2e.pdf"
+- extendedWaitUntil:
+    visible:
+      id: "item-receipt-name"
+    timeout: 20000
+- takeScreenshot: finance-01-item
+- scrollUntilVisible:
+    element:
+      id: "item-done"
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: "item-done"
+- extendedWaitUntil:
+    visible:
+      id: "claim-item-0"
+    timeout: 10000
+- assertVisible:
+    id: "claim-total"
+- takeScreenshot: finance-02-claim
+- scrollUntilVisible:
+    element:
+      id: "claim-send"
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: "claim-send"
+- extendedWaitUntil:
+    visible:
+      id: "claim"
+    timeout: 20000
+- assertVisible: "EXP-.*"
+- assertVisible:
+    id: "claim-cancel"
+- takeScreenshot: finance-03-sent
+# Sign out, sign in as the line manager.
+- back
+- back
+- extendedWaitUntil:
+    visible:
+      id: "section-profile"
+    timeout: 10000
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: "section-profile"
+      - extendedWaitUntil:
+          visible:
+            id: "me"
+          timeout: 5000
+- scrollUntilVisible:
+    element:
+      id: "sign-out"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "sign-out"
+- runFlow:
+    file: sign-in-again.yaml
+    env:
+      EMAIL: ${APPROVER_EMAIL}
+- extendedWaitUntil:
+    visible:
+      id: "notification-badge"
+    timeout: 20000
+- tapOn:
+    id: "notification-bell"
+- extendedWaitUntil:
+    visible:
+      id: "notifications"
+    timeout: 10000
+- tapOn: "Expense claim from.*"
+- extendedWaitUntil:
+    visible:
+      id: "approval-approve"
+    timeout: 15000
+- takeScreenshot: finance-04-approval
+- tapOn:
+    id: "approval-approve"
+- extendedWaitUntil:
+    visible:
+      id: "approval-confirm"
+    timeout: 5000
+- tapOn:
+    id: "approval-confirm-confirm"
+- extendedWaitUntil:
+    visible: "Request approved."
+    timeout: 15000
+# Back out, sign out; the employee sees the claim approved.
+- back
+- back
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: "section-profile"
+      - extendedWaitUntil:
+          visible:
+            id: "me"
+          timeout: 5000
+- scrollUntilVisible:
+    element:
+      id: "sign-out"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "sign-out"
+- runFlow: sign-in-again.yaml
+- extendedWaitUntil:
+    visible:
+      id: "notification-badge"
+    timeout: 20000
+- tapOn:
+    id: "notification-bell"
+- extendedWaitUntil:
+    visible: "Request approved"
+    timeout: 15000
+- tapOn: "Request approved"
+- extendedWaitUntil:
+    visible:
+      id: "claim"
+    timeout: 15000
+- assertVisible: "Approved"
+- takeScreenshot: finance-05-approved

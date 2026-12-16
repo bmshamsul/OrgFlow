@@ -2431,3 +2431,416 @@ test("HR builds a form with a required field and approval; an employee submits, 
   await expectAccessible(employee);
   for (const p of [hr, employee, manager]) await p.context().close();
 });
+
+// --- Finance (Phase 5): expenses, payments, budgets, advances ---------------------------------------
+// The operator turns Finance on. EMPLOYEE reports to MANAGER (who approves); HR holds the finance
+// officer access level (pays, records repayments, keeps categories and budgets). The seed gives
+// EMPLOYEE's department an active budget "E2E Operations" of 1,000 and two categories: "E2E Travel"
+// (a receipt is needed above 100) and "E2E Meals".
+
+type ClaimItemInput = { category: string; description: string; amount: string; receipt?: boolean };
+
+/** Opens a new claim as the person, fills the items, sends it and waits for the claim page. */
+async function sendClaim(page: Page, title: string, items: ClaimItemInput[]): Promise<void> {
+  await goTo(page, "My expenses");
+  await page.getByRole("link", { name: "New claim" }).first().click();
+  await page.getByLabel("What is this claim for?").fill(title);
+  for (const [index, item] of items.entries()) {
+    if (index > 0) await page.getByRole("button", { name: "Add another expense" }).click();
+    const group = page.getByRole("group", { name: `Expense ${index + 1}` });
+    await group.getByLabel("Category").selectOption({ label: item.category });
+    await group.getByLabel("What was it?").fill(item.description);
+    await group.getByLabel("Amount").fill(item.amount);
+    if (item.receipt) {
+      await group.getByLabel("Receipt").setInputFiles(PDF);
+      await expect(group.getByText("safety.pdf").first()).toBeVisible();
+    }
+  }
+  await page.getByRole("button", { name: "Send for approval" }).click();
+  await expect(page.getByText("Claim sent for approval.").first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
+}
+
+/** The decision dialog of the approvals page: approve the request named by the link. */
+async function approveRequest(page: Page, linkName: string): Promise<void> {
+  await goTo(page, "Approvals");
+  await page.getByRole("link", { name: linkName }).first().click();
+  await page.getByRole("button", { name: "Approve", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Approve", exact: true }).click();
+  await expect(page.getByText(/approved/i).first()).toBeVisible();
+}
+
+/** A figure of the budget page ("Spent", "Waiting", ...) as a number. */
+async function budgetFigure(page: Page, label: string): Promise<number> {
+  const text = await page
+    .locator(".fin-figure")
+    .filter({ has: page.locator(".fin-figure-label", { hasText: new RegExp(`^${label}$`) }) })
+    .locator(".fin-figure-value")
+    .innerText();
+  return Number(text.replace(/[^0-9.]/g, ""));
+}
+
+async function overflowsPage(page: Page): Promise<string | false> {
+  return page.evaluate(() => {
+    if (document.documentElement.scrollWidth <= document.documentElement.clientWidth) return false;
+    const width = document.documentElement.clientWidth;
+    const wide = [...document.querySelectorAll("main *")]
+      .filter((el) => !el.closest(".table-wrap") && el.getBoundingClientRect().right > width + 1)
+      .slice(0, 6)
+      .map((el) => `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 40)}`);
+    return `wider than ${width}px: ${wide.join(", ")}`;
+  });
+}
+
+test("an administrator turns Finance on and its areas appear", async ({ page }) => {
+  await signInOk(page, OPERATOR);
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  await openNavigation(page);
+  await expect(nav.getByRole("link", { name: "My expenses", exact: true })).toHaveCount(0);
+  await goTo(page, "Modules");
+  const toggle = page.getByRole("switch", { name: "Finance", exact: true });
+  await expect(toggle).not.toBeChecked();
+  await toggle.click();
+  await expect(toggle).toBeChecked();
+  await openNavigation(page);
+  for (const link of [
+    "My expenses",
+    "Team expenses",
+    "Payments",
+    "My advances",
+    "Team advances",
+    "Budgets",
+    "Finance reports",
+    "Finance settings",
+  ])
+    await expect(nav.getByRole("link", { name: link, exact: true })).toBeVisible();
+});
+
+let claimUrl = ""; // the claim of the second journey, for the phone-width check
+
+test("an employee sends a claim of two expenses with a receipt, the manager approves, finance pays it", async ({
+  browser,
+  problems,
+}) => {
+  const title = `Client visit ${run}`;
+  const employee = await signedInPage(browser, EMPLOYEE, problems);
+  const manager = await signedInPage(browser, MANAGER, problems);
+  const finance = await signedInPage(browser, HR, problems);
+  const employeeName = await whoAmI(employee);
+
+  await goTo(employee, "My expenses");
+  await expect(employee.getByRole("heading", { name: "My expenses", level: 1 })).toBeVisible();
+  await employee.getByRole("link", { name: "New claim" }).first().click();
+  await employee.getByLabel("What is this claim for?").fill(title);
+  const first = employee.getByRole("group", { name: "Expense 1" });
+  await first.getByLabel("Category").selectOption({ label: "E2E Travel" });
+  await expect(first.getByText(/A receipt is needed above BDT 100\.00/)).toBeVisible();
+  await first.getByLabel("What was it?").fill("Taxi to the client");
+  await first.getByLabel("Amount").fill("150.00");
+  await employee.getByRole("button", { name: "Add another expense" }).click();
+  const second = employee.getByRole("group", { name: "Expense 2" });
+  await second.getByLabel("Category").selectOption({ label: "E2E Meals" });
+  await second.getByLabel("What was it?").fill("Lunch with the client");
+  await second.getByLabel("Amount").fill("40.00");
+  await expect(employee.getByText("BDT 190.00")).toBeVisible();
+
+  // The server needs the receipt: the message shows on the expense, and nothing is lost.
+  await employee.getByRole("button", { name: "Send for approval" }).click();
+  await expect(first.getByText(/Attach a receipt/)).toBeVisible();
+  await expectAccessible(employee);
+  await first.getByLabel("Receipt").setInputFiles(PDF);
+  await expect(first.getByText("safety.pdf").first()).toBeVisible();
+  await employee.getByRole("button", { name: "Send for approval" }).click();
+  await expect(employee.getByText("Claim sent for approval.").first()).toBeVisible();
+  await expect(employee.getByRole("heading", { name: title, level: 1 })).toBeVisible();
+  claimUrl = employee.url();
+  await expect(employee.getByText("Waiting for approval").first()).toBeVisible();
+  await expect(employee.getByText("Taxi to the client")).toBeVisible();
+  await expect(employee.getByText("Lunch with the client")).toBeVisible();
+  await expect(employee.getByRole("button", { name: "safety.pdf" })).toBeVisible();
+  await expect(employee.getByText("BDT 190.00").first()).toBeVisible();
+  await expectAccessible(employee);
+  await goTo(employee, "Home");
+  await expect(employee.getByRole("heading", { name: "My open claims" })).toBeVisible();
+
+  // The line manager sees the items, the receipt and the amount in the approvals inbox.
+  await goTo(manager, "Approvals");
+  await manager
+    .getByRole("link", { name: `Expense claim from ${employeeName}` })
+    .first()
+    .click();
+  await expect(manager.getByText("Taxi to the client")).toBeVisible();
+  await expect(manager.getByRole("button", { name: "safety.pdf" })).toBeVisible();
+  await expect(manager.getByText("190.00 BDT").first()).toBeVisible();
+  await expectAccessible(manager);
+  await manager.getByRole("button", { name: "Approve", exact: true }).click();
+  await manager.getByRole("dialog").getByRole("button", { name: "Approve", exact: true }).click();
+  await expect(manager.getByText(/approved/i).first()).toBeVisible();
+
+  // Finance finds it among the claims waiting to be paid and pays it.
+  await employee.goto(claimUrl);
+  await expect(employee.getByText("Approved, not paid").first()).toBeVisible();
+  await goTo(finance, "Payments");
+  const row = finance.getByRole("row").filter({ hasText: title });
+  await expect(row).toBeVisible();
+  await expectAccessible(finance);
+  await row.getByRole("checkbox").check();
+  await finance.getByRole("button", { name: "Pay selected (1)" }).click();
+  const dialog = finance.getByRole("dialog");
+  await dialog.getByLabel("How was it paid?").selectOption("bank");
+  await dialog.getByLabel("Reference (optional)").fill(`TT-${run}`);
+  await dialog.getByRole("button", { name: "Mark as paid" }).click();
+  await expect(finance.getByText("Payment recorded.")).toBeVisible();
+  await finance.getByRole("tab", { name: "Paid" }).click();
+  await expect(finance.getByRole("row").filter({ hasText: `TT-${run}` })).toBeVisible();
+
+  // The employee sees the outcome, at phone width and in dark mode too.
+  await employee.goto(claimUrl);
+  await expect(employee.getByText("Reimbursed").first()).toBeVisible();
+  await expect(employee.getByText(`TT-${run}`)).toBeVisible();
+  await employee.setViewportSize({ width: 375, height: 800 });
+  await employee.emulateMedia({ colorScheme: "dark" });
+  expect(await overflowsPage(employee), "the claim overflows the page").toBe(false);
+  await expectAccessible(employee);
+  for (const p of [employee, manager, finance]) await p.context().close();
+});
+
+test("the budget's spent and waiting figures move when a claim is sent and approved", async ({
+  browser,
+  problems,
+}) => {
+  const title = `Budget check ${run}`;
+  const employee = await signedInPage(browser, EMPLOYEE, problems);
+  const manager = await signedInPage(browser, MANAGER, problems);
+  const finance = await signedInPage(browser, HR, problems);
+  const employeeName = await whoAmI(employee);
+
+  await goTo(finance, "Budgets");
+  await expect(finance.getByRole("heading", { name: "Budgets", level: 1 })).toBeVisible();
+  await expect(
+    finance.getByRole("img", { name: /E2E Operations: .* spent and .* waiting of BDT 1,000\.00/ }),
+  ).toBeVisible();
+  await expectAccessible(finance);
+  await finance.getByRole("link", { name: "E2E Operations" }).click();
+  const spent = await budgetFigure(finance, "Spent");
+  const waiting = await budgetFigure(finance, "Waiting");
+  expect(await budgetFigure(finance, "Allocated")).toBe(1000);
+  const budgetUrl = finance.url();
+
+  await sendClaim(employee, title, [
+    { category: "E2E Meals", description: "Team lunch", amount: "300.00" },
+  ]);
+  await finance.goto(budgetUrl);
+  await expect(finance.getByRole("heading", { name: "E2E Operations", level: 1 })).toBeVisible();
+  expect(await budgetFigure(finance, "Waiting")).toBe(waiting + 300);
+  expect(await budgetFigure(finance, "Spent")).toBe(spent);
+
+  await approveRequest(manager, `Expense claim from ${employeeName}`);
+  await finance.reload();
+  await expect(finance.getByRole("heading", { name: "E2E Operations", level: 1 })).toBeVisible();
+  expect(await budgetFigure(finance, "Spent")).toBe(spent + 300);
+  expect(await budgetFigure(finance, "Waiting")).toBe(waiting);
+  await expect(finance.getByText("Within budget").first()).toBeVisible();
+  await expectAccessible(finance);
+  await finance.setViewportSize({ width: 375, height: 800 });
+  await finance.emulateMedia({ colorScheme: "dark" });
+  expect(await overflowsPage(finance), "the budget overflows the page").toBe(false);
+  await expectAccessible(finance);
+  for (const p of [employee, manager, finance]) await p.context().close();
+});
+
+test("a claim over budget is flagged for everyone and still goes through", async ({
+  browser,
+  problems,
+}) => {
+  const title = `Over the limit ${run}`;
+  const employee = await signedInPage(browser, EMPLOYEE, problems);
+  const manager = await signedInPage(browser, MANAGER, problems);
+  const finance = await signedInPage(browser, HR, problems);
+  const employeeName = await whoAmI(employee);
+
+  await sendClaim(employee, title, [
+    { category: "E2E Meals", description: "Conference dinner", amount: "5000.00" },
+  ]);
+  // Sent, not blocked, and the claimant is told which budget it takes past its allocation.
+  await expect(employee.getByText("Waiting for approval").first()).toBeVisible();
+  await expect(employee.getByText("Over budget").first()).toBeVisible();
+  await expect(employee.getByText(/E2E Operations, all expenses: BDT .* over/)).toBeVisible();
+  await expectAccessible(employee);
+
+  // The manager's team list can be narrowed to such claims, and the approval shows the flag.
+  await goTo(manager, "Team expenses");
+  await manager.getByLabel("Only claims over budget").check();
+  await expect(manager.getByRole("row").filter({ hasText: title })).toBeVisible();
+  await expectAccessible(manager);
+  await goTo(manager, "Approvals");
+  await manager
+    .getByRole("link", { name: `Expense claim from ${employeeName}` })
+    .first()
+    .click();
+  await expect(manager.getByText(/takes a budget past its allocation/)).toBeVisible();
+  await manager.getByRole("button", { name: "Approve", exact: true }).click();
+  await manager.getByRole("dialog").getByRole("button", { name: "Approve", exact: true }).click();
+  await expect(manager.getByText(/approved/i).first()).toBeVisible();
+
+  // The budget now shows as over.
+  await goTo(finance, "Budgets");
+  await expect(finance.getByText("Over budget").first()).toBeVisible();
+  await expectAccessible(finance);
+  for (const p of [employee, manager, finance]) await p.context().close();
+});
+
+test("an employee asks for an advance, it is approved and paid, and part of it is repaid", async ({
+  browser,
+  problems,
+}) => {
+  const purpose = `Site trip ${run}`;
+  const settleBy = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+  const employee = await signedInPage(browser, EMPLOYEE, problems);
+  const manager = await signedInPage(browser, MANAGER, problems);
+  const finance = await signedInPage(browser, HR, problems);
+  const employeeName = await whoAmI(employee);
+
+  await goTo(employee, "My advances");
+  await employee.getByRole("button", { name: "Ask for an advance" }).click();
+  const ask = employee.getByRole("dialog");
+  await ask.getByLabel("Purpose").fill(purpose);
+  await ask.getByLabel("Amount").fill("5000");
+  await ask.getByLabel("To be settled by").fill(settleBy);
+  await expectAccessible(employee);
+  await ask.getByRole("button", { name: "Send for approval" }).click();
+  await expect(employee.getByText("Advance sent for approval.")).toBeVisible();
+  const mine = employee.getByRole("row").filter({ hasText: purpose });
+  await expect(mine.getByText("Waiting for approval")).toBeVisible();
+
+  await approveRequest(manager, `Advance for ${employeeName}`);
+
+  // Finance pays it out, then records a part repayment.
+  await goTo(finance, "Team advances");
+  await finance.getByRole("row").filter({ hasText: purpose }).getByRole("link").click();
+  await expect(finance.getByText("Approved, not paid").first()).toBeVisible();
+  await finance.getByRole("button", { name: "Mark as paid" }).click();
+  const pay = finance.getByRole("dialog");
+  await pay.getByLabel("How was it paid?").selectOption("bank");
+  await pay.getByLabel("Reference (optional)").fill(`ADV-${run}`);
+  await pay.getByRole("button", { name: "Mark as paid" }).click();
+  await expect(finance.getByText("Payment recorded.")).toBeVisible();
+  await expect(finance.getByText("Paid", { exact: true }).first()).toBeVisible();
+
+  await finance.getByRole("button", { name: "Record a repayment" }).click();
+  const repay = finance.getByRole("dialog");
+  await repay.getByLabel("Amount repaid").fill("2000");
+  await repay.getByRole("button", { name: "Record a repayment" }).click();
+  await expect(finance.getByText("Repayment recorded.")).toBeVisible();
+  await expect(finance.getByText("Partly repaid").first()).toBeVisible();
+  const owed = finance.locator(".fin-figure").filter({ hasText: "Still owed" });
+  await expect(owed).toContainText("BDT 3,000.00");
+  await expectAccessible(finance);
+
+  // The employee sees the same, and cannot record anything.
+  await goTo(employee, "My advances");
+  await employee.getByRole("link", { name: purpose }).click();
+  await expect(employee.getByText("Partly repaid").first()).toBeVisible();
+  await expect(employee.getByRole("row").filter({ hasText: "BDT 2,000.00" })).toBeVisible();
+  await expect(employee.getByRole("button", { name: "Record a repayment" })).toHaveCount(0);
+  await expect(employee.getByRole("button", { name: "Mark as paid" })).toHaveCount(0);
+  await employee.setViewportSize({ width: 375, height: 800 });
+  await employee.emulateMedia({ colorScheme: "dark" });
+  expect(await overflowsPage(employee), "the advance overflows the page").toBe(false);
+  await expectAccessible(employee);
+  for (const p of [employee, manager, finance]) await p.context().close();
+});
+
+test("finance sets up a category and a budget with an allocation", async ({
+  browser,
+  problems,
+}) => {
+  const category = `E2E Parking ${run}`;
+  const finance = await signedInPage(browser, HR, problems);
+
+  await goTo(finance, "Finance settings");
+  await finance.getByRole("button", { name: "Add a category" }).click();
+  const dialog = finance.getByRole("dialog");
+  await dialog.getByLabel("Name").fill(category);
+  await dialog.getByLabel("Code").fill(`PARK${run}`.toUpperCase().slice(0, 20));
+  await dialog.getByLabel("Receipt needed above (optional)").fill("500");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(finance.getByText("Category saved.")).toBeVisible();
+  await expect(finance.getByRole("rowheader", { name: category })).toBeVisible();
+  await expectAccessible(finance);
+
+  await goTo(finance, "Budgets");
+  await finance.getByRole("button", { name: "New budget" }).click();
+  const create = finance.getByRole("dialog");
+  await create.getByLabel("Name").fill(`Parking budget ${run}`);
+  await create.getByLabel("Department").selectOption({ index: 1 });
+  await create.getByLabel("Starting allocation (optional)").fill("2000");
+  await create.getByRole("button", { name: "Save" }).click();
+  await expect(finance.getByText("Budget saved.")).toBeVisible();
+  await finance.getByRole("link", { name: `Parking budget ${run}` }).click();
+  await expect(finance.getByText("Draft").first()).toBeVisible();
+  await finance.getByRole("button", { name: "Activate" }).click();
+  await expect(finance.getByText("Budget saved.")).toBeVisible();
+
+  // Once active, a change needs a reason, and it is kept in the revisions.
+  await finance.getByRole("button", { name: "Add an allocation" }).click();
+  const line = finance.getByRole("dialog");
+  await line.getByLabel("Category").selectOption({ label: category });
+  await line.getByLabel("Allocation").fill("500");
+  await line.getByRole("button", { name: "Save" }).click();
+  await expect(line.getByText(/reason is required/i)).toBeVisible();
+  await line.getByLabel("Reason for the change").fill("Parking at the new site");
+  await line.getByRole("button", { name: "Save" }).click();
+  await expect(finance.getByText("Allocation saved.")).toBeVisible();
+  await expect(finance.getByText(/Parking at the new site/)).toBeVisible();
+  await expectAccessible(finance);
+  await finance.context().close();
+});
+
+test("finance reports show the claims and download as CSV", async ({ browser, problems }) => {
+  const finance = await signedInPage(browser, HR, problems);
+  await goTo(finance, "Finance reports");
+  await expect(finance.getByRole("heading", { name: "Finance reports", level: 1 })).toBeVisible();
+  await expect(finance.getByRole("rowheader", { name: "E2E Meals" })).toBeVisible();
+  await expectAccessible(finance);
+  const download = finance.waitForEvent("download");
+  await finance.getByRole("button", { name: "Download CSV" }).click();
+  expect((await download).suggestedFilename()).toMatch(/\.csv$/);
+  await finance.getByRole("tab", { name: "Budgets" }).click();
+  await expect(finance.getByRole("link", { name: "E2E Operations" })).toBeVisible();
+  await finance.getByRole("tab", { name: "Advances outstanding" }).click();
+  await expect(finance.getByRole("row").filter({ hasText: "BDT 3,000.00" })).toBeVisible();
+  await expectAccessible(finance);
+  await finance.context().close();
+});
+
+test("finance pages fit a phone-sized screen and keep their contrast in dark mode", async ({
+  browser,
+  problems,
+}) => {
+  const admin = await signedInPage(browser, OPERATOR, problems);
+  await admin.setViewportSize({ width: 375, height: 800 });
+  await admin.emulateMedia({ colorScheme: "dark" });
+  for (const [link, heading] of [
+    ["My expenses", "My expenses"],
+    ["Team expenses", "Team expenses"],
+    ["Payments", "Payments"],
+    ["My advances", "My advances"],
+    ["Team advances", "Team advances"],
+    ["Budgets", "Budgets"],
+    ["Finance reports", "Finance reports"],
+    ["Finance settings", "Finance settings"],
+  ] as const) {
+    await goTo(admin, link);
+    await expect(admin.getByRole("heading", { name: heading, level: 1 })).toBeVisible();
+    await expect(admin.getByText("Loading…")).toHaveCount(0);
+    expect(await overflowsPage(admin), `${link} overflows the page`).toBe(false);
+    await expectAccessible(admin);
+  }
+  await goTo(admin, "My expenses");
+  await admin.getByRole("link", { name: "New claim" }).first().click();
+  await expect(admin.getByRole("group", { name: "Expense 1" })).toBeVisible();
+  expect(await overflowsPage(admin), "the new claim overflows the page").toBe(false);
+  await expectAccessible(admin);
+  await admin.context().close();
+});

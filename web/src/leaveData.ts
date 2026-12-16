@@ -21,6 +21,8 @@ export const APPROVAL_CONSUMERS = [
   { module: "attendance", feature: "corrections" },
   { module: "requisitions", feature: "requests" },
   { module: "forms", feature: "submissions" },
+  { module: "finance", feature: "expenses" },
+  { module: "finance", feature: "advances" },
 ] as const;
 
 /** The API types many nested objects as free-form maps; these are the shapes it really sends. */

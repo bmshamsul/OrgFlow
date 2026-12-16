@@ -104,6 +104,21 @@ export default function SignedInLayout() {
         <Stack.Screen name="tasks/team" options={{ title: t("tskTeam") }} />
         <Stack.Screen name="tasks/report" options={{ title: t("tskReport") }} />
         <Stack.Screen name="task/[id]" options={{ title: t("tskMine") }} />
+        <Stack.Screen name="finance/expenses/index" options={{ title: t("finMenuMyClaims") }} />
+        <Stack.Screen name="finance/expenses/new" options={{ title: t("finNewClaim") }} />
+        <Stack.Screen name="finance/expenses/edit" options={{ title: t("finEditDraft") }} />
+        <Stack.Screen name="finance/expenses/team" options={{ title: t("finMenuTeamClaims") }} />
+        <Stack.Screen name="finance/expense/[id]" options={{ title: t("finClaimScreen") }} />
+        <Stack.Screen name="finance/payable" options={{ title: t("finMenuPayable") }} />
+        <Stack.Screen name="finance/advances/index" options={{ title: t("finMenuMyAdvances") }} />
+        <Stack.Screen name="finance/advances/new" options={{ title: t("finNewAdvance") }} />
+        <Stack.Screen name="finance/advances/team" options={{ title: t("finMenuTeamAdvances") }} />
+        <Stack.Screen name="finance/advance/[id]" options={{ title: t("finAdvanceScreen") }} />
+        <Stack.Screen name="finance/budgets/index" options={{ title: t("finMenuBudgets") }} />
+        <Stack.Screen name="finance/budgets/new" options={{ title: t("finNewBudget") }} />
+        <Stack.Screen name="finance/budget/[id]" options={{ title: t("finBudgetScreen") }} />
+        <Stack.Screen name="finance/categories" options={{ title: t("finMenuCategories") }} />
+        <Stack.Screen name="finance/reports" options={{ title: t("finMenuReports") }} />
         <Stack.Screen name="projects/index" options={{ title: t("prjTitle") }} />
         <Stack.Screen name="projects/new" options={{ title: t("prjNew") }} />
         <Stack.Screen name="projects/report" options={{ title: t("prjReport") }} />

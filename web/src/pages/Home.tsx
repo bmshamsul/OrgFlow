@@ -15,6 +15,7 @@ import { Avatar, PersonCell, SystemAvatar } from "../components/Avatar";
 import { HrHomeCards } from "../components/HrHome";
 import { AttendanceHomeCards } from "../components/AttendanceHome";
 import { LeaveHomeCards } from "../components/LeaveHome";
+import { FinanceHomeCards } from "../components/FinanceHome";
 import { WorkHomeCards } from "../components/WorkHome";
 import { BarChart, Columns, Donut, StatTile, topSlices } from "../components/charts";
 import {
@@ -285,6 +286,7 @@ export function Home() {
       <LeaveHomeCards />
       <AttendanceHomeCards />
       <WorkHomeCards />
+      <FinanceHomeCards />
       <HrHomeCards />
       {browse ? <Dashboard /> : <Myself />}
       {!browse && can(me, "audit.log.view") ? <RecentChanges /> : null}

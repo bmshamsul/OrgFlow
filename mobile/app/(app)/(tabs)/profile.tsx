@@ -1,5 +1,6 @@
 import {
   ArrowLeftRight,
+  Banknote,
   Blocks,
   Building2,
   CalendarClock,
@@ -18,6 +19,9 @@ import {
   UserRound,
   FileBarChart,
   GitBranch,
+  HandCoins,
+  PiggyBank,
+  Tag,
   Tags,
   History,
   IdCard,
@@ -46,6 +50,7 @@ import {
   canManageWorkflows,
   leaveAccess,
 } from "../../../src/features";
+import { financeAccess } from "../../../src/finance/access";
 import { hrAccess } from "../../../src/hr/access";
 import { payrollAccess } from "../../../src/payroll/access";
 import { workAccess } from "../../../src/work/access";
@@ -80,6 +85,7 @@ export default function Profile() {
   const attendance = attendanceAccess(me);
   const payroll = payrollAccess(me);
   const work = workAccess(me);
+  const finance = financeAccess(me);
   const workflows = canManageWorkflows(me);
   const name = fullNameOf(me);
   const employee = me?.employee;
@@ -427,6 +433,85 @@ export default function Profile() {
                 subtitle={t("frmManageHint")}
                 onPress={() => router.push("/admin/forms")}
                 testID="open-forms-manage"
+              />
+            ) : null}
+          </ListGroup>
+        </SectionCard>
+      ) : null}
+
+      {finance.any ? (
+        <SectionCard title={t("finSection")} padded={false} testID="section-finance">
+          <ListGroup>
+            {finance.myClaims ? (
+              <ListRow
+                icon={Receipt}
+                title={t("finMenuMyClaims")}
+                subtitle={t("finMenuMyClaimsHint")}
+                onPress={() => router.push("/finance/expenses")}
+                testID="open-claims"
+              />
+            ) : null}
+            {finance.teamClaims ? (
+              <ListRow
+                icon={Users}
+                title={t("finMenuTeamClaims")}
+                subtitle={t("finMenuTeamClaimsHint")}
+                onPress={() => router.push("/finance/expenses/team")}
+                testID="open-claims-team"
+              />
+            ) : null}
+            {finance.pay ? (
+              <ListRow
+                icon={Banknote}
+                title={t("finMenuPayable")}
+                subtitle={t("finMenuPayableHint")}
+                onPress={() => router.push("/finance/payable")}
+                testID="open-payable"
+              />
+            ) : null}
+            {finance.myAdvances ? (
+              <ListRow
+                icon={HandCoins}
+                title={t("finMenuMyAdvances")}
+                subtitle={t("finMenuMyAdvancesHint")}
+                onPress={() => router.push("/finance/advances")}
+                testID="open-advances"
+              />
+            ) : null}
+            {finance.teamAdvances ? (
+              <ListRow
+                icon={HandCoins}
+                title={t("finMenuTeamAdvances")}
+                subtitle={t("finMenuTeamAdvancesHint")}
+                onPress={() => router.push("/finance/advances/team")}
+                testID="open-advances-team"
+              />
+            ) : null}
+            {finance.budgetsView ? (
+              <ListRow
+                icon={PiggyBank}
+                title={t("finMenuBudgets")}
+                subtitle={t("finMenuBudgetsHint")}
+                onPress={() => router.push("/finance/budgets")}
+                testID="open-budgets"
+              />
+            ) : null}
+            {finance.categories ? (
+              <ListRow
+                icon={Tag}
+                title={t("finMenuCategories")}
+                subtitle={t("finMenuCategoriesHint")}
+                onPress={() => router.push("/finance/categories")}
+                testID="open-categories"
+              />
+            ) : null}
+            {finance.reports ? (
+              <ListRow
+                icon={FileBarChart}
+                title={t("finMenuReports")}
+                subtitle={t("finMenuReportsHint")}
+                onPress={() => router.push("/finance/reports")}
+                testID="open-finance-reports"
               />
             ) : null}
           </ListGroup>

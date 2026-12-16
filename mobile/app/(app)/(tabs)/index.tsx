@@ -19,6 +19,7 @@ import {
   shortDay,
 } from "../../../src/format";
 import { CheckCard } from "../../../src/attendance/CheckCard";
+import { MyOpenClaimsCard } from "../../../src/finance/HomeCard";
 import { MyTasksTodayCard } from "../../../src/work/HomeCard";
 import { AwayTodayCard, MyLeaveCard, PendingApprovalsCard } from "../../../src/leave/HomeCards";
 import { accessFor } from "../../../src/navigation";
@@ -147,6 +148,7 @@ export default function Home() {
       <MyLeaveCard />
       <AwayTodayCard />
       <MyTasksTodayCard />
+      <MyOpenClaimsCard />
 
       {access.directory ? <Dashboard summary={summary} failed={summaryFailed} /> : null}
 

@@ -15,11 +15,13 @@ import { baseEn } from "../src/strings";
 import { adminEn } from "../src/strings.admin";
 import { attendanceEn } from "../src/strings.attendance";
 import { jobsEn } from "../src/strings.jobs";
+import { financeEn } from "../src/strings.finance";
 import { hrEn } from "../src/strings.hr";
 import { leaveEn } from "../src/strings.leave";
 import { manageEn } from "../src/strings.manage";
 import { payrollEn } from "../src/strings.payroll";
 import { pushEn } from "../src/strings.push";
+import { workEn } from "../src/strings.work";
 
 describe("strings", () => {
   it("never repeat a key across the dictionaries", () => {
@@ -34,6 +36,8 @@ describe("strings", () => {
       "strings.jobs.ts": jobsEn,
       "strings.push.ts": pushEn,
       "strings.payroll.ts": payrollEn,
+      "strings.work.ts": workEn,
+      "strings.finance.ts": financeEn,
     };
     for (const [file, dictionary] of Object.entries(dictionaries))
       for (const key of Object.keys(dictionary)) {

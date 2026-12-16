@@ -30,6 +30,12 @@ import { RequisitionReport, TeamRequisitions } from "./pages/RequisitionsTeam";
 import { RequisitionTypes } from "./pages/RequisitionTypes";
 import { MyTasks, TaskPage } from "./pages/Tasks";
 import { TaskReport, TeamTasks } from "./pages/TasksTeam";
+import { ExpenseEdit, ExpensePage, MyExpenses } from "./pages/Expenses";
+import { Payments, TeamExpenses } from "./pages/ExpensesTeam";
+import { AdvancePage, MyAdvances, TeamAdvances } from "./pages/FinanceAdvances";
+import { BudgetPage, BudgetsPage } from "./pages/FinanceBudgets";
+import { FinanceReports } from "./pages/FinanceReports";
+import { FinanceSettings } from "./pages/FinanceSettings";
 import { PayrollHome } from "./pages/PayrollHome";
 import { PayrollImports } from "./pages/PayrollImports";
 import { PayrollInputs } from "./pages/PayrollInputs";
@@ -122,6 +128,19 @@ function AppRoutes() {
         <Route path="forms/manage/new" element={<FormEditor />} />
         <Route path="forms/manage/:id" element={<FormEditor />} />
         <Route path="forms/:id/fill" element={<FillForm />} />
+        <Route path="finance/expenses" element={<MyExpenses />} />
+        <Route path="finance/expenses/new" element={<ExpenseEdit />} />
+        <Route path="finance/expenses/team" element={<TeamExpenses />} />
+        <Route path="finance/expenses/:id" element={<ExpensePage />} />
+        <Route path="finance/expenses/:id/edit" element={<ExpenseEdit />} />
+        <Route path="finance/reimbursements" element={<Payments />} />
+        <Route path="finance/advances" element={<MyAdvances />} />
+        <Route path="finance/advances/team" element={<TeamAdvances />} />
+        <Route path="finance/advances/:id" element={<AdvancePage />} />
+        <Route path="finance/budgets" element={<BudgetsPage />} />
+        <Route path="finance/budgets/:id" element={<BudgetPage />} />
+        <Route path="finance/reports" element={<FinanceReports />} />
+        <Route path="finance/settings" element={<FinanceSettings />} />
         <Route path="my-hr" element={<MyHr />} />
         <Route path="settings/hr" element={<HrSettings />} />
         <Route path="leave" element={<MyLeave />} />

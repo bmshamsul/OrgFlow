@@ -1,7 +1,11 @@
 import { employeesList } from "@orgflow/api-client";
 import { useQuery } from "@tanstack/react-query";
 import {
+  Banknote,
   Blocks,
+  HandCoins,
+  PiggyBank,
+  Tags,
   Building2,
   CalendarCheck,
   CalendarCog,
@@ -332,6 +336,59 @@ export function navigation(me: ReturnType<typeof useSession>["me"], pending = 0)
       ],
     },
     {
+      label: "navFinance",
+      items: [
+        {
+          to: "/finance/expenses",
+          label: "finNavExpenses",
+          icon: Receipt,
+          visible: isOn(me, "finance", "expenses") && can(me, "finance.expense.create"),
+        },
+        {
+          to: "/finance/expenses/team",
+          label: "finNavTeam",
+          icon: ClipboardList,
+          visible: isOn(me, "finance", "expenses") && can(me, "finance.expense.view"),
+        },
+        {
+          to: "/finance/reimbursements",
+          label: "finNavPayments",
+          icon: Banknote,
+          visible: isOn(me, "finance", "reimbursements") && can(me, "finance.reimbursement.manage"),
+        },
+        {
+          to: "/finance/advances",
+          label: "finNavAdvances",
+          icon: HandCoins,
+          visible: isOn(me, "finance", "advances") && can(me, "finance.advance.create"),
+        },
+        {
+          to: "/finance/advances/team",
+          label: "finNavTeamAdvances",
+          icon: Users,
+          visible: isOn(me, "finance", "advances") && can(me, "finance.advance.view"),
+        },
+        {
+          to: "/finance/budgets",
+          label: "finNavBudgets",
+          icon: PiggyBank,
+          visible: isOn(me, "finance", "budgets") && can(me, "finance.budget.view"),
+        },
+        {
+          to: "/finance/reports",
+          label: "finNavReports",
+          icon: FileBarChart,
+          visible: isOn(me, "finance", "reports") && can(me, "finance.report.view"),
+        },
+        {
+          to: "/finance/settings",
+          label: "finNavSettings",
+          icon: Tags,
+          visible: isOn(me, "finance", "expenses") && can(me, "finance.category.manage"),
+        },
+      ],
+    },
+    {
       label: "navAdministration",
       items: [
         {
@@ -464,7 +521,9 @@ export function Layout() {
                         item.to === "/requisitions" ||
                         item.to === "/tasks" ||
                         item.to === "/projects" ||
-                        item.to === "/forms"
+                        item.to === "/forms" ||
+                        item.to === "/finance/expenses" ||
+                        item.to === "/finance/advances"
                       }
                       aria-describedby={item.badge ? `badge-${item.to.slice(1)}` : undefined}
                     >

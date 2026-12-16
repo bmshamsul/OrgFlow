@@ -9,7 +9,16 @@ import {
   type ApprovalRequestSummary,
 } from "@orgflow/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Clock, Inbox, MessageSquare, Send, Users, XCircle } from "lucide-react";
+import {
+  CheckCircle2,
+  CircleAlert,
+  Clock,
+  Inbox,
+  MessageSquare,
+  Send,
+  Users,
+  XCircle,
+} from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
@@ -36,6 +45,7 @@ import {
 } from "../components/ui";
 import { formatDateTime } from "../format";
 import { as, useApprovalsAvailable, type Attachment } from "../leaveData";
+import { can } from "../permissions";
 import { useSession } from "../session";
 import { hasMessage, t, type MessageKey } from "../strings";
 import { NotFound } from "./Status";
@@ -400,6 +410,7 @@ export function ApprovalDetail() {
   const rows = (subject.fields ?? [])
     .filter((f) => !isCorrection || !["recorded", "check_in", "check_out"].includes(f.key))
     .map((f) => ({ label: f.label, value: f.value }));
+  const overBudget = (subject.fields ?? []).some((f) => f.key.startsWith("budget_"));
   const current = levels.find((l) => l.order === r.current_level);
   const error = decide.error ?? withdraw.error;
   const asSuperior = r.decide_as === "superior";
@@ -455,6 +466,12 @@ export function ApprovalDetail() {
           <span>{r.is_requester ? t("blockedNoticeRequester") : t("blockedNoticeOther")}</span>
         </div>
       ) : null}
+      {overBudget ? (
+        <div role="status" className="banner banner-warning">
+          <CircleAlert size={18} aria-hidden="true" />
+          <span>{t("approvalOverBudget")}</span>
+        </div>
+      ) : null}
       {asSuperior ? <Notice>{t("superiorNotice", { name: person })}</Notice> : null}
       {r.status === "pending" && current && !r.is_notice ? (
         <Notice>
@@ -494,6 +511,18 @@ export function ApprovalDetail() {
             </div>
           ) : null}
           <AttachmentList files={subject.attachments ?? []} />
+          {r.subject_type === "finance.expense_claim" &&
+          (can(me, "finance.expense.view") || can(me, "finance.expense.create")) ? (
+            <p>
+              <Link to={`/finance/expenses/${r.subject_id}`}>{t("openExpenseClaim")}</Link>
+            </p>
+          ) : null}
+          {r.subject_type === "finance.advance" &&
+          (can(me, "finance.advance.view") || can(me, "finance.advance.create")) ? (
+            <p>
+              <Link to={`/finance/advances/${r.subject_id}`}>{t("openAdvance")}</Link>
+            </p>
+          ) : null}
           {r.subject_type === "leave.application" ? (
             <p>
               <Link to={`/leave/applications/${r.subject_id}`}>{t("openLeaveApplication")}</Link>

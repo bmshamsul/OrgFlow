@@ -280,4 +280,42 @@ echo "== flow: tasks: a manager assigns a task, the employee completes it"
 "$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" "${ADMIN[@]}" -e EMPLOYEE_EMAIL="$LEAVE_EMAIL" -e EMPLOYEE_CODE=E00003 task-assign-complete.yaml
 echo "== flow: forms: an employee fills in and sends a form"
 "$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e PASSWORD="$PASSWORD" form-submit.yaml
+# Finance (Phase 5): the module is switched on only now. Two expense categories (Travel needs a receipt
+# above 50). The employee (E00003) may make claims and ask for advances; the Administrator account
+# (E00001, the employee's line manager) gets a "Finance e2e manager" access level to view and approve;
+# a finance officer account (E00005) pays claims and advances. No demo claims: the flows make them.
+FINANCE_EMAIL=e2e-finance@example.invalid
+ORGFLOW_DB_USER=orgflow_migrator E2E_PASSWORD="$PASSWORD" manage shell -v0 -c "
+import os
+from orgflow.modules.accounts.models import Permission, Role, RolePermission, User, UserRole
+from orgflow.modules.accounts.passwords import hash_password
+from orgflow.modules.audit.services import SYSTEM_ACTOR
+from orgflow.modules.finance import categories
+from orgflow.modules.modules import services as module_services
+from orgflow.modules.people.interface import employees
+module_services.set_module('finance', True, actor=SYSTEM_ACTOR)
+categories.create_category({'name': 'Travel', 'code': 'TRAVEL', 'requires_receipt_above': '50'}, actor=SYSTEM_ACTOR)
+categories.create_category({'name': 'Meals', 'code': 'MEALS'}, actor=SYSTEM_ACTOR)
+def level(name, description, own, everyone, email):
+    role = Role.objects.create(name=name, description=description)
+    for code in own:
+        RolePermission.objects.create(role=role, permission=Permission.objects.get(code=code), scope='own')
+    for code in everyone:
+        RolePermission.objects.create(role=role, permission=Permission.objects.get(code=code), scope='organization')
+    UserRole.objects.create(user=User.objects.get(email=email), role=role)
+level('Finance e2e employee', 'Own claims and advances', ['finance.expense.create', 'finance.advance.create'], [], '$LEAVE_EMAIL')
+level('Finance e2e manager', 'Views and approves for the E2E flows', [], ['finance.expense.view', 'finance.expense.approve', 'finance.advance.view'], '$ADMIN_EMAIL')
+officer = User.objects.create(email='$FINANCE_EMAIL', password=hash_password(os.environ['E2E_PASSWORD']), employee=employees().get(employee_code='E00005'))
+role = Role.objects.create(name='Finance e2e officer', description='Pays claims and advances')
+for code in ('finance.reimbursement.manage', 'finance.expense.view', 'finance.advance.view', 'finance.advance.manage'):
+    RolePermission.objects.create(role=role, permission=Permission.objects.get(code=code), scope='organization')
+UserRole.objects.create(user=officer, role=role)
+print('finance on; categories Travel and Meals; officer $FINANCE_EMAIL (E00005)')"
+sleep 3  # the API re-reads module state every ORGFLOW_MODULE_STATE_TTL_SECONDS (2 s by default)
+echo "== flow: finance: an employee makes an expense claim with a receipt, the line manager approves it"
+"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e PASSWORD="$PASSWORD" -e APPROVER_EMAIL="$ADMIN_EMAIL" finance-claim-approve.yaml
+echo "== flow: finance: an employee asks for an advance, the line manager approves it"
+"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e PASSWORD="$PASSWORD" -e APPROVER_EMAIL="$ADMIN_EMAIL" finance-advance-approve.yaml
+echo "== flow: finance: the finance officer pays the approved claim and the approved advance"
+"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$FINANCE_EMAIL" -e PASSWORD="$PASSWORD" finance-pay.yaml
 echo "== all mobile E2E flows passed; screenshots in $OUT"

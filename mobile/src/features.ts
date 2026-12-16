@@ -22,7 +22,9 @@ export const approvalsOn = (me: Me | null): boolean =>
   (featureOn(me, "leave.applications") ||
     featureOn(me, "attendance.corrections") ||
     featureOn(me, "requisitions.requests") ||
-    featureOn(me, "forms.submissions"));
+    featureOn(me, "forms.submissions") ||
+    featureOn(me, "finance.expenses") ||
+    featureOn(me, "finance.advances"));
 
 export type LeaveAccess = {
   /** My leave: balances and applications (leave.application.apply). */
@@ -89,6 +91,14 @@ export function routeForLink(link: string): string | null {
   if (task) return `/task/${task[1]}`;
   const project = /^\/projects\/([^/?#]+)$/.exec(link);
   if (project) return `/project/${project[1]}`;
+  // Finance: a claim, an advance, a budget, the claims waiting for payment.
+  const claim = /^\/finance\/expenses\/([^/?#]+)$/.exec(link);
+  if (claim) return `/finance/expense/${claim[1]}`;
+  const advance = /^\/finance\/advances\/([^/?#]+)$/.exec(link);
+  if (advance) return `/finance/advance/${advance[1]}`;
+  const budget = /^\/finance\/budgets\/([^/?#]+)$/.exec(link);
+  if (budget) return `/finance/budget/${budget[1]}`;
+  if (link === "/finance/reimbursements") return "/finance/payable";
   return null;
 }
 

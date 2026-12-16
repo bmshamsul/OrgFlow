@@ -1,0 +1,247 @@
+/* Finance (Phase 5). Tokens and shared components come from tokens.css and app.css. */
+
+.fin-figure {
+  display: grid;
+  gap: 2px;
+}
+.fin-figure-label {
+  font-size: var(--text-small);
+  color: var(--text-secondary);
+}
+.fin-figure-value {
+  font-size: var(--text-section);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.fin-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 4px 0 0;
+  font-size: var(--text-small);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.fin-figures b {
+  color: var(--text);
+  font-weight: 600;
+}
+.fin-stat-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.fin-bar {
+  margin: 8px 0 4px;
+}
+.fin-bar-track {
+  display: flex;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--border);
+  overflow: hidden;
+}
+.fin-bar-spent {
+  display: block;
+  height: 100%;
+  background: var(--primary);
+}
+.fin-bar-warning {
+  background: var(--warning);
+}
+.fin-bar-over {
+  background: var(--danger);
+}
+.fin-bar-waiting {
+  display: block;
+  height: 100%;
+  background: repeating-linear-gradient(
+    45deg,
+    var(--primary-subtle),
+    var(--primary-subtle) 4px,
+    var(--border-strong) 4px,
+    var(--border-strong) 8px
+  );
+}
+.fin-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-small);
+  color: var(--text-secondary);
+}
+.fin-legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  margin-right: 6px;
+  vertical-align: baseline;
+}
+.fin-legend .key-spent {
+  background: var(--primary);
+}
+.fin-legend .key-waiting {
+  background: var(--border-strong);
+}
+.fin-legend .key-free {
+  background: var(--border);
+  border: 1px solid var(--border-strong);
+}
+.fin-line {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.fin-line:last-child {
+  border-bottom: 0;
+}
+.fin-line-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.fin-line-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.fin-warning-title {
+  margin: 0 0 4px;
+  font-weight: 600;
+}
+.fin-warning-list {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+.fin-items {
+  display: grid;
+  gap: 16px;
+}
+.fin-item {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+}
+.fin-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.fin-item-head h3 {
+  margin: 0;
+  font-size: var(--text-card);
+}
+.fin-item-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (max-width: 720px) {
+  .fin-item-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.fin-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  font-size: var(--text-card);
+  font-variant-numeric: tabular-nums;
+}
+.fin-total strong {
+  font-size: var(--text-section);
+}
+.fin-sub {
+  display: block;
+  font-size: var(--text-small);
+  color: var(--text-secondary);
+}
+.fin-check {
+  width: 40px;
+}
+.fin-budget-card {
+  display: grid;
+  gap: 4px;
+}
+.fin-budget-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+}
+@media (max-width: 420px) {
+  .fin-budget-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.fin-budget-list > li {
+  min-width: 0;
+}
+.fin-pagehead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.fin-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+.fin-rows li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  justify-content: space-between;
+  align-items: center;
+}
+.fin-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: end;
+  padding: 12px 20px;
+}
+.fin-filters .field {
+  min-width: 150px;
+}
+.fin-report-total td,
+.fin-report-total th {
+  font-weight: 600;
+  border-top: 2px solid var(--border-strong);
+}
+.banner-warning {
+  background: var(--warning-subtle);
+  color: var(--warning);
+}
+.banner-warning p {
+  margin: 0;
+}
+/* A card header whose actions may not fit beside the title on a phone wraps instead. */
+.fin-card-wrap > .card-header {
+  flex-wrap: wrap;
+}
+.fin-card-wrap > .card-header .card-actions {
+  flex-wrap: wrap;
+}
+/* Text that is hidden visually (.sr-only is absolutely positioned) belongs to the scrolling table
+   box, so a wide table never widens the page through it. */
+.table-wrap {
+  position: relative;
+}

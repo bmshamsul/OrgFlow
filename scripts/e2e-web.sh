@@ -97,6 +97,25 @@ work_manager = leave_role('E2E work manager', [('requisitions.request.create', '
 work_hr = leave_role('E2E work HR', [('requisitions.request.view', 'organization'), ('requisitions.request.fulfil', 'organization'), ('requisitions.type.manage', 'organization'), ('forms.form.manage', 'organization'), ('forms.submission.view', 'organization'), ('forms.submission.create', 'own')])
 for email, role in (('employee@example.invalid', work_employee), ('deep@example.invalid', work_employee), ('manager@example.invalid', work_manager), ('hr@example.invalid', work_hr)):
     UserRole.objects.create(user=User.objects.get(email=email), role=role)
+# Finance journeys (P5): access levels for the same people (union with the levels above), two
+# categories, an organization currency and an active budget for the employee's department. The
+# module itself is enabled by the journey through the UI.
+import datetime as dt
+from decimal import Decimal
+from orgflow.modules.organization.models import Organization
+from orgflow.modules.finance.models import Budget, BudgetLine, ExpenseCategory
+Organization.objects.filter(base_currency='').update(base_currency='BDT')
+fin_employee = leave_role('E2E finance employee', [('finance.expense.create', 'own'), ('finance.advance.create', 'own')])
+fin_manager = leave_role('E2E finance manager', [('finance.expense.create', 'own'), ('finance.expense.view', 'reports'), ('finance.expense.approve', 'reports'), ('finance.advance.view', 'reports')])
+fin_officer = leave_role('E2E finance officer', [(code, 'organization') for code in ('finance.reimbursement.manage', 'finance.advance.manage', 'finance.advance.view', 'finance.expense.view', 'finance.category.manage', 'finance.budget.manage', 'finance.budget.view', 'finance.report.view')])
+for email, role in (('employee@example.invalid', fin_employee), ('manager@example.invalid', fin_manager), ('hr@example.invalid', fin_officer)):
+    UserRole.objects.create(user=User.objects.get(email=email), role=role)
+ExpenseCategory.objects.create(name='E2E Travel', code='E2ETRAVEL', requires_receipt_above=Decimal('100'))
+ExpenseCategory.objects.create(name='E2E Meals', code='E2EMEALS')
+assert staff.department_id, 'the employee of the journeys needs a department'
+year = dt.date.today().year
+e2e_budget = Budget.objects.create(name='E2E Operations', department=staff.department, currency='BDT', start_date=dt.date(year, 1, 1), end_date=dt.date(year, 12, 31), status='active', created_by=operator)
+BudgetLine.objects.create(budget=e2e_budget, category=None, allocated=Decimal('1000'))
 # Background jobs journey (P2-E): one failed job to list and retry (no worker runs in the journeys).
 from orgflow.common import clock
 from orgflow.modules.jobs.models import Job

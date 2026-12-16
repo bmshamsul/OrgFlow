@@ -1,0 +1,150 @@
+# Advance (Phase 5): an employee asks for an advance, the line manager approves it from the
+# notification, and the employee sees it approved. Run by scripts/e2e-mobile.sh.
+# Env: SERVER, HOST, EMAIL and PASSWORD (the employee), APPROVER_EMAIL (the line manager; same PASSWORD).
+# Needs: the finance module on, the employee holding finance.advance.create.
+appId: dev.orgflow.mobile
+---
+- launchApp:
+    clearState: true
+- runFlow: connect-and-sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: "section-profile"
+    timeout: 20000
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: "section-profile"
+      - extendedWaitUntil:
+          visible:
+            id: "me"
+          timeout: 5000
+- scrollUntilVisible:
+    element:
+      id: "open-advances"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "open-advances"
+- extendedWaitUntil:
+    visible:
+      id: "my-advances"
+    timeout: 15000
+- tapOn:
+    id: "advance-new"
+- extendedWaitUntil:
+    visible:
+      id: "advance-purpose"
+    timeout: 15000
+- tapOn:
+    id: "advance-purpose"
+- inputText: "Maestro advance trip"
+- hideKeyboard
+- tapOn:
+    id: "advance-amount"
+- inputText: "500"
+- hideKeyboard
+- takeScreenshot: finance-10-advance-form
+- scrollUntilVisible:
+    element:
+      id: "advance-send"
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: "advance-send"
+- extendedWaitUntil:
+    visible:
+      id: "advance"
+    timeout: 20000
+- assertVisible: "ADV-.*"
+- assertVisible: "Waiting for approval"
+- takeScreenshot: finance-11-advance-sent
+- back
+- back
+- extendedWaitUntil:
+    visible:
+      id: "section-profile"
+    timeout: 10000
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: "section-profile"
+      - extendedWaitUntil:
+          visible:
+            id: "me"
+          timeout: 5000
+- scrollUntilVisible:
+    element:
+      id: "sign-out"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "sign-out"
+- runFlow:
+    file: sign-in-again.yaml
+    env:
+      EMAIL: ${APPROVER_EMAIL}
+- extendedWaitUntil:
+    visible:
+      id: "notification-badge"
+    timeout: 20000
+- tapOn:
+    id: "notification-bell"
+- extendedWaitUntil:
+    visible:
+      id: "notifications"
+    timeout: 10000
+- tapOn: "Advance for.*"
+- extendedWaitUntil:
+    visible:
+      id: "approval-approve"
+    timeout: 15000
+- takeScreenshot: finance-12-advance-approval
+- tapOn:
+    id: "approval-approve"
+- extendedWaitUntil:
+    visible:
+      id: "approval-confirm"
+    timeout: 5000
+- tapOn:
+    id: "approval-confirm-confirm"
+- extendedWaitUntil:
+    visible: "Request approved."
+    timeout: 15000
+- back
+- back
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: "section-profile"
+      - extendedWaitUntil:
+          visible:
+            id: "me"
+          timeout: 5000
+- scrollUntilVisible:
+    element:
+      id: "sign-out"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "sign-out"
+- runFlow: sign-in-again.yaml
+- extendedWaitUntil:
+    visible:
+      id: "notification-badge"
+    timeout: 20000
+- tapOn:
+    id: "notification-bell"
+- extendedWaitUntil:
+    visible: "Request approved"
+    timeout: 15000
+- tapOn: "Request approved"
+- extendedWaitUntil:
+    visible:
+      id: "advance"
+    timeout: 15000
+- assertVisible: "Approved"
+- takeScreenshot: finance-13-advance-approved
