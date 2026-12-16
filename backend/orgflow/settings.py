@@ -118,7 +118,9 @@ DATABASES = {
         "PASSWORD": CONFIG.db_password,
         "HOST": CONFIG.db_host,
         "PORT": CONFIG.db_port,
-        "CONN_MAX_AGE": 60,
+        # Persistent connections suit gunicorn's long-lived workers. The development server starts a
+        # thread per request, so persistent connections there pile up until PostgreSQL runs out.
+        "CONN_MAX_AGE": 0 if CONFIG.environment == "development" else 60,
     }
 }
 
