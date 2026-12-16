@@ -9,6 +9,7 @@ Read this file first in every session. It applies to Kiro and any other coding a
 - If a task depends on an open decision, state the assumption in your output and continue with unrelated work.
 
 ## Current phase
+- **Phase 4 (Requisitions, Tasks, Projects, Forms) is built on `feature/orgflow-phase4-work`** (stacked on Phase 3): plan and assumptions in `docs/planning/phase-4-implementation-plan.md`, test cases in `docs/testing/test-cases-phase-4-work.md`. Tasks never imports Projects (contexts registered through `tasks.interface`).
 - **Phase 3 (Payroll) is in progress on `feature/orgflow-phase3-payroll`**: plan and working assumptions in `docs/planning/phase-3-implementation-plan.md`; the backend (module `payroll`), the web pages and the Android screens are built; the Phase 3 review fixes are in. Open for the PO: DR-17 and the own-pay rule (plan sections 3 and 8). Payroll asks Attendance and Leave through providers they register in `payroll.interface` and never imports them.
 - **Phase 1 is complete (PO, 2026-12-14) and merged into `main`. Phase 2 (HR and Workflow Foundations) is in progress**: working plan `docs/planning/phase-2-implementation-plan.md`, milestones P2-A to P2-F, open decisions DR-07, DR-15, DR-27, DR-44 to DR-47. The Phase 1 notes below are kept as history.
 Phase 1 is in progress under strict milestone gates (`docs/planning/phase-1-implementation-plan.md` section 3). PO approvals are logged only in `docs/planning/decision-register.md` Part H.

@@ -19,7 +19,10 @@ export const notificationsOn = (me: Me | null): boolean => featureOn(me, "notifi
  * corrections) has its feature on. */
 export const approvalsOn = (me: Me | null): boolean =>
   Boolean(me?.modules.some((m) => m.key === "approvals")) &&
-  (featureOn(me, "leave.applications") || featureOn(me, "attendance.corrections"));
+  (featureOn(me, "leave.applications") ||
+    featureOn(me, "attendance.corrections") ||
+    featureOn(me, "requisitions.requests") ||
+    featureOn(me, "forms.submissions"));
 
 export type LeaveAccess = {
   /** My leave: balances and applications (leave.application.apply). */
@@ -79,6 +82,13 @@ export function routeForLink(link: string): string | null {
   // Payroll: "your payslip is ready" opens the payslip.
   const payslip = /^\/payroll\/payslips\/([^/?#]+)$/.exec(link);
   if (payslip) return `/payroll/payslip/${payslip[1]}`;
+  // Phase 4: a requisition, a task, a project (links the server puts in notifications).
+  const requisition = /^\/requisitions\/([^/?#]+)$/.exec(link);
+  if (requisition) return `/requisition/${requisition[1]}`;
+  const task = /^\/tasks\/([^/?#]+)$/.exec(link);
+  if (task) return `/task/${task[1]}`;
+  const project = /^\/projects\/([^/?#]+)$/.exec(link);
+  if (project) return `/project/${project[1]}`;
   return null;
 }
 

@@ -48,6 +48,7 @@ import {
 } from "../../../src/features";
 import { hrAccess } from "../../../src/hr/access";
 import { payrollAccess } from "../../../src/payroll/access";
+import { workAccess } from "../../../src/work/access";
 import { fullNameOf } from "../../../src/format";
 import { accessFor } from "../../../src/navigation";
 import { NotificationBell } from "../../../src/notifications/NotificationBell";
@@ -78,6 +79,7 @@ export default function Profile() {
   const hr = hrAccess(me);
   const attendance = attendanceAccess(me);
   const payroll = payrollAccess(me);
+  const work = workAccess(me);
   const workflows = canManageWorkflows(me);
   const name = fullNameOf(me);
   const employee = me?.employee;
@@ -310,6 +312,121 @@ export default function Profile() {
                 subtitle={t("payImportsHint")}
                 onPress={() => router.push("/payroll/imports")}
                 testID="open-payroll-imports"
+              />
+            ) : null}
+          </ListGroup>
+        </SectionCard>
+      ) : null}
+
+      {work.any ? (
+        <SectionCard title={t("workSection")} padded={false} testID="section-work">
+          <ListGroup>
+            {work.reqMine ? (
+              <ListRow
+                icon={ClipboardList}
+                title={t("reqMine")}
+                subtitle={t("reqMineHint")}
+                onPress={() => router.push("/requisitions")}
+                testID="open-requisitions"
+              />
+            ) : null}
+            {work.reqTeam ? (
+              <ListRow
+                icon={ClipboardList}
+                title={t("reqTeam")}
+                subtitle={t("reqTeamHint")}
+                onPress={() => router.push("/requisitions/team")}
+                testID="open-requisitions-team"
+              />
+            ) : null}
+            {work.reqReport ? (
+              <ListRow
+                icon={FileBarChart}
+                title={t("reqReport")}
+                subtitle={t("reqReportHint")}
+                onPress={() => router.push("/requisitions/report")}
+                testID="open-requisitions-report"
+              />
+            ) : null}
+            {work.tasksMine ? (
+              <ListRow
+                icon={ClipboardCheck}
+                title={t("tskMine")}
+                subtitle={t("tskMineHint")}
+                onPress={() => router.push("/tasks")}
+                testID="open-tasks"
+              />
+            ) : null}
+            {work.tasksTeam ? (
+              <ListRow
+                icon={Users}
+                title={t("tskTeam")}
+                subtitle={t("tskTeamHint")}
+                onPress={() => router.push("/tasks/team")}
+                testID="open-tasks-team"
+              />
+            ) : null}
+            {work.tasksReport ? (
+              <ListRow
+                icon={FileBarChart}
+                title={t("tskReport")}
+                subtitle={t("tskReportHint")}
+                onPress={() => router.push("/tasks/report")}
+                testID="open-tasks-report"
+              />
+            ) : null}
+            {work.projects ? (
+              <ListRow
+                icon={LayoutList}
+                title={t("prjTitle")}
+                subtitle={t("prjHint")}
+                onPress={() => router.push("/projects")}
+                testID="open-projects"
+              />
+            ) : null}
+            {work.projectsReport ? (
+              <ListRow
+                icon={FileBarChart}
+                title={t("prjReport")}
+                subtitle={t("prjReportHint")}
+                onPress={() => router.push("/projects/report")}
+                testID="open-projects-report"
+              />
+            ) : null}
+            {work.formsFill ? (
+              <ListRow
+                icon={FileText}
+                title={t("frmTitle")}
+                subtitle={t("frmHint")}
+                onPress={() => router.push("/forms")}
+                testID="open-forms"
+              />
+            ) : null}
+            {work.formsRead ? (
+              <ListRow
+                icon={FileText}
+                title={t("frmSubmissions")}
+                subtitle={t("frmSubmissionsHint")}
+                onPress={() => router.push("/forms/submissions")}
+                testID="open-form-submissions"
+              />
+            ) : null}
+            {work.reqTypes ? (
+              <ListRow
+                icon={Cog}
+                title={t("reqTypes")}
+                subtitle={t("reqTypesHint")}
+                onPress={() => router.push("/admin/requisition-types")}
+                testID="open-requisition-types"
+              />
+            ) : null}
+            {work.formsManage ? (
+              <ListRow
+                icon={Cog}
+                title={t("frmManage")}
+                subtitle={t("frmManageHint")}
+                onPress={() => router.push("/admin/forms")}
+                testID="open-forms-manage"
               />
             ) : null}
           </ListGroup>

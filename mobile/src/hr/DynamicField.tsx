@@ -34,7 +34,10 @@ export function DynamicField({
   defaultCountry,
   onBusy,
   disabled = false,
+  filePurpose,
 }: {
+  /** Where a file of a ``file`` field is stored (default: HR field files). */
+  filePurpose?: string;
   field: FieldDef;
   value: Draft;
   onChange: (value: Draft) => void;
@@ -242,7 +245,7 @@ export function DynamicField({
       return (
         <FileInput
           label={label}
-          purpose={HR_FIELD_PURPOSE}
+          purpose={filePurpose ?? HR_FIELD_PURPOSE}
           value={isFileRef(value) ? value : null}
           onChange={(file) => onChange(file)}
           onBusy={onBusy}

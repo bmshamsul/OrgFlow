@@ -1,0 +1,245 @@
+/* Requisitions, tasks, projects and forms (Phase 4). Tokens and shared components come from
+   tokens.css and app.css. */
+
+.task-quick {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: end;
+}
+@media (max-width: 720px) {
+  .task-quick {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.task-layout {
+  display: grid;
+  grid-template-columns: minmax(200px, 260px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 880px) {
+  .task-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.task-lists,
+.member-list,
+.milestone-list,
+.comment-list,
+.timeline,
+.form-cards,
+.stat-strip {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.task-lists-title {
+  margin: 16px 0 8px;
+  font-size: var(--text-small);
+  color: var(--text-secondary);
+}
+.task-lists [aria-current="true"] {
+  font-weight: 600;
+  text-decoration: underline;
+}
+.task-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+}
+.task-list-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.task-list-item > .task-row {
+  flex: 1;
+  border-bottom: 0;
+}
+.task-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 4px;
+  border-bottom: 1px solid var(--border);
+}
+.task-row .checkbox label {
+  /* The task title is the visible name; the checkbox label is read by screen readers. */
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.task-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.task-title {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.task-done .task-title {
+  text-decoration: line-through;
+  color: var(--text-muted);
+}
+.task-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  color: var(--text-secondary);
+  font-size: var(--text-small);
+}
+.overdue {
+  color: var(--danger);
+  font-weight: 600;
+}
+.priority {
+  font-size: var(--text-small);
+  color: var(--text-secondary);
+}
+.priority-high,
+.priority-urgent {
+  color: var(--warning);
+  font-weight: 600;
+}
+.task-badges {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.field-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.field-defs {
+  display: grid;
+  gap: 12px;
+}
+.field-def {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+  display: grid;
+  gap: 8px;
+}
+.field-def legend {
+  font-weight: 600;
+  padding: 0 4px;
+}
+.field-def-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 12px;
+}
+.field-def-flags,
+.field-def-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.field-def-option {
+  display: flex;
+  gap: 12px;
+  align-items: end;
+}
+
+.progress {
+  position: relative;
+  min-width: 120px;
+  height: 20px;
+  border-radius: 10px;
+  background: var(--surface-muted);
+  overflow: hidden;
+}
+.progress-bar {
+  height: 100%;
+  background: var(--primary);
+}
+.progress-text {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: var(--text-small);
+  font-weight: 600;
+  color: var(--text);
+  mix-blend-mode: normal;
+}
+.board {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+.board-column {
+  background: var(--surface-muted);
+  border-radius: 8px;
+  padding: 12px;
+}
+.board-column h3 {
+  margin: 0 0 8px;
+  font-size: var(--text-body);
+}
+.board-column ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.board-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 12px;
+  display: grid;
+  gap: 4px;
+}
+.member-list li,
+.milestone-list li {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+.stat-strip {
+  grid-auto-flow: column;
+  grid-auto-columns: max-content;
+  gap: 24px;
+}
+.form-cards {
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+}
+.form-card {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 16px;
+}
+.form-card h3 {
+  margin: 0 0 4px;
+}
+.timeline li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.card-pad {
+  padding: 12px 20px;
+}
+.comment-list li {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 8px;
+}

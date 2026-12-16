@@ -1346,6 +1346,457 @@ MATRIX: dict[tuple[str, str], Spec] = {
 }
 
 
+REQ = "covered by test_requisitions.py (multipart upload)"
+OBJECT = (
+    "covered by test_tasks.py, test_projects.py and test_forms.py (opened by id; creator, "
+    "assignee, watcher, member or scope; everyone else gets 404)"
+)
+
+
+def _p4(
+    method: str, route: str, kind: str, permission: str = "", **kw: Any
+) -> tuple[tuple[str, str], Spec]:
+    return (method, f"api/v1/{route}"), Spec(kind, permission, **kw)
+
+
+def _phase4_specs() -> dict[tuple[str, str], Spec]:
+    def t(c: Ctx, name: str) -> Any:
+        return c.target[name].pk
+
+    rows = [
+        # requisitions: types
+        _p4(
+            "GET", "requisitions/types", "authenticated", path=lambda c, i: V + "requisitions/types"
+        ),
+        _p4(
+            "POST",
+            "requisitions/types",
+            "org",
+            "requisitions.type.manage",
+            path=lambda c, i: V + "requisitions/types",
+            data=lambda c, i: {"name": "Another"},
+            ok=201,
+            writes=True,
+        ),
+        _p4(
+            "GET",
+            "requisitions/types/<str:type_id>",
+            "authenticated",
+            path=lambda c, i: f"{V}requisitions/types/{t(c, 'req_type')}",
+        ),
+        _p4(
+            "PATCH",
+            "requisitions/types/<str:type_id>",
+            "org",
+            "requisitions.type.manage",
+            path=lambda c, i: f"{V}requisitions/types/{t(c, 'req_type')}",
+            data=lambda c, i: {"description": "Changed"},
+            writes=True,
+        ),
+        _p4(
+            "DELETE",
+            "requisitions/types/<str:type_id>",
+            "org",
+            "requisitions.type.manage",
+            path=lambda c, i: f"{V}requisitions/types/{t(c, 'req_spare_type')}",
+            ok=204,
+            writes=True,
+        ),
+        # requisitions: mine (Bob)
+        _p4(
+            "GET",
+            "requisitions/me",
+            "org",
+            "requisitions.request.create",
+            path=lambda c, i: V + "requisitions/me",
+        ),
+        _p4(
+            "POST",
+            "requisitions/me",
+            "org",
+            "requisitions.request.create",
+            path=lambda c, i: V + "requisitions/me",
+            data=lambda c, i: {"requisition_type_id": str(t(c, "req_type")), "title": "Chairs"},
+            ok=201,
+            writes=True,
+        ),
+        _p4(
+            "GET",
+            "requisitions/me/<str:requisition_id>",
+            "org",
+            "requisitions.request.create",
+            path=lambda c, i: f"{V}requisitions/me/{t(c, 'bob_draft')}",
+        ),
+        _p4(
+            "PATCH",
+            "requisitions/me/<str:requisition_id>",
+            "org",
+            "requisitions.request.create",
+            path=lambda c, i: f"{V}requisitions/me/{t(c, 'bob_draft')}",
+            data=lambda c, i: {"title": "Better chairs"},
+            writes=True,
+        ),
+        _p4(
+            "DELETE",
+            "requisitions/me/<str:requisition_id>",
+            "org",
+            "requisitions.request.create",
+            path=lambda c, i: f"{V}requisitions/me/{t(c, 'bob_draft')}",
+            ok=204,
+            writes=True,
+        ),
+        _p4(
+            "POST",
+            "requisitions/me/<str:requisition_id>/submit",
+            "org",
+            "requisitions.request.create",
+            path=lambda c, i: f"{V}requisitions/me/{t(c, 'bob_draft')}/submit",
+            writes=True,
+        ),
+        _p4(
+            "POST",
+            "requisitions/me/<str:requisition_id>/cancel",
+            "org",
+            "requisitions.request.create",
+            path=lambda c, i: f"{V}requisitions/me/{t(c, 'bob_draft')}/cancel",
+            writes=True,
+        ),
+        _p4(
+            "POST",
+            "requisitions/me/<str:requisition_id>/resubmit",
+            "org",
+            "requisitions.request.create",
+            path=lambda c, i: f"{V}requisitions/me/{t(c, 'bob_rejected_req')}/resubmit",
+            ok=201,
+            writes=True,
+        ),
+        _p4("POST", "requisitions/me/<str:requisition_id>/attachments", "skip", reason=REQ),
+        _p4(
+            "POST",
+            "requisitions/me/<str:requisition_id>/comments",
+            "org",
+            "requisitions.request.create",
+            path=lambda c, i: f"{V}requisitions/me/{t(c, 'bob_sent_req')}/comments",
+            data=lambda c, i: {"body": "Any news?"},
+            ok=201,
+            writes=True,
+        ),
+        # requisitions: in scope
+        _p4(
+            "GET",
+            "requisitions/reports/summary",
+            "list",
+            "requisitions.report.view",
+            path=lambda c, i: V + "requisitions/reports/summary",
+        ),
+        _p4(
+            "GET",
+            "requisitions/reports/summary/export",
+            "list",
+            "requisitions.report.view",
+            path=lambda c, i: V + "requisitions/reports/summary/export",
+        ),
+        _p4(
+            "GET",
+            "requisitions",
+            "list",
+            "requisitions.request.view",
+            path=lambda c, i: V + "requisitions",
+        ),
+        _p4(
+            "GET",
+            "requisitions/<str:requisition_id>",
+            "record",
+            "requisitions.request.view",
+            path=lambda c, i: f"{V}requisitions/{t(c, 'hana_req' if i else 'carol_req')}",
+        ),
+        _p4(
+            "POST",
+            "requisitions/<str:requisition_id>/comments",
+            "record",
+            "requisitions.request.view",
+            path=lambda c, i: f"{V}requisitions/{t(c, 'hana_req' if i else 'carol_req')}/comments",
+            data=lambda c, i: {"body": "Noted"},
+            ok=201,
+            writes=True,
+        ),
+        _p4(
+            "POST",
+            "requisitions/<str:requisition_id>/fulfil",
+            "record",
+            "requisitions.request.fulfil",
+            path=lambda c, i: (
+                f"{V}requisitions/{t(c, 'hana_ok_req' if i else 'carol_ok_req')}/fulfil"
+            ),
+            writes=True,
+        ),
+        # tasks
+        _p4("GET", "tasks", "list", "tasks.task.view", path=lambda c, i: V + "tasks"),
+        _p4(
+            "POST",
+            "tasks",
+            "org",
+            "tasks.task.create",
+            path=lambda c, i: V + "tasks",
+            data=lambda c, i: {"title": "Water the plants"},
+            ok=201,
+            writes=True,
+        ),
+        _p4("GET", "tasks/me", "org", "tasks.task.create", path=lambda c, i: V + "tasks/me"),
+        _p4(
+            "GET",
+            "tasks/assignable",
+            "org",
+            "tasks.task.create",
+            path=lambda c, i: V + "tasks/assignable",
+        ),
+        _p4("GET", "tasks/lists", "org", "tasks.task.create", path=lambda c, i: V + "tasks/lists"),
+        _p4(
+            "POST",
+            "tasks/lists",
+            "org",
+            "tasks.task.create",
+            path=lambda c, i: V + "tasks/lists",
+            data=lambda c, i: {"name": "Errands"},
+            ok=201,
+            writes=True,
+        ),
+        _p4(
+            "PUT",
+            "tasks/lists",
+            "org",
+            "tasks.task.create",
+            path=lambda c, i: V + "tasks/lists",
+            data=lambda c, i: {"list_ids": [str(t(c, "bob_list_spare")), str(t(c, "bob_list"))]},
+            writes=True,
+        ),
+        _p4(
+            "PATCH",
+            "tasks/lists/<str:list_id>",
+            "org",
+            "tasks.task.create",
+            path=lambda c, i: f"{V}tasks/lists/{t(c, 'bob_list')}",
+            data=lambda c, i: {"name": "Renamed"},
+            writes=True,
+        ),
+        _p4(
+            "DELETE",
+            "tasks/lists/<str:list_id>",
+            "org",
+            "tasks.task.create",
+            path=lambda c, i: f"{V}tasks/lists/{t(c, 'bob_list_spare')}",
+            ok=204,
+            writes=True,
+        ),
+        _p4(
+            "POST",
+            "tasks/lists/<str:list_id>/items",
+            "org",
+            "tasks.task.create",
+            path=lambda c, i: f"{V}tasks/lists/{t(c, 'bob_list_spare')}/items",
+            data=lambda c, i: {"task_id": str(t(c, "bob_task"))},
+            writes=True,
+        ),
+        _p4(
+            "PUT",
+            "tasks/lists/<str:list_id>/items",
+            "org",
+            "tasks.task.create",
+            path=lambda c, i: f"{V}tasks/lists/{t(c, 'bob_list')}/items",
+            data=lambda c, i: {"task_ids": [str(t(c, "bob_task"))]},
+            ok=204,
+            writes=True,
+        ),
+        _p4(
+            "DELETE",
+            "tasks/lists/<str:list_id>/items/<str:task_id>",
+            "org",
+            "tasks.task.create",
+            path=lambda c, i: f"{V}tasks/lists/{t(c, 'bob_list')}/items/{t(c, 'bob_task')}",
+            ok=204,
+            writes=True,
+        ),
+        _p4(
+            "GET",
+            "tasks/reports/summary",
+            "list",
+            "tasks.report.view",
+            path=lambda c, i: V + "tasks/reports/summary",
+        ),
+        _p4(
+            "GET",
+            "tasks/reports/summary/export",
+            "list",
+            "tasks.report.view",
+            path=lambda c, i: V + "tasks/reports/summary/export",
+        ),
+        _p4("GET", "tasks/<str:task_id>", "skip", reason=OBJECT),
+        _p4("PATCH", "tasks/<str:task_id>", "skip", reason=OBJECT),
+        _p4("DELETE", "tasks/<str:task_id>", "skip", reason=OBJECT),
+        _p4("POST", "tasks/<str:task_id>/comments", "skip", reason=OBJECT),
+        _p4("POST", "tasks/<str:task_id>/attachments", "skip", reason=OBJECT),
+        # projects
+        _p4("GET", "projects", "authenticated", path=lambda c, i: V + "projects"),
+        _p4(
+            "POST",
+            "projects",
+            "org",
+            "projects.project.create",
+            path=lambda c, i: V + "projects",
+            data=lambda c, i: {"name": "Launch"},
+            ok=201,
+            writes=True,
+        ),
+        _p4("GET", "projects/people", "authenticated", path=lambda c, i: V + "projects/people"),
+        _p4(
+            "GET",
+            "projects/reports/summary",
+            "list",
+            "projects.report.view",
+            path=lambda c, i: V + "projects/reports/summary",
+        ),
+        _p4(
+            "GET",
+            "projects/reports/summary/export",
+            "list",
+            "projects.report.view",
+            path=lambda c, i: V + "projects/reports/summary/export",
+        ),
+        *[
+            _p4(m, f"projects/<str:project_id>{tail}", "skip", reason=OBJECT)
+            for m, tail in (
+                ("GET", ""),
+                ("PATCH", ""),
+                ("DELETE", ""),
+                ("POST", "/members"),
+                ("PATCH", "/members/<str:employee_id>"),
+                ("DELETE", "/members/<str:employee_id>"),
+                ("POST", "/milestones"),
+                ("PATCH", "/milestones/<str:milestone_id>"),
+                ("DELETE", "/milestones/<str:milestone_id>"),
+                ("GET", "/tasks"),
+                ("POST", "/tasks"),
+                ("GET", "/board"),
+            )
+        ],
+        # forms
+        _p4("GET", "forms", "org", "forms.form.manage", path=lambda c, i: V + "forms"),
+        _p4(
+            "POST",
+            "forms",
+            "org",
+            "forms.form.manage",
+            path=lambda c, i: V + "forms",
+            data=lambda c, i: {"name": "Survey"},
+            ok=201,
+            writes=True,
+        ),
+        _p4(
+            "GET",
+            "forms/access-levels",
+            "org",
+            "forms.form.manage",
+            path=lambda c, i: V + "forms/access-levels",
+        ),
+        _p4(
+            "GET",
+            "forms/<str:form_id>",
+            "org",
+            "forms.form.manage",
+            path=lambda c, i: f"{V}forms/{t(c, 'form_open')}",
+        ),
+        _p4(
+            "PATCH",
+            "forms/<str:form_id>",
+            "org",
+            "forms.form.manage",
+            path=lambda c, i: f"{V}forms/{t(c, 'form_open')}",
+            data=lambda c, i: {"description": "Changed"},
+            writes=True,
+        ),
+        _p4(
+            "DELETE",
+            "forms/<str:form_id>",
+            "org",
+            "forms.form.manage",
+            path=lambda c, i: f"{V}forms/{t(c, 'form_spare')}",
+            ok=204,
+            writes=True,
+        ),
+        _p4(
+            "GET",
+            "forms/open",
+            "org",
+            "forms.submission.create",
+            path=lambda c, i: V + "forms/open",
+        ),
+        _p4(
+            "GET",
+            "forms/open/<str:form_id>",
+            "org",
+            "forms.submission.create",
+            path=lambda c, i: f"{V}forms/open/{t(c, 'form_open')}",
+        ),
+        _p4(
+            "POST",
+            "forms/open/<str:form_id>",
+            "org",
+            "forms.submission.create",
+            path=lambda c, i: f"{V}forms/open/{t(c, 'form_open')}",
+            data=lambda c, i: {"values": {"subject": "Hello"}},
+            ok=201,
+            writes=True,
+        ),
+        _p4(
+            "GET",
+            "forms/me/submissions",
+            "org",
+            "forms.submission.create",
+            path=lambda c, i: V + "forms/me/submissions",
+        ),
+        _p4(
+            "GET",
+            "forms/me/submissions/<str:submission_id>",
+            "org",
+            "forms.submission.create",
+            path=lambda c, i: f"{V}forms/me/submissions/{t(c, 'bob_sub')}",
+        ),
+        _p4(
+            "POST",
+            "forms/me/submissions/<str:submission_id>/cancel",
+            "org",
+            "forms.submission.create",
+            path=lambda c, i: f"{V}forms/me/submissions/{t(c, 'bob_waiting_sub')}/cancel",
+            writes=True,
+        ),
+        _p4(
+            "GET",
+            "forms/submissions",
+            "list",
+            "forms.submission.view",
+            path=lambda c, i: V + "forms/submissions",
+        ),
+        _p4(
+            "GET",
+            "forms/submissions/export",
+            "list",
+            "forms.submission.view",
+            path=lambda c, i: f"{V}forms/submissions/export?form={t(c, 'form_open')}",
+        ),
+        _p4(
+            "GET",
+            "forms/submissions/<str:submission_id>",
+            "record",
+            "forms.submission.view",
+            path=lambda c, i: f"{V}forms/submissions/{t(c, 'hana_sub' if i else 'carol_sub')}",
+        ),
+    ]
+    return dict(rows)
+
+
+MATRIX.update(_phase4_specs())
+
+
 def _walk(patterns: Any, prefix: str = "") -> Any:
     for entry in patterns:
         if isinstance(entry, URLResolver):
@@ -1415,8 +1866,70 @@ def _ctx() -> Ctx:
     _hr_setup(c)
     _attendance_setup(c)
     _payroll_setup(c)
+    _phase4_setup(c)
     c.target["failed_job"] = _failed_job()
     return c
+
+
+def _phase4_setup(c: Ctx) -> None:
+    """Requisitions, Tasks, Projects and Forms enabled with records of Hana (in the holder's
+    scope), Carol (outside it) and Bob (the holder, for the routes that act on one's own)."""
+    from orgflow.modules.approvals.models import ApprovalRequest
+    from orgflow.modules.audit.interface import SYSTEM_ACTOR
+    from orgflow.modules.forms import services as form_services
+    from orgflow.modules.forms.models import Submission
+    from orgflow.modules.modules import services as module_services
+    from orgflow.modules.requisitions import services as req
+    from orgflow.modules.requisitions.models import Requisition
+    from orgflow.modules.tasks import services as task_services
+
+    for key in ("requisitions", "tasks", "projects", "forms"):
+        module_services.set_module(key, True, actor=SYSTEM_ACTOR)
+    bob, hana_user, carol = c.w.users["bob"], c.target["hana_user"], c.w.users["carol"]
+    kind = req.create_type({"name": "Chairs"})
+    c.target["req_type"] = kind
+    c.target["req_spare_type"] = req.create_type({"name": "Spare"})
+
+    def draft(user: User) -> Requisition:
+        return req.create_draft({"requisition_type_id": str(kind.pk), "title": "Chairs"}, user=user)
+
+    def sent(user: User) -> Requisition:
+        return req.create_and_submit(
+            {"requisition_type_id": str(kind.pk), "title": "Chairs"}, user=user
+        )
+
+    c.target["bob_draft"] = draft(bob)
+    c.target["hana_req"] = sent(hana_user)
+    c.target["carol_req"] = sent(carol)
+    for who, name in ((hana_user, "hana_ok_req"), (carol, "carol_ok_req")):
+        made = sent(who)
+        ApprovalRequest.objects.filter(pk=str(made.approval_request_id)).update(status="approved")
+        Requisition.objects.filter(pk=made.pk).update(status="approved")
+        c.target[name] = made
+    waiting = draft(bob)
+    Requisition.objects.filter(pk=waiting.pk).update(status="submitted", number="REQ-2000-00001")
+    c.target["bob_sent_req"] = waiting
+    rejected = draft(bob)
+    Requisition.objects.filter(pk=rejected.pk).update(status="rejected", number="REQ-2000-00002")
+    c.target["bob_rejected_req"] = rejected
+    c.target["bob_task"] = task_services.create_task({"title": "Mine"}, user=bob)
+    c.target["bob_list"] = task_services.create_list({"name": "Home"}, user=bob)
+    c.target["bob_list_spare"] = task_services.create_list({"name": "Spare"}, user=bob)
+    task_services.add_to_list(c.target["bob_list"].pk, c.target["bob_task"].pk, user=bob)
+    form = form_services.create_form(
+        {"name": "Hello", "fields": [{"label": "Subject", "type": "text"}]}, user=bob
+    )
+    c.target["form_open"] = form
+    c.target["form_spare"] = form_services.create_form({"name": "Spare form"}, user=bob)
+    approved_form = form_services.create_form(
+        {"name": "Needs approval", "requires_approval": True}, user=bob
+    )
+    c.target["bob_sub"] = form_services.submit(form.pk, {"values": {}}, user=bob)
+    c.target["hana_sub"] = form_services.submit(form.pk, {"values": {}}, user=hana_user)
+    c.target["carol_sub"] = form_services.submit(form.pk, {"values": {}}, user=carol)
+    waiting_sub = form_services.submit(approved_form.pk, {"values": {}}, user=bob)
+    Submission.objects.filter(pk=waiting_sub.pk).update(status="submitted")
+    c.target["bob_waiting_sub"] = waiting_sub
 
 
 def _leave_setup(c: Ctx) -> None:

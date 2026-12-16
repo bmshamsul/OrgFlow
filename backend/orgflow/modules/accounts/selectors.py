@@ -121,6 +121,16 @@ def role_labels(ids: Iterable[uuid.UUID | str]) -> dict[str, str]:
     }
 
 
+def active_role_choices() -> list[dict[str, str]]:
+    """Active access levels (id and name) a form audience may name; the Administrator is not one."""
+    return [
+        {"id": str(r.pk), "name": r.name}
+        for r in Role.objects.filter(is_active=True)
+        .exclude(system_key=ADMINISTRATOR_KEY)
+        .order_by("name")
+    ]
+
+
 def _is_uuid(value: object) -> bool:
     try:
         uuid.UUID(str(value))

@@ -11,7 +11,11 @@ import {
   CircleUser,
   ClipboardList,
   ClipboardCheck,
+  ListChecks,
+  PackageCheck,
   FileBarChart,
+  FileText,
+  FolderKanban,
   GitBranch,
   History,
   IdCard,
@@ -43,6 +47,7 @@ import wordmark from "../assets/brand/wordmark.png";
 import wordmarkDark from "../assets/brand/wordmark-dark.png";
 import { attendanceOn } from "../attendanceData";
 import { hrOn } from "../hrData";
+import { isOn } from "../workData";
 import { mayViewRuns, payrollOn } from "../payrollData";
 import { approvalsAvailable, usePendingApprovals, useApprovalsAvailable } from "../leaveData";
 import { can, featureOn, moduleOn } from "../permissions";
@@ -232,6 +237,101 @@ export function navigation(me: ReturnType<typeof useSession>["me"], pending = 0)
       ],
     },
     {
+      label: "navRequisitions",
+      items: [
+        {
+          to: "/requisitions",
+          label: "reqNavMine",
+          icon: PackageCheck,
+          visible: isOn(me, "requisitions", "requests") && can(me, "requisitions.request.create"),
+        },
+        {
+          to: "/requisitions/team",
+          label: "reqNavTeam",
+          icon: ClipboardList,
+          visible: isOn(me, "requisitions", "requests") && can(me, "requisitions.request.view"),
+        },
+        {
+          to: "/requisitions/report",
+          label: "reqNavReport",
+          icon: FileBarChart,
+          visible: isOn(me, "requisitions", "reports") && can(me, "requisitions.report.view"),
+        },
+        {
+          to: "/requisitions/settings",
+          label: "reqNavSettings",
+          icon: Settings2,
+          visible: isOn(me, "requisitions", "types") && can(me, "requisitions.type.manage"),
+        },
+      ],
+    },
+    {
+      label: "navTasks",
+      items: [
+        {
+          to: "/tasks",
+          label: "tskNavMine",
+          icon: ListChecks,
+          visible: isOn(me, "tasks", "tasks") && can(me, "tasks.task.create"),
+        },
+        {
+          to: "/tasks/team",
+          label: "tskNavTeam",
+          icon: Users,
+          visible: isOn(me, "tasks", "tasks") && can(me, "tasks.task.view"),
+        },
+        {
+          to: "/tasks/report",
+          label: "tskNavReport",
+          icon: FileBarChart,
+          visible: isOn(me, "tasks", "reports") && can(me, "tasks.report.view"),
+        },
+      ],
+    },
+    {
+      label: "navProjects",
+      items: [
+        {
+          to: "/projects",
+          label: "prjNavProjects",
+          icon: FolderKanban,
+          visible:
+            isOn(me, "projects", "projects") &&
+            (Boolean(me?.employee) ||
+              ["view", "manage", "create"].some((x) => can(me, `projects.project.${x}`))),
+        },
+        {
+          to: "/projects/report",
+          label: "prjNavReport",
+          icon: FileBarChart,
+          visible: isOn(me, "projects", "reports") && can(me, "projects.report.view"),
+        },
+      ],
+    },
+    {
+      label: "navForms",
+      items: [
+        {
+          to: "/forms",
+          label: "frmNavForms",
+          icon: FileText,
+          visible: isOn(me, "forms", "submissions") && can(me, "forms.submission.create"),
+        },
+        {
+          to: "/forms/submissions",
+          label: "frmNavSubmissions",
+          icon: ClipboardCheck,
+          visible: isOn(me, "forms", "submissions") && can(me, "forms.submission.view"),
+        },
+        {
+          to: "/forms/manage",
+          label: "frmNavManage",
+          icon: Cog,
+          visible: isOn(me, "forms", "forms") && can(me, "forms.form.manage"),
+        },
+      ],
+    },
+    {
       label: "navAdministration",
       items: [
         {
@@ -360,7 +460,11 @@ export function Layout() {
                         item.to === "/" ||
                         item.to === "/leave" ||
                         item.to === "/attendance" ||
-                        item.to === "/payroll"
+                        item.to === "/payroll" ||
+                        item.to === "/requisitions" ||
+                        item.to === "/tasks" ||
+                        item.to === "/projects" ||
+                        item.to === "/forms"
                       }
                       aria-describedby={item.badge ? `badge-${item.to.slice(1)}` : undefined}
                     >

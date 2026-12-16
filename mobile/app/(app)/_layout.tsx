@@ -92,6 +92,29 @@ export default function SignedInLayout() {
         <Stack.Screen name="payroll/structure/new" options={{ title: t("payStructureNew") }} />
         <Stack.Screen name="payroll/structure/[id]" options={{ title: t("payStructureEdit") }} />
         <Stack.Screen name="payroll/imports" options={{ title: t("payImportsTitle") }} />
+        <Stack.Screen name="requisitions/index" options={{ title: t("reqMine") }} />
+        <Stack.Screen name="requisitions/new" options={{ title: t("reqNew") }} />
+        <Stack.Screen name="requisitions/edit" options={{ title: t("reqEditDraft") }} />
+        <Stack.Screen name="requisitions/team" options={{ title: t("reqTeam") }} />
+        <Stack.Screen name="requisitions/report" options={{ title: t("reqReport") }} />
+        <Stack.Screen name="requisition/[id]" options={{ title: t("reqMine") }} />
+        <Stack.Screen name="admin/requisition-types" options={{ title: t("reqTypes") }} />
+        <Stack.Screen name="admin/requisition-type/[id]" options={{ title: t("reqTypeEdit") }} />
+        <Stack.Screen name="tasks/index" options={{ title: t("tskMine") }} />
+        <Stack.Screen name="tasks/team" options={{ title: t("tskTeam") }} />
+        <Stack.Screen name="tasks/report" options={{ title: t("tskReport") }} />
+        <Stack.Screen name="task/[id]" options={{ title: t("tskMine") }} />
+        <Stack.Screen name="projects/index" options={{ title: t("prjTitle") }} />
+        <Stack.Screen name="projects/new" options={{ title: t("prjNew") }} />
+        <Stack.Screen name="projects/report" options={{ title: t("prjReport") }} />
+        <Stack.Screen name="project/[id]" options={{ title: t("prjTitle") }} />
+        <Stack.Screen name="forms/index" options={{ title: t("frmTitle") }} />
+        <Stack.Screen name="forms/fill/[id]" options={{ title: t("frmTitle") }} />
+        <Stack.Screen name="forms/my/[id]" options={{ title: t("frmTitle") }} />
+        <Stack.Screen name="forms/submissions" options={{ title: t("frmSubmissions") }} />
+        <Stack.Screen name="forms/submission/[id]" options={{ title: t("frmSubmissions") }} />
+        <Stack.Screen name="admin/forms" options={{ title: t("frmManage") }} />
+        <Stack.Screen name="admin/form/[id]" options={{ title: t("frmManage") }} />
       </Stack>
     </UnreadProvider>
   );

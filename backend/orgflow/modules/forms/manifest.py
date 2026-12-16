@@ -1,18 +1,35 @@
-from orgflow.modules.modules.interface import FeatureSpec, ModuleManifest
+from orgflow.modules.modules.interface import FeatureSpec, ModuleManifest, PermissionSpec
 
-# Metadata only: the module is built in Phase 4 (product-roadmap.md). Permissions are added
-# with the module, so registering it now grants and exposes nothing.
+# Forms (Phase 4, FRM-01..07): configurable forms, submissions, optional approval.
 MANIFEST = ModuleManifest(
     key="forms",
     kind="optional",
     name="Forms",
-    description="Configurable forms and submissions.",
+    description="Configurable forms, submissions with optional approval, and CSV export.",
     requires=("people",),
     optional=(),
-    consumes={"approvals": (), "files": ()},
+    consumes={
+        "approvals": ("forms.submission",),
+        "files": ("forms.attachment",),
+        "notifications": (),
+        "audit": (),
+    },
     features=(
         FeatureSpec("forms", "Forms"),
         FeatureSpec("submissions", "Submissions"),
     ),
-    available=False,
+    permissions=(
+        PermissionSpec("forms.form.manage", "Create and change forms."),
+        PermissionSpec(
+            "forms.submission.create",
+            "Fill in the forms that are open to you and see your answers.",
+        ),
+        PermissionSpec(
+            "forms.submission.view", "View and export the submissions of employees in scope."
+        ),
+        PermissionSpec(
+            "forms.submission.approve",
+            "Be named as an approver of form submissions (by person or by access level).",
+        ),
+    ),
 )

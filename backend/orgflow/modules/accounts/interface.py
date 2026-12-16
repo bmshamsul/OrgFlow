@@ -13,6 +13,7 @@ from orgflow.modules.accounts.authorization import ScopeSet, holders_reaching, r
 from orgflow.modules.accounts.models import LoginEvent, User
 from orgflow.modules.accounts.selectors import (
     LOGIN_OUTCOMES,
+    active_role_choices,
     active_user_for_employee,
     active_user_ids,
     active_users_by_ids,
@@ -46,6 +47,7 @@ from orgflow.modules.accounts.sessions import (
 __all__ = [
     "LOGIN_OUTCOMES",
     "AdminReset",
+    "active_role_choices",
     "active_user_for_employee",
     "active_user_ids",
     "active_users_by_ids",

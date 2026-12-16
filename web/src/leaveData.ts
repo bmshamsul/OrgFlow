@@ -19,6 +19,8 @@ import { useSession } from "./session";
 export const APPROVAL_CONSUMERS = [
   { module: "leave", feature: "applications" },
   { module: "attendance", feature: "corrections" },
+  { module: "requisitions", feature: "requests" },
+  { module: "forms", feature: "submissions" },
 ] as const;
 
 /** The API types many nested objects as free-form maps; these are the shapes it really sends. */

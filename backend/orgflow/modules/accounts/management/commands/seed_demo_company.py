@@ -58,6 +58,9 @@ LEVELS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("attendance.record.checkin", "own"),
             ("attendance.record.view", "own"),
             ("attendance.correction.request", "own"),
+            ("requisitions.request.create", "own"),
+            ("tasks.task.create", "own"),
+            ("forms.submission.create", "own"),
         ),
     ),
     "Line Manager": (
@@ -69,6 +72,13 @@ LEVELS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("leave.balance.view", "reports"),
             ("attendance.record.view", "reports"),
             ("attendance.correction.approve", "reports"),
+            ("requisitions.request.view", "reports"),
+            ("requisitions.request.approve", "reports"),
+            ("tasks.task.view", "reports"),
+            ("tasks.task.assign", "reports"),
+            ("projects.project.create", "reports"),
+            ("projects.project.view", "reports"),
+            ("forms.submission.approve", "reports"),
         ),
     ),
     "Department Head": (
@@ -83,6 +93,19 @@ LEVELS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("hr.history.view", "department"),
             ("attendance.record.view", "department"),
             ("attendance.correction.approve", "department"),
+            ("requisitions.request.view", "department"),
+            ("requisitions.request.approve", "department"),
+            ("tasks.task.view", "department"),
+            ("tasks.task.assign", "department"),
+            ("projects.project.create", "department"),
+            ("projects.project.view", "department"),
+            ("forms.submission.approve", "department"),
+            ("requisitions.request.fulfil", "department"),
+            ("tasks.task.manage", "department"),
+            ("projects.project.manage", "department"),
+            ("requisitions.report.view", "department"),
+            ("tasks.report.view", "department"),
+            ("projects.report.view", "department"),
         ),
     ),
     "Branch Manager": (
@@ -98,6 +121,19 @@ LEVELS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("hr.history.view", "branch"),
             ("attendance.record.view", "branch"),
             ("attendance.correction.approve", "branch"),
+            ("requisitions.request.view", "branch"),
+            ("requisitions.request.approve", "branch"),
+            ("tasks.task.view", "branch"),
+            ("tasks.task.assign", "branch"),
+            ("projects.project.create", "branch"),
+            ("projects.project.view", "branch"),
+            ("forms.submission.approve", "branch"),
+            ("requisitions.request.fulfil", "branch"),
+            ("tasks.task.manage", "branch"),
+            ("projects.project.manage", "branch"),
+            ("requisitions.report.view", "branch"),
+            ("tasks.report.view", "branch"),
+            ("projects.report.view", "branch"),
         ),
     ),
     "HR Manager": (
@@ -132,6 +168,8 @@ LEVELS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("attendance.shift.manage", "organization"),
             ("attendance.settings.manage", "organization"),
             ("attendance.report.view", "organization"),
+            ("forms.form.manage", "organization"),
+            ("requisitions.type.manage", "organization"),
         ),
     ),
     "HR Officer": (
@@ -184,6 +222,9 @@ LEVELS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("leave.report.view", "organization"),
             ("attendance.record.view", "organization"),
             ("attendance.report.view", "organization"),
+            ("requisitions.report.view", "organization"),
+            ("tasks.report.view", "organization"),
+            ("projects.report.view", "organization"),
         ),
     ),
 }
@@ -430,4 +471,12 @@ class Command(BaseCommand):
             call_command("seed_demo_attendance", stdout=self.stdout)
         if "seed_demo_payroll" in get_commands():
             call_command("seed_demo_payroll", stdout=self.stdout)
+        for command in (
+            "seed_demo_requisitions",
+            "seed_demo_tasks",
+            "seed_demo_projects",
+            "seed_demo_forms",
+        ):
+            if command in get_commands():
+                call_command(command, stdout=self.stdout)
         return created

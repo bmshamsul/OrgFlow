@@ -18,6 +18,10 @@ urlpatterns = [
     path("api/v1/", include("orgflow.modules.hr.urls")),
     path("api/v1/", include("orgflow.modules.attendance.urls")),
     path("api/v1/", include("orgflow.modules.payroll.urls")),
+    path("api/v1/", include("orgflow.modules.requisitions.urls")),
+    path("api/v1/", include("orgflow.modules.tasks.urls")),
+    path("api/v1/", include("orgflow.modules.projects.urls")),
+    path("api/v1/", include("orgflow.modules.forms.urls")),
     path("api/v1/", include("orgflow.modules.jobs.urls")),
 ]
 

@@ -21,7 +21,15 @@ import { MyHr } from "./pages/MyHr";
 import { LeaveSettings } from "./pages/LeaveAdmin";
 import { LeaveReport } from "./pages/LeaveReport";
 import { TeamLeave } from "./pages/LeaveTeam";
+import { FormEditor, FormsManage } from "./pages/FormsAdmin";
+import { FillForm, FormsPage, SubmissionPage, SubmissionsPage } from "./pages/Forms";
 import { MyPayslips, PayslipPage } from "./pages/MyPayslips";
+import { ProjectPage, ProjectReport, ProjectsPage } from "./pages/Projects";
+import { MyRequisitions, RequisitionEdit, RequisitionPage } from "./pages/Requisitions";
+import { RequisitionReport, TeamRequisitions } from "./pages/RequisitionsTeam";
+import { RequisitionTypes } from "./pages/RequisitionTypes";
+import { MyTasks, TaskPage } from "./pages/Tasks";
+import { TaskReport, TeamTasks } from "./pages/TasksTeam";
 import { PayrollHome } from "./pages/PayrollHome";
 import { PayrollImports } from "./pages/PayrollImports";
 import { PayrollInputs } from "./pages/PayrollInputs";
@@ -92,6 +100,28 @@ function AppRoutes() {
         <Route path="payroll/settings" element={<PayrollSettings />} />
         <Route path="payroll/payslips" element={<MyPayslips />} />
         <Route path="payroll/payslips/:id" element={<PayslipPage />} />
+        <Route path="requisitions" element={<MyRequisitions />} />
+        <Route path="requisitions/new" element={<RequisitionEdit />} />
+        <Route path="requisitions/team" element={<TeamRequisitions />} />
+        <Route path="requisitions/report" element={<RequisitionReport />} />
+        <Route path="requisitions/settings" element={<RequisitionTypes />} />
+        <Route path="requisitions/:id" element={<RequisitionPage />} />
+        <Route path="requisitions/:id/edit" element={<RequisitionEdit />} />
+        <Route path="tasks" element={<MyTasks />} />
+        <Route path="tasks/team" element={<TeamTasks />} />
+        <Route path="tasks/report" element={<TaskReport />} />
+        <Route path="tasks/:id" element={<TaskPage />} />
+        <Route path="projects" element={<ProjectsPage />} />
+        <Route path="projects/report" element={<ProjectReport />} />
+        <Route path="projects/:id" element={<ProjectPage />} />
+        <Route path="forms" element={<FormsPage />} />
+        <Route path="forms/submissions" element={<SubmissionsPage />} />
+        <Route path="forms/submissions/:id" element={<SubmissionPage own={false} />} />
+        <Route path="forms/my/:id" element={<SubmissionPage own />} />
+        <Route path="forms/manage" element={<FormsManage />} />
+        <Route path="forms/manage/new" element={<FormEditor />} />
+        <Route path="forms/manage/:id" element={<FormEditor />} />
+        <Route path="forms/:id/fill" element={<FillForm />} />
         <Route path="my-hr" element={<MyHr />} />
         <Route path="settings/hr" element={<HrSettings />} />
         <Route path="leave" element={<MyLeave />} />

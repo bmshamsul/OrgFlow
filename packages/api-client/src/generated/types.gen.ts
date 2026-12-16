@@ -679,6 +679,85 @@ export type FileUpload = {
     purpose: string;
 };
 
+export type Form = {
+    id: string;
+    name: string;
+    description: string;
+    audience: string;
+    audience_ids: Array<string>;
+    is_active: boolean;
+    accepts_submissions: boolean;
+    requires_approval: boolean;
+    fields: Array<{
+        [key: string]: unknown;
+    }>;
+    submission_count?: number;
+};
+
+export type FormAccessLevel = {
+    id: string;
+    name: string;
+};
+
+export type FormSubmission = {
+    id: string;
+    form: {
+        [key: string]: unknown;
+    };
+    submitter: {
+        [key: string]: unknown;
+    };
+    department: {
+        [key: string]: unknown;
+    } | null;
+    branch: {
+        [key: string]: unknown;
+    } | null;
+    status: string;
+    approval_request_id: string | null;
+    created_at: string;
+    can_cancel: boolean;
+    answers?: Array<{
+        [key: string]: unknown;
+    }>;
+    attachments?: Array<{
+        [key: string]: unknown;
+    }>;
+};
+
+export type FormSubmissionPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<FormSubmission>;
+};
+
+export type FormSubmissionScopedPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<FormSubmission>;
+};
+
+export type FormSubmitWrite = {
+    values: {
+        [key: string]: unknown;
+    };
+};
+
+export type FormWrite = {
+    name?: string;
+    description?: string;
+    audience?: string;
+    audience_ids?: Array<string>;
+    is_active?: boolean;
+    accepts_submissions?: boolean;
+    requires_approval?: boolean;
+    fields?: Array<{
+        [key: string]: unknown;
+    }>;
+};
+
 export type Grant = {
     permission: string;
     scope: string;
@@ -1270,6 +1349,16 @@ export type NotificationPage = {
     results: Array<Notification>;
 };
 
+export type OpenForm = {
+    id: string;
+    name: string;
+    description: string;
+    requires_approval: boolean;
+    fields: Array<{
+        [key: string]: unknown;
+    }>;
+};
+
 export type Organization = {
     id: string;
     name: string;
@@ -1357,6 +1446,19 @@ export type PatchedEmployeeWrite = {
     branch_id?: string;
     manager_id?: string | null;
     dotted_line_manager_id?: string | null;
+};
+
+export type PatchedFormWrite = {
+    name?: string;
+    description?: string;
+    audience?: string;
+    audience_ids?: Array<string>;
+    is_active?: boolean;
+    accepts_submissions?: boolean;
+    requires_approval?: boolean;
+    fields?: Array<{
+        [key: string]: unknown;
+    }>;
 };
 
 export type PatchedHolidayWrite = {
@@ -1475,10 +1577,73 @@ export type PatchedPayrollStructureWrite = {
     }>;
 };
 
+export type PatchedProjectMemberWrite = {
+    employee_id?: string;
+    role?: RoleEnum;
+};
+
+export type PatchedProjectMilestoneWrite = {
+    name?: string;
+    due_on?: string | null;
+    done?: boolean;
+};
+
+export type PatchedProjectWrite = {
+    code?: string;
+    name?: string;
+    description?: string;
+    owner_id?: string;
+    department_id?: string | null;
+    start_on?: string | null;
+    due_on?: string | null;
+    status?: string;
+};
+
+export type PatchedRequisitionTypeWrite = {
+    name?: string;
+    category?: string;
+    description?: string;
+    is_active?: boolean;
+    amount_required?: boolean;
+    fields?: Array<{
+        [key: string]: unknown;
+    }>;
+};
+
+export type PatchedRequisitionWrite = {
+    requisition_type_id?: string;
+    title?: string;
+    description?: string;
+    values?: {
+        [key: string]: unknown;
+    };
+    amount?: string | null;
+    needed_by?: string | null;
+    submit?: boolean;
+};
+
 export type PatchedRoleWrite = {
     name?: string;
     description?: string;
     grants?: Array<Grant>;
+};
+
+export type PatchedTaskListWrite = {
+    name?: string;
+};
+
+export type PatchedTaskWrite = {
+    title?: string;
+    description?: string;
+    assignee_id?: string | null;
+    watcher_ids?: Array<string>;
+    due_on?: string | null;
+    due_time?: string | null;
+    priority?: string;
+    status?: string;
+    checklist?: Array<{
+        [key: string]: unknown;
+    }>;
 };
 
 export type PatchedUserUpdate = {
@@ -1837,6 +2002,105 @@ export type PermissionPage = {
     results: Array<Permission>;
 };
 
+export type Project = {
+    /**
+     * Owner
+     */
+    progress: {
+        [key: string]: unknown;
+    };
+    id: string;
+    code: string;
+    name: string;
+    status: string;
+    department: {
+        [key: string]: unknown;
+    } | null;
+    start_on: string | null;
+    due_on: string | null;
+    my_role: string | null;
+    member_count: number;
+    can_edit: boolean;
+    can_manage_members: boolean;
+    can_add_tasks: boolean;
+    description?: string;
+    members?: Array<{
+        [key: string]: unknown;
+    }>;
+    milestones?: Array<{
+        [key: string]: unknown;
+    }>;
+};
+
+export type ProjectBoard = {
+    columns: Array<{
+        [key: string]: unknown;
+    }>;
+};
+
+export type ProjectMemberWrite = {
+    employee_id?: string;
+    role?: RoleEnum;
+};
+
+export type ProjectMilestoneWrite = {
+    name?: string;
+    due_on?: string | null;
+    done?: boolean;
+};
+
+export type ProjectPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<Project>;
+};
+
+export type ProjectPerson = {
+    id: string;
+    employee_code: string;
+    full_name: string;
+};
+
+export type ProjectReport = {
+    by_status: Array<{
+        [key: string]: unknown;
+    }>;
+    projects: Array<{
+        [key: string]: unknown;
+    }>;
+    workload: Array<{
+        [key: string]: unknown;
+    }>;
+};
+
+export type ProjectTask = {
+    id: string;
+    title: string;
+    status: string;
+};
+
+export type ProjectTaskList = {
+    tasks: Array<{
+        [key: string]: unknown;
+    }>;
+};
+
+export type ProjectTaskWrite = {
+    title: string;
+};
+
+export type ProjectWrite = {
+    code?: string;
+    name?: string;
+    description?: string;
+    owner_id?: string;
+    department_id?: string | null;
+    start_on?: string | null;
+    due_on?: string | null;
+    status?: string;
+};
+
 export type PushDevice = {
     id: string;
     kind: string;
@@ -1888,6 +2152,127 @@ export type RefreshRequest = {
     refresh_token: string;
 };
 
+export type Requisition = {
+    /**
+     * Requisition type
+     */
+    values: {
+        [key: string]: unknown;
+    };
+    id: string;
+    number: string;
+    department: {
+        [key: string]: unknown;
+    } | null;
+    branch: {
+        [key: string]: unknown;
+    } | null;
+    title: string;
+    description: string;
+    value_rows: Array<{
+        [key: string]: unknown;
+    }>;
+    amount: string | null;
+    currency: string;
+    needed_by: string | null;
+    status: string;
+    submitted_at: string | null;
+    fulfilled_at: string | null;
+    fulfilled_by: {
+        [key: string]: unknown;
+    } | null;
+    note: string;
+    approval_request_id: string | null;
+    resubmission_of: string | null;
+    created_at: string;
+    can_edit: boolean;
+    can_cancel: boolean;
+    can_resubmit: boolean;
+    can_fulfil: boolean;
+    attachments?: Array<{
+        [key: string]: unknown;
+    }>;
+    history?: Array<{
+        [key: string]: unknown;
+    }>;
+    comments?: Array<{
+        [key: string]: unknown;
+    }>;
+};
+
+export type RequisitionAttach = {
+    file_id: string;
+};
+
+export type RequisitionCommentWrite = {
+    body: string;
+};
+
+export type RequisitionFulfil = {
+    note?: string;
+};
+
+export type RequisitionPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<Requisition>;
+};
+
+export type RequisitionReport = {
+    from: string;
+    to: string;
+    group: string;
+    rows: Array<{
+        [key: string]: unknown;
+    }>;
+    total_count: number;
+    total_amount: string;
+};
+
+export type RequisitionScopedPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<Requisition>;
+};
+
+export type RequisitionType = {
+    id: string;
+    name: string;
+    category: string;
+    description: string;
+    is_active: boolean;
+    amount_required: boolean;
+    fields: Array<{
+        [key: string]: unknown;
+    }>;
+    in_use: boolean;
+};
+
+export type RequisitionTypeWrite = {
+    name?: string;
+    category?: string;
+    description?: string;
+    is_active?: boolean;
+    amount_required?: boolean;
+    fields?: Array<{
+        [key: string]: unknown;
+    }>;
+};
+
+export type RequisitionWrite = {
+    requisition_type_id?: string;
+    title?: string;
+    description?: string;
+    values?: {
+        [key: string]: unknown;
+    };
+    amount?: string | null;
+    needed_by?: string | null;
+    submit?: boolean;
+};
+
 export type ResetConfirm = {
     token: string;
     new_password: string;
@@ -1931,6 +2316,13 @@ export type RoleAssignmentPage = {
     page_size: number;
     results: Array<RoleAssignment>;
 };
+
+/**
+ * * `manager` - manager
+ * * `member` - member
+ * * `viewer` - viewer
+ */
+export type RoleEnum = 'manager' | 'member' | 'viewer';
 
 export type RolePage = {
     count: number;
@@ -1991,6 +2383,113 @@ export type SystemInfo = {
     supported_api_versions: Array<string>;
     minimum_app_version: string;
     auth_methods: Array<string>;
+};
+
+export type Task = {
+    created_by: {
+        [key: string]: unknown;
+    };
+    id: string;
+    title: string;
+    status: string;
+    priority: string;
+    due_on: string | null;
+    due_time: string | null;
+    is_overdue: boolean;
+    completed_at: string | null;
+    assignee: {
+        [key: string]: unknown;
+    } | null;
+    context: {
+        [key: string]: unknown;
+    } | null;
+    checklist_total: number;
+    checklist_done: number;
+    can_edit: boolean;
+    can_progress: boolean;
+    created_at: string;
+    description?: string;
+    watchers?: Array<{
+        [key: string]: unknown;
+    }>;
+    checklist?: Array<{
+        [key: string]: unknown;
+    }>;
+    comments?: Array<{
+        [key: string]: unknown;
+    }>;
+    attachments?: Array<{
+        [key: string]: unknown;
+    }>;
+};
+
+export type TaskAttach = {
+    file_id: string;
+};
+
+export type TaskCommentWrite = {
+    body: string;
+};
+
+export type TaskList = {
+    id: string;
+    name: string;
+    position: number;
+    count: number;
+};
+
+export type TaskListWrite = {
+    name: string;
+};
+
+export type TaskOrder = {
+    list_ids?: Array<string>;
+    task_ids?: Array<string>;
+    task_id?: string;
+};
+
+export type TaskPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<Task>;
+};
+
+export type TaskPerson = {
+    id: string;
+    employee_code: string;
+    full_name: string;
+};
+
+export type TaskReport = {
+    totals: {
+        [key: string]: unknown;
+    };
+    group: string;
+    rows: Array<{
+        [key: string]: unknown;
+    }>;
+};
+
+export type TaskScopedPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<Task>;
+};
+
+export type TaskWrite = {
+    title?: string;
+    description?: string;
+    assignee_id?: string | null;
+    watcher_ids?: Array<string>;
+    due_on?: string | null;
+    due_time?: string | null;
+    priority?: string;
+    status?: string;
+    checklist?: Array<{
+        [key: string]: unknown;
+    }>;
 };
 
 export type TokenPair = {
@@ -4104,6 +4603,389 @@ export type FilesDownloadResponses = {
 };
 
 export type FilesDownloadResponse = FilesDownloadResponses[keyof FilesDownloadResponses];
+
+export type FormsListData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/forms';
+};
+
+export type FormsListResponses = {
+    200: Array<Form>;
+};
+
+export type FormsListResponse = FormsListResponses[keyof FormsListResponses];
+
+export type FormsCreateData = {
+    body?: FormWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/forms';
+};
+
+export type FormsCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type FormsCreateError = FormsCreateErrors[keyof FormsCreateErrors];
+
+export type FormsCreateResponses = {
+    201: Form;
+};
+
+export type FormsCreateResponse = FormsCreateResponses[keyof FormsCreateResponses];
+
+export type FormsDeleteData = {
+    body?: never;
+    path: {
+        form_id: string;
+    };
+    query?: never;
+    url: '/api/v1/forms/{form_id}';
+};
+
+export type FormsDeleteErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * DEPENDENCY_VIOLATION
+     */
+    409: ErrorResponse;
+};
+
+export type FormsDeleteError = FormsDeleteErrors[keyof FormsDeleteErrors];
+
+export type FormsDeleteResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type FormsDeleteResponse = FormsDeleteResponses[keyof FormsDeleteResponses];
+
+export type FormsGetData = {
+    body?: never;
+    path: {
+        form_id: string;
+    };
+    query?: never;
+    url: '/api/v1/forms/{form_id}';
+};
+
+export type FormsGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type FormsGetError = FormsGetErrors[keyof FormsGetErrors];
+
+export type FormsGetResponses = {
+    200: Form;
+};
+
+export type FormsGetResponse = FormsGetResponses[keyof FormsGetResponses];
+
+export type FormsUpdateData = {
+    body?: PatchedFormWrite;
+    path: {
+        form_id: string;
+    };
+    query?: never;
+    url: '/api/v1/forms/{form_id}';
+};
+
+export type FormsUpdateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type FormsUpdateError = FormsUpdateErrors[keyof FormsUpdateErrors];
+
+export type FormsUpdateResponses = {
+    200: Form;
+};
+
+export type FormsUpdateResponse = FormsUpdateResponses[keyof FormsUpdateResponses];
+
+export type FormsAccessLevelsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/forms/access-levels';
+};
+
+export type FormsAccessLevelsResponses = {
+    200: Array<FormAccessLevel>;
+};
+
+export type FormsAccessLevelsResponse = FormsAccessLevelsResponses[keyof FormsAccessLevelsResponses];
+
+export type FormsMySubmissionsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Form ID
+         */
+        form?: string;
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+        /**
+         * A status
+         */
+        status?: string;
+    };
+    url: '/api/v1/forms/me/submissions';
+};
+
+export type FormsMySubmissionsResponses = {
+    200: FormSubmissionPage;
+};
+
+export type FormsMySubmissionsResponse = FormsMySubmissionsResponses[keyof FormsMySubmissionsResponses];
+
+export type FormsMySubmissionGetData = {
+    body?: never;
+    path: {
+        submission_id: string;
+    };
+    query?: never;
+    url: '/api/v1/forms/me/submissions/{submission_id}';
+};
+
+export type FormsMySubmissionGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type FormsMySubmissionGetError = FormsMySubmissionGetErrors[keyof FormsMySubmissionGetErrors];
+
+export type FormsMySubmissionGetResponses = {
+    200: FormSubmission;
+};
+
+export type FormsMySubmissionGetResponse = FormsMySubmissionGetResponses[keyof FormsMySubmissionGetResponses];
+
+export type FormsMySubmissionCancelData = {
+    body?: never;
+    path: {
+        submission_id: string;
+    };
+    query?: never;
+    url: '/api/v1/forms/me/submissions/{submission_id}/cancel';
+};
+
+export type FormsMySubmissionCancelErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type FormsMySubmissionCancelError = FormsMySubmissionCancelErrors[keyof FormsMySubmissionCancelErrors];
+
+export type FormsMySubmissionCancelResponses = {
+    200: FormSubmission;
+};
+
+export type FormsMySubmissionCancelResponse = FormsMySubmissionCancelResponses[keyof FormsMySubmissionCancelResponses];
+
+export type FormsOpenListData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/forms/open';
+};
+
+export type FormsOpenListResponses = {
+    200: Array<OpenForm>;
+};
+
+export type FormsOpenListResponse = FormsOpenListResponses[keyof FormsOpenListResponses];
+
+export type FormsOpenGetData = {
+    body?: never;
+    path: {
+        form_id: string;
+    };
+    query?: never;
+    url: '/api/v1/forms/open/{form_id}';
+};
+
+export type FormsOpenGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type FormsOpenGetError = FormsOpenGetErrors[keyof FormsOpenGetErrors];
+
+export type FormsOpenGetResponses = {
+    200: OpenForm;
+};
+
+export type FormsOpenGetResponse = FormsOpenGetResponses[keyof FormsOpenGetResponses];
+
+export type FormsSubmitData = {
+    body: FormSubmitWrite;
+    path: {
+        form_id: string;
+    };
+    query?: never;
+    url: '/api/v1/forms/open/{form_id}';
+};
+
+export type FormsSubmitErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type FormsSubmitError = FormsSubmitErrors[keyof FormsSubmitErrors];
+
+export type FormsSubmitResponses = {
+    201: FormSubmission;
+};
+
+export type FormsSubmitResponse = FormsSubmitResponses[keyof FormsSubmitResponses];
+
+export type FormsSubmissionsListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Branch ID
+         */
+        branch?: string;
+        /**
+         * Department ID
+         */
+        department?: string;
+        /**
+         * Form ID
+         */
+        form?: string;
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+        /**
+         * A status
+         */
+        status?: string;
+    };
+    url: '/api/v1/forms/submissions';
+};
+
+export type FormsSubmissionsListResponses = {
+    200: FormSubmissionScopedPage;
+};
+
+export type FormsSubmissionsListResponse = FormsSubmissionsListResponses[keyof FormsSubmissionsListResponses];
+
+export type FormsSubmissionGetData = {
+    body?: never;
+    path: {
+        submission_id: string;
+    };
+    query?: never;
+    url: '/api/v1/forms/submissions/{submission_id}';
+};
+
+export type FormsSubmissionGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type FormsSubmissionGetError = FormsSubmissionGetErrors[keyof FormsSubmissionGetErrors];
+
+export type FormsSubmissionGetResponses = {
+    200: FormSubmission;
+};
+
+export type FormsSubmissionGetResponse = FormsSubmissionGetResponses[keyof FormsSubmissionGetResponses];
+
+export type FormsSubmissionsExportData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Form ID
+         */
+        form?: string;
+        /**
+         * A status
+         */
+        status?: string;
+    };
+    url: '/api/v1/forms/submissions/export';
+};
+
+export type FormsSubmissionsExportErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type FormsSubmissionsExportError = FormsSubmissionsExportErrors[keyof FormsSubmissionsExportErrors];
+
+export type FormsSubmissionsExportResponses = {
+    200: string;
+};
+
+export type FormsSubmissionsExportResponse = FormsSubmissionsExportResponses[keyof FormsSubmissionsExportResponses];
 
 export type HealthData = {
     body?: never;
@@ -7632,6 +8514,476 @@ export type PermissionsListResponses = {
 
 export type PermissionsListResponse = PermissionsListResponses[keyof PermissionsListResponses];
 
+export type ProjectsListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Department ID
+         */
+        department?: string;
+        /**
+         * Only projects I am a member of
+         */
+        mine?: boolean;
+        /**
+         * Employee ID of the owner
+         */
+        owner?: string;
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+        /**
+         * Words in the name or code
+         */
+        q?: string;
+        /**
+         * A status
+         */
+        status?: string;
+    };
+    url: '/api/v1/projects';
+};
+
+export type ProjectsListResponses = {
+    200: ProjectPage;
+};
+
+export type ProjectsListResponse = ProjectsListResponses[keyof ProjectsListResponses];
+
+export type ProjectsCreateData = {
+    body?: ProjectWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/projects';
+};
+
+export type ProjectsCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type ProjectsCreateError = ProjectsCreateErrors[keyof ProjectsCreateErrors];
+
+export type ProjectsCreateResponses = {
+    201: Project;
+};
+
+export type ProjectsCreateResponse = ProjectsCreateResponses[keyof ProjectsCreateResponses];
+
+export type ProjectsDeleteData = {
+    body?: never;
+    path: {
+        project_id: string;
+    };
+    query?: never;
+    url: '/api/v1/projects/{project_id}';
+};
+
+export type ProjectsDeleteErrors = {
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * DEPENDENCY_VIOLATION
+     */
+    409: ErrorResponse;
+};
+
+export type ProjectsDeleteError = ProjectsDeleteErrors[keyof ProjectsDeleteErrors];
+
+export type ProjectsDeleteResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type ProjectsDeleteResponse = ProjectsDeleteResponses[keyof ProjectsDeleteResponses];
+
+export type ProjectsGetData = {
+    body?: never;
+    path: {
+        project_id: string;
+    };
+    query?: never;
+    url: '/api/v1/projects/{project_id}';
+};
+
+export type ProjectsGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type ProjectsGetError = ProjectsGetErrors[keyof ProjectsGetErrors];
+
+export type ProjectsGetResponses = {
+    200: Project;
+};
+
+export type ProjectsGetResponse = ProjectsGetResponses[keyof ProjectsGetResponses];
+
+export type ProjectsUpdateData = {
+    body?: PatchedProjectWrite;
+    path: {
+        project_id: string;
+    };
+    query?: never;
+    url: '/api/v1/projects/{project_id}';
+};
+
+export type ProjectsUpdateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type ProjectsUpdateError = ProjectsUpdateErrors[keyof ProjectsUpdateErrors];
+
+export type ProjectsUpdateResponses = {
+    200: Project;
+};
+
+export type ProjectsUpdateResponse = ProjectsUpdateResponses[keyof ProjectsUpdateResponses];
+
+export type ProjectsBoardData = {
+    body?: never;
+    path: {
+        project_id: string;
+    };
+    query?: never;
+    url: '/api/v1/projects/{project_id}/board';
+};
+
+export type ProjectsBoardErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type ProjectsBoardError = ProjectsBoardErrors[keyof ProjectsBoardErrors];
+
+export type ProjectsBoardResponses = {
+    200: ProjectBoard;
+};
+
+export type ProjectsBoardResponse = ProjectsBoardResponses[keyof ProjectsBoardResponses];
+
+export type ProjectsMembersAddData = {
+    body?: ProjectMemberWrite;
+    path: {
+        project_id: string;
+    };
+    query?: never;
+    url: '/api/v1/projects/{project_id}/members';
+};
+
+export type ProjectsMembersAddErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type ProjectsMembersAddError = ProjectsMembersAddErrors[keyof ProjectsMembersAddErrors];
+
+export type ProjectsMembersAddResponses = {
+    201: Project;
+};
+
+export type ProjectsMembersAddResponse = ProjectsMembersAddResponses[keyof ProjectsMembersAddResponses];
+
+export type ProjectsMembersRemoveData = {
+    body?: never;
+    path: {
+        employee_id: string;
+        project_id: string;
+    };
+    query?: never;
+    url: '/api/v1/projects/{project_id}/members/{employee_id}';
+};
+
+export type ProjectsMembersRemoveErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type ProjectsMembersRemoveError = ProjectsMembersRemoveErrors[keyof ProjectsMembersRemoveErrors];
+
+export type ProjectsMembersRemoveResponses = {
+    200: Project;
+};
+
+export type ProjectsMembersRemoveResponse = ProjectsMembersRemoveResponses[keyof ProjectsMembersRemoveResponses];
+
+export type ProjectsMembersUpdateData = {
+    body?: PatchedProjectMemberWrite;
+    path: {
+        employee_id: string;
+        project_id: string;
+    };
+    query?: never;
+    url: '/api/v1/projects/{project_id}/members/{employee_id}';
+};
+
+export type ProjectsMembersUpdateErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type ProjectsMembersUpdateError = ProjectsMembersUpdateErrors[keyof ProjectsMembersUpdateErrors];
+
+export type ProjectsMembersUpdateResponses = {
+    200: Project;
+};
+
+export type ProjectsMembersUpdateResponse = ProjectsMembersUpdateResponses[keyof ProjectsMembersUpdateResponses];
+
+export type ProjectsMilestonesCreateData = {
+    body?: ProjectMilestoneWrite;
+    path: {
+        project_id: string;
+    };
+    query?: never;
+    url: '/api/v1/projects/{project_id}/milestones';
+};
+
+export type ProjectsMilestonesCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type ProjectsMilestonesCreateError = ProjectsMilestonesCreateErrors[keyof ProjectsMilestonesCreateErrors];
+
+export type ProjectsMilestonesCreateResponses = {
+    201: Project;
+};
+
+export type ProjectsMilestonesCreateResponse = ProjectsMilestonesCreateResponses[keyof ProjectsMilestonesCreateResponses];
+
+export type ProjectsMilestonesDeleteData = {
+    body?: never;
+    path: {
+        milestone_id: string;
+        project_id: string;
+    };
+    query?: never;
+    url: '/api/v1/projects/{project_id}/milestones/{milestone_id}';
+};
+
+export type ProjectsMilestonesDeleteErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type ProjectsMilestonesDeleteError = ProjectsMilestonesDeleteErrors[keyof ProjectsMilestonesDeleteErrors];
+
+export type ProjectsMilestonesDeleteResponses = {
+    200: Project;
+};
+
+export type ProjectsMilestonesDeleteResponse = ProjectsMilestonesDeleteResponses[keyof ProjectsMilestonesDeleteResponses];
+
+export type ProjectsMilestonesUpdateData = {
+    body?: PatchedProjectMilestoneWrite;
+    path: {
+        milestone_id: string;
+        project_id: string;
+    };
+    query?: never;
+    url: '/api/v1/projects/{project_id}/milestones/{milestone_id}';
+};
+
+export type ProjectsMilestonesUpdateErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type ProjectsMilestonesUpdateError = ProjectsMilestonesUpdateErrors[keyof ProjectsMilestonesUpdateErrors];
+
+export type ProjectsMilestonesUpdateResponses = {
+    200: Project;
+};
+
+export type ProjectsMilestonesUpdateResponse = ProjectsMilestonesUpdateResponses[keyof ProjectsMilestonesUpdateResponses];
+
+export type ProjectsTasksListData = {
+    body?: never;
+    path: {
+        project_id: string;
+    };
+    query?: never;
+    url: '/api/v1/projects/{project_id}/tasks';
+};
+
+export type ProjectsTasksListResponses = {
+    200: ProjectTaskList;
+};
+
+export type ProjectsTasksListResponse = ProjectsTasksListResponses[keyof ProjectsTasksListResponses];
+
+export type ProjectsTasksCreateData = {
+    body: ProjectTaskWrite;
+    path: {
+        project_id: string;
+    };
+    query?: never;
+    url: '/api/v1/projects/{project_id}/tasks';
+};
+
+export type ProjectsTasksCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+};
+
+export type ProjectsTasksCreateError = ProjectsTasksCreateErrors[keyof ProjectsTasksCreateErrors];
+
+export type ProjectsTasksCreateResponses = {
+    201: ProjectTask;
+};
+
+export type ProjectsTasksCreateResponse = ProjectsTasksCreateResponses[keyof ProjectsTasksCreateResponses];
+
+export type ProjectsPeopleData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Part of a name or code
+         */
+        q?: string;
+    };
+    url: '/api/v1/projects/people';
+};
+
+export type ProjectsPeopleResponses = {
+    200: Array<ProjectPerson>;
+};
+
+export type ProjectsPeopleResponse = ProjectsPeopleResponses[keyof ProjectsPeopleResponses];
+
+export type ProjectsReportSummaryData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Department ID
+         */
+        department?: string;
+        /**
+         * CSV only: projects (default) or workload
+         */
+        report?: string;
+        /**
+         * A status
+         */
+        status?: string;
+    };
+    url: '/api/v1/projects/reports/summary';
+};
+
+export type ProjectsReportSummaryErrors = {
+    /**
+     * INVALID_FILTER
+     */
+    400: ErrorResponse;
+};
+
+export type ProjectsReportSummaryError = ProjectsReportSummaryErrors[keyof ProjectsReportSummaryErrors];
+
+export type ProjectsReportSummaryResponses = {
+    200: ProjectReport;
+};
+
+export type ProjectsReportSummaryResponse = ProjectsReportSummaryResponses[keyof ProjectsReportSummaryResponses];
+
+export type ProjectsReportExportData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Department ID
+         */
+        department?: string;
+        /**
+         * CSV only: projects (default) or workload
+         */
+        report?: string;
+        /**
+         * A status
+         */
+        status?: string;
+    };
+    url: '/api/v1/projects/reports/summary/export';
+};
+
+export type ProjectsReportExportErrors = {
+    /**
+     * INVALID_FILTER
+     */
+    400: ErrorResponse;
+};
+
+export type ProjectsReportExportError = ProjectsReportExportErrors[keyof ProjectsReportExportErrors];
+
+export type ProjectsReportExportResponses = {
+    200: string;
+};
+
+export type ProjectsReportExportResponse = ProjectsReportExportResponses[keyof ProjectsReportExportResponses];
+
 export type ReferenceDataData = {
     body?: never;
     path?: never;
@@ -7644,6 +8996,649 @@ export type ReferenceDataResponses = {
 };
 
 export type ReferenceDataResponse = ReferenceDataResponses[keyof ReferenceDataResponses];
+
+export type RequisitionsListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Branch ID
+         */
+        branch?: string;
+        /**
+         * Department ID
+         */
+        department?: string;
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+        /**
+         * Employee ID
+         */
+        requester?: string;
+        /**
+         * Type ID
+         */
+        requisition_type?: string;
+        /**
+         * A status
+         */
+        status?: string;
+    };
+    url: '/api/v1/requisitions';
+};
+
+export type RequisitionsListResponses = {
+    200: RequisitionScopedPage;
+};
+
+export type RequisitionsListResponse = RequisitionsListResponses[keyof RequisitionsListResponses];
+
+export type RequisitionsGetData = {
+    body?: never;
+    path: {
+        requisition_id: string;
+    };
+    query?: never;
+    url: '/api/v1/requisitions/{requisition_id}';
+};
+
+export type RequisitionsGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type RequisitionsGetError = RequisitionsGetErrors[keyof RequisitionsGetErrors];
+
+export type RequisitionsGetResponses = {
+    200: Requisition;
+};
+
+export type RequisitionsGetResponse = RequisitionsGetResponses[keyof RequisitionsGetResponses];
+
+export type RequisitionsCommentData = {
+    body: RequisitionCommentWrite;
+    path: {
+        requisition_id: string;
+    };
+    query?: never;
+    url: '/api/v1/requisitions/{requisition_id}/comments';
+};
+
+export type RequisitionsCommentErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type RequisitionsCommentError = RequisitionsCommentErrors[keyof RequisitionsCommentErrors];
+
+export type RequisitionsCommentResponses = {
+    200: Requisition;
+};
+
+export type RequisitionsCommentResponse = RequisitionsCommentResponses[keyof RequisitionsCommentResponses];
+
+export type RequisitionsFulfilData = {
+    body?: RequisitionFulfil;
+    path: {
+        requisition_id: string;
+    };
+    query?: never;
+    url: '/api/v1/requisitions/{requisition_id}/fulfil';
+};
+
+export type RequisitionsFulfilErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type RequisitionsFulfilError = RequisitionsFulfilErrors[keyof RequisitionsFulfilErrors];
+
+export type RequisitionsFulfilResponses = {
+    200: Requisition;
+};
+
+export type RequisitionsFulfilResponse = RequisitionsFulfilResponses[keyof RequisitionsFulfilResponses];
+
+export type RequisitionsMyListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+        /**
+         * A status
+         */
+        status?: string;
+    };
+    url: '/api/v1/requisitions/me';
+};
+
+export type RequisitionsMyListResponses = {
+    200: RequisitionPage;
+};
+
+export type RequisitionsMyListResponse = RequisitionsMyListResponses[keyof RequisitionsMyListResponses];
+
+export type RequisitionsMyCreateData = {
+    body?: RequisitionWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/requisitions/me';
+};
+
+export type RequisitionsMyCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type RequisitionsMyCreateError = RequisitionsMyCreateErrors[keyof RequisitionsMyCreateErrors];
+
+export type RequisitionsMyCreateResponses = {
+    201: Requisition;
+};
+
+export type RequisitionsMyCreateResponse = RequisitionsMyCreateResponses[keyof RequisitionsMyCreateResponses];
+
+export type RequisitionsMyDeleteData = {
+    body?: never;
+    path: {
+        requisition_id: string;
+    };
+    query?: never;
+    url: '/api/v1/requisitions/me/{requisition_id}';
+};
+
+export type RequisitionsMyDeleteErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type RequisitionsMyDeleteError = RequisitionsMyDeleteErrors[keyof RequisitionsMyDeleteErrors];
+
+export type RequisitionsMyDeleteResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type RequisitionsMyDeleteResponse = RequisitionsMyDeleteResponses[keyof RequisitionsMyDeleteResponses];
+
+export type RequisitionsMyGetData = {
+    body?: never;
+    path: {
+        requisition_id: string;
+    };
+    query?: never;
+    url: '/api/v1/requisitions/me/{requisition_id}';
+};
+
+export type RequisitionsMyGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type RequisitionsMyGetError = RequisitionsMyGetErrors[keyof RequisitionsMyGetErrors];
+
+export type RequisitionsMyGetResponses = {
+    200: Requisition;
+};
+
+export type RequisitionsMyGetResponse = RequisitionsMyGetResponses[keyof RequisitionsMyGetResponses];
+
+export type RequisitionsMyUpdateData = {
+    body?: PatchedRequisitionWrite;
+    path: {
+        requisition_id: string;
+    };
+    query?: never;
+    url: '/api/v1/requisitions/me/{requisition_id}';
+};
+
+export type RequisitionsMyUpdateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type RequisitionsMyUpdateError = RequisitionsMyUpdateErrors[keyof RequisitionsMyUpdateErrors];
+
+export type RequisitionsMyUpdateResponses = {
+    200: Requisition;
+};
+
+export type RequisitionsMyUpdateResponse = RequisitionsMyUpdateResponses[keyof RequisitionsMyUpdateResponses];
+
+export type RequisitionsMyAttachData = {
+    body: RequisitionAttach;
+    path: {
+        requisition_id: string;
+    };
+    query?: never;
+    url: '/api/v1/requisitions/me/{requisition_id}/attachments';
+};
+
+export type RequisitionsMyAttachErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type RequisitionsMyAttachError = RequisitionsMyAttachErrors[keyof RequisitionsMyAttachErrors];
+
+export type RequisitionsMyAttachResponses = {
+    200: Requisition;
+};
+
+export type RequisitionsMyAttachResponse = RequisitionsMyAttachResponses[keyof RequisitionsMyAttachResponses];
+
+export type RequisitionsMyCancelData = {
+    body?: never;
+    path: {
+        requisition_id: string;
+    };
+    query?: never;
+    url: '/api/v1/requisitions/me/{requisition_id}/cancel';
+};
+
+export type RequisitionsMyCancelErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type RequisitionsMyCancelError = RequisitionsMyCancelErrors[keyof RequisitionsMyCancelErrors];
+
+export type RequisitionsMyCancelResponses = {
+    200: Requisition;
+};
+
+export type RequisitionsMyCancelResponse = RequisitionsMyCancelResponses[keyof RequisitionsMyCancelResponses];
+
+export type RequisitionsMyCommentData = {
+    body: RequisitionCommentWrite;
+    path: {
+        requisition_id: string;
+    };
+    query?: never;
+    url: '/api/v1/requisitions/me/{requisition_id}/comments';
+};
+
+export type RequisitionsMyCommentErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type RequisitionsMyCommentError = RequisitionsMyCommentErrors[keyof RequisitionsMyCommentErrors];
+
+export type RequisitionsMyCommentResponses = {
+    200: Requisition;
+};
+
+export type RequisitionsMyCommentResponse = RequisitionsMyCommentResponses[keyof RequisitionsMyCommentResponses];
+
+export type RequisitionsMyResubmitData = {
+    body?: RequisitionWrite;
+    path: {
+        requisition_id: string;
+    };
+    query?: never;
+    url: '/api/v1/requisitions/me/{requisition_id}/resubmit';
+};
+
+export type RequisitionsMyResubmitErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type RequisitionsMyResubmitError = RequisitionsMyResubmitErrors[keyof RequisitionsMyResubmitErrors];
+
+export type RequisitionsMyResubmitResponses = {
+    200: Requisition;
+    201: Requisition;
+};
+
+export type RequisitionsMyResubmitResponse = RequisitionsMyResubmitResponses[keyof RequisitionsMyResubmitResponses];
+
+export type RequisitionsMySubmitData = {
+    body?: never;
+    path: {
+        requisition_id: string;
+    };
+    query?: never;
+    url: '/api/v1/requisitions/me/{requisition_id}/submit';
+};
+
+export type RequisitionsMySubmitErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type RequisitionsMySubmitError = RequisitionsMySubmitErrors[keyof RequisitionsMySubmitErrors];
+
+export type RequisitionsMySubmitResponses = {
+    200: Requisition;
+};
+
+export type RequisitionsMySubmitResponse = RequisitionsMySubmitResponses[keyof RequisitionsMySubmitResponses];
+
+export type RequisitionsReportSummaryData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Department ID
+         */
+        department?: string;
+        /**
+         * First day (YYYY-MM-DD)
+         */
+        from?: string;
+        /**
+         * type (default), department, status or month
+         */
+        group?: string;
+        /**
+         * Type ID
+         */
+        requisition_type?: string;
+        /**
+         * Last day (YYYY-MM-DD)
+         */
+        to?: string;
+    };
+    url: '/api/v1/requisitions/reports/summary';
+};
+
+export type RequisitionsReportSummaryErrors = {
+    /**
+     * INVALID_FILTER
+     */
+    400: ErrorResponse;
+};
+
+export type RequisitionsReportSummaryError = RequisitionsReportSummaryErrors[keyof RequisitionsReportSummaryErrors];
+
+export type RequisitionsReportSummaryResponses = {
+    200: RequisitionReport;
+};
+
+export type RequisitionsReportSummaryResponse = RequisitionsReportSummaryResponses[keyof RequisitionsReportSummaryResponses];
+
+export type RequisitionsReportExportData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Department ID
+         */
+        department?: string;
+        /**
+         * First day (YYYY-MM-DD)
+         */
+        from?: string;
+        /**
+         * type (default), department, status or month
+         */
+        group?: string;
+        /**
+         * Type ID
+         */
+        requisition_type?: string;
+        /**
+         * Last day (YYYY-MM-DD)
+         */
+        to?: string;
+    };
+    url: '/api/v1/requisitions/reports/summary/export';
+};
+
+export type RequisitionsReportExportErrors = {
+    /**
+     * INVALID_FILTER
+     */
+    400: ErrorResponse;
+};
+
+export type RequisitionsReportExportError = RequisitionsReportExportErrors[keyof RequisitionsReportExportErrors];
+
+export type RequisitionsReportExportResponses = {
+    200: string;
+};
+
+export type RequisitionsReportExportResponse = RequisitionsReportExportResponses[keyof RequisitionsReportExportResponses];
+
+export type RequisitionTypesListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Include inactive types (managers only)
+         */
+        include_inactive?: boolean;
+    };
+    url: '/api/v1/requisitions/types';
+};
+
+export type RequisitionTypesListResponses = {
+    200: Array<RequisitionType>;
+};
+
+export type RequisitionTypesListResponse = RequisitionTypesListResponses[keyof RequisitionTypesListResponses];
+
+export type RequisitionTypesCreateData = {
+    body?: RequisitionTypeWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/requisitions/types';
+};
+
+export type RequisitionTypesCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type RequisitionTypesCreateError = RequisitionTypesCreateErrors[keyof RequisitionTypesCreateErrors];
+
+export type RequisitionTypesCreateResponses = {
+    201: RequisitionType;
+};
+
+export type RequisitionTypesCreateResponse = RequisitionTypesCreateResponses[keyof RequisitionTypesCreateResponses];
+
+export type RequisitionTypesDeleteData = {
+    body?: never;
+    path: {
+        type_id: string;
+    };
+    query?: never;
+    url: '/api/v1/requisitions/types/{type_id}';
+};
+
+export type RequisitionTypesDeleteErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * DEPENDENCY_VIOLATION
+     */
+    409: ErrorResponse;
+};
+
+export type RequisitionTypesDeleteError = RequisitionTypesDeleteErrors[keyof RequisitionTypesDeleteErrors];
+
+export type RequisitionTypesDeleteResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type RequisitionTypesDeleteResponse = RequisitionTypesDeleteResponses[keyof RequisitionTypesDeleteResponses];
+
+export type RequisitionTypesGetData = {
+    body?: never;
+    path: {
+        type_id: string;
+    };
+    query?: never;
+    url: '/api/v1/requisitions/types/{type_id}';
+};
+
+export type RequisitionTypesGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type RequisitionTypesGetError = RequisitionTypesGetErrors[keyof RequisitionTypesGetErrors];
+
+export type RequisitionTypesGetResponses = {
+    200: RequisitionType;
+};
+
+export type RequisitionTypesGetResponse = RequisitionTypesGetResponses[keyof RequisitionTypesGetResponses];
+
+export type RequisitionTypesUpdateData = {
+    body?: PatchedRequisitionTypeWrite;
+    path: {
+        type_id: string;
+    };
+    query?: never;
+    url: '/api/v1/requisitions/types/{type_id}';
+};
+
+export type RequisitionTypesUpdateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type RequisitionTypesUpdateError = RequisitionTypesUpdateErrors[keyof RequisitionTypesUpdateErrors];
+
+export type RequisitionTypesUpdateResponses = {
+    200: RequisitionType;
+};
+
+export type RequisitionTypesUpdateResponse = RequisitionTypesUpdateResponses[keyof RequisitionTypesUpdateResponses];
 
 export type RoleAssignmentsListData = {
     body?: never;
@@ -7949,6 +9944,518 @@ export type SystemInfoResponses = {
 };
 
 export type SystemInfoResponse = SystemInfoResponses[keyof SystemInfoResponses];
+
+export type TasksListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Employee ID
+         */
+        assignee?: string;
+        /**
+         * Department ID
+         */
+        department?: string;
+        /**
+         * Only open tasks past their due date
+         */
+        overdue?: boolean;
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+        /**
+         * A priority
+         */
+        priority?: string;
+        /**
+         * Words in the title
+         */
+        q?: string;
+        /**
+         * A status
+         */
+        status?: string;
+    };
+    url: '/api/v1/tasks';
+};
+
+export type TasksListResponses = {
+    200: TaskScopedPage;
+};
+
+export type TasksListResponse = TasksListResponses[keyof TasksListResponses];
+
+export type TasksCreateData = {
+    body?: TaskWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/tasks';
+};
+
+export type TasksCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type TasksCreateError = TasksCreateErrors[keyof TasksCreateErrors];
+
+export type TasksCreateResponses = {
+    201: Task;
+};
+
+export type TasksCreateResponse = TasksCreateResponses[keyof TasksCreateResponses];
+
+export type TasksDeleteData = {
+    body?: never;
+    path: {
+        task_id: string;
+    };
+    query?: never;
+    url: '/api/v1/tasks/{task_id}';
+};
+
+export type TasksDeleteErrors = {
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type TasksDeleteError = TasksDeleteErrors[keyof TasksDeleteErrors];
+
+export type TasksDeleteResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type TasksDeleteResponse = TasksDeleteResponses[keyof TasksDeleteResponses];
+
+export type TasksGetData = {
+    body?: never;
+    path: {
+        task_id: string;
+    };
+    query?: never;
+    url: '/api/v1/tasks/{task_id}';
+};
+
+export type TasksGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type TasksGetError = TasksGetErrors[keyof TasksGetErrors];
+
+export type TasksGetResponses = {
+    200: Task;
+};
+
+export type TasksGetResponse = TasksGetResponses[keyof TasksGetResponses];
+
+export type TasksUpdateData = {
+    body?: PatchedTaskWrite;
+    path: {
+        task_id: string;
+    };
+    query?: never;
+    url: '/api/v1/tasks/{task_id}';
+};
+
+export type TasksUpdateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type TasksUpdateError = TasksUpdateErrors[keyof TasksUpdateErrors];
+
+export type TasksUpdateResponses = {
+    200: Task;
+};
+
+export type TasksUpdateResponse = TasksUpdateResponses[keyof TasksUpdateResponses];
+
+export type TasksAttachData = {
+    body: TaskAttach;
+    path: {
+        task_id: string;
+    };
+    query?: never;
+    url: '/api/v1/tasks/{task_id}/attachments';
+};
+
+export type TasksAttachErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type TasksAttachError = TasksAttachErrors[keyof TasksAttachErrors];
+
+export type TasksAttachResponses = {
+    200: Task;
+};
+
+export type TasksAttachResponse = TasksAttachResponses[keyof TasksAttachResponses];
+
+export type TasksCommentData = {
+    body: TaskCommentWrite;
+    path: {
+        task_id: string;
+    };
+    query?: never;
+    url: '/api/v1/tasks/{task_id}/comments';
+};
+
+export type TasksCommentErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type TasksCommentError = TasksCommentErrors[keyof TasksCommentErrors];
+
+export type TasksCommentResponses = {
+    201: Task;
+};
+
+export type TasksCommentResponse = TasksCommentResponses[keyof TasksCommentResponses];
+
+export type TasksAssignableData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Part of a name or code
+         */
+        q?: string;
+    };
+    url: '/api/v1/tasks/assignable';
+};
+
+export type TasksAssignableResponses = {
+    200: Array<TaskPerson>;
+};
+
+export type TasksAssignableResponse = TasksAssignableResponses[keyof TasksAssignableResponses];
+
+export type TaskListsListData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/tasks/lists';
+};
+
+export type TaskListsListResponses = {
+    200: Array<TaskList>;
+};
+
+export type TaskListsListResponse = TaskListsListResponses[keyof TaskListsListResponses];
+
+export type TaskListsCreateData = {
+    body: TaskListWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/tasks/lists';
+};
+
+export type TaskListsCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type TaskListsCreateError = TaskListsCreateErrors[keyof TaskListsCreateErrors];
+
+export type TaskListsCreateResponses = {
+    201: TaskList;
+};
+
+export type TaskListsCreateResponse = TaskListsCreateResponses[keyof TaskListsCreateResponses];
+
+export type TaskListsOrderData = {
+    body?: TaskOrder;
+    path?: never;
+    query?: never;
+    url: '/api/v1/tasks/lists';
+};
+
+export type TaskListsOrderErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type TaskListsOrderError = TaskListsOrderErrors[keyof TaskListsOrderErrors];
+
+export type TaskListsOrderResponses = {
+    200: Array<TaskList>;
+};
+
+export type TaskListsOrderResponse = TaskListsOrderResponses[keyof TaskListsOrderResponses];
+
+export type TaskListsDeleteData = {
+    body?: never;
+    path: {
+        list_id: string;
+    };
+    query?: never;
+    url: '/api/v1/tasks/lists/{list_id}';
+};
+
+export type TaskListsDeleteErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type TaskListsDeleteError = TaskListsDeleteErrors[keyof TaskListsDeleteErrors];
+
+export type TaskListsDeleteResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type TaskListsDeleteResponse = TaskListsDeleteResponses[keyof TaskListsDeleteResponses];
+
+export type TaskListsRenameData = {
+    body?: PatchedTaskListWrite;
+    path: {
+        list_id: string;
+    };
+    query?: never;
+    url: '/api/v1/tasks/lists/{list_id}';
+};
+
+export type TaskListsRenameErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type TaskListsRenameError = TaskListsRenameErrors[keyof TaskListsRenameErrors];
+
+export type TaskListsRenameResponses = {
+    200: TaskList;
+};
+
+export type TaskListsRenameResponse = TaskListsRenameResponses[keyof TaskListsRenameResponses];
+
+export type TaskListsAddTaskData = {
+    body?: TaskOrder;
+    path: {
+        list_id: string;
+    };
+    query?: never;
+    url: '/api/v1/tasks/lists/{list_id}/items';
+};
+
+export type TaskListsAddTaskErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type TaskListsAddTaskError = TaskListsAddTaskErrors[keyof TaskListsAddTaskErrors];
+
+export type TaskListsAddTaskResponses = {
+    200: TaskList;
+};
+
+export type TaskListsAddTaskResponse = TaskListsAddTaskResponses[keyof TaskListsAddTaskResponses];
+
+export type TaskListsOrderTasksData = {
+    body?: TaskOrder;
+    path: {
+        list_id: string;
+    };
+    query?: never;
+    url: '/api/v1/tasks/lists/{list_id}/items';
+};
+
+export type TaskListsOrderTasksErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type TaskListsOrderTasksError = TaskListsOrderTasksErrors[keyof TaskListsOrderTasksErrors];
+
+export type TaskListsOrderTasksResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type TaskListsOrderTasksResponse = TaskListsOrderTasksResponses[keyof TaskListsOrderTasksResponses];
+
+export type TaskListsRemoveTaskData = {
+    body?: never;
+    path: {
+        list_id: string;
+        task_id: string;
+    };
+    query?: never;
+    url: '/api/v1/tasks/lists/{list_id}/items/{task_id}';
+};
+
+export type TaskListsRemoveTaskErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type TaskListsRemoveTaskError = TaskListsRemoveTaskErrors[keyof TaskListsRemoveTaskErrors];
+
+export type TaskListsRemoveTaskResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type TaskListsRemoveTaskResponse = TaskListsRemoveTaskResponses[keyof TaskListsRemoveTaskResponses];
+
+export type TasksMyListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * List ID (view=list)
+         */
+        list?: string;
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+        /**
+         * A priority
+         */
+        priority?: string;
+        /**
+         * Words in the title
+         */
+        q?: string;
+        /**
+         * A status
+         */
+        status?: string;
+        /**
+         * today, upcoming, overdue, assigned_by_me, watching, list or all
+         */
+        view?: string;
+    };
+    url: '/api/v1/tasks/me';
+};
+
+export type TasksMyListResponses = {
+    200: TaskPage;
+};
+
+export type TasksMyListResponse = TasksMyListResponses[keyof TasksMyListResponses];
+
+export type TasksReportSummaryData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Department ID
+         */
+        department?: string;
+        /**
+         * status (default), assignee, department or priority
+         */
+        group?: string;
+    };
+    url: '/api/v1/tasks/reports/summary';
+};
+
+export type TasksReportSummaryErrors = {
+    /**
+     * INVALID_FILTER
+     */
+    400: ErrorResponse;
+};
+
+export type TasksReportSummaryError = TasksReportSummaryErrors[keyof TasksReportSummaryErrors];
+
+export type TasksReportSummaryResponses = {
+    200: TaskReport;
+};
+
+export type TasksReportSummaryResponse = TasksReportSummaryResponses[keyof TasksReportSummaryResponses];
+
+export type TasksReportExportData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Department ID
+         */
+        department?: string;
+        /**
+         * status (default), assignee, department or priority
+         */
+        group?: string;
+    };
+    url: '/api/v1/tasks/reports/summary/export';
+};
+
+export type TasksReportExportErrors = {
+    /**
+     * INVALID_FILTER
+     */
+    400: ErrorResponse;
+};
+
+export type TasksReportExportError = TasksReportExportErrors[keyof TasksReportExportErrors];
+
+export type TasksReportExportResponses = {
+    200: string;
+};
+
+export type TasksReportExportResponse = TasksReportExportResponses[keyof TasksReportExportResponses];
 
 export type UsersListData = {
     body?: never;

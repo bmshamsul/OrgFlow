@@ -151,8 +151,18 @@ def test_production_registry() -> None:
     assert {k for k, v in kinds.items() if v == "core"} == core
     assert {k for k, v in kinds.items() if v == "optional"} == optional
     # Optional modules still waiting for their phase are metadata only and grant no permission;
-    # Leave (P2-A), HR (P2-B) and Attendance (P2-D) are built in Phase 2, Payroll in Phase 3.
-    built = {"leave", "hr", "attendance", "payroll"}
+    # Leave (P2-A), HR (P2-B) and Attendance (P2-D) are built in Phase 2, Payroll in Phase 3 and
+    # Requisitions, Tasks, Projects and Forms in Phase 4.
+    built = {
+        "leave",
+        "hr",
+        "attendance",
+        "payroll",
+        "requisitions",
+        "tasks",
+        "projects",
+        "forms",
+    }
     assert all(
         not registry.get(k).available and not registry.get(k).permissions for k in optional - built
     )
@@ -162,6 +172,8 @@ def test_production_registry() -> None:
     assert registry.get("payroll").available and registry.get("payroll").permissions
     assert registry.get("payroll").requires == ("people",)  # Payroll never requires Attendance
     assert "attendance" in registry.get("payroll").optional
+    for key in ("requisitions", "tasks", "projects", "forms"):
+        assert registry.get(key).available and registry.get(key).permissions
     assert registry.get("projects").requires == ("tasks",)
     assert not any(key.startswith("dummy") for key in kinds)
 

@@ -30,6 +30,8 @@ export const MANY_CHOICES = 7;
 export const FIELD_FILE_PURPOSE = "hr.field_file";
 
 type Props = {
+  /** Where an uploaded file of a ``file`` field is stored (default: HR field files). */
+  filePurpose?: string;
   field: HrFieldDef;
   value: DraftValue | undefined;
   onChange: (value: DraftValue) => void;
@@ -37,7 +39,14 @@ type Props = {
   disabled?: boolean;
 };
 
-export function DynamicField({ field, value, onChange, error, disabled = false }: Props) {
+export function DynamicField({
+  field,
+  value,
+  onChange,
+  error,
+  disabled = false,
+  filePurpose,
+}: Props) {
   const hint = field.help_text || undefined;
   const common = {
     label: field.label,
@@ -116,7 +125,9 @@ export function DynamicField({ field, value, onChange, error, disabled = false }
     case "country":
       return <CountryField {...props(field, value, onChange, error, disabled)} />;
     case "file":
-      return <FileField {...props(field, value, onChange, error, disabled)} />;
+      return (
+        <FileField {...props(field, value, onChange, error, disabled)} filePurpose={filePurpose} />
+      );
     default:
       return (
         <TextField
@@ -406,12 +417,12 @@ export function FileChooser({
   );
 }
 
-function FileField({ field, value, onChange, error, disabled }: Props) {
+function FileField({ field, value, onChange, error, disabled, filePurpose }: Props) {
   return (
     <FileChooser
       label={field.label}
       hint={field.help_text || undefined}
-      purpose={FIELD_FILE_PURPOSE}
+      purpose={filePurpose ?? FIELD_FILE_PURPOSE}
       value={value && typeof value === "object" && !Array.isArray(value) ? value : null}
       onChange={onChange}
       error={error}

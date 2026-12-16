@@ -18,6 +18,7 @@ pytest_plugins = [
     "tests.hr_world",  # fixture: hw
     "tests.attendance_world",  # fixture: aw
     "tests.pay_world",  # fixture: pw
+    "tests.p4_world",  # fixture: p4 (Phase 4 modules enabled)
 ]
 
 

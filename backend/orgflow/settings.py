@@ -38,6 +38,10 @@ INSTALLED_APPS = [
     "orgflow.modules.hr",
     "orgflow.modules.attendance",
     "orgflow.modules.payroll",
+    "orgflow.modules.requisitions",
+    "orgflow.modules.tasks",
+    "orgflow.modules.projects",
+    "orgflow.modules.forms",
 ]
 
 # Production registry: platform services, core capabilities and the optional business modules.
