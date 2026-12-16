@@ -1066,6 +1066,283 @@ MATRIX: dict[tuple[str, str], Spec] = {
     ("GET", "api/v1/attendance/inputs"): Spec(
         "list", "attendance.report.view", path=lambda c, i: V + "attendance/inputs"
     ),
+    # payroll (Phase 3): sensitive; the Administrator holds none of these permissions
+    **{
+        (m, f"api/v1/{route}"): Spec("skip", reason=reason)
+        for m, route, reason in (
+            ("POST", "payroll/imports", "covered by test_payroll_imports.py (multipart upload)"),
+            (
+                "POST",
+                "payroll/imports/<str:batch_id>/validate",
+                "covered by test_payroll_imports.py (reads the stored file)",
+            ),
+            (
+                "POST",
+                "payroll/imports/<str:batch_id>/commit",
+                "covered by test_payroll_imports.py (reads the stored file)",
+            ),
+            (
+                "GET",
+                "payroll/employees/<str:employee_id>/payslips",
+                "covered by test_payroll_payslips.py (own or scoped; others get 404)",
+            ),
+            (
+                "GET",
+                "payroll/payslips/<str:payslip_id>",
+                "covered by test_payroll_payslips.py (own or scoped; others get 404)",
+            ),
+            (
+                "GET",
+                "payroll/payslips/<str:payslip_id>/download",
+                "covered by test_payroll_payslips.py (needs a stored PDF)",
+            ),
+        )
+    },
+    ("GET", "api/v1/payroll/components"): Spec(
+        "org", "payroll.component.manage", path=lambda c, i: V + "payroll/components"
+    ),
+    ("POST", "api/v1/payroll/components"): Spec(
+        "org",
+        "payroll.component.manage",
+        path=lambda c, i: V + "payroll/components",
+        data=lambda c, i: {
+            "code": "NEW1",
+            "name": "New",
+            "kind": "earning",
+            "calculation": "fixed",
+            "default_amount": "10",
+        },
+        ok=201,
+        writes=True,
+    ),
+    ("GET", "api/v1/payroll/components/<str:component_id>"): Spec(
+        "org",
+        "payroll.component.manage",
+        path=lambda c, i: f"{V}payroll/components/{c.target['pay_component'].pk}",
+    ),
+    ("PATCH", "api/v1/payroll/components/<str:component_id>"): Spec(
+        "org",
+        "payroll.component.manage",
+        path=lambda c, i: f"{V}payroll/components/{c.target['pay_component'].pk}",
+        data=lambda c, i: {"name": "Renamed"},
+        writes=True,
+    ),
+    ("DELETE", "api/v1/payroll/components/<str:component_id>"): Spec(
+        "org",
+        "payroll.component.manage",
+        path=lambda c, i: f"{V}payroll/components/{c.target['pay_spare_component'].pk}",
+        ok=204,
+        writes=True,
+    ),
+    ("GET", "api/v1/payroll/structures"): Spec(
+        "org", "payroll.structure.manage", path=lambda c, i: V + "payroll/structures"
+    ),
+    ("POST", "api/v1/payroll/structures"): Spec(
+        "org",
+        "payroll.structure.manage",
+        path=lambda c, i: V + "payroll/structures",
+        data=lambda c, i: {"name": "Second", "lines": []},
+        ok=201,
+        writes=True,
+    ),
+    ("GET", "api/v1/payroll/structures/<str:structure_id>"): Spec(
+        "org",
+        "payroll.structure.manage",
+        path=lambda c, i: f"{V}payroll/structures/{c.target['pay_structure'].pk}",
+    ),
+    ("PATCH", "api/v1/payroll/structures/<str:structure_id>"): Spec(
+        "org",
+        "payroll.structure.manage",
+        path=lambda c, i: f"{V}payroll/structures/{c.target['pay_structure'].pk}",
+        data=lambda c, i: {"description": "Updated"},
+        writes=True,
+    ),
+    ("DELETE", "api/v1/payroll/structures/<str:structure_id>"): Spec(
+        "org",
+        "payroll.structure.manage",
+        path=lambda c, i: f"{V}payroll/structures/{c.target['pay_spare_structure'].pk}",
+        ok=204,
+        writes=True,
+    ),
+    ("GET", "api/v1/payroll/salaries"): Spec(
+        "list", "payroll.salary.view", path=lambda c, i: V + "payroll/salaries"
+    ),
+    ("GET", "api/v1/payroll/employees/<str:employee_id>/salary"): Spec(
+        "record",
+        "payroll.salary.view",
+        path=lambda c, i: f"{V}payroll/employees/{emp(c, i).pk}/salary",
+    ),
+    ("POST", "api/v1/payroll/employees/<str:employee_id>/salary"): Spec(
+        "record",
+        "payroll.salary.manage",
+        path=lambda c, i: f"{V}payroll/employees/{emp(c, i).pk}/salary",
+        data=lambda c, i: {
+            "structure_id": str(c.target["pay_structure"].pk),
+            "basic": "1000",
+            "effective_from": "2032-01-01",
+        },
+        ok=201,
+        writes=True,
+    ),
+    ("GET", "api/v1/payroll/runs"): Spec(
+        "org", "payroll.run.view", path=lambda c, i: V + "payroll/runs"
+    ),
+    ("POST", "api/v1/payroll/runs"): Spec(
+        "org",
+        "payroll.run.process",
+        path=lambda c, i: V + "payroll/runs",
+        data=lambda c, i: {"year": 2031, "month": 4},
+        ok=201,
+        writes=True,
+    ),
+    ("GET", "api/v1/payroll/runs/<str:run_id>"): Spec(
+        "org",
+        "payroll.run.view",
+        path=lambda c, i: f"{V}payroll/runs/{c.target['pay_run'].pk}",
+    ),
+    ("DELETE", "api/v1/payroll/runs/<str:run_id>"): Spec(
+        "org",
+        "payroll.run.process",
+        path=lambda c, i: f"{V}payroll/runs/{c.target['pay_run'].pk}",
+        ok=204,
+        writes=True,
+    ),
+    ("POST", "api/v1/payroll/runs/<str:run_id>/calculate"): Spec(
+        "org",
+        "payroll.run.process",
+        path=lambda c, i: f"{V}payroll/runs/{c.target['pay_run'].pk}/calculate",
+        writes=True,
+    ),
+    ("POST", "api/v1/payroll/runs/<str:run_id>/finalize"): Spec(
+        "org",
+        "payroll.run.finalize",
+        path=lambda c, i: f"{V}payroll/runs/{c.target['pay_run'].pk}/finalize",
+        data=lambda c, i: {},
+        writes=True,
+    ),
+    ("POST", "api/v1/payroll/runs/<str:run_id>/publish"): Spec(
+        "org",
+        "payroll.run.finalize",
+        path=lambda c, i: f"{V}payroll/runs/{c.target['pay_final'].pk}/publish",
+        ok=202,
+        writes=True,
+    ),
+    ("GET", "api/v1/payroll/runs/<str:run_id>/lines"): Spec(
+        "list",
+        "payroll.run.view",
+        path=lambda c, i: f"{V}payroll/runs/{c.target['pay_run'].pk}/lines",
+    ),
+    ("GET", "api/v1/payroll/runs/<str:run_id>/lines/<str:line_id>"): Spec(
+        "record",
+        "payroll.run.view",
+        path=lambda c, i: (
+            f"{V}payroll/runs/{c.target['pay_run'].pk}/lines/"
+            f"{c.target['pay_line_hana' if i else 'pay_line_carol'].pk}"
+        ),
+    ),
+    ("GET", "api/v1/payroll/runs/<str:run_id>/adjustments"): Spec(
+        "list",
+        "payroll.run.view",
+        path=lambda c, i: f"{V}payroll/runs/{c.target['pay_run'].pk}/adjustments",
+    ),
+    ("POST", "api/v1/payroll/runs/<str:run_id>/adjustments"): Spec(
+        "org",
+        "payroll.run.process",
+        path=lambda c, i: f"{V}payroll/runs/{c.target['pay_run'].pk}/adjustments",
+        data=lambda c, i: {
+            "employee_id": str(c.target["hana"].pk),
+            "kind": "earning",
+            "label": "Bonus",
+            "amount": "100",
+        },
+        ok=201,
+        writes=True,
+    ),
+    ("DELETE", "api/v1/payroll/runs/<str:run_id>/adjustments/<str:adjustment_id>"): Spec(
+        "org",
+        "payroll.run.process",
+        path=lambda c, i: (
+            f"{V}payroll/runs/{c.target['pay_run'].pk}/adjustments/{c.target['pay_adjustment'].pk}"
+        ),
+        ok=204,
+        writes=True,
+    ),
+    ("GET", "api/v1/payroll/periods/<str:month>/inputs"): Spec(
+        "list", "payroll.input.manage", path=lambda c, i: V + "payroll/periods/2031-03/inputs"
+    ),
+    ("PUT", "api/v1/payroll/periods/<str:month>/inputs"): Spec(
+        "record",
+        "payroll.input.manage",
+        path=lambda c, i: V + "payroll/periods/2031-03/inputs",
+        data=lambda c, i: {"rows": [{"employee_id": str(emp(c, i).pk), "absent_days": "1"}]},
+        writes=True,
+    ),
+    ("GET", "api/v1/payroll/import-fields"): Spec(
+        "org", "payroll.import.manage", path=lambda c, i: V + "payroll/import-fields"
+    ),
+    ("GET", "api/v1/payroll/import-templates"): Spec(
+        "org", "payroll.import.manage", path=lambda c, i: V + "payroll/import-templates"
+    ),
+    ("POST", "api/v1/payroll/import-templates"): Spec(
+        "org",
+        "payroll.import.manage",
+        path=lambda c, i: V + "payroll/import-templates",
+        data=lambda c, i: {
+            "name": "Second template",
+            "kind": "attendance",
+            "column_mapping": {"employee_code": "Code", "present_days": "Present"},
+        },
+        ok=201,
+        writes=True,
+    ),
+    ("GET", "api/v1/payroll/import-templates/<str:template_id>"): Spec(
+        "org",
+        "payroll.import.manage",
+        path=lambda c, i: f"{V}payroll/import-templates/{c.target['pay_template'].pk}",
+    ),
+    ("PATCH", "api/v1/payroll/import-templates/<str:template_id>"): Spec(
+        "org",
+        "payroll.import.manage",
+        path=lambda c, i: f"{V}payroll/import-templates/{c.target['pay_template'].pk}",
+        data=lambda c, i: {"name": "Renamed template"},
+        writes=True,
+    ),
+    ("DELETE", "api/v1/payroll/import-templates/<str:template_id>"): Spec(
+        "org",
+        "payroll.import.manage",
+        path=lambda c, i: f"{V}payroll/import-templates/{c.target['pay_template'].pk}",
+        ok=204,
+        writes=True,
+    ),
+    ("GET", "api/v1/payroll/imports"): Spec(
+        "org", "payroll.import.manage", path=lambda c, i: V + "payroll/imports"
+    ),
+    ("GET", "api/v1/payroll/imports/<str:batch_id>"): Spec(
+        "org",
+        "payroll.import.manage",
+        path=lambda c, i: f"{V}payroll/imports/{c.target['pay_batch'].pk}",
+    ),
+    ("GET", "api/v1/payroll/me/payslips"): Spec(
+        "authenticated", path=lambda c, i: V + "payroll/me/payslips"
+    ),
+    ("GET", "api/v1/payroll/reports/run-summary"): Spec(
+        "list",
+        "payroll.report.view",
+        path=lambda c, i: f"{V}payroll/reports/run-summary?run={c.target['pay_run'].pk}",
+    ),
+    ("GET", "api/v1/payroll/reports/components"): Spec(
+        "list",
+        "payroll.report.view",
+        path=lambda c, i: f"{V}payroll/reports/components?run={c.target['pay_run'].pk}",
+    ),
+    ("GET", "api/v1/payroll/reports/month-over-month"): Spec(
+        "list", "payroll.report.view", path=lambda c, i: V + "payroll/reports/month-over-month"
+    ),
+    ("GET", "api/v1/payroll/reports/export"): Spec(
+        "list",
+        "payroll.report.view",
+        path=lambda c, i: f"{V}payroll/reports/export?report=lines&run={c.target['pay_run'].pk}",
+    ),
 }
 
 
@@ -1137,6 +1414,7 @@ def _ctx() -> Ctx:
     _leave_setup(c)
     _hr_setup(c)
     _attendance_setup(c)
+    _payroll_setup(c)
     c.target["failed_job"] = _failed_job()
     return c
 
@@ -1217,6 +1495,91 @@ def _hr_setup(c: Ctx) -> None:
         c.target[key] = hr_onboarding.start_checklist(
             who.pk, c.target["hr_template"].pk, actor=SYSTEM_ACTOR
         )
+
+
+def _payroll_setup(c: Ctx) -> None:
+    """Payroll enabled with a currency, components, a structure, salaries for Hana (in scope of
+    the holder) and Carol (outside it), a finalized run with payslips for February 2031 and a
+    calculated run with an adjustment for March 2031."""
+    import uuid
+
+    from orgflow.common import clock
+    from orgflow.modules.audit.interface import SYSTEM_ACTOR
+    from orgflow.modules.modules import services as module_services
+    from orgflow.modules.organization import interface as org
+    from orgflow.modules.payroll import config as pay_config
+    from orgflow.modules.payroll import importing as pay_importing
+    from orgflow.modules.payroll import inputs as pay_inputs
+    from orgflow.modules.payroll import runs as pay_runs
+    from orgflow.modules.payroll.models import ImportBatch, Payslip, RunLine
+
+    org.update_organization({"base_currency": "USD"})
+    module_services.set_module("payroll", True, actor=SYSTEM_ACTOR)
+    hra = pay_config.create_component(
+        {
+            "code": "HRA",
+            "name": "House rent",
+            "kind": "earning",
+            "calculation": "percent_of_basic",
+            "default_percent": "50",
+        }
+    )
+    c.target["pay_component"] = hra
+    c.target["pay_spare_component"] = pay_config.create_component(
+        {"code": "SPARE", "name": "Spare", "kind": "earning", "calculation": "fixed"}
+    )
+    structure = pay_config.create_structure(
+        {"name": "Standard", "lines": [{"component_id": str(hra.pk)}]}
+    )
+    c.target["pay_structure"] = structure
+    c.target["pay_spare_structure"] = pay_config.create_structure({"name": "Spare", "lines": []})
+    for who in (c.target["hana"], c.w.employees["carol"]):
+        pay_config.assign_salary(
+            who.pk,
+            {
+                "structure_id": str(structure.pk),
+                "basic": "1000",
+                "effective_from": "2030-01-01",
+            },
+        )
+    final = pay_runs.create_run(2031, 2)
+    pay_runs.calculate_now(final.pk)
+    pay_runs.finalize_run(final.pk)
+    c.target["pay_final"] = final
+    for line in RunLine.objects.filter(run=final):
+        Payslip.objects.create(run_line=line, file_id=uuid.uuid4(), published_at=clock.now())
+    run = pay_runs.create_run(2031, 3)
+    c.target["pay_adjustment"] = pay_runs.add_adjustment(
+        run.pk,
+        {
+            "employee_id": str(c.target["hana"].pk),
+            "kind": "earning",
+            "label": "Spot bonus",
+            "amount": "50",
+        },
+    )
+    pay_runs.calculate_now(run.pk)
+    c.target["pay_run"] = run
+    for who, key in (
+        (c.target["hana"], "pay_line_hana"),
+        (c.w.employees["carol"], "pay_line_carol"),
+    ):
+        c.target[key] = RunLine.objects.get(run=run, employee=who)
+    c.target["pay_template"] = pay_importing.create_template(
+        {
+            "name": "Monthly sheet",
+            "kind": "attendance",
+            "column_mapping": {"employee_code": "Code", "absent_days": "Absent"},
+        }
+    )
+    c.target["pay_batch"] = ImportBatch.objects.create(
+        kind="attendance",
+        period=pay_inputs.get_or_create_period(2031, 3),
+        file_id=uuid.uuid4(),
+        original_name="march.csv",
+        file_type="csv",
+        uploaded_by=c.w.users["alice"],
+    )
 
 
 def _days_ago(days: int, time: str) -> str:

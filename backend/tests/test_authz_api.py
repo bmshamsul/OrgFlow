@@ -266,6 +266,20 @@ def test_sensitive_access_report(w: World, business: ModuleRegistry) -> None:
         "hr.field.manage": set(),
         "hr.private.update": set(),
         "hr.document_private.view": set(),
+        **{
+            f"payroll.{code}": set()
+            for code in (
+                "salary.view",
+                "salary.manage",
+                "input.manage",
+                "import.manage",
+                "run.view",
+                "run.process",
+                "run.finalize",
+                "payslip.view",
+                "report.view",
+            )
+        },
     }
 
 

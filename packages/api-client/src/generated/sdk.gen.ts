@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { ApprovalsApproveData, ApprovalsApproveErrors, ApprovalsApproveResponses, ApprovalsCancelData, ApprovalsCancelErrors, ApprovalsCancelResponses, ApprovalsCommentData, ApprovalsCommentErrors, ApprovalsCommentResponses, ApprovalsGetData, ApprovalsGetErrors, ApprovalsGetResponses, ApprovalsHistoryData, ApprovalsHistoryResponses, ApprovalsInboxData, ApprovalsInboxResponses, ApprovalsRejectData, ApprovalsRejectErrors, ApprovalsRejectResponses, ApprovalWorkflowsGetData, ApprovalWorkflowsGetErrors, ApprovalWorkflowsGetResponses, ApprovalWorkflowsListData, ApprovalWorkflowsListResponses, ApprovalWorkflowsPutData, ApprovalWorkflowsPutErrors, ApprovalWorkflowsPutResponses, AttendanceBoardData, AttendanceBoardErrors, AttendanceBoardResponses, AttendanceCorrectionsCancelData, AttendanceCorrectionsCancelErrors, AttendanceCorrectionsCancelResponses, AttendanceCorrectionsCreateData, AttendanceCorrectionsCreateErrors, AttendanceCorrectionsCreateResponses, AttendanceCorrectionsGetData, AttendanceCorrectionsGetErrors, AttendanceCorrectionsGetResponses, AttendanceCorrectionsListData, AttendanceCorrectionsListResponses, AttendanceEmployeeHistoryData, AttendanceEmployeeHistoryErrors, AttendanceEmployeeHistoryResponses, AttendanceEmployeeRecordCreateData, AttendanceEmployeeRecordCreateErrors, AttendanceEmployeeRecordCreateResponses, AttendanceGeofenceRemoveData, AttendanceGeofenceRemoveErrors, AttendanceGeofenceRemoveResponses, AttendanceGeofenceSetData, AttendanceGeofenceSetErrors, AttendanceGeofenceSetResponses, AttendanceGeofencesListData, AttendanceGeofencesListResponses, AttendanceInputsData, AttendanceInputsErrors, AttendanceInputsResponses, AttendanceMyCheckInData, AttendanceMyCheckInErrors, AttendanceMyCheckInResponses, AttendanceMyCheckOutData, AttendanceMyCheckOutErrors, AttendanceMyCheckOutResponses, AttendanceMyCorrectionsCancelData, AttendanceMyCorrectionsCancelErrors, AttendanceMyCorrectionsCancelResponses, AttendanceMyCorrectionsCreateData, AttendanceMyCorrectionsCreateErrors, AttendanceMyCorrectionsCreateResponses, AttendanceMyCorrectionsGetData, AttendanceMyCorrectionsGetErrors, AttendanceMyCorrectionsGetResponses, AttendanceMyCorrectionsListData, AttendanceMyCorrectionsListResponses, AttendanceMyHistoryData, AttendanceMyHistoryErrors, AttendanceMyHistoryResponses, AttendanceMyTodayData, AttendanceMyTodayErrors, AttendanceMyTodayResponses, AttendanceReportMonthlyData, AttendanceReportMonthlyErrors, AttendanceReportMonthlyExportData, AttendanceReportMonthlyExportErrors, AttendanceReportMonthlyExportResponses, AttendanceReportMonthlyResponses, AttendanceSettingsGetData, AttendanceSettingsGetResponses, AttendanceSettingsUpdateData, AttendanceSettingsUpdateErrors, AttendanceSettingsUpdateResponses, AttendanceShiftAssignmentsCreateData, AttendanceShiftAssignmentsCreateErrors, AttendanceShiftAssignmentsCreateResponses, AttendanceShiftAssignmentsDeleteData, AttendanceShiftAssignmentsDeleteErrors, AttendanceShiftAssignmentsDeleteResponses, AttendanceShiftAssignmentsEndData, AttendanceShiftAssignmentsEndErrors, AttendanceShiftAssignmentsEndResponses, AttendanceShiftAssignmentsListData, AttendanceShiftAssignmentsListResponses, AttendanceShiftsCreateData, AttendanceShiftsCreateErrors, AttendanceShiftsCreateResponses, AttendanceShiftsDeleteData, AttendanceShiftsDeleteErrors, AttendanceShiftsDeleteResponses, AttendanceShiftsGetData, AttendanceShiftsGetErrors, AttendanceShiftsGetResponses, AttendanceShiftsListData, AttendanceShiftsListResponses, AttendanceShiftsUpdateData, AttendanceShiftsUpdateErrors, AttendanceShiftsUpdateResponses, AuditEntriesListData, AuditEntriesListResponses, AuthCsrfData, AuthCsrfResponses, AuthLoginData, AuthLoginErrors, AuthLoginResponses, AuthLogoutAllData, AuthLogoutAllResponses, AuthLogoutData, AuthLogoutResponses, AuthPasswordChangeData, AuthPasswordChangeErrors, AuthPasswordChangeResponses, AuthPasswordResetConfirmData, AuthPasswordResetConfirmErrors, AuthPasswordResetConfirmResponses, AuthPasswordResetRequestData, AuthPasswordResetRequestErrors, AuthPasswordResetRequestResponses, AuthTokenData, AuthTokenErrors, AuthTokenRefreshData, AuthTokenRefreshErrors, AuthTokenRefreshResponses, AuthTokenResponses, BranchesCreateData, BranchesCreateResponses, BranchesDeactivateData, BranchesDeactivateResponses, BranchesGetData, BranchesGetErrors, BranchesGetResponses, BranchesListData, BranchesListResponses, BranchesReactivateData, BranchesReactivateResponses, BranchesUpdateData, BranchesUpdateResponses, DepartmentsCreateData, DepartmentsCreateErrors, DepartmentsCreateResponses, DepartmentsDeactivateData, DepartmentsDeactivateErrors, DepartmentsDeactivateResponses, DepartmentsGetData, DepartmentsGetErrors, DepartmentsGetResponses, DepartmentsListData, DepartmentsListResponses, DepartmentsReactivateData, DepartmentsReactivateResponses, DepartmentsUpdateData, DepartmentsUpdateErrors, DepartmentsUpdateResponses, EmployeesCreateData, EmployeesCreateErrors, EmployeesCreateResponses, EmployeesDeactivateData, EmployeesDeactivateErrors, EmployeesDeactivateResponses, EmployeesGetData, EmployeesGetErrors, EmployeesGetResponses, EmployeesListData, EmployeesListErrors, EmployeesListResponses, EmployeesManagerSuggestionsData, EmployeesManagerSuggestionsErrors, EmployeesManagerSuggestionsResponses, EmployeesNextCodeData, EmployeesNextCodeResponses, EmployeesReactivateData, EmployeesReactivateResponses, EmployeesSummaryData, EmployeesSummaryResponses, EmployeesTransferData, EmployeesTransferResponses, EmployeesUpdateData, EmployeesUpdateResponses, FeaturesDisableData, FeaturesDisableErrors, FeaturesDisableResponses, FeaturesEnableData, FeaturesEnableErrors, FeaturesEnableResponses, FilesDownloadData, FilesDownloadErrors, FilesDownloadResponses, FilesUploadData, FilesUploadErrors, FilesUploadResponses, HealthData, HealthErrors, HealthResponses, HolidaysCreateData, HolidaysCreateErrors, HolidaysCreateResponses, HolidaysDeleteData, HolidaysDeleteErrors, HolidaysDeleteResponses, HolidaysListData, HolidaysListResponses, HolidaysUpdateData, HolidaysUpdateErrors, HolidaysUpdateResponses, HrDocumentsDeleteData, HrDocumentsDeleteErrors, HrDocumentsDeleteResponses, HrDocumentsExpiringData, HrDocumentsExpiringResponses, HrDocumentsUpdateData, HrDocumentsUpdateErrors, HrDocumentsUpdateResponses, HrDocumentTypesCreateData, HrDocumentTypesCreateErrors, HrDocumentTypesCreateResponses, HrDocumentTypesDeleteData, HrDocumentTypesDeleteErrors, HrDocumentTypesDeleteResponses, HrDocumentTypesListData, HrDocumentTypesListResponses, HrDocumentTypesUpdateData, HrDocumentTypesUpdateErrors, HrDocumentTypesUpdateResponses, HrEmployeeDocumentsCreateData, HrEmployeeDocumentsCreateErrors, HrEmployeeDocumentsCreateResponses, HrEmployeeDocumentsListData, HrEmployeeDocumentsListErrors, HrEmployeeDocumentsListResponses, HrEmployeeHistoryCreateData, HrEmployeeHistoryCreateErrors, HrEmployeeHistoryCreateResponses, HrEmployeeHistoryListData, HrEmployeeHistoryListErrors, HrEmployeeHistoryListResponses, HrEmployeeOnboardingListData, HrEmployeeOnboardingListErrors, HrEmployeeOnboardingListResponses, HrEmployeeOnboardingStartData, HrEmployeeOnboardingStartErrors, HrEmployeeOnboardingStartResponses, HrEmployeeProfileGetData, HrEmployeeProfileGetErrors, HrEmployeeProfileGetResponses, HrEmployeeValuesUpdateData, HrEmployeeValuesUpdateErrors, HrEmployeeValuesUpdateResponses, HrFieldsCreateData, HrFieldsCreateErrors, HrFieldsCreateResponses, HrFieldsDeleteData, HrFieldsDeleteErrors, HrFieldsDeleteResponses, HrFieldsGetData, HrFieldsGetErrors, HrFieldsGetResponses, HrFieldsListData, HrFieldsListResponses, HrFieldsReorderData, HrFieldsReorderErrors, HrFieldsReorderResponses, HrFieldsUpdateData, HrFieldsUpdateErrors, HrFieldsUpdateResponses, HrFieldTypesListData, HrFieldTypesListResponses, HrMyDocumentsListData, HrMyDocumentsListResponses, HrMyHistoryListData, HrMyHistoryListResponses, HrMyOnboardingTasksData, HrMyOnboardingTasksResponses, HrMyProfileGetData, HrMyProfileGetResponses, HrMyValuesUpdateData, HrMyValuesUpdateErrors, HrMyValuesUpdateResponses, HrOnboardingChecklistCancelData, HrOnboardingChecklistCancelErrors, HrOnboardingChecklistCancelResponses, HrOnboardingTaskUpdateData, HrOnboardingTaskUpdateErrors, HrOnboardingTaskUpdateResponses, HrOnboardingTemplatesCreateData, HrOnboardingTemplatesCreateErrors, HrOnboardingTemplatesCreateResponses, HrOnboardingTemplatesDeleteData, HrOnboardingTemplatesDeleteErrors, HrOnboardingTemplatesDeleteResponses, HrOnboardingTemplatesGetData, HrOnboardingTemplatesGetErrors, HrOnboardingTemplatesGetResponses, HrOnboardingTemplatesListData, HrOnboardingTemplatesListResponses, HrOnboardingTemplatesUpdateData, HrOnboardingTemplatesUpdateErrors, HrOnboardingTemplatesUpdateResponses, HrSectionsCreateData, HrSectionsCreateErrors, HrSectionsCreateResponses, HrSectionsDeleteData, HrSectionsDeleteErrors, HrSectionsDeleteResponses, HrSectionsReorderData, HrSectionsReorderErrors, HrSectionsReorderResponses, HrSectionsUpdateData, HrSectionsUpdateErrors, HrSectionsUpdateResponses, HrValuesValidateData, HrValuesValidateErrors, HrValuesValidateResponses, JobsFailedListData, JobsFailedListResponses, JobsFailedRetryData, JobsFailedRetryErrors, JobsFailedRetryResponses, JobTitlesListData, JobTitlesListResponses, LeaveApplicationsCancelData, LeaveApplicationsCancelErrors, LeaveApplicationsCancelResponses, LeaveApplicationsCreateData, LeaveApplicationsCreateErrors, LeaveApplicationsCreateResponses, LeaveApplicationsGetData, LeaveApplicationsGetErrors, LeaveApplicationsGetResponses, LeaveApplicationsListData, LeaveApplicationsListResponses, LeaveApplicationsPreviewData, LeaveApplicationsPreviewErrors, LeaveApplicationsPreviewResponses, LeaveCalendarData, LeaveCalendarErrors, LeaveCalendarResponses, LeaveEmployeeAdjustData, LeaveEmployeeAdjustErrors, LeaveEmployeeAdjustResponses, LeaveEmployeeBalancesData, LeaveEmployeeBalancesErrors, LeaveEmployeeBalancesResponses, LeaveEmployeeLedgerData, LeaveEmployeeLedgerErrors, LeaveEmployeeLedgerResponses, LeaveMyApplicationsCancelData, LeaveMyApplicationsCancelErrors, LeaveMyApplicationsCancelResponses, LeaveMyApplicationsCreateData, LeaveMyApplicationsCreateErrors, LeaveMyApplicationsCreateResponses, LeaveMyApplicationsGetData, LeaveMyApplicationsGetErrors, LeaveMyApplicationsGetResponses, LeaveMyApplicationsListData, LeaveMyApplicationsListResponses, LeaveMyApplicationsResubmitData, LeaveMyApplicationsResubmitErrors, LeaveMyApplicationsResubmitResponses, LeaveMyBalancesData, LeaveMyBalancesErrors, LeaveMyBalancesResponses, LeaveMyPreviewData, LeaveMyPreviewErrors, LeaveMyPreviewResponses, LeaveReportExportData, LeaveReportExportErrors, LeaveReportExportResponses, LeaveReportSummaryData, LeaveReportSummaryErrors, LeaveReportSummaryResponses, LeaveTypesCreateData, LeaveTypesCreateErrors, LeaveTypesCreateResponses, LeaveTypesDeleteData, LeaveTypesDeleteErrors, LeaveTypesDeleteResponses, LeaveTypesGetData, LeaveTypesGetErrors, LeaveTypesGetResponses, LeaveTypesListData, LeaveTypesListResponses, LeaveTypesUpdateData, LeaveTypesUpdateErrors, LeaveTypesUpdateResponses, LoginEventsListData, LoginEventsListResponses, MeData, MeResponses, ModulesDisableData, ModulesDisableErrors, ModulesDisableResponses, ModulesEnableData, ModulesEnableErrors, ModulesEnableResponses, ModulesListData, ModulesListResponses, NotificationsDevicesDeleteData, NotificationsDevicesDeleteErrors, NotificationsDevicesDeleteResponses, NotificationsDevicesRegisterData, NotificationsDevicesRegisterErrors, NotificationsDevicesRegisterResponses, NotificationsListData, NotificationsListResponses, NotificationsReadAllData, NotificationsReadAllResponses, NotificationsReadData, NotificationsReadErrors, NotificationsReadResponses, NotificationsUnreadCountData, NotificationsUnreadCountResponses, OrganizationGetData, OrganizationGetResponses, OrganizationUpdateData, OrganizationUpdateErrors, OrganizationUpdateResponses, PermissionsListData, PermissionsListResponses, ReferenceDataData, ReferenceDataResponses, RoleAssignmentsCreateData, RoleAssignmentsCreateErrors, RoleAssignmentsCreateResponses, RoleAssignmentsDeleteData, RoleAssignmentsDeleteErrors, RoleAssignmentsDeleteResponses, RoleAssignmentsGetData, RoleAssignmentsGetResponses, RoleAssignmentsListData, RoleAssignmentsListResponses, RoleAssignmentTargetsAddData, RoleAssignmentTargetsAddResponses, RoleAssignmentTargetsRemoveData, RoleAssignmentTargetsRemoveResponses, RolesCreateData, RolesCreateErrors, RolesCreateResponses, RolesDeactivateData, RolesDeactivateResponses, RolesDeleteData, RolesDeleteErrors, RolesDeleteResponses, RolesGetData, RolesGetResponses, RolesListData, RolesListResponses, RolesReactivateData, RolesReactivateResponses, RolesUpdateData, RolesUpdateResponses, SensitiveAccessData, SensitiveAccessResponses, SystemInfoData, SystemInfoErrors, SystemInfoResponses, UsersActivateData, UsersActivateResponses, UsersCreateData, UsersCreateErrors, UsersCreateResponses, UsersDeactivateData, UsersDeactivateErrors, UsersDeactivateResponses, UsersEffectiveAccessData, UsersEffectiveAccessResponses, UsersGetData, UsersGetErrors, UsersGetResponses, UsersLinkEmployeeData, UsersLinkEmployeeResponses, UsersListData, UsersListResponses, UsersResetPasswordData, UsersResetPasswordResponses, UsersRevokeSessionsData, UsersRevokeSessionsResponses, UsersUpdateData, UsersUpdateResponses } from './types.gen';
+import type { ApprovalsApproveData, ApprovalsApproveErrors, ApprovalsApproveResponses, ApprovalsCancelData, ApprovalsCancelErrors, ApprovalsCancelResponses, ApprovalsCommentData, ApprovalsCommentErrors, ApprovalsCommentResponses, ApprovalsGetData, ApprovalsGetErrors, ApprovalsGetResponses, ApprovalsHistoryData, ApprovalsHistoryResponses, ApprovalsInboxData, ApprovalsInboxResponses, ApprovalsRejectData, ApprovalsRejectErrors, ApprovalsRejectResponses, ApprovalWorkflowsGetData, ApprovalWorkflowsGetErrors, ApprovalWorkflowsGetResponses, ApprovalWorkflowsListData, ApprovalWorkflowsListResponses, ApprovalWorkflowsPutData, ApprovalWorkflowsPutErrors, ApprovalWorkflowsPutResponses, AttendanceBoardData, AttendanceBoardErrors, AttendanceBoardResponses, AttendanceCorrectionsCancelData, AttendanceCorrectionsCancelErrors, AttendanceCorrectionsCancelResponses, AttendanceCorrectionsCreateData, AttendanceCorrectionsCreateErrors, AttendanceCorrectionsCreateResponses, AttendanceCorrectionsGetData, AttendanceCorrectionsGetErrors, AttendanceCorrectionsGetResponses, AttendanceCorrectionsListData, AttendanceCorrectionsListResponses, AttendanceEmployeeHistoryData, AttendanceEmployeeHistoryErrors, AttendanceEmployeeHistoryResponses, AttendanceEmployeeRecordCreateData, AttendanceEmployeeRecordCreateErrors, AttendanceEmployeeRecordCreateResponses, AttendanceGeofenceRemoveData, AttendanceGeofenceRemoveErrors, AttendanceGeofenceRemoveResponses, AttendanceGeofenceSetData, AttendanceGeofenceSetErrors, AttendanceGeofenceSetResponses, AttendanceGeofencesListData, AttendanceGeofencesListResponses, AttendanceInputsData, AttendanceInputsErrors, AttendanceInputsResponses, AttendanceMyCheckInData, AttendanceMyCheckInErrors, AttendanceMyCheckInResponses, AttendanceMyCheckOutData, AttendanceMyCheckOutErrors, AttendanceMyCheckOutResponses, AttendanceMyCorrectionsCancelData, AttendanceMyCorrectionsCancelErrors, AttendanceMyCorrectionsCancelResponses, AttendanceMyCorrectionsCreateData, AttendanceMyCorrectionsCreateErrors, AttendanceMyCorrectionsCreateResponses, AttendanceMyCorrectionsGetData, AttendanceMyCorrectionsGetErrors, AttendanceMyCorrectionsGetResponses, AttendanceMyCorrectionsListData, AttendanceMyCorrectionsListResponses, AttendanceMyHistoryData, AttendanceMyHistoryErrors, AttendanceMyHistoryResponses, AttendanceMyTodayData, AttendanceMyTodayErrors, AttendanceMyTodayResponses, AttendanceReportMonthlyData, AttendanceReportMonthlyErrors, AttendanceReportMonthlyExportData, AttendanceReportMonthlyExportErrors, AttendanceReportMonthlyExportResponses, AttendanceReportMonthlyResponses, AttendanceSettingsGetData, AttendanceSettingsGetResponses, AttendanceSettingsUpdateData, AttendanceSettingsUpdateErrors, AttendanceSettingsUpdateResponses, AttendanceShiftAssignmentsCreateData, AttendanceShiftAssignmentsCreateErrors, AttendanceShiftAssignmentsCreateResponses, AttendanceShiftAssignmentsDeleteData, AttendanceShiftAssignmentsDeleteErrors, AttendanceShiftAssignmentsDeleteResponses, AttendanceShiftAssignmentsEndData, AttendanceShiftAssignmentsEndErrors, AttendanceShiftAssignmentsEndResponses, AttendanceShiftAssignmentsListData, AttendanceShiftAssignmentsListResponses, AttendanceShiftsCreateData, AttendanceShiftsCreateErrors, AttendanceShiftsCreateResponses, AttendanceShiftsDeleteData, AttendanceShiftsDeleteErrors, AttendanceShiftsDeleteResponses, AttendanceShiftsGetData, AttendanceShiftsGetErrors, AttendanceShiftsGetResponses, AttendanceShiftsListData, AttendanceShiftsListResponses, AttendanceShiftsUpdateData, AttendanceShiftsUpdateErrors, AttendanceShiftsUpdateResponses, AuditEntriesListData, AuditEntriesListResponses, AuthCsrfData, AuthCsrfResponses, AuthLoginData, AuthLoginErrors, AuthLoginResponses, AuthLogoutAllData, AuthLogoutAllResponses, AuthLogoutData, AuthLogoutResponses, AuthPasswordChangeData, AuthPasswordChangeErrors, AuthPasswordChangeResponses, AuthPasswordResetConfirmData, AuthPasswordResetConfirmErrors, AuthPasswordResetConfirmResponses, AuthPasswordResetRequestData, AuthPasswordResetRequestErrors, AuthPasswordResetRequestResponses, AuthTokenData, AuthTokenErrors, AuthTokenRefreshData, AuthTokenRefreshErrors, AuthTokenRefreshResponses, AuthTokenResponses, BranchesCreateData, BranchesCreateResponses, BranchesDeactivateData, BranchesDeactivateResponses, BranchesGetData, BranchesGetErrors, BranchesGetResponses, BranchesListData, BranchesListResponses, BranchesReactivateData, BranchesReactivateResponses, BranchesUpdateData, BranchesUpdateResponses, DepartmentsCreateData, DepartmentsCreateErrors, DepartmentsCreateResponses, DepartmentsDeactivateData, DepartmentsDeactivateErrors, DepartmentsDeactivateResponses, DepartmentsGetData, DepartmentsGetErrors, DepartmentsGetResponses, DepartmentsListData, DepartmentsListResponses, DepartmentsReactivateData, DepartmentsReactivateResponses, DepartmentsUpdateData, DepartmentsUpdateErrors, DepartmentsUpdateResponses, EmployeesCreateData, EmployeesCreateErrors, EmployeesCreateResponses, EmployeesDeactivateData, EmployeesDeactivateErrors, EmployeesDeactivateResponses, EmployeesGetData, EmployeesGetErrors, EmployeesGetResponses, EmployeesListData, EmployeesListErrors, EmployeesListResponses, EmployeesManagerSuggestionsData, EmployeesManagerSuggestionsErrors, EmployeesManagerSuggestionsResponses, EmployeesNextCodeData, EmployeesNextCodeResponses, EmployeesReactivateData, EmployeesReactivateResponses, EmployeesSummaryData, EmployeesSummaryResponses, EmployeesTransferData, EmployeesTransferResponses, EmployeesUpdateData, EmployeesUpdateResponses, FeaturesDisableData, FeaturesDisableErrors, FeaturesDisableResponses, FeaturesEnableData, FeaturesEnableErrors, FeaturesEnableResponses, FilesDownloadData, FilesDownloadErrors, FilesDownloadResponses, FilesUploadData, FilesUploadErrors, FilesUploadResponses, HealthData, HealthErrors, HealthResponses, HolidaysCreateData, HolidaysCreateErrors, HolidaysCreateResponses, HolidaysDeleteData, HolidaysDeleteErrors, HolidaysDeleteResponses, HolidaysListData, HolidaysListResponses, HolidaysUpdateData, HolidaysUpdateErrors, HolidaysUpdateResponses, HrDocumentsDeleteData, HrDocumentsDeleteErrors, HrDocumentsDeleteResponses, HrDocumentsExpiringData, HrDocumentsExpiringResponses, HrDocumentsUpdateData, HrDocumentsUpdateErrors, HrDocumentsUpdateResponses, HrDocumentTypesCreateData, HrDocumentTypesCreateErrors, HrDocumentTypesCreateResponses, HrDocumentTypesDeleteData, HrDocumentTypesDeleteErrors, HrDocumentTypesDeleteResponses, HrDocumentTypesListData, HrDocumentTypesListResponses, HrDocumentTypesUpdateData, HrDocumentTypesUpdateErrors, HrDocumentTypesUpdateResponses, HrEmployeeDocumentsCreateData, HrEmployeeDocumentsCreateErrors, HrEmployeeDocumentsCreateResponses, HrEmployeeDocumentsListData, HrEmployeeDocumentsListErrors, HrEmployeeDocumentsListResponses, HrEmployeeHistoryCreateData, HrEmployeeHistoryCreateErrors, HrEmployeeHistoryCreateResponses, HrEmployeeHistoryListData, HrEmployeeHistoryListErrors, HrEmployeeHistoryListResponses, HrEmployeeOnboardingListData, HrEmployeeOnboardingListErrors, HrEmployeeOnboardingListResponses, HrEmployeeOnboardingStartData, HrEmployeeOnboardingStartErrors, HrEmployeeOnboardingStartResponses, HrEmployeeProfileGetData, HrEmployeeProfileGetErrors, HrEmployeeProfileGetResponses, HrEmployeeValuesUpdateData, HrEmployeeValuesUpdateErrors, HrEmployeeValuesUpdateResponses, HrFieldsCreateData, HrFieldsCreateErrors, HrFieldsCreateResponses, HrFieldsDeleteData, HrFieldsDeleteErrors, HrFieldsDeleteResponses, HrFieldsGetData, HrFieldsGetErrors, HrFieldsGetResponses, HrFieldsListData, HrFieldsListResponses, HrFieldsReorderData, HrFieldsReorderErrors, HrFieldsReorderResponses, HrFieldsUpdateData, HrFieldsUpdateErrors, HrFieldsUpdateResponses, HrFieldTypesListData, HrFieldTypesListResponses, HrMyDocumentsListData, HrMyDocumentsListResponses, HrMyHistoryListData, HrMyHistoryListResponses, HrMyOnboardingTasksData, HrMyOnboardingTasksResponses, HrMyProfileGetData, HrMyProfileGetResponses, HrMyValuesUpdateData, HrMyValuesUpdateErrors, HrMyValuesUpdateResponses, HrOnboardingChecklistCancelData, HrOnboardingChecklistCancelErrors, HrOnboardingChecklistCancelResponses, HrOnboardingTaskUpdateData, HrOnboardingTaskUpdateErrors, HrOnboardingTaskUpdateResponses, HrOnboardingTemplatesCreateData, HrOnboardingTemplatesCreateErrors, HrOnboardingTemplatesCreateResponses, HrOnboardingTemplatesDeleteData, HrOnboardingTemplatesDeleteErrors, HrOnboardingTemplatesDeleteResponses, HrOnboardingTemplatesGetData, HrOnboardingTemplatesGetErrors, HrOnboardingTemplatesGetResponses, HrOnboardingTemplatesListData, HrOnboardingTemplatesListResponses, HrOnboardingTemplatesUpdateData, HrOnboardingTemplatesUpdateErrors, HrOnboardingTemplatesUpdateResponses, HrSectionsCreateData, HrSectionsCreateErrors, HrSectionsCreateResponses, HrSectionsDeleteData, HrSectionsDeleteErrors, HrSectionsDeleteResponses, HrSectionsReorderData, HrSectionsReorderErrors, HrSectionsReorderResponses, HrSectionsUpdateData, HrSectionsUpdateErrors, HrSectionsUpdateResponses, HrValuesValidateData, HrValuesValidateErrors, HrValuesValidateResponses, JobsFailedListData, JobsFailedListResponses, JobsFailedRetryData, JobsFailedRetryErrors, JobsFailedRetryResponses, JobTitlesListData, JobTitlesListResponses, LeaveApplicationsCancelData, LeaveApplicationsCancelErrors, LeaveApplicationsCancelResponses, LeaveApplicationsCreateData, LeaveApplicationsCreateErrors, LeaveApplicationsCreateResponses, LeaveApplicationsGetData, LeaveApplicationsGetErrors, LeaveApplicationsGetResponses, LeaveApplicationsListData, LeaveApplicationsListResponses, LeaveApplicationsPreviewData, LeaveApplicationsPreviewErrors, LeaveApplicationsPreviewResponses, LeaveCalendarData, LeaveCalendarErrors, LeaveCalendarResponses, LeaveEmployeeAdjustData, LeaveEmployeeAdjustErrors, LeaveEmployeeAdjustResponses, LeaveEmployeeBalancesData, LeaveEmployeeBalancesErrors, LeaveEmployeeBalancesResponses, LeaveEmployeeLedgerData, LeaveEmployeeLedgerErrors, LeaveEmployeeLedgerResponses, LeaveMyApplicationsCancelData, LeaveMyApplicationsCancelErrors, LeaveMyApplicationsCancelResponses, LeaveMyApplicationsCreateData, LeaveMyApplicationsCreateErrors, LeaveMyApplicationsCreateResponses, LeaveMyApplicationsGetData, LeaveMyApplicationsGetErrors, LeaveMyApplicationsGetResponses, LeaveMyApplicationsListData, LeaveMyApplicationsListResponses, LeaveMyApplicationsResubmitData, LeaveMyApplicationsResubmitErrors, LeaveMyApplicationsResubmitResponses, LeaveMyBalancesData, LeaveMyBalancesErrors, LeaveMyBalancesResponses, LeaveMyPreviewData, LeaveMyPreviewErrors, LeaveMyPreviewResponses, LeaveReportExportData, LeaveReportExportErrors, LeaveReportExportResponses, LeaveReportSummaryData, LeaveReportSummaryErrors, LeaveReportSummaryResponses, LeaveTypesCreateData, LeaveTypesCreateErrors, LeaveTypesCreateResponses, LeaveTypesDeleteData, LeaveTypesDeleteErrors, LeaveTypesDeleteResponses, LeaveTypesGetData, LeaveTypesGetErrors, LeaveTypesGetResponses, LeaveTypesListData, LeaveTypesListResponses, LeaveTypesUpdateData, LeaveTypesUpdateErrors, LeaveTypesUpdateResponses, LoginEventsListData, LoginEventsListResponses, MeData, MeResponses, ModulesDisableData, ModulesDisableErrors, ModulesDisableResponses, ModulesEnableData, ModulesEnableErrors, ModulesEnableResponses, ModulesListData, ModulesListResponses, NotificationsDevicesDeleteData, NotificationsDevicesDeleteErrors, NotificationsDevicesDeleteResponses, NotificationsDevicesRegisterData, NotificationsDevicesRegisterErrors, NotificationsDevicesRegisterResponses, NotificationsListData, NotificationsListResponses, NotificationsReadAllData, NotificationsReadAllResponses, NotificationsReadData, NotificationsReadErrors, NotificationsReadResponses, NotificationsUnreadCountData, NotificationsUnreadCountResponses, OrganizationGetData, OrganizationGetResponses, OrganizationUpdateData, OrganizationUpdateErrors, OrganizationUpdateResponses, PayrollComponentsCreateData, PayrollComponentsCreateErrors, PayrollComponentsCreateResponses, PayrollComponentsDeleteData, PayrollComponentsDeleteErrors, PayrollComponentsDeleteResponses, PayrollComponentsGetData, PayrollComponentsGetErrors, PayrollComponentsGetResponses, PayrollComponentsListData, PayrollComponentsListErrors, PayrollComponentsListResponses, PayrollComponentsUpdateData, PayrollComponentsUpdateErrors, PayrollComponentsUpdateResponses, PayrollEmployeePayslipsData, PayrollEmployeePayslipsErrors, PayrollEmployeePayslipsResponses, PayrollEmployeeSalaryAssignData, PayrollEmployeeSalaryAssignErrors, PayrollEmployeeSalaryAssignResponses, PayrollEmployeeSalaryHistoryData, PayrollEmployeeSalaryHistoryErrors, PayrollEmployeeSalaryHistoryResponses, PayrollImportFieldsData, PayrollImportFieldsErrors, PayrollImportFieldsResponses, PayrollImportsCommitData, PayrollImportsCommitErrors, PayrollImportsCommitResponses, PayrollImportsGetData, PayrollImportsGetErrors, PayrollImportsGetResponses, PayrollImportsListData, PayrollImportsListErrors, PayrollImportsListResponses, PayrollImportsUploadData, PayrollImportsUploadErrors, PayrollImportsUploadResponses, PayrollImportsValidateData, PayrollImportsValidateErrors, PayrollImportsValidateResponses, PayrollImportTemplatesCreateData, PayrollImportTemplatesCreateErrors, PayrollImportTemplatesCreateResponses, PayrollImportTemplatesDeleteData, PayrollImportTemplatesDeleteErrors, PayrollImportTemplatesDeleteResponses, PayrollImportTemplatesGetData, PayrollImportTemplatesGetErrors, PayrollImportTemplatesGetResponses, PayrollImportTemplatesListData, PayrollImportTemplatesListResponses, PayrollImportTemplatesUpdateData, PayrollImportTemplatesUpdateErrors, PayrollImportTemplatesUpdateResponses, PayrollInputsGetData, PayrollInputsGetErrors, PayrollInputsGetResponses, PayrollInputsSaveData, PayrollInputsSaveErrors, PayrollInputsSaveResponses, PayrollMyPayslipsData, PayrollMyPayslipsResponses, PayrollPayslipDownloadData, PayrollPayslipDownloadErrors, PayrollPayslipDownloadResponses, PayrollPayslipGetData, PayrollPayslipGetErrors, PayrollPayslipGetResponses, PayrollReportComponentsData, PayrollReportComponentsErrors, PayrollReportComponentsResponses, PayrollReportExportData, PayrollReportExportErrors, PayrollReportExportResponses, PayrollReportMonthOverMonthData, PayrollReportMonthOverMonthErrors, PayrollReportMonthOverMonthResponses, PayrollReportRunSummaryData, PayrollReportRunSummaryErrors, PayrollReportRunSummaryResponses, PayrollRunAdjustmentsAddData, PayrollRunAdjustmentsAddErrors, PayrollRunAdjustmentsAddResponses, PayrollRunAdjustmentsListData, PayrollRunAdjustmentsListErrors, PayrollRunAdjustmentsListResponses, PayrollRunAdjustmentsRemoveData, PayrollRunAdjustmentsRemoveErrors, PayrollRunAdjustmentsRemoveResponses, PayrollRunLineGetData, PayrollRunLineGetErrors, PayrollRunLineGetResponses, PayrollRunLinesData, PayrollRunLinesErrors, PayrollRunLinesResponses, PayrollRunsCalculateData, PayrollRunsCalculateErrors, PayrollRunsCalculateResponses, PayrollRunsCreateData, PayrollRunsCreateErrors, PayrollRunsCreateResponses, PayrollRunsDiscardData, PayrollRunsDiscardErrors, PayrollRunsDiscardResponses, PayrollRunsFinalizeData, PayrollRunsFinalizeErrors, PayrollRunsFinalizeResponses, PayrollRunsGetData, PayrollRunsGetErrors, PayrollRunsGetResponses, PayrollRunsListData, PayrollRunsListErrors, PayrollRunsListResponses, PayrollRunsPublishData, PayrollRunsPublishErrors, PayrollRunsPublishResponses, PayrollSalariesListData, PayrollSalariesListErrors, PayrollSalariesListResponses, PayrollStructuresCreateData, PayrollStructuresCreateErrors, PayrollStructuresCreateResponses, PayrollStructuresDeleteData, PayrollStructuresDeleteErrors, PayrollStructuresDeleteResponses, PayrollStructuresGetData, PayrollStructuresGetErrors, PayrollStructuresGetResponses, PayrollStructuresListData, PayrollStructuresListErrors, PayrollStructuresListResponses, PayrollStructuresUpdateData, PayrollStructuresUpdateErrors, PayrollStructuresUpdateResponses, PermissionsListData, PermissionsListResponses, ReferenceDataData, ReferenceDataResponses, RoleAssignmentsCreateData, RoleAssignmentsCreateErrors, RoleAssignmentsCreateResponses, RoleAssignmentsDeleteData, RoleAssignmentsDeleteErrors, RoleAssignmentsDeleteResponses, RoleAssignmentsGetData, RoleAssignmentsGetResponses, RoleAssignmentsListData, RoleAssignmentsListResponses, RoleAssignmentTargetsAddData, RoleAssignmentTargetsAddResponses, RoleAssignmentTargetsRemoveData, RoleAssignmentTargetsRemoveResponses, RolesCreateData, RolesCreateErrors, RolesCreateResponses, RolesDeactivateData, RolesDeactivateResponses, RolesDeleteData, RolesDeleteErrors, RolesDeleteResponses, RolesGetData, RolesGetResponses, RolesListData, RolesListResponses, RolesReactivateData, RolesReactivateResponses, RolesUpdateData, RolesUpdateResponses, SensitiveAccessData, SensitiveAccessResponses, SystemInfoData, SystemInfoErrors, SystemInfoResponses, UsersActivateData, UsersActivateResponses, UsersCreateData, UsersCreateErrors, UsersCreateResponses, UsersDeactivateData, UsersDeactivateErrors, UsersDeactivateResponses, UsersEffectiveAccessData, UsersEffectiveAccessResponses, UsersGetData, UsersGetErrors, UsersGetResponses, UsersLinkEmployeeData, UsersLinkEmployeeResponses, UsersListData, UsersListResponses, UsersResetPasswordData, UsersResetPasswordResponses, UsersRevokeSessionsData, UsersRevokeSessionsResponses, UsersUpdateData, UsersUpdateResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -2934,6 +2934,845 @@ export const organizationUpdate = <ThrowOnError extends boolean = false>(options
     headers: {
         'Content-Type': 'application/json',
         ...options?.headers
+    }
+});
+
+/**
+ * Salary components
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const payrollComponentsList = <ThrowOnError extends boolean = false>(options?: Options<PayrollComponentsListData, ThrowOnError>): RequestResult<PayrollComponentsListResponses, PayrollComponentsListErrors, ThrowOnError> => (options?.client ?? client).get<PayrollComponentsListResponses, PayrollComponentsListErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/payroll/components',
+    ...options
+});
+
+/**
+ * Create a salary component
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const payrollComponentsCreate = <ThrowOnError extends boolean = false>(options?: Options<PayrollComponentsCreateData, ThrowOnError>): RequestResult<PayrollComponentsCreateResponses, PayrollComponentsCreateErrors, ThrowOnError> => (options?.client ?? client).post<PayrollComponentsCreateResponses, PayrollComponentsCreateErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/payroll/components',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options?.headers
+    }
+});
+
+/**
+ * Delete an unused salary component
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const payrollComponentsDelete = <ThrowOnError extends boolean = false>(options: Options<PayrollComponentsDeleteData, ThrowOnError>): RequestResult<PayrollComponentsDeleteResponses, PayrollComponentsDeleteErrors, ThrowOnError> => (options.client ?? client).delete<PayrollComponentsDeleteResponses, PayrollComponentsDeleteErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/payroll/components/{component_id}',
+    ...options
+});
+
+/**
+ * A salary component
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const payrollComponentsGet = <ThrowOnError extends boolean = false>(options: Options<PayrollComponentsGetData, ThrowOnError>): RequestResult<PayrollComponentsGetResponses, PayrollComponentsGetErrors, ThrowOnError> => (options.client ?? client).get<PayrollComponentsGetResponses, PayrollComponentsGetErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/payroll/components/{component_id}',
+    ...options
+});
+
+/**
+ * Update a salary component
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const payrollComponentsUpdate = <ThrowOnError extends boolean = false>(options: Options<PayrollComponentsUpdateData, ThrowOnError>): RequestResult<PayrollComponentsUpdateResponses, PayrollComponentsUpdateErrors, ThrowOnError> => (options.client ?? client).patch<PayrollComponentsUpdateResponses, PayrollComponentsUpdateErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/payroll/components/{component_id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Published payslips of an employee (yours, or in your payslip scope)
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const payrollEmployeePayslips = <ThrowOnError extends boolean = false>(options: Options<PayrollEmployeePayslipsData, ThrowOnError>): RequestResult<PayrollEmployeePayslipsResponses, PayrollEmployeePayslipsErrors, ThrowOnError> => (options.client ?? client).get<PayrollEmployeePayslipsResponses, PayrollEmployeePayslipsErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/payroll/employees/{employee_id}/payslips',
+    ...options
+});
+
+/**
+ * Salary history of an employee
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const payrollEmployeeSalaryHistory = <ThrowOnError extends boolean = false>(options: Options<PayrollEmployeeSalaryHistoryData, ThrowOnError>): RequestResult<PayrollEmployeeSalaryHistoryResponses, PayrollEmployeeSalaryHistoryErrors, ThrowOnError> => (options.client ?? client).get<PayrollEmployeeSalaryHistoryResponses, PayrollEmployeeSalaryHistoryErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/payroll/employees/{employee_id}/salary',
+    ...options
+});
+
+/**
+ * Give an employee a salary from a date (the open one ends the day before)
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const payrollEmployeeSalaryAssign = <ThrowOnError extends boolean = false>(options: Options<PayrollEmployeeSalaryAssignData, ThrowOnError>): RequestResult<PayrollEmployeeSalaryAssignResponses, PayrollEmployeeSalaryAssignErrors, ThrowOnError> => (options.client ?? client).post<PayrollEmployeeSalaryAssignResponses, PayrollEmployeeSalaryAssignErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/payroll/employees/{employee_id}/salary',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * The fields a file column can be mapped to
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const payrollImportFields = <ThrowOnError extends boolean = false>(options?: Options<PayrollImportFieldsData, ThrowOnError>): RequestResult<PayrollImportFieldsResponses, PayrollImportFieldsErrors, ThrowOnError> => (options?.client ?? client).get<PayrollImportFieldsResponses, PayrollImportFieldsErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/payroll/import-fields',
+    ...options
+});
+
+/**
+ * Reusable import templates
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const payrollImportTemplatesList = <ThrowOnError extends boolean = false>(options?: Options<PayrollImportTemplatesListData, ThrowOnError>): RequestResult<PayrollImportTemplatesListResponses, unknown, ThrowOnError> => (options?.client ?? client).get<PayrollImportTemplatesListResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/payroll/import-templates',
+    ...options
+});
+
+/**
+ * Save a column mapping as a template
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const payrollImportTemplatesCreate = <ThrowOnError extends boolean = false>(options?: Options<PayrollImportTemplatesCreateData, ThrowOnError>): RequestResult<PayrollImportTemplatesCreateResponses, PayrollImportTemplatesCreateErrors, ThrowOnError> => (options?.client ?? client).post<PayrollImportTemplatesCreateResponses, PayrollImportTemplatesCreateErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/payroll/import-templates',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options?.headers
+    }
+});
+
+/**
+ * Delete an import template
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const payrollImportTemplatesDelete = <ThrowOnError extends boolean = false>(options: Options<PayrollImportTemplatesDeleteData, ThrowOnError>): RequestResult<PayrollImportTemplatesDeleteResponses, PayrollImportTemplatesDeleteErrors, ThrowOnError> => (options.client ?? client).delete<PayrollImportTemplatesDeleteResponses, PayrollImportTemplatesDeleteErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/payroll/import-templates/{template_id}',
+    ...options
+});
+
+/**
+ * An import template
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const payrollImportTemplatesGet = <ThrowOnError extends boolean = false>(options: Options<PayrollImportTemplatesGetData, ThrowOnError>): RequestResult<PayrollImportTemplatesGetResponses, PayrollImportTemplatesGetErrors, ThrowOnError> => (options.client ?? client).get<PayrollImportTemplatesGetResponses, PayrollImportTemplatesGetErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/payroll/import-templates/{template_id}',
+    ...options
+});
+
+/**
+ * Update an import template
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const payrollImportTemplatesUpdate = <ThrowOnError extends boolean = false>(options: Options<PayrollImportTemplatesUpdateData, ThrowOnError>): RequestResult<PayrollImportTemplatesUpdateResponses, PayrollImportTemplatesUpdateErrors, ThrowOnError> => (options.client ?? client).patch<PayrollImportTemplatesUpdateResponses, PayrollImportTemplatesUpdateErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/payroll/import-templates/{template_id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Import history
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const payrollImportsList = <ThrowOnError extends boolean = false>(options?: Options<PayrollImportsListData, ThrowOnError>): RequestResult<PayrollImportsListResponses, PayrollImportsListErrors, ThrowOnError> => (options?.client ?? client).get<PayrollImportsListResponses, PayrollImportsListErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/payroll/imports',
+    ...options
+});
+
+/**
+ * Upload a CSV or Excel file (nothing is imported yet)
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const payrollImportsUpload = <ThrowOnError extends boolean = false>(options: Options<PayrollImportsUploadData, ThrowOnError>): RequestResult<PayrollImportsUploadResponses, PayrollImportsUploadErrors, ThrowOnError> => (options.client ?? client).post<PayrollImportsUploadResponses, PayrollImportsUploadErrors, ThrowOnError>({
+    ...formDataBodySerializer,
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/payroll/imports',
+    ...options,
+    headers: {
+        'Content-Type': null,
+        ...options.headers
+    }
+});
+
+/**
+ * An import with its mapping, preview and row problems
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const payrollImportsGet = <ThrowOnError extends boolean = false>(options: Options<PayrollImportsGetData, ThrowOnError>): RequestResult<PayrollImportsGetResponses, PayrollImportsGetErrors, ThrowOnError> => (options.client ?? client).get<PayrollImportsGetResponses, PayrollImportsGetErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/payroll/imports/{batch_id}',
+    ...options
+});
+
+/**
+ * Write the valid rows (committing twice changes nothing)
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const payrollImportsCommit = <ThrowOnError extends boolean = false>(options: Options<PayrollImportsCommitData, ThrowOnError>): RequestResult<PayrollImportsCommitResponses, PayrollImportsCommitErrors, ThrowOnError> => (options.client ?? client).post<PayrollImportsCommitResponses, PayrollImportsCommitErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/payroll/imports/{batch_id}/commit',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Map columns, check every row and preview the first 50
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const payrollImportsValidate = <ThrowOnError extends boolean = false>(options: Options<PayrollImportsValidateData, ThrowOnError>): RequestResult<PayrollImportsValidateResponses, PayrollImportsValidateErrors, ThrowOnError> => (options.client ?? client).post<PayrollImportsValidateResponses, PayrollImportsValidateErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/payroll/imports/{batch_id}/validate',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * My published payslips, newest month first
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const payrollMyPayslips = <ThrowOnError extends boolean = false>(options?: Options<PayrollMyPayslipsData, ThrowOnError>): RequestResult<PayrollMyPayslipsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<PayrollMyPayslipsResponses, unknown, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/payroll/me/payslips',
+    ...options
+});
+
+/**
+ * A published payslip with its items
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const payrollPayslipGet = <ThrowOnError extends boolean = false>(options: Options<PayrollPayslipGetData, ThrowOnError>): RequestResult<PayrollPayslipGetResponses, PayrollPayslipGetErrors, ThrowOnError> => (options.client ?? client).get<PayrollPayslipGetResponses, PayrollPayslipGetErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/payroll/payslips/{payslip_id}',
+    ...options
+});
+
+/**
+ * Download the payslip PDF
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const payrollPayslipDownload = <ThrowOnError extends boolean = false>(options: Options<PayrollPayslipDownloadData, ThrowOnError>): RequestResult<PayrollPayslipDownloadResponses, PayrollPayslipDownloadErrors, ThrowOnError> => (options.client ?? client).get<PayrollPayslipDownloadResponses, PayrollPayslipDownloadErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/payroll/payslips/{payslip_id}/download',
+    ...options
+});
+
+/**
+ * Inputs of a month per employee: each source, the winner and every override
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const payrollInputsGet = <ThrowOnError extends boolean = false>(options: Options<PayrollInputsGetData, ThrowOnError>): RequestResult<PayrollInputsGetResponses, PayrollInputsGetErrors, ThrowOnError> => (options.client ?? client).get<PayrollInputsGetResponses, PayrollInputsGetErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/payroll/periods/{month}/inputs',
+    ...options
+});
+
+/**
+ * Save manual inputs (null clears a value)
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const payrollInputsSave = <ThrowOnError extends boolean = false>(options: Options<PayrollInputsSaveData, ThrowOnError>): RequestResult<PayrollInputsSaveResponses, PayrollInputsSaveErrors, ThrowOnError> => (options.client ?? client).put<PayrollInputsSaveResponses, PayrollInputsSaveErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/payroll/periods/{month}/inputs',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Totals per salary component for a run
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const payrollReportComponents = <ThrowOnError extends boolean = false>(options?: Options<PayrollReportComponentsData, ThrowOnError>): RequestResult<PayrollReportComponentsResponses, PayrollReportComponentsErrors, ThrowOnError> => (options?.client ?? client).get<PayrollReportComponentsResponses, PayrollReportComponentsErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/payroll/reports/components',
+    ...options
+});
+
+/**
+ * A report as CSV (cells that could run as formulas are neutralized)
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const payrollReportExport = <ThrowOnError extends boolean = false>(options?: Options<PayrollReportExportData, ThrowOnError>): RequestResult<PayrollReportExportResponses, PayrollReportExportErrors, ThrowOnError> => (options?.client ?? client).get<PayrollReportExportResponses, PayrollReportExportErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/payroll/reports/export',
+    ...options
+});
+
+/**
+ * Gross, deductions and net per month with the change on the month before
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const payrollReportMonthOverMonth = <ThrowOnError extends boolean = false>(options?: Options<PayrollReportMonthOverMonthData, ThrowOnError>): RequestResult<PayrollReportMonthOverMonthResponses, PayrollReportMonthOverMonthErrors, ThrowOnError> => (options?.client ?? client).get<PayrollReportMonthOverMonthResponses, PayrollReportMonthOverMonthErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/payroll/reports/month-over-month',
+    ...options
+});
+
+/**
+ * Run totals per department or branch
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const payrollReportRunSummary = <ThrowOnError extends boolean = false>(options?: Options<PayrollReportRunSummaryData, ThrowOnError>): RequestResult<PayrollReportRunSummaryResponses, PayrollReportRunSummaryErrors, ThrowOnError> => (options?.client ?? client).get<PayrollReportRunSummaryResponses, PayrollReportRunSummaryErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/payroll/reports/run-summary',
+    ...options
+});
+
+/**
+ * Payroll runs, newest month first
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const payrollRunsList = <ThrowOnError extends boolean = false>(options?: Options<PayrollRunsListData, ThrowOnError>): RequestResult<PayrollRunsListResponses, PayrollRunsListErrors, ThrowOnError> => (options?.client ?? client).get<PayrollRunsListResponses, PayrollRunsListErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/payroll/runs',
+    ...options
+});
+
+/**
+ * Start the payroll run of a month
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const payrollRunsCreate = <ThrowOnError extends boolean = false>(options: Options<PayrollRunsCreateData, ThrowOnError>): RequestResult<PayrollRunsCreateResponses, PayrollRunsCreateErrors, ThrowOnError> => (options.client ?? client).post<PayrollRunsCreateResponses, PayrollRunsCreateErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/payroll/runs',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Discard a run that is not finalized
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const payrollRunsDiscard = <ThrowOnError extends boolean = false>(options: Options<PayrollRunsDiscardData, ThrowOnError>): RequestResult<PayrollRunsDiscardResponses, PayrollRunsDiscardErrors, ThrowOnError> => (options.client ?? client).delete<PayrollRunsDiscardResponses, PayrollRunsDiscardErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/payroll/runs/{run_id}',
+    ...options
+});
+
+/**
+ * A payroll run
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const payrollRunsGet = <ThrowOnError extends boolean = false>(options: Options<PayrollRunsGetData, ThrowOnError>): RequestResult<PayrollRunsGetResponses, PayrollRunsGetErrors, ThrowOnError> => (options.client ?? client).get<PayrollRunsGetResponses, PayrollRunsGetErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/payroll/runs/{run_id}',
+    ...options
+});
+
+/**
+ * Adjustments (bonuses and one-offs) of a run
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const payrollRunAdjustmentsList = <ThrowOnError extends boolean = false>(options: Options<PayrollRunAdjustmentsListData, ThrowOnError>): RequestResult<PayrollRunAdjustmentsListResponses, PayrollRunAdjustmentsListErrors, ThrowOnError> => (options.client ?? client).get<PayrollRunAdjustmentsListResponses, PayrollRunAdjustmentsListErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/payroll/runs/{run_id}/adjustments',
+    ...options
+});
+
+/**
+ * Add a bonus or one-off earning or deduction to a run
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const payrollRunAdjustmentsAdd = <ThrowOnError extends boolean = false>(options: Options<PayrollRunAdjustmentsAddData, ThrowOnError>): RequestResult<PayrollRunAdjustmentsAddResponses, PayrollRunAdjustmentsAddErrors, ThrowOnError> => (options.client ?? client).post<PayrollRunAdjustmentsAddResponses, PayrollRunAdjustmentsAddErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/payroll/runs/{run_id}/adjustments',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Remove an adjustment from a run that is not finalized
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const payrollRunAdjustmentsRemove = <ThrowOnError extends boolean = false>(options: Options<PayrollRunAdjustmentsRemoveData, ThrowOnError>): RequestResult<PayrollRunAdjustmentsRemoveResponses, PayrollRunAdjustmentsRemoveErrors, ThrowOnError> => (options.client ?? client).delete<PayrollRunAdjustmentsRemoveResponses, PayrollRunAdjustmentsRemoveErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/payroll/runs/{run_id}/adjustments/{adjustment_id}',
+    ...options
+});
+
+/**
+ * Calculate (or recalculate) a run; large runs are queued (202)
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const payrollRunsCalculate = <ThrowOnError extends boolean = false>(options: Options<PayrollRunsCalculateData, ThrowOnError>): RequestResult<PayrollRunsCalculateResponses, PayrollRunsCalculateErrors, ThrowOnError> => (options.client ?? client).post<PayrollRunsCalculateResponses, PayrollRunsCalculateErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/payroll/runs/{run_id}/calculate',
+    ...options
+});
+
+/**
+ * Finalize a calculated run (locks it)
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const payrollRunsFinalize = <ThrowOnError extends boolean = false>(options: Options<PayrollRunsFinalizeData, ThrowOnError>): RequestResult<PayrollRunsFinalizeResponses, PayrollRunsFinalizeErrors, ThrowOnError> => (options.client ?? client).post<PayrollRunsFinalizeResponses, PayrollRunsFinalizeErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/payroll/runs/{run_id}/finalize',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Pay lines of a run with their item breakdown
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const payrollRunLines = <ThrowOnError extends boolean = false>(options: Options<PayrollRunLinesData, ThrowOnError>): RequestResult<PayrollRunLinesResponses, PayrollRunLinesErrors, ThrowOnError> => (options.client ?? client).get<PayrollRunLinesResponses, PayrollRunLinesErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/payroll/runs/{run_id}/lines',
+    ...options
+});
+
+/**
+ * One pay line of a run
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const payrollRunLineGet = <ThrowOnError extends boolean = false>(options: Options<PayrollRunLineGetData, ThrowOnError>): RequestResult<PayrollRunLineGetResponses, PayrollRunLineGetErrors, ThrowOnError> => (options.client ?? client).get<PayrollRunLineGetResponses, PayrollRunLineGetErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/payroll/runs/{run_id}/lines/{line_id}',
+    ...options
+});
+
+/**
+ * Generate and publish the payslips of a finalized run (a background job)
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const payrollRunsPublish = <ThrowOnError extends boolean = false>(options: Options<PayrollRunsPublishData, ThrowOnError>): RequestResult<PayrollRunsPublishResponses, PayrollRunsPublishErrors, ThrowOnError> => (options.client ?? client).post<PayrollRunsPublishResponses, PayrollRunsPublishErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/payroll/runs/{run_id}/publish',
+    ...options
+});
+
+/**
+ * Current salary of each employee in scope
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const payrollSalariesList = <ThrowOnError extends boolean = false>(options?: Options<PayrollSalariesListData, ThrowOnError>): RequestResult<PayrollSalariesListResponses, PayrollSalariesListErrors, ThrowOnError> => (options?.client ?? client).get<PayrollSalariesListResponses, PayrollSalariesListErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/payroll/salaries',
+    ...options
+});
+
+/**
+ * Salary structures
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const payrollStructuresList = <ThrowOnError extends boolean = false>(options?: Options<PayrollStructuresListData, ThrowOnError>): RequestResult<PayrollStructuresListResponses, PayrollStructuresListErrors, ThrowOnError> => (options?.client ?? client).get<PayrollStructuresListResponses, PayrollStructuresListErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/payroll/structures',
+    ...options
+});
+
+/**
+ * Create a salary structure
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const payrollStructuresCreate = <ThrowOnError extends boolean = false>(options?: Options<PayrollStructuresCreateData, ThrowOnError>): RequestResult<PayrollStructuresCreateResponses, PayrollStructuresCreateErrors, ThrowOnError> => (options?.client ?? client).post<PayrollStructuresCreateResponses, PayrollStructuresCreateErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/payroll/structures',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options?.headers
+    }
+});
+
+/**
+ * Delete an unused salary structure
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const payrollStructuresDelete = <ThrowOnError extends boolean = false>(options: Options<PayrollStructuresDeleteData, ThrowOnError>): RequestResult<PayrollStructuresDeleteResponses, PayrollStructuresDeleteErrors, ThrowOnError> => (options.client ?? client).delete<PayrollStructuresDeleteResponses, PayrollStructuresDeleteErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/payroll/structures/{structure_id}',
+    ...options
+});
+
+/**
+ * A salary structure
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const payrollStructuresGet = <ThrowOnError extends boolean = false>(options: Options<PayrollStructuresGetData, ThrowOnError>): RequestResult<PayrollStructuresGetResponses, PayrollStructuresGetErrors, ThrowOnError> => (options.client ?? client).get<PayrollStructuresGetResponses, PayrollStructuresGetErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/payroll/structures/{structure_id}',
+    ...options
+});
+
+/**
+ * Update a salary structure (lines are replaced when given)
+ *
+ * Subclasses set ``module``, ``access`` and optionally ``feature``.
+ *
+ * The route check rejects views that do not declare them or that drop ``GatePermission``.
+ */
+export const payrollStructuresUpdate = <ThrowOnError extends boolean = false>(options: Options<PayrollStructuresUpdateData, ThrowOnError>): RequestResult<PayrollStructuresUpdateResponses, PayrollStructuresUpdateErrors, ThrowOnError> => (options.client ?? client).patch<PayrollStructuresUpdateResponses, PayrollStructuresUpdateErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'orgflow_session',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/payroll/structures/{structure_id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
     }
 });
 

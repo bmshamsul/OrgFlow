@@ -16,7 +16,11 @@ class LeaveConfig(AppConfig):
             register_on_leave_provider,
         )
         from orgflow.modules.files.interface import FileAccessPolicy, register_policy
-        from orgflow.modules.leave import policies, services
+        from orgflow.modules.leave import payroll_source, policies, services
+        from orgflow.modules.payroll.interface import (
+            register_holiday_source,
+            register_unpaid_leave_source,
+        )
 
         register_subject_handler("leave.application", policies.LeaveApprovalHandler())
         # Approvals asks this only while Leave and its applications feature are enabled.
@@ -29,6 +33,11 @@ class LeaveConfig(AppConfig):
             "leave", services.employees_on_leave, feature="leave.applications"
         )
         register_holiday_provider("leave", services.holidays_between)
+        # Payroll asks the same two things (unpaid leave days, holidays) and never imports Leave.
+        register_unpaid_leave_source(
+            "leave", payroll_source.unpaid_leave_days, feature="leave.applications"
+        )
+        register_holiday_source("leave", services.holidays_between)
         register_policy(
             "leave.attachment",
             FileAccessPolicy(

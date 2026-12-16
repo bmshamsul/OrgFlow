@@ -70,6 +70,8 @@ def test_the_demo_company_can_test_escalation_and_leave_notices(tmp_path: Path) 
     module_services.set_module("leave", True, actor=SYSTEM_ACTOR)
     annual = LeaveType.objects.get(code="AL")
     day = dt.date.today() + dt.timedelta(days=30)
+    while day.weekday() in (4, 5):  # the demo company's weekly days off (Friday, Saturday)
+        day += dt.timedelta(days=1)
     data = {"leave_type_id": str(annual.pk), "start_date": day, "end_date": day}
     app = leave.apply(ripon.employee_id, {k: str(v) for k, v in data.items()}, user=ripon)
     request = ApprovalRequest.objects.get(pk=str(app.approval_request_id))

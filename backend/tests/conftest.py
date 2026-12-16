@@ -17,6 +17,7 @@ pytest_plugins = [
     "tests.leave_world",  # fixtures: lw, files_dir, fixed_clock
     "tests.hr_world",  # fixture: hw
     "tests.attendance_world",  # fixture: aw
+    "tests.pay_world",  # fixture: pw
 ]
 
 

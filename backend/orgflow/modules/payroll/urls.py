@@ -1,0 +1,117 @@
+from django.urls import path
+
+from orgflow.modules.payroll import api
+
+urlpatterns = [
+    path("payroll/components", api.ComponentListView.as_view(), name="payroll-components"),
+    path(
+        "payroll/components/<str:component_id>",
+        api.ComponentDetailView.as_view(),
+        name="payroll-component",
+    ),
+    path("payroll/structures", api.StructureListView.as_view(), name="payroll-structures"),
+    path(
+        "payroll/structures/<str:structure_id>",
+        api.StructureDetailView.as_view(),
+        name="payroll-structure",
+    ),
+    path("payroll/salaries", api.SalaryListView.as_view(), name="payroll-salaries"),
+    path(
+        "payroll/employees/<str:employee_id>/salary",
+        api.EmployeeSalaryView.as_view(),
+        name="payroll-employee-salary",
+    ),
+    path(
+        "payroll/employees/<str:employee_id>/payslips",
+        api.EmployeePayslipsView.as_view(),
+        name="payroll-employee-payslips",
+    ),
+    path("payroll/runs", api.RunListView.as_view(), name="payroll-runs"),
+    path("payroll/runs/<str:run_id>", api.RunDetailView.as_view(), name="payroll-run"),
+    path(
+        "payroll/runs/<str:run_id>/calculate",
+        api.RunCalculateView.as_view(),
+        name="payroll-run-calculate",
+    ),
+    path(
+        "payroll/runs/<str:run_id>/finalize",
+        api.RunFinalizeView.as_view(),
+        name="payroll-run-finalize",
+    ),
+    path(
+        "payroll/runs/<str:run_id>/publish",
+        api.RunPublishView.as_view(),
+        name="payroll-run-publish",
+    ),
+    path("payroll/runs/<str:run_id>/lines", api.RunLinesView.as_view(), name="payroll-run-lines"),
+    path(
+        "payroll/runs/<str:run_id>/lines/<str:line_id>",
+        api.RunLineDetailView.as_view(),
+        name="payroll-run-line",
+    ),
+    path(
+        "payroll/runs/<str:run_id>/adjustments",
+        api.RunAdjustmentsView.as_view(),
+        name="payroll-run-adjustments",
+    ),
+    path(
+        "payroll/runs/<str:run_id>/adjustments/<str:adjustment_id>",
+        api.RunAdjustmentDetailView.as_view(),
+        name="payroll-run-adjustment",
+    ),
+    path(
+        "payroll/periods/<str:month>/inputs",
+        api.PeriodInputsView.as_view(),
+        name="payroll-period-inputs",
+    ),
+    path("payroll/import-fields", api.ImportFieldsView.as_view(), name="payroll-import-fields"),
+    path(
+        "payroll/import-templates",
+        api.ImportTemplateListView.as_view(),
+        name="payroll-import-templates",
+    ),
+    path(
+        "payroll/import-templates/<str:template_id>",
+        api.ImportTemplateDetailView.as_view(),
+        name="payroll-import-template",
+    ),
+    path("payroll/imports", api.ImportListView.as_view(), name="payroll-imports"),
+    path("payroll/imports/<str:batch_id>", api.ImportDetailView.as_view(), name="payroll-import"),
+    path(
+        "payroll/imports/<str:batch_id>/validate",
+        api.ImportValidateView.as_view(),
+        name="payroll-import-validate",
+    ),
+    path(
+        "payroll/imports/<str:batch_id>/commit",
+        api.ImportCommitView.as_view(),
+        name="payroll-import-commit",
+    ),
+    path("payroll/me/payslips", api.MyPayslipsView.as_view(), name="payroll-my-payslips"),
+    path(
+        "payroll/payslips/<str:payslip_id>",
+        api.PayslipDetailView.as_view(),
+        name="payroll-payslip",
+    ),
+    path(
+        "payroll/payslips/<str:payslip_id>/download",
+        api.PayslipDownloadView.as_view(),
+        name="payroll-payslip-download",
+    ),
+    path(
+        "payroll/reports/run-summary",
+        api.RunSummaryReportView.as_view(),
+        name="payroll-report-run-summary",
+    ),
+    path(
+        "payroll/reports/components",
+        api.ComponentTotalsReportView.as_view(),
+        name="payroll-report-components",
+    ),
+    path(
+        "payroll/reports/month-over-month",
+        api.MonthOverMonthReportView.as_view(),
+        name="payroll-report-month-over-month",
+    ),
+    path("payroll/reports/export", api.ReportExportView.as_view(), name="payroll-report-export"),
+]

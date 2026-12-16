@@ -447,3 +447,8 @@ def test_payroll_does_not_depend_on_attendance() -> None:
     assert "attendance" not in registry.get("payroll").requires
     assert registry.get("attendance").requires == ("people",)
     assert set(registry.get("attendance").optional) == {"leave", "hr"}
+    # Payroll is the one that asks: both directions are soft (BR-50). The source is registered by
+    # Attendance through Payroll's interface and consulted only while Attendance is enabled.
+    assert set(registry.get("payroll").optional) == {"attendance", "leave"}
+    assert "payroll" not in registry.get("attendance").requires
+    assert "payroll" not in registry.get("attendance").optional

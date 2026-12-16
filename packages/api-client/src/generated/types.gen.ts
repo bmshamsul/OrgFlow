@@ -466,6 +466,16 @@ export type BranchWrite = {
     head_id?: string | null;
 };
 
+/**
+ * * `fixed` - fixed
+ * * `percent_of_basic` - percent_of_basic
+ * * `per_day` - per_day
+ * * `per_unpaid_day` - per_unpaid_day
+ * * `per_absent_day` - per_absent_day
+ * * `per_overtime_hour` - per_overtime_hour
+ */
+export type CalculationEnum = 'fixed' | 'percent_of_basic' | 'per_day' | 'per_unpaid_day' | 'per_absent_day' | 'per_overtime_hour';
+
 export type CodeName = {
     code: string;
     name: string;
@@ -1434,6 +1444,37 @@ export type PatchedOrganizationUpdate = {
     weekly_off_days?: Array<string>;
 };
 
+export type PatchedPayrollComponentWrite = {
+    code?: string;
+    name?: string;
+    kind?: string;
+    calculation?: string;
+    default_amount?: string | null;
+    default_percent?: string | null;
+    taxable?: boolean;
+    is_active?: boolean;
+    order?: number;
+};
+
+export type PatchedPayrollImportTemplateWrite = {
+    name?: string;
+    kind?: string;
+    column_mapping?: {
+        [key: string]: unknown;
+    };
+    has_header?: boolean;
+    sheet_name?: string;
+};
+
+export type PatchedPayrollStructureWrite = {
+    name?: string;
+    description?: string;
+    is_active?: boolean;
+    lines?: Array<{
+        [key: string]: unknown;
+    }>;
+};
+
 export type PatchedRoleWrite = {
     name?: string;
     description?: string;
@@ -1442,6 +1483,339 @@ export type PatchedRoleWrite = {
 
 export type PatchedUserUpdate = {
     display_name?: string;
+};
+
+export type PayrollAdjustment = {
+    employee: {
+        [key: string]: unknown;
+    };
+    id: string;
+    kind: string;
+    component_id: string | null;
+    label: string;
+    amount: string;
+    note: string;
+    corrects_run_id: string | null;
+    created_at: string;
+};
+
+export type PayrollAdjustmentWrite = {
+    employee_id: string;
+    component_id?: string | null;
+    kind?: string;
+    label?: string;
+    amount: string;
+    note?: string;
+    corrects_run_id?: string | null;
+};
+
+export type PayrollComponent = {
+    id: string;
+    code: string;
+    name: string;
+    kind: PayrollComponentKindEnum;
+    calculation: CalculationEnum;
+    default_amount: string | null;
+    default_percent: string | null;
+    taxable: boolean;
+    is_active: boolean;
+    order: number;
+};
+
+/**
+ * * `earning` - earning
+ * * `deduction` - deduction
+ */
+export type PayrollComponentKindEnum = 'earning' | 'deduction';
+
+export type PayrollComponentWrite = {
+    code?: string;
+    name?: string;
+    kind?: string;
+    calculation?: string;
+    default_amount?: string | null;
+    default_percent?: string | null;
+    taxable?: boolean;
+    is_active?: boolean;
+    order?: number;
+};
+
+export type PayrollEmployeePayslipPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<PayrollPayslip>;
+};
+
+export type PayrollImportBatch = {
+    mapping: {
+        [key: string]: unknown;
+    };
+    /**
+     * Errors
+     */
+    fields: Array<{
+        [key: string]: unknown;
+    }>;
+    id: string;
+    kind: string;
+    month: string;
+    status: string;
+    file_name: string;
+    file_type: string;
+    sheet_name: string;
+    has_header: boolean;
+    columns: Array<string>;
+    template: {
+        [key: string]: unknown;
+    } | null;
+    total_rows: number;
+    valid_rows: number;
+    error_rows: number;
+    imported_rows: number;
+    uploaded_at: string;
+    committed_at: string | null;
+};
+
+export type PayrollImportCommit = {
+    skip_invalid?: boolean;
+};
+
+export type PayrollImportField = {
+    field: string;
+    label: string;
+    required: boolean;
+};
+
+export type PayrollImportPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<PayrollImportBatch>;
+};
+
+export type PayrollImportTemplate = {
+    column_mapping: {
+        [key: string]: unknown;
+    };
+    id: string;
+    name: string;
+    kind: string;
+    has_header: boolean;
+    sheet_name: string;
+};
+
+export type PayrollImportTemplateWrite = {
+    name?: string;
+    kind?: string;
+    column_mapping?: {
+        [key: string]: unknown;
+    };
+    has_header?: boolean;
+    sheet_name?: string;
+};
+
+export type PayrollImportUpload = {
+    file: string;
+    kind: string;
+    month: string;
+    template_id?: string;
+    sheet_name?: string;
+    has_header?: boolean;
+};
+
+export type PayrollImportValidate = {
+    mapping?: {
+        [key: string]: unknown;
+    };
+    has_header?: boolean;
+    template_id?: string;
+    sheet_name?: string;
+};
+
+export type PayrollInputPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<PayrollInputRow>;
+};
+
+export type PayrollInputRow = {
+    /**
+     * Employee
+     */
+    sources: {
+        [key: string]: unknown;
+    };
+    overrides: Array<{
+        [key: string]: unknown;
+    }>;
+};
+
+export type PayrollInputsSaved = {
+    changed: number;
+};
+
+export type PayrollInputsWrite = {
+    rows: Array<{
+        [key: string]: unknown;
+    }>;
+};
+
+export type PayrollPayslip = {
+    /**
+     * Employee
+     */
+    days: {
+        [key: string]: unknown;
+    };
+    items: Array<{
+        [key: string]: unknown;
+    }>;
+    id: string;
+    month: string;
+    currency: string;
+    gross: string;
+    deductions: string;
+    net: string;
+    published_at: string;
+    file_id: string | null;
+};
+
+export type PayrollPayslipPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<PayrollPayslip>;
+};
+
+export type PayrollReport = {
+    rows: Array<{
+        [key: string]: unknown;
+    }>;
+    report: string;
+};
+
+export type PayrollRun = {
+    /**
+     * Totals
+     */
+    can: {
+        [key: string]: unknown;
+    };
+    skipped: Array<{
+        [key: string]: unknown;
+    }>;
+    id: string;
+    month: string;
+    status: string;
+    stale: boolean;
+    currency: string;
+    employee_count: number;
+    calculated_at: string | null;
+    finalized_at: string | null;
+    calculation_error: string;
+    warnings: Array<string>;
+    modules_used: Array<string>;
+};
+
+export type PayrollRunCreate = {
+    year: number;
+    month: number;
+};
+
+export type PayrollRunFinalize = {
+    confirm_own_line?: boolean;
+};
+
+export type PayrollRunLine = {
+    /**
+     * Employee
+     */
+    inputs: {
+        [key: string]: unknown;
+    };
+    items: Array<{
+        [key: string]: unknown;
+    }>;
+    id: string;
+    gross: string;
+    deductions: string;
+    net: string;
+    overtime_hours: string;
+    warnings: Array<string>;
+};
+
+export type PayrollRunLinePage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<PayrollRunLine>;
+};
+
+export type PayrollRunPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<PayrollRun>;
+};
+
+export type PayrollSalary = {
+    structure: {
+        [key: string]: unknown;
+    };
+    overrides: Array<{
+        [key: string]: unknown;
+    }>;
+    id: string;
+    employee_id: string;
+    basic: string;
+    effective_from: string;
+    effective_to: string | null;
+};
+
+export type PayrollSalaryPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<PayrollSalaryRow>;
+};
+
+export type PayrollSalaryRow = {
+    employee: {
+        [key: string]: unknown;
+    };
+    salary: {
+        [key: string]: unknown;
+    } | null;
+};
+
+export type PayrollSalaryWrite = {
+    structure_id: string;
+    basic: string;
+    effective_from: string;
+    overrides?: Array<{
+        [key: string]: unknown;
+    }>;
+};
+
+export type PayrollStructure = {
+    lines: Array<{
+        [key: string]: unknown;
+    }>;
+    id: string;
+    name: string;
+    description: string;
+    is_active: boolean;
+};
+
+export type PayrollStructureWrite = {
+    name?: string;
+    description?: string;
+    is_active?: boolean;
+    lines?: Array<{
+        [key: string]: unknown;
+    }>;
 };
 
 export type Permission = {
@@ -5871,6 +6245,1366 @@ export type OrganizationUpdateResponses = {
 };
 
 export type OrganizationUpdateResponse = OrganizationUpdateResponses[keyof OrganizationUpdateResponses];
+
+export type PayrollComponentsListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Include inactive components
+         */
+        include_inactive?: boolean;
+    };
+    url: '/api/v1/payroll/components';
+};
+
+export type PayrollComponentsListErrors = {
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+};
+
+export type PayrollComponentsListError = PayrollComponentsListErrors[keyof PayrollComponentsListErrors];
+
+export type PayrollComponentsListResponses = {
+    200: Array<PayrollComponent>;
+};
+
+export type PayrollComponentsListResponse = PayrollComponentsListResponses[keyof PayrollComponentsListResponses];
+
+export type PayrollComponentsCreateData = {
+    body?: PayrollComponentWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/payroll/components';
+};
+
+export type PayrollComponentsCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollComponentsCreateError = PayrollComponentsCreateErrors[keyof PayrollComponentsCreateErrors];
+
+export type PayrollComponentsCreateResponses = {
+    201: PayrollComponent;
+};
+
+export type PayrollComponentsCreateResponse = PayrollComponentsCreateResponses[keyof PayrollComponentsCreateResponses];
+
+export type PayrollComponentsDeleteData = {
+    body?: never;
+    path: {
+        component_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/components/{component_id}';
+};
+
+export type PayrollComponentsDeleteErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * DEPENDENCY_VIOLATION
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollComponentsDeleteError = PayrollComponentsDeleteErrors[keyof PayrollComponentsDeleteErrors];
+
+export type PayrollComponentsDeleteResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type PayrollComponentsDeleteResponse = PayrollComponentsDeleteResponses[keyof PayrollComponentsDeleteResponses];
+
+export type PayrollComponentsGetData = {
+    body?: never;
+    path: {
+        component_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/components/{component_id}';
+};
+
+export type PayrollComponentsGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type PayrollComponentsGetError = PayrollComponentsGetErrors[keyof PayrollComponentsGetErrors];
+
+export type PayrollComponentsGetResponses = {
+    200: PayrollComponent;
+};
+
+export type PayrollComponentsGetResponse = PayrollComponentsGetResponses[keyof PayrollComponentsGetResponses];
+
+export type PayrollComponentsUpdateData = {
+    body?: PatchedPayrollComponentWrite;
+    path: {
+        component_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/components/{component_id}';
+};
+
+export type PayrollComponentsUpdateErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollComponentsUpdateError = PayrollComponentsUpdateErrors[keyof PayrollComponentsUpdateErrors];
+
+export type PayrollComponentsUpdateResponses = {
+    200: PayrollComponent;
+};
+
+export type PayrollComponentsUpdateResponse = PayrollComponentsUpdateResponses[keyof PayrollComponentsUpdateResponses];
+
+export type PayrollEmployeePayslipsData = {
+    body?: never;
+    path: {
+        employee_id: string;
+    };
+    query?: {
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+    };
+    url: '/api/v1/payroll/employees/{employee_id}/payslips';
+};
+
+export type PayrollEmployeePayslipsErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type PayrollEmployeePayslipsError = PayrollEmployeePayslipsErrors[keyof PayrollEmployeePayslipsErrors];
+
+export type PayrollEmployeePayslipsResponses = {
+    200: PayrollEmployeePayslipPage;
+};
+
+export type PayrollEmployeePayslipsResponse = PayrollEmployeePayslipsResponses[keyof PayrollEmployeePayslipsResponses];
+
+export type PayrollEmployeeSalaryHistoryData = {
+    body?: never;
+    path: {
+        employee_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/employees/{employee_id}/salary';
+};
+
+export type PayrollEmployeeSalaryHistoryErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type PayrollEmployeeSalaryHistoryError = PayrollEmployeeSalaryHistoryErrors[keyof PayrollEmployeeSalaryHistoryErrors];
+
+export type PayrollEmployeeSalaryHistoryResponses = {
+    200: Array<PayrollSalary>;
+};
+
+export type PayrollEmployeeSalaryHistoryResponse = PayrollEmployeeSalaryHistoryResponses[keyof PayrollEmployeeSalaryHistoryResponses];
+
+export type PayrollEmployeeSalaryAssignData = {
+    body: PayrollSalaryWrite;
+    path: {
+        employee_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/employees/{employee_id}/salary';
+};
+
+export type PayrollEmployeeSalaryAssignErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type PayrollEmployeeSalaryAssignError = PayrollEmployeeSalaryAssignErrors[keyof PayrollEmployeeSalaryAssignErrors];
+
+export type PayrollEmployeeSalaryAssignResponses = {
+    201: PayrollSalary;
+};
+
+export type PayrollEmployeeSalaryAssignResponse = PayrollEmployeeSalaryAssignResponses[keyof PayrollEmployeeSalaryAssignResponses];
+
+export type PayrollImportFieldsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * attendance or adjustments
+         */
+        kind?: string;
+    };
+    url: '/api/v1/payroll/import-fields';
+};
+
+export type PayrollImportFieldsErrors = {
+    /**
+     * INVALID_FILTER
+     */
+    400: ErrorResponse;
+};
+
+export type PayrollImportFieldsError = PayrollImportFieldsErrors[keyof PayrollImportFieldsErrors];
+
+export type PayrollImportFieldsResponses = {
+    200: Array<PayrollImportField>;
+};
+
+export type PayrollImportFieldsResponse = PayrollImportFieldsResponses[keyof PayrollImportFieldsResponses];
+
+export type PayrollImportTemplatesListData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/payroll/import-templates';
+};
+
+export type PayrollImportTemplatesListResponses = {
+    200: Array<PayrollImportTemplate>;
+};
+
+export type PayrollImportTemplatesListResponse = PayrollImportTemplatesListResponses[keyof PayrollImportTemplatesListResponses];
+
+export type PayrollImportTemplatesCreateData = {
+    body?: PayrollImportTemplateWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/payroll/import-templates';
+};
+
+export type PayrollImportTemplatesCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollImportTemplatesCreateError = PayrollImportTemplatesCreateErrors[keyof PayrollImportTemplatesCreateErrors];
+
+export type PayrollImportTemplatesCreateResponses = {
+    201: PayrollImportTemplate;
+};
+
+export type PayrollImportTemplatesCreateResponse = PayrollImportTemplatesCreateResponses[keyof PayrollImportTemplatesCreateResponses];
+
+export type PayrollImportTemplatesDeleteData = {
+    body?: never;
+    path: {
+        template_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/import-templates/{template_id}';
+};
+
+export type PayrollImportTemplatesDeleteErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type PayrollImportTemplatesDeleteError = PayrollImportTemplatesDeleteErrors[keyof PayrollImportTemplatesDeleteErrors];
+
+export type PayrollImportTemplatesDeleteResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type PayrollImportTemplatesDeleteResponse = PayrollImportTemplatesDeleteResponses[keyof PayrollImportTemplatesDeleteResponses];
+
+export type PayrollImportTemplatesGetData = {
+    body?: never;
+    path: {
+        template_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/import-templates/{template_id}';
+};
+
+export type PayrollImportTemplatesGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type PayrollImportTemplatesGetError = PayrollImportTemplatesGetErrors[keyof PayrollImportTemplatesGetErrors];
+
+export type PayrollImportTemplatesGetResponses = {
+    200: PayrollImportTemplate;
+};
+
+export type PayrollImportTemplatesGetResponse = PayrollImportTemplatesGetResponses[keyof PayrollImportTemplatesGetResponses];
+
+export type PayrollImportTemplatesUpdateData = {
+    body?: PatchedPayrollImportTemplateWrite;
+    path: {
+        template_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/import-templates/{template_id}';
+};
+
+export type PayrollImportTemplatesUpdateErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollImportTemplatesUpdateError = PayrollImportTemplatesUpdateErrors[keyof PayrollImportTemplatesUpdateErrors];
+
+export type PayrollImportTemplatesUpdateResponses = {
+    200: PayrollImportTemplate;
+};
+
+export type PayrollImportTemplatesUpdateResponse = PayrollImportTemplatesUpdateResponses[keyof PayrollImportTemplatesUpdateResponses];
+
+export type PayrollImportsListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * attendance or adjustments
+         */
+        kind?: string;
+        /**
+         * Month as YYYY-MM
+         */
+        month?: string;
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+        /**
+         * uploaded, validated, committed or failed
+         */
+        status?: string;
+    };
+    url: '/api/v1/payroll/imports';
+};
+
+export type PayrollImportsListErrors = {
+    /**
+     * INVALID_FILTER
+     */
+    400: ErrorResponse;
+};
+
+export type PayrollImportsListError = PayrollImportsListErrors[keyof PayrollImportsListErrors];
+
+export type PayrollImportsListResponses = {
+    200: PayrollImportPage;
+};
+
+export type PayrollImportsListResponse = PayrollImportsListResponses[keyof PayrollImportsListResponses];
+
+export type PayrollImportsUploadData = {
+    body: PayrollImportUpload;
+    path?: never;
+    query?: never;
+    url: '/api/v1/payroll/imports';
+};
+
+export type PayrollImportsUploadErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * FILE_TOO_LARGE
+     */
+    413: ErrorResponse;
+    /**
+     * UPLOAD_LIMIT_REACHED
+     */
+    429: ErrorResponse;
+};
+
+export type PayrollImportsUploadError = PayrollImportsUploadErrors[keyof PayrollImportsUploadErrors];
+
+export type PayrollImportsUploadResponses = {
+    201: PayrollImportBatch;
+};
+
+export type PayrollImportsUploadResponse = PayrollImportsUploadResponses[keyof PayrollImportsUploadResponses];
+
+export type PayrollImportsGetData = {
+    body?: never;
+    path: {
+        batch_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/imports/{batch_id}';
+};
+
+export type PayrollImportsGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type PayrollImportsGetError = PayrollImportsGetErrors[keyof PayrollImportsGetErrors];
+
+export type PayrollImportsGetResponses = {
+    200: PayrollImportBatch;
+};
+
+export type PayrollImportsGetResponse = PayrollImportsGetResponses[keyof PayrollImportsGetResponses];
+
+export type PayrollImportsCommitData = {
+    body?: PayrollImportCommit;
+    path: {
+        batch_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/imports/{batch_id}/commit';
+};
+
+export type PayrollImportsCommitErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID or RUN_FINALIZED
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollImportsCommitError = PayrollImportsCommitErrors[keyof PayrollImportsCommitErrors];
+
+export type PayrollImportsCommitResponses = {
+    200: PayrollImportBatch;
+};
+
+export type PayrollImportsCommitResponse = PayrollImportsCommitResponses[keyof PayrollImportsCommitResponses];
+
+export type PayrollImportsValidateData = {
+    body?: PayrollImportValidate;
+    path: {
+        batch_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/imports/{batch_id}/validate';
+};
+
+export type PayrollImportsValidateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID or RUN_FINALIZED
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollImportsValidateError = PayrollImportsValidateErrors[keyof PayrollImportsValidateErrors];
+
+export type PayrollImportsValidateResponses = {
+    200: PayrollImportBatch;
+};
+
+export type PayrollImportsValidateResponse = PayrollImportsValidateResponses[keyof PayrollImportsValidateResponses];
+
+export type PayrollMyPayslipsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+    };
+    url: '/api/v1/payroll/me/payslips';
+};
+
+export type PayrollMyPayslipsResponses = {
+    200: PayrollPayslipPage;
+};
+
+export type PayrollMyPayslipsResponse = PayrollMyPayslipsResponses[keyof PayrollMyPayslipsResponses];
+
+export type PayrollPayslipGetData = {
+    body?: never;
+    path: {
+        payslip_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/payslips/{payslip_id}';
+};
+
+export type PayrollPayslipGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type PayrollPayslipGetError = PayrollPayslipGetErrors[keyof PayrollPayslipGetErrors];
+
+export type PayrollPayslipGetResponses = {
+    200: PayrollPayslip;
+};
+
+export type PayrollPayslipGetResponse = PayrollPayslipGetResponses[keyof PayrollPayslipGetResponses];
+
+export type PayrollPayslipDownloadData = {
+    body?: never;
+    path: {
+        payslip_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/payslips/{payslip_id}/download';
+};
+
+export type PayrollPayslipDownloadErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type PayrollPayslipDownloadError = PayrollPayslipDownloadErrors[keyof PayrollPayslipDownloadErrors];
+
+export type PayrollPayslipDownloadResponses = {
+    200: Blob | File;
+};
+
+export type PayrollPayslipDownloadResponse = PayrollPayslipDownloadResponses[keyof PayrollPayslipDownloadResponses];
+
+export type PayrollInputsGetData = {
+    body?: never;
+    path: {
+        month: string;
+    };
+    query?: {
+        /**
+         * Branch ID
+         */
+        branch?: string;
+        /**
+         * Department ID (with sub-departments)
+         */
+        department?: string;
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+        /**
+         * Search name or code
+         */
+        q?: string;
+    };
+    url: '/api/v1/payroll/periods/{month}/inputs';
+};
+
+export type PayrollInputsGetErrors = {
+    /**
+     * INVALID_FILTER
+     */
+    400: ErrorResponse;
+};
+
+export type PayrollInputsGetError = PayrollInputsGetErrors[keyof PayrollInputsGetErrors];
+
+export type PayrollInputsGetResponses = {
+    200: PayrollInputPage;
+};
+
+export type PayrollInputsGetResponse = PayrollInputsGetResponses[keyof PayrollInputsGetResponses];
+
+export type PayrollInputsSaveData = {
+    body: PayrollInputsWrite;
+    path: {
+        month: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/periods/{month}/inputs';
+};
+
+export type PayrollInputsSaveErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * RUN_FINALIZED
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollInputsSaveError = PayrollInputsSaveErrors[keyof PayrollInputsSaveErrors];
+
+export type PayrollInputsSaveResponses = {
+    200: PayrollInputsSaved;
+};
+
+export type PayrollInputsSaveResponse = PayrollInputsSaveResponses[keyof PayrollInputsSaveResponses];
+
+export type PayrollReportComponentsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Payroll run ID
+         */
+        run?: string;
+    };
+    url: '/api/v1/payroll/reports/components';
+};
+
+export type PayrollReportComponentsErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollReportComponentsError = PayrollReportComponentsErrors[keyof PayrollReportComponentsErrors];
+
+export type PayrollReportComponentsResponses = {
+    200: PayrollReport;
+};
+
+export type PayrollReportComponentsResponse = PayrollReportComponentsResponses[keyof PayrollReportComponentsResponses];
+
+export type PayrollReportExportData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * First month YYYY-MM (month-over-month)
+         */
+        from?: string;
+        /**
+         * department or branch (run-summary)
+         */
+        group?: string;
+        /**
+         * run-summary, components, lines or month-over-month
+         */
+        report?: string;
+        /**
+         * Payroll run ID (not for month-over-month)
+         */
+        run?: string;
+        /**
+         * Last month YYYY-MM (month-over-month)
+         */
+        to?: string;
+    };
+    url: '/api/v1/payroll/reports/export';
+};
+
+export type PayrollReportExportErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type PayrollReportExportError = PayrollReportExportErrors[keyof PayrollReportExportErrors];
+
+export type PayrollReportExportResponses = {
+    200: string;
+};
+
+export type PayrollReportExportResponse = PayrollReportExportResponses[keyof PayrollReportExportResponses];
+
+export type PayrollReportMonthOverMonthData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * First month YYYY-MM
+         */
+        from?: string;
+        /**
+         * Last month YYYY-MM
+         */
+        to?: string;
+    };
+    url: '/api/v1/payroll/reports/month-over-month';
+};
+
+export type PayrollReportMonthOverMonthErrors = {
+    /**
+     * INVALID_FILTER
+     */
+    400: ErrorResponse;
+};
+
+export type PayrollReportMonthOverMonthError = PayrollReportMonthOverMonthErrors[keyof PayrollReportMonthOverMonthErrors];
+
+export type PayrollReportMonthOverMonthResponses = {
+    200: PayrollReport;
+};
+
+export type PayrollReportMonthOverMonthResponse = PayrollReportMonthOverMonthResponses[keyof PayrollReportMonthOverMonthResponses];
+
+export type PayrollReportRunSummaryData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * department or branch
+         */
+        group?: string;
+        /**
+         * Payroll run ID
+         */
+        run?: string;
+    };
+    url: '/api/v1/payroll/reports/run-summary';
+};
+
+export type PayrollReportRunSummaryErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollReportRunSummaryError = PayrollReportRunSummaryErrors[keyof PayrollReportRunSummaryErrors];
+
+export type PayrollReportRunSummaryResponses = {
+    200: PayrollReport;
+};
+
+export type PayrollReportRunSummaryResponse = PayrollReportRunSummaryResponses[keyof PayrollReportRunSummaryResponses];
+
+export type PayrollRunsListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+    };
+    url: '/api/v1/payroll/runs';
+};
+
+export type PayrollRunsListErrors = {
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+};
+
+export type PayrollRunsListError = PayrollRunsListErrors[keyof PayrollRunsListErrors];
+
+export type PayrollRunsListResponses = {
+    200: PayrollRunPage;
+};
+
+export type PayrollRunsListResponse = PayrollRunsListResponses[keyof PayrollRunsListResponses];
+
+export type PayrollRunsCreateData = {
+    body: PayrollRunCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/payroll/runs';
+};
+
+export type PayrollRunsCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollRunsCreateError = PayrollRunsCreateErrors[keyof PayrollRunsCreateErrors];
+
+export type PayrollRunsCreateResponses = {
+    201: PayrollRun;
+};
+
+export type PayrollRunsCreateResponse = PayrollRunsCreateResponses[keyof PayrollRunsCreateResponses];
+
+export type PayrollRunsDiscardData = {
+    body?: never;
+    path: {
+        run_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/runs/{run_id}';
+};
+
+export type PayrollRunsDiscardErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * RUN_FINALIZED
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollRunsDiscardError = PayrollRunsDiscardErrors[keyof PayrollRunsDiscardErrors];
+
+export type PayrollRunsDiscardResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type PayrollRunsDiscardResponse = PayrollRunsDiscardResponses[keyof PayrollRunsDiscardResponses];
+
+export type PayrollRunsGetData = {
+    body?: never;
+    path: {
+        run_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/runs/{run_id}';
+};
+
+export type PayrollRunsGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type PayrollRunsGetError = PayrollRunsGetErrors[keyof PayrollRunsGetErrors];
+
+export type PayrollRunsGetResponses = {
+    200: PayrollRun;
+};
+
+export type PayrollRunsGetResponse = PayrollRunsGetResponses[keyof PayrollRunsGetResponses];
+
+export type PayrollRunAdjustmentsListData = {
+    body?: never;
+    path: {
+        run_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/runs/{run_id}/adjustments';
+};
+
+export type PayrollRunAdjustmentsListErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type PayrollRunAdjustmentsListError = PayrollRunAdjustmentsListErrors[keyof PayrollRunAdjustmentsListErrors];
+
+export type PayrollRunAdjustmentsListResponses = {
+    200: Array<PayrollAdjustment>;
+};
+
+export type PayrollRunAdjustmentsListResponse = PayrollRunAdjustmentsListResponses[keyof PayrollRunAdjustmentsListResponses];
+
+export type PayrollRunAdjustmentsAddData = {
+    body: PayrollAdjustmentWrite;
+    path: {
+        run_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/runs/{run_id}/adjustments';
+};
+
+export type PayrollRunAdjustmentsAddErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * RUN_FINALIZED
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollRunAdjustmentsAddError = PayrollRunAdjustmentsAddErrors[keyof PayrollRunAdjustmentsAddErrors];
+
+export type PayrollRunAdjustmentsAddResponses = {
+    201: PayrollAdjustment;
+};
+
+export type PayrollRunAdjustmentsAddResponse = PayrollRunAdjustmentsAddResponses[keyof PayrollRunAdjustmentsAddResponses];
+
+export type PayrollRunAdjustmentsRemoveData = {
+    body?: never;
+    path: {
+        adjustment_id: string;
+        run_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/runs/{run_id}/adjustments/{adjustment_id}';
+};
+
+export type PayrollRunAdjustmentsRemoveErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * RUN_FINALIZED
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollRunAdjustmentsRemoveError = PayrollRunAdjustmentsRemoveErrors[keyof PayrollRunAdjustmentsRemoveErrors];
+
+export type PayrollRunAdjustmentsRemoveResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type PayrollRunAdjustmentsRemoveResponse = PayrollRunAdjustmentsRemoveResponses[keyof PayrollRunAdjustmentsRemoveResponses];
+
+export type PayrollRunsCalculateData = {
+    body?: never;
+    path: {
+        run_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/runs/{run_id}/calculate';
+};
+
+export type PayrollRunsCalculateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * RUN_FINALIZED or RUN_CALCULATING
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollRunsCalculateError = PayrollRunsCalculateErrors[keyof PayrollRunsCalculateErrors];
+
+export type PayrollRunsCalculateResponses = {
+    200: PayrollRun;
+    202: PayrollRun;
+};
+
+export type PayrollRunsCalculateResponse = PayrollRunsCalculateResponses[keyof PayrollRunsCalculateResponses];
+
+export type PayrollRunsFinalizeData = {
+    body?: PayrollRunFinalize;
+    path: {
+        run_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/runs/{run_id}/finalize';
+};
+
+export type PayrollRunsFinalizeErrors = {
+    /**
+     * SELF_PAYROLL
+     */
+    403: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * RUN_NOT_CALCULATED, RUN_STALE, RUN_FINALIZED or RUN_CALCULATING
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollRunsFinalizeError = PayrollRunsFinalizeErrors[keyof PayrollRunsFinalizeErrors];
+
+export type PayrollRunsFinalizeResponses = {
+    200: PayrollRun;
+};
+
+export type PayrollRunsFinalizeResponse = PayrollRunsFinalizeResponses[keyof PayrollRunsFinalizeResponses];
+
+export type PayrollRunLinesData = {
+    body?: never;
+    path: {
+        run_id: string;
+    };
+    query?: {
+        /**
+         * Branch ID
+         */
+        branch?: string;
+        /**
+         * Department ID (with sub-departments)
+         */
+        department?: string;
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+        /**
+         * Search name or code
+         */
+        q?: string;
+        /**
+         * Only lines with warnings
+         */
+        warnings?: boolean;
+    };
+    url: '/api/v1/payroll/runs/{run_id}/lines';
+};
+
+export type PayrollRunLinesErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type PayrollRunLinesError = PayrollRunLinesErrors[keyof PayrollRunLinesErrors];
+
+export type PayrollRunLinesResponses = {
+    200: PayrollRunLinePage;
+};
+
+export type PayrollRunLinesResponse = PayrollRunLinesResponses[keyof PayrollRunLinesResponses];
+
+export type PayrollRunLineGetData = {
+    body?: never;
+    path: {
+        line_id: string;
+        run_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/runs/{run_id}/lines/{line_id}';
+};
+
+export type PayrollRunLineGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type PayrollRunLineGetError = PayrollRunLineGetErrors[keyof PayrollRunLineGetErrors];
+
+export type PayrollRunLineGetResponses = {
+    200: PayrollRunLine;
+};
+
+export type PayrollRunLineGetResponse = PayrollRunLineGetResponses[keyof PayrollRunLineGetResponses];
+
+export type PayrollRunsPublishData = {
+    body?: never;
+    path: {
+        run_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/runs/{run_id}/publish';
+};
+
+export type PayrollRunsPublishErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollRunsPublishError = PayrollRunsPublishErrors[keyof PayrollRunsPublishErrors];
+
+export type PayrollRunsPublishResponses = {
+    202: PayrollRun;
+};
+
+export type PayrollRunsPublishResponse = PayrollRunsPublishResponses[keyof PayrollRunsPublishResponses];
+
+export type PayrollSalariesListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Branch ID
+         */
+        branch?: string;
+        /**
+         * Department ID (with sub-departments)
+         */
+        department?: string;
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+        /**
+         * Search name or code
+         */
+        q?: string;
+    };
+    url: '/api/v1/payroll/salaries';
+};
+
+export type PayrollSalariesListErrors = {
+    /**
+     * INVALID_FILTER
+     */
+    400: ErrorResponse;
+};
+
+export type PayrollSalariesListError = PayrollSalariesListErrors[keyof PayrollSalariesListErrors];
+
+export type PayrollSalariesListResponses = {
+    200: PayrollSalaryPage;
+};
+
+export type PayrollSalariesListResponse = PayrollSalariesListResponses[keyof PayrollSalariesListResponses];
+
+export type PayrollStructuresListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Include inactive structures
+         */
+        include_inactive?: boolean;
+    };
+    url: '/api/v1/payroll/structures';
+};
+
+export type PayrollStructuresListErrors = {
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+};
+
+export type PayrollStructuresListError = PayrollStructuresListErrors[keyof PayrollStructuresListErrors];
+
+export type PayrollStructuresListResponses = {
+    200: Array<PayrollStructure>;
+};
+
+export type PayrollStructuresListResponse = PayrollStructuresListResponses[keyof PayrollStructuresListResponses];
+
+export type PayrollStructuresCreateData = {
+    body?: PayrollStructureWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/payroll/structures';
+};
+
+export type PayrollStructuresCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollStructuresCreateError = PayrollStructuresCreateErrors[keyof PayrollStructuresCreateErrors];
+
+export type PayrollStructuresCreateResponses = {
+    201: PayrollStructure;
+};
+
+export type PayrollStructuresCreateResponse = PayrollStructuresCreateResponses[keyof PayrollStructuresCreateResponses];
+
+export type PayrollStructuresDeleteData = {
+    body?: never;
+    path: {
+        structure_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/structures/{structure_id}';
+};
+
+export type PayrollStructuresDeleteErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * DEPENDENCY_VIOLATION
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollStructuresDeleteError = PayrollStructuresDeleteErrors[keyof PayrollStructuresDeleteErrors];
+
+export type PayrollStructuresDeleteResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type PayrollStructuresDeleteResponse = PayrollStructuresDeleteResponses[keyof PayrollStructuresDeleteResponses];
+
+export type PayrollStructuresGetData = {
+    body?: never;
+    path: {
+        structure_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/structures/{structure_id}';
+};
+
+export type PayrollStructuresGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type PayrollStructuresGetError = PayrollStructuresGetErrors[keyof PayrollStructuresGetErrors];
+
+export type PayrollStructuresGetResponses = {
+    200: PayrollStructure;
+};
+
+export type PayrollStructuresGetResponse = PayrollStructuresGetResponses[keyof PayrollStructuresGetResponses];
+
+export type PayrollStructuresUpdateData = {
+    body?: PatchedPayrollStructureWrite;
+    path: {
+        structure_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/structures/{structure_id}';
+};
+
+export type PayrollStructuresUpdateErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollStructuresUpdateError = PayrollStructuresUpdateErrors[keyof PayrollStructuresUpdateErrors];
+
+export type PayrollStructuresUpdateResponses = {
+    200: PayrollStructure;
+};
+
+export type PayrollStructuresUpdateResponse = PayrollStructuresUpdateResponses[keyof PayrollStructuresUpdateResponses];
 
 export type PermissionsListData = {
     body?: never;

@@ -158,6 +158,23 @@ LEVELS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("attendance.report.view", "organization"),
         ),
     ),
+    "Payroll Officer": (
+        "Runs payroll for the whole organization: salaries, inputs, imports, runs and reports.",
+        (
+            ("people.employee.view", "organization"),
+            ("payroll.component.manage", "organization"),
+            ("payroll.structure.manage", "organization"),
+            ("payroll.salary.view", "organization"),
+            ("payroll.salary.manage", "organization"),
+            ("payroll.input.manage", "organization"),
+            ("payroll.import.manage", "organization"),
+            ("payroll.run.view", "organization"),
+            ("payroll.run.process", "organization"),
+            ("payroll.run.finalize", "organization"),
+            ("payroll.payslip.view", "organization"),
+            ("payroll.report.view", "organization"),
+        ),
+    ),
     "Management": (
         "Chairman and Managing Director: the whole organization, read only.",
         (
@@ -262,7 +279,8 @@ ACCOUNTS: tuple[tuple[str, str | None, tuple[str, ...]], ...] = (
     ("admin", None, ()),  # installation management only (Administrator)
     ("chairman", "chairman", ("Management",)),
     ("md", "md", ("Management", "Line Manager")),
-    ("hr.head", "head_hr", ("HR Manager", "Department Head", "Line Manager")),
+    ("hr.head", "head_hr", ("HR Manager", "Department Head", "Line Manager", "Payroll Officer")),
+    ("payroll", "ho_acc1", ("Payroll Officer",)),  # Ruma Begum, Finance & Accounts
     ("hr.officer", "hr_officer", ("HR Officer",)),
     ("sales.head", "head_sales", ("Department Head", "Line Manager")),
     ("ho.sales", "ho_sales1", ()),
@@ -410,4 +428,6 @@ class Command(BaseCommand):
             call_command("seed_demo_hr", stdout=self.stdout)
         if "seed_demo_attendance" in get_commands():
             call_command("seed_demo_attendance", stdout=self.stdout)
+        if "seed_demo_payroll" in get_commands():
+            call_command("seed_demo_payroll", stdout=self.stdout)
         return created
