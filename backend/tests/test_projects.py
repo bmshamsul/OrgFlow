@@ -368,3 +368,15 @@ def test_the_administrator_sees_no_projects(p4: P4World) -> None:
     assert admin.get(f"{V}projects").json()["count"] == 0
     assert admin.get(f"{V}projects/reports/summary").status_code == 403
     assert admin.post(f"{V}projects", {"name": "x"}, format="json").status_code == 403
+
+
+def test_a_typed_code_does_not_stop_the_automatic_series(p4: P4World) -> None:
+    p4.grant("carol", CREATE)
+    carol = p4.client("carol")
+    typed = carol.post(f"{V}projects", {"name": "A", "code": "PRJ-0002"}, format="json")
+    assert typed.status_code == 201
+    first = carol.post(f"{V}projects", {"name": "B"}, format="json")
+    second = carol.post(f"{V}projects", {"name": "C"}, format="json")
+    third = carol.post(f"{V}projects", {"name": "D"}, format="json")
+    codes = [r.json()["code"] for r in (first, second, third)]
+    assert codes == ["PRJ-0001", "PRJ-0003", "PRJ-0004"]

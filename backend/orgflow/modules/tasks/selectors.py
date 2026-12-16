@@ -6,6 +6,7 @@ from typing import Any
 
 from django.db.models import Count, Q, QuerySet
 
+from orgflow.modules.tasks import access
 from orgflow.modules.tasks.models import Task, TaskList
 
 VIEWS = ("today", "upcoming", "overdue", "assigned_by_me", "watching", "list", "all")
@@ -24,8 +25,11 @@ def mine(user: Any, view: str, day: dt.date, *, list_id: Any = None) -> QuerySet
     queryset = tasks()
     open_ = Q(status__in=("todo", "in_progress", "blocked"))
     if view == "list":
-        return queryset.filter(
-            list_items__task_list_id=list_id, list_items__task_list__owner=user
+        # A list never outlives the right to see its tasks (removed watcher, reassigned task,
+        # narrowed scope): the same filter as everywhere else applies.
+        return access.visible(
+            queryset.filter(list_items__task_list_id=list_id, list_items__task_list__owner=user),
+            user,
         ).order_by("list_items__position", "id")
     if view == "assigned_by_me":
         return (
@@ -47,8 +51,9 @@ def mine(user: Any, view: str, day: dt.date, *, list_id: Any = None) -> QuerySet
 
 
 def lists_of(user: Any) -> QuerySet[TaskList]:
+    seen = access.visible(Task.objects.all(), user).values("pk")
     return (
         TaskList.objects.filter(owner=user)
-        .annotate(count=Count("items"))
+        .annotate(count=Count("items", filter=Q(items__task_id__in=seen)))
         .order_by("position", "created_at", "id")
     )

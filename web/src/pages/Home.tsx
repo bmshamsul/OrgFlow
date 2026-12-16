@@ -15,6 +15,7 @@ import { Avatar, PersonCell, SystemAvatar } from "../components/Avatar";
 import { HrHomeCards } from "../components/HrHome";
 import { AttendanceHomeCards } from "../components/AttendanceHome";
 import { LeaveHomeCards } from "../components/LeaveHome";
+import { WorkHomeCards } from "../components/WorkHome";
 import { BarChart, Columns, Donut, StatTile, topSlices } from "../components/charts";
 import {
   ButtonLink,
@@ -283,6 +284,7 @@ export function Home() {
     >
       <LeaveHomeCards />
       <AttendanceHomeCards />
+      <WorkHomeCards />
       <HrHomeCards />
       {browse ? <Dashboard /> : <Myself />}
       {!browse && can(me, "audit.log.view") ? <RecentChanges /> : null}

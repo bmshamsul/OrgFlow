@@ -202,28 +202,47 @@ def _check_assignee(
 def _set_watchers(
     task: Task, user: Any, ids: Any, *, context_type: str = "", context_id: str = ""
 ) -> None:
+    """Make ``ids`` the watchers. Only people who are newly added are checked, so someone who
+    already watches (or has since left) never blocks an unrelated edit."""
     if not isinstance(ids, list) or len(ids) > MAX_WATCHERS:
         raise ValidationFailed(
             details=[_error("watcher_ids", "INVALID", f"Use up to {MAX_WATCHERS} watchers.")]
         )
-    wanted: list[Any] = []
+    existing = {str(w.employee_id): w for w in task.watchers.all()}
+    keep: set[str] = set()
+    added: list[Any] = []
     for raw in ids:
+        if str(raw) in existing:
+            keep.add(str(raw))
+            continue
         employee = _employee_or_error(raw, "watcher_ids")
-        if employee.pk in {e.pk for e in wanted}:
+        if str(employee.pk) in keep or employee.pk in {e.pk for e in added}:
             continue
         if not access.may_target(user, employee, context_type=context_type, context_id=context_id):
             raise ValidationFailed(
                 details=[_error("watcher_ids", "NOT_ALLOWED", "You cannot add this person.")]
             )
-        wanted.append(employee)
-    keep = {e.pk for e in wanted}
-    existing = {w.employee_id: w for w in task.watchers.all()}
+        added.append(employee)
     for employee_id, row in existing.items():
         if employee_id not in keep:
             row.delete()
-    for employee in wanted:
-        if employee.pk not in existing:
-            TaskWatcher.objects.create(task=task, employee=employee)
+    for employee in added:
+        TaskWatcher.objects.create(task=task, employee=employee)
+
+
+def _tick_checklist(task: Task, raw: Any) -> None:
+    """The assignee's checklist edit: only the ticks of existing items may change."""
+    items = _clean_checklist(raw)
+    existing = list(task.checklist.all())
+    same = [i["id"] for i in items] == [str(r.pk) for r in existing] and all(
+        i["text"] == r.text for i, r in zip(items, existing, strict=True)
+    )
+    if not same:
+        raise PermissionDenied("You can only tick or untick checklist items.")
+    for item, row in zip(items, existing, strict=True):
+        if row.done != item["done"]:
+            row.done = item["done"]
+            row.save(update_fields=["done"])
 
 
 def _set_checklist(task: Task, raw: Any) -> None:
@@ -344,22 +363,26 @@ def update_task(task_id: Any, data: Mapping[str, Any], *, user: Any) -> Task:
     before = _snapshot(task)
     clean = _clean(data, creating=False)
     status = clean.pop("status", None)
+    date_changed = "due_on" in clean and clean["due_on"] != task.due_on
     for name, value in clean.items():
         setattr(task, name, value)
-    if "due_on" in clean:
+    if date_changed:
+        # The reminder memory restarts only when the date really moves.
         task.due_notified_for = None
         task.overdue_reminders = 0
     assigned = False
-    if "assignee_id" in data:
+    raw_assignee = data.get("assignee_id") if "assignee_id" in data else task.assignee_id
+    unchanged = (raw_assignee in (None, "") and task.assignee_id is None) or (
+        raw_assignee not in (None, "") and str(raw_assignee) == str(task.assignee_id)
+    )
+    if "assignee_id" in data and not unchanged:
         new = _check_assignee(
             user, data["assignee_id"], context_type=task.context_type, context_id=task.context_id
         )
-        new_id = new.pk if new else None
-        if new_id != task.assignee_id:
-            task.assignee = new
-            task.due_notified_for = None
-            task.overdue_reminders = 0
-            assigned = True
+        task.assignee = new
+        task.due_notified_for = None
+        task.overdue_reminders = 0
+        assigned = True
     if status is not None:
         _closing(task, status)
     if task.due_time is not None and task.due_on is None:
@@ -374,7 +397,10 @@ def update_task(task_id: Any, data: Mapping[str, Any], *, user: Any) -> Task:
             context_id=task.context_id,
         )
     if "checklist" in data:
-        _set_checklist(task, data["checklist"])
+        if full:
+            _set_checklist(task, data["checklist"])
+        else:
+            _tick_checklist(task, data["checklist"])
     after = _snapshot(task)
     record(
         module=MODULE,

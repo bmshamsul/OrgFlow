@@ -22,7 +22,7 @@ import { ConfirmDialog } from "../components/Dialog";
 import { FileChooser } from "../components/DynamicField";
 import { TextArea } from "../components/LeaveBits";
 import {
-  PersonCombo,
+  PersonSearch,
   TaskRow,
   statusOptions,
   useAddToList,
@@ -91,7 +91,11 @@ export function MyTasks() {
       ).then((r) => as<PageOf<Task>>(r)),
     retry: false,
   });
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ["tasks"] });
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["tasks"] }),
+      queryClient.invalidateQueries({ queryKey: ["projects"] }),
+    ]);
   const add = useMutation({
     mutationFn: async () => {
       const made = as<Task>(await call(tasksCreate({ body: { title, due_on: due || null } })));
@@ -348,7 +352,12 @@ export function TaskPage() {
   const [comment, setComment] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [newItem, setNewItem] = useState("");
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ["tasks"] });
+  const [picked, setPicked] = useState<Person[]>([]);
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["tasks"] }),
+      queryClient.invalidateQueries({ queryKey: ["projects"] }),
+    ]);
   const task = detail.data;
   const form = edit ?? (task ? fromTask(task) : null);
   const save = useMutation({
@@ -388,6 +397,7 @@ export function TaskPage() {
   const known = new Map<string, Person>(
     [
       ...(people.data ?? []),
+      ...picked,
       ...(task.watchers ?? []),
       ...(task.assignee ? [task.assignee] : []),
     ].map((p) => [p.id, p]),
@@ -479,10 +489,11 @@ export function TaskPage() {
           </div>
           {editable ? (
             <>
-              <PersonCombo
+              <PersonSearch
                 label={t("tskAssignee")}
                 value={form.assignee}
-                people={[...known.values()]}
+                source="assignable"
+                known={[...known.values()]}
                 onChange={(value) => set({ assignee: value })}
               />
               {fieldError(save.error, "assignee_id") ? (
@@ -490,20 +501,25 @@ export function TaskPage() {
               ) : null}
               <fieldset className="field">
                 <legend>{t("tskWatchers")}</legend>
-                {[...known.values()].map((p) => (
+                {form.watchers.map((id) => (
                   <Checkbox
-                    key={p.id}
-                    label={p.full_name}
-                    checked={form.watchers.includes(p.id)}
-                    onChange={(e) =>
-                      set({
-                        watchers: e.target.checked
-                          ? [...form.watchers, p.id]
-                          : form.watchers.filter((w) => w !== p.id),
-                      })
-                    }
+                    key={id}
+                    label={known.get(id)?.full_name ?? id}
+                    checked
+                    onChange={() => set({ watchers: form.watchers.filter((w) => w !== id) })}
                   />
                 ))}
+                <PersonSearch
+                  label={t("tskWatcherAdd")}
+                  value=""
+                  source="assignable"
+                  known={[...known.values()]}
+                  exclude={new Set(form.watchers)}
+                  onPicked={(p) => {
+                    setPicked((all) => [...all, p]);
+                    set({ watchers: [...form.watchers, p.id] });
+                  }}
+                />
                 {fieldError(save.error, "watcher_ids") ? (
                   <p className="field-error">{fieldError(save.error, "watcher_ids")}</p>
                 ) : null}

@@ -90,6 +90,13 @@ att_employee = leave_role('E2E attendance employee', [('attendance.record.checki
 att_manager = leave_role('E2E attendance manager', [('attendance.record.checkin', 'own'), ('attendance.correction.request', 'own'), ('attendance.record.view', 'reports'), ('attendance.correction.approve', 'reports'), ('attendance.report.view', 'reports'), ('people.employee.view', 'reports')])
 for email, role in (('employee@example.invalid', att_employee), ('manager@example.invalid', att_manager)):
     UserRole.objects.create(user=User.objects.get(email=email), role=role)
+# Phase 4 journeys (requisitions, tasks, projects, forms): access levels added to the same people (union
+# with the levels above). The modules themselves are enabled by the journey through the UI.
+work_employee = leave_role('E2E work employee', [('requisitions.request.create', 'own'), ('tasks.task.create', 'own'), ('forms.submission.create', 'own')])
+work_manager = leave_role('E2E work manager', [('requisitions.request.create', 'own'), ('requisitions.request.view', 'reports'), ('requisitions.request.approve', 'reports'), ('tasks.task.create', 'own'), ('tasks.task.assign', 'reports'), ('tasks.task.view', 'reports'), ('projects.project.create', 'organization'), ('projects.project.view', 'reports'), ('forms.submission.approve', 'reports'), ('forms.submission.view', 'reports')])
+work_hr = leave_role('E2E work HR', [('requisitions.request.view', 'organization'), ('requisitions.request.fulfil', 'organization'), ('requisitions.type.manage', 'organization'), ('forms.form.manage', 'organization'), ('forms.submission.view', 'organization'), ('forms.submission.create', 'own')])
+for email, role in (('employee@example.invalid', work_employee), ('deep@example.invalid', work_employee), ('manager@example.invalid', work_manager), ('hr@example.invalid', work_hr)):
+    UserRole.objects.create(user=User.objects.get(email=email), role=role)
 # Background jobs journey (P2-E): one failed job to list and retry (no worker runs in the journeys).
 from orgflow.common import clock
 from orgflow.modules.jobs.models import Job

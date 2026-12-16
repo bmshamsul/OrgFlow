@@ -587,7 +587,7 @@ export function RequisitionDetail() {
             <ListRow
               key={`${h.at}-${h.to_status}`}
               title={statusLabel(h.to_status)}
-              subtitle={[relativeTime(h.at), h.note].filter(Boolean).join(" · ")}
+              subtitle={[h.by_name, relativeTime(h.at), h.note].filter(Boolean).join(" · ")}
               chevron={false}
             />
           ))}
@@ -603,7 +603,7 @@ export function RequisitionDetail() {
                 <ListRow
                   key={c.id}
                   title={c.body}
-                  subtitle={relativeTime(c.created_at)}
+                  subtitle={[c.author_name, relativeTime(c.created_at)].filter(Boolean).join(" · ")}
                   chevron={false}
                 />
               ))

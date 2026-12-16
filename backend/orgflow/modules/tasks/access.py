@@ -80,16 +80,18 @@ def may_progress(user: Any, task: Task) -> bool:
 
 
 def may_target(user: Any, employee: Any, *, context_type: str = "", context_id: str = "") -> bool:
-    """May ``user`` give a task (or add a watcher) to ``employee``?"""
-    if employee.pk == _employee_id(user):
-        return True
-    if resolve(user, ASSIGN).contains_employee(employee):
-        return True
+    """May ``user`` give a task (or add a watcher) to ``employee``?
+
+    A task that belongs to an active context (a project) goes only where the context allows
+    (project members who are not viewers); the caller's own ``assign`` reach does not widen that.
+    """
     if context_type:
         handler = contexts.active(context_type)
-        if handler is not None and handler.can_assign(user, context_id, employee.pk):
-            return True
-    return False
+        if handler is not None:
+            return bool(handler.can_assign(user, context_id, employee.pk))
+    if employee.pk == _employee_id(user):
+        return True
+    return bool(resolve(user, ASSIGN).contains_employee(employee))
 
 
 def visible(queryset: QuerySet[Task], user: Any) -> QuerySet[Task]:

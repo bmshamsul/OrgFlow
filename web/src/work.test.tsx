@@ -251,6 +251,51 @@ describe("requisitions", () => {
     });
   });
 
+  it("does not make a second draft when sending failed and is pressed again", async () => {
+    let creates = 0;
+    let updates = 0;
+    let attempts = 0;
+    server.use(
+      meHandler(withWork(["requisitions.request.create"])),
+      ...background(),
+      csrf,
+      types,
+      http.get("*/api/v1/requisitions/me/q1", () => HttpResponse.json(REQ)),
+      http.post("*/api/v1/requisitions/me", () => {
+        creates += 1;
+        return HttpResponse.json({ ...REQ, status: "draft" }, { status: 201 });
+      }),
+      http.patch("*/api/v1/requisitions/me/q1", () => {
+        updates += 1;
+        return HttpResponse.json({ ...REQ, status: "draft" });
+      }),
+      http.post("*/api/v1/requisitions/me/q1/submit", () => {
+        attempts += 1;
+        if (attempts === 1)
+          return HttpResponse.json(
+            { error: { code: "VALIDATION_FAILED", message: "Check the form.", details: [] } },
+            { status: 400 },
+          );
+        return HttpResponse.json(REQ);
+      }),
+      http.get("*/api/v1/requisitions/me", () => page([REQ])),
+    );
+    renderApp("/requisitions/new");
+    const select = (await screen.findByLabelText("Type")) as HTMLSelectElement;
+    await waitFor(() => expect(select.options.length).toBeGreaterThan(1));
+    fireEvent.change(select, { target: { value: "t1" } });
+    fireEvent.change(await screen.findByLabelText("What do you need?"), {
+      target: { value: "Laptops" },
+    });
+    fireEvent.change(await screen.findByLabelText("Vendor"), { target: { value: "Acme" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send for approval" }));
+    await waitFor(() => expect(attempts).toBe(1));
+    fireEvent.click(await screen.findByRole("button", { name: "Send for approval" }));
+    await waitFor(() => expect(attempts).toBe(2));
+    expect(creates).toBe(1);
+    expect(updates).toBe(1);
+  });
+
   it("shows a requisition with its history and lets the requester withdraw it", async () => {
     let cancelled = false;
     server.use(
@@ -684,5 +729,141 @@ describe("forms", () => {
     await screen.findByRole("option", { name: "IT support" });
     fireEvent.change(screen.getByLabelText("Form"), { target: { value: "f1" } });
     expect(await screen.findByRole("button", { name: "Download CSV" })).toBeTruthy();
+  });
+});
+
+describe("home cards", () => {
+  it("shows tasks due today and waiting requisitions to someone who may use them", async () => {
+    server.use(
+      meHandler(withWork(["tasks.task.create", "requisitions.request.create"])),
+      ...background(),
+      csrf,
+      http.get("*/api/v1/tasks/me", ({ request }) => {
+        expect(new URL(request.url).searchParams.get("view")).toBe("today");
+        return page([TASK]);
+      }),
+      http.get("*/api/v1/requisitions/me", ({ request }) => {
+        expect(new URL(request.url).searchParams.get("status")).toBe("submitted");
+        return page([{ ...REQ, status: "submitted" }]);
+      }),
+    );
+    renderApp("/");
+    expect(await screen.findByRole("heading", { name: "My tasks due today" })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Send the report" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Pending requisitions" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /REQ-2026-00001/ })).toBeTruthy();
+  });
+
+  it("leaves out the requisitions card when nothing waits", async () => {
+    server.use(
+      meHandler(withWork(["tasks.task.create", "requisitions.request.create"])),
+      ...background(),
+      csrf,
+      http.get("*/api/v1/tasks/me", () => page([])),
+      http.get("*/api/v1/requisitions/me", () => page([])),
+    );
+    renderApp("/");
+    expect(await screen.findByText("Nothing is due today.")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Pending requisitions" })).toBeNull();
+  });
+
+  it("shows neither card while the modules are off", async () => {
+    server.use(
+      meHandler(withWork(["tasks.task.create", "requisitions.request.create"], [])),
+      ...background(),
+      csrf,
+    );
+    renderApp("/");
+    await screen.findByRole("heading", { name: /Home|Welcome/i });
+    expect(screen.queryByRole("heading", { name: "My tasks due today" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Pending requisitions" })).toBeNull();
+  });
+});
+
+describe("choosing people", () => {
+  it("searches the server for a project member instead of listing a fixed page", async () => {
+    const asked: (string | null)[] = [];
+    let added: unknown = null;
+    server.use(
+      meHandler(withWork([])),
+      ...background(),
+      csrf,
+      http.get("*/api/v1/projects/p1", () => HttpResponse.json(PROJECT)),
+      http.get("*/api/v1/projects/people", ({ request }) => {
+        const q = new URL(request.url).searchParams.get("q");
+        asked.push(q);
+        return HttpResponse.json(
+          q ? [{ id: "e9", employee_code: "E9", full_name: "Sara Ahmed" }] : [],
+        );
+      }),
+      http.post("*/api/v1/projects/p1/members", async ({ request }) => {
+        added = await request.json();
+        return HttpResponse.json(PROJECT, { status: 201 });
+      }),
+    );
+    renderApp("/projects/p1");
+    fireEvent.click(await screen.findByRole("tab", { name: "Members" }));
+    const box = await screen.findByRole("combobox", { name: "Add a member" });
+    fireEvent.change(box, { target: { value: "Sara" } });
+    fireEvent.click(await screen.findByRole("option", { name: /Sara Ahmed/ }));
+    expect(asked).toContain("Sara");
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    await waitFor(() => expect(added).toEqual({ employee_id: "e9", role: "member" }));
+  });
+
+  it("adds a watcher by searching and sends the watcher ids", async () => {
+    let patched: Record<string, unknown> | null = null;
+    server.use(
+      meHandler(withWork(["tasks.task.create"])),
+      ...background(),
+      csrf,
+      http.get("*/api/v1/tasks/lists", () => HttpResponse.json([])),
+      http.get("*/api/v1/tasks/k1", () => HttpResponse.json({ ...TASK, can_edit: true })),
+      http.get("*/api/v1/tasks/assignable", ({ request }) =>
+        HttpResponse.json(
+          new URL(request.url).searchParams.get("q")
+            ? [{ id: "e9", employee_code: "E9", full_name: "Sara Ahmed" }]
+            : [],
+        ),
+      ),
+      http.patch("*/api/v1/tasks/k1", async ({ request }) => {
+        patched = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json(TASK);
+      }),
+    );
+    renderApp("/tasks/k1");
+    const box = await screen.findByRole("combobox", { name: "Add a watcher" });
+    fireEvent.change(box, { target: { value: "Sara" } });
+    fireEvent.click(await screen.findByRole("option", { name: /Sara Ahmed/ }));
+    expect(await screen.findByLabelText("Sara Ahmed")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(patched?.watcher_ids).toEqual(["e9"]));
+  });
+});
+
+describe("task changes reach the project", () => {
+  it("reloads the board after a task is moved", async () => {
+    let boards = 0;
+    server.use(
+      meHandler(withWork([])),
+      ...background(),
+      csrf,
+      http.get("*/api/v1/projects/p1", () => HttpResponse.json(PROJECT)),
+      http.get("*/api/v1/projects/p1/board", () => {
+        boards += 1;
+        return HttpResponse.json({
+          columns: [
+            { status: "todo", label: "To do", tasks: [{ ...TASK, can_progress: true }] },
+            { status: "done", label: "Done", tasks: [] },
+          ],
+        });
+      }),
+      http.patch("*/api/v1/tasks/k1", () => HttpResponse.json({ ...TASK, status: "done" })),
+    );
+    renderApp("/projects/p1");
+    fireEvent.click(await screen.findByRole("tab", { name: "Board" }));
+    const select = await screen.findByLabelText("Status of Send the report");
+    fireEvent.change(select, { target: { value: "done" } });
+    await waitFor(() => expect(boards).toBeGreaterThan(1));
   });
 });

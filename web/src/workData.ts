@@ -160,9 +160,16 @@ export type Requisition = {
     to_status: string;
     note: string;
     by: string | null;
+    by_name?: string;
     at: string;
   }[];
-  comments?: { id: string; author: string; body: string; created_at: string }[];
+  comments?: {
+    id: string;
+    author: string;
+    author_name?: string;
+    body: string;
+    created_at: string;
+  }[];
 };
 
 // --- tasks ----------------------------------------------------------------------------------------------

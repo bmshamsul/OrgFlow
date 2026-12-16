@@ -101,9 +101,14 @@ def _next_code() -> str:
     with connection.cursor() as cursor:
         cursor.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", ["projects:code"])
     counter, _ = ProjectCounter.objects.select_for_update().get_or_create()
-    counter.last += 1
+    # A code someone typed (PRJ-0007) must never stop the automatic series: skip what is in use.
+    while True:
+        counter.last += 1
+        code = f"PRJ-{counter.last:04d}"
+        if not Project.objects.filter(code=code).exists():
+            break
     counter.save(update_fields=["last"])
-    return f"PRJ-{counter.last:04d}"
+    return code
 
 
 def _date(data: Mapping[str, Any], name: str, errors: list[dict[str, str]]) -> Any:
@@ -187,7 +192,8 @@ def create_project(data: Mapping[str, Any], *, user: Any) -> Project:
             details=[_error("owner_id", "NOT_ALLOWED", "You cannot make this person the owner.")]
         )
     _check_dates(clean.get("start_on"), clean.get("due_on"))
-    clean.setdefault("code", _next_code())
+    if "code" not in clean:
+        clean["code"] = _next_code()
     try:
         with transaction.atomic():
             project = Project.objects.create(owner=owner, created_by_id=user.pk, **clean)

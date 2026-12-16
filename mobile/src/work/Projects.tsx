@@ -54,7 +54,7 @@ import {
   loadProjects,
   wcall,
 } from "./api";
-import { WorkStatus, statusLabel, usePageFeed } from "./Bits";
+import { WorkStatus, statusLabel, usePageFeed, useSettled } from "./Bits";
 import { MEMBER_ROLES, PROJECT_STATUSES, type Person, type Project, type Task } from "./model";
 
 const progressText = (p: Project): string =>
@@ -472,6 +472,14 @@ function ProjectTasks({ project, reload }: { project: Project; reload: () => voi
 
 function Members({ project, reload }: { project: Project; reload: () => void }) {
   const people = useLoad(() => loadProjectPeople(), "people", project.can_manage_members);
+  const [typed, setTyped] = useState("");
+  const [picked, setPicked] = useState<Person[]>([]);
+  const q = useSettled(typed);
+  const found = useLoad(
+    () => loadProjectPeople(q),
+    `people:${q}`,
+    project.can_manage_members && q !== "",
+  );
   const [pick, setPick] = useState("");
   const [role, setRole] = useState("member");
   const [picking, setPicking] = useState(false);
@@ -479,7 +487,9 @@ function Members({ project, reload }: { project: Project; reload: () => void }) 
   const [editing, setEditing] = useState<string | null>(null);
   const [error, setError] = useState("");
   const have = new Set((project.members ?? []).map((m) => m.employee.id));
-  const candidates: Person[] = (people.data ?? []).filter((p) => !have.has(p.id));
+  const pool: Person[] = q ? (found.data ?? []) : (people.data ?? []);
+  const candidates: Person[] = pool.filter((p) => !have.has(p.id));
+  const chosenName = [...candidates, ...picked].find((p) => p.id === pick)?.full_name ?? "";
   const roleOptions = MEMBER_ROLES.map((key) => ({
     key,
     label: t(`prjRole.${key}` as MessageKey),
@@ -538,7 +548,7 @@ function Members({ project, reload }: { project: Project; reload: () => void }) 
         <SectionCard title={t("prjAddMember")}>
           <PickerField
             label={t("prjAddMember")}
-            value={candidates.find((p) => p.id === pick)?.full_name ?? ""}
+            value={chosenName}
             onPress={() => setPicking(true)}
             testID="member-pick"
           />
@@ -548,9 +558,13 @@ function Members({ project, reload }: { project: Project; reload: () => void }) 
             options={candidates.map((p) => ({ key: p.id, label: p.full_name }))}
             selected={pick || null}
             searchable
+            onSearch={setTyped}
+            loading={q !== "" && found.loading}
             onClose={() => setPicking(false)}
             onSelect={(key) => {
               setPicking(false);
+              const chosen = candidates.find((p) => p.id === key);
+              if (chosen) setPicked((all) => [...all, chosen]);
               setPick(key ?? "");
             }}
             testID="member-pick-picker"

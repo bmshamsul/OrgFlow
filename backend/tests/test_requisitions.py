@@ -360,3 +360,40 @@ def test_the_administrator_holds_no_requisition_permission(p4: P4World) -> None:
     client = p4.client("dan")  # the Administrator account
     assert client.get(f"{V}requisitions").status_code == 403
     assert client.get(f"{V}requisitions/me").status_code == 403
+
+
+def test_the_number_uses_the_organization_year(
+    p4: P4World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from orgflow.common import clock
+    from orgflow.modules.organization.models import Organization
+
+    Organization.objects.update(timezone="Asia/Dhaka")
+    # 20:00 UTC on 31 December is already 2 January's first hours in Dhaka (UTC+6).
+    monkeypatch.setattr(clock, "now", lambda: dt.datetime(2031, 12, 31, 20, 0, tzinfo=dt.UTC))
+    assert submitted(p4, make_type()).number == "REQ-2032-00001"
+
+
+def test_comments_and_history_carry_names(p4: P4World) -> None:
+    p4.grant("bob", *OFFICER)
+    request = submitted(p4, make_type())
+    p4.client("bob").post(f"{V}requisitions/{request.pk}/comments", {"body": "Hi"}, format="json")
+    detail = p4.client("dina").get(f"{V}requisitions/me/{request.pk}").json()
+    assert detail["comments"][0]["author_name"] == "Bob"
+    assert detail["history"][0]["by_name"] == "Dina"
+
+
+def test_only_those_who_can_open_it_hear_it_is_approved(p4: P4World) -> None:
+    p4.grant("bob", ("requisitions.request.fulfil", "organization"))  # no view
+    p4.grant("fin", *OFFICER)
+    request = submitted(p4, make_type())
+    inbox = p4.client("carol").get(f"{V}approvals/inbox").json()["results"][0]["id"]
+    p4.client("carol").post(f"{V}approvals/requests/{inbox}/approve", {}, format="json")
+
+    def kinds(who: str) -> set[str]:
+        found = p4.client(who).get(f"{V}notifications").json()["results"]
+        return {n["kind"] for n in found}
+
+    assert "requisitions.to_fulfil" in kinds("fin")
+    assert "requisitions.to_fulfil" not in kinds("bob")
+    assert request.pk

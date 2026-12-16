@@ -425,7 +425,7 @@ def _submit_now(found: Requisition, user: Any, *, resubmission_of: Any = None) -
     if employee is None:
         raise StateInvalid("The requester is no longer an active employee.")
     now = clock.now()
-    found.number = next_number(now.year)
+    found.number = next_number(today().year)
     found.department_id = employee.department_id
     found.branch_id = employee.branch_id
     found.status = Requisition.Status.SUBMITTED
@@ -571,10 +571,13 @@ def _tell_fulfillers(found: Requisition) -> None:
     employee = find_employee(found.requester_id, include_inactive=True)
     if employee is None:
         return
+    # The link opens the requisition, which needs the view permission too (the screens and the
+    # detail route require it); someone who could only fulfil is not sent to a page that is closed.
     holders = [
         u.pk
         for u in active_users_holding("requisitions.request.fulfil")
         if resolve(u, "requisitions.request.fulfil").contains_employee(employee)
+        and resolve(u, "requisitions.request.view").contains_employee(employee)
     ]
     notify(
         holders,

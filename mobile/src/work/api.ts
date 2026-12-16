@@ -95,7 +95,8 @@ export const loadTeamTasks = (page: number, status: string, overdue: boolean) =>
 
 export const loadTaskLists = () => wcall<TaskList[]>(taskListsList());
 
-export const loadAssignable = () => wcall<Person[]>(tasksAssignable({}));
+export const loadAssignable = (q = "") =>
+  wcall<Person[]>(tasksAssignable({ query: q ? { q } : {} }));
 
 export const loadTaskReport = (group: string) =>
   wcall<{
@@ -118,7 +119,8 @@ export const loadProjects = (page: number, status: string) =>
 export const loadProject = (id: string) =>
   wcall<Project>(projectsGet({ path: { project_id: id } }));
 
-export const loadProjectPeople = () => wcall<Person[]>(projectsPeople({}));
+export const loadProjectPeople = (q = "") =>
+  wcall<Person[]>(projectsPeople({ query: q ? { q } : {} }));
 
 export const loadProjectReport = () => wcall<ProjectReport>(projectsReportSummary({}));
 

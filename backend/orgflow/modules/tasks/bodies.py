@@ -34,7 +34,10 @@ class Shown:
 def prepare(rows: Iterable[Task], user: Any, *, detail: bool = False) -> Shown:
     rows = list(rows)
     pairs = {(t.context_type, t.context_id) for t in rows if t.context_type}
-    creators = user_labels({t.created_by_id for t in rows})
+    people = {t.created_by_id for t in rows}
+    if detail:
+        people |= {c.author_id for t in rows for c in t.comments.all()}
+    creators = user_labels(people)
     files = links_of_many(services.SUBJECT, [t.pk for t in rows]) if detail else {}
     return Shown(user, services.today(), contexts.labels(pairs), creators, files)
 

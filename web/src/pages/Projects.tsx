@@ -25,7 +25,13 @@ import { call } from "../api";
 import { Combobox } from "../components/Combobox";
 import { ConfirmDialog, Modal } from "../components/Dialog";
 import { TextArea } from "../components/LeaveBits";
-import { PersonCombo, TaskRow, statusOptions, useSetStatus } from "../components/TaskBits";
+import {
+  PersonCombo,
+  PersonSearch,
+  TaskRow,
+  statusOptions,
+  useSetStatus,
+} from "../components/TaskBits";
 import { Tabs } from "../components/Tabs";
 import { useToast } from "../components/Toast";
 import {
@@ -66,7 +72,9 @@ export function ProgressBar({ project }: { project: Project }) {
   const p = project.progress;
   return (
     <div className="progress" role="img" aria-label={t("prjProgressLabel", { percent: p.percent })}>
-      <div className="progress-bar" style={{ width: `${p.percent}%` }} />
+      <div className="progress-track">
+        <div className="progress-bar" style={{ width: `${p.percent}%` }} />
+      </div>
       <span className="progress-text">{p.percent}%</span>
     </div>
   );
@@ -235,10 +243,11 @@ export function ProjectsPage() {
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
             />
-            <PersonCombo
+            <PersonSearch
               label={t("prjOwner")}
               value={form.owner}
-              people={people.data ?? []}
+              source="projects"
+              known={people.data ?? []}
               onChange={(owner) => setForm({ ...form, owner })}
               placeholder={t("prjOwnerMe")}
             />
@@ -632,10 +641,12 @@ function Members({ project }: { project: Project }) {
             if (pick) add.mutate();
           }}
         >
-          <PersonCombo
+          <PersonSearch
             label={t("prjAddMember")}
             value={pick}
-            people={(people.data ?? []).filter((p) => !have.has(p.id))}
+            source="projects"
+            known={people.data ?? []}
+            exclude={have}
             onChange={setPick}
           />
           <SelectField

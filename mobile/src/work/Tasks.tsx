@@ -56,8 +56,15 @@ import {
   loadTaskReport,
   loadTeamTasks,
 } from "./api";
-import { WorkStatus, statusLabel, usePageFeed } from "./Bits";
-import { PRIORITIES, TASK_STATUSES, TASK_VIEWS, type Task, type TaskList } from "./model";
+import { WorkStatus, statusLabel, usePageFeed, useSettled } from "./Bits";
+import {
+  PRIORITIES,
+  TASK_STATUSES,
+  TASK_VIEWS,
+  type Person,
+  type Task,
+  type TaskList,
+} from "./model";
 
 const dueText = (task: Task): string =>
   task.due_on
@@ -438,6 +445,10 @@ export function TaskDetail() {
     String(id),
   );
   const people = useLoad(() => loadAssignable(), "assignable");
+  const [typed, setTyped] = useState("");
+  const [picked, setPicked] = useState<Person[]>([]);
+  const q = useSettled(typed);
+  const found = useLoad(() => loadAssignable(q), `assignable:${q}`, q !== "");
   const myLists = useLoad(() => loadTaskLists(), "lists");
   const task = loaded.data;
   const [edit, setEdit] = useState<Edit | null>(null);
@@ -479,6 +490,7 @@ export function TaskDetail() {
   const known = new Map(
     [
       ...(people.data ?? []),
+      ...picked,
       ...(task.watchers ?? []),
       ...(task.assignee ? [task.assignee] : []),
     ].map((p) => [p.id, p]),
@@ -617,13 +629,22 @@ export function TaskDetail() {
           <Picker
             visible={assigneeOpen}
             title={t("tskAssignee")}
-            options={[...known.values()].map((p) => ({ key: p.id, label: p.full_name }))}
+            options={(q ? (found.data ?? []) : [...known.values()]).map((p) => ({
+              key: p.id,
+              label: p.full_name,
+            }))}
             selected={form.assignee || null}
             clearLabel={t("tskNobody")}
             searchable
+            onSearch={setTyped}
+            loading={q !== "" && found.loading}
             onClose={() => setAssigneeOpen(false)}
             onSelect={(key) => {
               setAssigneeOpen(false);
+              if (key) {
+                const chosen = (found.data ?? []).find((p) => p.id === key);
+                if (chosen) setPicked((all) => [...all, chosen]);
+              }
               set({ assignee: key ?? "" });
             }}
             testID="task-assignee-picker"

@@ -1,5 +1,12 @@
-import { tasksAssignable, tasksUpdate, taskListsAddTask, taskListsList } from "@orgflow/api-client";
+import {
+  projectsPeople,
+  tasksAssignable,
+  tasksUpdate,
+  taskListsAddTask,
+  taskListsList,
+} from "@orgflow/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 
 import { call } from "../api";
@@ -33,7 +40,12 @@ export function useSetStatus() {
   return useMutation({
     mutationFn: ({ id, status }: { id: string; status: string }) =>
       call(tasksUpdate({ path: { task_id: id }, body: { status } })),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["tasks"] }),
+    // A task of a project moves the project's board and progress too.
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["tasks"] }),
+        queryClient.invalidateQueries({ queryKey: ["projects"] }),
+      ]),
   });
 }
 
@@ -121,3 +133,73 @@ export function PersonCombo({
 
 export const statusOptions = () =>
   TASK_STATUSES.map((s) => ({ value: s, label: t(`workStatus.${s}`) }));
+
+/**
+ * A person chosen by searching the server (the lists behind it stop at 30 names, so a long
+ * directory cannot be scrolled). ``known`` names people already chosen so their label shows
+ * before anything is typed. ``onPicked`` receives the whole person (watchers are added by it).
+ */
+export function PersonSearch({
+  label,
+  value,
+  onChange,
+  onPicked,
+  source,
+  enabled = true,
+  known = [],
+  exclude,
+  clearable = true,
+  placeholder,
+}: {
+  label: string;
+  value: string;
+  onChange?: (id: string) => void;
+  onPicked?: (person: Person) => void;
+  source: "assignable" | "projects";
+  enabled?: boolean;
+  known?: Person[];
+  exclude?: Set<string>;
+  clearable?: boolean;
+  placeholder?: string;
+}) {
+  const [typed, setTyped] = useState("");
+  const [q, setQ] = useState("");
+  const [seen, setSeen] = useState<Map<string, Person>>(new Map());
+  useEffect(() => {
+    const timer = setTimeout(() => setQ(typed.trim()), 250);
+    return () => clearTimeout(timer);
+  }, [typed]);
+  const found = useQuery({
+    enabled,
+    queryKey: [source === "projects" ? "projects" : "tasks", "people-search", q],
+    queryFn: () =>
+      source === "projects"
+        ? call(projectsPeople({ query: { q: q || undefined } })).then((r) => as<Person[]>(r))
+        : call(tasksAssignable({ query: { q: q || undefined } })).then((r) => as<Person[]>(r)),
+  });
+  const rows = (found.data ?? []).filter((p) => !exclude?.has(p.id));
+  const byId = new Map<string, Person>([...known, ...seen.values()].map((p) => [p.id, p]));
+  const option = (p: Person) => ({
+    value: p.id,
+    label: p.employee_code ? `${p.full_name} (${p.employee_code})` : p.full_name,
+  });
+  const current = byId.get(value);
+  return (
+    <Combobox
+      label={label}
+      options={rows.map(option)}
+      value={value}
+      selected={current ? option(current) : null}
+      loading={found.isFetching}
+      clearable={clearable}
+      placeholder={placeholder ?? t("choose")}
+      onQueryChange={setTyped}
+      onChange={(id) => {
+        const person = rows.find((p) => p.id === id);
+        if (person) setSeen((all) => new Map(all).set(person.id, person));
+        onChange?.(id);
+        if (person) onPicked?.(person);
+      }}
+    />
+  );
+}

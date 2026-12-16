@@ -15,7 +15,7 @@ import {
 } from "@orgflow/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ClipboardList, Plus, Send } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 
 import { ApiError, call } from "../api";
@@ -209,6 +209,8 @@ export function RequisitionEdit() {
   const [form, setForm] = useState<Form | null>(null);
   const [files, setFiles] = useState<StoredFile[]>([]);
   const [picked, setPicked] = useState<StoredFile | null>(null);
+  const madeRef = useRef<string | null>(null);
+  const attachedRef = useRef<Set<string>>(new Set());
   const loaded = existing.data;
   const kinds = types.data ?? [];
   const current: Form =
@@ -239,18 +241,24 @@ export function RequisitionEdit() {
         needed_by: current.neededBy || null,
         values: valuesPayload(kind?.fields ?? [], current.draft),
       };
+      // A draft made by an earlier press (submit failed) is updated, never made again.
+      const draftId = id ?? madeRef.current;
       let saved: Requisition;
-      if (id) {
+      if (draftId) {
         saved = as<Requisition>(
-          await call(requisitionsMyUpdate({ path: { requisition_id: id }, body })),
+          await call(requisitionsMyUpdate({ path: { requisition_id: draftId }, body })),
         );
       } else {
         saved = as<Requisition>(await call(requisitionsMyCreate({ body })));
+        madeRef.current = saved.id;
       }
-      for (const file of files)
+      for (const file of files) {
+        if (attachedRef.current.has(file.id)) continue;
         await call(
           requisitionsMyAttach({ path: { requisition_id: saved.id }, body: { file_id: file.id } }),
         );
+        attachedRef.current.add(file.id);
+      }
       if (submit)
         saved = as<Requisition>(
           await call(requisitionsMySubmit({ path: { requisition_id: saved.id } })),
@@ -477,7 +485,7 @@ export function RequisitionPage() {
         <ol className="timeline">
           {(r.history ?? []).map((h) => (
             <li key={`${h.at}-${h.to_status}`}>
-              <WorkStatus status={h.to_status} />{" "}
+              <WorkStatus status={h.to_status} /> {h.by_name ? <strong>{h.by_name}</strong> : null}{" "}
               <time dateTime={h.at}>{formatDateTime(h.at)}</time>
               {h.note ? <span className="muted"> — {h.note}</span> : null}
             </li>
@@ -490,7 +498,9 @@ export function RequisitionPage() {
           <ul className="comment-list">
             {(r.comments ?? []).map((c) => (
               <li key={c.id}>
-                <p>{c.body}</p>
+                <p>
+                  {c.author_name ? <strong>{c.author_name}</strong> : null} {c.body}
+                </p>
                 <time className="muted" dateTime={c.created_at}>
                   {formatDateTime(c.created_at)}
                 </time>

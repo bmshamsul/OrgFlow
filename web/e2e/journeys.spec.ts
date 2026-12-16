@@ -2176,3 +2176,258 @@ test("payroll pages fit a phone-sized screen and keep their contrast in dark mod
   await expectAccessible(employee);
   await employee.context().close();
 });
+
+// --- Work (Phase 4): requisitions, tasks, projects, forms -----------------------------------------
+// The operator turns the four modules on; HR sets up a requisition type; people then work through
+// them. EMPLOYEE reports to MANAGER; JUNIOR reports to EMPLOYEE; HR is the fulfiler and form builder.
+
+test("an administrator turns the four work modules on and their areas appear", async ({ page }) => {
+  await signInOk(page, OPERATOR);
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  await openNavigation(page);
+  await expect(nav.getByRole("link", { name: "My requisitions", exact: true })).toHaveCount(0);
+  await goTo(page, "Modules");
+  for (const name of ["Requisitions", "Tasks", "Projects", "Forms"]) {
+    const toggle = page.getByRole("switch", { name, exact: true });
+    await expect(toggle).not.toBeChecked();
+    await toggle.click();
+    await expect(toggle).toBeChecked();
+  }
+  await openNavigation(page);
+  for (const link of ["My requisitions", "My tasks", "Projects", "Forms"])
+    await expect(nav.getByRole("link", { name: link, exact: true })).toBeVisible();
+});
+
+test("HR sets up a purchase requisition type; an employee asks, the manager approves, HR fulfils it", async ({
+  browser,
+  problems,
+}) => {
+  const typeName = `Purchase ${run}`;
+  const title = `Standing desk ${run}`;
+  const hr = await signedInPage(browser, HR, problems);
+  await goTo(hr, "Requisition types");
+  await hr.getByRole("button", { name: "Add a type" }).click();
+  const dialog = hr.getByRole("dialog");
+  await dialog.getByLabel("Name", { exact: true }).fill(typeName);
+  await dialog.getByRole("button", { name: "Add a field" }).click();
+  await dialog.getByLabel("Question").fill("Vendor");
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(hr.getByText("Type saved.")).toBeVisible();
+  await expect(hr.getByRole("rowheader", { name: typeName })).toBeVisible();
+  await expectAccessible(hr);
+
+  const employee = await signedInPage(browser, EMPLOYEE, problems);
+  const manager = await signedInPage(browser, MANAGER, problems);
+  const employeeName = await whoAmI(employee);
+  await goTo(employee, "My requisitions");
+  await expect(employee.getByRole("heading", { name: "My requisitions", level: 1 })).toBeVisible();
+  await employee.getByRole("link", { name: "New requisition" }).first().click();
+  await employee.getByLabel("Type", { exact: true }).selectOption({ label: typeName });
+  await employee.getByLabel("What do you need?").fill(title);
+  await employee.getByLabel("Description").fill("Adjustable, for the second floor");
+  await employee.getByLabel("Estimated amount (optional)").fill("450");
+  await employee.getByLabel("Vendor").fill("Office Mart");
+  await employee.getByLabel("Attach a file", { exact: true }).setInputFiles(PDF);
+  await expect(employee.getByText("safety.pdf").first()).toBeVisible();
+  await expectAccessible(employee);
+  await employee.getByRole("button", { name: "Send for approval" }).click();
+  await expect(employee.getByText("Requisition sent for approval.").first()).toBeVisible();
+  await expect(employee.getByRole("heading", { name: title, level: 1 })).toBeVisible();
+  await expect(employee.getByText("Waiting for approval").first()).toBeVisible();
+  await expect(employee.getByText("Office Mart")).toBeVisible();
+  await expect(employee.getByText("safety.pdf").first()).toBeVisible();
+  await goTo(employee, "Home");
+  await expect(employee.getByRole("heading", { name: "Pending requisitions" })).toBeVisible();
+  await goTo(employee, "My requisitions");
+  await employee.getByRole("link", { name: title }).click();
+  await employee.getByLabel("Add a comment").fill("Needed before the move");
+  await employee.getByRole("button", { name: "Post comment" }).click();
+  await expect(employee.getByText("Needed before the move")).toBeVisible();
+
+  // The line manager finds it in the approvals inbox and approves it.
+  await goTo(manager, "Approvals");
+  await manager.getByRole("link", { name: `Requisition from ${employeeName}` }).click();
+  await expect(manager.getByText("Office Mart")).toBeVisible();
+  await expectAccessible(manager);
+  await manager.getByRole("button", { name: "Approve", exact: true }).click();
+  const confirm = manager.getByRole("dialog");
+  await confirm.getByRole("button", { name: "Approve", exact: true }).click();
+  await expect(manager.getByText(/approved/i).first()).toBeVisible();
+
+  // HR sees it among the approved requisitions and marks it fulfilled.
+  await goTo(hr, "Team requisitions");
+  await hr.getByRole("link", { name: title }).click();
+  await expect(hr.getByText("Approved").first()).toBeVisible();
+  await hr.getByRole("button", { name: "Mark as fulfilled" }).click();
+  const fulfil = hr.getByRole("dialog");
+  await fulfil.getByLabel("Note (optional)").fill("Ordered and delivered");
+  await fulfil.getByRole("button", { name: "Mark as fulfilled" }).click();
+  await expect(hr.getByText("Marked as fulfilled.")).toBeVisible();
+  await expect(hr.getByText("Fulfilled").first()).toBeVisible();
+
+  // The requester sees the outcome, at phone width and in dark mode too.
+  await employee.reload();
+  await expect(employee.getByText("Fulfilled").first()).toBeVisible();
+  await expect(employee.getByText("Ordered and delivered", { exact: true })).toBeVisible();
+  await employee.setViewportSize({ width: 375, height: 800 });
+  await employee.emulateMedia({ colorScheme: "dark" });
+  await expectAccessible(employee);
+  for (const p of [hr, employee, manager]) await p.context().close();
+});
+
+test("a manager gives a task to an employee, who comments and completes it", async ({
+  browser,
+  problems,
+}) => {
+  const title = `Prepare the audit pack ${run}`;
+  const manager = await signedInPage(browser, MANAGER, problems);
+  const employee = await signedInPage(browser, EMPLOYEE, problems);
+  const employeeName = await whoAmI(employee);
+
+  await goTo(manager, "My tasks");
+  await expect(manager.getByRole("heading", { name: "My tasks", level: 1 })).toBeVisible();
+  await manager.getByLabel("Add a task").fill(title);
+  await manager.getByRole("button", { name: "Add", exact: true }).click();
+  await manager.getByRole("radio", { name: "All my tasks" }).check();
+  await manager.getByRole("link", { name: title }).click();
+  await expect(manager.getByRole("heading", { name: title, level: 1 })).toBeVisible();
+  await pick(manager, "Assigned to", employeeName);
+  await manager.getByLabel("Due date", { exact: true }).fill(new Date().toISOString().slice(0, 10));
+  await manager.getByLabel("Priority").selectOption({ label: "High" });
+  await manager.getByLabel("New checklist item").fill("Collect receipts");
+  await manager.getByRole("button", { name: "Add item" }).click();
+  await manager.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(manager.getByText("Task saved.")).toBeVisible();
+  await expectAccessible(manager);
+
+  // The assignee finds it on Today, comments and completes it.
+  await goTo(employee, "My tasks");
+  await goTo(employee, "Home");
+  await expect(employee.getByRole("heading", { name: "My tasks due today" })).toBeVisible();
+  await goTo(employee, "My tasks");
+  await employee.getByRole("radio", { name: "All my tasks" }).check();
+  await employee.getByRole("link", { name: title }).click();
+  await employee.getByLabel("Add a comment").fill("Started, receipts are in");
+  await employee.getByRole("button", { name: "Post comment" }).click();
+  await expect(employee.getByText("Started, receipts are in")).toBeVisible();
+  await employee.getByLabel("Status", { exact: true }).selectOption({ label: "Done" });
+  await employee.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(employee.getByText("Task saved.")).toBeVisible();
+  await expectAccessible(employee);
+  await employee.setViewportSize({ width: 375, height: 800 });
+  await employee.emulateMedia({ colorScheme: "dark" });
+  await expectAccessible(employee);
+
+  // The manager sees the comment and the result.
+  await manager.reload();
+  await expect(manager.getByText("Started, receipts are in")).toBeVisible();
+  await expect(manager.getByLabel("Status", { exact: true })).toHaveValue("done");
+  for (const p of [manager, employee]) await p.context().close();
+});
+
+test("a project with two members: a task moves across the board and progress follows", async ({
+  browser,
+  problems,
+}) => {
+  const name = `Office move ${run}`;
+  const manager = await signedInPage(browser, MANAGER, problems);
+  const employee = await signedInPage(browser, EMPLOYEE, problems);
+  const junior = await signedInPage(browser, JUNIOR, problems);
+  const employeeName = await whoAmI(employee);
+  const juniorName = await whoAmI(junior);
+  await junior.context().close();
+
+  await goTo(manager, "Projects");
+  await manager.getByRole("button", { name: "New project" }).click();
+  const dialog = manager.getByRole("dialog");
+  await dialog.getByLabel("Name", { exact: true }).fill(name);
+  await dialog.getByRole("button", { name: "Create" }).click();
+  await expect(manager.getByRole("heading", { name, level: 1 })).toBeVisible();
+
+  await manager.getByRole("tab", { name: "Members" }).click();
+  for (const person of [employeeName, juniorName]) {
+    await pick(manager, "Add a member", person, person);
+    await manager.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(manager.getByRole("listitem").filter({ hasText: person }).first()).toBeVisible();
+  }
+  await manager.getByRole("tab", { name: "Tasks" }).click();
+  await manager.getByLabel("Add a task").fill("Pack the archive");
+  await pick(manager, "Assigned to", employeeName, employeeName);
+  await manager.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(manager.getByRole("link", { name: "Pack the archive" })).toBeVisible();
+
+  await manager.getByRole("tab", { name: "Board" }).click();
+  await expect(manager.getByRole("group", { name: "Board" })).toBeVisible();
+  await expectAccessible(manager);
+  await manager.getByLabel("Status of Pack the archive").selectOption({ label: "Done" });
+  await expect(
+    manager.getByRole("region", { name: "Done" }).getByText("Pack the archive"),
+  ).toBeVisible();
+
+  await manager.getByRole("tab", { name: "Overview" }).click();
+  await expect(manager.getByRole("img", { name: "100 percent complete" })).toBeVisible();
+
+  // A member sees the project and its progress too.
+  await goTo(employee, "Projects");
+  await employee.getByRole("link", { name }).click();
+  await expect(employee.getByRole("img", { name: "100 percent complete" })).toBeVisible();
+  await employee.setViewportSize({ width: 375, height: 800 });
+  await employee.emulateMedia({ colorScheme: "dark" });
+  await expectAccessible(employee);
+  for (const p of [manager, employee]) await p.context().close();
+});
+
+test("HR builds a form with a required field and approval; an employee submits, the manager approves", async ({
+  browser,
+  problems,
+}) => {
+  const formName = `Equipment loan ${run}`;
+  const hr = await signedInPage(browser, HR, problems);
+  const employee = await signedInPage(browser, EMPLOYEE, problems);
+  const manager = await signedInPage(browser, MANAGER, problems);
+  const employeeName = await whoAmI(employee);
+
+  await goTo(hr, "Manage forms");
+  await hr.getByRole("link", { name: "New form" }).first().click();
+  await hr.getByLabel("Name", { exact: true }).fill(formName);
+  await hr.getByLabel("Each submission needs approval").check();
+  await hr.getByRole("button", { name: "Add a field" }).click();
+  await hr.getByLabel("Question").fill("Which item?");
+  await hr.getByLabel("Required").check();
+  await expectAccessible(hr);
+  await hr.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(hr.getByText("Form saved.")).toBeVisible();
+
+  // The required field is enforced.
+  await goTo(employee, "Forms");
+  await employee.getByRole("link", { name: formName }).click();
+  await employee.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(employee.getByText(/required/i).first()).toBeVisible();
+  await employee.getByLabel("Which item?").fill("Projector");
+  await expectAccessible(employee);
+  await employee.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(employee.getByText("Form sent.")).toBeVisible();
+  await expect(employee.getByText("Waiting for approval").first()).toBeVisible();
+
+  await goTo(manager, "Approvals");
+  await manager.getByRole("link", { name: `${formName} from ${employeeName}` }).click();
+  await expect(manager.getByText("Projector")).toBeVisible();
+  await expectAccessible(manager);
+  await manager.getByRole("button", { name: "Approve", exact: true }).click();
+  await manager.getByRole("dialog").getByRole("button", { name: "Approve", exact: true }).click();
+  await expect(manager.getByText(/approved/i).first()).toBeVisible();
+
+  await goTo(hr, "Form submissions");
+  await hr.getByLabel("Form", { exact: true }).selectOption({ label: formName });
+  const row = hr.getByRole("row").filter({ hasText: employeeName });
+  await expect(row.getByText("Approved")).toBeVisible();
+  await expect(hr.getByRole("button", { name: "Download CSV" })).toBeVisible();
+  await row.getByRole("link").first().click();
+  await expect(hr.getByText("Projector")).toBeVisible();
+  await expectAccessible(hr);
+  await employee.setViewportSize({ width: 375, height: 800 });
+  await employee.emulateMedia({ colorScheme: "dark" });
+  await employee.reload();
+  await expectAccessible(employee);
+  for (const p of [hr, employee, manager]) await p.context().close();
+});

@@ -1,0 +1,162 @@
+# Requisitions (Phase 4): an employee sends an Equipment requisition, the line manager gets the
+# notification and approves it, and the employee sees it approved. Run by scripts/e2e-mobile.sh.
+# Env: SERVER, HOST, EMAIL and PASSWORD (the employee), APPROVER_EMAIL (the line manager; same PASSWORD).
+# Needs: the requisitions module on, the demo types seeded, the employee holding
+# requisitions.request.create, the manager holding requisitions.request.approve.
+appId: dev.orgflow.mobile
+---
+- launchApp:
+    clearState: true
+- runFlow: connect-and-sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: "section-profile"
+    timeout: 20000
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: "section-profile"
+      - extendedWaitUntil:
+          visible:
+            id: "me"
+          timeout: 5000
+- scrollUntilVisible:
+    element:
+      id: "open-requisitions"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "open-requisitions"
+- extendedWaitUntil:
+    visible:
+      id: "my-requisitions"
+    timeout: 15000
+- tapOn:
+    id: "requisition-new"
+- extendedWaitUntil:
+    visible:
+      id: "requisition-type"
+    timeout: 15000
+- tapOn:
+    id: "requisition-type"
+- tapOn: "Equipment"
+- tapOn:
+    id: "requisition-title"
+- inputText: "Maestro laptop"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "hr-field-item"
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: "hr-field-item"
+- tapOn: "Laptop"
+- tapOn:
+    id: "hr-field-why_do_you_need_it"
+- inputText: "Old one is broken"
+- hideKeyboard
+- takeScreenshot: requisition-01-form
+- scrollUntilVisible:
+    element:
+      id: "requisition-send"
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: "requisition-send"
+- extendedWaitUntil:
+    visible:
+      id: "requisition"
+    timeout: 20000
+- assertVisible: "Waiting for approval"
+- assertVisible: "REQ-.*"
+- takeScreenshot: requisition-02-sent
+# Sign out, sign in as the line manager.
+- back
+- back
+- extendedWaitUntil:
+    visible:
+      id: "section-profile"
+    timeout: 10000
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: "section-profile"
+      - extendedWaitUntil:
+          visible:
+            id: "me"
+          timeout: 5000
+- scrollUntilVisible:
+    element:
+      id: "sign-out"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "sign-out"
+- runFlow:
+    file: sign-in-again.yaml
+    env:
+      EMAIL: ${APPROVER_EMAIL}
+- extendedWaitUntil:
+    visible:
+      id: "notification-badge"
+    timeout: 20000
+- tapOn:
+    id: "notification-bell"
+- extendedWaitUntil:
+    visible:
+      id: "notifications"
+    timeout: 10000
+- tapOn: "Requisition from.*"
+- extendedWaitUntil:
+    visible:
+      id: "approval-approve"
+    timeout: 15000
+- takeScreenshot: requisition-03-approval
+- tapOn:
+    id: "approval-approve"
+- extendedWaitUntil:
+    visible:
+      id: "approval-confirm"
+    timeout: 5000
+- tapOn:
+    id: "approval-confirm-confirm"
+- extendedWaitUntil:
+    visible: "Request approved."
+    timeout: 15000
+# Back out, sign out; the employee sees the requisition approved.
+- back
+- back
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: "section-profile"
+      - extendedWaitUntil:
+          visible:
+            id: "me"
+          timeout: 5000
+- scrollUntilVisible:
+    element:
+      id: "sign-out"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "sign-out"
+- runFlow: sign-in-again.yaml
+- extendedWaitUntil:
+    visible:
+      id: "notification-badge"
+    timeout: 20000
+- tapOn:
+    id: "notification-bell"
+- extendedWaitUntil:
+    visible: "Request approved"
+    timeout: 15000
+- tapOn: "Request approved"
+- extendedWaitUntil:
+    visible: "Approved"
+    timeout: 15000
+- takeScreenshot: requisition-04-approved

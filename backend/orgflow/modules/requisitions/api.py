@@ -32,7 +32,7 @@ from orgflow.common.api import (
 )
 from orgflow.common.errors import FeatureDisabled, InvalidFilter, NotFound, PermissionDenied
 from orgflow.common.schema import error_response
-from orgflow.modules.accounts.interface import actor, in_scope_or_404, scope
+from orgflow.modules.accounts.interface import actor, in_scope_or_404, scope, user_labels
 from orgflow.modules.files.interface import links_of_many
 from orgflow.modules.modules.interface import (
     AUTHENTICATED,
@@ -206,6 +206,9 @@ def requisition_body(
         and fulfil.contains_employee(r.requester),
     }
     if detail:
+        names = user_labels(
+            {h.by_id for h in r.history.all() if h.by_id} | {c.author_id for c in r.comments.all()}
+        )
         data["attachments"] = [
             {"id": f.pk, "name": f.original_name, "size": f.size}
             for f in (files or {}).get(str(r.pk), [])
@@ -216,12 +219,19 @@ def requisition_body(
                 "to_status": h.to_status,
                 "note": h.note,
                 "by": h.by_id,
+                "by_name": names.get(h.by_id, "") if h.by_id else "",
                 "at": h.created_at,
             }
             for h in r.history.all()
         ]
         data["comments"] = [
-            {"id": c.pk, "author": c.author_id, "body": c.body, "created_at": c.created_at}
+            {
+                "id": c.pk,
+                "author": c.author_id,
+                "author_name": names.get(c.author_id, ""),
+                "body": c.body,
+                "created_at": c.created_at,
+            }
             for c in r.comments.all()
         ]
     return data

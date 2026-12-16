@@ -156,11 +156,16 @@
 }
 
 .progress {
-  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   min-width: 120px;
-  height: 20px;
-  border-radius: 10px;
-  background: var(--surface-muted);
+}
+.progress-track {
+  flex: 1;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--border);
   overflow: hidden;
 }
 .progress-bar {
@@ -168,14 +173,11 @@
   background: var(--primary);
 }
 .progress-text {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
+  /* beside the bar, never over it: the text keeps its contrast at any fill */
   font-size: var(--text-small);
   font-weight: 600;
   color: var(--text);
-  mix-blend-mode: normal;
+  font-variant-numeric: tabular-nums;
 }
 .board {
   display: grid;
@@ -191,6 +193,10 @@
 .board-column h3 {
   margin: 0 0 8px;
   font-size: var(--text-body);
+}
+.board-column .muted {
+  /* --text-muted on the column tint is just under 4.5:1 */
+  color: var(--text-secondary);
 }
 .board-column ul {
   list-style: none;

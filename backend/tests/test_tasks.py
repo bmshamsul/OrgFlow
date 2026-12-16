@@ -465,3 +465,115 @@ def test_services_refuse_a_stranger(p4: P4World) -> None:
         services.create_task(
             {"title": "x", "assignee_id": str(p4.emp("fin"))}, user=p4.user("dina")
         )
+
+
+# --- review fixes ------------------------------------------------------------------------------
+
+
+def test_a_personal_list_never_outlives_the_right_to_see_the_task(p4: P4World) -> None:
+    p4.grant("alice", ("tasks.task.assign", "organization"))
+    task = services.create_task(
+        {"title": "T", "assignee_id": str(p4.emp("carol")), "watcher_ids": [str(p4.emp("dina"))]},
+        user=p4.user("alice"),
+    )
+    dina = p4.client("dina")
+    mine = dina.post(f"{V}tasks/lists", {"name": "Watch"}, format="json").json()
+    added = dina.post(
+        f"{V}tasks/lists/{mine['id']}/items", {"task_id": str(task.pk)}, format="json"
+    )
+    assert added.status_code in (200, 201, 204)
+    url = f"{V}tasks/me?view=list&list={mine['id']}"
+    assert [t["title"] for t in dina.get(url).json()["results"]] == ["T"]
+    assert dina.get(f"{V}tasks/lists").json()[0]["count"] == 1
+    services.update_task(task.pk, {"watcher_ids": []}, user=p4.user("alice"))
+    assert dina.get(url).json()["results"] == []
+    assert dina.get(f"{V}tasks/lists").json()[0]["count"] == 0
+
+
+def test_a_project_task_goes_only_to_members_even_with_the_assign_scope(p4: P4World) -> None:
+    from orgflow.modules.projects import services as project_services
+
+    p4.grant("carol", ("projects.project.create", "organization"))
+    project = project_services.create_project({"name": "Site"}, user=p4.user("carol"))
+    p4.grant("carol", ("tasks.task.assign", "organization"))
+    with pytest.raises(ValidationFailed):
+        project_services.create_task(
+            project.pk, {"title": "X", "assignee_id": str(p4.emp("fin"))}, user=p4.user("carol")
+        )
+    with pytest.raises(ValidationFailed):
+        project_services.create_task(
+            project.pk, {"title": "Y", "watcher_ids": [str(p4.emp("fin"))]}, user=p4.user("carol")
+        )
+
+
+def test_an_editor_without_assign_can_save_an_unchanged_form(p4: P4World) -> None:
+    p4.grant("alice", ("tasks.task.assign", "organization"))
+    task = services.create_task(
+        {"title": "T", "assignee_id": str(p4.emp("carol")), "watcher_ids": [str(p4.emp("dina"))]},
+        user=p4.user("alice"),
+    )
+    p4.grant("fin", ("tasks.task.manage", "organization"), ("tasks.task.view", "organization"))
+    saved = p4.client("fin").patch(
+        f"{V}tasks/{task.pk}",
+        {
+            "title": "Renamed",
+            "assignee_id": str(p4.emp("carol")),
+            "watcher_ids": [str(p4.emp("dina"))],
+        },
+        format="json",
+    )
+    assert saved.status_code == 200, saved.content
+    assert saved.json()["title"] == "Renamed"
+    # A real change of assignee is still checked.
+    moved = p4.client("fin").patch(
+        f"{V}tasks/{task.pk}", {"assignee_id": str(p4.emp("bob"))}, format="json"
+    )
+    assert moved.status_code == 400
+
+
+def test_the_assignee_may_only_tick_checklist_items(p4: P4World) -> None:
+    p4.grant("carol", ("tasks.task.assign", "reports"))
+    task = services.create_task(
+        {
+            "title": "Fix",
+            "assignee_id": str(p4.emp("dina")),
+            "checklist": [{"text": "a"}, {"text": "b"}],
+        },
+        user=p4.user("carol"),
+    )
+    a, b = list(Task.objects.get(pk=task.pk).checklist.all())
+    dina = p4.client("dina")
+    url = f"{V}tasks/{task.pk}"
+
+    def item(row: Any, **over: Any) -> dict[str, Any]:
+        return {"id": str(row.pk), "text": row.text, "done": row.done, **over}
+
+    for body in (
+        [item(a), item(b), {"text": "new", "done": False}],
+        [item(a, text="renamed"), item(b)],
+        [item(a)],
+        [item(b), item(a)],
+    ):
+        assert dina.patch(url, {"checklist": body}, format="json").status_code == 403
+    ok = dina.patch(url, {"checklist": [item(a, done=True), item(b)]}, format="json")
+    assert ok.status_code == 200 and ok.json()["checklist_done"] == 1
+    assert [r.text for r in Task.objects.get(pk=task.pk).checklist.all()] == ["a", "b"]
+
+
+def test_saving_the_same_due_date_does_not_restart_the_reminders(p4: P4World) -> None:
+    task = make(p4, "dina", due_on=day(-1))
+    Task.objects.filter(pk=task.pk).update(overdue_reminders=3)
+    services.update_task(task.pk, {"due_on": day(-1), "title": "Same"}, user=p4.user("dina"))
+    assert Task.objects.get(pk=task.pk).overdue_reminders == 3
+    services.update_task(task.pk, {"due_on": day(2)}, user=p4.user("dina"))
+    assert Task.objects.get(pk=task.pk).overdue_reminders == 0
+
+
+def test_comment_authors_have_names(p4: P4World) -> None:
+    p4.grant("carol", ("tasks.task.assign", "reports"))
+    task = services.create_task(
+        {"title": "Fix", "assignee_id": str(p4.emp("dina"))}, user=p4.user("carol")
+    )
+    p4.client("dina").post(f"{V}tasks/{task.pk}/comments", {"body": "On it"}, format="json")
+    comments = p4.client("carol").get(f"{V}tasks/{task.pk}").json()["comments"]
+    assert comments[0]["author"]["name"] == "Dina"

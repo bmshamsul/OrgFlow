@@ -301,6 +301,21 @@ describe("requisitions", () => {
 });
 
 describe("tasks", () => {
+  it("shows today's tasks on Home and opens one", async () => {
+    asUser({ "tasks.task.create": OWN });
+    fake.myTasks = [task()];
+    await app();
+    await screen.findByTestId("home-tasks");
+    await fireEvent.press(await screen.findByTestId("home-task-k1"));
+    await screen.findByTestId("task");
+  });
+
+  it("keeps the Home card away without the tasks permission", async () => {
+    asUser({ "people.employee.view": OWN });
+    await app();
+    expect(screen.queryByTestId("home-tasks")).toBeNull();
+  });
+
   it("shows today's tasks and ticks one done", async () => {
     asUser({ "tasks.task.create": OWN });
     fake.myTasks = [task()];
@@ -348,6 +363,15 @@ describe("tasks", () => {
     expect(title.props.editable).toBe(false);
     expect(screen.queryByTestId("task-delete")).toBeNull();
     expect(screen.queryByTestId("task-assignee")).toBeNull();
+  });
+
+  it("searches the server for an assignee instead of using the first names only", async () => {
+    asUser({ "tasks.task.create": OWN });
+    await app();
+    await go("/task/k1");
+    await fireEvent.press(await screen.findByTestId("task-assignee"));
+    await fireEvent.changeText(await screen.findByTestId("task-assignee-picker-search"), "Ana");
+    await waitFor(() => expect(fake.calls("GET", /tasks\/assignable\?q=Ana/).length).toBe(1));
   });
 
   it("saves a changed checklist and posts a comment", async () => {

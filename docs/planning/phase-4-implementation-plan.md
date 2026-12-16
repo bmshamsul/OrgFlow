@@ -166,3 +166,12 @@ The Administrator and the Payroll Officer level hold none of them.
 4. Fulfilment is held by Department Heads and Branch Managers in the demo; the PO may prefer a purchasing role.
 5. Reminders are in-app only (push follows the in-app item through the existing notifications path; the push text never names the
    task, BR-99).
+
+## 10. Review fixes (2026-12-16)
+
+- A personal task list shows and counts only tasks the person may still see (`access.visible`), so removal as watcher, reassignment, leaving a project or a narrower scope takes the task off the list.
+- A task of an active context (a project) can be given, or have a watcher added, only as the context allows (non-viewer members); the caller's own `tasks.task.assign` reach does not widen that.
+- Saving a task checks only a changed assignee and newly added watchers; the assignee's checklist edit accepts only ticks on the existing items (anything else is 403); reminder memory restarts only when the due date really changes.
+- Requisition comments and history carry `author_name` and `by_name`; task comment authors are named for every author. A requisition is numbered with the organization's year. "Approved, waits to be fulfilled" goes only to holders of both fulfil and view (the detail route and screens need view).
+- A typed project code never stops the automatic series (used codes are skipped); a typed code does not use up a number. The web keeps the draft it made when sending fails and updates it on the next press.
+- Not changed (non-blocking, noted in the review): N1 and N2 query counts of open forms and task pages with many projects, N3 reports in SQL, N4 member add scope, N5 Administrator level as a form audience, N6 attachments of a deleted draft, N7 submissions without an employee, N8 requester comment notice, N9 reminder digest, N10 Android Home card and watcher list, N11 report department.

@@ -251,4 +251,33 @@ Job.objects.create(task='files.purge_unlinked', module='files', status='failed',
 print('one failed background job seeded')"
 echo "== flow: background jobs: list a failed job and queue it again"
 "$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" "${ADMIN[@]}" admin-failed-jobs.yaml
+# Work (Phase 4): requisitions, tasks, projects and forms are switched on only now. Demo requisition
+# types and forms (seed_demo_requisitions, seed_demo_forms; no tasks, the flows create them). The
+# employee (E00003) may create requisitions and tasks and fill forms; the Administrator account
+# (E00001, the employee's line manager) gets a "Work e2e" access level to approve, view and assign.
+ORGFLOW_DB_USER=orgflow_migrator manage seed_demo_requisitions >/dev/null
+ORGFLOW_DB_USER=orgflow_migrator manage seed_demo_forms >/dev/null
+ORGFLOW_DB_USER=orgflow_migrator manage shell -v0 -c "
+from orgflow.modules.accounts.interface import User
+from orgflow.modules.accounts.models import Permission, Role, RolePermission, UserRole
+from orgflow.modules.audit.services import SYSTEM_ACTOR
+from orgflow.modules.modules import services as module_services
+for key in ('requisitions', 'tasks', 'projects', 'forms'):
+    module_services.set_module(key, True, actor=SYSTEM_ACTOR)
+mine = Role.objects.create(name='Work e2e employee', description='Own requests, tasks and forms')
+for code in ('requisitions.request.create', 'tasks.task.create', 'forms.submission.create'):
+    RolePermission.objects.create(role=mine, permission=Permission.objects.get(code=code), scope='own')
+UserRole.objects.create(user=User.objects.get(email='$LEAVE_EMAIL'), role=mine)
+boss = Role.objects.create(name='Work e2e manager', description='Approves and assigns for the E2E flows')
+for code in ('requisitions.request.view', 'requisitions.request.approve', 'tasks.task.create', 'tasks.task.view', 'tasks.task.assign', 'forms.submission.view', 'forms.submission.approve'):
+    RolePermission.objects.create(role=boss, permission=Permission.objects.get(code=code), scope='organization')
+UserRole.objects.create(user=User.objects.get(email='$ADMIN_EMAIL'), role=boss)
+print('requisitions, tasks, projects and forms on; demo types and forms seeded')"
+sleep 3  # the API re-reads module state every ORGFLOW_MODULE_STATE_TTL_SECONDS (2 s by default)
+echo "== flow: requisitions: an employee sends a requisition, the line manager approves it"
+"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e PASSWORD="$PASSWORD" -e APPROVER_EMAIL="$ADMIN_EMAIL" requisition-submit-approve.yaml
+echo "== flow: tasks: a manager assigns a task, the employee completes it"
+"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" "${ADMIN[@]}" -e EMPLOYEE_EMAIL="$LEAVE_EMAIL" -e EMPLOYEE_CODE=E00003 task-assign-complete.yaml
+echo "== flow: forms: an employee fills in and sends a form"
+"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e PASSWORD="$PASSWORD" form-submit.yaml
 echo "== all mobile E2E flows passed; screenshots in $OUT"

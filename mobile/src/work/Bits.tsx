@@ -9,7 +9,7 @@ import { t, type MessageKey } from "../strings";
 import { space } from "../theme";
 import { useReferenceData } from "../referenceData";
 import { Button, CheckRow, Picker, PickerField, StatusPill, TextField, Txt, useTheme } from "../ui";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { DynamicField } from "../hr/DynamicField";
 import type { Draft } from "../hr/model";
 import {
@@ -308,4 +308,14 @@ export function usePageFeed<T>(
     key,
     enabled,
   );
+}
+
+/** The text typed in a person picker, settled for a moment before it is sent to the server. */
+export function useSettled(typed: string, ms = 250): string {
+  const [settled, setSettled] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(typed.trim()), ms);
+    return () => clearTimeout(timer);
+  }, [typed, ms]);
+  return settled;
 }
