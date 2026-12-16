@@ -686,7 +686,9 @@ def commit(
     batch.committed_by = user
     batch.committed_at = clock.now()
     batch.save()
-    if written:
+    if written and batch.kind != "adjustments":
+        # Adjustments already marked their own run stale while holding its lock; locking every
+        # open run again here could deadlock with a salary save (review note 1).
         mark_stale()
     record(
         module=MODULE,
