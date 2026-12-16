@@ -39,6 +39,17 @@ GRANT SELECT, INSERT ON approvals_approvalcomment TO :"app_role";
 REVOKE UPDATE, DELETE, TRUNCATE ON leave_leaveledgerentry FROM :"app_role";
 GRANT SELECT, INSERT ON leave_leaveledgerentry TO :"app_role";
 
+-- Finance: payments, advance repayments and budget revisions are append-only; what was paid and
+-- what an allocation used to be is explained by these rows.
+REVOKE UPDATE, DELETE, TRUNCATE ON finance_reimbursement FROM :"app_role";
+GRANT SELECT, INSERT ON finance_reimbursement TO :"app_role";
+REVOKE UPDATE, DELETE, TRUNCATE ON finance_reimbursementline FROM :"app_role";
+GRANT SELECT, INSERT ON finance_reimbursementline TO :"app_role";
+REVOKE UPDATE, DELETE, TRUNCATE ON finance_advancerepayment FROM :"app_role";
+GRANT SELECT, INSERT ON finance_advancerepayment TO :"app_role";
+REVOKE UPDATE, DELETE, TRUNCATE ON finance_budgetrevision FROM :"app_role";
+GRANT SELECT, INSERT ON finance_budgetrevision TO :"app_role";
+
 -- Attendance records and corrections are facts (BR-41): never deleted. A record is closed by its
 -- check-out or automatically, so updates stay allowed.
 REVOKE DELETE, TRUNCATE ON attendance_attendancerecord FROM :"app_role";

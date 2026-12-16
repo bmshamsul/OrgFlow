@@ -4593,6 +4593,3069 @@
                 "x-orgflow-access": "authenticated"
             }
         },
+        "/api/v1/finance/advances": {
+            "get": {
+                "operationId": "financeAdvancesList",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Advances of the people I may see",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "branch",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Branch ID"
+                    },
+                    {
+                        "in": "query",
+                        "name": "department",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Department ID"
+                    },
+                    {
+                        "in": "query",
+                        "name": "employee",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Employee ID"
+                    },
+                    {
+                        "in": "query",
+                        "name": "overdue",
+                        "schema": {
+                            "type": "boolean"
+                        },
+                        "description": "Only advances past their settlement date with money outstanding"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page number"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page_size",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page size (max 100)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "status",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "A status"
+                    }
+                ],
+                "tags": [
+                    "finance"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AdvanceScopedPage"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "finance",
+                "x-orgflow-feature": "finance.advances",
+                "x-orgflow-access": "permission:finance.advance.view"
+            }
+        },
+        "/api/v1/finance/advances/{advance_id}": {
+            "get": {
+                "operationId": "financeAdvancesGet",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "An advance of someone I may see",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "advance_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "finance"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Advance"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "finance",
+                "x-orgflow-feature": "finance.advances",
+                "x-orgflow-access": "permission:finance.advance.view"
+            }
+        },
+        "/api/v1/finance/advances/{advance_id}/pay": {
+            "post": {
+                "operationId": "financeAdvancesPay",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Record that an approved advance was paid out",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "advance_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "finance"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AdvancePay"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Advance"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "PERMISSION_DENIED"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "STATE_INVALID"
+                    }
+                },
+                "x-orgflow-module": "finance",
+                "x-orgflow-feature": "finance.advances",
+                "x-orgflow-access": "permission:finance.advance.manage"
+            }
+        },
+        "/api/v1/finance/advances/{advance_id}/repayments": {
+            "post": {
+                "operationId": "financeAdvancesRepay",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Record money given back against an advance",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "advance_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "finance"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AdvanceRepay"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Advance"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "PERMISSION_DENIED"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "STATE_INVALID"
+                    }
+                },
+                "x-orgflow-module": "finance",
+                "x-orgflow-feature": "finance.advances",
+                "x-orgflow-access": "permission:finance.advance.manage"
+            }
+        },
+        "/api/v1/finance/advances/{advance_id}/settle": {
+            "post": {
+                "operationId": "financeAdvancesSettle",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Net an approved expense claim of the same person against the advance",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "advance_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "finance"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AdvanceSettle"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Advance"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "PERMISSION_DENIED"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "STATE_INVALID"
+                    }
+                },
+                "x-orgflow-module": "finance",
+                "x-orgflow-feature": "finance.advances",
+                "x-orgflow-access": "permission:finance.advance.manage"
+            }
+        },
+        "/api/v1/finance/advances/me": {
+            "get": {
+                "operationId": "financeAdvancesMyList",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "My advances",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page number"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page_size",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page size (max 100)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "status",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "A status"
+                    }
+                ],
+                "tags": [
+                    "finance"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AdvancePage"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "finance",
+                "x-orgflow-feature": "finance.advances",
+                "x-orgflow-access": "permission:finance.advance.create"
+            },
+            "post": {
+                "operationId": "financeAdvancesMyCreate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Ask for an advance (it goes for approval at once)",
+                "tags": [
+                    "finance"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AdvanceWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Advance"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    }
+                },
+                "x-orgflow-module": "finance",
+                "x-orgflow-feature": "finance.advances",
+                "x-orgflow-access": "permission:finance.advance.create"
+            }
+        },
+        "/api/v1/finance/advances/me/{advance_id}": {
+            "get": {
+                "operationId": "financeAdvancesMyGet",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "One of my advances",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "advance_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "finance"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Advance"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "finance",
+                "x-orgflow-feature": "finance.advances",
+                "x-orgflow-access": "permission:finance.advance.create"
+            }
+        },
+        "/api/v1/finance/advances/me/{advance_id}/cancel": {
+            "post": {
+                "operationId": "financeAdvancesMyCancel",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Withdraw my advance (before it is paid)",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "advance_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "finance"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Advance"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "PERMISSION_DENIED"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "STATE_INVALID"
+                    }
+                },
+                "x-orgflow-module": "finance",
+                "x-orgflow-feature": "finance.advances",
+                "x-orgflow-access": "permission:finance.advance.create"
+            }
+        },
+        "/api/v1/finance/advances/me/{advance_id}/resubmit": {
+            "post": {
+                "operationId": "financeAdvancesMyResubmit",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Apply again after a rejection (a new advance linked to the old one)",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "advance_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "finance"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AdvanceWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Advance"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "PERMISSION_DENIED"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "STATE_INVALID"
+                    },
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Advance"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "finance",
+                "x-orgflow-feature": "finance.advances",
+                "x-orgflow-access": "permission:finance.advance.create"
+            }
+        },
+        "/api/v1/finance/budgets": {
+            "get": {
+                "operationId": "financeBudgetsList",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Budgets of the departments I may see, with what has been spent",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "department",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Department ID"
+                    },
+                    {
+                        "in": "query",
+                        "name": "on",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Only budgets whose period includes this date (YYYY-MM-DD)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page number"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page_size",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page size (max 100)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "status",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "draft, active or closed"
+                    }
+                ],
+                "tags": [
+                    "finance"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BudgetPage"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "finance",
+                "x-orgflow-feature": "finance.budgets",
+                "x-orgflow-access": "permission:finance.budget.view"
+            },
+            "post": {
+                "operationId": "financeBudgetsCreate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Create a budget for a department (optionally with its allocations)",
+                "tags": [
+                    "finance"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/BudgetWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Budget"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "CONFLICT"
+                    }
+                },
+                "x-orgflow-module": "finance",
+                "x-orgflow-feature": "finance.budgets",
+                "x-orgflow-access": "permission:finance.budget.manage"
+            }
+        },
+        "/api/v1/finance/budgets/{budget_id}": {
+            "get": {
+                "operationId": "financeBudgetsGet",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "One budget with its allocations, utilization and revision history",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "budget_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "finance"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Budget"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "finance",
+                "x-orgflow-feature": "finance.budgets",
+                "x-orgflow-access": "permission:finance.budget.view"
+            },
+            "patch": {
+                "operationId": "financeBudgetsUpdate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Change a budget (name, owner, status; the period only while it is a draft)",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "budget_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "finance"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedBudgetWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Budget"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "STATE_INVALID"
+                    }
+                },
+                "x-orgflow-module": "finance",
+                "x-orgflow-feature": "finance.budgets",
+                "x-orgflow-access": "permission:finance.budget.manage"
+            }
+        },
+        "/api/v1/finance/budgets/{budget_id}/lines": {
+            "post": {
+                "operationId": "financeBudgetLinesAdd",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Add an allocation (a category, or overall when no category is given)",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "budget_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "finance"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/BudgetLineWrite"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Budget"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "CONFLICT"
+                    }
+                },
+                "x-orgflow-module": "finance",
+                "x-orgflow-feature": "finance.budgets",
+                "x-orgflow-access": "permission:finance.budget.manage"
+            }
+        },
+        "/api/v1/finance/budgets/{budget_id}/lines/{line_id}": {
+            "patch": {
+                "operationId": "financeBudgetLinesRevise",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Revise an allocation (a reason is required once the budget is active)",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "budget_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "line_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "finance"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedBudgetLineWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Budget"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "STATE_INVALID"
+                    }
+                },
+                "x-orgflow-module": "finance",
+                "x-orgflow-feature": "finance.budgets",
+                "x-orgflow-access": "permission:finance.budget.manage"
+            },
+            "delete": {
+                "operationId": "financeBudgetLinesRemove",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Remove an allocation (a reason is required once the budget is active)",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "budget_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "line_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "finance"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Budget"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "STATE_INVALID"
+                    }
+                },
+                "x-orgflow-module": "finance",
+                "x-orgflow-feature": "finance.budgets",
+                "x-orgflow-access": "permission:finance.budget.manage"
+            }
+        },
+        "/api/v1/finance/categories": {
+            "get": {
+                "operationId": "financeCategoriesList",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Expense categories (inactive ones only for managers)",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "include_inactive",
+                        "schema": {
+                            "type": "boolean"
+                        },
+                        "description": "Include inactive categories (managers only)"
+                    }
+                ],
+                "tags": [
+                    "finance"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/ExpenseCategory"
+                                    }
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "finance",
+                "x-orgflow-feature": "finance.expenses",
+                "x-orgflow-access": "authenticated"
+            },
+            "post": {
+                "operationId": "financeCategoriesCreate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Create an expense category",
+                "tags": [
+                    "finance"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ExpenseCategoryWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ExpenseCategory"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "CONFLICT"
+                    }
+                },
+                "x-orgflow-module": "finance",
+                "x-orgflow-feature": "finance.expenses",
+                "x-orgflow-access": "permission:finance.category.manage"
+            }
+        },
+        "/api/v1/finance/categories/{category_id}": {
+            "get": {
+                "operationId": "financeCategoriesGet",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "One expense category",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "category_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "finance"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ExpenseCategory"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "finance",
+                "x-orgflow-feature": "finance.expenses",
+                "x-orgflow-access": "authenticated"
+            },
+            "patch": {
+                "operationId": "financeCategoriesUpdate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Change an expense category",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "category_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "finance"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedExpenseCategoryWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ExpenseCategory"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "CONFLICT"
+                    }
+                },
+                "x-orgflow-module": "finance",
+                "x-orgflow-feature": "finance.expenses",
+                "x-orgflow-access": "permission:finance.category.manage"
+            },
+            "delete": {
+                "operationId": "financeCategoriesDelete",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Delete a category that was never used",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "category_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "finance"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "DEPENDENCY_VIOLATION"
+                    }
+                },
+                "x-orgflow-module": "finance",
+                "x-orgflow-feature": "finance.expenses",
+                "x-orgflow-access": "permission:finance.category.manage"
+            }
+        },
+        "/api/v1/finance/expenses": {
+            "get": {
+                "operationId": "financeExpensesList",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Expense claims of the people I may see (never drafts)",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "branch",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Branch ID"
+                    },
+                    {
+                        "in": "query",
+                        "name": "department",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Department ID"
+                    },
+                    {
+                        "in": "query",
+                        "name": "employee",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Employee ID"
+                    },
+                    {
+                        "in": "query",
+                        "name": "over_budget",
+                        "schema": {
+                            "type": "boolean"
+                        },
+                        "description": "Only claims flagged as over budget"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page number"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page_size",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page size (max 100)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "q",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Part of the number or title"
+                    },
+                    {
+                        "in": "query",
+                        "name": "status",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "A status"
+                    }
+                ],
+                "tags": [
+                    "finance"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ExpenseClaimScopedPage"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "finance",
+                "x-orgflow-feature": "finance.expenses",
+                "x-orgflow-access": "permission:finance.expense.view"
+            }
+        },
+        "/api/v1/finance/expenses/{claim_id}": {
+            "get": {
+                "operationId": "financeExpensesGet",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "A claim of someone I may see",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "claim_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "finance"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ExpenseClaim"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "finance",
+                "x-orgflow-feature": "finance.expenses",
+                "x-orgflow-access": "permission:finance.expense.view"
+            }
+        },
+        "/api/v1/finance/expenses/me": {
+            "get": {
+                "operationId": "financeExpensesMyList",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "My expense claims",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page number"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page_size",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page size (max 100)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "status",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "A status"
+                    }
+                ],
+                "tags": [
+                    "finance"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ExpenseClaimPage"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "finance",
+                "x-orgflow-feature": "finance.expenses",
+                "x-orgflow-access": "permission:finance.expense.create"
+            },
+            "post": {
+                "operationId": "financeExpensesMyCreate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Make an expense claim (a draft, or sent at once with submit=true)",
+                "tags": [
+                    "finance"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ExpenseClaimWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ExpenseClaim"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    }
+                },
+                "x-orgflow-module": "finance",
+                "x-orgflow-feature": "finance.expenses",
+                "x-orgflow-access": "permission:finance.expense.create"
+            }
+        },
+        "/api/v1/finance/expenses/me/{claim_id}": {
+            "get": {
+                "operationId": "financeExpensesMyGet",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "One of my claims",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "claim_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "finance"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ExpenseClaim"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "finance",
+                "x-orgflow-feature": "finance.expenses",
+                "x-orgflow-access": "permission:finance.expense.create"
+            },
+            "patch": {
+                "operationId": "financeExpensesMyUpdate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Change my draft (items listed with an id are changed, others added, missing ones removed)",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "claim_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "finance"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedExpenseClaimWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ExpenseClaim"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "STATE_INVALID"
+                    }
+                },
+                "x-orgflow-module": "finance",
+                "x-orgflow-feature": "finance.expenses",
+                "x-orgflow-access": "permission:finance.expense.create"
+            },
+            "delete": {
+                "operationId": "financeExpensesMyDelete",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Delete my draft",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "claim_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "finance"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "STATE_INVALID"
+                    }
+                },
+                "x-orgflow-module": "finance",
+                "x-orgflow-feature": "finance.expenses",
+                "x-orgflow-access": "permission:finance.expense.create"
+            }
+        },
+        "/api/v1/finance/expenses/me/{claim_id}/cancel": {
+            "post": {
+                "operationId": "financeExpensesMyCancel",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Withdraw my draft or waiting claim",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "claim_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "finance"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ExpenseClaim"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "STATE_INVALID"
+                    }
+                },
+                "x-orgflow-module": "finance",
+                "x-orgflow-feature": "finance.expenses",
+                "x-orgflow-access": "permission:finance.expense.create"
+            }
+        },
+        "/api/v1/finance/expenses/me/{claim_id}/resubmit": {
+            "post": {
+                "operationId": "financeExpensesMyResubmit",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Apply again after a rejection (a new draft linked to the old claim)",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "claim_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "finance"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ExpenseClaimWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ExpenseClaim"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "STATE_INVALID"
+                    },
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ExpenseClaim"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "finance",
+                "x-orgflow-feature": "finance.expenses",
+                "x-orgflow-access": "permission:finance.expense.create"
+            }
+        },
+        "/api/v1/finance/expenses/me/{claim_id}/submit": {
+            "post": {
+                "operationId": "financeExpensesMySubmit",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Send my draft for approval",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "claim_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "finance"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ExpenseClaim"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "STATE_INVALID"
+                    }
+                },
+                "x-orgflow-module": "finance",
+                "x-orgflow-feature": "finance.expenses",
+                "x-orgflow-access": "permission:finance.expense.create"
+            }
+        },
+        "/api/v1/finance/reimbursements": {
+            "get": {
+                "operationId": "financeReimbursementsList",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Payments of claims of the people I may see",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page number"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page_size",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page size (max 100)"
+                    }
+                ],
+                "tags": [
+                    "finance"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ReimbursementPage"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "finance",
+                "x-orgflow-feature": "finance.reimbursements",
+                "x-orgflow-access": "permission:finance.reimbursement.manage"
+            },
+            "post": {
+                "operationId": "financeReimbursementsPay",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Pay approved claims (cash, bank or mobile)",
+                "tags": [
+                    "finance"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ReimbursementPay"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Reimbursement"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "PERMISSION_DENIED"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "STATE_INVALID"
+                    }
+                },
+                "x-orgflow-module": "finance",
+                "x-orgflow-feature": "finance.reimbursements",
+                "x-orgflow-access": "permission:finance.reimbursement.manage"
+            }
+        },
+        "/api/v1/finance/reimbursements/{payment_id}": {
+            "get": {
+                "operationId": "financeReimbursementsGet",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "One payment",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "payment_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "finance"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Reimbursement"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "finance",
+                "x-orgflow-feature": "finance.reimbursements",
+                "x-orgflow-access": "permission:finance.reimbursement.manage"
+            }
+        },
+        "/api/v1/finance/reimbursements/payable": {
+            "get": {
+                "operationId": "financeReimbursementsPayable",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Approved claims waiting to be paid, oldest first",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "branch",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Branch ID"
+                    },
+                    {
+                        "in": "query",
+                        "name": "department",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Department ID"
+                    },
+                    {
+                        "in": "query",
+                        "name": "employee",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Employee ID"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page number"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page_size",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page size (max 100)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "q",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Part of the number or title"
+                    }
+                ],
+                "tags": [
+                    "finance"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayableClaimPage"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "finance",
+                "x-orgflow-feature": "finance.reimbursements",
+                "x-orgflow-access": "permission:finance.reimbursement.manage"
+            }
+        },
+        "/api/v1/finance/reports/advances": {
+            "get": {
+                "operationId": "financeReportAdvances",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Advances that were paid and are not settled yet, oldest settlement date first",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "branch",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Branch ID"
+                    },
+                    {
+                        "in": "query",
+                        "name": "department",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Department ID"
+                    },
+                    {
+                        "in": "query",
+                        "name": "employee",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Employee ID"
+                    },
+                    {
+                        "in": "query",
+                        "name": "overdue",
+                        "schema": {
+                            "type": "boolean"
+                        },
+                        "description": "Only those past their settlement date"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page number"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page_size",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page size (max 100)"
+                    }
+                ],
+                "tags": [
+                    "finance"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OutstandingAdvancePage"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "finance",
+                "x-orgflow-feature": "finance.reports",
+                "x-orgflow-access": "permission:finance.report.view"
+            }
+        },
+        "/api/v1/finance/reports/budgets": {
+            "get": {
+                "operationId": "financeReportBudgets",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Budget against actual for each budget, with totals per department",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "department",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Department ID"
+                    },
+                    {
+                        "in": "query",
+                        "name": "status",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "draft, active or closed"
+                    },
+                    {
+                        "in": "query",
+                        "name": "year",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Budgets whose period touches this year"
+                    }
+                ],
+                "tags": [
+                    "finance"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BudgetReport"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "INVALID_FILTER"
+                    }
+                },
+                "x-orgflow-module": "finance",
+                "x-orgflow-feature": "finance.reports",
+                "x-orgflow-access": "permission:finance.report.view"
+            }
+        },
+        "/api/v1/finance/reports/expenses": {
+            "get": {
+                "operationId": "financeReportExpenses",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Approved expenses by category, department, branch, employee or month",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "basis",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "approved (default: approved and paid claims) or all (also waiting ones)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "branch",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Branch ID"
+                    },
+                    {
+                        "in": "query",
+                        "name": "category",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Category ID"
+                    },
+                    {
+                        "in": "query",
+                        "name": "department",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Department ID"
+                    },
+                    {
+                        "in": "query",
+                        "name": "employee",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Employee ID"
+                    },
+                    {
+                        "in": "query",
+                        "name": "from",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "First day (YYYY-MM-DD); default: the first of this year"
+                    },
+                    {
+                        "in": "query",
+                        "name": "group",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "category (default), department, branch, employee or month"
+                    },
+                    {
+                        "in": "query",
+                        "name": "to",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Last day (YYYY-MM-DD); default: the end of this year"
+                    }
+                ],
+                "tags": [
+                    "finance"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ExpenseReport"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "INVALID_FILTER"
+                    }
+                },
+                "x-orgflow-module": "finance",
+                "x-orgflow-feature": "finance.reports",
+                "x-orgflow-access": "permission:finance.report.view"
+            }
+        },
+        "/api/v1/finance/reports/export": {
+            "get": {
+                "operationId": "financeReportExport",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "A report as a CSV file (the same filters as the report itself)",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "basis",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "approved (default: approved and paid claims) or all (also waiting ones)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "branch",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Branch ID"
+                    },
+                    {
+                        "in": "query",
+                        "name": "category",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Category ID"
+                    },
+                    {
+                        "in": "query",
+                        "name": "department",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Department ID"
+                    },
+                    {
+                        "in": "query",
+                        "name": "employee",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Employee ID"
+                    },
+                    {
+                        "in": "query",
+                        "name": "from",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "First day (YYYY-MM-DD); default: the first of this year"
+                    },
+                    {
+                        "in": "query",
+                        "name": "group",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "category (default), department, branch, employee or month"
+                    },
+                    {
+                        "in": "query",
+                        "name": "report",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "expenses, unpaid, budgets or advances"
+                    },
+                    {
+                        "in": "query",
+                        "name": "to",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Last day (YYYY-MM-DD); default: the end of this year"
+                    }
+                ],
+                "tags": [
+                    "finance"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "text/csv": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "INVALID_FILTER"
+                    }
+                },
+                "x-orgflow-module": "finance",
+                "x-orgflow-feature": "finance.reports",
+                "x-orgflow-access": "permission:finance.report.view"
+            }
+        },
+        "/api/v1/finance/reports/unpaid": {
+            "get": {
+                "operationId": "financeReportUnpaid",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Approved claims that are not paid yet, oldest first",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "branch",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Branch ID"
+                    },
+                    {
+                        "in": "query",
+                        "name": "department",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Department ID"
+                    },
+                    {
+                        "in": "query",
+                        "name": "employee",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Employee ID"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page number"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page_size",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page size (max 100)"
+                    }
+                ],
+                "tags": [
+                    "finance"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UnpaidClaimPage"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "finance",
+                "x-orgflow-feature": "finance.reports",
+                "x-orgflow-access": "permission:finance.report.view"
+            }
+        },
+        "/api/v1/finance/settings": {
+            "get": {
+                "operationId": "financeSettingsGet",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Finance settings",
+                "tags": [
+                    "finance"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/FinanceSettings"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "finance",
+                "x-orgflow-feature": "finance.expenses",
+                "x-orgflow-access": "permission:finance.category.manage"
+            },
+            "patch": {
+                "operationId": "financeSettingsUpdate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Change Finance settings (the amount above which claims go to the head too)",
+                "tags": [
+                    "finance"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedFinanceSettings"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/FinanceSettings"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    }
+                },
+                "x-orgflow-module": "finance",
+                "x-orgflow-feature": "finance.expenses",
+                "x-orgflow-access": "permission:finance.category.manage"
+            }
+        },
         "/api/v1/forms": {
             "get": {
                 "operationId": "formsList",
@@ -18360,6 +21423,260 @@
                     "targets"
                 ]
             },
+            "Advance": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "number": {
+                        "type": "string"
+                    },
+                    "employee": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "purpose": {
+                        "type": "string"
+                    },
+                    "amount": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$"
+                    },
+                    "currency": {
+                        "type": "string"
+                    },
+                    "requested_on": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "expected_settlement_on": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "repaid": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$"
+                    },
+                    "outstanding": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$"
+                    },
+                    "overdue": {
+                        "type": "boolean"
+                    },
+                    "paid_on": {
+                        "type": "string",
+                        "format": "date",
+                        "nullable": true
+                    },
+                    "method": {
+                        "type": "string"
+                    },
+                    "reference": {
+                        "type": "string"
+                    },
+                    "approval_request_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    },
+                    "resubmission_of": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "can_cancel": {
+                        "type": "boolean"
+                    },
+                    "can_resubmit": {
+                        "type": "boolean"
+                    },
+                    "can_pay": {
+                        "type": "boolean"
+                    },
+                    "can_repay": {
+                        "type": "boolean"
+                    },
+                    "paid_by": {
+                        "type": "object",
+                        "additionalProperties": {},
+                        "nullable": true
+                    },
+                    "repayments": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": {}
+                        }
+                    },
+                    "history": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": {}
+                        }
+                    }
+                },
+                "required": [
+                    "amount",
+                    "approval_request_id",
+                    "can_cancel",
+                    "can_pay",
+                    "can_repay",
+                    "can_resubmit",
+                    "created_at",
+                    "currency",
+                    "employee",
+                    "expected_settlement_on",
+                    "id",
+                    "method",
+                    "number",
+                    "outstanding",
+                    "overdue",
+                    "paid_on",
+                    "purpose",
+                    "reference",
+                    "repaid",
+                    "requested_on",
+                    "resubmission_of",
+                    "status"
+                ]
+            },
+            "AdvancePage": {
+                "type": "object",
+                "properties": {
+                    "count": {
+                        "type": "integer"
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "page_size": {
+                        "type": "integer"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Advance"
+                        }
+                    }
+                },
+                "required": [
+                    "count",
+                    "page",
+                    "page_size",
+                    "results"
+                ]
+            },
+            "AdvancePay": {
+                "type": "object",
+                "properties": {
+                    "paid_on": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "method": {
+                        "$ref": "#/components/schemas/MethodEnum"
+                    },
+                    "reference": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "method"
+                ]
+            },
+            "AdvanceRepay": {
+                "type": "object",
+                "properties": {
+                    "amount": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$"
+                    },
+                    "date": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "method": {
+                        "$ref": "#/components/schemas/MethodEnum"
+                    },
+                    "note": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "amount",
+                    "method"
+                ]
+            },
+            "AdvanceScopedPage": {
+                "type": "object",
+                "properties": {
+                    "count": {
+                        "type": "integer"
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "page_size": {
+                        "type": "integer"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Advance"
+                        }
+                    }
+                },
+                "required": [
+                    "count",
+                    "page",
+                    "page_size",
+                    "results"
+                ]
+            },
+            "AdvanceSettle": {
+                "type": "object",
+                "properties": {
+                    "claim_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                },
+                "required": [
+                    "claim_id"
+                ]
+            },
+            "AdvanceWrite": {
+                "type": "object",
+                "properties": {
+                    "purpose": {
+                        "type": "string"
+                    },
+                    "amount": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$"
+                    },
+                    "expected_settlement_on": {
+                        "type": "string",
+                        "format": "date"
+                    }
+                }
+            },
             "Anniversary": {
                 "type": "object",
                 "properties": {
@@ -19774,6 +23091,220 @@
                     }
                 }
             },
+            "Budget": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "department": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "owner": {
+                        "type": "object",
+                        "additionalProperties": {},
+                        "nullable": true
+                    },
+                    "currency": {
+                        "type": "string"
+                    },
+                    "start_date": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "end_date": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "allocated": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$"
+                    },
+                    "spent": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$"
+                    },
+                    "committed": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$"
+                    },
+                    "remaining": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$"
+                    },
+                    "percent": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,6}(?:\\.\\d{0,1})?$",
+                        "nullable": true
+                    },
+                    "state": {
+                        "type": "string"
+                    },
+                    "lines": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": {}
+                        }
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "revisions": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": {}
+                        }
+                    }
+                },
+                "required": [
+                    "allocated",
+                    "committed",
+                    "created_at",
+                    "currency",
+                    "department",
+                    "end_date",
+                    "id",
+                    "lines",
+                    "name",
+                    "owner",
+                    "percent",
+                    "remaining",
+                    "spent",
+                    "start_date",
+                    "state",
+                    "status"
+                ]
+            },
+            "BudgetLineWrite": {
+                "type": "object",
+                "properties": {
+                    "category_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    },
+                    "allocated": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$"
+                    },
+                    "reason": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "allocated"
+                ]
+            },
+            "BudgetPage": {
+                "type": "object",
+                "properties": {
+                    "count": {
+                        "type": "integer"
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "page_size": {
+                        "type": "integer"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Budget"
+                        }
+                    }
+                },
+                "required": [
+                    "count",
+                    "page",
+                    "page_size",
+                    "results"
+                ]
+            },
+            "BudgetReport": {
+                "type": "object",
+                "properties": {
+                    "budgets": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": {}
+                        }
+                    },
+                    "departments": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": {}
+                        }
+                    }
+                },
+                "required": [
+                    "budgets",
+                    "departments"
+                ]
+            },
+            "BudgetWrite": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "department_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "owner_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    },
+                    "start_date": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "end_date": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "year": {
+                        "type": "integer"
+                    },
+                    "from_month": {
+                        "type": "integer"
+                    },
+                    "to_month": {
+                        "type": "integer"
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "lines": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": {}
+                        }
+                    }
+                }
+            },
             "CalculationEnum": {
                 "enum": [
                     "fixed",
@@ -20283,6 +23814,403 @@
                     "error"
                 ]
             },
+            "ExpenseCategory": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "code": {
+                        "type": "string"
+                    },
+                    "is_active": {
+                        "type": "boolean"
+                    },
+                    "requires_receipt_above": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,10}(?:\\.\\d{0,2})?$",
+                        "nullable": true
+                    },
+                    "daily_limit": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,10}(?:\\.\\d{0,2})?$",
+                        "nullable": true
+                    },
+                    "monthly_limit": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,10}(?:\\.\\d{0,2})?$",
+                        "nullable": true
+                    },
+                    "in_use": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "code",
+                    "daily_limit",
+                    "id",
+                    "in_use",
+                    "is_active",
+                    "monthly_limit",
+                    "name",
+                    "requires_receipt_above"
+                ]
+            },
+            "ExpenseCategoryWrite": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "code": {
+                        "type": "string"
+                    },
+                    "is_active": {
+                        "type": "boolean"
+                    },
+                    "requires_receipt_above": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,10}(?:\\.\\d{0,2})?$",
+                        "nullable": true
+                    },
+                    "daily_limit": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,10}(?:\\.\\d{0,2})?$",
+                        "nullable": true
+                    },
+                    "monthly_limit": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,10}(?:\\.\\d{0,2})?$",
+                        "nullable": true
+                    }
+                }
+            },
+            "ExpenseClaim": {
+                "type": "object",
+                "properties": {
+                    "employee": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "number": {
+                        "type": "string"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "notes": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "total": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$"
+                    },
+                    "netted_amount": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$"
+                    },
+                    "due": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$"
+                    },
+                    "currency": {
+                        "type": "string"
+                    },
+                    "department": {
+                        "type": "object",
+                        "additionalProperties": {},
+                        "nullable": true
+                    },
+                    "branch": {
+                        "type": "object",
+                        "additionalProperties": {},
+                        "nullable": true
+                    },
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": {}
+                        }
+                    },
+                    "over_budget": {
+                        "type": "boolean"
+                    },
+                    "submitted_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "approved_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "reimbursed_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "approval_request_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    },
+                    "resubmission_of": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "can_edit": {
+                        "type": "boolean"
+                    },
+                    "can_cancel": {
+                        "type": "boolean"
+                    },
+                    "can_resubmit": {
+                        "type": "boolean"
+                    },
+                    "can_pay": {
+                        "type": "boolean"
+                    },
+                    "budget_warnings": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": {}
+                        }
+                    },
+                    "limit_warnings": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": {}
+                        }
+                    },
+                    "history": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": {}
+                        }
+                    },
+                    "payment": {
+                        "type": "object",
+                        "additionalProperties": {},
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "approval_request_id",
+                    "approved_at",
+                    "branch",
+                    "can_cancel",
+                    "can_edit",
+                    "can_pay",
+                    "can_resubmit",
+                    "created_at",
+                    "currency",
+                    "department",
+                    "due",
+                    "employee",
+                    "id",
+                    "items",
+                    "netted_amount",
+                    "notes",
+                    "number",
+                    "over_budget",
+                    "reimbursed_at",
+                    "resubmission_of",
+                    "status",
+                    "submitted_at",
+                    "title",
+                    "total"
+                ]
+            },
+            "ExpenseClaimPage": {
+                "type": "object",
+                "properties": {
+                    "count": {
+                        "type": "integer"
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "page_size": {
+                        "type": "integer"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ExpenseClaim"
+                        }
+                    }
+                },
+                "required": [
+                    "count",
+                    "page",
+                    "page_size",
+                    "results"
+                ]
+            },
+            "ExpenseClaimScopedPage": {
+                "type": "object",
+                "properties": {
+                    "count": {
+                        "type": "integer"
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "page_size": {
+                        "type": "integer"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ExpenseClaim"
+                        }
+                    }
+                },
+                "required": [
+                    "count",
+                    "page",
+                    "page_size",
+                    "results"
+                ]
+            },
+            "ExpenseClaimWrite": {
+                "type": "object",
+                "properties": {
+                    "title": {
+                        "type": "string"
+                    },
+                    "notes": {
+                        "type": "string"
+                    },
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ExpenseItemWrite"
+                        }
+                    },
+                    "submit": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "ExpenseItemWrite": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "date": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "category_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "amount": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,10}(?:\\.\\d{0,2})?$"
+                    },
+                    "budget_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    },
+                    "receipt_file_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "amount",
+                    "category_id",
+                    "date",
+                    "description"
+                ]
+            },
+            "ExpenseReport": {
+                "type": "object",
+                "properties": {
+                    "from": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "to": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "group": {
+                        "type": "string"
+                    },
+                    "basis": {
+                        "type": "string"
+                    },
+                    "rows": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": {}
+                        }
+                    },
+                    "total_items": {
+                        "type": "integer"
+                    },
+                    "total_claims": {
+                        "type": "integer"
+                    },
+                    "total_amount": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,14}(?:\\.\\d{0,2})?$"
+                    }
+                },
+                "required": [
+                    "basis",
+                    "from",
+                    "group",
+                    "rows",
+                    "to",
+                    "total_amount",
+                    "total_claims",
+                    "total_items"
+                ]
+            },
             "FailedJob": {
                 "type": "object",
                 "properties": {
@@ -20399,6 +24327,20 @@
                 "required": [
                     "file",
                     "purpose"
+                ]
+            },
+            "FinanceSettings": {
+                "type": "object",
+                "properties": {
+                    "large_claim_threshold": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "large_claim_threshold"
                 ]
             },
             "Form": {
@@ -22265,6 +26207,15 @@
                     "name"
                 ]
             },
+            "MethodEnum": {
+                "enum": [
+                    "cash",
+                    "bank",
+                    "mobile"
+                ],
+                "type": "string",
+                "description": "* `cash` - cash\n* `bank` - bank\n* `mobile` - mobile"
+            },
             "Module": {
                 "type": "object",
                 "properties": {
@@ -22648,6 +26599,106 @@
                     "weekly_off_days"
                 ]
             },
+            "OutstandingAdvance": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "number": {
+                        "type": "string"
+                    },
+                    "employee_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "employee_code": {
+                        "type": "string"
+                    },
+                    "employee_name": {
+                        "type": "string"
+                    },
+                    "purpose": {
+                        "type": "string"
+                    },
+                    "amount": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$"
+                    },
+                    "repaid": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$"
+                    },
+                    "outstanding": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$"
+                    },
+                    "currency": {
+                        "type": "string"
+                    },
+                    "paid_on": {
+                        "type": "string",
+                        "format": "date",
+                        "nullable": true
+                    },
+                    "expected_settlement_on": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "days_overdue": {
+                        "type": "integer"
+                    },
+                    "status": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "amount",
+                    "currency",
+                    "days_overdue",
+                    "employee_code",
+                    "employee_id",
+                    "employee_name",
+                    "expected_settlement_on",
+                    "id",
+                    "number",
+                    "outstanding",
+                    "paid_on",
+                    "purpose",
+                    "repaid",
+                    "status"
+                ]
+            },
+            "OutstandingAdvancePage": {
+                "type": "object",
+                "properties": {
+                    "count": {
+                        "type": "integer"
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "page_size": {
+                        "type": "integer"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/OutstandingAdvance"
+                        }
+                    }
+                },
+                "required": [
+                    "count",
+                    "page",
+                    "page_size",
+                    "results"
+                ]
+            },
             "PasswordChange": {
                 "type": "object",
                 "properties": {
@@ -22753,6 +26804,68 @@
                     }
                 }
             },
+            "PatchedBudgetLineWrite": {
+                "type": "object",
+                "properties": {
+                    "category_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    },
+                    "allocated": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$"
+                    },
+                    "reason": {
+                        "type": "string"
+                    }
+                }
+            },
+            "PatchedBudgetWrite": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "department_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "owner_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    },
+                    "start_date": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "end_date": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "year": {
+                        "type": "integer"
+                    },
+                    "from_month": {
+                        "type": "integer"
+                    },
+                    "to_month": {
+                        "type": "integer"
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "lines": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": {}
+                        }
+                    }
+                }
+            },
             "PatchedDepartmentWrite": {
                 "type": "object",
                 "properties": {
@@ -22829,6 +26942,69 @@
                     "dotted_line_manager_id": {
                         "type": "string",
                         "format": "uuid",
+                        "nullable": true
+                    }
+                }
+            },
+            "PatchedExpenseCategoryWrite": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "code": {
+                        "type": "string"
+                    },
+                    "is_active": {
+                        "type": "boolean"
+                    },
+                    "requires_receipt_above": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,10}(?:\\.\\d{0,2})?$",
+                        "nullable": true
+                    },
+                    "daily_limit": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,10}(?:\\.\\d{0,2})?$",
+                        "nullable": true
+                    },
+                    "monthly_limit": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,10}(?:\\.\\d{0,2})?$",
+                        "nullable": true
+                    }
+                }
+            },
+            "PatchedExpenseClaimWrite": {
+                "type": "object",
+                "properties": {
+                    "title": {
+                        "type": "string"
+                    },
+                    "notes": {
+                        "type": "string"
+                    },
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ExpenseItemWrite"
+                        }
+                    },
+                    "submit": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "PatchedFinanceSettings": {
+                "type": "object",
+                "properties": {
+                    "large_claim_threshold": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
                         "nullable": true
                     }
                 }
@@ -23371,6 +27547,32 @@
                         "type": "string"
                     }
                 }
+            },
+            "PayableClaimPage": {
+                "type": "object",
+                "properties": {
+                    "count": {
+                        "type": "integer"
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "page_size": {
+                        "type": "integer"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ExpenseClaim"
+                        }
+                    }
+                },
+                "required": [
+                    "count",
+                    "page",
+                    "page_size",
+                    "results"
+                ]
             },
             "PayrollAdjustment": {
                 "type": "object",
@@ -24863,6 +29065,115 @@
                     "refresh_token"
                 ]
             },
+            "Reimbursement": {
+                "type": "object",
+                "properties": {
+                    "paid_by": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "paid_on": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "method": {
+                        "type": "string"
+                    },
+                    "reference": {
+                        "type": "string"
+                    },
+                    "note": {
+                        "type": "string"
+                    },
+                    "total": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$"
+                    },
+                    "currency": {
+                        "type": "string"
+                    },
+                    "partial": {
+                        "type": "boolean"
+                    },
+                    "lines": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": {}
+                        }
+                    }
+                },
+                "required": [
+                    "currency",
+                    "id",
+                    "method",
+                    "note",
+                    "paid_by",
+                    "paid_on",
+                    "reference",
+                    "total"
+                ]
+            },
+            "ReimbursementPage": {
+                "type": "object",
+                "properties": {
+                    "count": {
+                        "type": "integer"
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "page_size": {
+                        "type": "integer"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Reimbursement"
+                        }
+                    }
+                },
+                "required": [
+                    "count",
+                    "page",
+                    "page_size",
+                    "results"
+                ]
+            },
+            "ReimbursementPay": {
+                "type": "object",
+                "properties": {
+                    "claim_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    },
+                    "paid_on": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "method": {
+                        "$ref": "#/components/schemas/MethodEnum"
+                    },
+                    "reference": {
+                        "type": "string"
+                    },
+                    "note": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "claim_ids",
+                    "method"
+                ]
+            },
             "Requisition": {
                 "type": "object",
                 "properties": {
@@ -26003,6 +30314,101 @@
                 "required": [
                     "email",
                     "password"
+                ]
+            },
+            "UnpaidClaim": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "number": {
+                        "type": "string"
+                    },
+                    "employee_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "employee_code": {
+                        "type": "string"
+                    },
+                    "employee_name": {
+                        "type": "string"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "total": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$"
+                    },
+                    "netted_amount": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$"
+                    },
+                    "due": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$"
+                    },
+                    "currency": {
+                        "type": "string"
+                    },
+                    "approved_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "days_waiting": {
+                        "type": "integer"
+                    },
+                    "over_budget": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "approved_at",
+                    "currency",
+                    "days_waiting",
+                    "due",
+                    "employee_code",
+                    "employee_id",
+                    "employee_name",
+                    "id",
+                    "netted_amount",
+                    "number",
+                    "over_budget",
+                    "title",
+                    "total"
+                ]
+            },
+            "UnpaidClaimPage": {
+                "type": "object",
+                "properties": {
+                    "count": {
+                        "type": "integer"
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "page_size": {
+                        "type": "integer"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/UnpaidClaim"
+                        }
+                    }
+                },
+                "required": [
+                    "count",
+                    "page",
+                    "page_size",
+                    "results"
                 ]
             },
             "UnreadCount": {

@@ -61,6 +61,8 @@ LEVELS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("requisitions.request.create", "own"),
             ("tasks.task.create", "own"),
             ("forms.submission.create", "own"),
+            ("finance.expense.create", "own"),
+            ("finance.advance.create", "own"),
         ),
     ),
     "Line Manager": (
@@ -79,6 +81,9 @@ LEVELS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("projects.project.create", "reports"),
             ("projects.project.view", "reports"),
             ("forms.submission.approve", "reports"),
+            ("finance.expense.view", "reports"),
+            ("finance.expense.approve", "reports"),
+            ("finance.advance.view", "reports"),
         ),
     ),
     "Department Head": (
@@ -106,6 +111,10 @@ LEVELS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("requisitions.report.view", "department"),
             ("tasks.report.view", "department"),
             ("projects.report.view", "department"),
+            ("finance.expense.view", "department"),
+            ("finance.expense.approve", "department"),
+            ("finance.advance.view", "department"),
+            ("finance.budget.view", "department"),
         ),
     ),
     "Branch Manager": (
@@ -134,6 +143,9 @@ LEVELS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("requisitions.report.view", "branch"),
             ("tasks.report.view", "branch"),
             ("projects.report.view", "branch"),
+            ("finance.expense.view", "branch"),
+            ("finance.expense.approve", "branch"),
+            ("finance.advance.view", "branch"),
         ),
     ),
     "HR Manager": (
@@ -213,6 +225,20 @@ LEVELS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("payroll.report.view", "organization"),
         ),
     ),
+    "Finance Officer": (
+        "Pays approved expense claims and advances, keeps budgets and categories, finance reports.",
+        (
+            ("people.employee.view", "organization"),
+            ("finance.reimbursement.manage", "organization"),
+            ("finance.advance.manage", "organization"),
+            ("finance.category.manage", "organization"),
+            ("finance.budget.manage", "organization"),
+            ("finance.report.view", "organization"),
+            ("finance.expense.view", "organization"),
+            ("finance.advance.view", "organization"),
+            ("finance.budget.view", "organization"),
+        ),
+    ),
     "Management": (
         "Chairman and Managing Director: the whole organization, read only.",
         (
@@ -225,6 +251,8 @@ LEVELS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("requisitions.report.view", "organization"),
             ("tasks.report.view", "organization"),
             ("projects.report.view", "organization"),
+            ("finance.report.view", "organization"),
+            ("finance.expense.view", "organization"),
         ),
     ),
 }
@@ -321,7 +349,8 @@ ACCOUNTS: tuple[tuple[str, str | None, tuple[str, ...]], ...] = (
     ("chairman", "chairman", ("Management",)),
     ("md", "md", ("Management", "Line Manager")),
     ("hr.head", "head_hr", ("HR Manager", "Department Head", "Line Manager", "Payroll Officer")),
-    ("payroll", "ho_acc1", ("Payroll Officer",)),  # Ruma Begum, Finance & Accounts
+    ("payroll", "ho_acc1", ("Payroll Officer", "Finance Officer")),  # Ruma Begum, Accountant
+    ("finance", "ho_acc2", ("Finance Officer",)),  # Jahid Hasan, Accounts Officer
     ("hr.officer", "hr_officer", ("HR Officer",)),
     ("sales.head", "head_sales", ("Department Head", "Line Manager")),
     ("ho.sales", "ho_sales1", ()),
@@ -473,6 +502,7 @@ class Command(BaseCommand):
             call_command("seed_demo_payroll", stdout=self.stdout)
         for command in (
             "seed_demo_requisitions",
+            "seed_demo_finance",
             "seed_demo_tasks",
             "seed_demo_projects",
             "seed_demo_forms",

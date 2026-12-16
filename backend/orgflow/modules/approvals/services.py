@@ -888,6 +888,13 @@ def submit(
     if not workflow.is_active:
         raise StateInvalid("Approvals are switched off for this kind of request.")
     snapshot = _snapshot_of(workflow)
+    adjust = getattr(handler, "adjust_levels", None)
+    if adjust is not None:
+        # Optional handler hook: a subject type may leave out levels that do not apply to this
+        # record (Finance: the department head level of large claims only). The request keeps
+        # the remaining levels, renumbered, in its own snapshot.
+        kept = adjust(str(subject_id), [dict(level) for level in snapshot["levels"]])
+        snapshot["levels"] = [{**level, "order": i} for i, level in enumerate(kept, start=1)]
     if not snapshot["levels"]:
         raise StateInvalid("The approval workflow has no levels.")
     previous: ApprovalRequest | None = None

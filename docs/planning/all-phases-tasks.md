@@ -86,13 +86,15 @@ Attendance module.
 | Projects: members, tasks in projects, deadlines, progress, reports | PRJ-01..06, RPT-07 | Built |
 | Forms: builder, field types, required, attachments, submissions, history, approvals | FRM-01..07 | Built |
 
-## Phase 5: Finance (Planned)
+## Phase 5: Finance (Backend built; web and Android pending)
 
-| Task | IDs |
-|---|---|
-| Expense claims with categories and receipt photos, approvals, history, reports | FIN-01..06, RPT-05 |
-| Budgets per department, allocation and utilization | FIN-07..09 |
-| Employee advances and reimbursements (recovery through payroll: DR-31, needs PO) | FIN-10, FIN-11 |
+Plan: `phase-5-implementation-plan.md`; test cases: `docs/testing/test-cases-phase-5-finance.md`.
+
+| Task | IDs | Status |
+|---|---|---|
+| Expense claims with categories and receipt photos, approvals, history, reports | FIN-01..06, RPT-05 | Backend built |
+| Budgets per department, allocation and utilization | FIN-07..09 | Backend built |
+| Employee advances and reimbursements (recorded in Finance, no payroll deduction: DR-31 working assumption) | FIN-10, FIN-11 | Backend built |
 
 ## Phase 6: Sales and business records (Planned)
 

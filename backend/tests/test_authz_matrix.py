@@ -1797,6 +1797,416 @@ def _phase4_specs() -> dict[tuple[str, str], Spec]:
 MATRIX.update(_phase4_specs())
 
 
+def _finance_specs() -> dict[tuple[str, str], Spec]:
+    def t(c: Ctx, name: str) -> Any:
+        return c.target[name].pk
+
+    def f(method: str, route: str, kind: str, permission: str = "", **kw: Any) -> Any:
+        return _p4(method, f"finance/{route}", kind, permission, **kw)
+
+    def when(days: int) -> str:
+        return (dt.date.today() + dt.timedelta(days=days)).isoformat()
+
+    def item(c: Ctx) -> dict[str, Any]:
+        return {
+            "date": when(-1),
+            "category_id": str(t(c, "fin_category")),
+            "description": "Taxi",
+            "amount": "40",
+        }
+
+    def pick(c: Ctx, inside: bool, mine: str, other: str) -> Any:
+        return t(c, mine if inside else other)
+
+    rows = [
+        # categories and settings
+        f("GET", "categories", "authenticated", path=lambda c, i: V + "finance/categories"),
+        f(
+            "POST",
+            "categories",
+            "org",
+            "finance.category.manage",
+            path=lambda c, i: V + "finance/categories",
+            data=lambda c, i: {"name": "Gifts", "code": "gifts"},
+            ok=201,
+            writes=True,
+        ),
+        f(
+            "GET",
+            "categories/<str:category_id>",
+            "authenticated",
+            path=lambda c, i: f"{V}finance/categories/{t(c, 'fin_category')}",
+        ),
+        f(
+            "PATCH",
+            "categories/<str:category_id>",
+            "org",
+            "finance.category.manage",
+            path=lambda c, i: f"{V}finance/categories/{t(c, 'fin_category')}",
+            data=lambda c, i: {"daily_limit": "5000"},
+            writes=True,
+        ),
+        f(
+            "DELETE",
+            "categories/<str:category_id>",
+            "org",
+            "finance.category.manage",
+            path=lambda c, i: f"{V}finance/categories/{t(c, 'fin_unused_category')}",
+            ok=204,
+            writes=True,
+        ),
+        f(
+            "GET",
+            "settings",
+            "org",
+            "finance.category.manage",
+            path=lambda c, i: V + "finance/settings",
+        ),
+        f(
+            "PATCH",
+            "settings",
+            "org",
+            "finance.category.manage",
+            path=lambda c, i: V + "finance/settings",
+            data=lambda c, i: {"large_claim_threshold": "20000"},
+            writes=True,
+        ),
+        # my claims (Bob)
+        f(
+            "GET",
+            "expenses/me",
+            "org",
+            "finance.expense.create",
+            path=lambda c, i: V + "finance/expenses/me",
+        ),
+        f(
+            "POST",
+            "expenses/me",
+            "org",
+            "finance.expense.create",
+            path=lambda c, i: V + "finance/expenses/me",
+            data=lambda c, i: {"title": "Visit", "items": [item(c)]},
+            ok=201,
+            writes=True,
+        ),
+        f(
+            "GET",
+            "expenses/me/<str:claim_id>",
+            "org",
+            "finance.expense.create",
+            path=lambda c, i: f"{V}finance/expenses/me/{t(c, 'bob_fin_draft')}",
+        ),
+        f(
+            "PATCH",
+            "expenses/me/<str:claim_id>",
+            "org",
+            "finance.expense.create",
+            path=lambda c, i: f"{V}finance/expenses/me/{t(c, 'bob_fin_draft')}",
+            data=lambda c, i: {"title": "Changed"},
+            writes=True,
+        ),
+        f(
+            "DELETE",
+            "expenses/me/<str:claim_id>",
+            "org",
+            "finance.expense.create",
+            path=lambda c, i: f"{V}finance/expenses/me/{t(c, 'bob_fin_spare_draft')}",
+            ok=204,
+            writes=True,
+        ),
+        f(
+            "POST",
+            "expenses/me/<str:claim_id>/submit",
+            "org",
+            "finance.expense.create",
+            path=lambda c, i: f"{V}finance/expenses/me/{t(c, 'bob_fin_draft')}/submit",
+            writes=True,
+        ),
+        f(
+            "POST",
+            "expenses/me/<str:claim_id>/cancel",
+            "org",
+            "finance.expense.create",
+            path=lambda c, i: f"{V}finance/expenses/me/{t(c, 'bob_fin_draft')}/cancel",
+            writes=True,
+        ),
+        f(
+            "POST",
+            "expenses/me/<str:claim_id>/resubmit",
+            "org",
+            "finance.expense.create",
+            path=lambda c, i: f"{V}finance/expenses/me/{t(c, 'bob_fin_rejected')}/resubmit",
+            ok=201,
+            writes=True,
+        ),
+        # claims in scope
+        f(
+            "GET",
+            "expenses",
+            "list",
+            "finance.expense.view",
+            path=lambda c, i: V + "finance/expenses",
+        ),
+        f(
+            "GET",
+            "expenses/<str:claim_id>",
+            "record",
+            "finance.expense.view",
+            path=lambda c, i: (
+                f"{V}finance/expenses/{pick(c, i, 'hana_fin_claim', 'carol_fin_claim')}"
+            ),
+        ),
+        # reimbursements
+        f(
+            "GET",
+            "reimbursements/payable",
+            "list",
+            "finance.reimbursement.manage",
+            path=lambda c, i: V + "finance/reimbursements/payable",
+        ),
+        f(
+            "GET",
+            "reimbursements",
+            "list",
+            "finance.reimbursement.manage",
+            path=lambda c, i: V + "finance/reimbursements",
+        ),
+        f(
+            "POST",
+            "reimbursements",
+            "record",
+            "finance.reimbursement.manage",
+            path=lambda c, i: V + "finance/reimbursements",
+            data=lambda c, i: {
+                "claim_ids": [str(pick(c, i, "hana_fin_ok", "carol_fin_ok"))],
+                "method": "cash",
+            },
+            ok=201,
+            writes=True,
+        ),
+        f(
+            "GET",
+            "reimbursements/<str:payment_id>",
+            "record",
+            "finance.reimbursement.manage",
+            path=lambda c, i: (
+                f"{V}finance/reimbursements/{pick(c, i, 'hana_fin_payment', 'carol_fin_payment')}"
+            ),
+        ),
+        # budgets
+        f("GET", "budgets", "list", "finance.budget.view", path=lambda c, i: V + "finance/budgets"),
+        f(
+            "POST",
+            "budgets",
+            "org",
+            "finance.budget.manage",
+            path=lambda c, i: V + "finance/budgets",
+            data=lambda c, i: {
+                "name": "New one",
+                "department_id": str(c.w.departments["HR"].pk),
+                "year": 2040,
+            },
+            ok=201,
+            writes=True,
+        ),
+        f(
+            "GET",
+            "budgets/<str:budget_id>",
+            "record",
+            "finance.budget.view",
+            path=lambda c, i: f"{V}finance/budgets/{pick(c, i, 'fin_budget', 'fin_budget_out')}",
+        ),
+        f(
+            "PATCH",
+            "budgets/<str:budget_id>",
+            "record",
+            "finance.budget.manage",
+            path=lambda c, i: f"{V}finance/budgets/{pick(c, i, 'fin_budget', 'fin_budget_out')}",
+            data=lambda c, i: {"name": "Renamed"},
+            writes=True,
+        ),
+        f(
+            "POST",
+            "budgets/<str:budget_id>/lines",
+            "record",
+            "finance.budget.manage",
+            path=lambda c, i: (
+                f"{V}finance/budgets/{pick(c, i, 'fin_budget', 'fin_budget_out')}/lines"
+            ),
+            data=lambda c, i: {
+                "category_id": str(t(c, "fin_unused_category")),
+                "allocated": "10",
+                "reason": "More",
+            },
+            ok=201,
+            writes=True,
+        ),
+        f(
+            "PATCH",
+            "budgets/<str:budget_id>/lines/<str:line_id>",
+            "record",
+            "finance.budget.manage",
+            path=lambda c, i: (
+                f"{V}finance/budgets/{pick(c, i, 'fin_budget', 'fin_budget_out')}/lines/"
+                f"{pick(c, i, 'fin_line', 'fin_line_out')}"
+            ),
+            data=lambda c, i: {"allocated": "5", "reason": "Less"},
+            writes=True,
+        ),
+        f(
+            "DELETE",
+            "budgets/<str:budget_id>/lines/<str:line_id>",
+            "record",
+            "finance.budget.manage",
+            path=lambda c, i: (
+                f"{V}finance/budgets/{pick(c, i, 'fin_budget', 'fin_budget_out')}/lines/"
+                f"{pick(c, i, 'fin_spare_line', 'fin_spare_line_out')}"
+            ),
+            data=lambda c, i: {"reason": "Not needed"},
+            writes=True,
+        ),
+        # my advances (Bob)
+        f(
+            "GET",
+            "advances/me",
+            "org",
+            "finance.advance.create",
+            path=lambda c, i: V + "finance/advances/me",
+        ),
+        f(
+            "POST",
+            "advances/me",
+            "org",
+            "finance.advance.create",
+            path=lambda c, i: V + "finance/advances/me",
+            data=lambda c, i: {
+                "purpose": "Fair",
+                "amount": "1000",
+                "expected_settlement_on": when(10),
+            },
+            ok=201,
+            writes=True,
+        ),
+        f(
+            "GET",
+            "advances/me/<str:advance_id>",
+            "org",
+            "finance.advance.create",
+            path=lambda c, i: f"{V}finance/advances/me/{t(c, 'bob_fin_advance')}",
+        ),
+        f(
+            "POST",
+            "advances/me/<str:advance_id>/cancel",
+            "org",
+            "finance.advance.create",
+            path=lambda c, i: f"{V}finance/advances/me/{t(c, 'bob_fin_advance')}/cancel",
+            writes=True,
+        ),
+        f(
+            "POST",
+            "advances/me/<str:advance_id>/resubmit",
+            "org",
+            "finance.advance.create",
+            path=lambda c, i: f"{V}finance/advances/me/{t(c, 'bob_fin_adv_rejected')}/resubmit",
+            ok=201,
+            writes=True,
+        ),
+        # advances in scope
+        f(
+            "GET",
+            "advances",
+            "list",
+            "finance.advance.view",
+            path=lambda c, i: V + "finance/advances",
+        ),
+        f(
+            "GET",
+            "advances/<str:advance_id>",
+            "record",
+            "finance.advance.view",
+            path=lambda c, i: (
+                f"{V}finance/advances/{pick(c, i, 'hana_fin_adv_paid', 'carol_fin_adv_paid')}"
+            ),
+        ),
+        f(
+            "POST",
+            "advances/<str:advance_id>/pay",
+            "record",
+            "finance.advance.manage",
+            path=lambda c, i: (
+                f"{V}finance/advances/{pick(c, i, 'hana_fin_adv_ok', 'carol_fin_adv_ok')}/pay"
+            ),
+            data=lambda c, i: {"method": "bank"},
+            writes=True,
+        ),
+        f(
+            "POST",
+            "advances/<str:advance_id>/repayments",
+            "record",
+            "finance.advance.manage",
+            path=lambda c, i: (
+                f"{V}finance/advances/"
+                f"{pick(c, i, 'hana_fin_adv_paid', 'carol_fin_adv_paid')}/repayments"
+            ),
+            data=lambda c, i: {"amount": "10", "method": "cash"},
+            ok=201,
+            writes=True,
+        ),
+        f(
+            "POST",
+            "advances/<str:advance_id>/settle",
+            "record",
+            "finance.advance.manage",
+            path=lambda c, i: (
+                f"{V}finance/advances/"
+                f"{pick(c, i, 'hana_fin_adv_paid2', 'carol_fin_adv_paid')}/settle"
+            ),
+            data=lambda c, i: {"claim_id": str(t(c, "hana_fin_ok2"))},
+            writes=True,
+        ),
+        # reports
+        f(
+            "GET",
+            "reports/expenses",
+            "list",
+            "finance.report.view",
+            path=lambda c, i: V + "finance/reports/expenses",
+        ),
+        f(
+            "GET",
+            "reports/unpaid",
+            "list",
+            "finance.report.view",
+            path=lambda c, i: V + "finance/reports/unpaid",
+        ),
+        f(
+            "GET",
+            "reports/budgets",
+            "list",
+            "finance.report.view",
+            path=lambda c, i: V + "finance/reports/budgets",
+        ),
+        f(
+            "GET",
+            "reports/advances",
+            "list",
+            "finance.report.view",
+            path=lambda c, i: V + "finance/reports/advances",
+        ),
+        f(
+            "GET",
+            "reports/export",
+            "list",
+            "finance.report.view",
+            path=lambda c, i: V + "finance/reports/export?report=unpaid",
+        ),
+    ]
+    return dict(rows)
+
+
+MATRIX.update(_finance_specs())
+
+
 def _walk(patterns: Any, prefix: str = "") -> Any:
     for entry in patterns:
         if isinstance(entry, URLResolver):
@@ -1867,6 +2277,7 @@ def _ctx() -> Ctx:
     _attendance_setup(c)
     _payroll_setup(c)
     _phase4_setup(c)
+    _finance_setup(c)
     c.target["failed_job"] = _failed_job()
     return c
 
@@ -1930,6 +2341,123 @@ def _phase4_setup(c: Ctx) -> None:
     waiting_sub = form_services.submit(approved_form.pk, {"values": {}}, user=bob)
     Submission.objects.filter(pk=waiting_sub.pk).update(status="submitted")
     c.target["bob_waiting_sub"] = waiting_sub
+
+
+def _finance_setup(c: Ctx) -> None:
+    """Finance enabled with a category, claims of Hana (in the holder's scope), Carol (outside it)
+    and Bob (the holder), advances, payments and budgets of HR (inside) and Finance (outside)."""
+    import datetime as dt
+
+    from orgflow.modules.approvals.models import ApprovalRequest
+    from orgflow.modules.audit.interface import SYSTEM_ACTOR
+    from orgflow.modules.finance import advances as fin_advances
+    from orgflow.modules.finance import budgets as fin_budgets
+    from orgflow.modules.finance import categories as fin_categories
+    from orgflow.modules.finance import claims as fin_claims
+    from orgflow.modules.finance import payments as fin_payments
+    from orgflow.modules.finance.models import Advance, ExpenseClaim
+    from orgflow.modules.modules import services as module_services
+
+    module_services.set_module("finance", True, actor=SYSTEM_ACTOR)
+    bob, hana, carol = c.w.users["bob"], c.target["hana_user"], c.w.users["carol"]
+    category = fin_categories.create_category({"name": "Taxi", "code": "taxi"})
+    c.target["fin_category"] = category
+    c.target["fin_spare_category"] = fin_categories.create_category(
+        {"name": "Spare", "code": "spare"}
+    )
+    c.target["fin_unused_category"] = fin_categories.create_category(
+        {"name": "Unused", "code": "unused"}
+    )
+    today = dt.date.today()
+
+    def data(title: str = "Visit") -> dict[str, Any]:
+        item = {
+            "date": (today - dt.timedelta(days=1)).isoformat(),
+            "category_id": str(category.pk),
+            "description": "Taxi",
+            "amount": "40",
+        }
+        return {"title": title, "items": [item]}
+
+    def approved(user: User) -> ExpenseClaim:
+        made = fin_claims.create_and_submit(data(), user=user)
+        ApprovalRequest.objects.filter(pk=str(made.approval_request_id)).update(status="approved")
+        ExpenseClaim.objects.filter(pk=made.pk).update(
+            status="approved", approved_at=dt.datetime.now(dt.UTC)
+        )
+        made.refresh_from_db()
+        return made
+
+    c.target["bob_fin_draft"] = fin_claims.create_draft(data(), user=bob)
+    c.target["bob_fin_spare_draft"] = fin_claims.create_draft(data("Spare"), user=bob)
+    rejected = fin_claims.create_draft(data("Rejected"), user=bob)
+    ExpenseClaim.objects.filter(pk=rejected.pk).update(status="rejected", number="EXP-2000-00001")
+    c.target["bob_fin_rejected"] = rejected
+    c.target["hana_fin_claim"] = fin_claims.create_and_submit(data(), user=hana)
+    c.target["carol_fin_claim"] = fin_claims.create_and_submit(data(), user=carol)
+    c.target["hana_fin_ok"], c.target["carol_fin_ok"] = approved(hana), approved(carol)
+    c.target["hana_fin_ok2"] = approved(hana)
+    helper = c.w.users["alice"]  # pays the claims below (never the holder)
+    paid_hana, paid_carol = approved(hana), approved(carol)
+    c.target["hana_fin_payment"] = fin_payments.pay_claims(
+        [paid_hana.pk], {"method": "bank"}, user=helper
+    )
+    c.target["carol_fin_payment"] = fin_payments.pay_claims(
+        [paid_carol.pk], {"method": "bank"}, user=helper
+    )
+
+    # budgets: HR (the holder's department) and Finance, each with two allocations
+    for key, name in (("fin_budget", "HR"), ("fin_budget_out", "Finance")):
+        made = fin_budgets.create_budget(
+            {
+                "name": f"{name} 2031",
+                "department_id": str(c.w.departments[name].pk),
+                "year": 2031,
+                "lines": [
+                    {"category_id": str(category.pk), "allocated": "1000"},
+                    {"category_id": str(c.target["fin_spare_category"].pk), "allocated": "100"},
+                ],
+            },
+            user=helper,
+        )
+        fin_budgets.update_budget(made.pk, {"status": "active"}, user=helper)
+        c.target[key] = made
+        suffix = "" if key == "fin_budget" else "_out"
+        c.target[f"fin_line{suffix}"] = made.lines.get(category=category)
+        c.target[f"fin_spare_line{suffix}"] = made.lines.get(
+            category=c.target["fin_spare_category"]
+        )
+
+    # advances
+    def ask(user: User, status: str | None = None) -> Advance:
+        made = fin_advances.request_advance(
+            {
+                "purpose": "Fair",
+                "amount": "1000",
+                "expected_settlement_on": (today + dt.timedelta(days=10)).isoformat(),
+            },
+            user=user,
+        )
+        if status is not None:
+            fields: dict[str, Any] = {"status": status}
+            if status in ("paid", "approved"):
+                fields["approved_at"] = dt.datetime.now(dt.UTC)
+            if status == "paid":
+                fields.update(paid_on=today, paid_by_id=helper.pk, method="bank")
+            Advance.objects.filter(pk=made.pk).update(**fields)
+            ApprovalRequest.objects.filter(pk=str(made.approval_request_id)).update(
+                status="rejected" if status == "rejected" else "approved"
+            )
+            made.refresh_from_db()
+        return made
+
+    c.target["bob_fin_advance"] = ask(bob)
+    c.target["bob_fin_adv_rejected"] = ask(bob, "rejected")
+    c.target["hana_fin_adv_ok"] = ask(hana, "approved")
+    c.target["carol_fin_adv_ok"] = ask(carol, "approved")
+    c.target["hana_fin_adv_paid"] = ask(hana, "paid")
+    c.target["hana_fin_adv_paid2"] = ask(hana, "paid")
+    c.target["carol_fin_adv_paid"] = ask(carol, "paid")
 
 
 def _leave_setup(c: Ctx) -> None:

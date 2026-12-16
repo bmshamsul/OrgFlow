@@ -275,7 +275,7 @@ def test_core_platform_and_unavailable_modules_cannot_change(w: World) -> None:
         with pytest.raises(StateInvalid):
             disable(key)
     with pytest.raises(StateInvalid, match="not available in this release"):
-        enable("finance")
+        enable("messaging")  # Phase 7: still metadata only
     with pytest.raises(StateInvalid):
         services.set_feature("people.directory", False, actor=SYSTEM_ACTOR)
     with pytest.raises(StateInvalid, match="already"):
@@ -376,9 +376,11 @@ def test_admin_api_lists_modules_with_reasons(w: World) -> None:
     assert response.status_code == 200
     modules = {m["key"]: m for m in response.json()["results"]}
     assert modules["people"]["configurable"] is False and modules["people"]["enabled"] is True
-    assert modules["finance"]["available"] is False and modules["finance"]["enable_blockers"] == [
-        "Finance is not available in this release."
+    assert modules["messaging"]["available"] is False
+    assert modules["messaging"]["enable_blockers"] == [
+        "Messaging is not available in this release."
     ]
+    assert modules["finance"]["available"] is True
     assert modules["dummy_c"]["enable_blockers"] == ["Requires Dummy A (dummy_a)."]
     enable("dummy_a", "dummy_c")
     modules = {m["key"]: m for m in bearer(w.users["dan"]).get("/api/v1/modules").json()["results"]}

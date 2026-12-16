@@ -64,6 +64,10 @@ class ApprovalSubjectHandler(Protocol):
 
     def on_cancelled(self, subject_id: str, request_id: str, user: Any) -> None: ...
 
+    # Optional: ``adjust_levels(subject_id, levels) -> levels``. Called when a request is submitted,
+    # with the workflow's levels as dicts; returns the ones that apply to this record. The engine
+    # renumbers them and keeps them in the request's snapshot.
+    #
     # Optional: ``on_notice(subject_id, request_id, user)``. Called instead of ``on_approved`` when
     # the requester does not ask (top management): the subject is booked and the people concerned
     # are told. A subject type without it never gives notice: its requests are always asked for.

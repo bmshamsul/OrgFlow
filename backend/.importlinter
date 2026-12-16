@@ -25,3 +25,15 @@ name = Code outside a module imports only that module's interface
 type = module_interfaces
 modules_package = orgflow.modules
 root_urlconf = orgflow.urls
+
+[importlinter:contract:payroll-never-imports-finance]
+name = Payroll never imports Finance (DR-31: no deduction of advances from pay)
+type = forbidden
+source_modules = orgflow.modules.payroll
+forbidden_modules = orgflow.modules.finance
+
+[importlinter:contract:finance-never-imports-payroll]
+name = Finance never imports Payroll
+type = forbidden
+source_modules = orgflow.modules.finance
+forbidden_modules = orgflow.modules.payroll

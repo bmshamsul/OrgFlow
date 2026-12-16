@@ -69,6 +69,7 @@ def test_the_payroll_officer_account_and_level(tmp_path: Path) -> None:
     assert set(officer.role_assignments.values_list("role__name", flat=True)) == {
         "Employee",
         "Payroll Officer",
+        "Finance Officer",  # Ruma Begum also pays claims and advances (Phase 5)
     }
     head = User.objects.get(email="hr.head@meghna.test")
     assert "Payroll Officer" in head.role_assignments.values_list("role__name", flat=True)

@@ -39,6 +39,7 @@ INSTALLED_APPS = [
     "orgflow.modules.attendance",
     "orgflow.modules.payroll",
     "orgflow.modules.requisitions",
+    "orgflow.modules.finance",
     "orgflow.modules.tasks",
     "orgflow.modules.projects",
     "orgflow.modules.forms",

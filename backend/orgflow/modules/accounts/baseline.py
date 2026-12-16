@@ -81,6 +81,7 @@ ORGANIZATION_ONLY: frozenset[str] = frozenset(
         "payroll.run.finalize",
         "payroll.import.manage",
         "requisitions.type.manage",
+        "finance.category.manage",
         "forms.form.manage",
         "audit.log.view",
         "audit.login_history.view",

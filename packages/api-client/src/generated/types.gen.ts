@@ -27,6 +27,79 @@ export type AccessTargetsAdd = {
     targets: Array<AccessTargetWrite>;
 };
 
+export type Advance = {
+    id: string;
+    number: string;
+    employee: {
+        [key: string]: unknown;
+    };
+    purpose: string;
+    amount: string;
+    currency: string;
+    requested_on: string;
+    expected_settlement_on: string;
+    status: string;
+    repaid: string;
+    outstanding: string;
+    overdue: boolean;
+    paid_on: string | null;
+    method: string;
+    reference: string;
+    approval_request_id: string | null;
+    resubmission_of: string | null;
+    created_at: string;
+    can_cancel: boolean;
+    can_resubmit: boolean;
+    can_pay: boolean;
+    can_repay: boolean;
+    paid_by?: {
+        [key: string]: unknown;
+    } | null;
+    repayments?: Array<{
+        [key: string]: unknown;
+    }>;
+    history?: Array<{
+        [key: string]: unknown;
+    }>;
+};
+
+export type AdvancePage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<Advance>;
+};
+
+export type AdvancePay = {
+    paid_on?: string;
+    method: MethodEnum;
+    reference?: string;
+};
+
+export type AdvanceRepay = {
+    amount: string;
+    date?: string;
+    method: MethodEnum;
+    note?: string;
+};
+
+export type AdvanceScopedPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<Advance>;
+};
+
+export type AdvanceSettle = {
+    claim_id: string;
+};
+
+export type AdvanceWrite = {
+    purpose?: string;
+    amount?: string;
+    expected_settlement_on?: string;
+};
+
 export type Anniversary = {
     employee: EmployeeRef;
     date: string;
@@ -466,6 +539,71 @@ export type BranchWrite = {
     head_id?: string | null;
 };
 
+export type Budget = {
+    id: string;
+    name: string;
+    department: {
+        [key: string]: unknown;
+    };
+    owner: {
+        [key: string]: unknown;
+    } | null;
+    currency: string;
+    start_date: string;
+    end_date: string;
+    status: string;
+    allocated: string;
+    spent: string;
+    committed: string;
+    remaining: string;
+    percent: string | null;
+    state: string;
+    lines: Array<{
+        [key: string]: unknown;
+    }>;
+    created_at: string;
+    revisions?: Array<{
+        [key: string]: unknown;
+    }>;
+};
+
+export type BudgetLineWrite = {
+    category_id?: string | null;
+    allocated: string;
+    reason?: string;
+};
+
+export type BudgetPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<Budget>;
+};
+
+export type BudgetReport = {
+    budgets: Array<{
+        [key: string]: unknown;
+    }>;
+    departments: Array<{
+        [key: string]: unknown;
+    }>;
+};
+
+export type BudgetWrite = {
+    name?: string;
+    department_id?: string;
+    owner_id?: string | null;
+    start_date?: string;
+    end_date?: string;
+    year?: number;
+    from_month?: number;
+    to_month?: number;
+    status?: string;
+    lines?: Array<{
+        [key: string]: unknown;
+    }>;
+};
+
 /**
  * * `fixed` - fixed
  * * `percent_of_basic` - percent_of_basic
@@ -645,6 +783,117 @@ export type ErrorResponse = {
     error: ErrorBody;
 };
 
+export type ExpenseCategory = {
+    id: string;
+    name: string;
+    code: string;
+    is_active: boolean;
+    requires_receipt_above: string | null;
+    daily_limit: string | null;
+    monthly_limit: string | null;
+    in_use: boolean;
+};
+
+export type ExpenseCategoryWrite = {
+    name?: string;
+    code?: string;
+    is_active?: boolean;
+    requires_receipt_above?: string | null;
+    daily_limit?: string | null;
+    monthly_limit?: string | null;
+};
+
+export type ExpenseClaim = {
+    employee: {
+        [key: string]: unknown;
+    };
+    id: string;
+    number: string;
+    title: string;
+    notes: string;
+    status: string;
+    total: string;
+    netted_amount: string;
+    due: string;
+    currency: string;
+    department: {
+        [key: string]: unknown;
+    } | null;
+    branch: {
+        [key: string]: unknown;
+    } | null;
+    items: Array<{
+        [key: string]: unknown;
+    }>;
+    over_budget: boolean;
+    submitted_at: string | null;
+    approved_at: string | null;
+    reimbursed_at: string | null;
+    approval_request_id: string | null;
+    resubmission_of: string | null;
+    created_at: string;
+    can_edit: boolean;
+    can_cancel: boolean;
+    can_resubmit: boolean;
+    can_pay: boolean;
+    budget_warnings?: Array<{
+        [key: string]: unknown;
+    }>;
+    limit_warnings?: Array<{
+        [key: string]: unknown;
+    }>;
+    history?: Array<{
+        [key: string]: unknown;
+    }>;
+    payment?: {
+        [key: string]: unknown;
+    } | null;
+};
+
+export type ExpenseClaimPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<ExpenseClaim>;
+};
+
+export type ExpenseClaimScopedPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<ExpenseClaim>;
+};
+
+export type ExpenseClaimWrite = {
+    title?: string;
+    notes?: string;
+    items?: Array<ExpenseItemWrite>;
+    submit?: boolean;
+};
+
+export type ExpenseItemWrite = {
+    id?: string;
+    date: string;
+    category_id: string;
+    description: string;
+    amount: string;
+    budget_id?: string | null;
+    receipt_file_id?: string | null;
+};
+
+export type ExpenseReport = {
+    from: string;
+    to: string;
+    group: string;
+    basis: string;
+    rows: Array<{
+        [key: string]: unknown;
+    }>;
+    total_items: number;
+    total_claims: number;
+    total_amount: string;
+};
+
 export type FailedJob = {
     id: string;
     task: string;
@@ -677,6 +926,10 @@ export type FileInfo = {
 export type FileUpload = {
     file: string;
     purpose: string;
+};
+
+export type FinanceSettings = {
+    large_claim_threshold: string | null;
 };
 
 export type Form = {
@@ -1265,6 +1518,13 @@ export type MeRole = {
     is_system: boolean;
 };
 
+/**
+ * * `cash` - cash
+ * * `bank` - bank
+ * * `mobile` - mobile
+ */
+export type MethodEnum = 'cash' | 'bank' | 'mobile';
+
 export type Module = {
     key: string;
     kind: ModuleKindEnum;
@@ -1375,6 +1635,30 @@ export type Organization = {
     updated_at: string;
 };
 
+export type OutstandingAdvance = {
+    id: string;
+    number: string;
+    employee_id: string;
+    employee_code: string;
+    employee_name: string;
+    purpose: string;
+    amount: string;
+    repaid: string;
+    outstanding: string;
+    currency: string;
+    paid_on: string | null;
+    expected_settlement_on: string;
+    days_overdue: number;
+    status: string;
+};
+
+export type OutstandingAdvancePage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<OutstandingAdvance>;
+};
+
 export type PasswordChange = {
     current_password: string;
     new_password: string;
@@ -1412,6 +1696,27 @@ export type PatchedBranchWrite = {
     head_id?: string | null;
 };
 
+export type PatchedBudgetLineWrite = {
+    category_id?: string | null;
+    allocated?: string;
+    reason?: string;
+};
+
+export type PatchedBudgetWrite = {
+    name?: string;
+    department_id?: string;
+    owner_id?: string | null;
+    start_date?: string;
+    end_date?: string;
+    year?: number;
+    from_month?: number;
+    to_month?: number;
+    status?: string;
+    lines?: Array<{
+        [key: string]: unknown;
+    }>;
+};
+
 export type PatchedDepartmentWrite = {
     name?: string;
     code?: string;
@@ -1446,6 +1751,26 @@ export type PatchedEmployeeWrite = {
     branch_id?: string;
     manager_id?: string | null;
     dotted_line_manager_id?: string | null;
+};
+
+export type PatchedExpenseCategoryWrite = {
+    name?: string;
+    code?: string;
+    is_active?: boolean;
+    requires_receipt_above?: string | null;
+    daily_limit?: string | null;
+    monthly_limit?: string | null;
+};
+
+export type PatchedExpenseClaimWrite = {
+    title?: string;
+    notes?: string;
+    items?: Array<ExpenseItemWrite>;
+    submit?: boolean;
+};
+
+export type PatchedFinanceSettings = {
+    large_claim_threshold?: string | null;
 };
 
 export type PatchedFormWrite = {
@@ -1648,6 +1973,13 @@ export type PatchedTaskWrite = {
 
 export type PatchedUserUpdate = {
     display_name?: string;
+};
+
+export type PayableClaimPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<ExpenseClaim>;
 };
 
 export type PayrollAdjustment = {
@@ -2152,6 +2484,38 @@ export type RefreshRequest = {
     refresh_token: string;
 };
 
+export type Reimbursement = {
+    paid_by: {
+        [key: string]: unknown;
+    };
+    id: string;
+    paid_on: string;
+    method: string;
+    reference: string;
+    note: string;
+    total: string;
+    currency: string;
+    partial?: boolean;
+    lines?: Array<{
+        [key: string]: unknown;
+    }>;
+};
+
+export type ReimbursementPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<Reimbursement>;
+};
+
+export type ReimbursementPay = {
+    claim_ids: Array<string>;
+    paid_on?: string;
+    method: MethodEnum;
+    reference?: string;
+    note?: string;
+};
+
 export type Requisition = {
     /**
      * Requisition type
@@ -2504,6 +2868,29 @@ export type TokenRequest = {
     email: string;
     password: string;
     device_label?: string;
+};
+
+export type UnpaidClaim = {
+    id: string;
+    number: string;
+    employee_id: string;
+    employee_code: string;
+    employee_name: string;
+    title: string;
+    total: string;
+    netted_amount: string;
+    due: string;
+    currency: string;
+    approved_at: string | null;
+    days_waiting: number;
+    over_budget: boolean;
+};
+
+export type UnpaidClaimPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<UnpaidClaim>;
 };
 
 export type UnreadCount = {
@@ -4603,6 +4990,1342 @@ export type FilesDownloadResponses = {
 };
 
 export type FilesDownloadResponse = FilesDownloadResponses[keyof FilesDownloadResponses];
+
+export type FinanceAdvancesListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Branch ID
+         */
+        branch?: string;
+        /**
+         * Department ID
+         */
+        department?: string;
+        /**
+         * Employee ID
+         */
+        employee?: string;
+        /**
+         * Only advances past their settlement date with money outstanding
+         */
+        overdue?: boolean;
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+        /**
+         * A status
+         */
+        status?: string;
+    };
+    url: '/api/v1/finance/advances';
+};
+
+export type FinanceAdvancesListResponses = {
+    200: AdvanceScopedPage;
+};
+
+export type FinanceAdvancesListResponse = FinanceAdvancesListResponses[keyof FinanceAdvancesListResponses];
+
+export type FinanceAdvancesGetData = {
+    body?: never;
+    path: {
+        advance_id: string;
+    };
+    query?: never;
+    url: '/api/v1/finance/advances/{advance_id}';
+};
+
+export type FinanceAdvancesGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type FinanceAdvancesGetError = FinanceAdvancesGetErrors[keyof FinanceAdvancesGetErrors];
+
+export type FinanceAdvancesGetResponses = {
+    200: Advance;
+};
+
+export type FinanceAdvancesGetResponse = FinanceAdvancesGetResponses[keyof FinanceAdvancesGetResponses];
+
+export type FinanceAdvancesPayData = {
+    body: AdvancePay;
+    path: {
+        advance_id: string;
+    };
+    query?: never;
+    url: '/api/v1/finance/advances/{advance_id}/pay';
+};
+
+export type FinanceAdvancesPayErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type FinanceAdvancesPayError = FinanceAdvancesPayErrors[keyof FinanceAdvancesPayErrors];
+
+export type FinanceAdvancesPayResponses = {
+    200: Advance;
+};
+
+export type FinanceAdvancesPayResponse = FinanceAdvancesPayResponses[keyof FinanceAdvancesPayResponses];
+
+export type FinanceAdvancesRepayData = {
+    body: AdvanceRepay;
+    path: {
+        advance_id: string;
+    };
+    query?: never;
+    url: '/api/v1/finance/advances/{advance_id}/repayments';
+};
+
+export type FinanceAdvancesRepayErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type FinanceAdvancesRepayError = FinanceAdvancesRepayErrors[keyof FinanceAdvancesRepayErrors];
+
+export type FinanceAdvancesRepayResponses = {
+    200: Advance;
+};
+
+export type FinanceAdvancesRepayResponse = FinanceAdvancesRepayResponses[keyof FinanceAdvancesRepayResponses];
+
+export type FinanceAdvancesSettleData = {
+    body: AdvanceSettle;
+    path: {
+        advance_id: string;
+    };
+    query?: never;
+    url: '/api/v1/finance/advances/{advance_id}/settle';
+};
+
+export type FinanceAdvancesSettleErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type FinanceAdvancesSettleError = FinanceAdvancesSettleErrors[keyof FinanceAdvancesSettleErrors];
+
+export type FinanceAdvancesSettleResponses = {
+    200: Advance;
+};
+
+export type FinanceAdvancesSettleResponse = FinanceAdvancesSettleResponses[keyof FinanceAdvancesSettleResponses];
+
+export type FinanceAdvancesMyListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+        /**
+         * A status
+         */
+        status?: string;
+    };
+    url: '/api/v1/finance/advances/me';
+};
+
+export type FinanceAdvancesMyListResponses = {
+    200: AdvancePage;
+};
+
+export type FinanceAdvancesMyListResponse = FinanceAdvancesMyListResponses[keyof FinanceAdvancesMyListResponses];
+
+export type FinanceAdvancesMyCreateData = {
+    body?: AdvanceWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/finance/advances/me';
+};
+
+export type FinanceAdvancesMyCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type FinanceAdvancesMyCreateError = FinanceAdvancesMyCreateErrors[keyof FinanceAdvancesMyCreateErrors];
+
+export type FinanceAdvancesMyCreateResponses = {
+    201: Advance;
+};
+
+export type FinanceAdvancesMyCreateResponse = FinanceAdvancesMyCreateResponses[keyof FinanceAdvancesMyCreateResponses];
+
+export type FinanceAdvancesMyGetData = {
+    body?: never;
+    path: {
+        advance_id: string;
+    };
+    query?: never;
+    url: '/api/v1/finance/advances/me/{advance_id}';
+};
+
+export type FinanceAdvancesMyGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type FinanceAdvancesMyGetError = FinanceAdvancesMyGetErrors[keyof FinanceAdvancesMyGetErrors];
+
+export type FinanceAdvancesMyGetResponses = {
+    200: Advance;
+};
+
+export type FinanceAdvancesMyGetResponse = FinanceAdvancesMyGetResponses[keyof FinanceAdvancesMyGetResponses];
+
+export type FinanceAdvancesMyCancelData = {
+    body?: never;
+    path: {
+        advance_id: string;
+    };
+    query?: never;
+    url: '/api/v1/finance/advances/me/{advance_id}/cancel';
+};
+
+export type FinanceAdvancesMyCancelErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type FinanceAdvancesMyCancelError = FinanceAdvancesMyCancelErrors[keyof FinanceAdvancesMyCancelErrors];
+
+export type FinanceAdvancesMyCancelResponses = {
+    200: Advance;
+};
+
+export type FinanceAdvancesMyCancelResponse = FinanceAdvancesMyCancelResponses[keyof FinanceAdvancesMyCancelResponses];
+
+export type FinanceAdvancesMyResubmitData = {
+    body?: AdvanceWrite;
+    path: {
+        advance_id: string;
+    };
+    query?: never;
+    url: '/api/v1/finance/advances/me/{advance_id}/resubmit';
+};
+
+export type FinanceAdvancesMyResubmitErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type FinanceAdvancesMyResubmitError = FinanceAdvancesMyResubmitErrors[keyof FinanceAdvancesMyResubmitErrors];
+
+export type FinanceAdvancesMyResubmitResponses = {
+    200: Advance;
+    201: Advance;
+};
+
+export type FinanceAdvancesMyResubmitResponse = FinanceAdvancesMyResubmitResponses[keyof FinanceAdvancesMyResubmitResponses];
+
+export type FinanceBudgetsListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Department ID
+         */
+        department?: string;
+        /**
+         * Only budgets whose period includes this date (YYYY-MM-DD)
+         */
+        on?: string;
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+        /**
+         * draft, active or closed
+         */
+        status?: string;
+    };
+    url: '/api/v1/finance/budgets';
+};
+
+export type FinanceBudgetsListResponses = {
+    200: BudgetPage;
+};
+
+export type FinanceBudgetsListResponse = FinanceBudgetsListResponses[keyof FinanceBudgetsListResponses];
+
+export type FinanceBudgetsCreateData = {
+    body?: BudgetWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/finance/budgets';
+};
+
+export type FinanceBudgetsCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type FinanceBudgetsCreateError = FinanceBudgetsCreateErrors[keyof FinanceBudgetsCreateErrors];
+
+export type FinanceBudgetsCreateResponses = {
+    201: Budget;
+};
+
+export type FinanceBudgetsCreateResponse = FinanceBudgetsCreateResponses[keyof FinanceBudgetsCreateResponses];
+
+export type FinanceBudgetsGetData = {
+    body?: never;
+    path: {
+        budget_id: string;
+    };
+    query?: never;
+    url: '/api/v1/finance/budgets/{budget_id}';
+};
+
+export type FinanceBudgetsGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type FinanceBudgetsGetError = FinanceBudgetsGetErrors[keyof FinanceBudgetsGetErrors];
+
+export type FinanceBudgetsGetResponses = {
+    200: Budget;
+};
+
+export type FinanceBudgetsGetResponse = FinanceBudgetsGetResponses[keyof FinanceBudgetsGetResponses];
+
+export type FinanceBudgetsUpdateData = {
+    body?: PatchedBudgetWrite;
+    path: {
+        budget_id: string;
+    };
+    query?: never;
+    url: '/api/v1/finance/budgets/{budget_id}';
+};
+
+export type FinanceBudgetsUpdateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type FinanceBudgetsUpdateError = FinanceBudgetsUpdateErrors[keyof FinanceBudgetsUpdateErrors];
+
+export type FinanceBudgetsUpdateResponses = {
+    200: Budget;
+};
+
+export type FinanceBudgetsUpdateResponse = FinanceBudgetsUpdateResponses[keyof FinanceBudgetsUpdateResponses];
+
+export type FinanceBudgetLinesAddData = {
+    body: BudgetLineWrite;
+    path: {
+        budget_id: string;
+    };
+    query?: never;
+    url: '/api/v1/finance/budgets/{budget_id}/lines';
+};
+
+export type FinanceBudgetLinesAddErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type FinanceBudgetLinesAddError = FinanceBudgetLinesAddErrors[keyof FinanceBudgetLinesAddErrors];
+
+export type FinanceBudgetLinesAddResponses = {
+    201: Budget;
+};
+
+export type FinanceBudgetLinesAddResponse = FinanceBudgetLinesAddResponses[keyof FinanceBudgetLinesAddResponses];
+
+export type FinanceBudgetLinesRemoveData = {
+    body?: never;
+    path: {
+        budget_id: string;
+        line_id: string;
+    };
+    query?: never;
+    url: '/api/v1/finance/budgets/{budget_id}/lines/{line_id}';
+};
+
+export type FinanceBudgetLinesRemoveErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type FinanceBudgetLinesRemoveError = FinanceBudgetLinesRemoveErrors[keyof FinanceBudgetLinesRemoveErrors];
+
+export type FinanceBudgetLinesRemoveResponses = {
+    200: Budget;
+};
+
+export type FinanceBudgetLinesRemoveResponse = FinanceBudgetLinesRemoveResponses[keyof FinanceBudgetLinesRemoveResponses];
+
+export type FinanceBudgetLinesReviseData = {
+    body?: PatchedBudgetLineWrite;
+    path: {
+        budget_id: string;
+        line_id: string;
+    };
+    query?: never;
+    url: '/api/v1/finance/budgets/{budget_id}/lines/{line_id}';
+};
+
+export type FinanceBudgetLinesReviseErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type FinanceBudgetLinesReviseError = FinanceBudgetLinesReviseErrors[keyof FinanceBudgetLinesReviseErrors];
+
+export type FinanceBudgetLinesReviseResponses = {
+    200: Budget;
+};
+
+export type FinanceBudgetLinesReviseResponse = FinanceBudgetLinesReviseResponses[keyof FinanceBudgetLinesReviseResponses];
+
+export type FinanceCategoriesListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Include inactive categories (managers only)
+         */
+        include_inactive?: boolean;
+    };
+    url: '/api/v1/finance/categories';
+};
+
+export type FinanceCategoriesListResponses = {
+    200: Array<ExpenseCategory>;
+};
+
+export type FinanceCategoriesListResponse = FinanceCategoriesListResponses[keyof FinanceCategoriesListResponses];
+
+export type FinanceCategoriesCreateData = {
+    body?: ExpenseCategoryWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/finance/categories';
+};
+
+export type FinanceCategoriesCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type FinanceCategoriesCreateError = FinanceCategoriesCreateErrors[keyof FinanceCategoriesCreateErrors];
+
+export type FinanceCategoriesCreateResponses = {
+    201: ExpenseCategory;
+};
+
+export type FinanceCategoriesCreateResponse = FinanceCategoriesCreateResponses[keyof FinanceCategoriesCreateResponses];
+
+export type FinanceCategoriesDeleteData = {
+    body?: never;
+    path: {
+        category_id: string;
+    };
+    query?: never;
+    url: '/api/v1/finance/categories/{category_id}';
+};
+
+export type FinanceCategoriesDeleteErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * DEPENDENCY_VIOLATION
+     */
+    409: ErrorResponse;
+};
+
+export type FinanceCategoriesDeleteError = FinanceCategoriesDeleteErrors[keyof FinanceCategoriesDeleteErrors];
+
+export type FinanceCategoriesDeleteResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type FinanceCategoriesDeleteResponse = FinanceCategoriesDeleteResponses[keyof FinanceCategoriesDeleteResponses];
+
+export type FinanceCategoriesGetData = {
+    body?: never;
+    path: {
+        category_id: string;
+    };
+    query?: never;
+    url: '/api/v1/finance/categories/{category_id}';
+};
+
+export type FinanceCategoriesGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type FinanceCategoriesGetError = FinanceCategoriesGetErrors[keyof FinanceCategoriesGetErrors];
+
+export type FinanceCategoriesGetResponses = {
+    200: ExpenseCategory;
+};
+
+export type FinanceCategoriesGetResponse = FinanceCategoriesGetResponses[keyof FinanceCategoriesGetResponses];
+
+export type FinanceCategoriesUpdateData = {
+    body?: PatchedExpenseCategoryWrite;
+    path: {
+        category_id: string;
+    };
+    query?: never;
+    url: '/api/v1/finance/categories/{category_id}';
+};
+
+export type FinanceCategoriesUpdateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type FinanceCategoriesUpdateError = FinanceCategoriesUpdateErrors[keyof FinanceCategoriesUpdateErrors];
+
+export type FinanceCategoriesUpdateResponses = {
+    200: ExpenseCategory;
+};
+
+export type FinanceCategoriesUpdateResponse = FinanceCategoriesUpdateResponses[keyof FinanceCategoriesUpdateResponses];
+
+export type FinanceExpensesListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Branch ID
+         */
+        branch?: string;
+        /**
+         * Department ID
+         */
+        department?: string;
+        /**
+         * Employee ID
+         */
+        employee?: string;
+        /**
+         * Only claims flagged as over budget
+         */
+        over_budget?: boolean;
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+        /**
+         * Part of the number or title
+         */
+        q?: string;
+        /**
+         * A status
+         */
+        status?: string;
+    };
+    url: '/api/v1/finance/expenses';
+};
+
+export type FinanceExpensesListResponses = {
+    200: ExpenseClaimScopedPage;
+};
+
+export type FinanceExpensesListResponse = FinanceExpensesListResponses[keyof FinanceExpensesListResponses];
+
+export type FinanceExpensesGetData = {
+    body?: never;
+    path: {
+        claim_id: string;
+    };
+    query?: never;
+    url: '/api/v1/finance/expenses/{claim_id}';
+};
+
+export type FinanceExpensesGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type FinanceExpensesGetError = FinanceExpensesGetErrors[keyof FinanceExpensesGetErrors];
+
+export type FinanceExpensesGetResponses = {
+    200: ExpenseClaim;
+};
+
+export type FinanceExpensesGetResponse = FinanceExpensesGetResponses[keyof FinanceExpensesGetResponses];
+
+export type FinanceExpensesMyListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+        /**
+         * A status
+         */
+        status?: string;
+    };
+    url: '/api/v1/finance/expenses/me';
+};
+
+export type FinanceExpensesMyListResponses = {
+    200: ExpenseClaimPage;
+};
+
+export type FinanceExpensesMyListResponse = FinanceExpensesMyListResponses[keyof FinanceExpensesMyListResponses];
+
+export type FinanceExpensesMyCreateData = {
+    body?: ExpenseClaimWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/finance/expenses/me';
+};
+
+export type FinanceExpensesMyCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type FinanceExpensesMyCreateError = FinanceExpensesMyCreateErrors[keyof FinanceExpensesMyCreateErrors];
+
+export type FinanceExpensesMyCreateResponses = {
+    201: ExpenseClaim;
+};
+
+export type FinanceExpensesMyCreateResponse = FinanceExpensesMyCreateResponses[keyof FinanceExpensesMyCreateResponses];
+
+export type FinanceExpensesMyDeleteData = {
+    body?: never;
+    path: {
+        claim_id: string;
+    };
+    query?: never;
+    url: '/api/v1/finance/expenses/me/{claim_id}';
+};
+
+export type FinanceExpensesMyDeleteErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type FinanceExpensesMyDeleteError = FinanceExpensesMyDeleteErrors[keyof FinanceExpensesMyDeleteErrors];
+
+export type FinanceExpensesMyDeleteResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type FinanceExpensesMyDeleteResponse = FinanceExpensesMyDeleteResponses[keyof FinanceExpensesMyDeleteResponses];
+
+export type FinanceExpensesMyGetData = {
+    body?: never;
+    path: {
+        claim_id: string;
+    };
+    query?: never;
+    url: '/api/v1/finance/expenses/me/{claim_id}';
+};
+
+export type FinanceExpensesMyGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type FinanceExpensesMyGetError = FinanceExpensesMyGetErrors[keyof FinanceExpensesMyGetErrors];
+
+export type FinanceExpensesMyGetResponses = {
+    200: ExpenseClaim;
+};
+
+export type FinanceExpensesMyGetResponse = FinanceExpensesMyGetResponses[keyof FinanceExpensesMyGetResponses];
+
+export type FinanceExpensesMyUpdateData = {
+    body?: PatchedExpenseClaimWrite;
+    path: {
+        claim_id: string;
+    };
+    query?: never;
+    url: '/api/v1/finance/expenses/me/{claim_id}';
+};
+
+export type FinanceExpensesMyUpdateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type FinanceExpensesMyUpdateError = FinanceExpensesMyUpdateErrors[keyof FinanceExpensesMyUpdateErrors];
+
+export type FinanceExpensesMyUpdateResponses = {
+    200: ExpenseClaim;
+};
+
+export type FinanceExpensesMyUpdateResponse = FinanceExpensesMyUpdateResponses[keyof FinanceExpensesMyUpdateResponses];
+
+export type FinanceExpensesMyCancelData = {
+    body?: never;
+    path: {
+        claim_id: string;
+    };
+    query?: never;
+    url: '/api/v1/finance/expenses/me/{claim_id}/cancel';
+};
+
+export type FinanceExpensesMyCancelErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type FinanceExpensesMyCancelError = FinanceExpensesMyCancelErrors[keyof FinanceExpensesMyCancelErrors];
+
+export type FinanceExpensesMyCancelResponses = {
+    200: ExpenseClaim;
+};
+
+export type FinanceExpensesMyCancelResponse = FinanceExpensesMyCancelResponses[keyof FinanceExpensesMyCancelResponses];
+
+export type FinanceExpensesMyResubmitData = {
+    body?: ExpenseClaimWrite;
+    path: {
+        claim_id: string;
+    };
+    query?: never;
+    url: '/api/v1/finance/expenses/me/{claim_id}/resubmit';
+};
+
+export type FinanceExpensesMyResubmitErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type FinanceExpensesMyResubmitError = FinanceExpensesMyResubmitErrors[keyof FinanceExpensesMyResubmitErrors];
+
+export type FinanceExpensesMyResubmitResponses = {
+    200: ExpenseClaim;
+    201: ExpenseClaim;
+};
+
+export type FinanceExpensesMyResubmitResponse = FinanceExpensesMyResubmitResponses[keyof FinanceExpensesMyResubmitResponses];
+
+export type FinanceExpensesMySubmitData = {
+    body?: never;
+    path: {
+        claim_id: string;
+    };
+    query?: never;
+    url: '/api/v1/finance/expenses/me/{claim_id}/submit';
+};
+
+export type FinanceExpensesMySubmitErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type FinanceExpensesMySubmitError = FinanceExpensesMySubmitErrors[keyof FinanceExpensesMySubmitErrors];
+
+export type FinanceExpensesMySubmitResponses = {
+    200: ExpenseClaim;
+};
+
+export type FinanceExpensesMySubmitResponse = FinanceExpensesMySubmitResponses[keyof FinanceExpensesMySubmitResponses];
+
+export type FinanceReimbursementsListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+    };
+    url: '/api/v1/finance/reimbursements';
+};
+
+export type FinanceReimbursementsListResponses = {
+    200: ReimbursementPage;
+};
+
+export type FinanceReimbursementsListResponse = FinanceReimbursementsListResponses[keyof FinanceReimbursementsListResponses];
+
+export type FinanceReimbursementsPayData = {
+    body: ReimbursementPay;
+    path?: never;
+    query?: never;
+    url: '/api/v1/finance/reimbursements';
+};
+
+export type FinanceReimbursementsPayErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type FinanceReimbursementsPayError = FinanceReimbursementsPayErrors[keyof FinanceReimbursementsPayErrors];
+
+export type FinanceReimbursementsPayResponses = {
+    201: Reimbursement;
+};
+
+export type FinanceReimbursementsPayResponse = FinanceReimbursementsPayResponses[keyof FinanceReimbursementsPayResponses];
+
+export type FinanceReimbursementsGetData = {
+    body?: never;
+    path: {
+        payment_id: string;
+    };
+    query?: never;
+    url: '/api/v1/finance/reimbursements/{payment_id}';
+};
+
+export type FinanceReimbursementsGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type FinanceReimbursementsGetError = FinanceReimbursementsGetErrors[keyof FinanceReimbursementsGetErrors];
+
+export type FinanceReimbursementsGetResponses = {
+    200: Reimbursement;
+};
+
+export type FinanceReimbursementsGetResponse = FinanceReimbursementsGetResponses[keyof FinanceReimbursementsGetResponses];
+
+export type FinanceReimbursementsPayableData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Branch ID
+         */
+        branch?: string;
+        /**
+         * Department ID
+         */
+        department?: string;
+        /**
+         * Employee ID
+         */
+        employee?: string;
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+        /**
+         * Part of the number or title
+         */
+        q?: string;
+    };
+    url: '/api/v1/finance/reimbursements/payable';
+};
+
+export type FinanceReimbursementsPayableResponses = {
+    200: PayableClaimPage;
+};
+
+export type FinanceReimbursementsPayableResponse = FinanceReimbursementsPayableResponses[keyof FinanceReimbursementsPayableResponses];
+
+export type FinanceReportAdvancesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Branch ID
+         */
+        branch?: string;
+        /**
+         * Department ID
+         */
+        department?: string;
+        /**
+         * Employee ID
+         */
+        employee?: string;
+        /**
+         * Only those past their settlement date
+         */
+        overdue?: boolean;
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+    };
+    url: '/api/v1/finance/reports/advances';
+};
+
+export type FinanceReportAdvancesResponses = {
+    200: OutstandingAdvancePage;
+};
+
+export type FinanceReportAdvancesResponse = FinanceReportAdvancesResponses[keyof FinanceReportAdvancesResponses];
+
+export type FinanceReportBudgetsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Department ID
+         */
+        department?: string;
+        /**
+         * draft, active or closed
+         */
+        status?: string;
+        /**
+         * Budgets whose period touches this year
+         */
+        year?: number;
+    };
+    url: '/api/v1/finance/reports/budgets';
+};
+
+export type FinanceReportBudgetsErrors = {
+    /**
+     * INVALID_FILTER
+     */
+    400: ErrorResponse;
+};
+
+export type FinanceReportBudgetsError = FinanceReportBudgetsErrors[keyof FinanceReportBudgetsErrors];
+
+export type FinanceReportBudgetsResponses = {
+    200: BudgetReport;
+};
+
+export type FinanceReportBudgetsResponse = FinanceReportBudgetsResponses[keyof FinanceReportBudgetsResponses];
+
+export type FinanceReportExpensesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * approved (default: approved and paid claims) or all (also waiting ones)
+         */
+        basis?: string;
+        /**
+         * Branch ID
+         */
+        branch?: string;
+        /**
+         * Category ID
+         */
+        category?: string;
+        /**
+         * Department ID
+         */
+        department?: string;
+        /**
+         * Employee ID
+         */
+        employee?: string;
+        /**
+         * First day (YYYY-MM-DD); default: the first of this year
+         */
+        from?: string;
+        /**
+         * category (default), department, branch, employee or month
+         */
+        group?: string;
+        /**
+         * Last day (YYYY-MM-DD); default: the end of this year
+         */
+        to?: string;
+    };
+    url: '/api/v1/finance/reports/expenses';
+};
+
+export type FinanceReportExpensesErrors = {
+    /**
+     * INVALID_FILTER
+     */
+    400: ErrorResponse;
+};
+
+export type FinanceReportExpensesError = FinanceReportExpensesErrors[keyof FinanceReportExpensesErrors];
+
+export type FinanceReportExpensesResponses = {
+    200: ExpenseReport;
+};
+
+export type FinanceReportExpensesResponse = FinanceReportExpensesResponses[keyof FinanceReportExpensesResponses];
+
+export type FinanceReportExportData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * approved (default: approved and paid claims) or all (also waiting ones)
+         */
+        basis?: string;
+        /**
+         * Branch ID
+         */
+        branch?: string;
+        /**
+         * Category ID
+         */
+        category?: string;
+        /**
+         * Department ID
+         */
+        department?: string;
+        /**
+         * Employee ID
+         */
+        employee?: string;
+        /**
+         * First day (YYYY-MM-DD); default: the first of this year
+         */
+        from?: string;
+        /**
+         * category (default), department, branch, employee or month
+         */
+        group?: string;
+        /**
+         * expenses, unpaid, budgets or advances
+         */
+        report?: string;
+        /**
+         * Last day (YYYY-MM-DD); default: the end of this year
+         */
+        to?: string;
+    };
+    url: '/api/v1/finance/reports/export';
+};
+
+export type FinanceReportExportErrors = {
+    /**
+     * INVALID_FILTER
+     */
+    400: ErrorResponse;
+};
+
+export type FinanceReportExportError = FinanceReportExportErrors[keyof FinanceReportExportErrors];
+
+export type FinanceReportExportResponses = {
+    200: string;
+};
+
+export type FinanceReportExportResponse = FinanceReportExportResponses[keyof FinanceReportExportResponses];
+
+export type FinanceReportUnpaidData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Branch ID
+         */
+        branch?: string;
+        /**
+         * Department ID
+         */
+        department?: string;
+        /**
+         * Employee ID
+         */
+        employee?: string;
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+    };
+    url: '/api/v1/finance/reports/unpaid';
+};
+
+export type FinanceReportUnpaidResponses = {
+    200: UnpaidClaimPage;
+};
+
+export type FinanceReportUnpaidResponse = FinanceReportUnpaidResponses[keyof FinanceReportUnpaidResponses];
+
+export type FinanceSettingsGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/finance/settings';
+};
+
+export type FinanceSettingsGetResponses = {
+    200: FinanceSettings;
+};
+
+export type FinanceSettingsGetResponse = FinanceSettingsGetResponses[keyof FinanceSettingsGetResponses];
+
+export type FinanceSettingsUpdateData = {
+    body?: PatchedFinanceSettings;
+    path?: never;
+    query?: never;
+    url: '/api/v1/finance/settings';
+};
+
+export type FinanceSettingsUpdateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type FinanceSettingsUpdateError = FinanceSettingsUpdateErrors[keyof FinanceSettingsUpdateErrors];
+
+export type FinanceSettingsUpdateResponses = {
+    200: FinanceSettings;
+};
+
+export type FinanceSettingsUpdateResponse = FinanceSettingsUpdateResponses[keyof FinanceSettingsUpdateResponses];
 
 export type FormsListData = {
     body?: never;
