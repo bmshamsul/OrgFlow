@@ -280,3 +280,6 @@ Single-client self-hosted; no multi-tenancy; no Docker; no microservices; Web+An
 - `payroll.config.mark_stale` now locks every non-final run (primary-key order) before marking calculated and calculating runs stale, so a salary, structure or component change made during a calculation waits for it and marks the finished run (the calculation's own `stale = False` can no longer hide it). Lock order stays period, then run; calculations never lock salaries, structures or components. Test uses two threads (`transaction=True`).
 - Web month choosers (`recentMonths(count, zone)`) follow the organization's time zone. Import preview returns "Will be saved as" only for valid rows. Plan section 3 daily rate for part-month people corrected.
 - Still open (non-blocking, not built): N-1 streaming XLSX sheet parse, N-3 deferring run snapshots in the list, N-4 own-pay flags on import commits, adjustment removal and salary close, N-8 global stale marking. PO decisions unchanged (own-pay refusal, DR-17, mid-month split, absent-day pay, overtime).
+
+## 2026-12-16: PO rule: every test hand-over includes test cases per role
+- Written test cases (account, can / cannot, steps, expected result) in docs/testing/test-cases-<phase>.md, linked in the hand-over message. PO tests Phase 3 together with Phase 4; Phase 3 stays unmerged until then.
