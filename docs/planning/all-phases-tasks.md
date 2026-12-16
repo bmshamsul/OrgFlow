@@ -1,0 +1,131 @@
+# OrgFlow: all phases and tasks
+
+Status as of 2026-12-16. Updated by Kiro after each milestone. Sources: `docs/product/product-roadmap.md`
+(phases) and `docs/product/feature-catalogue.md` (feature IDs). Clients: W = web, M = Android (iOS later).
+
+Legend: **Done** (built, tested, merged into `main`) · **In progress** · **Waiting** (needs a PO decision or
+input) · **Planned** (not started).
+
+## Overview
+
+| Phase | Name | Status |
+|---|---|---|
+| 0 | Discovery, architecture, planning | Done |
+| 1 | Core organization platform | Done (PO, 2026-12-14) |
+| 2 | HR and workflow foundations | Done (merged 2026-12-15); final Phase 2 review P2-F planned |
+| 3 | Payroll | In progress (started 2026-12-16) |
+| 4 | Requisitions, tasks, projects, forms | Planned |
+| 5 | Finance | Planned |
+| 6 | Sales and business records | Planned |
+| 7 | Communication and collaboration | Planned |
+| 8 | Reports consolidation and release hardening | Planned |
+| Later | Deployment on Ubuntu, iOS app, per-client app builds | Waiting (PO: after the initial phases) |
+
+## Phase 1: Core organization platform (Done)
+
+| Task | Status |
+|---|---|
+| Repository, tooling, CI scripts, compatibility checks | Done |
+| Backend foundation (Django, PostgreSQL), API conventions (INT-01, INT-04) | Done |
+| Web app and Android app foundations, redesign (DESIGN.md) | Done |
+| Sign-in, sessions, passwords, login history (SEC-03, SEC-06) | Done |
+| Organization profile and settings (ORG-01..) | Done |
+| Departments (tree, heads) and branches (heads) | Done |
+| Employee directory, add employee in steps, automatic codes, job titles, personal contact | Done |
+| Reporting line, dotted-line manager, hierarchy suggestions, org chart | Done |
+| Users, access levels (roles, scopes, targets), effective access (SEC-01, SEC-02, SEC-05) | Done |
+| Module and feature switches | Done |
+| Audit log (SEC-07, SEC-08) | Done |
+| Android administration parity | Done |
+| Install, upgrade, rollback and backup scripts (rehearsed locally) | Done; Ubuntu VM test Waiting |
+
+## Phase 2: HR and workflow foundations (Done)
+
+| Task | IDs | Status |
+|---|---|---|
+| Files service (uploads, safe downloads, backups) | BR-90..92 | Done |
+| In-app notifications | NTF-01 | Done |
+| Push notifications through Firebase | NTF-02 | Done (works on the PO's phone) |
+| Approval engine: configurable levels, rules, history, inbox | REQ-05..10, SEC-09 | Done |
+| Escalation, superiors may decide, top management gives notice, chain of command | PO decisions 2026-12-14 | Done |
+| Leave types, holidays, balances, applications, one-calendar request, team calendar, report | LEV-01..05, RPT-03, NTF-05 | Done |
+| HR records: admin-configurable fields, documents, history, onboarding checklist | HR-01..05 | Done |
+| Attendance: check-in/out with GPS, offline, check-in areas, corrections, shifts, board, report | ATT-01..05, RPT-02 | Done |
+| Background jobs and reminders | background-jobs.md | Done |
+| Demo company (Chairman, MD, head office, two branches) | | Done |
+| Leave rules (leave year, carry-forward) | DR-44 | Waiting (assumptions in use) |
+| Push-only Firebase key for real servers; shared-key risk reconfirmation | DR-07 | Waiting |
+| Phase 2 final review (P2-F) | | Planned |
+
+## Phase 3: Payroll (In progress)
+
+Agreed rules (PO, 2026-12-15): no tax calculation; unpaid leave reduces salary; attendance input precedence
+manual > import > Attendance module; monthly pay with earnings and deductions. Payroll never requires the
+Attendance module.
+
+| Task | IDs | Status |
+|---|---|---|
+| Salary components (earnings, deductions; fixed, percentage of basic, per day) | PAY-03..05 | In progress |
+| Salary structures and assignment to employees, basic salary, history of changes | PAY-01, PAY-02 | In progress |
+| Payroll period and run: draft, calculate, review, finalize, lock (immutable after finalize) | PAY-06, PAY-07 | In progress |
+| Attendance inputs: Attendance module, manual entry, CSV and Excel import | PAY-11..14, PAY-21 | In progress |
+| Import framework: column mapping, validation, preview, errors, history, templates | PAY-15..20, INT-03 | In progress |
+| Unpaid leave deduction from the Leave module (when enabled) | DR-32 | In progress |
+| Bonuses and one-off adjustments per run | PAY-04 | In progress |
+| Payslips (PDF), employee view and download on web and Android | PAY-09 | In progress |
+| Payroll history and reports, CSV export | PAY-08, PAY-10, RPT-04 | In progress |
+| Payroll notifications (payslip ready) | NTF-07 | In progress |
+| Sensitive access: payroll data only for payroll roles, employee sees own payslips | BR-56 | In progress |
+
+## Phase 4: Requisitions, tasks, projects, forms (Planned)
+
+| Task | IDs |
+|---|---|
+| Requisition types, creation, attachments, status, approvals through the engine | REQ-01..04, RPT-06 |
+| Tasks: create, assign, deadlines, priorities, status, comments, attachments, personal lists | TSK-01..08, NTF-04 |
+| Projects: members, tasks in projects, deadlines, progress, reports | PRJ-01..06, RPT-07 |
+| Forms: builder, field types, required, attachments, submissions, history, approvals | FRM-01..07 |
+
+## Phase 5: Finance (Planned)
+
+| Task | IDs |
+|---|---|
+| Expense claims with categories and receipt photos, approvals, history, reports | FIN-01..06, RPT-05 |
+| Budgets per department, allocation and utilization | FIN-07..09 |
+| Employee advances and reimbursements (recovery through payroll: DR-31, needs PO) | FIN-10, FIN-11 |
+
+## Phase 6: Sales and business records (Planned)
+
+| Task | IDs |
+|---|---|
+| Quotations: customer, items, discounts and taxes, PDF, status and history | SAL-01..05, RPT-08 |
+| Invoices: creation, payment information, PDF, history | SAL-06..09, RPT-09 |
+| Customers and vendors: profiles, contacts, documents, related records, activity | SAL-10..14 |
+
+## Phase 7: Communication and collaboration (Planned)
+
+| Task | IDs |
+|---|---|
+| Announcements: organization, department, targeted, attachments, read status | ANN-01..05, NTF-06 |
+| Messaging: one-to-one, groups, files, notifications, history | MSG-01..05 |
+| Documents: uploads, folders, sharing, permissions, department access | DOC-01..05 |
+| Calendar: personal, organization, events, invitations, reminders | CAL-01..05 |
+
+## Phase 8: Reports consolidation and release hardening (Planned)
+
+| Task | IDs |
+|---|---|
+| Department reports and reports hub | RPT-01, RPT-10 |
+| Performance and security hardening, full review | |
+| Installer and upgrade polish, Ubuntu VM test, client pilot | DR-13/14 |
+
+## Open decisions for the PO
+
+| Item | Question |
+|---|---|
+| DR-44 | Leave year and carry-forward rules (assumptions in use) |
+| DR-07 | Reconfirm the shared Firebase key risk; create a push-only key for real servers |
+| DR-31 | Are employee advances recovered through payroll? (Phase 5) |
+| DR-17 | PDF engine for payslips, quotations and invoices (Phase 3: Kiro proposes a library; needs approval) |
+| DR-19 | Labor, tax and invoicing rules per market (tax is out of scope for now) |
+| Deferred | Review of unnecessary data on each screen (PO: "not now") |
