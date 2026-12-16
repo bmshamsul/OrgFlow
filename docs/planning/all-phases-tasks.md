@@ -1,6 +1,6 @@
 # OrgFlow: all phases and tasks
 
-Status as of 2026-12-16 (evening). Updated by Kiro after each milestone. Sources: `docs/product/product-roadmap.md`
+Status as of 2026-12-16 (night). Test cases: `docs/testing/test-cases-phase-3-payroll.md` and `docs/testing/test-cases-phase-4.md`. Updated by Kiro after each milestone. Sources: `docs/product/product-roadmap.md`
 (phases) and `docs/product/feature-catalogue.md` (feature IDs). Clients: W = web, M = Android (iOS later).
 
 Legend: **Done** (built, tested, merged into `main`) · **In progress** · **Waiting** (needs a PO decision or
@@ -14,7 +14,7 @@ input) · **Planned** (not started).
 | 1 | Core organization platform | Done (PO, 2026-12-14) |
 | 2 | HR and workflow foundations | Done (merged 2026-12-15); final Phase 2 review P2-F planned |
 | 3 | Payroll | Built, ready for the PO's test (2026-12-16; not merged) |
-| 4 | Requisitions, tasks, projects, forms | Planned |
+| 4 | Requisitions, tasks, projects, forms | Built, ready for the PO's test (2026-12-16; not merged) |
 | 5 | Finance | Planned |
 | 6 | Sales and business records | Planned |
 | 7 | Communication and collaboration | Planned |
@@ -77,14 +77,14 @@ Attendance module.
 | Payroll notifications (payslip ready) | NTF-07 | Built |
 | Sensitive access: payroll data only for payroll roles, employee sees own payslips | BR-56 | Built |
 
-## Phase 4: Requisitions, tasks, projects, forms (Planned)
+## Phase 4: Requisitions, tasks, projects, forms (Built, waiting for the PO's test with Phase 3)
 
-| Task | IDs |
-|---|---|
-| Requisition types, creation, attachments, status, approvals through the engine | REQ-01..04, RPT-06 |
-| Tasks: create, assign, deadlines, priorities, status, comments, attachments, personal lists | TSK-01..08, NTF-04 |
-| Projects: members, tasks in projects, deadlines, progress, reports | PRJ-01..06, RPT-07 |
-| Forms: builder, field types, required, attachments, submissions, history, approvals | FRM-01..07 |
+| Task | IDs | Status |
+|---|---|---|
+| Requisition types, creation, attachments, status, approvals through the engine | REQ-01..04, RPT-06 | Built |
+| Tasks: create, assign, deadlines, priorities, status, comments, attachments, personal lists | TSK-01..08, NTF-04 | Built |
+| Projects: members, tasks in projects, deadlines, progress, reports | PRJ-01..06, RPT-07 | Built |
+| Forms: builder, field types, required, attachments, submissions, history, approvals | FRM-01..07 | Built |
 
 ## Phase 5: Finance (Planned)
 
