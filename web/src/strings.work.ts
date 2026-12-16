@@ -28,6 +28,7 @@ export const workStrings = {
   // statuses and priorities
   "workStatus.draft": "Draft",
   "workStatus.submitted": "Waiting for approval",
+  "workStatus.sent": "Sent",
   "workStatus.approved": "Approved",
   "workStatus.rejected": "Rejected",
   "workStatus.cancelled": "Cancelled",

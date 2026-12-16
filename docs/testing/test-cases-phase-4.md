@@ -14,7 +14,7 @@ hour).
 | Item | Detail |
 |---|---|
 | Requisition types | Purchase (estimated amount required; Supplier, Quantity required; Budget line: Operations, Marketing, IT), Equipment (no amount; Item: Laptop, Phone, Monitor; "Why do you need it?" required), Training request (amount required; Course, Start date required; Provider; Online) |
-| Approval | One workflow for every requisition type and for IT support request: the line manager decides. If the manager has no account, the request goes up the line (Babul Mia in Sylhet has no account, so Ripon's requests go to `syl.manager`) |
+| Approval | Two workflows (one for requisitions, one for forms), both with the same default rule: the line manager decides. If the manager has no account, the request goes up the line (Babul Mia in Sylhet has no account, so Ripon's requests go to `syl.manager`; Rina Das has no account either) |
 | Projects | PRJ-0001 "Chittagong Branch service improvement" (owner `ctg.manager`; members Delwar Hossain as Manager, Habib Rahman, Jamal Uddin = `ctg.ops`, Nusrat Jahan), PRJ-0002 "Head Office service improvement" (owner `md`; Arif Hossain = `hr.head` as Manager, Imran Kabir, Jahid Hasan, Kamal Chowdhury = `chairman`), PRJ-0003 "Sylhet Branch service improvement" (owner `syl.manager`; Babul Mia as Manager, Kawsar Ahmed, Mamun Mia = `syl.sales`, Poly Rani). Each has 5 tasks (Plan the work: Done; Collect requirements: In progress; Build the first version: To do; Review with the team: To do; Fix the open issues: Blocked and overdue) and a milestone "First release". Progress detail reads "1 of 5 tasks and 0 of 1 milestones done; 1 overdue" |
 | Forms | "IT support request" (needs approval; What is wrong?, Category, Details, Urgent, Screenshot) and "Feedback" (no approval; Your feedback required, How are things?, Contact me, Email). Both open to everyone |
 | Personal tasks | Titles such as "Send the weekly report", "Review the branch targets", "Prepare the monthly meeting". Overdue (two days) for `chairman`, `ctg.sales`, `ho.sales`, `md`, `syl.manager`, `syl.salesmanager`. Due tomorrow for `chairman`, `ctg.salesmanager`, `hr.officer`, `syl.manager`. Created by the person's manager when that manager has an account (for example `ctg.salesmanager` made Shirin's), otherwise by the person |
@@ -42,7 +42,7 @@ department in any branch; branch = everyone working in the branch).
 | `syl.manager` | Anwar Hossain, Branch Manager (SYL) | the same for Sylhet | everything for Sylhet; owner of PRJ-0003; decides Ripon's requests | Chittagong |
 | `hr.head` | Arif Hossain, Head of HR | HR Manager (`forms.form.manage`, `requisitions.type.manage`) + Department Head (HR) + Line Manager | build forms and requisition types; fulfil and approve for HR people; Manager of PRJ-0002 | read form answers (needs a separate form submissions right; no demo account has it); see other departments' items |
 | `md` | Farida Rahman, Managing Director | Management (all three reports, company-wide) + Line Manager (reports = everyone below) | the three reports; approve, view and assign across the company; owner of PRJ-0002 | fulfil requisitions; manage others' tasks; manage types or forms |
-| `chairman` | Kamal Chowdhury, Chairman | Management: the three reports, company-wide | the three reports; own tasks; member of PRJ-0002 | see any individual requisition, task of others or submission; no Team lists |
+| `chairman` | Kamal Chowdhury, Chairman | Management: the three reports, company-wide | the three reports; own tasks; Member of PRJ-0002 (sees that project and its tasks) | see any individual requisition or submission, or tasks outside PRJ-0002; no Team lists |
 | `admin` | Administrator | none | switch the four modules and their features on or off | see any requisition, task, project, form answer or report (Administrator holds no business data) |
 
 ## A. Requisitions as staff (`ctg.sales`; web and phone)
@@ -50,13 +50,13 @@ department in any branch; branch = everyone working in the branch).
 | # | Steps | Expected |
 |---|---|---|
 | A1 | Requisitions > My requisitions > New requisition. Type: Purchase | Fields: What do you need?, Description, Estimated amount, Needed by, Supplier, Quantity, Budget line |
-| A2 | Leave the amount empty, fill the rest, press Send for approval | Not sent; the page points to the missing amount ("An estimated amount is required") |
+| A2 | Leave the amount empty, fill the rest, press Send for approval | Not sent; the amount field shows "Enter the estimated amount." |
 | A3 | Title "Laptops", amount 1200.50, Supplier "Acme", Quantity 2, Budget line IT, Send for approval | Toast "Requisition sent for approval."; the requisition has a number `REQ-<year>-00001` and the status "Waiting for approval"; History lists it |
 | A4 | Make a second requisition and press Save as draft | Status "Draft", no number; it appears only in your list; Edit draft and Send for approval work |
 | A5 | Make a draft, Attach a file (a PDF), send it | The file is listed on the requisition |
 | A6 | Press Send for approval on a form with a missing required field, fix it, press again | Exactly one draft is made (no duplicates in My requisitions) |
 | A7 | Open the sent requisition from A3 > Withdraw, confirm | Status "Cancelled"; it leaves `ctg.salesmanager`'s Approvals |
-| A8 | New requisition, type Equipment: Item Laptop, explain why, send | No amount asked; goes to `ctg.salesmanager` |
+| A8 | New requisition, type Equipment: Item Laptop, explain why, send | The amount is optional ("Estimated amount (optional)"); the request goes to `ctg.salesmanager` |
 | A9 | Add a comment on a sent requisition (Add a comment > Post comment) | The comment shows your name; the manager reads it |
 
 ## B. Approval and fulfilment
@@ -67,11 +67,11 @@ Use the requisition of A3 (sent again if you withdrew it).
 |---|---|---|---|
 | B1 | `ctg.salesmanager` | Approvals | The requisition waits; details show Supplier, Quantity, amount and the number |
 | B2 | `ctg.salesmanager` | Reject with a comment | `ctg.sales` is notified; status "Rejected"; the button Apply again is offered |
-| B3 | `ctg.sales` | Apply again, change the amount, send | A new requisition linked to the old one; Apply again is gone from the old one |
+| B3 | `ctg.sales` | Open the rejected requisition, press Apply again | Apply again sends the same requisition again, unchanged (no edit step); a new requisition is made and linked to the old one; Apply again is gone from the old one |
 | B4 | `ctg.salesmanager` | Approve | Status "Approved". `ctg.manager` and `sales.head` (both can fulfil for her) get "A requisition is approved and waits to be fulfilled" |
 | B5 | `ctg.manager` | Open the notification, or Requisitions > Team requisitions > the requisition > Mark as fulfilled with a note | Status "Fulfilled"; `ctg.sales` is notified "Your requisition was fulfilled" |
-| B6 | `sales.head` | Open the same requisition and try to fulfil it again | Refused: it is already fulfilled |
-| B7 | `ctg.salesmanager` | Make and send your own requisition | It goes to `ctg.manager` (her manager), not to herself |
+| B6 | `sales.head` | Open the same requisition after it was fulfilled | No "Mark as fulfilled" button is shown (nothing to refuse); the note and who fulfilled it are shown |
+| B7 | `ctg.salesmanager` | Make and send your own requisition | It goes to `ctg.manager` (his manager), not to himself |
 | B8 | `syl.ops` | Send a requisition | It goes to `syl.manager` (Ripon's manager has no account); the approval shows who it was passed up from |
 | B9 | `syl.manager` | Requisitions > Team requisitions | Sees Sylhet requisitions; none from Chittagong |
 | B10 | `ctg.manager` | Open the requisition of `syl.ops` by its address | "Not found" |
@@ -84,7 +84,7 @@ Use the requisition of A3 (sent again if you withdrew it).
 | C1 | `hr.head` | Requisitions > Requisition types > Add a type "Visa"; Add a field "Country" (Short text, Required) and "Urgency" (One choice: Normal, Rush) | Saved; staff can pick Visa |
 | C2 | `hr.head` | Edit Purchase after it was used; try to change the answer type of Supplier | The type cannot be changed; the question can only be marked "No longer used (kept in old records)"; a used choice can only be retired ("No longer offered") |
 | C3 | `hr.head` | Delete Purchase | Refused, it has requisitions; make it not "In use" instead |
-| C4 | `sales.head` | Requisitions > Requisition report, Group by Department; download the CSV | Counts and amounts for Sales only. A type named `=SUM(1)` shows in the CSV with a leading apostrophe |
+| C4 | `hr.head`, then a Sales person, then `sales.head` | Precondition: `hr.head` adds a requisition type named `=SUM(1)`; a Sales person (for example `ctg.sales`) sends one requisition of that type. Then `sales.head`: Requisitions > Requisition report, Group by Type; download the CSV. Also try Group by Department | Counts and amounts for Sales only. In the Type grouping the CSV shows `=SUM(1)` with a leading apostrophe (so a spreadsheet does not run it); the Department grouping shows only department names |
 | C5 | `chairman` | Requisition report | The whole company; there is no Team requisitions entry |
 | C6 | `ctg.manager` | Requisition report | Chittagong people only |
 | C7 | `admin` | Look for Requisitions | No entry; the address shows "not found" |
@@ -94,14 +94,14 @@ Use the requisition of A3 (sent again if you withdrew it).
 | # | Account | Steps | Expected |
 |---|---|---|---|
 | D1 | `ctg.sales` | Tasks > My tasks: look at Today, Upcoming, Overdue, All my tasks | One task from her manager in Upcoming; one "Overdue" (she has one, shown with the word Overdue) |
-| D2 | `ctg.sales` | Add a task "Prepare the monthly meeting" with tomorrow's date (Add a task) | Appears under Upcoming and All my tasks |
+| D2 | `ctg.sales` | Add a task "Prepare the quarterly review" with tomorrow's date (Add a task) | Appears under Upcoming and All my tasks |
 | D3 | `ctg.sales` | Mark a task done; open Today | Status Done, it leaves the open views; "Reopen" brings it back |
 | D4 | `ctg.sales` | Open a task: set Priority High, add three checklist items (Add item), tick one, post a comment, attach a file | The list row shows "1 of 3 done"; the comment shows your name |
-| D5 | `ctg.sales` | Create the list "Errands" (Add list), add two tasks (Add to Errands), take one out, rename, delete the list | The tasks stay when the list is deleted |
+| D5 | `ctg.sales` | Create the list "Errands" (Add list), add two tasks (Add to Errands), take one out, rename it and rename it back. Create a second list "Trial" and delete it | The tasks stay when "Trial" is deleted; "Errands" stays for D11 |
 | D6 | `ctg.sales` | Open a task and look at Assigned to | Only yourself can be chosen |
 | D7 | `ctg.salesmanager` | Add a task and give it to Shirin Akter | `ctg.sales` is notified "A task was assigned to you"; it is under Assigned by me for the manager |
 | D8 | `ctg.sales` | Open that task: change the status and tick a checklist item; try to add or rename a checklist item; try to rename the task | Status and ticks work; the checklist and title cannot be edited by the assignee (read-only); no Delete button |
-| D9 | `ctg.salesmanager` | Tasks > Team tasks | Tasks of Shirin, Habib, Tania; none from Sylhet. Can open them; cannot edit tasks she did not make (no manage right) |
+| D9 | `ctg.salesmanager` | Tasks > Team tasks | Tasks of Shirin and Habib (Tania has none); none from Sylhet. Can open them; cannot edit tasks she did not make (no manage right) |
 | D10 | `ctg.manager` | Team tasks, open a task of `ctg.sales` | Can edit and delete it (branch manager manages tasks of the branch) |
 | D11 | `ctg.salesmanager`, then `ctg.sales` | `ctg.salesmanager` adds a task for Habib Rahman with Shirin as a watcher; `ctg.sales` opens it and puts it on her list "Errands"; `ctg.salesmanager` then removes her as a watcher | The task leaves her list and no longer opens for her ("Not found"); the list count drops by one |
 | D12 | `ctg.salesmanager` | Open a task of `ctg.salesmanager`'s own due tomorrow after the worker ran | Notification "A task is due tomorrow" once. Overdue tasks send "A task is overdue" once a day, at most three times; saving the task without changing its date does not restart them |
@@ -115,7 +115,7 @@ Use the requisition of A3 (sent again if you withdrew it).
 |---|---|---|---|
 | E1 | `ctg.manager` | Projects | PRJ-0001 "Chittagong Branch service improvement" with status Active and progress |
 | E2 | `ctg.manager` | Open it: tabs Overview, Board, Tasks, Members, Milestones | Board columns To do, In progress, Blocked, Done with the five tasks; Overview reads "1 of 5 tasks and 0 of 1 milestones done; 1 overdue" |
-| E3 | `ctg.manager` | Members > Add a member: Saiful Islam as Member, Rina Das as Viewer | Both are notified; a Viewer sees the project but cannot add tasks |
+| E3 | `ctg.manager` | Members > Add a member: Saiful Islam (`ctg.supervisor`) as Member, Rafiq Islam (`ctg.salesmanager`) as Viewer | Both are notified (both have accounts); signed in as `ctg.salesmanager`, the project opens but offers no Add a task; `ctg.supervisor` can add tasks |
 | E4 | `ctg.manager` | Tasks: Add a task "Install signage", Assigned to Jamal Uddin | Jamal is notified; giving it to a Viewer, to someone outside the project, or to a person only in your task-assign reach is refused ("You cannot give tasks to this person") |
 | E5 | `ctg.manager` | Board: set a task's status | Column and progress change |
 | E6 | `ctg.manager` | Milestones: Add milestone "Pilot", tick it | Progress rises; only managers can delete it |
@@ -125,11 +125,11 @@ Use the requisition of A3 (sent again if you withdrew it).
 | E10 | `syl.sales` | Open PRJ-0001 | "Not found"; PRJ-0003 opens (he is a member) |
 | E11 | `md` | Projects | Sees all three projects (reports reach every owner); owner of PRJ-0002 |
 | E12 | `sales.head` | Projects | None of the three (owners are not in Sales); no Project report outside the Sales department |
-| E13 | `hr.head` | Open PRJ-0002 | Opens as Manager; can edit it, add tasks, add members |
+| E13 | `hr.head` | Open PRJ-0002 | Opens as Manager: can edit the project, add tasks and milestones; there is no "Add a member" form and no way to remove members (only the owner, or a project manage right that reaches the owner, changes members) |
 | E14 | `ctg.manager` | Edit the project: Status Completed; then try to add a task | Adding a task is refused; set it back to Active |
-| E15 | `ctg.manager` | New project with Code `PRJ-0007`; then another without a code | The typed code is kept; the next automatic code skips used numbers (never a conflict error) |
+| E15 | `ctg.manager` | New project with Code `PRJ-0004` (the next automatic code after the demo data); then another without a code | The typed code is kept; the second project gets `PRJ-0005` (the automatic series skips used numbers, never a conflict error). Later new projects (E17) continue at `PRJ-0006` |
 | E16 | `ctg.manager` | Project report; Download projects CSV; Download workload CSV | Projects (progress, overdue) and the workload per person, for Chittagong projects only |
-| E17 | `ctg.salesmanager` | New project | Allowed (Line Manager can create projects); the owner can be herself or one of her reports |
+| E17 | `ctg.salesmanager` | New project | Allowed (Line Manager can create projects); the owner can be himself or one of his reports |
 | E18 | `admin` | Modules: switch Projects off; open a project task as its creator | The task still works as an ordinary task (no project label); project members who are not creator, assignee or watcher no longer see it. Switch Projects on again to restore |
 
 ## F. Forms

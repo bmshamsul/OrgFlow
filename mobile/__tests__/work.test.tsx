@@ -488,6 +488,18 @@ describe("forms", () => {
     expect(screen.getByTestId("submission-s1")).toBeTruthy();
   });
 
+  it("shows a submission of a form without approval as sent", async () => {
+    asUser({ "forms.submission.create": OWN });
+    fake.openForms = [openForm()];
+    fake.mySubmissions = [{ ...submission(), approval_request_id: null }];
+    fake.submissionDetail = { ...submission(), approval_request_id: null };
+    await app();
+    await go("/forms");
+    await screen.findByTestId("submission-s1");
+    expect(screen.getByText(/Sent/)).toBeTruthy();
+    expect(screen.queryByText(/Waiting for approval/)).toBeNull();
+  });
+
   it("fills in a form and sends the answers", async () => {
     asUser({ "forms.submission.create": OWN });
     fake.openForms = [openForm()];

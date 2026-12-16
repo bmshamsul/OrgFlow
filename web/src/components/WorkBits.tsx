@@ -9,6 +9,7 @@ import { AttachmentList, downloadFrom } from "./LeaveBits";
 const TONE: Record<string, "success" | "neutral" | "warning" | "danger"> = {
   draft: "neutral",
   submitted: "warning",
+  sent: "success",
   approved: "success",
   rejected: "danger",
   cancelled: "neutral",

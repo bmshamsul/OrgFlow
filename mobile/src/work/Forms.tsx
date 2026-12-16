@@ -54,6 +54,7 @@ import {
   AUDIENCES,
   FORM_FIELD_TYPES,
   savedValues,
+  submissionStatus,
   valuesPayload,
   type Drafts,
   type FieldDef,
@@ -82,7 +83,7 @@ function SubmissionRows({
           subtitle={[
             showPerson ? s.submitter.name : null,
             relativeTime(s.created_at),
-            statusLabel(s.status),
+            statusLabel(submissionStatus(s)),
           ]
             .filter(Boolean)
             .join(" · ")}
@@ -237,7 +238,7 @@ export function SubmissionDetail({ own }: { own: boolean }) {
   return (
     <Screen testID="submission">
       <PageHeader icon={FileText} title={s.form.name} subtitle={relativeTime(s.created_at)}>
-        <WorkStatus status={s.status} />
+        <WorkStatus status={submissionStatus(s)} />
       </PageHeader>
       <SectionCard padded={false}>
         <ListGroup>

@@ -305,3 +305,6 @@ Single-client self-hosted; no multi-tenancy; no Docker; no microservices; Web+An
 ## 2026-12-16: Phase 4 review fixes (no ADR change; list in phase-4-implementation-plan.md section 10)
 - Rule: a personal task list is filtered by `tasks.access.visible` (a right to see ends when access ends); a project task is given only where the project's handler allows (the caller's assign reach does not widen it); the assignee's checklist edit is ticks only.
 - Tradeoff: the "waits to be fulfilled" notice goes only to people who hold both fulfil and view for the requester (a fulfil-only holder cannot open the page). Requisition API adds `author_name` and `by_name` (additive).
+
+## 2026-12-16: Phase 4 re-review fixes (no ADR change)
+- A form submission without approval shows "Sent" (web and Android `submissionStatus`: status submitted and no approval request); only one with a request shows "Waiting for approval". Test cases are in docs/testing/test-cases-phase-4.md (supersedes the name test-cases-phase-4-work.md in earlier entries) and now match the demo data and real messages.

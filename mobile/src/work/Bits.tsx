@@ -26,6 +26,7 @@ type Tone = "success" | "neutral" | "warning" | "danger" | "info";
 const TONE: Record<string, Tone> = {
   draft: "neutral",
   submitted: "warning",
+  sent: "success",
   approved: "success",
   rejected: "danger",
   cancelled: "neutral",

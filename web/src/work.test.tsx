@@ -627,6 +627,22 @@ describe("forms", () => {
     expect(screen.getByText("Waiting for approval")).toBeTruthy();
   });
 
+  it("shows a submission of a form without approval as sent", async () => {
+    server.use(
+      meHandler(withWork(["forms.submission.create"])),
+      ...background(),
+      http.get("*/api/v1/forms/open", () => HttpResponse.json([FORM])),
+      http.get("*/api/v1/forms/me/submissions", () =>
+        page([{ ...SUBMISSION, approval_request_id: null }]),
+      ),
+    );
+    renderApp("/forms");
+    const rows = await screen.findAllByRole("link", { name: "IT support" });
+    const row = rows.map((r) => r.closest("tr")).find(Boolean) as HTMLElement;
+    expect(within(row).getByText("Sent")).toBeTruthy();
+    expect(screen.queryByText("Waiting for approval")).toBeNull();
+  });
+
   it("fills in a form and sends the answers", async () => {
     let body: unknown = null;
     server.use(

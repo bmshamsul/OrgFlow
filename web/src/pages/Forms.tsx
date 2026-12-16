@@ -37,6 +37,7 @@ import { useSession } from "../session";
 import { t, type MessageKey } from "../strings";
 import {
   as,
+  submissionStatus,
   useOn,
   valuesPayload,
   type Draft,
@@ -144,7 +145,7 @@ export function SubmissionTable({
               {showPerson ? <td>{s.submitter.name}</td> : null}
               <td>{formatDateTime(s.created_at)}</td>
               <td>
-                <WorkStatus status={s.status} />
+                <WorkStatus status={submissionStatus(s)} />
               </td>
             </tr>
           ))}
@@ -232,7 +233,7 @@ function Answers({ submission }: { submission: Submission }) {
           { label: t("frmForm"), value: submission.form.name },
           { label: t("frmSubmitter"), value: submission.submitter.name },
           { label: t("frmSent"), value: formatDateTime(submission.created_at) },
-          { label: t("reqStatus"), value: <WorkStatus status={submission.status} /> },
+          { label: t("reqStatus"), value: <WorkStatus status={submissionStatus(submission)} /> },
           ...(submission.answers ?? []).map((a) => ({
             label: a.label,
             value:

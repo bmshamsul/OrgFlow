@@ -303,6 +303,12 @@ export type Submission = {
   attachments?: Attachment[];
 };
 
+/** A submission of a form without approval is simply sent; only one with a request waits. */
+export const submissionStatus = (s: {
+  status: string;
+  approval_request_id: string | null;
+}): string => (s.status === "submitted" && !s.approval_request_id ? "sent" : s.status);
+
 export const money = (amount: string | null, currency: string): string =>
   amount === null
     ? ""
