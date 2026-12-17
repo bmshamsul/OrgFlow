@@ -63,6 +63,9 @@ LEVELS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("forms.submission.create", "own"),
             ("finance.expense.create", "own"),
             ("finance.advance.create", "own"),
+            ("messaging.message.send", "own"),
+            ("calendar.event.create", "own"),
+            ("documents.document.upload", "own"),
         ),
     ),
     "Line Manager": (
@@ -127,6 +130,12 @@ LEVELS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("sales.item.manage", "organization"),
             ("sales.tax.manage", "organization"),
             ("sales.settings.manage", "organization"),
+            ("announcements.announcement.publish", "department"),
+            ("announcements.announcement.manage", "department"),
+            ("announcements.report.view", "department"),
+            ("messaging.group.create", "own"),
+            ("documents.folder.create", "department"),
+            ("calendar.department.manage", "department"),
         ),
     ),
     "Branch Manager": (
@@ -167,6 +176,11 @@ LEVELS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("sales.invoice.issue", "branch"),
             ("sales.invoice.void", "branch"),
             ("sales.report.view", "branch"),
+            ("announcements.announcement.publish", "branch"),
+            ("announcements.announcement.manage", "branch"),
+            ("announcements.report.view", "branch"),
+            ("messaging.group.create", "own"),
+            ("documents.folder.create", "branch"),
         ),
     ),
     "HR Manager": (
@@ -203,6 +217,14 @@ LEVELS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("attendance.report.view", "organization"),
             ("forms.form.manage", "organization"),
             ("requisitions.type.manage", "organization"),
+            ("announcements.announcement.publish", "organization"),
+            ("announcements.announcement.manage", "organization"),
+            ("announcements.report.view", "organization"),
+            ("messaging.group.create", "own"),
+            ("messaging.admin.moderate", "organization"),
+            ("documents.folder.create", "organization"),
+            ("documents.admin.manage", "organization"),
+            ("calendar.organization.manage", "organization"),
         ),
     ),
     "HR Officer": (
@@ -276,7 +298,8 @@ LEVELS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
         ),
     ),
     "Management": (
-        "Chairman and Managing Director: the whole organization, read only.",
+        "Chairman and Managing Director: the whole organization, read only; may announce and "
+        "add organization events.",
         (
             ("people.employee.view", "organization"),
             ("leave.application.view", "organization"),
@@ -290,6 +313,9 @@ LEVELS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("finance.report.view", "organization"),
             ("finance.expense.view", "organization"),
             ("sales.report.view", "organization"),
+            ("announcements.announcement.publish", "organization"),
+            ("announcements.report.view", "organization"),
+            ("calendar.organization.manage", "organization"),
         ),
     ),
 }
@@ -544,6 +570,10 @@ class Command(BaseCommand):
             "seed_demo_tasks",
             "seed_demo_projects",
             "seed_demo_forms",
+            "seed_demo_announcements",
+            "seed_demo_messaging",
+            "seed_demo_documents",
+            "seed_demo_calendar",
         ):
             if command in get_commands():
                 call_command(command, stdout=self.stdout)

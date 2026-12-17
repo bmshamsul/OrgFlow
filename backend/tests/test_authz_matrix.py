@@ -2678,6 +2678,183 @@ def _sales_specs() -> dict[tuple[str, str], Spec]:
 MATRIX.update(_sales_specs())
 
 
+COMM = "covered by test_announcements.py, test_messaging.py, test_documents.py and test_calendar.py"
+
+
+def _comm_specs() -> dict[tuple[str, str], Spec]:
+    """Phase 7 (Announcements, Messaging, Documents, Calendar). The routes that need no record are
+    exercised here; the record routes (scopes, 404s, states) are covered by the module tests."""
+
+    def f(method: str, route: str, kind: str, permission: str = "", **kw: Any) -> Any:
+        return _p4(method, route, kind, permission, **kw)
+
+    skipped = [
+        ("GET", "announcements/<str:announcement_id>"),
+        ("PATCH", "announcements/<str:announcement_id>"),
+        ("DELETE", "announcements/<str:announcement_id>"),
+        ("POST", "announcements/<str:announcement_id>/publish"),
+        ("POST", "announcements/<str:announcement_id>/unschedule"),
+        ("POST", "announcements/<str:announcement_id>/archive"),
+        ("POST", "announcements/<str:announcement_id>/read"),
+        ("POST", "announcements/<str:announcement_id>/acknowledge"),
+        ("GET", "announcements/<str:announcement_id>/report"),
+        ("GET", "announcements/<str:announcement_id>/readers"),
+        ("GET", "announcements/<str:announcement_id>/attachments"),
+        ("POST", "announcements/<str:announcement_id>/attachments"),
+        ("DELETE", "announcements/<str:announcement_id>/attachments/<str:file_id>"),
+        ("POST", "messaging/conversations"),
+        ("GET", "messaging/conversations/<str:conversation_id>"),
+        ("PATCH", "messaging/conversations/<str:conversation_id>"),
+        ("POST", "messaging/conversations/<str:conversation_id>/archive"),
+        ("POST", "messaging/conversations/<str:conversation_id>/leave"),
+        ("POST", "messaging/conversations/<str:conversation_id>/read"),
+        ("POST", "messaging/conversations/<str:conversation_id>/members"),
+        ("PATCH", "messaging/conversations/<str:conversation_id>/members/<str:user_id>"),
+        ("DELETE", "messaging/conversations/<str:conversation_id>/members/<str:user_id>"),
+        ("GET", "messaging/conversations/<str:conversation_id>/messages"),
+        ("POST", "messaging/conversations/<str:conversation_id>/messages"),
+        ("PATCH", "messaging/messages/<str:message_id>"),
+        ("DELETE", "messaging/messages/<str:message_id>"),
+        ("GET", "messaging/messages/<str:message_id>/history"),
+        ("POST", "messaging/messages/<str:message_id>/report"),
+        ("POST", "messaging/messages/<str:message_id>/remove"),
+        ("POST", "messaging/reports/<str:report_id>/dismiss"),
+        ("GET", "documents/folders/<str:folder_id>"),
+        ("PATCH", "documents/folders/<str:folder_id>"),
+        ("DELETE", "documents/folders/<str:folder_id>"),
+        ("PUT", "documents/folders/<str:folder_id>/access"),
+        ("GET", "documents/folders/<str:folder_id>/documents"),
+        ("POST", "documents/folders/<str:folder_id>/documents"),
+        ("GET", "documents/documents/<str:document_id>"),
+        ("PATCH", "documents/documents/<str:document_id>"),
+        ("DELETE", "documents/documents/<str:document_id>"),
+        ("POST", "documents/documents/<str:document_id>/versions"),
+        ("GET", "documents/documents/<str:document_id>/download"),
+        ("GET", "calendar/events/<str:event_id>"),
+        ("PATCH", "calendar/events/<str:event_id>"),
+        ("DELETE", "calendar/events/<str:event_id>"),
+        ("POST", "calendar/events/<str:event_id>/invitees"),
+        ("DELETE", "calendar/events/<str:event_id>/invitees/<str:user_id>"),
+        ("POST", "calendar/events/<str:event_id>/respond"),
+    ]
+    rows = [f(m, r, "skip", reason=COMM) for m, r in skipped]
+    rows += [
+        f("GET", "announcements", "authenticated", path=lambda c, i: V + "announcements"),
+        f(
+            "POST",
+            "announcements",
+            "org",
+            "announcements.announcement.publish",
+            path=lambda c, i: V + "announcements",
+            data=lambda c, i: {"title": "Notice", "body": "Text of the notice."},
+            ok=201,
+            writes=True,
+        ),
+        f(
+            "GET",
+            "announcements/summary",
+            "authenticated",
+            path=lambda c, i: V + "announcements/summary",
+        ),
+        f(
+            "GET",
+            "announcements/managed",
+            "org",
+            "announcements.announcement.publish",
+            path=lambda c, i: V + "announcements/managed",
+        ),
+        f(
+            "GET",
+            "messaging/conversations",
+            "org",
+            "messaging.message.send",
+            path=lambda c, i: V + "messaging/conversations",
+        ),
+        f(
+            "GET",
+            "messaging/summary",
+            "org",
+            "messaging.message.send",
+            path=lambda c, i: V + "messaging/summary",
+        ),
+        f(
+            "GET",
+            "messaging/people",
+            "org",
+            "messaging.message.send",
+            path=lambda c, i: V + "messaging/people",
+        ),
+        f(
+            "GET",
+            "messaging/search",
+            "org",
+            "messaging.message.send",
+            path=lambda c, i: V + "messaging/search?q=hello",
+        ),
+        f(
+            "GET",
+            "messaging/reports",
+            "org",
+            "messaging.admin.moderate",
+            path=lambda c, i: V + "messaging/reports",
+        ),
+        f("GET", "documents/folders", "authenticated", path=lambda c, i: V + "documents/folders"),
+        f(
+            "POST",
+            "documents/folders",
+            "org",
+            "documents.folder.create",
+            path=lambda c, i: V + "documents/folders",
+            data=lambda c, i: {"name": "Policies"},
+            ok=201,
+            writes=True,
+        ),
+        f(
+            "GET",
+            "documents/search",
+            "authenticated",
+            path=lambda c, i: V + "documents/search?q=policy",
+        ),
+        f(
+            "GET",
+            "calendar/events",
+            "authenticated",
+            path=lambda c, i: V + "calendar/events?from=2031-03-01&to=2031-03-31",
+        ),
+        f(
+            "POST",
+            "calendar/events",
+            "org",
+            "calendar.event.create",
+            path=lambda c, i: V + "calendar/events",
+            data=lambda c, i: {
+                "title": "Review",
+                "start": "2031-03-10T09:00:00Z",
+                "end": "2031-03-10T10:00:00Z",
+            },
+            ok=201,
+            writes=True,
+        ),
+        f(
+            "GET",
+            "calendar/invitations",
+            "authenticated",
+            path=lambda c, i: V + "calendar/invitations",
+        ),
+        f("GET", "calendar/people", "authenticated", path=lambda c, i: V + "calendar/people"),
+        f(
+            "GET",
+            "calendar/export.ics",
+            "authenticated",
+            path=lambda c, i: V + "calendar/export.ics",
+        ),
+    ]
+    return dict(rows)
+
+
+MATRIX.update(_comm_specs())
+
+
 def _walk(patterns: Any, prefix: str = "") -> Any:
     for entry in patterns:
         if isinstance(entry, URLResolver):
@@ -2750,6 +2927,7 @@ def _ctx() -> Ctx:
     _phase4_setup(c)
     _finance_setup(c)
     _sales_setup(c)
+    _comm_setup(c)
     c.target["failed_job"] = _failed_job()
     return c
 
@@ -2930,6 +3108,15 @@ def _finance_setup(c: Ctx) -> None:
     c.target["hana_fin_adv_paid"] = ask(hana, "paid")
     c.target["hana_fin_adv_paid2"] = ask(hana, "paid")
     c.target["carol_fin_adv_paid"] = ask(carol, "paid")
+
+
+def _comm_setup(c: Ctx) -> None:
+    """Announcements, Messaging, Documents and Calendar enabled."""
+    from orgflow.modules.audit.interface import SYSTEM_ACTOR
+    from orgflow.modules.modules import services as module_services
+
+    for key in ("announcements", "messaging", "documents", "calendar"):
+        module_services.set_module(key, True, actor=SYSTEM_ACTOR)
 
 
 def _sales_setup(c: Ctx) -> None:

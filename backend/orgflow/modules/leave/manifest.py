@@ -6,7 +6,7 @@ MANIFEST = ModuleManifest(
     name="Leave",
     description="Leave types, holidays, balances, applications, approval and reports.",
     requires=("people",),
-    optional=("attendance",),
+    optional=("attendance", "calendar"),
     consumes={
         "approvals": ("leave.application",),
         "notifications": (),

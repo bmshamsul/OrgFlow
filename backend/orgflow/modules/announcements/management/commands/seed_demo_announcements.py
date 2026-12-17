@@ -1,0 +1,145 @@
+"""Create demo announcements (development and test databases only): a pinned organization-wide
+one that asks for acknowledgement (written by the head of HR), one for the Chittagong branch (by
+its manager), a scheduled one for Sales and a draft, with some people having read and acknowledged.
+
+Rows are written directly (the services need the module enabled), so no audit entries or
+notifications are created for this synthetic data. People are found by name; one who does not
+exist is skipped. Runs only when no announcement exists. Dates are relative to the day it runs.
+"""
+
+import datetime as dt
+from typing import Any
+
+from django.conf import settings
+from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
+
+from orgflow.common import clock
+from orgflow.modules.accounts.interface import User
+from orgflow.modules.announcements.models import (
+    Announcement,
+    AnnouncementAcknowledgement,
+    AnnouncementRead,
+    AnnouncementTarget,
+)
+from orgflow.modules.organization.interface import Branch, Department
+from orgflow.modules.people.interface import employees
+
+
+def _user(first: str, last: str) -> Any:
+    found = employees().filter(first_name=first, last_name=last).first()
+    return (
+        User.objects.filter(employee_id=found.pk).select_related("employee").first()
+        if found
+        else None
+    )
+
+
+def _make(author: Any, **fields: Any) -> Announcement | None:
+    if author is None:
+        return None
+    employee = author.employee
+    return Announcement.objects.create(
+        author=author,
+        author_employee=employee,
+        department=employee.department if employee else None,
+        branch=employee.branch if employee else None,
+        **fields,
+    )
+
+
+class Command(BaseCommand):
+    help = "Create demo announcements (development and test databases only)."
+
+    def handle(self, *args: Any, **options: Any) -> None:
+        if settings.ORGFLOW_ENV not in ("development", "test"):
+            raise CommandError(
+                "seed_demo_announcements runs only when ORGFLOW_ENV is development or test."
+            )
+        if Announcement.objects.exists():
+            self.stdout.write("Announcements already exist; nothing changed.")
+            return
+        with transaction.atomic():
+            made = self._seed()
+        self.stdout.write(f"Created {made} announcements (Announcements stays off until enabled).")
+
+    def _seed(self) -> int:
+        now = clock.now()
+        hr_head = _user("Arif", "Hossain")
+        ctg_manager = _user("Mahbub", "Alam")
+        sales_head = _user("Tanvir", "Ahmed")
+        count = 0
+        first = _make(
+            hr_head,
+            title="Office closed for the Eid holidays",
+            body=(
+                "The head office and all branches are closed from the first to the fourth day of "
+                "Eid.\n\nBefore you leave:\n- Hand over urgent work to a colleague\n"
+                "- Switch off equipment\n- Submit pending leave requests\n\n"
+                "Please acknowledge that you have read this."
+            ),
+            status=Announcement.Status.PUBLISHED,
+            publish_at=now - dt.timedelta(days=2),
+            published_at=now - dt.timedelta(days=2),
+            expires_at=now + dt.timedelta(days=30),
+            pinned=True,
+            requires_acknowledgement=True,
+        )
+        if first is not None:
+            count += 1
+            for who, ack in (
+                (_user("Mitu", "Das"), True),
+                (_user("Shirin", "Akter"), False),
+                (_user("Rafiq", "Islam"), True),
+            ):
+                if who is not None:
+                    AnnouncementRead.objects.create(
+                        announcement=first, user=who, read_at=now - dt.timedelta(days=1)
+                    )
+                    if ack:
+                        AnnouncementAcknowledgement.objects.create(
+                            announcement=first,
+                            user=who,
+                            acknowledged_at=now - dt.timedelta(hours=20),
+                        )
+        branch = Branch.objects.filter(code="CTG").first()
+        second = _make(
+            ctg_manager,
+            title="Chittagong branch: fire drill on Thursday",
+            body=(
+                "A fire drill takes place on Thursday at 11:00.\n\n"
+                "- Meet at the car park\n- Take your ID card"
+            ),
+            status=Announcement.Status.PUBLISHED,
+            audience_kind=Announcement.Audience.TARGETED,
+            publish_at=now - dt.timedelta(days=1),
+            published_at=now - dt.timedelta(days=1),
+        )
+        if second is not None and branch is not None:
+            count += 1
+            AnnouncementTarget.objects.create(
+                announcement=second, kind=AnnouncementTarget.Kind.BRANCH, target_id=branch.pk
+            )
+        sales = Department.objects.filter(name="Sales").first()
+        third = _make(
+            sales_head,
+            title="Sales kickoff next week",
+            body="We start the quarter with a kickoff meeting. Bring your pipeline numbers.",
+            status=Announcement.Status.SCHEDULED,
+            audience_kind=Announcement.Audience.TARGETED,
+            publish_at=now + dt.timedelta(days=2),
+        )
+        if third is not None and sales is not None:
+            count += 1
+            AnnouncementTarget.objects.create(
+                announcement=third, kind=AnnouncementTarget.Kind.DEPARTMENT, target_id=sales.pk
+            )
+        draft = _make(
+            hr_head,
+            title="New leave application steps",
+            body="Draft: how to apply for leave from the phone.",
+            status=Announcement.Status.DRAFT,
+        )
+        if draft is not None:
+            count += 1
+        return count

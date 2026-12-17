@@ -56,6 +56,17 @@ GRANT SELECT, INSERT ON sales_invoicepayment TO :"app_role";
 REVOKE UPDATE, DELETE, TRUNCATE ON sales_partynote FROM :"app_role";
 GRANT SELECT, INSERT ON sales_partynote TO :"app_role";
 
+-- Phase 7: who read and acknowledged an announcement, what a message said before an edit and the
+-- uploaded versions of a document are records: read and add only.
+REVOKE UPDATE, DELETE, TRUNCATE ON announcements_announcementread FROM :"app_role";
+GRANT SELECT, INSERT ON announcements_announcementread TO :"app_role";
+REVOKE UPDATE, DELETE, TRUNCATE ON announcements_announcementacknowledgement FROM :"app_role";
+GRANT SELECT, INSERT ON announcements_announcementacknowledgement TO :"app_role";
+REVOKE UPDATE, DELETE, TRUNCATE ON messaging_messageedit FROM :"app_role";
+GRANT SELECT, INSERT ON messaging_messageedit TO :"app_role";
+REVOKE UPDATE, DELETE, TRUNCATE ON documents_documentversion FROM :"app_role";
+GRANT SELECT, INSERT ON documents_documentversion TO :"app_role";
+
 -- Attendance records and corrections are facts (BR-41): never deleted. A record is closed by its
 -- check-out or automatically, so updates stay allowed.
 REVOKE DELETE, TRUNCATE ON attendance_attendancerecord FROM :"app_role";
