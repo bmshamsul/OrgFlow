@@ -366,12 +366,15 @@ function EditorForm({
           unit_price: l.unitPrice,
           discount_type: l.discountType,
           discount_value: l.discountValue,
-          tax_percent: l.taxRateId ? l.taxPercent : "0",
+          // The server applies the rate's percent as it is now, so the screen does too.
+          tax_percent: l.taxRateId
+            ? (rates.data?.find((r) => r.id === l.taxRateId)?.percent ?? l.taxPercent)
+            : "0",
         })),
         discountType,
         discountValue,
       ),
-    [lines, discountType, discountValue],
+    [lines, discountType, discountValue, rates.data],
   );
 
   const save = useMutation({
@@ -390,7 +393,7 @@ function EditorForm({
           description: l.description,
           quantity: l.quantity,
           unit: l.unit,
-          unit_price: l.unitPrice || "0",
+          unit_price: l.unitPrice.trim(),
           discount_type: l.discountType,
           discount_value: l.discountValue.trim() || "0",
           tax_rate_id: l.taxRateId || null,

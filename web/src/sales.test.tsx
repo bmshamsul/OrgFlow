@@ -281,6 +281,17 @@ describe("line arithmetic (the server's documented table)", () => {
     expect(f.lines.map((l) => l.share)).toEqual([1n, 0n, 0n]);
   });
 
+  it("breaks a tie of remainders toward the earlier line, like the server", () => {
+    const f = figuresOf(
+      [line("1", "70", "50"), line("1", "40", "50"), line("1", "10", "50")],
+      "amount",
+      "40",
+    );
+    expect(f.lines.map((l) => centsText(l.share))).toEqual(["23.34", "13.33", "3.33"]);
+    expect(f.lines.map((l) => centsText(l.tax))).toEqual(["23.33", "13.34", "3.34"]);
+    expect(text(f)).toEqual(["120.00", "40.00", "40.01", "120.01"]);
+  });
+
   it("waits instead of guessing when a line is not complete", () => {
     expect(computeFigures([], "amount", "")).toEqual({ field: "lines", index: null });
     expect(computeFigures([line("0", "10")], "amount", "")).toEqual({

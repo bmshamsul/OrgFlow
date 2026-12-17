@@ -80,6 +80,9 @@ appId: dev.orgflow.mobile
       id: "sign-out"
     direction: DOWN
     timeout: 15000
+    # The button sits just above the navigation bar; a scroll that ends there can report it as
+    # not wholly visible.
+    visibilityPercentage: 50
 - tapOn:
     id: "sign-out"
 - runFlow:
@@ -129,6 +132,9 @@ appId: dev.orgflow.mobile
       id: "sign-out"
     direction: DOWN
     timeout: 15000
+    # The button sits just above the navigation bar; a scroll that ends there can report it as
+    # not wholly visible.
+    visibilityPercentage: 50
 - tapOn:
     id: "sign-out"
 - runFlow: sign-in-again.yaml

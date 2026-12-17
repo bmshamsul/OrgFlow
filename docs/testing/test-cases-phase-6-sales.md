@@ -3,22 +3,41 @@
 Test server: the web address in `~/Desktop/OrgFlow-test-environment.txt` (also the Android server address). Company: Meghna
 Trading Ltd., currency BDT, amounts written `BDT 8,050.00`. Passwords are in that file; every email ends with `@meghna.test`.
 
-**What exists now.** This hand-over contains the Sales **backend** (58 API operations, PDFs, reports, demo data). The web and Android
-screens follow in the next steps. Every case below names the screen action and, in brackets, the API route behind it, so the cases run
-on the screens when they land and today against the API with any REST client (sign in with `POST /auth/token`, send
-`Authorization: Bearer ...`). A case passes only if the *result* matches; the route is a hint, not part of the expectation.
+**What exists now.** The Sales backend (58 API operations, PDFs, reports, demo data), the web screens and the Android screens
+(section J covers what differs on the phone). Every case names the screen action and, in brackets, the API route behind it. A case
+passes only if the *result* matches; the route is a hint, not part of the expectation.
 
-Before testing, sign in as `admin`, open Administration > Modules and switch on **Sales** (its four features are on by default).
-The demo data exists after a fresh `seed_demo_company`, or after `seed_demo_sales` on an existing demo database (it does nothing when
-tax rates already exist). Quotations expire from the background worker (every 6 hours); `jobs_worker --once` runs it only when its
-interval has passed.
+Before testing, sign in as `admin@meghna.test`, open Administration > Modules and switch on **Sales** (its four features are on by
+default). On the phone sign out and in once afterwards so the Me tab reloads. The demo data exists after a fresh `seed_demo_company`,
+or after `seed_demo_sales` on an existing demo database (it does nothing when tax rates already exist).
+
+**Background checks.** Quotations expire from the background worker (every 6 hours). `jobs_worker --once` runs a periodic task only
+when its interval has passed, so wherever a case says "run the check", run it directly on the test server instead of waiting:
+
+`~/.cache/orgflow/testenv/run-check.sh quotations`
+
+It uses the test server's database and settings and prints how many quotations it expired (a sent quotation whose "Valid until"
+date is before today becomes Expired; its owner gets one notification "A quotation has expired", only if the owner may read that
+quotation). Running it twice in a row prints `0` the second time. The script also keeps `budgets` and `advances` (Finance checks).
 
 Reading rule for every role: a record outside your reach is "not found" (404, a page that says so), never "forbidden". A menu entry or
 row appears only while the module, the feature behind it and the permission are all present. Server messages show next to the field or in
 a banner.
 
-Run the sections in order (A, B, C ...): later cases use records the earlier ones create. Amounts that depend on earlier steps are written
-relative to what the page shows.
+Run the sections in the order below unless a row says otherwise. Amounts that depend on earlier steps are written relative to what
+the page shows.
+
+| Section | Depends on | Why |
+|---|---|---|
+| F (reports) | **Run F first** (right after the module is switched on), or read its numbers as "before A to E" | Its figures are for the untouched demo data; cases in A, C, D, E and G add or change documents |
+| A (customers, own quotations) | nothing | Creates customer `PTY-00009` (A3) and quotation `QUO-<year>-00014` (A8); sections B, I and J reuse the customer |
+| B (arithmetic) | A3 (the customer) | Each case is its own draft quotation for Test Garments Ltd |
+| C (workflow) | nothing | C2 makes a draft invoice that D9 expects |
+| D (heads) | C2 for D9; C7 changes quotation 05 | D2 to D6 use the demo draft invoice for Jamuna Foods |
+| E (payments) | nothing | E2 to E6 use the overdue demo invoice; E9 reads the result of E5 and E6 |
+| G (catalogue, settings) | nothing | G8 changes the invoice prefix to `BILL`; cases after it (and I2, J11) show `BILL-<year>-...` numbers |
+| H (gates), I (files) | A (a quotation of yours) | I1 uses quotation 03; H3 to H6 switch features off and must be switched on again |
+| J (phone) | A to I done, or the same accounts on the phone | J7 repeats A9 on the phone |
 
 Rules to check on every screen (not repeated below): no page scrolls sideways at phone width (375 px) and dark mode stays readable; every
 status is written in words; money has two decimals, thousands separators and the document's currency; documents open with the keyboard.
@@ -42,17 +61,22 @@ Scopes: **own** = their own documents; **department** = everyone in the departme
 when the document was made); **branch** = everyone working there; **organization** = all. Customers, vendors, items, tax rates and
 settings are organization-wide. The Administrator holds none of the Sales permissions.
 
-| Account | Person | Sales rights | Can | Cannot |
+Emails end in `@meghna.test`; sections below write only the part before the `@`.
+
+| Account (email) | Person | Sales rights | Can | Cannot |
 |---|---|---|---|---|
-| `ho.sales` | Mitu Das | Sales Executive: customers view and manage; own quotations and invoices view and manage | Make and send own quotations, convert accepted ones, edit own draft invoices, add customers, contacts, notes, documents | Issue or void invoices, record payments, see others' documents, reports, settings |
-| `ctg.sales`, `syl.sales` | Shirin Akter, Mamun Mia | Sales Executive | The same for their own documents | The same |
-| `sales.head` | Tanvir Ahmed | Department Head: quotations and invoices view, manage, issue and void, and reports in the Sales department; customers; items, tax rates, settings | Everything about the department's documents, the catalogue and the settings | Record payments |
-| `ctg.manager`, `syl.manager` | Mahbub Alam, Anwar Hossain | Branch Manager: the same for their branch (no catalogue or settings) | Manage, issue, void and report on branch documents | Other branches; payments; settings |
-| `finance`, `payroll` | Jahid Hasan, Ruma Begum | Finance Officer: customers view; invoices view, payment record, reports, organization wide | See all invoices, record and reverse payments, reports | Quotations; make, issue or void invoices; settings |
-| `md`, `chairman` | Farida Rahman, Kamal Chowdhury | Management: reports, organization wide | Read the four reports and export CSV | Any list or document |
-| `hr.head` | Arif Hossain | Department Head level of the HR department | Catalogue, tax rates and settings (organization-wide grants); HR department documents (none exist) | Other departments' documents |
-| `admin` | (no employee) | Administrator: installation management only | Switch the module and its features on or off | Any Sales page or data (403) |
-| `ctg.ops`, `ctg.salesmanager` | Jamal Uddin, Rafiq Islam | none | Nothing in Sales (no menu entry) | Everything |
+| `ho.sales@meghna.test` | Mitu Das | Sales Executive: customers view and manage; own quotations and invoices view and manage | Make and send own quotations, convert accepted ones, edit own draft invoices, add customers, contacts, notes, documents | Issue or void invoices, record payments, see others' documents, reports, settings |
+| `ctg.sales@meghna.test`, `syl.sales@meghna.test` | Shirin Akter, Mamun Mia | Sales Executive | The same for their own documents | The same |
+| `sales.head@meghna.test` | Tanvir Ahmed | Department Head: quotations and invoices view, manage, issue and void, and reports in the Sales department; customers; items, tax rates, settings | Everything about the department's documents, the catalogue and the settings | Record payments |
+| `ctg.manager@meghna.test`, `syl.manager@meghna.test` | Mahbub Alam, Anwar Hossain | Branch Manager: the same for their branch (no catalogue or settings) | Manage, issue, void and report on branch documents | Other branches; payments; settings |
+| `finance@meghna.test` | Jahid Hasan | Finance Officer: customers view; invoices view, payment record, reports, organization wide | See all invoices, record and reverse payments, reports | Quotations; make, issue or void invoices; settings |
+| `payroll@meghna.test` | Ruma Begum | Payroll Officer **and** Finance Officer: the same Sales rights as `finance` | The same as `finance` | The same as `finance` |
+| `md@meghna.test`, `chairman@meghna.test` | Farida Rahman, Kamal Chowdhury | Management: reports, organization wide | Read the four reports and export CSV | Any list or document |
+| `hr.head@meghna.test` | Arif Hossain | Department Head level of the HR department (organization-wide catalogue and settings grants) | Items, tax rates and settings; HR department documents (none exist) | Other departments' documents |
+| `hr.officer@meghna.test` | Lima Khatun | none | Nothing in Sales (no menu entry) | Everything |
+| `admin@meghna.test` | (no employee) | Administrator: installation management only | Switch the module and its features on or off | Any Sales page or data (403) |
+| `ctg.salesmanager@meghna.test`, `syl.salesmanager@meghna.test`, `ctg.supervisor@meghna.test` | Rafiq Islam, Sharmin Nahar, the Operations Supervisor in Chattogram | none (the Line Manager level has no Sales rights) | Nothing in Sales (no menu entry) | Everything |
+| `ctg.ops@meghna.test`, `syl.ops@meghna.test` | Jamal Uddin, Ripon Das | none | Nothing in Sales (no menu entry) | Everything |
 
 ## A. Sales executive: customers and own quotations (`ho.sales`)
 
@@ -86,7 +110,8 @@ settings are organization-wide. The Administrator holds none of the Sales permis
 | B4 | Free lines of 33.33, 33.33 and 33.34, document discount 10 (amount), no tax | Total 90.00; the three shares are 3.33, 3.33 and 3.34 (check on the PDF or the line detail) |
 | B5 | Quantity 1.5, price 10.01, discount 0.02, tax VAT 5% | Gross 15.02, amount 15.00, tax 0.75, total **15.75** |
 | B6 | Try quantity 0; a discount larger than the line; a percentage of 120; a price with three decimals; no lines | Each is refused with a message on the field |
-| B7 | Choose currency USD on one quotation | The totals show USD; it appears in reports under USD, never added to BDT |
+| B7 | Three free lines of 70, 40 and 10 (VAT 15% on the first, none on the others is fine), document discount 40 (amount) | The shares are **23.34, 13.33 and 3.33** (the extra cent goes to the earlier line when remainders are equal); they add up to 40.00; total 80.00 plus the tax on the first line. The editor's live totals and the saved totals are the same |
+| B8 | Choose currency USD on one quotation | The totals show USD; it appears in reports under USD, never added to BDT |
 
 ## C. Quotation workflow (`ctg.sales`)
 
@@ -98,8 +123,9 @@ settings are organization-wide. The Administrator holds none of the Sales permis
 | C4 | Cancel the new draft; make another quotation | The cancelled number is **not** used again (the next number is one higher) |
 | C5 | Open 12 (converted) | No edit, send or cancel actions; it links to its invoice |
 | C6 | As `ctg.manager` open 09 (expired, Tania Sarker) and 05 (sent) | 09 shows Expired and offers Revise only; 05 shows Sent with Accept, Decline, Cancel, Revise |
-| C7 | As `ctg.manager` accept 05 | It becomes Accepted. (Past its valid-until date it would refuse: "past its valid until date") |
-| C8 | Expiry (needs time): make a quotation valid until today, send it, wait for the next worker run after midnight (or run `jobs_worker --once` on the day after) | It becomes Expired and the owner gets one notification "A quotation has expired" linking to it; running the job again sends nothing more. Quotation 04 (valid 15 days) expires after that many days |
+| C7 | As `ctg.manager` choose Record acceptance on 05 | It becomes Accepted. (Past its valid-until date it would refuse: "past its valid until date") |
+| C8 | Expiry (needs time). The demo quotations were made relative to the day the data was created: 05 is valid until 5 days after that day, 04 until 15 days after (read "Valid until" on the page). On the first day **after** such a date, run `~/.cache/orgflow/testenv/run-check.sh quotations` | The script prints the number expired (1 for 05, which belongs to Habib Rahman, who has no account, so nobody is told). For 04 (owner `syl.sales`) it also sends one notification "A quotation has expired" that links to it; running the script again prints `0` and sends nothing more. To test it earlier, make a quotation valid until today, send it, and run the script on the next day |
+| C9 | As `sales.head`: open quotation 08 (declined, Poly Rani, Sylhet Print House); in Customers deactivate Sylhet Print House; then choose Revise on 08 | Refused with a message on the customer ("This customer is no longer active."); no new quotation appears. Activate the customer again afterwards |
 
 ## D. Heads: documents in their scope (`sales.head`, `ctg.manager`, `syl.manager`)
 
@@ -117,6 +143,7 @@ settings are organization-wide. The Administrator holds none of the Sales permis
 | D10 | `ctg.manager` opens quotation 04 (Mamun, Sylhet) by its address | Not found |
 | D11 | `syl.manager` opens Invoices | Only the overdue invoice from quotation 13; it shows Overdue with "about 40 days" and its balance 92,400.00 |
 | D12 | `ctg.manager` opens Settings, Items, Tax rates | Items and tax rates can be read (document makers) but not changed; Settings is refused (403) |
+| D13 | `sales.head` opens Home on the **web** | A card "Open quotations" lists the sent quotations 03, 04 and 05 (plus any you sent) with the link "See all quotations (N waiting for an answer)"; the card disappears when none is sent. The phone Home has no such card (only "Overdue invoices") |
 
 ## E. Finance Officer: payments and receivables (`finance`; `payroll` has the same rights)
 
@@ -128,6 +155,7 @@ settings are organization-wide. The Administrator holds none of the Sales permis
 | E4 | Try a future date; try a date before the invoice date; method `bitcoin`; amount 0 | Each is refused with a message on its field |
 | E5 | Record 52,400.00 cash | Status **Paid**, balance 0.00; no more payments are accepted ("paid in full") |
 | E6 | Reverse the 52,400.00 payment with the reason "Cheque bounced" | A reversing entry (-52,400.00) appears; the original is marked reversed and unchanged; the invoice has a balance of 52,400.00 again (shown as Overdue) |
+| E6a | Repeat E6 on the phone or web a second time with another payment (record 1,000, reverse it) | The reversal works every time and never shows a server error; the server runs under its restricted database role, which cannot change a payment row, so this proves reversals are new entries |
 | E7 | Try to reverse the same payment again, or the reversal | Refused ("already reversed", "a reversal cannot be reversed") |
 | E8 | Try to void, edit or issue an invoice; open Quotations | No actions; the routes answer 403; no Quotations menu entry |
 | E9 | Open Reports > Aging | Customer rows by bucket: Surma Tea Estates in "31-60 days" with its remaining balance; Karnaphuli Shipping and Jamuna Foods in "Not yet due"; totals per currency |
@@ -160,6 +188,7 @@ Numbers assume the untouched demo data and no cases above run first (otherwise t
 | G6 | Change VAT 15% to 10%; open an old quotation | The old document still shows 15%; new lines use 10% |
 | G7 | Delete VAT 15% | Refused: in use; make it inactive instead |
 | G8 | Settings: invoice prefix `bill`, width 6; make and issue an invoice | Number `BILL-<year>-` followed by six digits continuing the sequence (not restarting); the example under the field shows the new format |
+| G8a | Add item `Special` and type the code `ITM-0011` yourself; then add two items without a code | The first is saved with your code; the next two get free codes (`ITM-0010`, then `ITM-0012`): a code taken by hand is skipped, never a permanent error |
 | G9 | Settings: prefix `9X`, prefix of 15 letters, width 2 or 9 | Each refused |
 | G10 | Settings: company name, address, tax id, footer, default terms; download a quotation PDF | The new company details and footer appear; the default terms are used by new documents |
 | G11 | `hr.head` opens Items, Tax rates, Settings, Quotations | Catalogue and settings work; the quotation list is empty (HR department has none) |
@@ -169,11 +198,12 @@ Numbers assume the untouched demo data and no cases above run first (otherwise t
 | # | Steps | Expected |
 |---|---|---|
 | H1 | `admin` opens the Sales pages and routes (parties, quotations, invoices, reports, settings, items) | Every one answers 403; the Modules page can switch Sales and its features |
-| H2 | `ctg.ops` and `ctg.salesmanager` look for Sales | No menu entry; every route answers 403 |
-| H3 | Switch off the Sales feature **Invoices** (Administration > Modules) | Invoice pages and routes answer "feature off"; quotations, customers and reports of quotations still work; Convert is refused |
-| H4 | Switch it on; switch off **Quotations** | Quotation pages and the expiry job stop; invoices work; related documents of quotations cannot be opened |
+| H2 | `ctg.ops`, `ctg.salesmanager` and `hr.officer` look for Sales | No menu entry; every route answers 403 |
+| H3 | Switch off the Sales feature **Invoices** (Administration > Modules) | Invoice pages and routes answer "feature off" (403); the invoice, aging and sales reports and their CSV also answer 403 (the quotation report still works); a customer's Activity lists quotations only; Convert is refused |
+| H4 | Switch it on; switch off **Quotations** | Quotation pages, the quotation report and the expiry job stop; invoices work and the invoice reports work; a customer's Activity lists invoices and payments only; related documents of quotations cannot be opened |
 | H5 | Switch off the Sales module | Every Sales page and route says the module is off (403); the data stays; switching on restores it |
 | H6 | Switch off **Customers and vendors** | Refused: Quotations and Invoices need it (switch them off first) |
+| H6a | With **Invoices** off, `md` opens Reports | Only the quotation report is offered; the others are not listed |
 | H7 | A document owned by someone else, opened by its address | Not found (never "forbidden") |
 
 ## I. Related documents (files)
@@ -184,15 +214,45 @@ Numbers assume the untouched demo data and no cases above run first (otherwise t
 | I2 | Attach a document to an **issued** invoice (as `sales.head`) | Allowed; the invoice itself is unchanged |
 | I3 | Attach a file uploaded for another purpose (for example an HR document) | Refused |
 | I4 | Remove the document | It is gone and cannot be downloaded by anyone |
+| I4a | As `ho.sales` attach a PDF to a draft invoice, then delete the draft invoice | The draft is deleted; the file can no longer be downloaded by anyone (its stored content is removed with it) |
 | I5 | Switch off the Quotations feature; open the file address of a quotation document | Refused until the feature is on again |
 
-## J. Phone only (when the Android screens land)
+## J. Android phone (same accounts; every section above can also run on the phone)
 
-| # | Steps | Expected |
-|---|---|---|
-| J1 | Download a quotation PDF and an invoice PDF | The system share sheet opens with the PDF; nothing stays in the app cache after sign-out |
-| J2 | Make a quotation with three lines on the phone | The totals update as lines change and match the web figures for the same input (cases B1 to B5) |
-| J3 | Administration parity: settings, items, tax rates and reports are available to the same roles as on the web | Same rights, same refusals |
+The phone has the same Sales screens as the web for the same rights: Me tab > **Sales** (Customers and vendors, Quotations, Invoices,
+Sales reports, Sales settings, each only with its right), and the Home card **Overdue invoices** (only while one is overdue). Sections A
+to I run on the phone with the same expected results; the cases below cover what is different on a phone.
+
+| # | Account | Steps | Expected |
+|---|---|---|---|
+| J1 | `ho.sales` | Me tab | Sales section with Customers and vendors and Quotations and Invoices; no Sales reports, no Sales settings |
+| J2 | `admin`, `ctg.ops`, `hr.officer` | Me tab | No Sales section; opening a Sales screen by its link shows "You do not have permission to open this page." |
+| J3 | `syl.manager` | Home | Card **Overdue invoices** lists the Surma Tea Estates invoice with "Overdue · N days late" and its balance; the card is absent for `ho.sales` (none of theirs is overdue) |
+| J4 | `ho.sales` | Customers > Jamuna Foods: tap the phone number, then a contact's Email and Call rows | The phone app opens with the number; the mail app opens with the address |
+| J5 | `ho.sales` | Customers > + New customer or vendor: switch off "Is a customer" and save | "Choose customer, vendor or both." under the switches; nothing is saved |
+| J6 | `ho.sales` | On Test Garments Ltd: Notes tab, add a note; Documents tab, attach a PDF from Files; open it; Remove (confirm) | The note appears with your name and has no edit; the PDF opens in the share sheet; after removal it is gone |
+| J7 | `ho.sales` | New quotation from the customer's page: line 1 Consulting, quantity 2; line 2 "Delivery", price 500; whole-document discount Percent 10 | Each line shows its total while you type in the sheet; **Totals while you edit** shows subtotal 7,500.00, discount 750.00, tax 945.00, total **7,695.00** (case A9) |
+| J8 | `ho.sales` | Save draft, then open it | The quotation shows the same totals as saved by the server; Edit, Send, Cancel quotation and Share PDF are offered |
+| J9 | `ho.sales` | Share PDF | The system share sheet opens with `QUO-<year>-000nn.pdf`; after sign-out no copy stays in the app |
+| J10 | `ho.sales` | Send; Record acceptance (type a note in the dialog); Convert to invoice | Each step asks for confirmation where the web does; Convert opens the **Draft invoice** with the same lines and total; there is no Issue button (no right) |
+| J11 | `sales.head` | Open that draft invoice; Issue (confirm) | The invoice gets `INV-<year>-…`; Edit disappears; Share PDF appears |
+| J12 | `finance` | Invoices > the issued invoice > Record payment | Amount is prefilled with the balance; a payment of 1,000 by Cash makes it **Partly paid**; recording more than the balance shows the server's message under Amount |
+| J13 | `finance` | Payments: Reverse (the confirm button stays off until a reason is typed) | A reversal row appears and the original is marked Reversed; the balance goes back up |
+| J14 | `sales.head` | Void invoice on an invoice with no payments | The confirm button stays off until a reason is typed; afterwards the page says "This invoice is void." with the reason, and keeps the number |
+| J15 | `md` | Me > Sales reports: each report kind, Share CSV | Rates show on the quotation report; currencies are on separate rows; Share CSV opens the share sheet with the CSV text |
+| J16 | `sales.head` | Me > Sales settings: Documents tab (change the invoice prefix), Items tab (open a used item), Tax rates tab | Saving shows "Saved." and the example number changes; a used item says it is on documents and offers no Remove; a tax rate can be added and switched off |
+| J17 | `hr.head` | Sales settings | All three tabs; Quotations show none |
+| J18 | `finance` | Invoice > Record payment, read the date field | The payment date is **today in the organization's time zone**, even when the phone's own date is a day ahead; saving it is accepted (no "cannot be in the future") |
+| J19 | `md` | Me > Sales reports | The year of the default period is the organization's current year |
+| J20 | any | Switch the phone to dark mode and back | Every Sales screen stays readable; every status is written in words |
+
+## Notes on dependencies between cases
+
+- A3 creates `PTY-00009`; B, I and J use it. A8 creates `QUO-<year>-00014`; A9 to A15 continue with it.
+- C2 creates a draft invoice that D9 lists. D2 issues the demo draft invoice, so D5 and D6 follow it, and later invoice numbers shift by one.
+- E2 to E6 change the overdue demo invoice; F3 and F4, E9 and J3 describe it **before** E2 (after E5 it is Paid, after E6 it is Overdue again).
+- G8 changes the invoice prefix to `BILL`; undo it (prefix `INV`) before sections that quote `INV-` numbers, or read them as `BILL-`.
+- H3 to H6 switch features off: switch them on again before the next case.
 
 ## What the computer already checks (for the record, not a replacement for the steps above)
 
@@ -200,8 +260,8 @@ Line arithmetic table (rounding, shares of a document discount, tax per line); n
 of the organization zone and after cancel, void and deleted drafts; issued invoices refused for edits and deletes in the service **and in
 the database**; payments append-only for the runtime role; void rules; conversion and re-opening; payment status, overpayment, reversal; overdue and
 the aging buckets; expiry once; PDF with 60 lines (several pages, header on each) and escaping; scopes and 404s; the Administrator sees nothing; module and
-feature gates (API, service, job, files); CSV formula safety; every route in the authorization matrix (about 300 cases); the same number of queries for lists and
-reports whatever the row count.
+feature gates (API, service, job, files); CSV formula safety; every route in the authorization matrix (about 300 cases); the same number of queries for lists, the item and tax-rate catalogue and
+reports whatever the row count; payment reversal under the restricted database role; two payments or two reversals at once; the tie rule of document-discount shares; frozen void invoices and lines that cannot leave an issued invoice; reports and activity following the feature switches.
 
 ## Limits you will notice (by design, not bugs)
 

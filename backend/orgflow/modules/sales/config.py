@@ -227,6 +227,9 @@ def update_tax_rate(
 
 
 def tax_in_use(tax: TaxRate) -> bool:
+    """The list queries annotate ``in_use`` (see selectors); a single object asks here."""
+    if hasattr(tax, "in_use"):
+        return bool(tax.in_use)
     return (
         QuotationLine.objects.filter(tax_rate=tax).exists()
         or InvoiceLine.objects.filter(tax_rate=tax).exists()
@@ -271,7 +274,12 @@ def item_snapshot(i: Item) -> dict[str, Any]:
 
 
 def _next_item_code() -> str:
-    return f"ITM-{base.next_sequence('ITM', 0):04d}"
+    """The next free automatic code. A code someone typed by hand is skipped, never repeated."""
+    for _ in range(1000):
+        code = f"ITM-{base.next_sequence('ITM', 0):04d}"
+        if not Item.objects.filter(code__iexact=code).exists():
+            return code
+    raise Conflict("No free item code was found. Enter a code yourself.")
 
 
 def _clean_item(data: Mapping[str, Any], *, creating: bool) -> dict[str, Any]:
@@ -422,6 +430,8 @@ def update_item(item_id: Any, data: Mapping[str, Any], *, actor: Actor = SYSTEM_
 
 
 def item_in_use(item: Item) -> bool:
+    if hasattr(item, "in_use"):
+        return bool(item.in_use)
     return (
         QuotationLine.objects.filter(item=item).exists()
         or InvoiceLine.objects.filter(item=item).exists()

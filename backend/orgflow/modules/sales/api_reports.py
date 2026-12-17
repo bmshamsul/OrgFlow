@@ -15,7 +15,7 @@ from orgflow.common.api import choice_param, date_param, params, plain, query, u
 from orgflow.common.errors import InvalidFilter
 from orgflow.common.schema import error_response
 from orgflow.modules.accounts.interface import resolve
-from orgflow.modules.modules.interface import DeclaredAPIView, RequiresPermission
+from orgflow.modules.modules.interface import DeclaredAPIView, RequiresPermission, ensure_enabled
 from orgflow.modules.sales import base, policies, reports, selectors
 from orgflow.modules.sales.models import InvoiceLine
 
@@ -85,6 +85,7 @@ def _reach(request: Request, queryset: Any) -> Any:
 
 
 def quotation_report(request: Request, extra: frozenset[str] = frozenset()) -> dict[str, Any]:
+    ensure_enabled(base.MODULE, base.QUOTATIONS)
     found = query(request, _FILTERS | extra)
     group = choice_param(found, "group", reports.QUOTATION_GROUPS, "status")
     queryset = _narrow(
@@ -102,12 +103,14 @@ def _invoice_queryset(request: Request, found: Any, *, period: bool) -> Any:
 
 
 def invoice_report(request: Request, extra: frozenset[str] = frozenset()) -> dict[str, Any]:
+    ensure_enabled(base.MODULE, base.INVOICES)
     found = query(request, _FILTERS | extra)
     group = choice_param(found, "group", reports.INVOICE_GROUPS, "status")
     return reports.invoices(_invoice_queryset(request, found, period=True), group)
 
 
 def aging_report(request: Request, extra: frozenset[str] = frozenset()) -> dict[str, Any]:
+    ensure_enabled(base.MODULE, base.INVOICES)
     # Receivables are as of today: a period or a grouping in the query (as when exporting with the
     # parameters of another report) is accepted and ignored.
     found = query(request, _FILTERS | extra)
@@ -115,6 +118,7 @@ def aging_report(request: Request, extra: frozenset[str] = frozenset()) -> dict[
 
 
 def sales_report(request: Request, extra: frozenset[str] = frozenset()) -> dict[str, Any]:
+    ensure_enabled(base.MODULE, base.INVOICES)
     found = query(request, _FILTERS | extra)
     group = choice_param(found, "group", reports.SALES_GROUPS, "month")
     queryset = _invoice_queryset(request, found, period=True).exclude(status__in=("draft", "void"))

@@ -2,12 +2,13 @@
 rows they hold."""
 
 from typing import Any
+from uuid import uuid4
 
 import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
-from orgflow.modules.sales import invoices, parties, quotations
+from orgflow.modules.sales import config, invoices, parties, quotations
 from tests.sales_world import SalesWorld, V
 
 pytestmark = pytest.mark.django_db
@@ -29,6 +30,8 @@ def grow(sw: SalesWorld, rounds: int) -> None:
         user = sw.user(who)
         party = parties.create_party({"name": f"Customer {i}-{who}"}, user=sw.user("alice"))
         parties.add_contact(party.pk, {"name": "Main"}, user=sw.user("alice"))
+        config.create_item({"name": f"Item {uuid4().hex[:8]}", "unit_price": "10"})
+        config.create_tax_rate({"name": f"Rate {uuid4().hex[:8]}", "percent": "3"})
         lines = [
             {"item_id": str(sw.design.pk), "quantity": "2"},
             {"item_id": str(sw.laptop.pk), "quantity": "1"},

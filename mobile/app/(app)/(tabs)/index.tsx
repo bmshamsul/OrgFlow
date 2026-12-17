@@ -20,6 +20,7 @@ import {
 } from "../../../src/format";
 import { CheckCard } from "../../../src/attendance/CheckCard";
 import { MyOpenClaimsCard } from "../../../src/finance/HomeCard";
+import { OverdueInvoicesCard } from "../../../src/sales/HomeCard";
 import { MyTasksTodayCard } from "../../../src/work/HomeCard";
 import { AwayTodayCard, MyLeaveCard, PendingApprovalsCard } from "../../../src/leave/HomeCards";
 import { accessFor } from "../../../src/navigation";
@@ -149,6 +150,7 @@ export default function Home() {
       <AwayTodayCard />
       <MyTasksTodayCard />
       <MyOpenClaimsCard />
+      <OverdueInvoicesCard />
 
       {access.directory ? <Dashboard summary={summary} failed={summaryFailed} /> : null}
 

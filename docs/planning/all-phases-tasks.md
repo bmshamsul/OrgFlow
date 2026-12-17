@@ -1,6 +1,6 @@
 # OrgFlow: all phases and tasks
 
-Status as of 2026-12-16 (night). Test cases: `docs/testing/test-cases-phase-3-payroll.md`, `test-cases-phase-4.md`, `test-cases-phase-5-finance.md`. Updated by Kiro after each milestone. Sources: `docs/product/product-roadmap.md`
+Status as of 2026-12-17. Test cases: `docs/testing/test-cases-phase-3-payroll.md`, `test-cases-phase-4.md`, `test-cases-phase-5-finance.md`, `test-cases-phase-6-sales.md`. Updated by Kiro after each milestone. Sources: `docs/product/product-roadmap.md`
 (phases) and `docs/product/feature-catalogue.md` (feature IDs). Clients: W = web, M = Android (iOS later).
 
 Legend: **Done** (built, tested, merged into `main`) · **In progress** · **Waiting** (needs a PO decision or
@@ -16,7 +16,7 @@ input) · **Planned** (not started).
 | 3 | Payroll | Built, ready for the PO's test (2026-12-16; not merged) |
 | 4 | Requisitions, tasks, projects, forms | Built, ready for the PO's test (2026-12-16; not merged) |
 | 5 | Finance | Built, ready for the PO's test (2026-12-17; not merged) |
-| 6 | Sales and business records | Planned |
+| 6 | Sales and business records | Built on backend, web and Android; reviewed; ready for the PO's test (2026-12-17; not merged) |
 | 7 | Communication and collaboration | Planned |
 | 8 | Reports consolidation and release hardening | Planned |
 | Later | Deployment on Ubuntu, iOS app, per-client app builds | Waiting (PO: after the initial phases) |
@@ -96,13 +96,20 @@ Plan: `phase-5-implementation-plan.md`; test cases: `docs/testing/test-cases-pha
 | Budgets per department, allocation and utilization | FIN-07..09 | Built | Backend built |
 | Employee advances and reimbursements (recorded in Finance, no payroll deduction: DR-31 working assumption) | FIN-10, FIN-11 | Built (advances repaid by recording repayments; no payroll deduction) | Backend built |
 
-## Phase 6: Sales and business records (Planned)
+## Phase 6: Sales and business records (Built, waiting for the PO's test)
 
-| Task | IDs |
-|---|---|
-| Quotations: customer, items, discounts and taxes, PDF, status and history | SAL-01..05, RPT-08 |
-| Invoices: creation, payment information, PDF, history | SAL-06..09, RPT-09 |
-| Customers and vendors: profiles, contacts, documents, related records, activity | SAL-10..14 |
+Plan and assumptions: `phase-6-implementation-plan.md`; test cases (one document, cases per role, web and phone): `docs/testing/test-cases-phase-6-sales.md`.
+
+| Task | IDs | Status |
+|---|---|---|
+| Quotations: customer, items, discounts and taxes, numbering, status and history, revise, convert, expiry job | SAL-01..05 | Built (backend, web, Android) |
+| Quotation PDF and quotation report with acceptance and conversion rates | SAL-05, RPT-08 | Built |
+| Invoices: draft, issue (frozen in the database too), void, copy, payments with reversing entries, overdue computed | SAL-06..09 | Built (backend, web, Android) |
+| Invoice PDF, invoice, aging and sales reports, CSV | SAL-09, RPT-09 | Built |
+| Customers and vendors: profiles, contacts, notes, documents, related records, activity | SAL-10..14 | Built (backend, web, Android) |
+| Items and tax rates, numbering and company settings | SAL-02, SAL-03 | Built |
+| Review round 1: payment reversal under the restricted database role, discount-share tie rule, expiry notice access, catalogue queries, inactive customers, void and line guards in the database, feature gates on reports and activity, empty price, saved tax percent, organization date on the phone | | Fixed (2026-12-17) |
+| Open for the PO: credit notes, fiscal year, Bengali PDF font (DR-17), e-mail delivery, an "Open quotations" card on the phone Home | plan section 14 | Waiting |
 
 ## Phase 7: Communication and collaboration (Planned)
 

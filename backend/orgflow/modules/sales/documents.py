@@ -106,11 +106,14 @@ def document_currency(raw: Any, party: Party) -> str:
     return found
 
 
-def discount_fields(data: Mapping[str, Any]) -> tuple[str, Decimal]:
-    kind = data.get("discount_type", "amount")
+def discount_fields(
+    data: Mapping[str, Any], current: tuple[str, Decimal] | None = None
+) -> tuple[str, Decimal]:
+    """The discount type and value of a request; what the request leaves out stays as it is."""
+    kind = data.get("discount_type", current[0] if current else "amount")
     if kind not in calc_types():
         raise base.fail("discount_type", "INVALID", "Choose percent or amount.")
-    value = base.decimal(data.get("discount_value", 0), "discount_value")
+    value = base.decimal(data.get("discount_value", current[1] if current else 0), "discount_value")
     if kind == "percent" and value > Decimal("100"):
         raise base.fail("discount_value", "INVALID", "A percentage is between 0 and 100.")
     return kind, value

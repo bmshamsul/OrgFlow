@@ -51,6 +51,7 @@ import {
   leaveAccess,
 } from "../../../src/features";
 import { financeAccess } from "../../../src/finance/access";
+import { salesAccess } from "../../../src/sales/access";
 import { hrAccess } from "../../../src/hr/access";
 import { payrollAccess } from "../../../src/payroll/access";
 import { workAccess } from "../../../src/work/access";
@@ -86,6 +87,7 @@ export default function Profile() {
   const payroll = payrollAccess(me);
   const work = workAccess(me);
   const finance = financeAccess(me);
+  const sales = salesAccess(me);
   const workflows = canManageWorkflows(me);
   const name = fullNameOf(me);
   const employee = me?.employee;
@@ -512,6 +514,58 @@ export default function Profile() {
                 subtitle={t("finMenuReportsHint")}
                 onPress={() => router.push("/finance/reports")}
                 testID="open-finance-reports"
+              />
+            ) : null}
+          </ListGroup>
+        </SectionCard>
+      ) : null}
+
+      {sales.any ? (
+        <SectionCard title={t("salSection")} padded={false} testID="section-sales">
+          <ListGroup>
+            {sales.parties ? (
+              <ListRow
+                icon={Building2}
+                title={t("salMenuParties")}
+                subtitle={t("salMenuPartiesHint")}
+                onPress={() => router.push("/sales/customers")}
+                testID="open-parties"
+              />
+            ) : null}
+            {sales.quotations ? (
+              <ListRow
+                icon={FileText}
+                title={t("salMenuQuotations")}
+                subtitle={t("salMenuQuotationsHint")}
+                onPress={() => router.push("/sales/quotations")}
+                testID="open-quotations"
+              />
+            ) : null}
+            {sales.invoices ? (
+              <ListRow
+                icon={Receipt}
+                title={t("salMenuInvoices")}
+                subtitle={t("salMenuInvoicesHint")}
+                onPress={() => router.push("/sales/invoices")}
+                testID="open-invoices"
+              />
+            ) : null}
+            {sales.reports ? (
+              <ListRow
+                icon={FileBarChart}
+                title={t("salMenuReports")}
+                subtitle={t("salMenuReportsHint")}
+                onPress={() => router.push("/sales/reports")}
+                testID="open-sales-reports"
+              />
+            ) : null}
+            {sales.settings ? (
+              <ListRow
+                icon={SlidersHorizontal}
+                title={t("salMenuSettings")}
+                subtitle={t("salMenuSettingsHint")}
+                onPress={() => router.push("/sales/settings")}
+                testID="open-sales-settings"
               />
             ) : null}
           </ListGroup>

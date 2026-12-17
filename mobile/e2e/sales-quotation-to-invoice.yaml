@@ -1,0 +1,225 @@
+# Sales (Phase 6): a salesperson makes a quotation with two lines (one from the catalogue, one typed),
+# checks the live totals, sends it, records that the customer accepted, converts it to an invoice and
+# issues it (the invoice gets its number). Run by scripts/e2e-mobile.sh before sales-payment.yaml.
+# Env: SERVER, HOST, EMAIL and PASSWORD (the salesperson).
+# Needs: the sales module on; the customer "Maestro Buyer" (currency BDT), the item "Maestro Consulting"
+# (1000 per day, tax Maestro VAT 15%); the salesperson holding the sales permissions.
+appId: dev.orgflow.mobile
+---
+- launchApp:
+    clearState: true
+- runFlow: connect-and-sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: "section-profile"
+    timeout: 20000
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: "section-profile"
+      - extendedWaitUntil:
+          visible:
+            id: "me"
+          timeout: 5000
+- scrollUntilVisible:
+    element:
+      id: "open-quotations"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "open-quotations"
+- extendedWaitUntil:
+    visible:
+      id: "quotations"
+    timeout: 15000
+- tapOn:
+    id: "quotation-new"
+- extendedWaitUntil:
+    visible:
+      id: "doc-customer"
+    timeout: 15000
+# The customer is found by the server's search.
+- tapOn:
+    id: "doc-customer"
+- extendedWaitUntil:
+    visible: "Maestro Buyer"
+    timeout: 15000
+- tapOn: "Maestro Buyer"
+# The primary contact fills in once the customer is loaded; the lines are below the fold.
+- extendedWaitUntil:
+    visible: "Mina Chowdhury"
+    timeout: 10000
+# Line 1: the catalogue item, quantity 2.
+- scrollUntilVisible:
+    element:
+      id: "doc-add-line"
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: "doc-add-line"
+- extendedWaitUntil:
+    visible:
+      id: "line-item"
+    timeout: 10000
+- tapOn:
+    id: "line-item"
+- tapOn: "Maestro Consulting"
+- extendedWaitUntil:
+    visible:
+      id: "line-quantity"
+    timeout: 10000
+- tapOn:
+    id: "line-quantity"
+- eraseText: 5
+- inputText: "2"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "line-done"
+    direction: DOWN
+    timeout: 10000
+- assertVisible: "Total: BDT 2,300.00"
+- tapOn:
+    id: "line-done"
+- scrollUntilVisible:
+    element:
+      id: "doc-line-0"
+    direction: DOWN
+    timeout: 10000
+# Line 2: typed by hand, 500, no tax.
+- scrollUntilVisible:
+    element:
+      id: "doc-add-line"
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: "doc-add-line"
+- extendedWaitUntil:
+    visible:
+      id: "line-description"
+    timeout: 10000
+- tapOn:
+    id: "line-description"
+- inputText: "Site survey"
+- hideKeyboard
+- tapOn:
+    id: "line-price"
+- inputText: "500"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "line-done"
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: "line-done"
+- scrollUntilVisible:
+    element:
+      id: "doc-line-1"
+    direction: DOWN
+    timeout: 10000
+# The live totals match the server's arithmetic: 2,000 + 500 = 2,500; tax 300; total 2,800.
+- scrollUntilVisible:
+    element:
+      id: "live-totals"
+    direction: DOWN
+    timeout: 10000
+- scrollUntilVisible:
+    element: "Total: BDT 2,800.00"
+    direction: DOWN
+    timeout: 10000
+- assertVisible: "Subtotal: BDT 2,500.00"
+- assertVisible: "Tax: BDT 300.00"
+- assertVisible: "Total: BDT 2,800.00"
+- takeScreenshot: sales-01-editor
+# Swipe in the left margin: a swipe that starts on a text field (the discount, notes or terms) is
+# taken by the field and does not scroll the page.
+- repeat:
+    while:
+      notVisible:
+        id: "doc-save"
+    times: 8
+    commands:
+      - swipe:
+          start: "3%, 80%"
+          end: "3%, 30%"
+          duration: 400
+- tapOn:
+    id: "doc-save"
+- extendedWaitUntil:
+    visible:
+      id: "quotation"
+    timeout: 20000
+- assertVisible: "QUO-.*"
+# The saved totals are the same.
+- scrollUntilVisible:
+    element:
+      id: "doc-total"
+    direction: DOWN
+    timeout: 10000
+- assertVisible: "Total: BDT 2,800.00"
+- takeScreenshot: sales-02-draft
+- scrollUntilVisible:
+    element:
+      id: "quotation-send"
+    direction: UP
+    timeout: 10000
+- tapOn:
+    id: "quotation-send"
+- extendedWaitUntil:
+    visible:
+      id: "quotation-accept"
+    timeout: 15000
+- tapOn:
+    id: "quotation-accept"
+- extendedWaitUntil:
+    visible:
+      id: "quotation-ask-accept"
+    timeout: 5000
+- tapOn:
+    id: "quotation-ask-accept-confirm"
+- extendedWaitUntil:
+    visible:
+      id: "quotation-convert"
+    timeout: 15000
+- takeScreenshot: sales-03-accepted
+- tapOn:
+    id: "quotation-convert"
+- extendedWaitUntil:
+    visible:
+      id: "invoice"
+    timeout: 20000
+- assertVisible: "Draft invoice"
+- scrollUntilVisible:
+    element:
+      id: "doc-total"
+    direction: DOWN
+    timeout: 10000
+- assertVisible: "Total: BDT 2,800.00"
+# Issue: the invoice gets its number and is fixed.
+- scrollUntilVisible:
+    element:
+      id: "invoice-issue"
+    direction: UP
+    timeout: 10000
+- tapOn:
+    id: "invoice-issue"
+- extendedWaitUntil:
+    visible:
+      id: "invoice-confirm-issue"
+    timeout: 5000
+- tapOn:
+    id: "invoice-confirm-issue-confirm"
+- extendedWaitUntil:
+    visible: "INV-.*"
+    timeout: 15000
+- assertNotVisible:
+    id: "invoice-edit"
+- scrollUntilVisible:
+    element:
+      id: "invoice-balance"
+    direction: DOWN
+    timeout: 10000
+- assertVisible: "Balance due: BDT 2,800.00"
+- takeScreenshot: sales-04-issued

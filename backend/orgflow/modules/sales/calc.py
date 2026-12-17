@@ -17,7 +17,7 @@ Document totals are sums of the rounded line figures, never a rounding of a sum.
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 CENT = Decimal("0.01")
 HUNDRED = Decimal("100")
@@ -82,17 +82,22 @@ def _discount(
 
 
 def _shares(nets: Sequence[Decimal], discount: Decimal) -> list[Decimal]:
-    """``discount`` shared over ``nets`` in cents, by largest remainder."""
-    total = sum(nets, ZERO)
-    if discount == 0 or total == 0:
+    """``discount`` shared over ``nets`` in whole cents, by largest remainder.
+
+    Exact integer arithmetic: equal remainders go to the earlier line (the clients do the same).
+    """
+    cents_nets = [int(n / CENT) for n in nets]
+    total = sum(cents_nets)
+    d = int(discount / CENT)
+    if d == 0 or total == 0:
         return [ZERO for _ in nets]
-    exact = [discount * n / total for n in nets]
-    floors = [e.quantize(CENT, rounding=ROUND_DOWN) for e in exact]
-    left = int(((discount - sum(floors, ZERO)) / CENT).to_integral_value())
-    order = sorted(range(len(nets)), key=lambda i: (-(exact[i] - floors[i]), i))
+    products = [d * c for c in cents_nets]
+    floors = [p // total for p in products]
+    left = d - sum(floors)
+    order = sorted(range(len(nets)), key=lambda i: (-(products[i] % total), i))
     for i in order[:left]:
-        floors[i] += CENT
-    return floors
+        floors[i] += 1
+    return [Decimal(f) * CENT for f in floors]
 
 
 def compute(

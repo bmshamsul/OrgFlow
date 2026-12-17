@@ -5,6 +5,7 @@ in their own quotation and invoice scopes, notes and party documents with the pa
 from typing import Any
 
 from orgflow.modules.accounts.interface import user_labels
+from orgflow.modules.modules.interface import current
 from orgflow.modules.sales import attachments, base, policies, selectors
 from orgflow.modules.sales.models import History, InvoicePayment, Party, PartyNote
 
@@ -26,19 +27,24 @@ def _event(
 def party_timeline(party: Party, user: Any) -> list[dict[str, Any]]:
     events: list[dict[str, Any]] = []
     today = base.today()
+    state = current().state
     quotes = (
         list(selectors.visible_quotations(user).filter(party=party))
-        if any(policies.holds(user, c) for c in policies.QUOTATION_READ)
+        if state.is_feature_enabled(base.QUOTATIONS)
+        and any(policies.holds(user, c) for c in policies.QUOTATION_READ)
         else []
     )
     invoices = (
         list(selectors.visible_invoices(user, today).filter(party=party))
-        if any(policies.holds(user, c) for c in policies.INVOICE_READ)
+        if state.is_feature_enabled(base.INVOICES)
+        and any(policies.holds(user, c) for c in policies.INVOICE_READ)
         else []
     )
     by_id: dict[Any, Any] = {q.pk: q for q in quotes} | {i.pk: i for i in invoices}
     history = list(
-        History.objects.filter(subject_id__in=list(by_id)).order_by("-created_at")[:LIMIT]
+        History.objects.filter(
+            subject_type__in=(base.QUOTATION, base.INVOICE), subject_id__in=list(by_id)
+        ).order_by("-created_at")[:LIMIT]
     )
     payments = list(
         InvoicePayment.objects.filter(invoice_id__in=[i.pk for i in invoices]).order_by(

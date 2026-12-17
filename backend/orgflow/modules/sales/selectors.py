@@ -3,10 +3,30 @@
 import datetime as dt
 from typing import Any
 
-from django.db.models import Case, CharField, F, QuerySet, Value, When
+from django.db.models import (
+    BooleanField,
+    Case,
+    CharField,
+    Exists,
+    ExpressionWrapper,
+    F,
+    OuterRef,
+    Q,
+    QuerySet,
+    Value,
+    When,
+)
 
 from orgflow.modules.sales import policies
-from orgflow.modules.sales.models import Invoice, Item, Party, Quotation, TaxRate
+from orgflow.modules.sales.models import (
+    Invoice,
+    InvoiceLine,
+    Item,
+    Party,
+    Quotation,
+    QuotationLine,
+    TaxRate,
+)
 
 OPEN_INVOICE = ("issued", "partly_paid")
 
@@ -58,10 +78,23 @@ def parties() -> QuerySet[Party]:
 
 
 def items(*, include_inactive: bool) -> QuerySet[Item]:
-    found = Item.objects.select_related("default_tax")
+    found = Item.objects.select_related("default_tax").annotate(
+        in_use=ExpressionWrapper(
+            Q(Exists(QuotationLine.objects.filter(item=OuterRef("pk"))))
+            | Q(Exists(InvoiceLine.objects.filter(item=OuterRef("pk")))),
+            output_field=BooleanField(),
+        )
+    )
     return found if include_inactive else found.filter(is_active=True)
 
 
 def tax_rates(*, include_inactive: bool) -> QuerySet[TaxRate]:
-    found = TaxRate.objects.all()
+    found = TaxRate.objects.annotate(
+        in_use=ExpressionWrapper(
+            Q(Exists(QuotationLine.objects.filter(tax_rate=OuterRef("pk"))))
+            | Q(Exists(InvoiceLine.objects.filter(tax_rate=OuterRef("pk"))))
+            | Q(Exists(Item.objects.filter(default_tax=OuterRef("pk")))),
+            output_field=BooleanField(),
+        )
+    )
     return found if include_inactive else found.filter(is_active=True)

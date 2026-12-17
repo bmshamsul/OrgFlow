@@ -1,6 +1,7 @@
 import { adminEn } from "./strings.admin";
 import { attendanceEn } from "./strings.attendance";
 import { financeEn } from "./strings.finance";
+import { salesEn } from "./strings.sales";
 import { hrEn } from "./strings.hr";
 import { leaveEn } from "./strings.leave";
 import { jobsEn } from "./strings.jobs";
@@ -238,6 +239,7 @@ const en = {
   ...payrollEn,
   ...workEn,
   ...financeEn,
+  ...salesEn,
 } as const;
 
 export type MessageKey = keyof typeof en;

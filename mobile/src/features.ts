@@ -99,6 +99,13 @@ export function routeForLink(link: string): string | null {
   const budget = /^\/finance\/budgets\/([^/?#]+)$/.exec(link);
   if (budget) return `/finance/budget/${budget[1]}`;
   if (link === "/finance/reimbursements") return "/finance/payable";
+  // Sales: a quotation, an invoice, a customer.
+  const quotation = /^\/sales\/quotations\/([^/?#]+)$/.exec(link);
+  if (quotation) return `/sales/quotation/${quotation[1]}`;
+  const invoice = /^\/sales\/invoices\/([^/?#]+)$/.exec(link);
+  if (invoice) return `/sales/invoice/${invoice[1]}`;
+  const customer = /^\/sales\/customers\/([^/?#]+)$/.exec(link);
+  if (customer) return `/sales/customer/${customer[1]}`;
   return null;
 }
 

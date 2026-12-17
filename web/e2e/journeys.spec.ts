@@ -3025,6 +3025,35 @@ test("finance records a partial and then a final payment", async ({ browser, pro
   await finance.context().close();
 });
 
+test("finance reverses a payment with a reason and pays it again", async ({
+  browser,
+  problems,
+}) => {
+  const finance = await signedInPage(browser, HR, problems);
+  await finance.goto(invoiceUrl);
+  await expect(finance.getByText("Paid", { exact: true }).first()).toBeVisible();
+  // The reversal runs as the application's database role, which cannot update a payment row.
+  await finance
+    .getByRole("row")
+    .filter({ hasText: `TT-${run}` })
+    .getByRole("button", { name: /^Reverse/ })
+    .click();
+  const dialog = finance.getByRole("dialog");
+  await expect(dialog.getByRole("button", { name: "Reverse", exact: true })).toBeVisible();
+  await dialog.getByLabel("Reason").fill(`Bounced ${run}`);
+  await dialog.getByRole("button", { name: "Reverse", exact: true }).click();
+  await expect(finance.getByText("Reversed", { exact: true }).first()).toBeVisible();
+  await expect(finance.getByText("Partly paid", { exact: true }).first()).toBeVisible();
+  await expectAccessible(finance);
+  // The balance is open again; paying it brings the invoice back to Paid.
+  await finance.getByRole("button", { name: "Record payment" }).click();
+  const again = finance.getByRole("dialog");
+  await expect(again.getByLabel("Amount")).toHaveValue("1000.00");
+  await again.getByRole("button", { name: "Save payment" }).click();
+  await expect(finance.getByText("Paid", { exact: true }).first()).toBeVisible();
+  await finance.context().close();
+});
+
 test("an invoice is copied, issued and voided with a reason", async ({ browser, problems }) => {
   const rep = await signedInPage(browser, EMPLOYEE, problems);
   await rep.goto(invoiceUrl);

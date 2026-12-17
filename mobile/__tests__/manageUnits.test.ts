@@ -21,6 +21,7 @@ import { leaveEn } from "../src/strings.leave";
 import { manageEn } from "../src/strings.manage";
 import { payrollEn } from "../src/strings.payroll";
 import { pushEn } from "../src/strings.push";
+import { salesEn } from "../src/strings.sales";
 import { workEn } from "../src/strings.work";
 
 describe("strings", () => {
@@ -38,6 +39,7 @@ describe("strings", () => {
       "strings.payroll.ts": payrollEn,
       "strings.work.ts": workEn,
       "strings.finance.ts": financeEn,
+      "strings.sales.ts": salesEn,
     };
     for (const [file, dictionary] of Object.entries(dictionaries))
       for (const key of Object.keys(dictionary)) {

@@ -119,6 +119,23 @@ export default function SignedInLayout() {
         <Stack.Screen name="finance/budget/[id]" options={{ title: t("finBudgetScreen") }} />
         <Stack.Screen name="finance/categories" options={{ title: t("finMenuCategories") }} />
         <Stack.Screen name="finance/reports" options={{ title: t("finMenuReports") }} />
+        <Stack.Screen name="sales/customers/index" options={{ title: t("salPartiesTitle") }} />
+        <Stack.Screen name="sales/customers/new" options={{ title: t("salNewPartyTitle") }} />
+        <Stack.Screen name="sales/customers/edit" options={{ title: t("salEditPartyTitle") }} />
+        <Stack.Screen name="sales/customer/[id]" options={{ title: t("salPartyScreen") }} />
+        <Stack.Screen name="sales/quotations/index" options={{ title: t("salQuotationsTitle") }} />
+        <Stack.Screen name="sales/quotations/new" options={{ title: t("salNewQuotationTitle") }} />
+        <Stack.Screen
+          name="sales/quotations/edit"
+          options={{ title: t("salEditQuotationTitle") }}
+        />
+        <Stack.Screen name="sales/quotation/[id]" options={{ title: t("salQuotationScreen") }} />
+        <Stack.Screen name="sales/invoices/index" options={{ title: t("salInvoicesTitle") }} />
+        <Stack.Screen name="sales/invoices/new" options={{ title: t("salNewInvoiceTitle") }} />
+        <Stack.Screen name="sales/invoices/edit" options={{ title: t("salEditInvoiceTitle") }} />
+        <Stack.Screen name="sales/invoice/[id]" options={{ title: t("salInvoiceScreen") }} />
+        <Stack.Screen name="sales/reports" options={{ title: t("salReportsTitle") }} />
+        <Stack.Screen name="sales/settings" options={{ title: t("salSettingsTitle") }} />
         <Stack.Screen name="projects/index" options={{ title: t("prjTitle") }} />
         <Stack.Screen name="projects/new" options={{ title: t("prjNew") }} />
         <Stack.Screen name="projects/report" options={{ title: t("prjReport") }} />

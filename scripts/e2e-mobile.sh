@@ -318,4 +318,28 @@ echo "== flow: finance: an employee asks for an advance, the line manager approv
 "$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e PASSWORD="$PASSWORD" -e APPROVER_EMAIL="$ADMIN_EMAIL" finance-advance-approve.yaml
 echo "== flow: finance: the finance officer pays the approved claim and the approved advance"
 "$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$FINANCE_EMAIL" -e PASSWORD="$PASSWORD" finance-pay.yaml
+# Sales (Phase 6): the module is switched on only now. One tax rate, one catalogue item and one customer
+# with a contact (currency BDT, as the organization's). The employee (E00003) gets one access level with
+# every sales right for the flows: quotation to invoice and payment. No demo documents: the flows make them.
+ORGFLOW_DB_USER=orgflow_migrator manage shell -v0 -c "
+from orgflow.modules.accounts.models import Permission, Role, RolePermission, User, UserRole
+from orgflow.modules.audit.services import SYSTEM_ACTOR
+from orgflow.modules.modules import services as module_services
+from orgflow.modules.sales import config as sales_config, parties
+module_services.set_module('sales', True, actor=SYSTEM_ACTOR)
+vat = sales_config.create_tax_rate({'name': 'Maestro VAT 15%', 'percent': '15'})
+sales_config.create_item({'name': 'Maestro Consulting', 'kind': 'service', 'unit': 'day', 'unit_price': '1000', 'default_tax_id': str(vat.pk)})
+seller = User.objects.get(email='$LEAVE_EMAIL')
+buyer = parties.create_party({'name': 'Maestro Buyer', 'is_customer': True, 'default_currency': 'BDT', 'payment_terms_days': 30}, user=seller)
+parties.add_contact(buyer.pk, {'name': 'Mina Chowdhury', 'email': 'mina@buyer.example', 'is_primary': True}, user=seller)
+role = Role.objects.create(name='Sales e2e', description='Every sales right, for the E2E flows')
+for code in ('sales.party.view', 'sales.party.manage', 'sales.item.manage', 'sales.tax.manage', 'sales.quotation.view', 'sales.quotation.manage', 'sales.invoice.view', 'sales.invoice.manage', 'sales.invoice.issue', 'sales.invoice.void', 'sales.payment.record', 'sales.report.view', 'sales.settings.manage'):
+    RolePermission.objects.create(role=role, permission=Permission.objects.get(code=code), scope='organization')
+UserRole.objects.create(user=seller, role=role)
+print('sales on; tax rate, item and customer Maestro Buyer; seller $LEAVE_EMAIL')"
+sleep 3  # the API re-reads module state every ORGFLOW_MODULE_STATE_TTL_SECONDS (2 s by default)
+echo "== flow: sales: a salesperson makes a quotation with two lines, sends it, converts it to an invoice and issues it"
+"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e PASSWORD="$PASSWORD" sales-quotation-to-invoice.yaml
+echo "== flow: sales: the salesperson records a part payment and then the balance"
+"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e PASSWORD="$PASSWORD" sales-payment.yaml
 echo "== all mobile E2E flows passed; screenshots in $OUT"

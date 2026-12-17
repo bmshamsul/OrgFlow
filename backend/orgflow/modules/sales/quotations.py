@@ -144,7 +144,7 @@ def _price(
     q: Quotation, data: Mapping[str, Any], inputs: list[dict[str, Any]] | None
 ) -> list[dict[str, Any]]:
     kind, value = (
-        documents.discount_fields(data)
+        documents.discount_fields(data, (q.discount_type, Decimal(q.discount_value)))
         if "discount_type" in data or "discount_value" in data
         else (q.discount_type, Decimal(q.discount_value))
     )
@@ -265,6 +265,8 @@ def revise(quotation_id: Any, *, user: Any) -> Quotation:
     still waiting for an answer is cancelled (it is replaced); a declined or expired one is left."""
     old = _locked(quotation_id, user)
     _need(old, Status.SENT, Status.DECLINED, Status.EXPIRED)
+    if not old.party.is_active:
+        raise base.fail("party_id", "INVALID", "This customer is no longer active.")
     settings = config.get_settings()
     today = base.today()
     fresh = Quotation(
@@ -332,12 +334,13 @@ def expire_due() -> int:
     )
     for pk in ids:
         with transaction.atomic():
-            q = Quotation.objects.select_for_update().select_related("owner").get(pk=pk)
+            q = Quotation.objects.select_for_update(of=("self",)).select_related("owner").get(pk=pk)
             if q.status != Status.SENT or q.valid_until >= today:
                 continue
             _move(q, Status.EXPIRED, None, "expire", "Past its valid until date")
             account = active_user_for_employee(q.owner_id)
-            if account is not None:
+            # BR-99: only a person who may read the quotation is told about it.
+            if account is not None and policies.may_view_quotation(account, q):
                 notify(
                     [account],
                     source_module=base.MODULE,

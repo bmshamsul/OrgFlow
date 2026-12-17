@@ -15,7 +15,15 @@ from orgflow.common import clock
 from orgflow.common.errors import NotFound, StateInvalid, ValidationFailed
 from orgflow.modules.audit.interface import record
 from orgflow.modules.modules.interface import requires_module
-from orgflow.modules.sales import base, config, documents, policies, quotations, selectors
+from orgflow.modules.sales import (
+    attachments,
+    base,
+    config,
+    documents,
+    policies,
+    quotations,
+    selectors,
+)
 from orgflow.modules.sales.models import METHODS, Invoice, InvoiceLine, InvoicePayment
 
 Status = Invoice.Status
@@ -134,7 +142,7 @@ def _fill(
 
 def _price(i: Invoice, data: Mapping[str, Any], inputs: list[dict[str, Any]] | None) -> None:
     kind, value = (
-        documents.discount_fields(data)
+        documents.discount_fields(data, (i.discount_type, Decimal(i.discount_value)))
         if "discount_type" in data or "discount_value" in data
         else (i.discount_type, Decimal(i.discount_value))
     )
@@ -195,6 +203,8 @@ def delete_draft(invoice_id: Any, *, user: Any) -> None:
     i = _locked(invoice_id, user, policies.INVOICE_MANAGE)
     _need(i, Status.DRAFT)
     before, pk, source = audit_snapshot(i), i.pk, i.source_quotation
+    for linked in attachments.listing(policies.INVOICE_OWNER, pk):
+        attachments.detach(policies.INVOICE_OWNER, pk, linked.pk, user=user)
     i.lines.all().delete()
     i.delete()
     if source is not None:
@@ -217,6 +227,8 @@ def copy_invoice(invoice_id: Any, *, user: Any) -> Invoice:
     old = _locked(invoice_id, user, *policies.INVOICE_READ)
     if not policies.may_manage_invoice(user, old):
         raise NotFound("Invoice not found.")
+    if not old.party.is_active:
+        raise base.fail("party_id", "INVALID", "This customer is no longer active.")
     fresh = Invoice(
         created_by=user,
         status=Status.DRAFT,
@@ -452,7 +464,9 @@ def reverse_payment(
     if unknown:
         raise base.fail(unknown[0], "UNKNOWN_FIELD", "This field does not exist.")
     try:
-        payment = InvoicePayment.objects.select_for_update().get(pk=payment_id, invoice=i)
+        # The invoice row is locked by _locked(); the runtime role has no UPDATE right on payments,
+        # which SELECT ... FOR UPDATE would need.
+        payment = InvoicePayment.objects.get(pk=payment_id, invoice=i)
     except (InvoicePayment.DoesNotExist, ValueError, TypeError, DjangoValidationError):
         raise NotFound("Payment not found.") from None
     if i.status == Status.VOID:
