@@ -2,11 +2,13 @@
 
 from typing import Any
 
-from django.db.models import Exists, OuterRef, QuerySet, Sum
+from django.db.models import BooleanField, Exists, ExpressionWrapper, OuterRef, Q, QuerySet, Sum
 
 from orgflow.modules.finance.models import (
     Advance,
     Budget,
+    BudgetLine,
+    BudgetRevision,
     ExpenseCategory,
     ExpenseClaim,
     ExpenseItem,
@@ -16,7 +18,14 @@ from orgflow.modules.finance.models import (
 
 def categories(*, include_inactive: bool) -> QuerySet[ExpenseCategory]:
     found = ExpenseCategory.objects.annotate(
-        in_use_flag=Exists(ExpenseItem.objects.filter(category_id=OuterRef("pk")))
+        used_by_item=Exists(ExpenseItem.objects.filter(category_id=OuterRef("pk"))),
+        used_by_line=Exists(BudgetLine.objects.filter(category_id=OuterRef("pk"))),
+        used_by_revision=Exists(BudgetRevision.objects.filter(category_id=OuterRef("pk"))),
+    ).annotate(
+        in_use_flag=ExpressionWrapper(
+            Q(used_by_item=True) | Q(used_by_line=True) | Q(used_by_revision=True),
+            output_field=BooleanField(),
+        )
     )
     return found if include_inactive else found.filter(is_active=True)
 

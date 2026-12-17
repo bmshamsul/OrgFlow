@@ -66,7 +66,8 @@ class ApprovalSubjectHandler(Protocol):
 
     # Optional: ``adjust_levels(subject_id, levels) -> levels``. Called when a request is submitted,
     # with the workflow's levels as dicts; returns the ones that apply to this record. The engine
-    # renumbers them and keeps them in the request's snapshot.
+    # renumbers them and keeps them in the request's snapshot. It also runs when a saved
+    # workflow retries blocked requests, so the retry matches what submit would have produced.
     #
     # Optional: ``on_notice(subject_id, request_id, user)``. Called instead of ``on_approved`` when
     # the requester does not ask (top management): the subject is booked and the people concerned

@@ -152,6 +152,27 @@ def test_the_api_pays_an_upper_case_id_instead_of_failing(fw: FinWorld) -> None:
     assert nope.status_code in (400, 404)
 
 
+def test_the_api_refuses_an_oversized_batch_before_loading_any_claim(fw: FinWorld) -> None:
+    fw.grant("bob", *PAY)
+    ids = [str(i) for i in range(payments.MAX_BATCH + 1)]
+    with CaptureQueriesContext(connection) as seen:
+        done = fw.client("bob").post(
+            f"{V}finance/reimbursements", {"claim_ids": ids, "method": "cash"}, format="json"
+        )
+    assert done.status_code == 400
+    assert not [q for q in seen if "finance_expenseclaim" in q["sql"]]
+
+
+def test_a_category_used_only_by_a_budget_is_listed_as_in_use(fw: FinWorld) -> None:
+    unused = fw.category("lonely")
+    fw.budget()  # its line uses Meals; no claim item does
+    rows = fw.client("dina").get(f"{V}finance/categories").json()
+    rows = rows["results"] if isinstance(rows, dict) else rows
+    by_name = {r["name"]: r for r in rows}
+    assert by_name[fw.meals.name]["in_use"] is True
+    assert by_name[unused.name]["in_use"] is False
+
+
 @pytest.mark.django_db(transaction=True)
 def test_two_payers_cannot_pay_one_claim_twice(fw: FinWorld) -> None:
     fw.grant("bob", *PAY)

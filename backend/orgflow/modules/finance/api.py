@@ -643,6 +643,10 @@ class PaymentListView(_PayView):
         ids = data.get("claim_ids")
         if not isinstance(ids, list):
             raise base.fail("claim_ids", "INVALID", "Choose the claims to pay.")
+        if len(ids) > payments.MAX_BATCH:
+            raise base.fail(
+                "claim_ids", "INVALID", f"Choose up to {payments.MAX_BATCH} different claims."
+            )
         reach = _payment_scope(request)
         for claim_id in ids:
             found = claims.get_claim(claim_id)
