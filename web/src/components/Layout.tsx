@@ -30,6 +30,10 @@ import {
   LayoutDashboard,
   LogOut,
   MapPin,
+  Megaphone,
+  MessageSquare,
+  FolderOpen,
+  CalendarDays,
   Menu as MenuIcon,
   Network,
   Cog,
@@ -56,6 +60,14 @@ import wordmarkDark from "../assets/brand/wordmark-dark.png";
 import { attendanceOn } from "../attendanceData";
 import { hrOn } from "../hrData";
 import { isOn } from "../workData";
+import {
+  announcementsOn,
+  calendarOn,
+  documentsOn,
+  messagingOn,
+  useAnnouncementsSummary,
+  useMessagingSummary,
+} from "../commData";
 import { mayInvoices, mayParties, mayQuotations, mayReports, maySettings } from "../salesData";
 import { mayViewRuns, payrollOn } from "../payrollData";
 import { approvalsAvailable, usePendingApprovals, useApprovalsAvailable } from "../leaveData";
@@ -74,10 +86,16 @@ type Item = {
   visible: boolean;
   /** Number shown beside the label (screen readers get it as a description). */
   badge?: number;
+  /** What a screen reader hears for the badge (the default counts decisions waiting). */
+  badgeLabel?: MessageKey;
 };
 type Group = { label: MessageKey | null; items: Item[] };
 
-export function navigation(me: ReturnType<typeof useSession>["me"], pending = 0): Group[] {
+export function navigation(
+  me: ReturnType<typeof useSession>["me"],
+  pending = 0,
+  badges: { announcements?: number; messages?: number } = {},
+): Group[] {
   const leave = moduleOn(me, "leave");
   const approvals = approvalsAvailable(me);
   return [
@@ -122,6 +140,29 @@ export function navigation(me: ReturnType<typeof useSession>["me"], pending = 0)
           visible: approvals,
           badge: pending,
         },
+      ],
+    },
+    {
+      label: "navCommunication",
+      items: [
+        {
+          to: "/announcements",
+          label: "cmNavAnnouncements",
+          icon: Megaphone,
+          visible: announcementsOn(me),
+          badge: badges.announcements,
+          badgeLabel: "cmUnreadBadge",
+        },
+        {
+          to: "/messaging",
+          label: "cmNavMessages",
+          icon: MessageSquare,
+          visible: messagingOn(me),
+          badge: badges.messages,
+          badgeLabel: "cmUnreadBadge",
+        },
+        { to: "/documents", label: "cmNavDocuments", icon: FolderOpen, visible: documentsOn(me) },
+        { to: "/calendar", label: "cmNavCalendar", icon: CalendarDays, visible: calendarOn(me) },
       ],
     },
     {
@@ -483,7 +524,12 @@ export function Layout() {
   const menuButton = useRef<HTMLButtonElement>(null);
   const approvalsOn = useApprovalsAvailable();
   const pending = usePendingApprovals(approvalsOn).data ?? 0;
-  const groups = navigation(me, pending)
+  const unreadAnnouncements = useAnnouncementsSummary(announcementsOn(me)).data?.unread ?? 0;
+  const unreadMessages = useMessagingSummary(messagingOn(me)).data?.unread_messages ?? 0;
+  const groups = navigation(me, pending, {
+    announcements: unreadAnnouncements,
+    messages: unreadMessages,
+  })
     .map((group) => ({ ...group, items: group.items.filter((item) => item.visible) }))
     .filter((group) => group.items.length > 0);
   const current = groups
@@ -577,7 +623,7 @@ export function Layout() {
                     </NavLink>
                     {item.badge ? (
                       <span id={`badge-${item.to.slice(1)}`} className="sr-only">
-                        {t("waitingForYou", { count: item.badge })}
+                        {t(item.badgeLabel ?? "waitingForYou", { count: item.badge })}
                       </span>
                     ) : null}
                   </li>

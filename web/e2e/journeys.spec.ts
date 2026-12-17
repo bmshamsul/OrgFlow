@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import type { Page } from "@playwright/test";
 import {
   expect,
@@ -3171,4 +3173,389 @@ test("sales pages fit a phone-sized screen and keep their contrast in dark mode"
   expect(await overflowsPage(admin), "the quotation editor overflows the page").toBe(false);
   await expectAccessible(admin);
   await admin.context().close();
+});
+
+// --- Phase 7: communication -------------------------------------------------------------------------
+
+const COMMHR = "commhr@example.invalid"; // Hana Publisher: publishes, makes folders (North, Alpha)
+const NORTH = "north@example.invalid"; // Nora Northwind (North, Alpha)
+const NORTH2 = "north2@example.invalid"; // Noel Northcote (North, Alpha)
+const SOUTH = "south@example.invalid"; // Sana Southgate (South, Beta)
+
+let noticeTitle = "";
+let noticeUrl = "";
+let folderName = "";
+let folderUrl = "";
+let eventTitle = "";
+
+test("an administrator turns the four communication modules on and their areas appear", async ({
+  page,
+}) => {
+  await signInOk(page, OPERATOR);
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  await openNavigation(page);
+  for (const link of ["Announcements", "Messages", "Documents", "Calendar"])
+    await expect(nav.getByRole("link", { name: link, exact: true })).toHaveCount(0);
+  await goTo(page, "Modules");
+  for (const name of ["Announcements", "Messaging", "Documents", "Calendar"]) {
+    const toggle = page.getByRole("switch", { name, exact: true });
+    await expect(toggle).not.toBeChecked();
+    await toggle.click();
+    await expect(toggle).toBeChecked();
+  }
+  await openNavigation(page);
+  for (const link of ["Announcements", "Messages", "Documents", "Calendar"])
+    await expect(nav.getByRole("link", { name: link, exact: true })).toBeVisible();
+});
+
+test("HR publishes an announcement to the North branch; a North person acknowledges it; South never sees it", async ({
+  browser,
+  problems,
+}) => {
+  noticeTitle = `Office move ${run}`;
+  const hr = await signedInPage(browser, COMMHR, problems);
+  await goTo(hr, "Announcements");
+  await hr.getByRole("link", { name: "New announcement" }).click();
+  await hr.getByLabel("Title").fill(noticeTitle);
+  await hr.getByLabel("Text").fill("We move on Monday.\n\n- Pack your desk\n- Bring your badge");
+  await hr.getByRole("radio", { name: "Selected people" }).check();
+  await pick(hr, "Add a branch", "E2E North");
+  await expect(hr.getByRole("list", { name: "Chosen branches" })).toContainText("E2E North");
+  await hr.getByLabel("Ask people to acknowledge that they have read it").check();
+  await expect(hr.getByText("Save the draft first, then you can attach files.")).toBeVisible();
+  await expectAccessible(hr);
+  await hr.getByRole("button", { name: "Publish" }).click();
+  await expect(hr.getByRole("heading", { name: noticeTitle, level: 1 })).toBeVisible();
+  await expect(hr.getByText("We move on Monday.")).toBeVisible();
+  await expect(hr.getByRole("heading", { name: "Who has read it" })).toBeVisible();
+  noticeUrl = hr.url();
+
+  const north = await signedInPage(browser, NORTH, problems);
+  const nav = north.getByRole("navigation", { name: "Main navigation" });
+  await openNavigation(north);
+  await expect(nav.getByRole("link", { name: /Announcements/ })).toContainText("1");
+  await goTo(north, "Announcements");
+  const item = north.getByRole("link", { name: new RegExp(noticeTitle) });
+  await expect(item).toContainText("Needs acknowledgement");
+  await expect(item).toContainText("Unread");
+  await expectAccessible(north);
+  await item.click();
+  await expect(north.getByRole("heading", { name: noticeTitle, level: 1 })).toBeVisible();
+  await expect(north.getByText("Pack your desk")).toBeVisible();
+  // Reading is not acknowledging: the button is still there, and there is no report for a reader.
+  await expect(north.getByRole("heading", { name: "Who has read it" })).toHaveCount(0);
+  await expectAccessible(north);
+  await north.getByRole("button", { name: "I have read this" }).click();
+  await expect(north.getByText(/You acknowledged this on/)).toBeVisible();
+  await expect(north.getByRole("button", { name: "I have read this" })).toHaveCount(0);
+
+  const south = await signedInPage(browser, SOUTH, problems);
+  await goTo(south, "Announcements");
+  await expect(south.getByRole("heading", { name: "Announcements", level: 1 })).toBeVisible();
+  await expect(south.getByText("No announcements yet")).toBeVisible();
+  await expect(south.getByRole("link", { name: new RegExp(noticeTitle) })).toHaveCount(0);
+  await south.goto(noticeUrl);
+  await expect(south.getByText(/not found/i)).toBeVisible();
+
+  // The publisher's report counts the one acknowledgement.
+  await hr.reload();
+  await expect(hr.locator(".cm-figures")).toContainText(/Acknowledged\s*1/);
+  await expect(
+    hr.getByRole("region", { name: "Read and acknowledged by department" }),
+  ).toContainText("E2E Alpha");
+  await expectAccessible(hr);
+  await south.context().close();
+  await north.context().close();
+  await hr.context().close();
+});
+
+test("two people exchange direct messages and one makes a group", async ({ browser, problems }) => {
+  const nora = await signedInPage(browser, NORTH, problems);
+  const noel = await signedInPage(browser, NORTH2, problems);
+  await goTo(nora, "Messages");
+  await expect(nora.getByRole("heading", { name: "Messages", level: 1 })).toBeVisible();
+  await nora.getByRole("button", { name: "New message" }).click();
+  await pick(nora.getByRole("dialog"), "To", "Noel Northcote");
+  await expect(nora.getByRole("heading", { name: "Noel Northcote", level: 2 })).toBeVisible();
+  await nora.getByLabel("Message", { exact: true }).fill("Noel, are you ready for the review?");
+  await nora.getByRole("button", { name: "Send" }).click();
+  const noraLog = nora.getByRole("log", { name: "Messages" });
+  await expect(noraLog.getByText("Noel, are you ready for the review?")).toBeVisible();
+
+  // Noel sees one unread message beside Messages, opens it and answers.
+  const nav = noel.getByRole("navigation", { name: "Main navigation" });
+  await openNavigation(noel);
+  await noel.reload();
+  await openNavigation(noel);
+  await expect(nav.getByRole("link", { name: /Messages/ })).toContainText("1");
+  await goTo(noel, "Messages");
+  const row = noel.getByRole("link", { name: /Nora Northwind/ });
+  await expect(row.getByLabel("1 unread messages")).toBeVisible();
+  await row.click();
+  const noelLog = noel.getByRole("log", { name: "Messages" });
+  await expect(noelLog.getByText("Noel, are you ready for the review?")).toBeVisible();
+  await expect(row.getByLabel("1 unread messages")).toHaveCount(0);
+  await expectAccessible(noel);
+  await noel.getByLabel("Message", { exact: true }).fill("Yes, ten o'clock works.");
+  await noel.getByRole("button", { name: "Send" }).click();
+  await expect(noelLog.getByText("Yes, ten o'clock works.")).toBeVisible();
+
+  // Nora never reloads: the open thread asks again every few seconds and picks the answer up.
+  await expect(noraLog.getByText("Yes, ten o'clock works.")).toBeVisible({ timeout: 20_000 });
+  // The same for a message sent while both threads are open, and for an edit.
+  await nora.getByLabel("Message", { exact: true }).fill("Great, see you then.");
+  await nora.keyboard.press("Enter");
+  await expect(noelLog.getByText("Great, see you then.")).toBeVisible({ timeout: 20_000 });
+  await noraLog.getByRole("button", { name: "Message actions" }).last().click();
+  await nora.getByRole("menuitem", { name: "Edit" }).click();
+  await noraLog.getByLabel("Edit message").fill("Great, see you at ten.");
+  await noraLog.getByRole("button", { name: "Save" }).click();
+  await expect(noelLog.getByText("Great, see you at ten.")).toBeVisible({ timeout: 20_000 });
+  await expect(noelLog.getByText("edited")).toBeVisible();
+
+  // A group of three.
+  await nora.getByRole("button", { name: "New group" }).click();
+  const dialog = nora.getByRole("dialog");
+  await dialog.getByLabel("Group name").fill(`Review team ${run}`);
+  await pick(dialog, "Add a person", "Noel Northcote");
+  await pick(dialog, "Add a person", "Sana Southgate");
+  await expect(dialog.getByRole("list", { name: "People in the group" })).toContainText(
+    "Sana Southgate",
+  );
+  await dialog.getByRole("button", { name: "Create group" }).click();
+  await expect(nora.getByRole("heading", { name: `Review team ${run}`, level: 2 })).toBeVisible();
+  await nora.getByLabel("Message", { exact: true }).fill("Welcome to the group.");
+  await nora.getByRole("button", { name: "Send" }).click();
+  await expect(noraLog.getByText("Welcome to the group.")).toBeVisible();
+  await expectAccessible(nora);
+
+  const sana = await signedInPage(browser, SOUTH, problems);
+  await goTo(sana, "Messages");
+  const group = sana.getByRole("link", { name: new RegExp(`Review team ${run}`) });
+  await expect(group).toBeVisible();
+  await group.click();
+  await expect(
+    sana.getByRole("log", { name: "Messages" }).getByText("Welcome to the group."),
+  ).toBeVisible();
+  // Not an admin: the settings show the members and no controls to change them.
+  await sana.getByRole("button", { name: "Group settings" }).click();
+  const settings = sana.getByRole("dialog", { name: "Group settings" });
+  await expect(settings.getByRole("list", { name: "Members" })).toContainText("Nora Northwind");
+  await expect(settings.getByLabel("Group name")).toHaveCount(0);
+  await expect(settings.getByRole("button", { name: "Leave group" })).toBeVisible();
+  await sana.context().close();
+  await noel.context().close();
+  await nora.context().close();
+});
+
+test("a folder tied to a department shows to its members only, and a new version is uploaded", async ({
+  browser,
+  problems,
+}) => {
+  folderName = `Alpha handbook ${run}`;
+  const hr = await signedInPage(browser, COMMHR, problems);
+  await goTo(hr, "Documents");
+  await hr.getByRole("button", { name: "New folder" }).click();
+  const dialog = hr.getByRole("dialog");
+  await dialog.getByLabel("Folder name").fill(folderName);
+  await pick(dialog, "Department", "E2E Alpha");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(hr.getByRole("heading", { name: folderName, level: 1 })).toBeVisible();
+  folderUrl = hr.url();
+  await expect(hr.getByText("No documents in this folder")).toBeVisible();
+
+  await hr.getByRole("button", { name: "Upload a document" }).click();
+  const upload = hr.getByRole("dialog");
+  await upload.getByLabel("File", { exact: true }).setInputFiles(PDF);
+  await upload.getByLabel("Title").fill("Safety rules");
+  await upload.getByRole("button", { name: "Upload" }).click();
+  await expect(hr.getByRole("heading", { name: "Safety rules", level: 1 })).toBeVisible();
+  await expect(hr.getByRole("region", { name: "Version history" })).toContainText("v1");
+
+  await hr.getByRole("button", { name: "Upload a new version" }).click();
+  const version = hr.getByRole("dialog");
+  await version
+    .getByLabel("File", { exact: true })
+    .setInputFiles({ ...PDF, name: "safety-v2.pdf" });
+  await version.getByLabel("Note about this version (optional)").fill("Added the fire exits");
+  await version.getByRole("button", { name: "Upload" }).click();
+  const history = hr.getByRole("region", { name: "Version history" });
+  await expect(history).toContainText("v2");
+  await expect(history).toContainText("(current)");
+  await expect(history).toContainText("Added the fire exits");
+  await expectAccessible(hr);
+  const documentUrl = hr.url();
+
+  // A member of the department sees the folder and the document, and downloads the first version.
+  const north = await signedInPage(browser, NORTH, problems);
+  await goTo(north, "Documents");
+  await north
+    .getByRole("link", { name: new RegExp(folderName) })
+    .first()
+    .click();
+  await expect(north.getByRole("heading", { name: folderName, level: 1 })).toBeVisible();
+  await expect(north.getByRole("link", { name: /Safety rules/ })).toBeVisible();
+  await expect(north.getByRole("button", { name: "Upload a document" })).toHaveCount(0);
+  await expect(north.getByRole("button", { name: "More actions" })).toHaveCount(0);
+  await expectAccessible(north);
+  await north.getByRole("link", { name: /Safety rules/ }).click();
+  await expect(north.getByRole("heading", { name: "Safety rules", level: 1 })).toBeVisible();
+  await expect(north.getByRole("button", { name: "Upload a new version" })).toHaveCount(0);
+  const download = north.waitForEvent("download");
+  await north.getByRole("button", { name: /Download\s*v1/ }).click();
+  expect((await download).suggestedFilename()).toBe("safety.pdf");
+
+  // Someone in another department sees neither the folder nor, by address, anything in it.
+  const south = await signedInPage(browser, SOUTH, problems);
+  await goTo(south, "Documents");
+  await expect(south.getByRole("heading", { name: "Documents", level: 1 })).toBeVisible();
+  await expect(south.getByRole("link", { name: new RegExp(folderName) })).toHaveCount(0);
+  await south.goto(folderUrl);
+  await expect(south.getByText(/not found/i)).toBeVisible();
+  await south.goto(documentUrl);
+  await expect(south.getByText(/not found/i)).toBeVisible();
+
+  // The publisher gives South read access to the folder: it now shows there.
+  await hr.goto(folderUrl);
+  await hr.getByRole("button", { name: "More actions" }).click();
+  await hr.getByRole("menuitem", { name: "Manage access" }).click();
+  const access = hr.getByRole("dialog");
+  await pick(access, "Department", "E2E Beta");
+  await expect(access.getByRole("list", { name: "People with access" })).toContainText("E2E Beta");
+  await access.getByRole("button", { name: "Save" }).click();
+  await south.goto("/documents");
+  await expect(south.getByRole("link", { name: new RegExp(folderName) }).first()).toBeVisible();
+  await south.context().close();
+  await north.context().close();
+  await hr.context().close();
+});
+
+test("an event with an invitation is accepted and its weekly repeat shows on the week view", async ({
+  browser,
+  problems,
+}) => {
+  eventTitle = `Design review ${run}`;
+  const nora = await signedInPage(browser, NORTH, problems);
+  await goTo(nora, "Calendar");
+  await expect(nora.getByRole("heading", { name: "Calendar", level: 1 })).toBeVisible();
+  await expect(nora.getByRole("table")).toBeVisible();
+  await expectAccessible(nora);
+  await nora.getByRole("link", { name: "New event" }).click();
+  await nora.getByLabel("Title").fill(eventTitle);
+  await nora.getByLabel("Repeats").selectOption("weekly");
+  await nora.getByLabel("Where").fill("Room 4");
+  await pick(nora, "Invite a person", "Noel Northcote");
+  await expect(nora.getByRole("list", { name: "People invited" })).toContainText("Noel Northcote");
+  await expectAccessible(nora);
+  await nora.getByRole("button", { name: "Save" }).click();
+  await expect(nora.getByRole("heading", { name: eventTitle, level: 1 })).toBeVisible();
+  await expect(nora.getByText("Every week")).toBeVisible();
+  await expect(nora.getByText("Invited (1)")).toBeVisible();
+
+  // Noel is invited, answers from the calendar and sees the repeat week after week.
+  const noel = await signedInPage(browser, NORTH2, problems);
+  await goTo(noel, "Calendar");
+  const panel = noel.getByRole("region", { name: "Invitations" });
+  await expect(panel).toContainText(eventTitle);
+  await expectAccessible(noel);
+  await panel.getByRole("button", { name: /Accept\s*Design review/ }).click();
+  await expect(noel.getByText("You answered accepted")).toBeVisible();
+  await expect(noel.getByRole("region", { name: "Invitations" })).toHaveCount(0);
+
+  await noel.getByRole("radio", { name: "Week" }).click();
+  const week = noel.getByRole("list", { name: /^Week of/ });
+  await expect(week.getByRole("link", { name: new RegExp(eventTitle) })).toHaveCount(1);
+  await expectAccessible(noel);
+  for (let next = 1; next <= 2; next += 1) {
+    await noel.getByRole("button", { name: "Next" }).click();
+    await expect(week.getByRole("link", { name: new RegExp(eventTitle) })).toHaveCount(1);
+  }
+  // The agenda lists it too, and the month shows it once a week.
+  await noel.getByRole("radio", { name: "Agenda" }).click();
+  await expect(
+    noel
+      .getByRole("list", { name: "Agenda" })
+      .getByRole("link", { name: new RegExp(eventTitle) })
+      .first(),
+  ).toBeVisible();
+  await noel.getByRole("radio", { name: "Month" }).click();
+  await expect(
+    noel
+      .getByRole("table")
+      .getByRole("link", { name: new RegExp(eventTitle) })
+      .first(),
+  ).toBeVisible();
+
+  // The event page shows the answer to the organizer.
+  await nora.reload();
+  await expect(nora.getByText("Accepted")).toBeVisible();
+  await nora.getByRole("link", { name: "Calendar" }).first().click();
+
+  // A copy of the calendar for another program.
+  await goTo(nora, "Calendar");
+  const ics = nora.waitForEvent("download");
+  await nora.getByRole("button", { name: "Export (.ics)" }).click();
+  const file = await ics;
+  expect(file.suggestedFilename()).toBe("orgflow-calendar.ics");
+  const path = await file.path();
+  expect(readFileSync(path, "utf8")).toContain(`SUMMARY:${eventTitle}`);
+  await noel.context().close();
+  await nora.context().close();
+});
+
+test("communication pages fit a phone-sized screen and keep their contrast in dark mode", async ({
+  browser,
+  problems,
+}) => {
+  const hr = await signedInPage(browser, COMMHR, problems);
+  await hr.setViewportSize({ width: 375, height: 800 });
+  await hr.emulateMedia({ colorScheme: "dark" });
+  for (const [link, heading] of [
+    ["Announcements", "Announcements"],
+    ["Messages", "Messages"],
+    ["Documents", "Documents"],
+    ["Calendar", "Calendar"],
+  ] as const) {
+    await goTo(hr, link);
+    await expect(hr.getByRole("heading", { name: heading, level: 1 })).toBeVisible();
+    await expect(hr.getByText("Loading…")).toHaveCount(0);
+    expect(await overflowsPage(hr), `${link} overflows the page`).toBe(false);
+    await expectAccessible(hr);
+  }
+  // Calendar views.
+  for (const view of ["Week", "Agenda", "Month"]) {
+    await hr.getByRole("radio", { name: view }).click();
+    await expect(hr.getByText("Loading…")).toHaveCount(0);
+    expect(await overflowsPage(hr), `calendar ${view} overflows the page`).toBe(false);
+    await expectAccessible(hr);
+  }
+  // A conversation is a page of its own on a phone, with a way back to the list.
+  await goTo(hr, "Messages");
+  await expect(hr.getByRole("log")).toHaveCount(0);
+  await hr.getByRole("button", { name: "New message" }).click();
+  await pick(hr.getByRole("dialog"), "To", "Nora Northwind");
+  await expect(hr.getByRole("heading", { name: "Nora Northwind", level: 2 })).toBeVisible();
+  await expect(hr.getByRole("link", { name: "All conversations" })).toBeVisible();
+  expect(await overflowsPage(hr), "the conversation overflows the page").toBe(false);
+  await expectAccessible(hr);
+  await hr.getByRole("link", { name: "All conversations" }).click();
+  await expect(hr.getByRole("log")).toHaveCount(0);
+  // The editors and a folder.
+  await hr.goto("/announcements/new");
+  await expect(hr.getByRole("heading", { name: "New announcement", level: 1 })).toBeVisible();
+  expect(await overflowsPage(hr), "the announcement editor overflows the page").toBe(false);
+  await expectAccessible(hr);
+  await hr.goto("/calendar/events/new");
+  await expect(hr.getByRole("heading", { name: "New event", level: 1 })).toBeVisible();
+  expect(await overflowsPage(hr), "the event editor overflows the page").toBe(false);
+  await expectAccessible(hr);
+  await hr.goto(folderUrl);
+  await expect(hr.getByRole("heading", { name: folderName, level: 1 })).toBeVisible();
+  expect(await overflowsPage(hr), "the folder overflows the page").toBe(false);
+  await expectAccessible(hr);
+  await hr.goto(noticeUrl);
+  await expect(hr.getByRole("heading", { name: noticeTitle, level: 1 })).toBeVisible();
+  expect(await overflowsPage(hr), "the announcement overflows the page").toBe(false);
+  await expectAccessible(hr);
+  await hr.context().close();
 });

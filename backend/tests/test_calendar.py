@@ -9,6 +9,7 @@ import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
+from orgflow.common import clock
 from orgflow.common.errors import (
     FeatureDisabled,
     ModuleDisabled,
@@ -435,6 +436,29 @@ def test_a_repeating_event_is_listed_for_each_occurrence_in_the_range(cw: CommWo
 
 
 # --- invitations --------------------------------------------------------------------------------
+
+
+def test_a_repeating_event_stays_in_the_invitations_while_occurrences_remain(cw: CommWorld) -> None:
+    """The first occurrence is long past, the series is not: the invitation is still waiting for an
+    answer. A single event, or a series whose last day has passed, drops out."""
+    cw.grant("alice", (CREATE, "own"), ("people.employee.view", "organization"))
+    carol = cw.user("carol")
+    now = clock.now()  # the world's clock is fixed
+    today = now.astimezone(services.zone()).date()
+    past = now - dt.timedelta(days=30)
+
+    def invite(title: str, repeat: str, until: dt.date | None) -> None:
+        event = make(cw, "alice", title=title, invitee_ids=[str(carol.pk)])
+        Event.objects.filter(pk=event.pk).update(
+            start=past, end=past + dt.timedelta(hours=1), recurrence=repeat, recurrence_until=until
+        )
+
+    invite("Single and over", "none", None)
+    invite("Weekly with no end", "weekly", None)
+    invite("Weekly until next month", "weekly", today + dt.timedelta(days=30))
+    invite("Weekly that ended", "weekly", today - dt.timedelta(days=7))
+    rows = cw.client("carol").get(f"{V}calendar/invitations").json()["results"]
+    assert sorted(r["title"] for r in rows) == ["Weekly until next month", "Weekly with no end"]
 
 
 def test_invitations_are_answered_and_the_organizer_sees_the_answers(cw: CommWorld) -> None:

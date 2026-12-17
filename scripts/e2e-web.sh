@@ -126,6 +126,29 @@ for email, role in (('employee@example.invalid', sales_rep), ('hr@example.invali
     UserRole.objects.create(user=User.objects.get(email=email), role=role)
 e2e_vat = TaxRate.objects.create(name='E2E VAT 15%', percent=Decimal('15'))
 Item.objects.create(code='E2EITEM1', name='E2E Consulting day', kind='service', unit='day', unit_price=Decimal('1000'), default_tax=e2e_vat)
+# Communication journeys (P7): two branches and two departments of their own, and four people who
+# belong to nobody else's journeys (spare employees, moved into those branches and departments),
+# so no earlier journey sees a change. An HR publisher, two people in North/Alpha, one in South/Beta.
+# The modules themselves are enabled by the journey through the UI.
+from orgflow.modules.organization.models import Branch, Department
+north = Branch.objects.create(name='E2E North', code='E2EN')
+south = Branch.objects.create(name='E2E South', code='E2ES')
+alpha = Department.objects.create(name='E2E Alpha', code='E2EA')
+beta = Department.objects.create(name='E2E Beta', code='E2EB')
+taken = [staff.pk, boss.pk, hr_person.pk, deep.pk]
+spare = list(Employee.objects.filter(status='active', direct_reports__isnull=True, headed_departments__isnull=True, headed_branches__isnull=True).exclude(pk__in=taken).order_by('-employee_code')[:4])
+assert len(spare) == 4, 'need four spare employees'
+comm_member = leave_role('E2E communication member', [(code, 'own') for code in ('messaging.message.send', 'messaging.group.create', 'documents.document.upload', 'calendar.event.create')] + [('people.employee.view', 'organization')])
+comm_hr = leave_role('E2E communication publisher', [(code, 'organization') for code in ('announcements.announcement.publish', 'announcements.announcement.manage', 'announcements.report.view', 'documents.folder.create', 'calendar.organization.manage', 'people.employee.view')] + [(code, 'own') for code in ('messaging.message.send', 'messaging.group.create', 'documents.document.upload', 'calendar.event.create')])
+for email, name, person, role, branch, department in (
+    ('commhr@example.invalid', 'Hana Publisher', spare[0], comm_hr, north, alpha),
+    ('north@example.invalid', 'Nora Northwind', spare[1], comm_member, north, alpha),
+    ('north2@example.invalid', 'Noel Northcote', spare[2], comm_member, north, alpha),
+    ('south@example.invalid', 'Sana Southgate', spare[3], comm_member, south, beta),
+):
+    Employee.objects.filter(pk=person.pk).update(branch=branch, department=department, first_name=name.split()[0], last_name=name.split()[1])
+    user = User.objects.create(email=email, display_name=name, password=password, employee=person)
+    UserRole.objects.create(user=user, role=role)
 # Background jobs journey (P2-E): one failed job to list and retry (no worker runs in the journeys).
 from orgflow.common import clock
 from orgflow.modules.jobs.models import Job

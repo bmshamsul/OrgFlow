@@ -495,8 +495,14 @@ def invitations_of(event: Event) -> list[Invitation]:
 
 
 def my_invitations(user: Any, response: str = "") -> QuerySet[Invitation]:
+    """Invitations to events that have not ended. A repeating event has not ended while it still
+    has occurrences to come (no last day, or the last day is today or later)."""
+    today = clock.now().astimezone(zone()).date()
+    still_to_come = ~Q(event__recurrence="none") & (
+        Q(event__recurrence_until__isnull=True) | Q(event__recurrence_until__gte=today)
+    )
     found = Invitation.objects.filter(
-        invitee_id=user.pk, event__end__gte=clock.now()
+        Q(event__end__gte=clock.now()) | still_to_come, invitee_id=user.pk
     ).select_related("event", "event__calendar", "event__organizer", "event__organizer__employee")
     if response:
         found = found.filter(response=response)
