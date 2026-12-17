@@ -182,6 +182,8 @@ export type FinanceFake = {
   myClaims: Json[];
   teamClaims: Json[];
   claimDetail: Json;
+  /** The next submit of a claim is refused with this body (then it works again). */
+  submitRefusal: Json | null;
   payable: Json[];
   payments: Json[];
   budgets: Json[];
@@ -200,6 +202,7 @@ export function installFinance(server: FakeServer): FinanceFake {
     myClaims: [],
     teamClaims: [],
     claimDetail: claim(),
+    submitRefusal: null,
     payable: [],
     payments: [],
     budgets: [],
@@ -260,6 +263,11 @@ export function installFinance(server: FakeServer): FinanceFake {
             };
           if (parts[3] === "resubmit")
             return { status: 201, body: claim({ id: "x8", status: "draft", can_edit: true }) };
+          if (fake.submitRefusal) {
+            const refusal = fake.submitRefusal;
+            fake.submitRefusal = null;
+            return { status: 400, body: refusal };
+          }
           return { status: 200, body: { ...fake.claimDetail, status: "submitted" } };
         }
         if (r.method === "PATCH")

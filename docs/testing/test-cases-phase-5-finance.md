@@ -1,159 +1,235 @@
-# Test cases: Phase 5, Finance (expenses, reimbursements, budgets, advances, reports)
+# Test cases: Phase 5, Finance (expenses, payments, budgets, advances, reports) on web and Android
 
 Test server: the web address in `~/Desktop/OrgFlow-test-environment.txt` (also the Android server address). Company:
-Meghna Trading Ltd. Passwords are in that file; every email ends with `@meghna.test`. The currency is BDT.
+Meghna Trading Ltd. Passwords are in that file; every email ends with `@meghna.test`. The currency is BDT and amounts are
+written `BDT 3,200.00` on the web (the phone shows the same figures).
 
 Before testing, sign in as `admin`, open Administration > Modules and switch on **Finance** (its five features are on by
-default). The demo data is in the database only after a fresh `seed_demo_company` (or `seed_demo_finance` on the existing
-database; it does nothing when categories already exist). Overdue-advance reminders and budget alerts come from the background
-worker (the advance job runs every six hours, the budget job every hour; `jobs_worker --once` runs what is due now).
+default). On the phone sign out and in once afterwards so the Me tab reloads. The demo data exists after a fresh
+`seed_demo_company` (or `seed_demo_finance` on an existing demo database; it does nothing when categories already exist).
+Overdue-advance reminders and budget alerts come from the background worker (advances every six hours, budgets every hour;
+`jobs_worker --once` runs what is due now).
 
-These cases describe the screens by the names the backend uses (Finance > My expenses, Approvals, Payable claims, Advances,
-Budgets, Reports). **API equivalents are given in brackets** so the cases can be run against the backend before the web and
-Android screens ship (`/api/v1/finance/...`, with a sign-in token). Reading rule for every role: out-of-scope records are
-"not found", never "forbidden".
+Reading rule for every role: a record outside your reach is "not found" (a page that says so), never "forbidden". A menu
+entry or phone row appears only while the module, the feature behind it and the permission are all present. When the server
+refuses an action, its message shows next to the field or in a banner.
+
+Rules to check on every screen (not repeated below):
+
+- **Phone width (375 px) and dark mode:** no page scrolls sideways (tables scroll inside their own box); bars and text stay
+  readable; every status is written in words (colour is never the only signal).
+- **Keyboard (web):** dialogs open with focus inside, Tab stays inside, Escape closes; the budget bars have a spoken label
+  such as "Sales 2026: BDT 400.00 spent and BDT 200.00 waiting of BDT 1,000.00".
+- **Money:** two decimals, thousands separators, the record's currency.
 
 ## Demo data you will use
 
 | Item | Detail |
 |---|---|
 | Categories | Travel (receipt above 1,000), Meals (above 500; daily limit 1,500, monthly 20,000), Office supplies (above 500), Fuel (always; monthly 15,000), Training (always), Communication (above 300; monthly 3,000) |
-| Large-claim amount | 20,000 BDT: a claim above it also goes to the head of the claimant's department (Finance settings) |
-| Budgets (current year, all active, owner = department head) | Sales: Travel 300,000 and Meals 120,000. Management: Travel 400,000 and Office supplies 80,000. Finance & Accounts, Human Resources, Operations, IT: Office supplies 60,000 and Communication 36,000 |
-| Claims (written directly, no approval history) | `EXP-<year>-00001` Shirin Akter (`ctg.sales`) "Client visit to Dhaka", 3,200 (Travel 1,800, Meals 1,400), **approved, unpaid**. `...00002` Mamun Mia (`syl.sales`) "Sylhet market survey", 3,050, **paid** (bank, TRX-0001). Mitu Das (`ho.sales`) "Office supplies for sales desk" 1,250, **draft**. `...00003` Rafiq Islam (`ctg.salesmanager`) "Training course fee" 12,000, **rejected**. `...00004` Jamal Uddin (`ctg.ops`) "Warehouse trips" 4,200 fuel, **approved, unpaid** |
-| Advances (`ADV-<year>-0000n`) | 1 Shirin Akter 20,000 **partly repaid** (8,000 returned, 12,000 outstanding, settle by in 15 days). 2 Jamal Uddin 10,000 **paid and overdue** (settle date 10 days ago, nothing repaid). 3 Ripon Das (`syl.ops`) 5,000 **approved, not paid yet** |
-| Approval | Claims: line manager decides; claims above 20,000 also go to the department head. Advances: line manager. If the manager has no account the request goes up the line (Babul Mia has none, so Ripon's go to `syl.manager`) |
+| Large-claim amount | 20,000: a claim above it also goes to the head of the claimant's department (Finance settings, "Amount above which the department head also approves") |
+| Budgets (current year, active, owner = department head) | Sales: Travel 300,000 and Meals 120,000. Management: Travel 400,000 and Office supplies 80,000. Finance & Accounts, Human Resources, Operations, IT: Office supplies 60,000 and Communication 36,000 (six budgets) |
+| Claims (written directly, no approval history) | `EXP-<year>-00001` Shirin Akter (`ctg.sales`) "Client visit to Dhaka", 3,200 (Travel 1,800, Meals 1,400), **approved, not paid**. `...00002` Mamun Mia (`syl.sales`) "Sylhet market survey", 3,050 (Fuel 2,400, Meals 650), **paid** (bank, TRX-0001). Mitu Das (`ho.sales`) "Office supplies for sales desk", 1,250, **draft** (no number). `...00003` Rafiq Islam (`ctg.salesmanager`) "Training course fee", 12,000, **rejected**. `...00004` Jamal Uddin (`ctg.ops`) "Warehouse trips", 4,200 fuel, **approved, not paid**. Items are dated 2 to 20 days before the data was made; data made in the first weeks of January falls in last year's budget |
+| Advances (`ADV-<year>-0000n`) | 1 Shirin Akter 20,000 **partly repaid** (8,000 returned, 12,000 outstanding, settle by in 15 days). 2 Jamal Uddin 10,000 **paid and overdue** (settle date 10 days ago, nothing repaid). 3 Ripon Das (`syl.ops`) 5,000 **approved, not paid** |
+| Approval | Claims: the line manager decides; a claim above the large-claim amount also goes to the head of the claimant's department (level "Department head (large claims)"). Advances: the line manager. If the manager has no account the request goes up the line (Babul Mia has none, so Ripon's requests go to `syl.manager`). Nobody approves their own request |
+| Budget owners | The head of each department. Only `sales.head` holds a budget right among the heads (Sales); other heads (for example `hr.head`) get alerts without figures (case F9) |
 
 ## Who can do what
 
-All people hold the Employee level (own claims and advances). "Reaches" = the scope of the access level (reports = people
-below them in the reporting line; department = everyone in the department in any branch; branch = everyone working there).
+Every account holds the Employee level (own claims and advances). "Reaches" is the scope of the access level (reports =
+people below them in the reporting line; department = everyone in the department in any branch; branch = everyone working
+there). Nobody pays, settles or records repayments on their own claim or advance.
 
 | Account | Person | Finance rights beyond the Employee set | Can | Cannot |
 |---|---|---|---|---|
-| `ctg.sales`, `ho.sales`, `syl.sales`, `ctg.ops`, `syl.ops` | staff | none | own claims and advances; see own payments | see anyone else's claim; the reports; budgets |
-| `ctg.salesmanager`, `ctg.supervisor`, `syl.salesmanager` | Line Managers | claims view, approve; advances view (reports) | decide their reports' claims and advances; list their reports' claims | pay; budgets; reports |
-| `sales.head` | Tanvir Ahmed, Head of Sales | the same for the Sales department + **budget view** (department) | decide, list claims of Sales in all branches; see the Sales budget | pay; change the budget |
-| `ctg.manager`, `syl.manager` | Branch Managers | claims view, approve; advances view (branch) | decide, list for their branch | budgets (a branch reaches no department); pay |
-| `payroll` | Ruma Begum, Accountant | **Finance Officer** (plus Payroll Officer) | pay claims and advances, repayments, netting, categories, settings, budgets, reports | pay her own claim or advance |
-| `finance` | Jahid Hasan, Accounts Officer | **Finance Officer** | the same | the same |
-| `md`, `chairman` | Management | reports and claims view (organization) | read every report and claim | pay; decide (unless named); change anything |
-| `hr.officer`, `hr.head` | HR | none | own claims | any finance page |
-| `admin` | Administrator | none | switch the module and its features | see any claim, advance, budget or report (the Administrator holds no business data) |
+| `admin` | Administrator | none | switch Finance and its features on or off | see any claim, advance, budget, report or approval (no Finance entry at all; addresses answer "not found") |
+| `chairman` | Kamal Chowdhury | Management: reports and claim view, organization | read every claim and report; make own claims (nobody above: waits for an approver) | pay, approve, change anything; Pay claims, Budgets, categories |
+| `md` | Farida Rahman | Management + Line Manager (reports = everyone below) | read every claim and report; decide requests of those below | pay; budgets; categories |
+| `hr.head` | Arif Hossain | none in Finance (HR Manager, Department Head, Line Manager, Payroll Officer) | own claims and advances; decide his reports' claims and advances as line manager; is head of HR (the HR budget owner) | see budgets or reports |
+| `payroll` | Ruma Begum, Accountant | Finance Officer (and Payroll Officer) | pay claims and advances, repayments, settling, categories, settings, budgets, reports | pay or settle her own claim or advance |
+| `finance` | Jahid Hasan, Accounts Officer | Finance Officer | the same as `payroll` | the same |
+| `hr.officer` | Lima Khatun | none | own claims and advances | any other Finance page |
+| `sales.head` | Tanvir Ahmed, Head of Sales | Department Head + Line Manager: claims view and approve, advances view for Sales (all branches); **budget view** (department) | decide and list claims and advances of Sales; read the Sales budget; owner of the Sales budget | pay; change a budget; see other departments' budgets |
+| `ho.sales` | Mitu Das | none | own claims and advances | see anyone else's claim; budgets; reports |
+| `ctg.manager` | Mahbub Alam, Branch Manager (CTG) | Branch Manager + Line Manager: claims view and approve, advances view for the branch | decide, list for Chittagong; decide as a superior above the claimant | Budgets (a branch reaches no department); pay; reports |
+| `ctg.salesmanager` | Rafiq Islam | Line Manager (reports: Shirin, Habib, Tania) | decide and list reports' claims and advances | pay; budgets; reports |
+| `ctg.sales` | Shirin Akter | none | own claims and advances (the seeded claim 1 and advance 1 are hers) | see anyone else's items |
+| `ctg.supervisor` | Saiful Islam | Line Manager (reports: Jamal, Rina) | decide for his two reports | the same limits |
+| `ctg.ops` | Jamal Uddin | none | own claims and advances (claim 4, advance 2 overdue) | see anyone else's items |
+| `syl.manager` | Anwar Hossain, Branch Manager (SYL) | Branch Manager + Line Manager (Sylhet) | decide, list for Sylhet; decides Ripon's requests (passed up) | Chittagong; budgets; pay |
+| `syl.salesmanager` | Sharmin Nahar | Line Manager (reports: Mamun, Poly) | decide for her reports | the same limits |
+| `syl.sales` | Mamun Mia | none | own claims and advances (claim 2 is paid) | see anyone else's items |
+| `syl.ops` | Ripon Das | none | own claims and advances (advance 3 approved) | the same |
 
-## A. Claims as staff (`ctg.sales`; web and phone)
+## A. Staff: own claims (`ctg.sales`; web and phone)
 
-| # | Steps | Expected |
+On the phone the claims are under Me > Finance > **My expense claims** and Home has the card **My open claims** (shown only
+while a claim is open).
+
+| # | Steps (web / phone) | Expected |
 |---|---|---|
-| A1 | Finance > My expenses > New claim. Title "Taxi to client". Add item: yesterday, Travel, "Taxi", 400 | Total 400.00 BDT; Save as draft: status Draft, no number [`POST expenses/me`] |
-| A2 | Add a Meals item of 1,200 without a receipt, press Send for approval | Not sent; the item shows "Attach a receipt: Meals above 500.00 needs one" (code `RECEIPT_REQUIRED`) |
-| A3 | Upload a PDF receipt for that item, send | Status "Waiting for approval", number `EXP-<year>-0000n`; `ctg.salesmanager` has it in Approvals |
-| A4 | An item dated tomorrow | "The date is in the future." |
-| A5 | Amount 10.555 or 0 or -5 | Refused: at most two decimals / above zero |
-| A6 | A category that is inactive (the Finance Officer switches Fuel off first) | "This category is not in use." |
-| A7 | Draft with three items: remove one, change another, Save | The total follows the items; the removed item's receipt is gone |
-| A8 | Withdraw the waiting claim (Cancel) | Status Cancelled; it leaves the manager's Approvals; the claim cannot be withdrawn once approved |
-| A9 | Open an approved claim of your own | Items, receipts, history and, once paid, the payment (date, method, reference) |
-| A10 | Make a 3,000 Meals claim for one day | Detail shows a limit warning (daily limit 1,500); it can still be sent |
-| A11 | Open `ctg.sales` > My expenses on the seeded data | `EXP-...-00001`, approved, "3,200.00 BDT", not yet paid |
-| A12 | Apply for a claim as a user with no linked employee (try with `admin`) | "Your account is not linked to an active employee." |
+| A1 | Open the menu / Me tab | Web: group **Finance** with **My expenses** and **My advances** only; `/finance/budgets` and `/finance/settings` say "Page not found". Phone: Me > Finance lists **My expense claims** and **My advances** only |
+| A2 | My expenses | `EXP-...-00001` "Client visit to Dhaka", **Approved, not paid**, BDT 3,200.00. The status filter lists Draft, Waiting for approval, Approved not paid, Rejected, Cancelled, Reimbursed (phone: filter chip **Status**, button **New claim** at the bottom right) |
+| A3 | New claim. Title "Taxi and lunch". Expense 1: today, Travel, "Taxi", 400. **Add another expense** (phone: **Add an expense**, then **Done**): today, Meals, "Lunch", 1,200 | The total reads BDT 1,600.00. Under Meals the hint reads "A receipt is needed above BDT 500.00. Daily limit BDT 1,500.00." |
+| A4 | **Send for approval** without a receipt for Meals | Not sent. Web: under Expense 2 "Attach a receipt: Meals above 500.00 needs one."; phone: the expense sheet stays open with "Attach a receipt: this category needs one above 500.00."; everything typed is still there; the draft exists once (pressing again makes no second claim) |
+| A5 | Choose a PDF in **Receipt** (phone: **Choose a file** from Files or Gallery; no camera on purpose), send | "Claim sent for approval." (phone: "Sent for approval."); the claim shows a new number `EXP-<year>-0000n`, status **Waiting for approval**, both expenses and the receipt (tap or click opens it) |
+| A6 | **Send again after a refusal.** Make a claim where one expense has a receipt and another lacks a required description; send; fix the description; send again | Sent the second time with no "receipt cannot be used" error, one draft only, the receipt attached once |
+| A7 | Home | Card **My open claims** lists this claim and the approved one |
+| A8 | An expense dated tomorrow; amount 10.555, 0, -5; no category | Each is refused with a message next to its field (future date, at most two decimals, above zero, choose a category) |
+| A9 | **Save draft** (phone: **Save as draft**) and open it | Status Draft, no number; **Edit**, **Send for approval**, **Delete draft** (asks first, then the draft is gone). Edit: change title and an amount, remove one expense, send; the total follows; an untouched receipt stays |
+| A10 | Open the waiting claim, **Cancel claim** (phone: **Withdraw**), confirm | Status Cancelled; it leaves the line manager's Approvals. An approved claim has no Cancel / Withdraw |
+| A11 | Open the approved claim | Details, expenses, receipts, "See the approval and its comments" (phone: **See approval**), status history; once paid a **Payment** card with date, method, reference, paid by; phone also shows "Still to pay" |
+| A12 | A Meals claim of 3,000 for one day | A **Limits** card (phone: a notice) says the daily limit of 1,500 is passed; it can still be sent |
+| A13 | After a rejection (see B3) open the rejected claim, **Apply again** | A new draft opens with the expenses copied and **no receipts** (the note says so); attach them again and send. The old claim no longer offers Apply again; the new one links back. This works even if a copied category was switched off meanwhile or a linked budget was closed: the draft opens, and sending an inactive category is refused with a message |
+| A14 | Sign in as `admin`, then as any account without an employee link | `admin`: no Finance entry. A person with no employee link who tries to claim: "Your account is not linked to an active employee." |
 
-## B. Approval, chain of command and large claims
+## B. Approvals: line manager, superiors, large claims
 
 | # | Account | Steps | Expected |
 |---|---|---|---|
-| B1 | `ctg.salesmanager` | Approvals > the claim from A3 | Details show number, claimant, title, total, one line per expense, receipts as attachments |
-| B2 | `ctg.salesmanager` | Reject with a comment | `ctg.sales` is told; status Rejected; "Apply again" is offered |
-| B3 | `ctg.sales` | Apply again (with the items; attach the receipts again) and send | A new claim linked to the old one with a new number; Apply again is gone from the old claim |
-| B4 | `ctg.salesmanager` | Approve | Status Approved; `payroll` and `finance` get "An expense claim is approved and waits to be paid"; `ctg.sales` gets "Request approved" |
-| B5 | Finance Officer | Finance > Settings: set the large-claim amount to 1,000. `ctg.sales` sends a 1,500 Travel claim | It goes to `ctg.salesmanager`, then to the head of Sales (`sales.head`): two levels |
-| B6 | Finance Officer | Set the amount empty. Send a 900,000 claim (with receipt) | Only the line manager is asked |
-| B7 | `ctg.manager` | Approvals > Team | A superior above the claimant may decide a level and sees claims of his branch |
-| B8 | `syl.ops` | Send a claim | It goes to `syl.manager` (Babul Mia has no account: the request passes up the line, reason shown) |
-| B9 | `chairman` | Send a claim | Nobody is above the Chairman: the claim waits ("Waiting for an approver"); a workflow manager (`admin` > Approval workflows) is told; the Chairman can withdraw it |
-| B10 | Administrator | Approval workflows > Expense claim approval | Two levels: Line manager and "Department head (large claims)" |
+| B1 | `ctg.salesmanager` | Menu / Me: **My expenses**, **Team expenses**, **My advances**, **Team advances**, **Approvals** (phone: My expense claims, Expense claims of my people, My advances, Advances of my people) | No Payments, Budgets, Reports or Settings |
+| B2 | `ctg.salesmanager` | Approvals (phone: bell) > "Expense claim from Shirin Akter" (the claim of A5) | Number, claimed by, title, total, one **Expense n** row per expense, the receipt as an attachment, the buttons **Reject** and **Approve**, and a link **Open the expense claim** |
+| B3 | `ctg.salesmanager` | **Reject** with a comment | `ctg.sales` is told; the claim is Rejected and offers Apply again |
+| B4 | `ctg.salesmanager` | After A13 **Approve** the new claim | The claim is **Approved, not paid**; `payroll` and `finance` get "An expense claim is approved and waits to be paid"; `ctg.sales` gets "Request approved" |
+| B5 | `ctg.salesmanager` | Team expenses (phone: Expense claims of my people) | Claims of the people below him (never drafts) with employee and department; filters: search by number or title, status, department, branch, **Only claims over budget** (web). Someone outside his reach is never listed |
+| B6 | `ctg.salesmanager` | Open a claim of a report | He can read it; no Cancel, no Pay |
+| B7 | `finance` | Finance settings (phone: Expense categories) set the large-claim amount to 1,000. `ctg.sales` sends a 1,500 Travel claim with a receipt | It goes to `ctg.salesmanager`, then to `sales.head`: two levels, the second named "Department head (large claims)" |
+| B8 | `finance` | Empty the large-claim amount ("Setting saved."); send a claim of 900,000 | Only the line manager is asked |
+| B9 | `sales.head` | Send a 1,500 claim of his own while the amount is 1,000 | It goes to `md` only (his line manager, who is above the head): no second level, and the claim does not block |
+| B10 | `ctg.manager` | Approvals > Team | A superior above the claimant may decide a level and sees claims of his branch |
+| B11 | `syl.ops` | Send a claim | It goes to `syl.manager` (Babul Mia has no account; the approval shows who it was passed up from) |
+| B12 | `chairman` | Send a claim | Nobody is above him: the approval shows **Waiting for an approver**; a workflow manager is told; the Chairman can cancel it from the claim page |
+| B13 | `admin` | Administration > Approval workflows > Expense claim approval; save it unchanged | Two levels: Line manager and "Department head (large claims)". After saving, a small claim that was waiting for an approver does not gain the head level; a large claim keeps it |
+| B14 | `ctg.salesmanager` | Send a claim of his own | It goes to his manager `ctg.manager`, never to himself |
 
-## C. Budgets and the over-budget flag
+## C. Finance Officer: paying claims (`finance`, then `payroll`)
+
+| # | Steps (web / phone) | Expected |
+|---|---|---|
+| C1 | Menu / Me > Finance | Web: **My expenses, Team expenses, Payments, My advances, Team advances, Budgets, Finance reports, Finance settings** (`payroll` also has the Payroll group). Phone: Expense claims of my people, **Pay claims**, Advances of my people, Budgets, Expense categories, Finance reports (plus My claims and My advances) |
+| C2 | Payments, tab **To pay** | Approved claims, oldest first, with employee, department, **To pay** and days waiting: Shirin 3,200 and Jamal 4,200. A claim of your own has a disabled checkbox |
+| C3 | Tick both (web **Select all on this page**), **Pay selected (2)** (phone: **Pay 2 selected (BDT 7,400.00)**), choose bank, reference "TRX-100", date today, **Mark as paid** (phone **Record payment**) | "Payment recorded."; both leave the list; tab **Paid** shows one payment of 7,400.00 with method, reference, paid by and both claim numbers; `ctg.sales` and `ctg.ops` get "Your expense claim was paid" |
+| C4 | Pay a claim that was just paid (a second tab or a second device) | "Claim EXP-... was already paid."; nothing is paid twice |
+| C5 | Open an approved claim of someone else | Button **Pay** (phone **Pay this claim**) opens the same dialog for one claim; an own claim has none |
+| C6 | `payroll`: make her own claim, have it approved, try to pay it | "You cannot pay your own claim."; nothing is paid, even in a batch |
+| C7 | Pay with a future date; with no claim selected | Refused with a message next to the field |
+| C8 | `ctg.manager` opens Payments by address | "Page not found" (no pay right) |
+
+## D. Advances (`ctg.sales`, `ctg.salesmanager`, `finance`, `ctg.ops`)
 
 | # | Account | Steps | Expected |
 |---|---|---|---|
-| C1 | `finance` | Finance > Budgets | Six budgets; Sales shows Travel 300,000 and Meals 120,000 with what has been spent (Meals 2,050 from the two seeded claims and Travel 1,800; items are dated 9 and 20 days before the data was made, so data made in the first weeks of January falls in last year's budget) and committed (waiting claims) |
-| C2 | `finance` | New budget: department Operations, year this year, months 7 to 9, owner `ctg.supervisor`'s person, lines Fuel 20,000 | Created as Draft; period Jul 1 to Sep 30; Activate works only with a line |
-| C3 | `finance` | Revise the Fuel line to 25,000 with the reason "Winter route" | Revision history shows 20,000 to 25,000 with the reason and the name; without a reason on an active budget it is refused |
-| C4 | `finance` | Close the budget; try to change a line | "A closed budget cannot be changed." Reopen with Activate |
-| C5 | `finance` then `ctg.sales`, `ctg.salesmanager` | Revise Sales Meals to 2,100 (reason "Test"): spent is 2,050 (Meals 1,400 + 650 from the two seeded claims). Then `ctg.sales` sends a Meals claim of 200 | The claim is sent and approved normally; it carries the flag "Over budget" (projected 2,250 against 2,100, over by 150), the approver sees the flag, and Expenses > filter "Over budget" lists it |
-| C6 | `finance` | After the claim of C5 is approved (spent 2,250), revise Sales Meals to 2,700 | The Sales budget shows Meals 83.3% spent, state Warning |
-| C7 | worker | Run the worker once (`jobs_worker --once`) | The Sales budget owner (Tanvir Ahmed, `sales.head`) gets "A budget line reached 80%"; a second run sends nothing. Revise Meals down to 2,200 (102%) and run again: one "over its allocation" message, then nothing more. Raise it to 20,000 and back to 2,200 later: the messages come again |
-| C8 | `sales.head` | Finance > Budgets | Sees only the Sales budget; opening another department's budget by address says not found; cannot change anything |
-| C9 | `ctg.manager` | Finance > Budgets | Sees none (a branch reaches no department) |
-| C10 | `admin` | Open the Budgets address | Not allowed (403); the Administrator holds no finance permission |
-| C11 | `finance` | Budget period over three years / end before start / the same name twice in one department | Each refused with a message |
+| D1 | `ctg.sales` | My advances > **Ask for an advance**: purpose "Trade fair", 15,000, a date next month, **Send for approval** | "Advance sent for approval."; status Waiting for approval, `ADV-<year>-0000n`; the manager has it in Approvals, with her other outstanding advances (12,000) shown |
+| D2 | `ctg.sales` | Amount 0, a past date, an empty purpose | Each refused next to its field |
+| D3 | `ctg.salesmanager` | Approve the advance | `ctg.sales` is told; `payroll` and `finance` get "An advance is approved and waits to be paid" |
+| D4 | `finance` | Team advances (phone: Advances of my people) > the advance > **Mark as paid** (phone **Pay out the advance**): bank, reference | Status Paid; `ctg.sales` is told; Still owed (phone Outstanding) 15,000 |
+| D5 | `finance` | **Record a repayment**: the amount starts at what is owed; enter 5,000 cash | "Repayment recorded."; status **Partly repaid**, owed 10,000; the repayments table has a row with your name. 10,000.01 is refused naming the amount still owed |
+| D6 | `finance` | Record the last 10,000 | Settled; no further repayment is accepted |
+| D7 | `finance` | Shirin's advance 1 (12,000 owed) > **Settle against a claim** > her approved claim `...00001` (3,200) | A repayment "Settled against EXP-...-00001" of 3,200; owed 8,800; the claim is Reimbursed at once with nothing to pay out |
+| D8 | `finance` | Jamal's advance 2 (10,000) > Settle against his claim `...00004` (4,200) | Owed 5,800; the claim is Reimbursed with nothing paid |
+| D9 | `finance` | Settle a person who has no approved claim waiting | The dialog says so; the button stays off. Another person's claim is never offered |
+| D10 | `finance` | Pay advance 3 (Ripon's) | Paid; `syl.ops` is told |
+| D11 | `ctg.sales` | Cancel (phone Withdraw) an approved, unpaid advance, confirm | Cancelled; a paid advance has no such button |
+| D12 | `ctg.salesmanager` | Reject an advance with a comment; the employee applies again | A new advance linked to the old one, with the old purpose and amount and a new settle-by date |
+| D13 | `ctg.ops` | Open advance 2 | The row shows **Overdue**; the page says it should have been settled by the date. After the worker runs: "An advance is overdue for settlement" with the amount; a second run the same day sends nothing; one a week later sends again; four reminders at most |
+| D14 | `finance` | Team advances, **Only overdue** (phone **Overdue only**) | Only overdue advances with money outstanding |
+| D15 | `payroll` | Her own advance | No Mark as paid, Record a repayment or Settle button |
+| D16 | `finance` | Open Payroll for the month with an outstanding advance | Nothing in a run or payslip mentions the advance (Payroll does not know advances) |
 
-## D. Paying claims (Finance Officer: `payroll` or `finance`)
-
-| # | Steps | Expected |
-|---|---|---|
-| D1 | Finance > Payable claims [`GET reimbursements/payable`] | Two claims, oldest first: Shirin 3,200 and Jamal 4,200 with days waiting |
-| D2 | Select both, pay: bank, reference "TRX-100" [`POST reimbursements`] | One payment of 7,400.00; both claims Reimbursed; `ctg.sales` and `ctg.ops` get "Your expense claim was paid" |
-| D3 | Try to pay Shirin's claim again | "Claim EXP-...-00001 was already paid." (409); no second payment exists |
-| D4 | `payroll` makes her own claim (sent, approved by `finance`'s manager chain) then tries to pay it | "You cannot pay your own claim." (403); with a batch, nothing is paid |
-| D5 | Pay with method cheque, with a future date, or with no claim selected | Refused with a field message |
-| D6 | Payment history [`GET reimbursements`] | The payment with its claims, method, reference, who paid |
-| D7 | `ctg.manager` (no pay right) opens Payable claims | Not allowed (403) |
-
-## E. Advances
+## E. Budgets and the over-budget flag
 
 | # | Account | Steps | Expected |
 |---|---|---|---|
-| E1 | `ctg.sales` | Finance > Advances > Ask: purpose "Trade fair", 15,000, settle by next month | Status Waiting for approval, `ADV-<year>-0000n`; `ctg.salesmanager` has it in Approvals (shows other advances outstanding: Shirin has 12,000) |
-| E2 | `ctg.sales` | Ask with amount 0, date in the past, empty purpose | Each refused |
-| E3 | `ctg.salesmanager` | Approve | Status Approved; `payroll` and `finance` are told "An advance is approved and waits to be paid" |
-| E4 | `finance` | Open the advance > Pay: bank, reference | Status Paid; `ctg.sales` is told; outstanding 15,000 |
-| E5 | `finance` | Record a repayment of 5,000 cash | Partly repaid, outstanding 10,000; a second of 10,000.01 is refused ("Only 10,000.00 BDT is still outstanding") |
-| E6 | `finance` | Record the last 10,000 | Settled; no more repayments are accepted |
-| E7 | `finance` | Shirin's advance 1 (12,000 outstanding), Settle against her approved claim `...00001` (3,200) | A repayment "Settled against EXP-...-00001" of 3,200; outstanding 8,800; the claim is Reimbursed at once with a settlement of zero (nothing to pay out) |
-| E8 | `finance` | Jamal's advance 2 (10,000), Settle against his claim `...00004` (4,200) | Outstanding 5,800; the claim is Reimbursed with nothing paid |
-| E9 | `finance` | A claim bigger than what is outstanding: settle a 3,000 advance against a 5,000 claim | The advance becomes Settled; the claim keeps Approved and shows "to pay 2,000"; paying it pays 2,000 |
-| E10 | `finance` | Settle an advance against another person's claim | Not found |
-| E11 | `ctg.ops` | Wait for the worker (or `jobs_worker --once`) with advance 2 overdue | "An advance is overdue for settlement" with the outstanding amount; the next run the same day sends nothing; one a week later sends again; after four reminders no more; a settled advance is never reminded |
-| E12 | `finance` | Pay advance 3 (Ripon's) | Paid; `syl.ops` told |
-| E13 | `ctg.sales` | Withdraw an approved, unpaid advance | Cancelled; a paid advance cannot be withdrawn |
-| E14 | `ctg.salesmanager` | Reject an advance with a comment, then the employee applies again | A new advance linked to the old one |
-| E15 | `finance` | Open a payslip run in Payroll for the month with an outstanding advance | No deduction or line mentions the advance (Payroll does not know advances) |
+| E1 | `sales.head` | Budgets | Only the **Sales** budget; opening another department's by address says "not found"; no New budget, Change allocation, Remove allocation or Activate button |
+| E2 | `sales.head` | Open it | Allocated, Spent, Waiting, Remaining; a bar per allocation (Travel, Meals) with "Spent", "Waiting" in words and a state **Within budget / Nearly used / Over budget** (phone "NN% used", "close to the limit" from 80%, "over the limit" from 100%); the Revisions list |
+| E3 | `finance` | Budgets | Six budgets and **New budget**. Sales shows Travel and Meals spent from the seeded claims (Meals 2,050, Travel 1,800) |
+| E4 | `finance` | **New budget**: name "Operations Q3", department Operations, **Owner** `ctg.supervisor` (web and phone both offer the owner field; empty means the department head), from/to dates, starting allocation 20,000, **Save** | "Budget saved."; the card appears with status Draft; **Activate** works because it has an allocation (a draft with none cannot be activated) |
+| E5 | `finance` | **Add an allocation**: Fuel 5,000 on the active budget without a reason, then with "New route" | The dialog refuses without a reason; "Allocation saved."; a Fuel bar appears; Revisions shows "Fuel: added BDT 5,000.00" with reason, name and time |
+| E6 | `finance` | **Change allocation** on Fuel to 6,500 with a reason; **Remove allocation** with a reason | Revisions: "Fuel: BDT 5,000.00 to BDT 6,500.00" and "Fuel: removed (was BDT 6,500.00)"; an active budget keeps at least one allocation |
+| E7 | `finance` | **Close budget**, then try to change an allocation; **Reopen** | Closed: no change buttons ("A closed budget cannot be changed." if forced); Reopen brings them back |
+| E8 | `finance` | A period over three years; an end before the start; the same name twice in one department | Each refused with a message |
+| E9 | `finance` then `ctg.sales`, `ctg.salesmanager` | Revise Sales Meals to 2,100 (reason "Test"; spent is 2,050). `ctg.sales` sends a Meals claim of 200 with a receipt | The claim **is sent**. Its page shows **Over budget**: "Sales 2026, Meals: BDT 150.00 over the allocation of BDT 2,100.00" and a pill beside the status; the list rows carry the pill |
+| E10 | `ctg.salesmanager` | Approvals, open that request; Team expenses with **Only claims over budget** | A box says the claim takes a budget past its allocation and may still be approved; **Approve** works; the filter lists only flagged claims |
+| E11 | `finance` | Compare the Sales budget before and after each step | Sent: **Waiting** rises, **Spent** does not move. Approved: the amount moves from Waiting to Spent. Rejected or cancelled: Waiting falls back |
+| E12 | `ctg.manager`, `admin` | Open Budgets | `ctg.manager`: no Budgets entry, address "Page not found". `admin`: no entry, "Page not found" |
 
-## F. Reports (`finance`, `md`)
+## F. Budget alerts and notifications (worker)
 
 | # | Steps | Expected |
 |---|---|---|
-| F1 | Reports > Expenses by category, this year [`reports/expenses`] | Meals, Travel, Fuel with items, claims and amounts for approved and paid claims; switch basis to All: waiting claims join |
-| F2 | Group by department, branch, employee, month | Totals add up to the same amount; "Over budget" counts claims flagged |
-| F3 | Reports > Unpaid claims | Approved claims not yet paid, with the amount still to pay after advances and days waiting |
-| F4 | Reports > Budget against actual (year) | Each budget with allocated, spent, committed, remaining, percent, state; totals per department |
-| F5 | Reports > Advances outstanding; overdue only | Paid and not settled advances with outstanding and days overdue |
-| F6 | Export each report as CSV | The file opens; a claim title or purpose starting with `=`, `+`, `-` or `@` appears with a leading apostrophe so a spreadsheet does not run it |
-| F7 | `md` | Sees every report and every claim (read only), cannot pay or change |
-| F8 | `ctg.manager` | Reports are not allowed (no report right) |
-| F9 | A period over two years, an end before the start, an unknown grouping | A clear error |
+| F1 | After E9 and the approval (Meals 2,250 of 2,100) revise Sales Meals to 2,700 (83%); run `jobs_worker --once` | `sales.head` (the owner) gets one "A budget line reached 80%"; a second run sends nothing |
+| F2 | Revise Meals down to 2,200 (102%), run the worker | One "A budget line is over its allocation" message; a second run sends nothing |
+| F3 | Raise Meals to 20,000 (below both thresholds), run, then set it back to 2,200 and run | The alerts arm again: one message |
+| F4 | A line that jumps from below 80% straight past 100% | One message (the 100% one), not two |
+| F5 | A budget with no owner | The head of the department is told |
+| F6 | A department with no head and no owner | Nobody is told; no error; the next run tries again once a head exists |
+| F7 | Tap "Your expense claim was paid" | The claim opens with its Payment card |
+| F8 | Tap "An expense claim is approved and waits to be paid" (Finance Officer); tap an advance notification (approved, paid, overdue) | Web: Payments / the advance page. Phone: the Pay claims screen / the advance |
+| F9 | `hr.head` is the owner of the Human Resources budget; `hr.officer` makes a Communication claim that is approved; as `finance` revise the Human Resources Communication line to a small amount so the claim is above 80%; run the worker | `hr.head` is told which budget and line, **without** spent or allocated figures and without a link (he holds no budget right). `sales.head` gets figures and a link for Sales |
+| F10 | Tap "A budget line reached 80%" as `sales.head`; tap a notification about a claim you may no longer see | The budget opens. A claim you cannot see: web "Page not found"; phone "could not load" with **Try again**, no crash |
 
-## G. Gates and the Administrator
+## G. Categories and settings (`finance`)
+
+| # | Steps (web: Finance settings; phone: Me > Finance > Expense categories) | Expected |
+|---|---|---|
+| G1 | Open | Large-claim box at the top; the list of categories with receipt rule and limits |
+| G2 | **Add a category** "Phone", code `phone` (becomes `PHONE`), receipt above 100, daily limit 500 | "Category saved."; it appears; `ctg.sales` can pick it in a new claim and the hint shows the amounts. "Receipt needed above 0.00" means always |
+| G3 | Edit a category in use: switch off **In use**; try Delete | A category that was ever used has no Delete (only switching off); an unused one is deleted after a confirmation. A switched-off category is not offered in new claims; old claims keep it |
+| G4 | The same code twice | "A category with this name or code already exists." |
+| G5 | Large-claim amount 20,000 and Save; empty it and Save | "Setting saved."; empty means no claim goes to the department head |
+| G6 | `ctg.sales` opens the categories list in a new claim | The categories load at once (the list does not slow down as categories are added) |
+
+## H. Reports (`finance`, `md`, `sales.head` is refused)
+
+| # | Account | Steps | Expected |
+|---|---|---|---|
+| H1 | `finance` | Finance reports, tab **Expenses**; **Group by** category / department / branch / employee / month; **Include** "Also claims waiting for approval" | Claims, Expenses, Claims over budget and Amount per row and a **Total** line; the totals agree between groupings; an empty period says "Nothing in this period" |
+| H2 | `finance` | Tabs **Unpaid claims**, **Budgets** (year, department), **Advances outstanding** (only overdue) | Unpaid: approved claims with the amount still to pay after advances and days waiting (the day is the organization's day, not UTC). Budgets: each budget with allocated, spent, waiting, remaining, percent, state and a department summary. Advances: paid, unsettled, with owed and days overdue |
+| H3 | `finance` | **Download CSV** on each tab (phone: **Share as CSV**, the share sheet opens) | The file has the same figures; a title or purpose starting with `=`, `+`, `-` or `@` shows with a leading apostrophe |
+| H4 | `finance` | A period over two years, an end before the start | A clear error |
+| H5 | `md` or `chairman` | Finance reports (all tabs); Team expenses | Every claim and report of the company; no Pay, Settle, Approve or edit buttons; phone has no Pay claims, Budgets or categories row |
+| H6 | `ctg.manager`, `sales.head` | Open Finance reports by address | "Page not found" (no report right) |
+
+## I. Access checks and gates
+
+| # | Account | Steps | Expected |
+|---|---|---|---|
+| I1 | `hr.officer` | Menu | Only **My expenses** and **My advances**; every other Finance address says "Page not found" |
+| I2 | `admin` | Menu with Finance on; open `/finance/expenses/team`, `/finance/budgets`, `/finance/reports` | No Finance entry; each address "Page not found" |
+| I3 | `ctg.sales` | Open another person's claim by address (`/finance/expenses/<id>`) | "Page not found" |
+| I4 | any | Open a receipt of someone else's claim by its link | Not found; only the claimant, holders of view or pay who reach them, and the approvers can download it |
+| I5 | `admin` | Modules > Finance off, then on | Off: every Finance entry disappears for everyone (an open page answers "not found" after the next click); waiting claims stay waiting; background jobs skip. On: all back with the same data |
+| I6 | `admin` | Switch the feature **Budgets** off | Budgets and the Budgets report tab disappear; My expenses is unaffected. Switching **Expense claims** off also removes Team expenses, Payments and the claim approvals; it is refused while Budgets or Reimbursements are on |
+| I7 | `ctg.sales` | Make a claim while the organization has no currency (Organization settings: clear, then restore it) | "Set the organization's currency in the organization settings first." |
+| I8 | `finance` | Pay with a method that is not cash, bank or mobile | Refused with a message next to the field |
+| I9 | any | Sign out with a dialog open, sign back in | The page loads fresh; no figure from the previous person shows |
+
+## J. Phone only
 
 | # | Steps | Expected |
 |---|---|---|
-| G1 | `admin` switches Finance off | All Finance pages and routes answer "module disabled"; waiting claims stay waiting; Approvals no longer shows them; background jobs skip |
-| G2 | `admin` switches Finance on again | Everything is back with the same data |
-| G3 | `admin` switches the Reports feature off | Reports pages and exports are closed; claims still work |
-| G4 | `admin` tries to switch Expenses off while Budgets or Reimbursements are on | Refused: they depend on it; switch those first |
-| G5 | `admin` opens any Finance page | Not allowed: the Administrator sees no claim, advance, budget or report |
-| G6 | A person without Finance rights opens a record by address | Not found (never a hint that it exists) |
-| G7 | Receipt files | Only the claimant, view/pay holders reaching them and the approvers can download a receipt; anyone else gets not found |
+| J1 | Me tab for each of the accounts above | Rows follow the "Who can do what" table (for example `ctg.manager` has no Budgets; `admin` has no Finance section) |
+| J2 | Pick a receipt from Gallery, then from Files | The file name shows with Remove; Remove clears it; a file over 10 MB is refused before sending |
+| J3 | Make a claim with no network, send | The error shows on the form; the form keeps everything; sending again after the network returns makes one claim |
+| J4 | Dark mode and light mode on the budget screen | Bars, notices and pills stay readable; the state is also written as words |
+| J5 | Rotate or use a small phone | No text is cut off; buttons stay reachable |
 
-## H. Notifications (read in the bell; links)
+## What the computer already checks (for the record, not a replacement for the steps above)
 
-| Event | Who | Link |
-|---|---|---|
-| Claim approved | payers reaching the claimant (not the claimant) | Finance > Payable claims |
-| Claim paid or settled | the claimant | the claim |
-| Advance approved | holders of manage and view reaching the employee | the advance |
-| Advance paid | the employee | the advance |
-| Advance overdue | the employee | the advance |
-| Budget at 80% or over | the budget owner (else the department head) | the budget when they may open it |
+Backend tests (`backend/tests/test_finance_*.py`: claims, payments, budgets, reports, query counts, independence from
+Payroll, seed data), web `src/finance.test.tsx` (34 cases), Android `__tests__/finance.test.tsx` (64 cases), Playwright
+journeys in Chromium, Firefox and WebKit (an employee sends a claim with a receipt, the manager approves, a finance officer
+pays; budget figures move; over-budget flag; advance asked, approved, paid, repaid; category and budget set-up; CSV
+download; every Finance page at 375 px and in dark mode) and the Maestro flows `finance-claim-approve`,
+`finance-advance-approve` and `finance-pay` on the emulator. They use their own users (`employee@`, `manager@`, `hr@`),
+not the demo accounts above.
+
+## Limits you will notice (by design, not bugs)
+
+- Receipts are chosen from Files or Gallery; the phone does not use the camera.
+- A payment or a repayment cannot be undone in the app yet.
+- Apply again copies the expenses but not the receipts.
+- Who approves is set in Administration > Approval workflows, not in Finance. The "large claims" level is recognized by its
+  name: renaming it makes it apply to every claim.
+- A budget counts a claim for the department the claimant belonged to when it was sent; sub-departments do not roll up.
+- Payroll never takes an advance off pay; repayments are recorded in Finance only.

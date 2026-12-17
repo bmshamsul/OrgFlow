@@ -356,6 +356,9 @@ export function ClaimForm() {
       return;
     }
     madeRef.current = made.data.id;
+    // Start the next press from the saved draft: its items have ids and their receipts are
+    // linked, so a refused send never sends those receipts a second time.
+    setForm({ ...current, items: made.data.items.map(itemFrom) });
     if (send && draftId) {
       const sent = await fcall<Claim>(
         financeExpensesMySubmit({ path: { claim_id: made.data.id } }),

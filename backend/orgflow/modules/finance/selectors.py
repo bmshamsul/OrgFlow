@@ -2,19 +2,22 @@
 
 from typing import Any
 
-from django.db.models import QuerySet, Sum
+from django.db.models import Exists, OuterRef, QuerySet, Sum
 
 from orgflow.modules.finance.models import (
     Advance,
     Budget,
     ExpenseCategory,
     ExpenseClaim,
+    ExpenseItem,
     Reimbursement,
 )
 
 
 def categories(*, include_inactive: bool) -> QuerySet[ExpenseCategory]:
-    found = ExpenseCategory.objects.all()
+    found = ExpenseCategory.objects.annotate(
+        in_use_flag=Exists(ExpenseItem.objects.filter(category_id=OuterRef("pk")))
+    )
     return found if include_inactive else found.filter(is_active=True)
 
 

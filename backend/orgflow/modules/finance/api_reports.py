@@ -219,12 +219,12 @@ class UnpaidView(_View):
         responses={200: paged("UnpaidClaimPage", _Unpaid)},
     )
     def get(self, request: Request) -> Response:
-        today = base.today()
+        today, tz = base.today(), base.zone()
         return page(
             request,
             self,
             _unpaid_queryset(request),
-            lambda c: plain(reports.unpaid_row(c, today)),
+            lambda c: plain(reports.unpaid_row(c, today, tz)),
         )
 
 
@@ -282,13 +282,13 @@ class ExportView(_View):
             raise _invalid("report", "Choose expenses, unpaid, budgets or advances.")
         kind = choice_param(request.query_params, "report", _KINDS, "")
         only = frozenset({"report"})  # belongs to the export; the report checks its own filters
-        today = base.today()
+        today, tz = base.today(), base.zone()
         if kind == "expenses":
             data = _expense_report(request, only)
             content, name = reports.expenses_csv(data), f"expenses-{data['from']}-{data['to']}"
         elif kind == "unpaid":
             rows = [
-                reports.unpaid_row(c, today)
+                reports.unpaid_row(c, today, tz)
                 for c in _unpaid_queryset(request, only)[: reports.EXPORT_LIMIT]
             ]
             content, name = reports.unpaid_csv(rows), f"unpaid-claims-{today}"

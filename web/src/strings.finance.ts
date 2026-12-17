@@ -164,7 +164,7 @@ export const financeStrings = {
   finBudgetName: "Name",
   finBudgetDepartment: "Department",
   finBudgetOwner: "Owner (told at 80% and 100%)",
-  finBudgetOwnerNone: "The department head",
+  finBudgetOwnerNone: "If you choose nobody, the head of the department is told.",
   finBudgetPeriod: "Period",
   finBudgetFrom: "From",
   finBudgetTo: "To",

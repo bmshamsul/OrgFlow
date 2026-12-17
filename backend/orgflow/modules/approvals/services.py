@@ -514,13 +514,21 @@ def _reresolve_blocked(subject_type: str, workflow: ApprovalWorkflow, actor: Act
     A blocked request adopts the saved workflow when it still has the level the request is stuck
     at; levels already decided are history and stay as they were. Nobody is notified again when
     the level still has no approver."""
-    snapshot = _snapshot_of(workflow)
+    base_snapshot = _snapshot_of(workflow)
+    handler = handler_for(subject_type)
+    adjust = getattr(handler, "adjust_levels", None)
     blocked = list(
         ApprovalRequest.objects.select_for_update()
         .filter(subject_type=subject_type, status=ApprovalRequest.Status.BLOCKED)
         .order_by("created_at", "id")
     )
     for request in blocked:
+        snapshot = {**base_snapshot, "levels": [dict(x) for x in base_snapshot["levels"]]}
+        if adjust is not None:
+            # Same per-record adjustment as at submit, so a level the record never had
+            # does not appear on a retry and the numbering matches the request's own.
+            kept = adjust(str(request.subject_id), snapshot["levels"])
+            snapshot["levels"] = [{**lv, "order": i} for i, lv in enumerate(kept, start=1)]
         if any(x["order"] == request.current_level for x in snapshot["levels"]):
             request.workflow = snapshot
         request.save()

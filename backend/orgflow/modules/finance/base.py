@@ -45,13 +45,22 @@ def actor_of(user: Any) -> Actor:
     return Actor(user_id=user.pk) if user is not None else SYSTEM_ACTOR
 
 
+def zone() -> ZoneInfo:
+    """The organization's time zone (one lookup: pass it to ``local_date`` for many rows)."""
+    try:
+        return ZoneInfo(get_organization().timezone)
+    except Exception:
+        return ZoneInfo("UTC")
+
+
+def local_date(moment: dt.datetime, tz: ZoneInfo | None = None) -> dt.date:
+    """The calendar day of ``moment`` in the organization's time zone."""
+    return moment.astimezone(tz or zone()).date()
+
+
 def today() -> dt.date:
     """Today in the organization's time zone."""
-    try:
-        zone = ZoneInfo(get_organization().timezone)
-    except Exception:
-        zone = ZoneInfo("UTC")
-    return clock.now().astimezone(zone).date()
+    return local_date(clock.now())
 
 
 def currency() -> str:

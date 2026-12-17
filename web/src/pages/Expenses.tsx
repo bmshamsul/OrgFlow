@@ -298,6 +298,9 @@ export function ExpenseEdit() {
         saved = as<Claim>(await call(financeExpensesMyCreate({ body })));
         madeRef.current = saved.id;
       }
+      // The saved draft is the new starting point: its items now have ids and their receipts are
+      // linked, so a second press (after a refused send) never sends those receipts again.
+      setForm(formFrom(saved));
       if (send)
         saved = as<Claim>(await call(financeExpensesMySubmit({ path: { claim_id: saved.id } })));
       return saved;

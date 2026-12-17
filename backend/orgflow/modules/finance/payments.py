@@ -7,6 +7,7 @@ Nobody pays their own claim.
 """
 
 import datetime as dt
+import uuid
 from collections.abc import Iterable, Mapping
 from decimal import Decimal
 from typing import Any
@@ -32,7 +33,10 @@ def due(claim: ExpenseClaim) -> Decimal:
 @requires_module(base.MODULE, base.REIMBURSEMENTS)
 @transaction.atomic
 def pay_claims(claim_ids: Iterable[Any], data: Mapping[str, Any], *, user: Any) -> Reimbursement:
-    ids = [str(c) for c in claim_ids]
+    try:
+        ids = [str(uuid.UUID(str(c))) for c in claim_ids]
+    except (ValueError, TypeError, AttributeError):
+        raise base.fail("claim_ids", "INVALID", "Choose claims from the list.") from None
     if not ids:
         raise base.fail("claim_ids", "REQUIRED", "Choose the claims to pay.")
     if len(ids) > MAX_BATCH or len(set(ids)) != len(ids):

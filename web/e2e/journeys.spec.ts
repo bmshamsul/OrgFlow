@@ -1512,8 +1512,9 @@ test("an administrator turns Attendance on, allows web check-in and sets up a sh
     await expect(nav.getByRole("link", { name: link, exact: true })).toBeVisible();
 
   await goTo(page, "Attendance settings");
+  // The page title and the settings card share the name; once the tab has rendered both exist.
   await expect(
-    page.getByRole("heading", { name: "Attendance settings", exact: true }),
+    page.getByRole("heading", { level: 1, name: "Attendance settings", exact: true }),
   ).toBeVisible();
   const web = page.getByRole("switch", { name: "Allow check-in on the web" });
   await expect(web).not.toBeChecked();
@@ -1738,7 +1739,7 @@ test("attendance pages fit a phone-sized screen and keep their contrast in dark 
   await admin.emulateMedia({ colorScheme: "dark" });
   await goTo(admin, "Attendance settings");
   await expect(
-    admin.getByRole("heading", { name: "Attendance settings", exact: true }),
+    admin.getByRole("heading", { level: 1, name: "Attendance settings", exact: true }),
   ).toBeVisible();
   expect(await overflows(admin), "the settings overflow the page").toBe(false);
   await expectAccessible(admin);

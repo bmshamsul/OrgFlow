@@ -336,6 +336,7 @@ def alerts(kind: str | None = None) -> int:
 
 def test_the_owner_is_told_once_at_80_and_once_at_100(fw: FinWorld) -> None:
     budget = make_budget(fw, owner_id=str(fw.emp("alice")))
+    fw.grant("alice", ("finance.budget.view", "organization"))
     fw.approve(claim_in(fw, "700"))
     assert reminders.check_budget_thresholds() == 0  # 70%
     fw.approve(claim_in(fw, "100"))

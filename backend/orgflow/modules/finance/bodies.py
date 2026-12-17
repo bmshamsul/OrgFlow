@@ -37,6 +37,8 @@ def category_body(c: ExpenseCategory, *, used: bool | None = None) -> dict[str, 
         "daily_limit": c.daily_limit,
         "monthly_limit": c.monthly_limit,
     }
+    if used is None:
+        used = getattr(c, "in_use_flag", None)
     data["in_use"] = used if used is not None else c.items.exists()
     return data
 

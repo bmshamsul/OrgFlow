@@ -141,10 +141,11 @@ appId: dev.orgflow.mobile
 - extendedWaitUntil:
     visible: "Request approved"
     timeout: 15000
+# The engine's outcome notification opens the approval request (as for Leave).
 - tapOn: "Request approved"
 - extendedWaitUntil:
     visible:
-      id: "advance"
+      id: "approval-detail"
     timeout: 15000
 - assertVisible: "Approved"
 - takeScreenshot: finance-13-advance-approved

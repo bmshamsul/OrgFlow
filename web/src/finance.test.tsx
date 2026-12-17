@@ -317,6 +317,15 @@ describe("my expenses", () => {
     let updates = 0;
     let attempts = 0;
     const got: { body?: { items: Record<string, unknown>[]; title: string } } = {};
+    let patched: { items: Record<string, unknown>[] } | undefined;
+    const saved = {
+      ...CLAIM,
+      status: "draft",
+      items: [
+        { ...ITEM, receipts: [{ id: "f1", name: "taxi.pdf", size: 2048 }] },
+        { ...ITEM, id: "i2", category: { id: "c2", name: "Meals", code: "MEALS" } },
+      ],
+    };
     server.use(
       meHandler(withFinance(["finance.expense.create"])),
       ...background(),
@@ -327,11 +336,12 @@ describe("my expenses", () => {
       http.post("*/api/v1/finance/expenses/me", async ({ request }) => {
         creates += 1;
         got.body = (await request.json()) as NonNullable<typeof got.body>;
-        return HttpResponse.json({ ...CLAIM, status: "draft" }, { status: 201 });
+        return HttpResponse.json(saved, { status: 201 });
       }),
-      http.patch("*/api/v1/finance/expenses/me/x1", () => {
+      http.patch("*/api/v1/finance/expenses/me/x1", async ({ request }) => {
         updates += 1;
-        return HttpResponse.json({ ...CLAIM, status: "draft" });
+        patched = (await request.json()) as NonNullable<typeof patched>;
+        return HttpResponse.json(saved);
       }),
       http.post("*/api/v1/finance/expenses/me/x1/submit", () => {
         attempts += 1;
@@ -386,7 +396,9 @@ describe("my expenses", () => {
     fireEvent.click(screen.getByRole("button", { name: "Send for approval" }));
     await waitFor(() => expect(attempts).toBe(1));
     // The server's message for the second expense shows in its own group.
-    expect(await within(second).findByText(/Attach a receipt/)).toBeTruthy();
+    // (the form restarted from the saved draft, so the group is a fresh element)
+    const reloaded = await screen.findByRole("group", { name: "Expense 2" });
+    expect(await within(reloaded).findByText(/Attach a receipt/)).toBeTruthy();
     expect(got.body).toMatchObject({
       title: "Client visit",
       items: [
@@ -400,6 +412,10 @@ describe("my expenses", () => {
     await waitFor(() => expect(attempts).toBe(2));
     expect(creates).toBe(1);
     expect(updates).toBe(1);
+    // The second press starts from the saved draft: items carry their ids and the receipt that is
+    // already linked is not sent again (it would be refused as used).
+    expect(patched?.items.map((i) => i.id)).toEqual(["i1", "i2"]);
+    for (const item of patched?.items ?? []) expect(item).not.toHaveProperty("receipt_file_id");
   });
 
   it("opens a claim with its items, history and the approval link", async () => {
@@ -629,6 +645,9 @@ describe("budgets", () => {
     let body: Record<string, unknown> | null = null;
     server.use(
       meHandler(withFinance(["finance.budget.view", "finance.budget.manage"])),
+      http.get("*/api/v1/employees", () =>
+        page([{ id: "e9", employee_code: "E0009", full_name: "Maya Rahman" }]),
+      ),
       ...background(),
       csrf,
       http.get("*/api/v1/departments", () =>
@@ -650,6 +669,8 @@ describe("budgets", () => {
       ).toBe(2),
     );
     fireEvent.change(within(dialog).getByLabelText("Department"), { target: { value: "d1" } });
+    fireEvent.focus(within(dialog).getByRole("combobox", { name: /Owner/ }));
+    fireEvent.click(await screen.findByRole("option", { name: /Maya Rahman/ }));
     fireEvent.change(within(dialog).getByLabelText("Starting allocation (optional)"), {
       target: { value: "5000" },
     });
@@ -658,6 +679,7 @@ describe("budgets", () => {
     expect(body).toMatchObject({
       name: "Ops",
       department_id: "d1",
+      owner_id: "e9",
       lines: [{ category_id: null, allocated: "5000" }],
     });
   });

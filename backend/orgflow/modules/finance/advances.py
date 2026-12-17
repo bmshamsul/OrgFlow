@@ -433,6 +433,8 @@ def settle_with_claim(advance_id: Any, claim_id: Any, *, user: Any) -> Advance:
         raise NotFound("Expense claim not found.")
     if claim.status != ExpenseClaim.Status.APPROVED:
         raise StateInvalid("Only an approved claim that is not paid yet can be settled.")
+    if claim.currency != found.currency:
+        raise StateInvalid("The claim and the advance are in different currencies.")
     amount = min(found.amount - repaid_of(found), payments.due(claim))
     if amount <= 0:
         raise StateInvalid("Nothing is left to settle.")

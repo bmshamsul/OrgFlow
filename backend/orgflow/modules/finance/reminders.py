@@ -132,8 +132,13 @@ def check_budget_thresholds() -> int:
             stale = known - reached
             if stale:
                 BudgetAlert.objects.filter(line=line, threshold__in=stale).delete()
-            for threshold in sorted(reached - known):
-                sent += _alert(budget, line, row, threshold)
+            fresh = sorted(reached - known)
+            # Every threshold now reached is remembered, but the owner hears about the highest
+            # only (a jump past 100% is one message, not two).
+            for threshold in fresh[:-1]:
+                BudgetAlert.objects.get_or_create(line=line, threshold=threshold)
+            if fresh:
+                sent += _alert(budget, line, row, fresh[-1])
     return sent
 
 
@@ -150,7 +155,8 @@ def _alert(budget: Budget, line: BudgetLine, row: dict[str, Any], threshold: int
     over = threshold >= budgets.THRESHOLDS[1]
     what = row["category_name"] or "Overall"
     link = ""
-    if resolve(user, "finance.budget.view").contains_department(budget.department_id):
+    may_view = resolve(user, "finance.budget.view").contains_department(budget.department_id)
+    if may_view:
         link = f"/finance/budgets/{budget.pk}"
     with transaction.atomic():
         _, created = BudgetAlert.objects.get_or_create(line=line, threshold=threshold)
@@ -166,9 +172,12 @@ def _alert(budget: Budget, line: BudgetLine, row: dict[str, Any], threshold: int
                     if over
                     else f"A budget line reached {threshold}%"
                 ),
+                # Figures only for an owner who may see budgets (BR-99).
                 body=(
                     f"{budget.name}, {what}: {row['spent']:,.2f} of {row['allocated']:,.2f} "
                     f"{budget.currency} spent"
+                    if may_view
+                    else f"{budget.name}, {what}"
                 )[:500],
                 link=link,
                 subject_type="finance.budget",

@@ -91,7 +91,8 @@ appId: dev.orgflow.mobile
       id: "item-done"
     direction: DOWN
     timeout: 10000
-- hideKeyboard
+# No hideKeyboard here: the system file chooser has just closed, so no keyboard is open and
+# Hide Keyboard would press Back, which closes this sheet.
 - tapOn:
     id: "item-done"
 # A first tap can land while the keyboard closes: tap again if the sheet is still open.
@@ -207,10 +208,11 @@ appId: dev.orgflow.mobile
 - extendedWaitUntil:
     visible: "Request approved"
     timeout: 15000
+# The engine's outcome notification opens the approval request (as for Leave).
 - tapOn: "Request approved"
 - extendedWaitUntil:
     visible:
-      id: "claim"
+      id: "approval-detail"
     timeout: 15000
 - assertVisible: "Approved"
 - takeScreenshot: finance-05-approved

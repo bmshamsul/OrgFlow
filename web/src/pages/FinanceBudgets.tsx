@@ -14,6 +14,7 @@ import { Link, useParams } from "react-router";
 
 import { ApiError, call } from "../api";
 import { ConfirmDialog } from "../components/Dialog";
+import { EmployeePicker, type PersonRef } from "../components/EmployeePicker";
 import { BudgetLineRow, BudgetState, Figure, UsageBar } from "../components/FinanceBits";
 import { TextArea } from "../components/LeaveBits";
 import { useToast } from "../components/Toast";
@@ -113,6 +114,7 @@ type NewBudget = {
   from: string;
   to: string;
   overall: string;
+  owner: PersonRef | null;
 };
 
 /** Budgets of the departments the viewer may see; managers can start a new one. */
@@ -133,6 +135,7 @@ export function BudgetsPage() {
     from: `${year}-01-01`,
     to: `${year}-12-31`,
     overall: "",
+    owner: null,
   };
   const [draft, setDraft] = useState<NewBudget>(blank);
   const departments = useDepartments(false, on && manage);
@@ -154,6 +157,7 @@ export function BudgetsPage() {
             department_id: draft.departmentId,
             start_date: draft.from,
             end_date: draft.to,
+            ...(draft.owner ? { owner_id: draft.owner.id } : {}),
             ...(draft.overall ? { lines: [{ category_id: null, allocated: draft.overall }] } : {}),
           },
         }),
@@ -250,6 +254,13 @@ export function BudgetsPage() {
               ...(departments.data ?? []).map((d) => ({ value: d.id, label: d.name })),
             ]}
             error={errors["department_id"]}
+          />
+          <EmployeePicker
+            label={t("finBudgetOwner")}
+            hint={t("finBudgetOwnerNone")}
+            value={draft.owner}
+            onChange={(owner) => setDraft({ ...draft, owner })}
+            error={errors["owner_id"]}
           />
           <TextField
             label={t("finBudgetFrom")}

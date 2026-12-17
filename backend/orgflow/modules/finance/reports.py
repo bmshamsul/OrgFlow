@@ -13,8 +13,8 @@ from django.db.models.functions import TruncMonth
 
 from orgflow.common.tabular import csv_cell
 from orgflow.modules.finance import advances as advance_rules
+from orgflow.modules.finance import base, payments
 from orgflow.modules.finance import budgets as budget_rules
-from orgflow.modules.finance import payments
 from orgflow.modules.finance.models import Advance, Budget, ExpenseClaim, ExpenseItem
 
 GROUPS = ("category", "department", "branch", "employee", "month")
@@ -116,8 +116,9 @@ def _numbers(r: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def unpaid_row(claim: ExpenseClaim, today: dt.date) -> dict[str, Any]:
-    waiting = (today - claim.approved_at.date()).days if claim.approved_at else 0
+def unpaid_row(claim: ExpenseClaim, today: dt.date, tz: Any = None) -> dict[str, Any]:
+    """One unpaid claim. ``tz`` is the organization's zone, looked up once by the caller."""
+    waiting = (today - base.local_date(claim.approved_at, tz)).days if claim.approved_at else 0
     return {
         "id": claim.pk,
         "number": claim.number,
@@ -222,6 +223,7 @@ def expenses_csv(report: dict[str, Any]) -> str:
 
 
 def unpaid_csv(rows: list[dict[str, Any]]) -> str:
+    tz = base.zone()
     return _csv(
         [
             "Number",
@@ -244,7 +246,7 @@ def unpaid_csv(rows: list[dict[str, Any]]) -> str:
                 r["total"],
                 r["netted_amount"],
                 r["due"],
-                r["approved_at"].date().isoformat() if r["approved_at"] else "",
+                base.local_date(r["approved_at"], tz).isoformat() if r["approved_at"] else "",
                 r["days_waiting"],
                 "yes" if r["over_budget"] else "",
             ]

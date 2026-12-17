@@ -12,6 +12,7 @@
 * A rejected claim is applied for again as a new claim linked to the old one (BR-65).
 """
 
+import calendar
 import datetime as dt
 from collections import defaultdict
 from collections.abc import Mapping
@@ -64,8 +65,14 @@ def _needs_receipt(category: ExpenseCategory, amount: Decimal) -> bool:
     return limit is not None and amount > limit
 
 
-def _clean_items(raw: Any, existing: Mapping[str, ExpenseItem], user: Any) -> list[dict[str, Any]]:
-    """Check an items list. Every problem is reported at once, as ``items.<n>.<field>``."""
+def _clean_items(
+    raw: Any, existing: Mapping[str, ExpenseItem], user: Any, *, lenient: bool = False
+) -> list[dict[str, Any]]:
+    """Check an items list. Every problem is reported at once, as ``items.<n>.<field>``.
+
+    ``lenient`` is for items copied from a rejected claim: an inactive category stays (sending
+    still refuses it) and a budget link that is closed or gone is dropped, so the claimant is
+    never blocked by something they cannot fix."""
     if not isinstance(raw, list):
         raise base.fail("items", "INVALID", "Items must be a list.")
     if len(raw) > MAX_ITEMS:
@@ -114,15 +121,20 @@ def _clean_items(raw: Any, existing: Mapping[str, ExpenseItem], user: Any) -> li
         category = found.get(str(row.get("category_id")))
         if category is None:
             errors.append(base.error(f"{prefix}.category_id", "INVALID", "Choose a category."))
-        elif not category.is_active and (previous is None or previous.category_id != category.pk):
+        elif (
+            not lenient
+            and not category.is_active
+            and (previous is None or previous.category_id != category.pk)
+        ):
             errors.append(
                 base.error(f"{prefix}.category_id", "INACTIVE", "This category is not in use.")
             )
         item["category"] = category
         if "budget_id" in row:
-            item["budget_id"] = check(
-                lambda r: budgets.validate_budget_link(r["budget_id"], "budget_id")
-            )
+            link = check(lambda r: budgets.validate_budget_link(r["budget_id"], "budget_id"))
+            if lenient and link is None and errors and errors[-1]["field"] == f"{prefix}.budget_id":
+                errors.pop()
+            item["budget_id"] = link
         elif previous is not None:
             item["budget_id"] = previous.budget_id
         else:
@@ -217,6 +229,10 @@ def _header(data: Mapping[str, Any], *, creating: bool) -> dict[str, Any]:
 # --- limits and flags -------------------------------------------------------------------------
 
 
+def _month_end(day: dt.date) -> dt.date:
+    return day.replace(day=calendar.monthrange(day.year, day.month)[1])
+
+
 def limit_warnings(claim: ExpenseClaim, items: list[ExpenseItem]) -> list[dict[str, Any]]:
     """Informational: items that take a category past its daily or monthly limit for this person
     (their other claims that are waiting, approved or reimbursed count too)."""
@@ -230,7 +246,12 @@ def limit_warnings(claim: ExpenseClaim, items: list[ExpenseItem]) -> list[dict[s
     daily: dict[tuple[Any, dt.date], Decimal] = defaultdict(Decimal)
     monthly: dict[tuple[Any, int, int], Decimal] = defaultdict(Decimal)
     others = (
-        ExpenseItem.objects.filter(claim__employee_id=claim.employee_id, category_id__in=limited)
+        ExpenseItem.objects.filter(
+            claim__employee_id=claim.employee_id,
+            category_id__in=limited,
+            date__gte=min(i.date for i in items).replace(day=1),
+            date__lte=_month_end(max(i.date for i in items)),
+        )
         .exclude(claim_id=claim.pk)
         .exclude(claim__status__in=[Status.DRAFT, Status.REJECTED, Status.CANCELLED])
         .values("category_id", "date")
@@ -311,7 +332,11 @@ def _audit_snapshot(claim: ExpenseClaim) -> dict[str, Any]:
 @requires_module(base.MODULE, base.EXPENSES)
 @transaction.atomic
 def create_draft(
-    data: Mapping[str, Any], *, user: Any, resubmission_of: ExpenseClaim | None = None
+    data: Mapping[str, Any],
+    *,
+    user: Any,
+    resubmission_of: ExpenseClaim | None = None,
+    copied: bool = False,
 ) -> ExpenseClaim:
     employee = base.own_employee(user)
     header = _header(data, creating=True)
@@ -322,7 +347,7 @@ def create_draft(
         resubmission_of=resubmission_of,
         **header,
     )
-    cleaned = _clean_items(data.get("items", []), {}, user)
+    cleaned = _clean_items(data.get("items", []), {}, user, lenient=copied)
     _apply_items(made, cleaned, {}, user)
     base.record_history(base.CLAIM, made.pk, "draft", by=user)
     record(
@@ -525,7 +550,7 @@ def resubmit(claim_id: Any, data: Mapping[str, Any], *, user: Any) -> ExpenseCla
             }
             for i in old.items.all()
         ]
-    made = create_draft(merged, user=user, resubmission_of=old)
+    made = create_draft(merged, user=user, resubmission_of=old, copied="items" not in data)
     if data.get("submit") is True:
         return _submit_now(_locked(made.pk), user, resubmission_of=old)
     return made
@@ -543,10 +568,12 @@ def adjust_levels(subject_id: str, levels: list[dict[str, Any]]) -> list[dict[st
     same_person = False
     if claim is not None:
         department = claim.employee.department
+        # The level-1 line manager is already above the head when the claimant is the head, and
+        # is the head when the line manager is the head: either way the level adds nobody.
         same_person = (
             department is not None
             and department.head_id is not None
-            and department.head_id == claim.employee.manager_id
+            and department.head_id in (claim.employee.manager_id, claim.employee_id)
         )
     return [
         level

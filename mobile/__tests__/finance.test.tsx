@@ -488,6 +488,48 @@ describe("my claims", () => {
   });
 });
 
+describe("sending again after a refused send", () => {
+  it("starts from the saved draft: item ids, no receipt sent twice", async () => {
+    asUser({ "finance.expense.create": OWN });
+    fake.claimDetail = claim({ status: "draft", can_edit: true, number: "" });
+    fake.submitRefusal = {
+      error: {
+        code: "VALIDATION_ERROR",
+        message: "Check the claim.",
+        details: [{ field: "items.0.description", code: "REQUIRED", message: "Say what it was." }],
+        request_id: "r",
+      },
+    };
+    await app();
+    await go("/finance/expenses/edit?id=x1");
+    await screen.findByTestId("claim-title");
+    // Replace the receipt: the first press sends the new file id.
+    await fireEvent.press(screen.getByTestId("claim-item-0"));
+    pick.mockResolvedValue({
+      canceled: false,
+      assets: [
+        { name: "new.pdf", uri: "file:///cache/new.pdf", size: 10, mimeType: "application/pdf" },
+      ],
+    });
+    await fireEvent.press(await screen.findByTestId("item-receipt-remove"));
+    await fireEvent.press(await screen.findByTestId("item-receipt-choose"));
+    await waitFor(() => expect(screen.getByTestId("item-receipt-name")).toBeTruthy());
+    await fireEvent.press(screen.getByTestId("item-done"));
+    await fireEvent.press(await screen.findByTestId("claim-send"));
+    await waitFor(() => expect(fake.calls("POST", /expenses\/me\/x1\/submit$/)).toHaveLength(1));
+    await screen.findByText("Say what it was.");
+    await fireEvent.press(screen.getByTestId("claim-send"));
+    await waitFor(() => expect(fake.calls("POST", /expenses\/me\/x1\/submit$/)).toHaveLength(2));
+    const patches = fake.calls("PATCH", /expenses\/me\/x1$/);
+    expect(patches).toHaveLength(2);
+    const first = patches[0]?.body as { items: Record<string, unknown>[] };
+    const second = patches[1]?.body as { items: Record<string, unknown>[] };
+    expect(first.items[0]).toHaveProperty("receipt_file_id", FILE_ID);
+    expect(second.items[0]).toHaveProperty("id", "i1");
+    expect(second.items[0]).not.toHaveProperty("receipt_file_id");
+  });
+});
+
 describe("one claim", () => {
   it("shows the items, the receipts and the history", async () => {
     asUser({ "finance.expense.create": OWN });
