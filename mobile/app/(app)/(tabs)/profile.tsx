@@ -50,6 +50,7 @@ import {
   canManageWorkflows,
   leaveAccess,
 } from "../../../src/features";
+import { CommunicationSection } from "../../../src/comm/MenuSection";
 import { financeAccess } from "../../../src/finance/access";
 import { salesAccess } from "../../../src/sales/access";
 import { hrAccess } from "../../../src/hr/access";
@@ -130,6 +131,8 @@ export default function Profile() {
           <ListRow icon={Building2} title={t("organization")} value={me?.organization?.name} />
         </ListGroup>
       </SectionCard>
+
+      <CommunicationSection />
 
       {hr.self || hr.selfTasks || hr.viewDocuments ? (
         <SectionCard title={t("hrSection")} padded={false} testID="section-hr">

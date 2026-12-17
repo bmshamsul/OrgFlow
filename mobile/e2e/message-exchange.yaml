@@ -1,0 +1,121 @@
+# Messages (Phase 7): an employee writes to a colleague, the colleague sees the unread message on Home,
+# answers, and the employee reads the answer. Two accounts, signing out and in. Run by
+# scripts/e2e-mobile.sh. Env: SERVER, HOST, EMAIL and PASSWORD (the employee), OTHER_EMAIL (the
+# colleague, same PASSWORD).
+# Needs: the messaging module on; both accounts hold messaging.message.send and can see each other in
+# the directory (the colleague is the only other person who may be written to).
+appId: dev.orgflow.mobile
+---
+- launchApp:
+    clearState: true
+- runFlow: connect-and-sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: "section-profile"
+    timeout: 20000
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: "section-profile"
+      - extendedWaitUntil:
+          visible:
+            id: "me"
+          timeout: 5000
+- scrollUntilVisible:
+    element:
+      id: "open-messages"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "open-messages"
+- extendedWaitUntil:
+    visible:
+      id: "messages"
+    timeout: 15000
+- takeScreenshot: comm-10-messages-empty
+- tapOn:
+    id: "message-new"
+- extendedWaitUntil:
+    visible:
+      id: "new-conversation"
+    timeout: 15000
+# The one colleague who may be written to.
+- extendedWaitUntil:
+    visible:
+      id: "new-person-.*"
+    timeout: 15000
+- takeScreenshot: comm-11-new-message
+- tapOn:
+    id: "new-person-.*"
+- extendedWaitUntil:
+    visible:
+      id: "message-input"
+    timeout: 15000
+- tapOn:
+    id: "message-input"
+- inputText: "Hello from Maestro"
+- hideKeyboard
+- tapOn:
+    id: "message-send"
+- extendedWaitUntil:
+    visible: "Hello from Maestro"
+    timeout: 15000
+- takeScreenshot: comm-12-sent
+- back
+- back
+- runFlow: sign-out.yaml
+# The colleague sees one unread message on Home and answers.
+- runFlow:
+    file: sign-in-again.yaml
+    env:
+      EMAIL: ${OTHER_EMAIL}
+- extendedWaitUntil:
+    visible:
+      id: "home-messages"
+    timeout: 25000
+- takeScreenshot: comm-13-colleague-home
+- tapOn:
+    id: "home-messages-open"
+- extendedWaitUntil:
+    visible: "1 unread"
+    timeout: 15000
+- tapOn:
+    id: "conversation-.*"
+- extendedWaitUntil:
+    visible: "Hello from Maestro"
+    timeout: 15000
+- tapOn:
+    id: "message-input"
+- inputText: "Reply from Maestro"
+- hideKeyboard
+- tapOn:
+    id: "message-send"
+- extendedWaitUntil:
+    visible: "Reply from Maestro"
+    timeout: 15000
+- takeScreenshot: comm-14-answered
+- back
+- back
+- runFlow: sign-out.yaml
+# The employee reads the answer.
+- runFlow:
+    file: sign-in-again.yaml
+    env:
+      EMAIL: ${EMAIL}
+- extendedWaitUntil:
+    visible:
+      id: "home-messages"
+    timeout: 25000
+- tapOn:
+    id: "home-messages-open"
+- extendedWaitUntil:
+    visible: "1 unread"
+    timeout: 15000
+- tapOn:
+    id: "conversation-.*"
+- extendedWaitUntil:
+    visible: "Reply from Maestro"
+    timeout: 15000
+- assertVisible: "Hello from Maestro"
+- takeScreenshot: comm-15-answer-read

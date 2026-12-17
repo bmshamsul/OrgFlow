@@ -73,6 +73,22 @@ describe("a tapped push message", () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith("/approval/a1"));
   });
 
+  it("opens the conversation a message push names, running or started by the tap", async () => {
+    await render(<PushRegistration />);
+    await act(async () => tapListener()(response("c1", "/messaging/conv-1")));
+    expect(push).toHaveBeenCalledWith("/messages/conv-1");
+    await act(async () => tapListener()(response("c2", "/announcements/a7")));
+    expect(push).toHaveBeenCalledWith("/announcement/a7");
+    await act(async () => tapListener()(response("c3", "/calendar/events/e5")));
+    expect(push).toHaveBeenCalledWith("/calendar/event/e5");
+  });
+
+  it("opens the conversation when the tap started the app", async () => {
+    notifications.getLastNotificationResponse.mockReturnValue(response("n9", "/messaging/conv-2"));
+    await render(<PushRegistration />);
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/messages/conv-2"));
+  });
+
   it("follows one tap once", async () => {
     await render(<PushRegistration />);
     await act(async () => tapListener()(response("n1", "/approvals/a1")));

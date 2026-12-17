@@ -19,6 +19,11 @@ import {
   shortDay,
 } from "../../../src/format";
 import { CheckCard } from "../../../src/attendance/CheckCard";
+import {
+  AnnouncementsCard,
+  TodaysEventsCard,
+  UnreadMessagesCard,
+} from "../../../src/comm/HomeCards";
 import { MyOpenClaimsCard } from "../../../src/finance/HomeCard";
 import { OverdueInvoicesCard } from "../../../src/sales/HomeCard";
 import { MyTasksTodayCard } from "../../../src/work/HomeCard";
@@ -145,6 +150,9 @@ export default function Home() {
       testID="home"
     >
       <CheckCard />
+      <UnreadMessagesCard />
+      <AnnouncementsCard />
+      <TodaysEventsCard />
       <PendingApprovalsCard />
       <MyLeaveCard />
       <AwayTodayCard />

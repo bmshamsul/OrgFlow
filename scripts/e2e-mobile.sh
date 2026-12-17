@@ -342,4 +342,40 @@ echo "== flow: sales: a salesperson makes a quotation with two lines, sends it, 
 "$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e PASSWORD="$PASSWORD" sales-quotation-to-invoice.yaml
 echo "== flow: sales: the salesperson records a part payment and then the balance"
 "$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e PASSWORD="$PASSWORD" sales-payment.yaml
+# Communication (Phase 7): the four modules are switched on only now. Two accounts write to each other:
+# the employee (E00003) and the Administrator account (E00001), who also holds a "Comm e2e author" level
+# (publish, report, calendar). Both may see each other in the directory (people.employee.view). One
+# announcement for everyone that asks for an acknowledgement, and a personal event of the author's with
+# the employee invited. No messages: the flow writes them.
+ORGFLOW_DB_USER=orgflow_migrator manage shell -v0 -c "
+import datetime as dt
+from orgflow.common import clock
+from orgflow.modules.accounts.models import Permission, Role, RolePermission, User, UserRole
+from orgflow.modules.announcements import services as announcements
+from orgflow.modules.audit.services import SYSTEM_ACTOR
+from orgflow.modules.calendar import services as calendar
+from orgflow.modules.modules import services as module_services
+for key in ('announcements', 'messaging', 'documents', 'calendar'):
+    module_services.set_module(key, True, actor=SYSTEM_ACTOR)
+def level(name, description, codes, scope, email):
+    role = Role.objects.create(name=name, description=description)
+    for code in codes:
+        RolePermission.objects.create(role=role, permission=Permission.objects.get(code=code), scope=scope)
+    UserRole.objects.create(user=User.objects.get(email=email), role=role)
+employee = User.objects.get(email='$LEAVE_EMAIL')
+author = User.objects.get(email='$ADMIN_EMAIL')
+level('Comm e2e colleague', 'Writes messages and sees the directory', ['messaging.message.send', 'people.employee.view'], 'organization', '$LEAVE_EMAIL')
+level('Comm e2e author', 'Writes to colleagues, publishes announcements, makes events', ['messaging.message.send', 'people.employee.view', 'announcements.announcement.publish', 'announcements.report.view', 'calendar.event.create'], 'organization', '$ADMIN_EMAIL')
+made = announcements.create({'title': 'Maestro all-hands', 'body': 'Please read this today.\n\n- Item one\n- Item two', 'audience': 'organization', 'requires_acknowledgement': True}, user=author)
+announcements.publish(made.pk, {}, user=author)
+start = (clock.now() + dt.timedelta(days=1)).replace(hour=9, minute=0, second=0, microsecond=0)
+calendar.create(author, {'title': 'Maestro planning', 'calendar': 'personal', 'start': start.isoformat(), 'end': (start + dt.timedelta(hours=1)).isoformat(), 'invitee_ids': [str(employee.pk)]})
+print('announcements, messaging, documents and calendar on; announcement Maestro all-hands; event Maestro planning with $LEAVE_EMAIL invited')"
+sleep 3  # the API re-reads module state every ORGFLOW_MODULE_STATE_TTL_SECONDS (2 s by default)
+echo "== flow: announcements: an employee acknowledges an announcement, the author reads the report"
+"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e PASSWORD="$PASSWORD" -e AUTHOR_EMAIL="$ADMIN_EMAIL" announcement-acknowledge.yaml
+echo "== flow: messages: two colleagues write to each other, signing out and in"
+"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e PASSWORD="$PASSWORD" -e OTHER_EMAIL="$ADMIN_EMAIL" message-exchange.yaml
+echo "== flow: calendar: an employee accepts an invitation to an event"
+"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e PASSWORD="$PASSWORD" calendar-invitation.yaml
 echo "== all mobile E2E flows passed; screenshots in $OUT"

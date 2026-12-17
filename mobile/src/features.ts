@@ -106,6 +106,17 @@ export function routeForLink(link: string): string | null {
   if (invoice) return `/sales/invoice/${invoice[1]}`;
   const customer = /^\/sales\/customers\/([^/?#]+)$/.exec(link);
   if (customer) return `/sales/customer/${customer[1]}`;
+  // Phase 7: an announcement, a conversation, a document or folder, an event.
+  const announcement = /^\/announcements\/([^/?#]+)$/.exec(link);
+  if (announcement) return `/announcement/${announcement[1]}`;
+  const conversation = /^\/messaging\/([^/?#]+)$/.exec(link);
+  if (conversation) return `/messages/${conversation[1]}`;
+  const event = /^\/calendar\/events\/([^/?#]+)$/.exec(link);
+  if (event) return `/calendar/event/${event[1]}`;
+  const document = /^\/documents\/documents\/([^/?#]+)$/.exec(link);
+  if (document) return `/documents/document/${document[1]}`;
+  const folder = /^\/documents\/folders\/([^/?#]+)$/.exec(link);
+  if (folder) return `/documents/folder/${folder[1]}`;
   return null;
 }
 

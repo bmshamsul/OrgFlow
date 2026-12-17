@@ -1,0 +1,43 @@
+# Calendar (Phase 7): an employee is invited to an event, finds the invitation on Home and in the
+# calendar, opens the event and accepts. Run by scripts/e2e-mobile.sh.
+# Env: SERVER, HOST, EMAIL and PASSWORD (the invited employee).
+# Needs: the calendar module on and the personal event "Maestro planning" with the employee invited.
+appId: dev.orgflow.mobile
+---
+- launchApp:
+    clearState: true
+- runFlow: connect-and-sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: "home-invitations"
+    timeout: 25000
+- takeScreenshot: comm-20-home-invitation
+- tapOn:
+    id: "home-invitations"
+- extendedWaitUntil:
+    visible:
+      id: "invitations"
+    timeout: 15000
+- assertVisible: "Maestro planning"
+- takeScreenshot: comm-21-invitation
+- tapOn:
+    id: "invitation-open-.*"
+- extendedWaitUntil:
+    visible:
+      id: "event-respond-accepted"
+    timeout: 15000
+- assertVisible: "Maestro planning"
+- assertVisible: "No answer yet"
+- tapOn:
+    id: "event-respond-accepted"
+- extendedWaitUntil:
+    visible: "Accepted"
+    timeout: 15000
+- takeScreenshot: comm-22-accepted
+- back
+# Answered: the invitation is gone.
+- extendedWaitUntil:
+    notVisible:
+      id: "invitations"
+    timeout: 15000
+- takeScreenshot: comm-23-calendar

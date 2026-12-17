@@ -3,10 +3,10 @@
 Test server: the web address in `~/Desktop/OrgFlow-test-environment.txt`. Company: Meghna Trading Ltd. Passwords are in that file;
 every email ends with `@meghna.test`.
 
-**What exists now.** The four backends (64 API operations, background jobs, demo data). The web and Android screens are separate work,
-so until they exist every case is run against the API (for example with `curl` and a token from `POST /api/v1/auth/token`, or the
-generated client). Each case names the action and, in brackets, the route. A case passes only if the *result* matches. Where a screen
-exists later, the same case applies to it.
+**What exists now.** The four backends (64 API operations, background jobs, demo data), the web screens and the Android screens. Sections A to E
+are written against the API (for example with `curl` and a token from `POST /api/v1/auth/token`, or the generated client); each case names the
+action and, in brackets, the route. A case passes only if the *result* matches, on whichever client you use. Section F repeats the main
+cases on the phone, screen by screen.
 
 **Before testing** (by the person who runs the test server), in this order: (1) migrate (announcements, messaging, documents and calendar
 0001 and 0002 and the new permissions); (2) `manage.py seed_demo_announcements`, `seed_demo_messaging`, `seed_demo_documents`,
@@ -144,5 +144,42 @@ An Employee sees only their own directory record, so they cannot start a direct 
 | E3 | `admin` | Switch off Calendar | `GET /calendar/events` 403; no reminders are sent; Leave and Tasks still work |
 | E4 | `admin` | Switch off `documents.sharing` | Setting access is refused; reading and uploading still work |
 | E5 | `admin` | Open the audit log | Entries for announcement publish, group changes, folder access changes, document downloads from confidential folders, event changes and message removals, each with the person who acted; no message text, no document content |
-| E6 | `hr.head` | Push: on the phone with notifications on, receive a message from Tanvir while the app is closed | The notification says there is a new message and nothing of its text (full check when the Android screens exist) |
+| E6 | `hr.head` | Push: on the phone with notifications on, receive a message from Tanvir while the app is closed | The notification says there is a new message and nothing of its text (see F13 for the phone) |
 | E7 | any | Use an account that holds none of the Phase 7 rights on every route of the four modules | Routes that need a right answer 403; routes that show only what you may see answer 200 with empty lists |
+
+## F. On the phone (Android)
+
+Sign in on the phone (the app asks for the server address once). The phone shows an area only when its module and feature are on and the
+account holds the right: **Me > Communication** lists Announcements, Messages, Documents and Calendar (and "Reported messages" for a
+moderator), with the unread numbers; Home shows a card only while something waits (unread messages, announcements for you, today's events or an
+invitation). Times are in the organization's time zone. Messages refresh by polling every 5 seconds while the conversation is open and the app is
+in front; with the app closed a push message only says there is something new (never the text).
+
+| # | Account | Steps on the phone | Expected |
+|---|---|---|---|
+| F1 | `syl.ops` | Me > Communication; Home | Announcements, Messages, Documents and Calendar rows; no "Reported messages"; Home lists the Eid announcement with "Needs acknowledgement" until it is read and acknowledged |
+| F2 | `syl.ops` | Open the Eid announcement from Home, read it, press "I have read this" | Paragraphs and bullets are drawn as text (no markup); the button turns into "You acknowledged this on ..."; the Home card and the Me badge go away; the filter "To acknowledge" is empty |
+| F3 | `hr.head` | Announcements > New announcement: title, text, "Selected people" with the department Sales, "Ask people to acknowledge", Publish | The announcement is published; its page shows the audience, "People told" and the read report (read and acknowledged counts, a row per department, readers filtered by All, Read, Unread, Acknowledged, Not acknowledged) |
+| F4 | `sales.head` | New announcement | No "Everyone" choice (department scope): only Selected people; departments other than Sales are refused by the server with a message |
+| F5 | `hr.head` | Save a draft, schedule it for tomorrow 09:00 (the date sheet, then the time), take it off the schedule | The draft shows "Scheduled for ..." in the organization's time zone, then "Draft" again; Delete draft asks first |
+| F6 | `ho.sales` | Announcements | No "New announcement" button and no "I look after" tab; opening /announcements/new by a link shows "You do not have permission" |
+| F7 | `sales.head` | Messages > New message > search for Mitu Das; write "Hello" and Send | A conversation opens with the message on the right; Mitu's phone shows a Home card "Messages: 1 unread" within 15 seconds (or on opening the app) and the conversation with "1 unread"; opening it shows "Hello" and clears the badge |
+| F8 | `ctg.sales` | In the conversation press "Message actions" under a message of Tanvir and choose Reply, then send | The reply quotes the message; on her own message the actions are Reply, Edit, Edit history (after an edit) and Delete; on Tanvir's they are Reply and Report |
+| F9 | `ctg.sales` | Edit her message, then delete it | "edited" shows after the edit, then "This message was deleted"; the other phone updates within 5 seconds while the conversation is open |
+| F10 | `ho.sales` | Messages > New message | Only the people she may write to are listed (those she shares a group with); an Employee who shares no group sees an empty list |
+| F11 | `sales.head` | New message > Group: name "Pricing", add Mitu and Rafiq, Create group; open Members | Group made; as admin: Rename, Add, Make admin, Remove; a member sees only Leave group and the list; "Mute this conversation" stops the notification but not the unread count |
+| F12 | `ctg.sales` | Attach a PDF in a message (the system file chooser), Send | The file shows in the message; other members open it through the system sheet; someone outside the conversation cannot |
+| F13 | `hr.head` | Receive a message with the app closed (push on) | The notification says there is a new message and nothing of its text; tapping it opens that conversation |
+| F14 | `hr.head` | Me > Reported messages: dismiss one, remove another with a reason | Dismissed and Removed lists update; the sender is told about a removal; nobody else sees the reported conversation |
+| F15 | `ho.sales` | Documents: Company policies; open the folder | Folders she may open only; the line "You can view"; no Upload, no New subfolder, no Manage access |
+| F16 | `sales.head` | Documents > Sales > Upload a document (choose a PDF, title, note); open it; upload a new version with a note | Version 2 is current and version 1 stays in the list; "Open" downloads and opens the system share sheet; each version opens |
+| F17 | `sales.head` | In Sales > Price lists (confidential): open a document | The page says every download is recorded; the audit log has `document.download` |
+| F18 | `sales.head` | Folder > Manage access: give `ho.sales` Edit (Person), save; make a subfolder and choose "Chosen people only" | `ho.sales` can now upload; the subfolder follows the folder above until it has its own list; "Everyone" is offered View and Edit only |
+| F19 | `syl.ops` | Documents > search "price" | No results (nothing she may open) |
+| F20 | `ho.sales` | Calendar: month view, press a day, switch to Agenda; switch Holidays, Leave, "My task due dates" off and on | Events of the day appear under the grid; the agenda lists the next 30 days; an overlay shows only when its module is on; each switch changes what is listed |
+| F21 | `ho.sales` | Invitation card: Accept the Sales weekly meeting; open the event; change "Remind me" to 15 minutes before | The answer shows on the organizer's event; the invitation card disappears; one reminder arrives before the next meeting |
+| F22 | `ho.sales` | New event: title, start 09:00, end 10:00, repeat every week, invite Rina; Save | The event repeats; the invited see it and are told; an end before the start is refused ("The end must be after the start."); a time such as 25:99 is refused |
+| F23 | `hr.head` | New event with the kind "Organization"; as `ho.sales` open /calendar/events/new | HR may choose Personal, Organization and Department; `ho.sales` may make only personal events |
+| F24 | `ho.sales` | Calendar > "Share calendar file (.ics)" | The system share sheet offers the file text; it opens in a calendar program |
+| F25 | `admin` | Me and Home | The Administrator sees Announcements (aimed at everyone), the Documents folders open to everyone and the Calendar (organization events); no Messages row, no "New announcement", no "New event" |
+| F26 | any | Switch the module off (Administration > Modules) while the app is open; pull to refresh | The area disappears from Me; a direct link shows "You do not have permission" |

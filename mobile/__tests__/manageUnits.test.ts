@@ -14,6 +14,7 @@ import { timezoneChoices } from "../src/admin/refOptions";
 import { baseEn } from "../src/strings";
 import { adminEn } from "../src/strings.admin";
 import { attendanceEn } from "../src/strings.attendance";
+import { commEn } from "../src/strings.comm";
 import { jobsEn } from "../src/strings.jobs";
 import { financeEn } from "../src/strings.finance";
 import { hrEn } from "../src/strings.hr";
@@ -40,6 +41,7 @@ describe("strings", () => {
       "strings.work.ts": workEn,
       "strings.finance.ts": financeEn,
       "strings.sales.ts": salesEn,
+      "strings.comm.ts": commEn,
     };
     for (const [file, dictionary] of Object.entries(dictionaries))
       for (const key of Object.keys(dictionary)) {
