@@ -10,8 +10,8 @@ default). On the phone sign out and in once afterwards so the Me tab reloads. Th
 Overdue-advance reminders and budget alerts come from the background worker (advances every six hours, budgets every hour).
 `jobs_worker --once` runs a periodic task only when its interval has passed, so a second run within the hour does nothing. Wherever a case says
 "run the check", run it directly on the test server instead of waiting:
-`cd backend && ORGFLOW_ENV=development uv run python manage.py shell -c "from orgflow.modules.finance import reminders; print(reminders.check_budget_thresholds())"`
-(advance reminders: `reminders.remind_advances()` in the same way).
+`~/.cache/orgflow/testenv/run-check.sh budgets` (budget alerts) or `~/.cache/orgflow/testenv/run-check.sh advances`
+(overdue-advance reminders). The script uses the test server's database and settings and prints how many messages it sent.
 
 Reading rule for every role: a record outside your reach is "not found" (a page that says so), never "forbidden". A menu
 entry or phone row appears only while the module, the feature behind it and the permission are all present. When the server
@@ -100,7 +100,7 @@ while a claim is open).
 | B5 | `ctg.salesmanager` | Team expenses (phone: Expense claims of my people) | Claims of the people below him (never drafts) with employee and department; filters: search by number or title, status, department, branch, **Only claims over budget** (web). Someone outside his reach is never listed |
 | B6 | `ctg.salesmanager` | Open a claim of a report | He can read it; no Cancel, no Pay |
 | B7 | `finance` | Finance settings (phone: Expense categories) set the large-claim amount to 1,000. `ctg.sales` sends a 1,500 Travel claim with a receipt | It goes to `ctg.salesmanager`, then to `sales.head`: two levels, the second named "Department head (large claims)" |
-| B8 | `finance` | Empty the large-claim amount ("Setting saved."); send a claim of 900,000 | Only the line manager is asked |
+| B8 | `finance`, then `ctg.sales` | `finance`: empty the large-claim amount ("Setting saved."). `ctg.sales`: send a Travel claim of 25,000 with a receipt, then cancel it after checking | Only `ctg.salesmanager` is asked (no department-head level while the amount is empty) |
 | B9 | `finance` then `sales.head` | First set the large-claim amount back to 1,000 (B8 emptied it). Then, as `sales.head`, send a 1,500 claim of his own | It goes to `md` only (his line manager, who is above the head): no second level, and the claim does not block |
 | B10 | `ctg.manager` | Approvals > Team | A superior above the claimant may decide a level and sees claims of his branch |
 | B11 | `syl.ops` | Send a claim | It goes to `syl.manager` (Babul Mia has no account; the approval shows who it was passed up from) |
@@ -137,7 +137,7 @@ while a claim is open).
 | D10 | `finance` | Pay advance 3 (Ripon's) | Paid; `syl.ops` is told |
 | D11 | `ctg.sales` | Cancel (phone Withdraw) an approved, unpaid advance, confirm | Cancelled; a paid advance has no such button |
 | D12 | `ctg.salesmanager` | Reject an advance with a comment; the employee applies again | A new advance linked to the old one, with the old purpose and amount and a new settle-by date |
-| D13 | `ctg.ops` | Open advance 2 | The row shows **Overdue**; the page says it should have been settled by the date. After the check runs (`reminders.remind_advances()`): "An advance is overdue for settlement" with the amount; a second run the same day sends nothing; one a week later sends again; four reminders at most |
+| D13 | `ctg.ops` | Open advance 2 | The row shows **Overdue**; the page says it should have been settled by the date. After the check runs (`run-check.sh advances`): "An advance is overdue for settlement" with the amount; a second run the same day sends nothing; one a week later sends again; four reminders at most |
 | D14 | `finance` | Team advances, **Only overdue** (phone **Overdue only**) | Only overdue advances with money outstanding |
 | D15 | `payroll` | Her own advance | No Mark as paid, Record a repayment or Settle button |
 | D16 | `payroll` (Ruma Begum; `finance` has no Payroll right and would see "Page not found") | Open Payroll for the month with an outstanding advance | Nothing in a run or payslip mentions the advance (Payroll does not know advances) |

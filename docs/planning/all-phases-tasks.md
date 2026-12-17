@@ -1,6 +1,6 @@
 # OrgFlow: all phases and tasks
 
-Status as of 2026-12-16 (night). Test cases: `docs/testing/test-cases-phase-3-payroll.md` and `docs/testing/test-cases-phase-4.md`. Updated by Kiro after each milestone. Sources: `docs/product/product-roadmap.md`
+Status as of 2026-12-16 (night). Test cases: `docs/testing/test-cases-phase-3-payroll.md`, `test-cases-phase-4.md`, `test-cases-phase-5-finance.md`. Updated by Kiro after each milestone. Sources: `docs/product/product-roadmap.md`
 (phases) and `docs/product/feature-catalogue.md` (feature IDs). Clients: W = web, M = Android (iOS later).
 
 Legend: **Done** (built, tested, merged into `main`) · **In progress** · **Waiting** (needs a PO decision or
@@ -15,7 +15,7 @@ input) · **Planned** (not started).
 | 2 | HR and workflow foundations | Done (merged 2026-12-15); final Phase 2 review P2-F planned |
 | 3 | Payroll | Built, ready for the PO's test (2026-12-16; not merged) |
 | 4 | Requisitions, tasks, projects, forms | Built, ready for the PO's test (2026-12-16; not merged) |
-| 5 | Finance | Planned |
+| 5 | Finance | Built, ready for the PO's test (2026-12-17; not merged) |
 | 6 | Sales and business records | Planned |
 | 7 | Communication and collaboration | Planned |
 | 8 | Reports consolidation and release hardening | Planned |
@@ -92,9 +92,9 @@ Plan: `phase-5-implementation-plan.md`; test cases: `docs/testing/test-cases-pha
 
 | Task | IDs | Status |
 |---|---|---|
-| Expense claims with categories and receipt photos, approvals, history, reports | FIN-01..06, RPT-05 | Backend built |
-| Budgets per department, allocation and utilization | FIN-07..09 | Backend built |
-| Employee advances and reimbursements (recorded in Finance, no payroll deduction: DR-31 working assumption) | FIN-10, FIN-11 | Backend built |
+| Expense claims with categories and receipt photos, approvals, history, reports | FIN-01..06, RPT-05 | Built | Backend built |
+| Budgets per department, allocation and utilization | FIN-07..09 | Built | Backend built |
+| Employee advances and reimbursements (recorded in Finance, no payroll deduction: DR-31 working assumption) | FIN-10, FIN-11 | Built (advances repaid by recording repayments; no payroll deduction) | Backend built |
 
 ## Phase 6: Sales and business records (Planned)
 
