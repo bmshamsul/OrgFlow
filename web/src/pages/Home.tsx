@@ -16,6 +16,7 @@ import { HrHomeCards } from "../components/HrHome";
 import { AttendanceHomeCards } from "../components/AttendanceHome";
 import { LeaveHomeCards } from "../components/LeaveHome";
 import { FinanceHomeCards } from "../components/FinanceHome";
+import { SalesHomeCards } from "../components/SalesHome";
 import { WorkHomeCards } from "../components/WorkHome";
 import { BarChart, Columns, Donut, StatTile, topSlices } from "../components/charts";
 import {
@@ -287,6 +288,7 @@ export function Home() {
       <AttendanceHomeCards />
       <WorkHomeCards />
       <FinanceHomeCards />
+      <SalesHomeCards />
       <HrHomeCards />
       {browse ? <Dashboard /> : <Myself />}
       {!browse && can(me, "audit.log.view") ? <RecentChanges /> : null}

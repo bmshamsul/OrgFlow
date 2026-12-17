@@ -116,6 +116,16 @@ assert staff.department_id, 'the employee of the journeys needs a department'
 year = dt.date.today().year
 e2e_budget = Budget.objects.create(name='E2E Operations', department=staff.department, currency='BDT', start_date=dt.date(year, 1, 1), end_date=dt.date(year, 12, 31), status='active', created_by=operator)
 BudgetLine.objects.create(budget=e2e_budget, category=None, allocated=Decimal('1000'))
+# Sales journeys (P6): a sales representative (the employee) and a finance clerk (HR) with their
+# access levels (union with the levels above), one tax rate and one catalogue item. The module itself
+# is enabled by the journey through the UI.
+from orgflow.modules.sales.models import Item, TaxRate
+sales_rep = leave_role('E2E sales representative', [(code, 'organization') for code in ('sales.party.view', 'sales.party.manage')] + [(code, 'own') for code in ('sales.quotation.view', 'sales.quotation.manage', 'sales.invoice.view', 'sales.invoice.manage', 'sales.invoice.issue', 'sales.invoice.void', 'sales.report.view')])
+sales_finance = leave_role('E2E sales finance', [(code, 'organization') for code in ('sales.party.view', 'sales.invoice.view', 'sales.payment.record', 'sales.report.view')])
+for email, role in (('employee@example.invalid', sales_rep), ('hr@example.invalid', sales_finance)):
+    UserRole.objects.create(user=User.objects.get(email=email), role=role)
+e2e_vat = TaxRate.objects.create(name='E2E VAT 15%', percent=Decimal('15'))
+Item.objects.create(code='E2EITEM1', name='E2E Consulting day', kind='service', unit='day', unit_price=Decimal('1000'), default_tax=e2e_vat)
 # Background jobs journey (P2-E): one failed job to list and retry (no worker runs in the journeys).
 from orgflow.common import clock
 from orgflow.modules.jobs.models import Job

@@ -134,3 +134,39 @@ export function runQueuedJobs(): string {
     encoding: "utf8",
   });
 }
+
+/**
+ * Issues a DRAFT invoice as if it had been issued ``daysAgo`` days ago (number, issue and due date in
+ * one UPDATE, the way the demo seed does). The screens cannot do this: they always issue today, and
+ * the database refuses any change to an invoice once it is issued. Returns the invoice number.
+ */
+export function issueInThePast(invoiceId: string, daysAgo: number): string {
+  const code = [
+    "import os, datetime as dt",
+    "from django.db import transaction",
+    "from orgflow.common import clock",
+    "from orgflow.modules.sales import base",
+    "from orgflow.modules.sales.models import Invoice, SalesSettings",
+    "with transaction.atomic():",
+    "    inv = Invoice.objects.select_for_update().get(pk=os.environ['E2E_INVOICE_ID'])",
+    "    assert inv.status == 'draft', inv.status",
+    "    issued = base.today() - dt.timedelta(days=int(os.environ['E2E_DAYS_AGO']))",
+    "    row = SalesSettings.objects.get(key='default')",
+    "    number = base.formatted(row.invoice_prefix, issued.year, base.next_sequence('INV', issued.year), row.number_width)",
+    "    Invoice.objects.filter(pk=inv.pk).update(number=number, status='issued', issue_date=issued, due_date=issued + dt.timedelta(days=inv.payment_terms_days), issued_at=clock.now(), issued_by=inv.created_by)",
+    "    print('NUMBER=' + number)",
+  ].join("\n");
+  const out = execFileSync("uv", ["run", "python", "manage.py", "shell", "-v0", "-c", code], {
+    cwd: path.resolve(process.cwd(), "../backend"),
+    env: {
+      ...process.env,
+      ORGFLOW_DB_USER: "orgflow_app",
+      E2E_INVOICE_ID: invoiceId,
+      E2E_DAYS_AGO: String(daysAgo),
+    },
+    encoding: "utf8",
+  });
+  const match = /NUMBER=(\S+)/.exec(out);
+  if (!match?.[1]) throw new Error(`no invoice number in: ${out}`);
+  return match[1];
+}

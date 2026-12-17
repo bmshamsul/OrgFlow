@@ -8,6 +8,7 @@ import { jobStrings } from "./strings.jobs";
 import { leaveStrings } from "./strings.leave";
 import { payrollStrings } from "./strings.payroll";
 import { financeStrings } from "./strings.finance";
+import { salesStrings } from "./strings.sales";
 import { workStrings } from "./strings.work";
 import { more } from "./strings.more";
 
@@ -503,6 +504,7 @@ const en = {
   ...payrollStrings,
   ...workStrings,
   ...financeStrings,
+  ...salesStrings,
 } as const;
 
 export type MessageKey = keyof typeof en;

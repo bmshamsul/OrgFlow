@@ -36,6 +36,12 @@ import { AdvancePage, MyAdvances, TeamAdvances } from "./pages/FinanceAdvances";
 import { BudgetPage, BudgetsPage } from "./pages/FinanceBudgets";
 import { FinanceReports } from "./pages/FinanceReports";
 import { FinanceSettings } from "./pages/FinanceSettings";
+import { PartiesPage, PartyPage } from "./pages/SalesParties";
+import { DocumentEditor } from "./pages/SalesEditor";
+import { InvoicePage, InvoicesPage } from "./pages/SalesInvoices";
+import { QuotationPage, QuotationsPage } from "./pages/SalesQuotations";
+import { SalesReports } from "./pages/SalesReports";
+import { SalesSettingsPage } from "./pages/SalesSettings";
 import { PayrollHome } from "./pages/PayrollHome";
 import { PayrollImports } from "./pages/PayrollImports";
 import { PayrollInputs } from "./pages/PayrollInputs";
@@ -141,6 +147,18 @@ function AppRoutes() {
         <Route path="finance/budgets/:id" element={<BudgetPage />} />
         <Route path="finance/reports" element={<FinanceReports />} />
         <Route path="finance/settings" element={<FinanceSettings />} />
+        <Route path="sales/customers" element={<PartiesPage />} />
+        <Route path="sales/customers/:id" element={<PartyPage />} />
+        <Route path="sales/quotations" element={<QuotationsPage />} />
+        <Route path="sales/quotations/new" element={<DocumentEditor kind="quotation" />} />
+        <Route path="sales/quotations/:id" element={<QuotationPage />} />
+        <Route path="sales/quotations/:id/edit" element={<DocumentEditor kind="quotation" />} />
+        <Route path="sales/invoices" element={<InvoicesPage />} />
+        <Route path="sales/invoices/new" element={<DocumentEditor kind="invoice" />} />
+        <Route path="sales/invoices/:id" element={<InvoicePage />} />
+        <Route path="sales/invoices/:id/edit" element={<DocumentEditor kind="invoice" />} />
+        <Route path="sales/reports" element={<SalesReports />} />
+        <Route path="sales/settings" element={<SalesSettingsPage />} />
         <Route path="my-hr" element={<MyHr />} />
         <Route path="settings/hr" element={<HrSettings />} />
         <Route path="leave" element={<MyLeave />} />

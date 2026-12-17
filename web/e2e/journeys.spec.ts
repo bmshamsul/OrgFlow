@@ -5,6 +5,7 @@ import {
   expectAccessible,
   PASSWORD,
   chooseAction,
+  issueInThePast,
   pick,
   runQueuedJobs,
   signedInPage,
@@ -2842,6 +2843,303 @@ test("finance pages fit a phone-sized screen and keep their contrast in dark mod
   await admin.getByRole("link", { name: "New claim" }).first().click();
   await expect(admin.getByRole("group", { name: "Expense 1" })).toBeVisible();
   expect(await overflowsPage(admin), "the new claim overflows the page").toBe(false);
+  await expectAccessible(admin);
+  await admin.context().close();
+});
+
+// --- Phase 6: Sales -------------------------------------------------------------------------------
+
+let customerName = ""; // the customer of the Sales journeys
+let customerUrl = "";
+let invoiceUrl = ""; // the invoice made from the accepted quotation
+let invoiceNumber = "";
+let overdueNumber = "";
+
+/** Invoice or quotation number such as INV-2026-00001. */
+const NUMBER = /^(QUO|INV)-\d{4}-\d{5}$/;
+
+test("an administrator turns Sales on and its areas appear", async ({ page }) => {
+  await signInOk(page, OPERATOR);
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  await openNavigation(page);
+  await expect(nav.getByRole("link", { name: "Quotations", exact: true })).toHaveCount(0);
+  await goTo(page, "Modules");
+  const toggle = page.getByRole("switch", { name: "Sales", exact: true });
+  await expect(toggle).not.toBeChecked();
+  await toggle.click();
+  await expect(toggle).toBeChecked();
+  await openNavigation(page);
+  for (const link of [
+    "Customers and vendors",
+    "Quotations",
+    "Invoices",
+    "Sales reports",
+    "Sales settings",
+  ])
+    await expect(nav.getByRole("link", { name: link, exact: true })).toBeVisible();
+});
+
+test("a representative adds a customer with a contact", async ({ browser, problems }) => {
+  customerName = `Karim Traders ${run}`;
+  const rep = await signedInPage(browser, EMPLOYEE, problems);
+  await goTo(rep, "Customers and vendors");
+  await expect(rep.getByRole("heading", { name: "Customers and vendors", level: 1 })).toBeVisible();
+  await rep.getByRole("button", { name: "New customer or vendor" }).click();
+  const dialog = rep.getByRole("dialog");
+  await dialog.getByLabel("Name", { exact: true }).fill(customerName);
+  await dialog.getByLabel("Email").fill("accounts@karim.example.invalid");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(rep.getByRole("heading", { name: customerName, level: 1 })).toBeVisible();
+  customerUrl = rep.url();
+  await rep.getByRole("button", { name: "Add contact" }).click();
+  const contact = rep.getByRole("dialog");
+  await contact.getByLabel("Name", { exact: true }).fill("Mr Rahman");
+  await contact.getByRole("button", { name: "Save" }).click();
+  await expect(rep.getByText("Mr Rahman").first()).toBeVisible();
+  await expectAccessible(rep);
+  await rep.context().close();
+});
+
+test("a quotation of three lines and a discount is sent, accepted, converted, issued and downloaded", async ({
+  browser,
+  problems,
+}) => {
+  const rep = await signedInPage(browser, EMPLOYEE, problems);
+  await rep.goto(customerUrl);
+  await rep.getByRole("link", { name: "New quotation" }).click();
+  await expect(rep.getByRole("heading", { name: "New quotation", level: 1 })).toBeVisible();
+  // The customer comes from the link; the first line takes an item from the catalogue.
+  await expect(rep.getByRole("combobox", { name: "Customer", exact: true })).toHaveValue(
+    customerName,
+  );
+  const first = rep.getByRole("group", { name: "Line 1" });
+  await pick(first, "Item", /Consulting day/);
+  await expect(first.getByLabel("Unit price")).toHaveValue("1000.00");
+  await first.getByLabel("Quantity").fill("2");
+  await rep.getByRole("button", { name: "Add a line" }).click();
+  const second = rep.getByRole("group", { name: "Line 2" });
+  await second.getByLabel("Description").fill("Site survey");
+  await second.getByLabel("Unit price").fill("500");
+  await rep.getByRole("button", { name: "Add a line" }).click();
+  const third = rep.getByRole("group", { name: "Line 3" });
+  await third.getByLabel("Description").fill("Travel");
+  await third.getByLabel("Quantity").fill("3");
+  await third.getByLabel("Unit price").fill("33.33");
+  await third.getByLabel("Discount", { exact: true }).fill("10");
+  await rep.getByLabel("Whole-document discount is a").selectOption("amount");
+  await rep.getByLabel("Whole-document discount", { exact: true }).fill("100");
+
+  // The live totals are the server's arithmetic (a 100.00 discount shared over the lines).
+  const live = rep.getByLabel("Totals while you edit");
+  await expect(live).toContainText("BDT 2,599.99");
+  await expect(live).toContainText("BDT 110.00");
+  await expect(live).toContainText("BDT 288.42");
+  await expect(live).toContainText("BDT 2,778.41");
+  await expect(first.getByLabel("Total of line 1")).toHaveText("BDT 2,211.20");
+  await expectAccessible(rep);
+
+  await rep.getByRole("button", { name: "Save draft" }).click();
+  const heading = rep.getByRole("heading", { level: 1 });
+  await expect(heading).toHaveText(/^QUO-\d{4}-\d{5}$/);
+  // What the server saved is what the screen worked out.
+  const saved = rep.getByLabel("Totals as saved");
+  for (const figure of ["BDT 2,599.99", "BDT 110.00", "BDT 288.42", "BDT 2,778.41"])
+    await expect(saved).toContainText(figure);
+  await expect(rep.getByText("Draft").first()).toBeVisible();
+
+  await rep.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(rep.getByText("Quotation sent.")).toBeVisible();
+  await expect(rep.getByText("Sent", { exact: true }).first()).toBeVisible();
+  await expect(rep.getByRole("button", { name: "Edit" })).toHaveCount(0);
+
+  await rep.getByRole("button", { name: "Record acceptance" }).click();
+  await rep.getByRole("dialog").getByRole("button", { name: "Record acceptance" }).click();
+  await expect(rep.getByText("Acceptance recorded.")).toBeVisible();
+  await expect(rep.getByText("Accepted", { exact: true }).first()).toBeVisible();
+
+  await rep.getByRole("button", { name: "Convert to invoice" }).click();
+  await expect(rep.getByRole("heading", { name: "Draft invoice", level: 1 })).toBeVisible();
+  await expect(rep.getByLabel("Totals as saved")).toContainText("BDT 2,778.41");
+  // A draft has no number yet and no PDF.
+  await expect(rep.getByRole("button", { name: "Download PDF" })).toHaveCount(0);
+
+  await rep.getByRole("button", { name: "Issue", exact: true }).click();
+  await rep.getByRole("dialog").getByRole("button", { name: "Issue", exact: true }).click();
+  await expect(rep.getByRole("heading", { level: 1 })).toHaveText(/^INV-\d{4}-\d{5}$/);
+  invoiceNumber = (await rep.getByRole("heading", { level: 1 }).innerText()).trim();
+  expect(invoiceNumber).toMatch(NUMBER);
+  invoiceUrl = rep.url();
+  await expect(rep.getByText("Issued", { exact: true }).first()).toBeVisible();
+  // An issued invoice cannot be edited.
+  await expect(rep.getByRole("button", { name: "Edit" })).toHaveCount(0);
+  await expect(rep.getByRole("link", { name: "Edit" })).toHaveCount(0);
+  await expectAccessible(rep);
+
+  const download = rep.waitForEvent("download");
+  await rep.getByRole("button", { name: "Download PDF" }).click();
+  expect((await download).suggestedFilename()).toBe(`${invoiceNumber}.pdf`);
+
+  // The quotation now shows the invoice it became.
+  await goTo(rep, "Quotations");
+  await expect(
+    rep.getByRole("row").filter({ hasText: customerName }).getByText("Invoiced", { exact: true }),
+  ).toBeVisible();
+  await rep.context().close();
+});
+
+test("finance records a partial and then a final payment", async ({ browser, problems }) => {
+  const finance = await signedInPage(browser, HR, problems);
+  await goTo(finance, "Invoices");
+  await finance.getByRole("link", { name: invoiceNumber }).click();
+  await expect(finance.getByRole("heading", { name: invoiceNumber, level: 1 })).toBeVisible();
+  await expect(finance.getByRole("button", { name: "Void invoice" })).toHaveCount(0);
+
+  // More than the balance is refused with the server's message; nothing is saved.
+  await finance.getByRole("button", { name: "Record payment" }).click();
+  const dialog = finance.getByRole("dialog");
+  await expect(dialog.getByLabel("Amount")).toHaveValue("2778.41");
+  await dialog.getByLabel("Amount").fill("99999");
+  await dialog.getByRole("button", { name: "Save payment" }).click();
+  await expect(dialog.locator(".field-error")).toBeVisible();
+  await expectAccessible(finance);
+
+  await dialog.getByLabel("Amount").fill("1000");
+  await dialog.getByLabel("Reference").fill(`TT-${run}`);
+  await dialog.getByRole("button", { name: "Save payment" }).click();
+  await expect(finance.getByText("Payment recorded.")).toBeVisible();
+  await expect(finance.getByText("Partly paid", { exact: true }).first()).toBeVisible();
+  await expect(finance.getByText("BDT 1,778.41").first()).toBeVisible();
+  await expect(finance.getByRole("row").filter({ hasText: `TT-${run}` })).toBeVisible();
+
+  await finance.getByRole("button", { name: "Record payment" }).click();
+  const last = finance.getByRole("dialog");
+  await expect(last.getByLabel("Amount")).toHaveValue("1778.41");
+  await last.getByRole("button", { name: "Save payment" }).click();
+  await expect(finance.getByText("Paid", { exact: true }).first()).toBeVisible();
+  await expect(finance.getByRole("button", { name: "Record payment" })).toHaveCount(0);
+  const payments = finance.getByRole("row").filter({ hasText: "Bank transfer" });
+  await expect(payments).toHaveCount(2);
+  await expect(payments.filter({ hasText: `TT-${run}` })).toContainText("BDT 1,000.00");
+  await expect(payments.filter({ hasNotText: `TT-${run}` })).toContainText("BDT 1,778.41");
+  await expectAccessible(finance);
+  await finance.context().close();
+});
+
+test("an invoice is copied, issued and voided with a reason", async ({ browser, problems }) => {
+  const rep = await signedInPage(browser, EMPLOYEE, problems);
+  await rep.goto(invoiceUrl);
+  await expect(rep.getByText("Paid", { exact: true }).first()).toBeVisible();
+  await expect(rep.getByRole("button", { name: "Void invoice" })).toHaveCount(0);
+  await rep.getByRole("button", { name: "Copy as new draft" }).click();
+  await expect(rep.getByRole("heading", { name: "Edit invoice", level: 1 })).toBeVisible();
+  await rep.getByRole("button", { name: "Save draft" }).click();
+  await expect(rep.getByRole("heading", { name: "Draft invoice", level: 1 })).toBeVisible();
+  await rep.getByRole("button", { name: "Issue", exact: true }).click();
+  await rep.getByRole("dialog").getByRole("button", { name: "Issue", exact: true }).click();
+  await expect(rep.getByRole("heading", { level: 1 })).toHaveText(/^INV-\d{4}-\d{5}$/);
+  const copyNumber = (await rep.getByRole("heading", { level: 1 }).innerText()).trim();
+  expect(copyNumber).not.toBe(invoiceNumber);
+
+  await rep.getByRole("button", { name: "Void invoice" }).click();
+  const dialog = rep.getByRole("dialog");
+  await dialog.getByLabel("Reason").fill("Wrong customer");
+  await dialog.getByRole("button", { name: "Void invoice" }).click();
+  await expect(rep.getByText(/This invoice is void\. Wrong customer/)).toBeVisible();
+  await expect(rep.getByText("Void", { exact: true }).first()).toBeVisible();
+  await expect(rep.getByRole("button", { name: "Record payment" })).toHaveCount(0);
+  await expectAccessible(rep);
+  // It keeps its number in the list.
+  await goTo(rep, "Invoices");
+  await expect(rep.getByRole("row").filter({ hasText: copyNumber })).toContainText("Void");
+  await rep.context().close();
+});
+
+test("the aging report and the Home card show an overdue invoice", async ({
+  browser,
+  problems,
+}) => {
+  const rep = await signedInPage(browser, EMPLOYEE, problems);
+  await rep.goto(customerUrl);
+  await rep.getByRole("link", { name: "New invoice" }).click();
+  const line = rep.getByRole("group", { name: "Line 1" });
+  await line.getByLabel("Description").fill("Late work");
+  await line.getByLabel("Unit price").fill("1000");
+  await rep.getByRole("button", { name: "Save draft" }).click();
+  await expect(rep.getByRole("heading", { name: "Draft invoice", level: 1 })).toBeVisible();
+  const id = rep.url().split("/").pop() ?? "";
+  // The screens always issue today; the database does the 45-day-old issue (30-day terms).
+  overdueNumber = issueInThePast(id, 45);
+  expect(overdueNumber).toMatch(NUMBER);
+
+  await rep.goto("/");
+  await expect(rep.getByRole("heading", { name: "Overdue invoices" })).toBeVisible();
+  await expect(rep.getByText(new RegExp(`${overdueNumber} · ${customerName}`))).toBeVisible();
+
+  await goTo(rep, "Invoices");
+  await rep.getByLabel("Filter by status").selectOption("overdue");
+  const row = rep.getByRole("row").filter({ hasText: overdueNumber });
+  await expect(row).toContainText("days late");
+  await expect(row).toContainText("BDT 1,000.00");
+
+  const finance = await signedInPage(browser, HR, problems);
+  await goTo(finance, "Sales reports");
+  await finance.getByRole("tab", { name: "Receivables by age" }).click();
+  const aging = finance.getByRole("row").filter({ hasText: customerName });
+  await expect(aging).toBeVisible();
+  await expect(aging).toContainText("BDT 1,000.00");
+  // 45 days old with 30-day terms: 15 days late, so the 1-30 days column.
+  const headers = await finance.getByRole("columnheader").allInnerTexts();
+  const column = headers.findIndex((h) => h.trim() === "1-30 days");
+  expect(column).toBeGreaterThan(0);
+  await expect(aging.getByRole("cell").nth(column - 1)).toHaveText("BDT 1,000.00");
+  await expectAccessible(finance);
+  await finance.getByRole("tab", { name: "Quotations" }).click();
+  await expect(finance.getByText("Conversion rate")).toBeVisible();
+  const csv = finance.waitForEvent("download");
+  await finance.getByRole("button", { name: "Download CSV" }).click();
+  expect((await csv).suggestedFilename()).toMatch(/\.csv$/);
+  await finance.context().close();
+  await rep.context().close();
+});
+
+test("sales pages fit a phone-sized screen and keep their contrast in dark mode", async ({
+  browser,
+  problems,
+}) => {
+  const admin = await signedInPage(browser, OPERATOR, problems);
+  await admin.setViewportSize({ width: 375, height: 800 });
+  await admin.emulateMedia({ colorScheme: "dark" });
+  for (const [link, heading] of [
+    ["Customers and vendors", "Customers and vendors"],
+    ["Quotations", "Quotations"],
+    ["Invoices", "Invoices"],
+    ["Sales reports", "Sales reports"],
+    ["Sales settings", "Sales settings"],
+  ] as const) {
+    await goTo(admin, link);
+    await expect(admin.getByRole("heading", { name: heading, level: 1 })).toBeVisible();
+    await expect(admin.getByText("Loading…")).toHaveCount(0);
+    expect(await overflowsPage(admin), `${link} overflows the page`).toBe(false);
+    await expectAccessible(admin);
+  }
+  for (const tab of ["Items", "Tax rates"]) {
+    await admin.getByRole("tab", { name: tab }).click();
+    await expect(admin.getByText("Loading…")).toHaveCount(0);
+    expect(await overflowsPage(admin), `${tab} overflows the page`).toBe(false);
+    await expectAccessible(admin);
+  }
+  await admin.goto(invoiceUrl);
+  await expect(admin.getByRole("heading", { name: invoiceNumber, level: 1 })).toBeVisible();
+  expect(await overflowsPage(admin), "the invoice overflows the page").toBe(false);
+  await expectAccessible(admin);
+  await admin.goto(customerUrl);
+  await expect(admin.getByRole("heading", { name: customerName, level: 1 })).toBeVisible();
+  expect(await overflowsPage(admin), "the customer overflows the page").toBe(false);
+  await expectAccessible(admin);
+  await admin.goto("/sales/quotations/new");
+  const line = admin.getByRole("group", { name: "Line 1" });
+  await expect(line).toBeVisible();
+  expect(await overflowsPage(admin), "the quotation editor overflows the page").toBe(false);
   await expectAccessible(admin);
   await admin.context().close();
 });

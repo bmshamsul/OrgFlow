@@ -18,6 +18,10 @@ import {
   ListChecks,
   PackageCheck,
   FileBarChart,
+  Contact,
+  FileSignature,
+  FileSpreadsheet,
+  ReceiptText,
   FileText,
   FolderKanban,
   GitBranch,
@@ -52,6 +56,7 @@ import wordmarkDark from "../assets/brand/wordmark-dark.png";
 import { attendanceOn } from "../attendanceData";
 import { hrOn } from "../hrData";
 import { isOn } from "../workData";
+import { mayInvoices, mayParties, mayQuotations, mayReports, maySettings } from "../salesData";
 import { mayViewRuns, payrollOn } from "../payrollData";
 import { approvalsAvailable, usePendingApprovals, useApprovalsAvailable } from "../leaveData";
 import { can, featureOn, moduleOn } from "../permissions";
@@ -385,6 +390,41 @@ export function navigation(me: ReturnType<typeof useSession>["me"], pending = 0)
           label: "finNavSettings",
           icon: Tags,
           visible: isOn(me, "finance", "expenses") && can(me, "finance.category.manage"),
+        },
+      ],
+    },
+    {
+      label: "navSales",
+      items: [
+        {
+          to: "/sales/customers",
+          label: "salNavParties",
+          icon: Contact,
+          visible: mayParties(me),
+        },
+        {
+          to: "/sales/quotations",
+          label: "salNavQuotations",
+          icon: FileSignature,
+          visible: mayQuotations(me),
+        },
+        {
+          to: "/sales/invoices",
+          label: "salNavInvoices",
+          icon: ReceiptText,
+          visible: mayInvoices(me),
+        },
+        {
+          to: "/sales/reports",
+          label: "salNavReports",
+          icon: FileSpreadsheet,
+          visible: mayReports(me),
+        },
+        {
+          to: "/sales/settings",
+          label: "salNavSettings",
+          icon: Cog,
+          visible: maySettings(me),
         },
       ],
     },
