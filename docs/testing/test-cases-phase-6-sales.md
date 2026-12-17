@@ -8,8 +8,18 @@ Trading Ltd., currency BDT, amounts written `BDT 8,050.00`. Passwords are in tha
 passes only if the *result* matches; the route is a hint, not part of the expectation.
 
 Before testing, sign in as `admin@meghna.test`, open Administration > Modules and switch on **Sales** (its four features are on by
-default). On the phone sign out and in once afterwards so the Me tab reloads. The demo data exists after a fresh `seed_demo_company`,
-or after `seed_demo_sales` on an existing demo database (it does nothing when tax rates already exist).
+default). On the phone sign out and in once afterwards so the Me tab reloads. The demo data and the demo access levels exist after a fresh
+`seed_demo_company`. On an **existing** demo database (made before Sales) three steps are needed, in this order, by the person who runs
+the test server: (1) migrate (the Sales migrations 0001 to 0003 and the Sales permissions); (2) `manage.py seed_demo_sales` (tax rates,
+items, customers, quotations, invoices; it does nothing when tax rates already exist); (3) `manage.py seed_demo_access_levels` (adds the
+Sales grants to Department Head, Branch Manager, Finance Officer and Management, creates the **Sales Executive** level, and gives it to
+`ho.sales`, `ctg.sales` and `syl.sales`; it changes nothing else, never touches `admin@`, and prints `Added 0 grants and 0 level
+assignments.` on a second run). Without step 3 the demo accounts have no Sales menu and nearly every case below fails. Then restart the API,
+the worker and rebuild the web app.
+
+**Dates.** Demo documents are dated relative to the day `seed_demo_sales` ran (overdue "about 40 days", the due dates, the aging
+bucket). The reports default to the current year to date; if you test after 1 January, set the period to cover the seed date, and the
+aging bucket of the overdue invoice moves to "61-90 days" about 21 days after the seed.
 
 **Background checks.** Quotations expire from the background worker (every 6 hours). `jobs_worker --once` runs a periodic task only
 when its interval has passed, so wherever a case says "run the check", run it directly on the test server instead of waiting:
@@ -29,7 +39,7 @@ the page shows.
 
 | Section | Depends on | Why |
 |---|---|---|
-| F (reports) | **Run F first** (right after the module is switched on), or read its numbers as "before A to E" | Its figures are for the untouched demo data; cases in A, C, D, E and G add or change documents |
+| F (reports) | **Run F1 to F5, F7 and F8 first** (right after the module is switched on); **run F6 last**, after J | Its figures are for the untouched demo data; cases in A, C, D, E and G add or change documents. F6 itself adds a customer, a quotation and an invoice, so it would shift the numbers `PTY-00009` and `QUO-<year>-00014` of A3 and A8 |
 | A (customers, own quotations) | nothing | Creates customer `PTY-00009` (A3) and quotation `QUO-<year>-00014` (A8); sections B, I and J reuse the customer |
 | B (arithmetic) | A3 (the customer) | Each case is its own draft quotation for Test Garments Ltd |
 | C (workflow) | nothing | C2 makes a draft invoice that D9 expects |
@@ -125,24 +135,24 @@ Emails end in `@meghna.test`; sections below write only the part before the `@`.
 | C6 | As `ctg.manager` open 09 (expired, Tania Sarker) and 05 (sent) | 09 shows Expired and offers Revise only; 05 shows Sent with Record acceptance, Record decline, Cancel quotation and Revise |
 | C7 | As `ctg.manager` choose Record acceptance on 05 | It becomes Accepted. (Past its valid-until date it would refuse: "past its valid until date") |
 | C8 | Expiry (needs time). Quotation 04 (owner `syl.sales`) is valid until 15 days after the day the data was created (read "Valid until" on the page). On the first day **after** that date, run `~/.cache/orgflow/testenv/run-check.sh quotations` (the worker also does this every 6 hours, so it may already be done; the script then prints `0`) | End state, whichever ran first: 04 shows **Expired**, and `syl.sales` has exactly **one** notification "A quotation has expired" that opens it. Running the script again prints `0` and sends nothing more. Quotation 05 is Accepted since C7 and is not expired. To test earlier, as `ho.sales` make a quotation valid until today, send it, and run the script the next day |
-| C9 | As `sales.head`: open quotation 08 (declined, Poly Rani, Sylhet Print House); in Customers deactivate Sylhet Print House; then choose Revise on 08 | Refused with a message on the customer ("This customer is no longer active."); no new quotation appears. Activate the customer again afterwards |
+| C9 | As `sales.head`: open quotation 08 (declined, Poly Rani, Sylhet Print House); in Customers deactivate Sylhet Print House; then choose Revise on 08 | Refused with the message "This customer is no longer active." in a banner at the top of the page (the action has no customer field); no new quotation appears. Activate the customer again afterwards |
 
 ## D. Heads: documents in their scope (`sales.head`, `ctg.manager`, `syl.manager`)
 
 | # | Account and steps | Expected |
 |---|---|---|
-| D1 | `sales.head` opens Quotations and Invoices | All 13 demo quotations and the 5 demo invoices (the Sales department), plus anything you made |
+| D1 | `sales.head` opens Quotations and Invoices | All 13 demo quotations and the 5 demo invoices (the Sales department), plus what sections A to C added (owners in the Sales department) |
 | D2 | `sales.head` opens the draft invoice (Jamuna Foods) and chooses Issue | Number `INV-<year>-` the next one (after the demo ones), issue date today, due date today + 15 days, status Issued |
 | D3 | Try to edit it, change a line, delete it [`PATCH`, `DELETE`] | No edit or delete action; the server refuses with "An issued invoice cannot do this." (409; the message appears only through the API). Notes and lines stay as they were |
 | D4 | Download its PDF | "INVOICE", the number, the due date, "Balance due" equal to the total, no DRAFT or VOID mark |
 | D5 | Void it with the reason "Wrong customer" | Status Void, the reason shown, number kept; the PDF shows VOID and the reason |
 | D6 | Copy the void invoice; issue the copy | A new draft with the same lines; issued, it gets the **next** number (the voided number is not reused) |
-| D7 | Open the partly paid demo invoice (from quotation 12) | There is **no** Void button while payments exist. Through the API, `POST .../void` is refused: "This invoice has payments. Reverse them before voiding it." (reverse the payments first, as `finance`) |
+| D7 | Open the partly paid demo invoice (from quotation 12) | There is **no** Void button while payments exist. Through the API, `POST .../void` is refused: "This invoice has payments. Reverse them before voiding it." (reverse the payments first, as `finance`; the API call must also carry a `reason`, or it is refused for that first) |
 | D8 | `sales.head` tries to record a payment | No such action; `POST .../payments` answers 403 |
 | D9 | `ctg.manager` opens Quotations and Invoices | Quotations 02, 05, 07, 09, 12 (the branch's owners Shirin, Habib, Tania), plus the ones C3 and C4 made (the revision of 02, and the quotation from C4); invoices: Shirin's one from quotation 12 (and the draft case C2 made) |
 | D10 | `ctg.manager` opens quotation 04 (Mamun, Sylhet) by its address | Not found |
 | D11 | `syl.manager` opens Invoices | Only the overdue invoice from quotation 13; it shows Overdue with "about 40 days" and its balance 92,400.00 |
-| D12 | `ctg.manager` opens Settings, Items, Tax rates | Items and tax rates can be read (document makers) but not changed; Settings is refused (403) |
+| D12 | `ctg.manager`: API only (no Settings entry exists for this account on the web or the phone): `GET /sales/items`, `GET /sales/tax-rates`, `POST /sales/items`, `GET /sales/settings` | The two lists are readable (document makers); creating an item and reading settings are refused (403) |
 | D13 | `sales.head` opens Home on the **web** | A card "Open quotations" lists the sent quotations 03 and 04 (05 too until C7 accepts it; plus any you sent) with the link "See all quotations (N waiting for an answer)"; the card disappears when none is sent. The phone Home has no such card (only "Overdue invoices") |
 
 ## E. Finance Officer: payments and receivables (`finance`; `payroll` has the same rights)
@@ -159,7 +169,7 @@ Emails end in `@meghna.test`; sections below write only the part before the `@`.
 | E7 | Try to reverse the same payment again, or the reversal | Refused ("already reversed", "a reversal cannot be reversed") |
 | E8 | Try to void, edit or issue an invoice; open Quotations | No actions; the routes answer 403; no Quotations menu entry |
 | E9 | Open Reports > Receivables by age | Customer rows by bucket: Surma Tea Estates in "31-60 days" with its remaining balance; Karnaphuli Shipping and Jamuna Foods in "Not yet due"; totals per currency |
-| E10 | Open customer Jamuna Foods > Activity | Quotation and invoice events you may read, and the payment events, newest first |
+| E10 | After E2 to E6 open customer Surma Tea Estates > Activity | Invoice events and the payment events of E2, E5, E6 and the reversal, newest first. No quotation events: `finance` holds no quotation right (the quotation behind the invoice is not listed) |
 
 ## F. Management: reports only (`md`, `chairman`)
 
@@ -172,7 +182,7 @@ Numbers assume the untouched demo data and no cases above run first (otherwise t
 | F3 | Reports > Invoices, group by status | issued 1, partly paid 1, paid 1, overdue 1 (drafts are not in reports). Totals (BDT): 4 invoices, total 415,916.40, paid 189,483.20, balance 226,433.20, **overdue 92,400.00** |
 | F4 | Reports > Receivables by age | Not yet due 134,033.20 (103,233.20 + 30,800.00); 1-30 days 0; **31-60 days 92,400.00**; others 0; total 226,433.20 |
 | F5 | Reports > Sales by month, then by item | Months list the invoices by issue month with subtotal, discount, tax and total; items list quantity and amount before tax, biggest first; no void invoices |
-| F6 | Export each report as CSV | A file downloads; the header row is present; a customer named `=HYPERLINK("x")` (as `ho.sales` create the customer and a quotation, convert it after acceptance; then as `sales.head` issue the draft invoice, because drafts are not in reports and `ho.sales` cannot issue) appears with a leading apostrophe |
+| F6 (run last, after J) | Export each report as CSV | A file downloads; the header row is present; a customer named `=HYPERLINK("x")` (as `ho.sales` create the customer and a quotation, convert it after acceptance; then as `sales.head` issue the draft invoice, because drafts are not in reports and `ho.sales` cannot issue) appears with a leading apostrophe |
 | F7 | Open Quotations, Invoices, Customers | No menu entries; the routes answer 403 |
 | F8 | `ctg.manager` opens Reports | Only the branch's documents are counted (quotation report shows 5 quotations) |
 
@@ -252,6 +262,7 @@ to I run on the phone with the same expected results; the cases below cover what
 - C2 creates a draft invoice that D9 lists. D2 issues the demo draft invoice, so D5 and D6 follow it, and later invoice numbers shift by one.
 - E2 to E6 change the overdue demo invoice; F3 and F4, E9 and J3 describe it **before** E2 (after E5 it is Paid, after E6 it is Overdue again).
 - G8 changes the invoice prefix to `BILL`; undo it (prefix `INV`) before sections that quote `INV-` numbers, or read them as `BILL-`.
+- E10 reads the payments made in E2 to E6. F6 runs last (it adds a customer, a quotation and an invoice).
 - H3 to H6 switch features off: switch them on again before the next case.
 
 ## What the computer already checks (for the record, not a replacement for the steps above)

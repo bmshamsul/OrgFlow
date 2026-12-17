@@ -189,6 +189,19 @@ def test_nobody_starts_a_new_document_for_an_inactive_customer(sw: SalesWorld) -
         ]
 
 
+def test_nobody_converts_a_quotation_of_an_inactive_customer(sw: SalesWorld) -> None:
+    sw.exec()
+    sw.grant("dina", *ALL)
+    user = sw.user("dina")
+    q = sw.quote()
+    quotations.send(q.pk, user=user)
+    quotations.accept(q.pk, user=user)
+    parties.update_party(sw.customer.pk, {"is_active": False}, user=sw.user("alice"))
+    with pytest.raises(ValidationFailed) as caught:
+        invoices.create_from_quotation(q.pk, user=user)
+    assert [(d["field"], d["code"]) for d in caught.value.details] == [("", "PARTY_INACTIVE")]
+
+
 def test_the_expiry_notice_goes_only_to_an_owner_who_may_read_the_quotation(
     sw: SalesWorld, monkeypatch: pytest.MonkeyPatch
 ) -> None:
