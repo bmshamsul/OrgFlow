@@ -8,6 +8,7 @@ import { router } from "expo-router";
 import { renderRouter } from "expo-router/testing-library";
 import { AppState, Share } from "react-native";
 
+import { errorText } from "../src/admin/api";
 import { financeAccess } from "../src/finance/access";
 import {
   barFill,
@@ -1246,5 +1247,29 @@ describe("reports", () => {
     await fireEvent.press(await screen.findByTestId("report-kind-picker-option-advances"));
     expect(await screen.findByTestId("report-advance-a1")).toBeTruthy();
     expect(screen.getByText(/7 days overdue/)).toBeTruthy();
+  });
+});
+
+describe("errors without a field", () => {
+  it("shows the sentence of a detail that names no field, else the general one", () => {
+    const base = { ok: false as const, status: 400, code: "VALIDATION_ERROR", message: "Invalid" };
+    expect(
+      errorText({
+        ...base,
+        details: [
+          {
+            field: null,
+            code: "NO_CURRENCY",
+            message: "Set the organization's currency before asking.",
+          },
+        ],
+      }),
+    ).toBe("Set the organization's currency before asking.");
+    expect(
+      errorText({
+        ...base,
+        details: [{ field: "purpose", code: "REQUIRED", message: "Required." }],
+      }),
+    ).toBe("Some fields are not valid.");
   });
 });

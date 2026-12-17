@@ -63,17 +63,27 @@ def test_saving_the_workflow_does_not_bring_back_the_head_level_of_a_small_claim
 
 
 def test_a_retry_matches_the_renumbered_level_of_the_request(fw: FinWorld) -> None:
-    """A request already moved to its (renumbered) level keeps resolving to that level."""
+    """A small claim loses the head level, so the level after it moves up by one. A blocked
+    request waiting there must still be at that level after the workflow is saved."""
     categories.update_settings({"large_claim_threshold": "1000"})
-    made = fw.claim("dina", "1500", items=[fw.item("1500", category_id=str(fw.travel.pk))])
-    fw.approve(made)  # level 1 done, waits at level 2 (Bob)
+    body = engine.workflow_body(SUBJECT)
+    head = dict(body["levels"][1])
+    final = {**head, "order": 3, "name": "Final check"}
+    engine.put_workflow(SUBJECT, {"levels": [body["levels"][0], head, final]}, actor=SYSTEM_ACTOR)
+    made = fw.claim("dina", "500")  # small: line manager, then "Final check" (renumbered to 2)
+    assert levels_of(made) == [(1, "Line manager"), (2, "Final check")]
+    fw.approve(made)  # level 1 done
     request = ApprovalRequest.objects.get(pk=str(made.approval_request_id))
+    assert request.current_level == 2
     request.status = ApprovalRequest.Status.BLOCKED
     request.save()
-    save_same_workflow()
+    save_same_workflow()  # the stored workflow still has three levels
     request.refresh_from_db()
     assert request.current_level == 2
-    assert [lv["order"] for lv in request.workflow["levels"]] == [1, 2]
+    assert [(lv["order"], lv["name"]) for lv in request.workflow["levels"]] == [
+        (1, "Line manager"),
+        (2, "Final check"),
+    ]
 
 
 def test_a_large_claim_of_the_department_head_goes_to_the_line_manager_only(

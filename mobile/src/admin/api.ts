@@ -50,7 +50,11 @@ const KNOWN: Record<string, MessageKey> = {
 /** A sentence for a failed call. The server's own message is kept when it has one, because it names
  * the actual problem ("The department has active employees."). */
 export function errorText(failure: Extract<Outcome<unknown>, { ok: false }>): string {
-  if (failure.code === "VALIDATION_ERROR") return t("error.VALIDATION_ERROR");
+  if (failure.code === "VALIDATION_ERROR") {
+    // A detail that names no field has no input to show it next to (NO_CURRENCY, NO_EMPLOYEE).
+    const general = failure.details.find((detail) => !detail.field && detail.message);
+    return general ? general.message : t("error.VALIDATION_ERROR");
+  }
   if (failure.message && failure.code !== "NETWORK") return failure.message;
   const key = KNOWN[failure.code];
   return key ? t(key) : t("error.UNKNOWN");
