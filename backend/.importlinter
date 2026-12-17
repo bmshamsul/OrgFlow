@@ -37,3 +37,19 @@ name = Finance never imports Payroll
 type = forbidden
 source_modules = orgflow.modules.finance
 forbidden_modules = orgflow.modules.payroll
+
+[importlinter:contract:sales-never-imports-finance-or-payroll]
+name = Sales never imports Finance or Payroll
+type = forbidden
+source_modules = orgflow.modules.sales
+forbidden_modules =
+    orgflow.modules.finance
+    orgflow.modules.payroll
+
+[importlinter:contract:finance-and-payroll-never-import-sales]
+name = Finance and Payroll never import Sales
+type = forbidden
+source_modules =
+    orgflow.modules.finance
+    orgflow.modules.payroll
+forbidden_modules = orgflow.modules.sales

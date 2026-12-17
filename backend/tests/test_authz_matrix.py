@@ -2207,6 +2207,477 @@ def _finance_specs() -> dict[tuple[str, str], Spec]:
 MATRIX.update(_finance_specs())
 
 
+def _sales_specs() -> dict[tuple[str, str], Spec]:
+    def t(c: Ctx, name: str) -> Any:
+        return c.target[name].pk
+
+    def f(method: str, route: str, kind: str, permission: str = "", **kw: Any) -> Any:
+        return _p4(method, f"sales/{route}", kind, permission, **kw)
+
+    def which(c: Ctx, inside: bool, name: str) -> Any:
+        return t(c, f"sales_{name}_{'in' if inside else 'out'}")
+
+    def quote(c: Ctx) -> dict[str, Any]:
+        return {
+            "party_id": str(t(c, "sales_party")),
+            "lines": [{"description": "Work", "quantity": "1", "unit_price": "100"}],
+        }
+
+    QV, QM = "sales.quotation.view", "sales.quotation.manage"
+    IV, IM = "sales.invoice.view", "sales.invoice.manage"
+    rows = [
+        f(
+            "GET",
+            "settings",
+            "org",
+            "sales.settings.manage",
+            path=lambda c, i: V + "sales/settings",
+        ),
+        f(
+            "PATCH",
+            "settings",
+            "org",
+            "sales.settings.manage",
+            path=lambda c, i: V + "sales/settings",
+            data=lambda c, i: {"footer": "Thanks"},
+            writes=True,
+        ),
+        f("GET", "tax-rates", "org", QM, path=lambda c, i: V + "sales/tax-rates"),
+        f(
+            "POST",
+            "tax-rates",
+            "org",
+            "sales.tax.manage",
+            path=lambda c, i: V + "sales/tax-rates",
+            data=lambda c, i: {"name": "Zero", "percent": "0"},
+            ok=201,
+            writes=True,
+        ),
+        f(
+            "PATCH",
+            "tax-rates/<str:tax_id>",
+            "org",
+            "sales.tax.manage",
+            path=lambda c, i: f"{V}sales/tax-rates/{t(c, 'sales_tax')}",
+            data=lambda c, i: {"percent": "12"},
+            writes=True,
+        ),
+        f(
+            "DELETE",
+            "tax-rates/<str:tax_id>",
+            "org",
+            "sales.tax.manage",
+            path=lambda c, i: f"{V}sales/tax-rates/{t(c, 'sales_spare_tax')}",
+            ok=204,
+            writes=True,
+        ),
+        f("GET", "items", "org", QM, path=lambda c, i: V + "sales/items"),
+        f(
+            "POST",
+            "items",
+            "org",
+            "sales.item.manage",
+            path=lambda c, i: V + "sales/items",
+            data=lambda c, i: {"name": "Widget", "unit_price": "10"},
+            ok=201,
+            writes=True,
+        ),
+        f(
+            "GET",
+            "items/<str:item_id>",
+            "org",
+            QM,
+            path=lambda c, i: f"{V}sales/items/{t(c, 'sales_item')}",
+        ),
+        f(
+            "PATCH",
+            "items/<str:item_id>",
+            "org",
+            "sales.item.manage",
+            path=lambda c, i: f"{V}sales/items/{t(c, 'sales_item')}",
+            data=lambda c, i: {"unit_price": "11"},
+            writes=True,
+        ),
+        f(
+            "DELETE",
+            "items/<str:item_id>",
+            "org",
+            "sales.item.manage",
+            path=lambda c, i: f"{V}sales/items/{t(c, 'sales_spare_item')}",
+            ok=204,
+            writes=True,
+        ),
+        # customers and vendors (organization-wide records)
+        f("GET", "parties", "org", "sales.party.view", path=lambda c, i: V + "sales/parties"),
+        f(
+            "POST",
+            "parties",
+            "org",
+            "sales.party.manage",
+            path=lambda c, i: V + "sales/parties",
+            data=lambda c, i: {"name": "New customer"},
+            ok=201,
+            writes=True,
+        ),
+        f(
+            "GET",
+            "parties/<str:party_id>",
+            "org",
+            "sales.party.view",
+            path=lambda c, i: f"{V}sales/parties/{t(c, 'sales_party')}",
+        ),
+        f(
+            "PATCH",
+            "parties/<str:party_id>",
+            "org",
+            "sales.party.manage",
+            path=lambda c, i: f"{V}sales/parties/{t(c, 'sales_party')}",
+            data=lambda c, i: {"website": "x.example"},
+            writes=True,
+        ),
+        f(
+            "POST",
+            "parties/<str:party_id>/contacts",
+            "org",
+            "sales.party.manage",
+            path=lambda c, i: f"{V}sales/parties/{t(c, 'sales_party')}/contacts",
+            data=lambda c, i: {"name": "Rahim"},
+            ok=201,
+            writes=True,
+        ),
+        f(
+            "PATCH",
+            "parties/<str:party_id>/contacts/<str:contact_id>",
+            "org",
+            "sales.party.manage",
+            path=lambda c, i: (
+                f"{V}sales/parties/{t(c, 'sales_party')}/contacts/{t(c, 'sales_contact')}"
+            ),
+            data=lambda c, i: {"title": "Buyer"},
+            writes=True,
+        ),
+        f(
+            "DELETE",
+            "parties/<str:party_id>/contacts/<str:contact_id>",
+            "org",
+            "sales.party.manage",
+            path=lambda c, i: (
+                f"{V}sales/parties/{t(c, 'sales_party')}/contacts/{t(c, 'sales_spare_contact')}"
+            ),
+            ok=204,
+            writes=True,
+        ),
+        f(
+            "GET",
+            "parties/<str:party_id>/notes",
+            "org",
+            "sales.party.view",
+            path=lambda c, i: f"{V}sales/parties/{t(c, 'sales_party')}/notes",
+        ),
+        f(
+            "POST",
+            "parties/<str:party_id>/notes",
+            "org",
+            "sales.party.manage",
+            path=lambda c, i: f"{V}sales/parties/{t(c, 'sales_party')}/notes",
+            data=lambda c, i: {"body": "Called"},
+            ok=201,
+            writes=True,
+        ),
+        f(
+            "GET",
+            "parties/<str:party_id>/activity",
+            "org",
+            "sales.party.view",
+            path=lambda c, i: f"{V}sales/parties/{t(c, 'sales_party')}/activity",
+        ),
+        f(
+            "GET",
+            "parties/<str:party_id>/documents",
+            "org",
+            "sales.party.view",
+            path=lambda c, i: f"{V}sales/parties/{t(c, 'sales_party')}/documents",
+        ),
+        f(
+            "POST",
+            "parties/<str:party_id>/documents",
+            "skip",
+            reason="covered by test_sales_parties.py (upload, then attach)",
+        ),
+        f(
+            "DELETE",
+            "parties/<str:party_id>/documents/<str:file_id>",
+            "org",
+            "sales.party.manage",
+            path=lambda c, i: (
+                f"{V}sales/parties/{t(c, 'sales_party')}/documents/{t(c, 'sales_party_file')}"
+            ),
+            ok=204,
+            writes=True,
+        ),
+        # quotations
+        f("GET", "quotations", "list", QV, path=lambda c, i: V + "sales/quotations"),
+        f(
+            "POST",
+            "quotations",
+            "org",
+            QM,
+            path=lambda c, i: V + "sales/quotations",
+            data=lambda c, i: quote(c),
+            ok=201,
+            writes=True,
+        ),
+        f(
+            "GET",
+            "quotations/<str:quotation_id>",
+            "record",
+            QV,
+            path=lambda c, i: f"{V}sales/quotations/{which(c, i, 'q_draft')}",
+        ),
+        f(
+            "PATCH",
+            "quotations/<str:quotation_id>",
+            "record",
+            QM,
+            path=lambda c, i: f"{V}sales/quotations/{which(c, i, 'q_draft')}",
+            data=lambda c, i: {"notes": "Changed"},
+            writes=True,
+        ),
+        f(
+            "POST",
+            "quotations/<str:quotation_id>/send",
+            "record",
+            QM,
+            path=lambda c, i: f"{V}sales/quotations/{which(c, i, 'q_draft')}/send",
+            writes=True,
+        ),
+    ]
+    for action, status, ok in (
+        ("accept", "q_sent", 200),
+        ("decline", "q_sent", 200),
+        ("cancel", "q_sent", 200),
+        ("revise", "q_sent", 201),
+    ):
+        rows.append(
+            f(
+                "POST",
+                f"quotations/<str:quotation_id>/{action}",
+                "record",
+                QM,
+                path=lambda c, i, a=action, s=status: f"{V}sales/quotations/{which(c, i, s)}/{a}",
+                ok=ok,
+                writes=True,
+            )
+        )
+    rows += [
+        f(
+            "POST",
+            "quotations/<str:quotation_id>/convert",
+            "record",
+            IM,
+            extra=(QM,),
+            path=lambda c, i: f"{V}sales/quotations/{which(c, i, 'q_accepted')}/convert",
+            ok=201,
+            writes=True,
+        ),
+        f(
+            "GET",
+            "quotations/<str:quotation_id>/pdf",
+            "record",
+            QV,
+            path=lambda c, i: f"{V}sales/quotations/{which(c, i, 'q_draft')}/pdf",
+        ),
+        f(
+            "GET",
+            "quotations/<str:quotation_id>/documents",
+            "record",
+            QV,
+            path=lambda c, i: f"{V}sales/quotations/{which(c, i, 'q_draft')}/documents",
+        ),
+        f(
+            "POST",
+            "quotations/<str:quotation_id>/documents",
+            "skip",
+            reason="covered by test_sales_parties.py (upload, then attach)",
+        ),
+        f(
+            "DELETE",
+            "quotations/<str:quotation_id>/documents/<str:file_id>",
+            "record",
+            QM,
+            path=lambda c, i: (
+                f"{V}sales/quotations/{which(c, i, 'q_draft')}/documents/{which(c, i, 'q_file')}"
+            ),
+            ok=204,
+            writes=True,
+        ),
+        # invoices
+        f("GET", "invoices", "list", IV, path=lambda c, i: V + "sales/invoices"),
+        f(
+            "POST",
+            "invoices",
+            "org",
+            IM,
+            path=lambda c, i: V + "sales/invoices",
+            data=lambda c, i: quote(c),
+            ok=201,
+            writes=True,
+        ),
+        f(
+            "GET",
+            "invoices/<str:invoice_id>",
+            "record",
+            IV,
+            path=lambda c, i: f"{V}sales/invoices/{which(c, i, 'inv_draft')}",
+        ),
+        f(
+            "PATCH",
+            "invoices/<str:invoice_id>",
+            "record",
+            IM,
+            path=lambda c, i: f"{V}sales/invoices/{which(c, i, 'inv_draft')}",
+            data=lambda c, i: {"notes": "Changed"},
+            writes=True,
+        ),
+        f(
+            "DELETE",
+            "invoices/<str:invoice_id>",
+            "record",
+            IM,
+            path=lambda c, i: f"{V}sales/invoices/{which(c, i, 'inv_draft')}",
+            ok=204,
+            writes=True,
+        ),
+        f(
+            "POST",
+            "invoices/<str:invoice_id>/issue",
+            "record",
+            "sales.invoice.issue",
+            path=lambda c, i: f"{V}sales/invoices/{which(c, i, 'inv_draft')}/issue",
+            writes=True,
+        ),
+        f(
+            "POST",
+            "invoices/<str:invoice_id>/void",
+            "record",
+            "sales.invoice.void",
+            path=lambda c, i: f"{V}sales/invoices/{which(c, i, 'inv_issued')}/void",
+            data=lambda c, i: {"reason": "Wrong customer"},
+            writes=True,
+        ),
+        f(
+            "POST",
+            "invoices/<str:invoice_id>/copy",
+            "record",
+            IM,
+            path=lambda c, i: f"{V}sales/invoices/{which(c, i, 'inv_issued')}/copy",
+            ok=201,
+            writes=True,
+        ),
+        f(
+            "GET",
+            "invoices/<str:invoice_id>/payments",
+            "record",
+            IV,
+            path=lambda c, i: f"{V}sales/invoices/{which(c, i, 'inv_paid')}/payments",
+        ),
+        f(
+            "POST",
+            "invoices/<str:invoice_id>/payments",
+            "record",
+            "sales.payment.record",
+            path=lambda c, i: f"{V}sales/invoices/{which(c, i, 'inv_issued')}/payments",
+            data=lambda c, i: {"amount": "10", "method": "cash"},
+            ok=201,
+            writes=True,
+        ),
+        f(
+            "POST",
+            "invoices/<str:invoice_id>/payments/<str:payment_id>/reverse",
+            "record",
+            "sales.payment.record",
+            path=lambda c, i: (
+                f"{V}sales/invoices/{which(c, i, 'inv_paid')}"
+                f"/payments/{which(c, i, 'payment')}/reverse"
+            ),
+            data=lambda c, i: {"reason": "Bounced"},
+            ok=201,
+            writes=True,
+        ),
+        f(
+            "GET",
+            "invoices/<str:invoice_id>/pdf",
+            "record",
+            IV,
+            path=lambda c, i: f"{V}sales/invoices/{which(c, i, 'inv_issued')}/pdf",
+        ),
+        f(
+            "GET",
+            "invoices/<str:invoice_id>/documents",
+            "record",
+            IV,
+            path=lambda c, i: f"{V}sales/invoices/{which(c, i, 'inv_issued')}/documents",
+        ),
+        f(
+            "POST",
+            "invoices/<str:invoice_id>/documents",
+            "skip",
+            reason="covered by test_sales_parties.py (upload, then attach)",
+        ),
+        f(
+            "DELETE",
+            "invoices/<str:invoice_id>/documents/<str:file_id>",
+            "record",
+            IM,
+            path=lambda c, i: (
+                f"{V}sales/invoices/{which(c, i, 'inv_issued')}/documents/{which(c, i, 'inv_file')}"
+            ),
+            ok=204,
+            writes=True,
+        ),
+        # reports
+        f(
+            "GET",
+            "reports/quotations",
+            "list",
+            "sales.report.view",
+            path=lambda c, i: V + "sales/reports/quotations",
+        ),
+        f(
+            "GET",
+            "reports/invoices",
+            "list",
+            "sales.report.view",
+            path=lambda c, i: V + "sales/reports/invoices",
+        ),
+        f(
+            "GET",
+            "reports/aging",
+            "list",
+            "sales.report.view",
+            path=lambda c, i: V + "sales/reports/aging",
+        ),
+        f(
+            "GET",
+            "reports/sales",
+            "list",
+            "sales.report.view",
+            path=lambda c, i: V + "sales/reports/sales",
+        ),
+        f(
+            "GET",
+            "reports/export",
+            "list",
+            "sales.report.view",
+            path=lambda c, i: V + "sales/reports/export?report=invoices",
+        ),
+    ]
+    return dict(rows)
+
+
+MATRIX.update(_sales_specs())
+
+
 def _walk(patterns: Any, prefix: str = "") -> Any:
     for entry in patterns:
         if isinstance(entry, URLResolver):
@@ -2278,6 +2749,7 @@ def _ctx() -> Ctx:
     _payroll_setup(c)
     _phase4_setup(c)
     _finance_setup(c)
+    _sales_setup(c)
     c.target["failed_job"] = _failed_job()
     return c
 
@@ -2458,6 +2930,80 @@ def _finance_setup(c: Ctx) -> None:
     c.target["hana_fin_adv_paid"] = ask(hana, "paid")
     c.target["hana_fin_adv_paid2"] = ask(hana, "paid")
     c.target["carol_fin_adv_paid"] = ask(carol, "paid")
+
+
+def _sales_setup(c: Ctx) -> None:
+    """Sales enabled with a customer, a catalogue, and quotations and invoices of Hana (owner in the
+    holder's scope: HR at HQ) and Carol (outside it), in every state the routes need."""
+    from orgflow.modules.audit.interface import SYSTEM_ACTOR
+    from orgflow.modules.files.interface import upload
+    from orgflow.modules.modules import services as module_services
+    from orgflow.modules.organization import interface as org
+    from orgflow.modules.sales import attachments, config, invoices, parties, quotations
+
+    org.update_organization({"base_currency": "BDT"})
+    module_services.set_module("sales", True, actor=SYSTEM_ACTOR)
+    helper = c.w.users["alice"]  # holds everything in Sales, organization wide (never the holder)
+    codes = (
+        "party.view",
+        "party.manage",
+        "quotation.view",
+        "quotation.manage",
+        "invoice.view",
+        "invoice.manage",
+        "invoice.issue",
+        "payment.record",
+    )
+    give(helper, make_role("Sales helper", *[(f"sales.{code}", "organization") for code in codes]))
+    helper = User.objects.get(pk=helper.pk)
+    c.target["sales_tax"] = config.create_tax_rate({"name": "VAT", "percent": "15"})
+    c.target["sales_spare_tax"] = config.create_tax_rate({"name": "Spare", "percent": "1"})
+    c.target["sales_item"] = config.create_item(
+        {"name": "Design", "unit_price": "100", "default_tax_id": str(c.target["sales_tax"].pk)}
+    )
+    c.target["sales_spare_item"] = config.create_item({"name": "Spare item", "unit_price": "1"})
+    party = parties.create_party({"name": "Acme"}, user=helper)
+    c.target["sales_party"] = party
+    c.target["sales_contact"] = parties.add_contact(party.pk, {"name": "Main"}, user=helper)
+    c.target["sales_spare_contact"] = parties.add_contact(party.pk, {"name": "Spare"}, user=helper)
+
+    def data(owner: Any) -> dict[str, Any]:
+        return {
+            "party_id": str(party.pk),
+            "owner_id": str(owner.pk),
+            "lines": [{"item_id": str(c.target["sales_item"].pk), "quantity": "2"}],
+        }
+
+    def attach(owner_type: str, owner: Any, purpose: str) -> Any:
+        file = upload(user=helper, purpose=purpose, filename="a.pdf", content=b"%PDF-1.4\n%%EOF\n")
+        attachments.attach(owner_type, owner.pk, file.pk, user=helper)
+        return file
+
+    c.target["sales_party_file"] = attach("sales.party", party, "sales.party_document")
+    for suffix, owner in (("in", c.target["hana"]), ("out", c.w.employees["carol"])):
+        draft = quotations.create_quotation(data(owner), user=helper)
+        c.target[f"sales_q_draft_{suffix}"] = draft
+        c.target[f"sales_q_file_{suffix}"] = attach(
+            "sales.quotation", draft, "sales.quotation_document"
+        )
+        sent = quotations.create_quotation(data(owner), user=helper)
+        quotations.send(sent.pk, user=helper)
+        c.target[f"sales_q_sent_{suffix}"] = sent
+        accepted = quotations.create_quotation(data(owner), user=helper)
+        quotations.send(accepted.pk, user=helper)
+        quotations.accept(accepted.pk, user=helper)
+        c.target[f"sales_q_accepted_{suffix}"] = accepted
+        c.target[f"sales_inv_draft_{suffix}"] = invoices.create_invoice(data(owner), user=helper)
+        issued = invoices.issue(invoices.create_invoice(data(owner), user=helper).pk, user=helper)
+        c.target[f"sales_inv_issued_{suffix}"] = issued
+        c.target[f"sales_inv_file_{suffix}"] = attach(
+            "sales.invoice", issued, "sales.invoice_document"
+        )
+        paid = invoices.issue(invoices.create_invoice(data(owner), user=helper).pk, user=helper)
+        c.target[f"sales_payment_{suffix}"] = invoices.record_payment(
+            paid.pk, {"amount": "50", "method": "cash"}, user=helper
+        )
+        c.target[f"sales_inv_paid_{suffix}"] = paid
 
 
 def _leave_setup(c: Ctx) -> None:

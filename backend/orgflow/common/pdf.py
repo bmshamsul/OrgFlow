@@ -6,7 +6,9 @@ escaped (backslash, parentheses and non-printable bytes), so user text can never
 string object. The output is plain, uncompressed and deterministic for the same input.
 """
 
+import dataclasses
 import datetime as dt
+from collections.abc import Callable, Sequence
 
 A4 = (595.28, 841.89)
 
@@ -58,6 +60,34 @@ def text_width(text: str, size: float, *, bold: bool = False) -> float:
 
 def _num(value: float) -> bytes:
     return f"{value:.2f}".encode("ascii")
+
+
+def wrap_text(text: str, width: float, size: float, *, bold: bool = False) -> list[str]:
+    """``text`` broken into lines no wider than ``width`` points. Paragraph breaks (newlines) are
+    kept, words are never split unless one alone is wider than a line, and the result always has at
+    least one line (empty for empty text)."""
+    lines: list[str] = []
+    for paragraph in text.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+        current = ""
+        for word in paragraph.split():
+            while text_width(word, size, bold=bold) > width:
+                # A word wider than the line: cut it where it stops fitting.
+                if current:
+                    lines.append(current)
+                    current = ""
+                cut = len(word)
+                while cut > 1 and text_width(word[:cut], size, bold=bold) > width:
+                    cut -= 1
+                lines.append(word[:cut])
+                word = word[cut:]
+            candidate = f"{current} {word}" if current else word
+            if current and text_width(candidate, size, bold=bold) > width:
+                lines.append(current)
+                current = word
+            else:
+                current = candidate
+        lines.append(current)
+    return lines or [""]
 
 
 class Page:
@@ -219,3 +249,139 @@ class Pdf:
             xref,
         )
         return bytes(out)
+
+
+@dataclasses.dataclass(frozen=True)
+class Column:
+    title: str
+    width: float
+    align: str = "left"  # left | right | center
+
+
+class Flow:
+    """Lays text and tables top to bottom over as many pages as needed. ``on_new_page`` draws what
+    repeats on every page after the first (the first page is drawn by the caller). Table headers
+    repeat after a page break and a row is never split across pages."""
+
+    def __init__(
+        self,
+        pdf: Pdf,
+        *,
+        margin: float = 40,
+        top: float = 40,
+        bottom: float = 50,
+        on_new_page: Callable[["Flow"], None] | None = None,
+    ) -> None:
+        self.pdf, self.margin, self.top, self.bottom = pdf, margin, top, bottom
+        self.on_new_page = on_new_page
+        self.page = pdf.new_page()
+        self.y = self.page.height - top
+
+    @property
+    def width(self) -> float:
+        return self.page.width - 2 * self.margin
+
+    @property
+    def right(self) -> float:
+        return self.page.width - self.margin
+
+    def ensure(self, height: float) -> bool:
+        """Start a new page when ``height`` does not fit; returns whether it did."""
+        if self.y - height >= self.bottom:
+            return False
+        self.page = self.pdf.new_page()
+        self.y = self.page.height - self.top
+        if self.on_new_page is not None:
+            self.on_new_page(self)
+        return True
+
+    def space(self, points: float) -> None:
+        self.y -= points
+
+    def paragraph(
+        self,
+        text: str,
+        *,
+        size: float = 10,
+        bold: bool = False,
+        width: float | None = None,
+        x: float | None = None,
+        align: str = "left",
+    ) -> None:
+        left = self.margin if x is None else x
+        box = self.width if width is None else width
+        leading = size * 1.3
+        for line in wrap_text(text, box, size, bold=bold):
+            self.ensure(leading)
+            self.y -= leading
+            anchor = {"left": left, "right": left + box, "center": left + box / 2}[align]
+            self.page.text(anchor, self.y + size * 0.25, line, size=size, bold=bold, align=align)
+
+    def table(
+        self, columns: Sequence[Column], rows: Sequence[Sequence[str]], *, size: float = 9
+    ) -> None:
+        pad = 3.0
+        leading = size * 1.3
+
+        def header() -> None:
+            self.ensure(leading + 2 * pad)
+            top = self.y
+            self.page.rect(
+                self.margin,
+                top - leading - 2 * pad,
+                self.width,
+                leading + 2 * pad,
+                fill=0.92,
+                stroke=False,
+            )
+            x = self.margin
+            for col in columns:
+                self._cell(x, top - pad, col, col.title, size, bold=True, lines=None)
+                x += col.width
+            self.y = top - leading - 2 * pad
+
+        header()
+        for row in rows:
+            wrapped = [
+                wrap_text(str(cell), col.width - 2 * pad, size)
+                for col, cell in zip(columns, row, strict=True)
+            ]
+            height = max(len(w) for w in wrapped) * leading + 2 * pad
+            if self.ensure(height):
+                header()
+            top, x = self.y, self.margin
+            for col, lines in zip(columns, wrapped, strict=True):
+                self._cell(x, top - pad, col, "", size, bold=False, lines=lines)
+                x += col.width
+            self.y = top - height
+            self.page.line(self.margin, self.y, self.right, self.y, width=0.3, gray=0.75)
+
+    def _cell(
+        self,
+        x: float,
+        top: float,
+        col: Column,
+        title: str,
+        size: float,
+        *,
+        bold: bool,
+        lines: list[str] | None,
+    ) -> None:
+        pad = 3.0
+        leading = size * 1.3
+        for n, line in enumerate(lines if lines is not None else [title]):
+            baseline = top - (n + 1) * leading + size * 0.3
+            anchor = {"left": x + pad, "right": x + col.width - pad, "center": x + col.width / 2}[
+                col.align
+            ]
+            self.page.text(anchor, baseline, line, size=size, bold=bold, align=col.align)
+
+    def finish(self, footer: str = "") -> None:
+        """Write the footer and "Page n of m" on every page."""
+        count = len(self.pdf.pages)
+        for number, page in enumerate(self.pdf.pages, 1):
+            if footer:
+                page.text(self.margin, 28, footer, size=8)
+            page.text(
+                page.width - self.margin, 28, f"Page {number} of {count}", size=8, align="right"
+            )

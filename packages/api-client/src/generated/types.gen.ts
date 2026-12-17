@@ -666,6 +666,12 @@ export type DepartmentWrite = {
     head_id?: string | null;
 };
 
+/**
+ * * `percent` - percent
+ * * `amount` - amount
+ */
+export type DiscountTypeEnum = 'percent' | 'amount';
+
 export type EffectiveAccess = {
     scope: ScopeSet;
     permission: string;
@@ -1953,6 +1959,92 @@ export type PatchedRoleWrite = {
     grants?: Array<Grant>;
 };
 
+export type PatchedSalesContactWrite = {
+    name?: string;
+    title?: string;
+    email?: string;
+    phone?: string;
+    is_primary?: boolean;
+};
+
+export type PatchedSalesInvoiceWrite = {
+    party_id?: string;
+    contact_id?: string | null;
+    owner_id?: string;
+    currency?: string;
+    notes?: string;
+    terms?: string;
+    discount_type?: DiscountTypeEnum;
+    discount_value?: string;
+    lines?: Array<SalesLineWrite>;
+    payment_terms_days?: number;
+};
+
+export type PatchedSalesItemWrite = {
+    code?: string;
+    name?: string;
+    description?: string;
+    kind?: SalesItemWriteKindEnum;
+    unit?: string;
+    unit_price?: string;
+    default_tax_id?: string | null;
+    is_active?: boolean;
+};
+
+export type PatchedSalesPartyWrite = {
+    name?: string;
+    legal_name?: string;
+    is_customer?: boolean;
+    is_vendor?: boolean;
+    tax_id?: string;
+    email?: string;
+    phone?: string;
+    website?: string;
+    billing_address?: string;
+    shipping_address?: string;
+    country?: string;
+    default_currency?: string;
+    payment_terms_days?: number;
+    notes?: string;
+    is_active?: boolean;
+};
+
+export type PatchedSalesQuotationWrite = {
+    party_id?: string;
+    contact_id?: string | null;
+    owner_id?: string;
+    currency?: string;
+    notes?: string;
+    terms?: string;
+    discount_type?: DiscountTypeEnum;
+    discount_value?: string;
+    lines?: Array<SalesLineWrite>;
+    issue_date?: string;
+    valid_until?: string;
+};
+
+export type PatchedSalesSettingsWrite = {
+    quotation_prefix?: string;
+    invoice_prefix?: string;
+    number_width?: number;
+    default_valid_days?: number;
+    default_payment_terms_days?: number;
+    quotation_terms?: string;
+    invoice_terms?: string;
+    company_name?: string;
+    company_address?: string;
+    company_tax_id?: string;
+    company_email?: string;
+    company_phone?: string;
+    footer?: string;
+};
+
+export type PatchedSalesTaxRateWrite = {
+    name?: string;
+    percent?: string;
+    is_active?: boolean;
+};
+
 export type PatchedTaskListWrite = {
     name?: string;
 };
@@ -2705,6 +2797,397 @@ export type RoleWrite = {
     name?: string;
     description?: string;
     grants?: Array<Grant>;
+};
+
+export type SalesActivity = {
+    ref: {
+        [key: string]: unknown;
+    };
+    at: string;
+    kind: string;
+    title: string;
+    actor: string;
+};
+
+export type SalesContact = {
+    id: string;
+    name: string;
+    title: string;
+    email: string;
+    phone: string;
+    is_primary: boolean;
+};
+
+export type SalesContactWrite = {
+    name?: string;
+    title?: string;
+    email?: string;
+    phone?: string;
+    is_primary?: boolean;
+};
+
+export type SalesDocumentFile = {
+    id: string;
+    name: string;
+    size: number;
+    content_type: string;
+    uploaded_at: string;
+};
+
+export type SalesFileLink = {
+    file_id: string;
+};
+
+export type SalesInvoice = {
+    party: {
+        [key: string]: unknown;
+    };
+    /**
+     * Contact
+     */
+    source_quotation: {
+        [key: string]: unknown;
+    } | null;
+    id: string;
+    number: string;
+    status: string;
+    currency: string;
+    subtotal: string;
+    discount_total: string;
+    document_discount: string;
+    discount_type: string;
+    discount_value: string;
+    tax_total: string;
+    total: string;
+    created_at: string;
+    notes?: string;
+    terms?: string;
+    lines?: Array<{
+        [key: string]: unknown;
+    }>;
+    history?: Array<{
+        [key: string]: unknown;
+    }>;
+    documents?: Array<{
+        [key: string]: unknown;
+    }>;
+    stored_status: string;
+    payment_terms_days: number;
+    issue_date: string | null;
+    due_date: string | null;
+    paid_total: string;
+    balance: string | null;
+    days_overdue: number;
+    issued_at?: string | null;
+    voided_at?: string | null;
+    void_reason?: string;
+    payments?: Array<{
+        [key: string]: unknown;
+    }>;
+    can_edit: boolean;
+    can_delete: boolean;
+    can_copy: boolean;
+    can_issue: boolean;
+    can_void: boolean;
+    can_record_payment: boolean;
+    can_reverse_payment: boolean;
+};
+
+export type SalesInvoicePage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<SalesInvoice>;
+};
+
+export type SalesInvoiceWrite = {
+    party_id?: string;
+    contact_id?: string | null;
+    owner_id?: string;
+    currency?: string;
+    notes?: string;
+    terms?: string;
+    discount_type?: DiscountTypeEnum;
+    discount_value?: string;
+    lines?: Array<SalesLineWrite>;
+    payment_terms_days?: number;
+};
+
+export type SalesItem = {
+    default_tax: {
+        [key: string]: unknown;
+    } | null;
+    id: string;
+    code: string;
+    name: string;
+    description: string;
+    kind: string;
+    unit: string;
+    unit_price: string;
+    is_active: boolean;
+    in_use: boolean;
+};
+
+export type SalesItemPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<SalesItem>;
+};
+
+export type SalesItemWrite = {
+    code?: string;
+    name?: string;
+    description?: string;
+    kind?: SalesItemWriteKindEnum;
+    unit?: string;
+    unit_price?: string;
+    default_tax_id?: string | null;
+    is_active?: boolean;
+};
+
+/**
+ * * `product` - product
+ * * `service` - service
+ */
+export type SalesItemWriteKindEnum = 'product' | 'service';
+
+export type SalesLineWrite = {
+    item_id?: string | null;
+    description?: string;
+    quantity?: string;
+    unit?: string;
+    unit_price?: string;
+    discount_type?: DiscountTypeEnum;
+    discount_value?: string;
+    tax_rate_id?: string | null;
+};
+
+export type SalesNote = {
+    note?: string;
+};
+
+export type SalesNoteBody = {
+    body: string;
+};
+
+export type SalesParty = {
+    primary_contact: {
+        [key: string]: unknown;
+    } | null;
+    id: string;
+    code: string;
+    name: string;
+    legal_name: string;
+    is_customer: boolean;
+    is_vendor: boolean;
+    tax_id: string;
+    email: string;
+    phone: string;
+    website: string;
+    country: string;
+    default_currency: string;
+    payment_terms_days: number;
+    is_active: boolean;
+    created_at: string;
+    billing_address?: string;
+    shipping_address?: string;
+    notes?: string;
+    contacts?: Array<{
+        [key: string]: unknown;
+    }>;
+};
+
+export type SalesPartyNote = {
+    author: {
+        [key: string]: unknown;
+    };
+    id: string;
+    body: string;
+    created_at: string;
+};
+
+export type SalesPartyNotePage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<SalesPartyNote>;
+};
+
+export type SalesPartyPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<SalesParty>;
+};
+
+export type SalesPartyWrite = {
+    name?: string;
+    legal_name?: string;
+    is_customer?: boolean;
+    is_vendor?: boolean;
+    tax_id?: string;
+    email?: string;
+    phone?: string;
+    website?: string;
+    billing_address?: string;
+    shipping_address?: string;
+    country?: string;
+    default_currency?: string;
+    payment_terms_days?: number;
+    notes?: string;
+    is_active?: boolean;
+};
+
+export type SalesPayment = {
+    recorded_by: {
+        [key: string]: unknown;
+    };
+    id: string;
+    paid_on: string;
+    amount: string;
+    method: string;
+    reference: string;
+    note: string;
+    reverses: string | null;
+    is_reversal: boolean;
+    is_reversed: boolean;
+    recorded_at: string;
+};
+
+export type SalesPaymentWrite = {
+    paid_on?: string;
+    amount: string;
+    /**
+     * cash, bank, cheque, mobile, card or other
+     */
+    method: string;
+    reference?: string;
+    note?: string;
+};
+
+export type SalesQuotation = {
+    party: {
+        [key: string]: unknown;
+    };
+    /**
+     * Contact
+     */
+    revision_of: {
+        [key: string]: unknown;
+    } | null;
+    id: string;
+    number: string;
+    status: string;
+    currency: string;
+    subtotal: string;
+    discount_total: string;
+    document_discount: string;
+    discount_type: string;
+    discount_value: string;
+    tax_total: string;
+    total: string;
+    created_at: string;
+    notes?: string;
+    terms?: string;
+    lines?: Array<{
+        [key: string]: unknown;
+    }>;
+    history?: Array<{
+        [key: string]: unknown;
+    }>;
+    documents?: Array<{
+        [key: string]: unknown;
+    }>;
+    issue_date: string;
+    valid_until: string;
+    invoice?: {
+        [key: string]: unknown;
+    } | null;
+    can_edit: boolean;
+    can_send: boolean;
+    can_accept: boolean;
+    can_decline: boolean;
+    can_cancel: boolean;
+    can_revise: boolean;
+    can_convert: boolean;
+};
+
+export type SalesQuotationPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<SalesQuotation>;
+};
+
+export type SalesQuotationWrite = {
+    party_id?: string;
+    contact_id?: string | null;
+    owner_id?: string;
+    currency?: string;
+    notes?: string;
+    terms?: string;
+    discount_type?: DiscountTypeEnum;
+    discount_value?: string;
+    lines?: Array<SalesLineWrite>;
+    issue_date?: string;
+    valid_until?: string;
+};
+
+export type SalesReason = {
+    reason: string;
+};
+
+export type SalesReport = {
+    group?: string;
+    rows?: Array<{
+        [key: string]: unknown;
+    }>;
+    totals?: Array<{
+        [key: string]: unknown;
+    }>;
+    summary?: {
+        [key: string]: unknown;
+    };
+    as_of?: string;
+    buckets?: Array<{
+        [key: string]: unknown;
+    }>;
+    customers?: Array<{
+        [key: string]: unknown;
+    }>;
+};
+
+export type SalesSettings = {
+    quotation_prefix: string;
+    invoice_prefix: string;
+    number_width: number;
+    default_valid_days: number;
+    default_payment_terms_days: number;
+    quotation_terms: string;
+    invoice_terms: string;
+    company_name: string;
+    company_address: string;
+    company_tax_id: string;
+    company_email: string;
+    company_phone: string;
+    footer: string;
+    example_quotation_number?: string;
+    example_invoice_number?: string;
+};
+
+export type SalesTaxRate = {
+    id: string;
+    name: string;
+    percent: string;
+    is_active: boolean;
+    in_use: boolean;
+};
+
+export type SalesTaxRateWrite = {
+    name?: string;
+    percent?: string;
+    is_active?: boolean;
 };
 
 export type ScopeSet = {
@@ -11629,6 +12112,1808 @@ export type RolesReactivateResponses = {
 };
 
 export type RolesReactivateResponse = RolesReactivateResponses[keyof RolesReactivateResponses];
+
+export type SalesInvoicesListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Branch ID
+         */
+        branch?: string;
+        /**
+         * Department ID
+         */
+        department?: string;
+        /**
+         * Issue date from (YYYY-MM-DD)
+         */
+        from?: string;
+        /**
+         * Salesperson (employee) ID
+         */
+        owner?: string;
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+        /**
+         * Customer ID
+         */
+        party?: string;
+        /**
+         * Part of the number or the customer's name
+         */
+        q?: string;
+        /**
+         * A status
+         */
+        status?: string;
+        /**
+         * Issue date to (YYYY-MM-DD)
+         */
+        to?: string;
+    };
+    url: '/api/v1/sales/invoices';
+};
+
+export type SalesInvoicesListResponses = {
+    200: SalesInvoicePage;
+};
+
+export type SalesInvoicesListResponse = SalesInvoicesListResponses[keyof SalesInvoicesListResponses];
+
+export type SalesInvoicesCreateData = {
+    body?: SalesInvoiceWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/sales/invoices';
+};
+
+export type SalesInvoicesCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type SalesInvoicesCreateError = SalesInvoicesCreateErrors[keyof SalesInvoicesCreateErrors];
+
+export type SalesInvoicesCreateResponses = {
+    201: SalesInvoice;
+};
+
+export type SalesInvoicesCreateResponse = SalesInvoicesCreateResponses[keyof SalesInvoicesCreateResponses];
+
+export type SalesInvoicesDeleteData = {
+    body?: never;
+    path: {
+        invoice_id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/invoices/{invoice_id}';
+};
+
+export type SalesInvoicesDeleteErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type SalesInvoicesDeleteError = SalesInvoicesDeleteErrors[keyof SalesInvoicesDeleteErrors];
+
+export type SalesInvoicesDeleteResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type SalesInvoicesDeleteResponse = SalesInvoicesDeleteResponses[keyof SalesInvoicesDeleteResponses];
+
+export type SalesInvoicesGetData = {
+    body?: never;
+    path: {
+        invoice_id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/invoices/{invoice_id}';
+};
+
+export type SalesInvoicesGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type SalesInvoicesGetError = SalesInvoicesGetErrors[keyof SalesInvoicesGetErrors];
+
+export type SalesInvoicesGetResponses = {
+    200: SalesInvoice;
+};
+
+export type SalesInvoicesGetResponse = SalesInvoicesGetResponses[keyof SalesInvoicesGetResponses];
+
+export type SalesInvoicesUpdateData = {
+    body?: PatchedSalesInvoiceWrite;
+    path: {
+        invoice_id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/invoices/{invoice_id}';
+};
+
+export type SalesInvoicesUpdateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type SalesInvoicesUpdateError = SalesInvoicesUpdateErrors[keyof SalesInvoicesUpdateErrors];
+
+export type SalesInvoicesUpdateResponses = {
+    200: SalesInvoice;
+};
+
+export type SalesInvoicesUpdateResponse = SalesInvoicesUpdateResponses[keyof SalesInvoicesUpdateResponses];
+
+export type SalesInvoicesCopyData = {
+    body?: never;
+    path: {
+        invoice_id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/invoices/{invoice_id}/copy';
+};
+
+export type SalesInvoicesCopyErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type SalesInvoicesCopyError = SalesInvoicesCopyErrors[keyof SalesInvoicesCopyErrors];
+
+export type SalesInvoicesCopyResponses = {
+    201: SalesInvoice;
+};
+
+export type SalesInvoicesCopyResponse = SalesInvoicesCopyResponses[keyof SalesInvoicesCopyResponses];
+
+export type SalesInvoiceDocumentsListData = {
+    body?: never;
+    path: {
+        invoice_id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/invoices/{invoice_id}/documents';
+};
+
+export type SalesInvoiceDocumentsListErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type SalesInvoiceDocumentsListError = SalesInvoiceDocumentsListErrors[keyof SalesInvoiceDocumentsListErrors];
+
+export type SalesInvoiceDocumentsListResponses = {
+    200: Array<SalesDocumentFile>;
+};
+
+export type SalesInvoiceDocumentsListResponse = SalesInvoiceDocumentsListResponses[keyof SalesInvoiceDocumentsListResponses];
+
+export type SalesInvoiceDocumentsAttachData = {
+    body: SalesFileLink;
+    path: {
+        invoice_id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/invoices/{invoice_id}/documents';
+};
+
+export type SalesInvoiceDocumentsAttachErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type SalesInvoiceDocumentsAttachError = SalesInvoiceDocumentsAttachErrors[keyof SalesInvoiceDocumentsAttachErrors];
+
+export type SalesInvoiceDocumentsAttachResponses = {
+    201: SalesDocumentFile;
+};
+
+export type SalesInvoiceDocumentsAttachResponse = SalesInvoiceDocumentsAttachResponses[keyof SalesInvoiceDocumentsAttachResponses];
+
+export type SalesInvoiceDocumentsRemoveData = {
+    body?: never;
+    path: {
+        file_id: string;
+        invoice_id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/invoices/{invoice_id}/documents/{file_id}';
+};
+
+export type SalesInvoiceDocumentsRemoveErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type SalesInvoiceDocumentsRemoveError = SalesInvoiceDocumentsRemoveErrors[keyof SalesInvoiceDocumentsRemoveErrors];
+
+export type SalesInvoiceDocumentsRemoveResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type SalesInvoiceDocumentsRemoveResponse = SalesInvoiceDocumentsRemoveResponses[keyof SalesInvoiceDocumentsRemoveResponses];
+
+export type SalesInvoicesIssueData = {
+    body?: never;
+    path: {
+        invoice_id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/invoices/{invoice_id}/issue';
+};
+
+export type SalesInvoicesIssueErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type SalesInvoicesIssueError = SalesInvoicesIssueErrors[keyof SalesInvoicesIssueErrors];
+
+export type SalesInvoicesIssueResponses = {
+    200: SalesInvoice;
+};
+
+export type SalesInvoicesIssueResponse = SalesInvoicesIssueResponses[keyof SalesInvoicesIssueResponses];
+
+export type SalesInvoicePaymentsListData = {
+    body?: never;
+    path: {
+        invoice_id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/invoices/{invoice_id}/payments';
+};
+
+export type SalesInvoicePaymentsListErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type SalesInvoicePaymentsListError = SalesInvoicePaymentsListErrors[keyof SalesInvoicePaymentsListErrors];
+
+export type SalesInvoicePaymentsListResponses = {
+    200: Array<SalesPayment>;
+};
+
+export type SalesInvoicePaymentsListResponse = SalesInvoicePaymentsListResponses[keyof SalesInvoicePaymentsListResponses];
+
+export type SalesInvoicePaymentsRecordData = {
+    body: SalesPaymentWrite;
+    path: {
+        invoice_id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/invoices/{invoice_id}/payments';
+};
+
+export type SalesInvoicePaymentsRecordErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type SalesInvoicePaymentsRecordError = SalesInvoicePaymentsRecordErrors[keyof SalesInvoicePaymentsRecordErrors];
+
+export type SalesInvoicePaymentsRecordResponses = {
+    201: SalesPayment;
+};
+
+export type SalesInvoicePaymentsRecordResponse = SalesInvoicePaymentsRecordResponses[keyof SalesInvoicePaymentsRecordResponses];
+
+export type SalesInvoicePaymentsReverseData = {
+    body: SalesReason;
+    path: {
+        invoice_id: string;
+        payment_id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/invoices/{invoice_id}/payments/{payment_id}/reverse';
+};
+
+export type SalesInvoicePaymentsReverseErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type SalesInvoicePaymentsReverseError = SalesInvoicePaymentsReverseErrors[keyof SalesInvoicePaymentsReverseErrors];
+
+export type SalesInvoicePaymentsReverseResponses = {
+    201: SalesPayment;
+};
+
+export type SalesInvoicePaymentsReverseResponse = SalesInvoicePaymentsReverseResponses[keyof SalesInvoicePaymentsReverseResponses];
+
+export type SalesInvoicesPdfData = {
+    body?: never;
+    path: {
+        invoice_id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/invoices/{invoice_id}/pdf';
+};
+
+export type SalesInvoicesPdfErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type SalesInvoicesPdfError = SalesInvoicesPdfErrors[keyof SalesInvoicesPdfErrors];
+
+export type SalesInvoicesPdfResponses = {
+    200: Blob | File;
+};
+
+export type SalesInvoicesPdfResponse = SalesInvoicesPdfResponses[keyof SalesInvoicesPdfResponses];
+
+export type SalesInvoicesVoidData = {
+    body: SalesReason;
+    path: {
+        invoice_id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/invoices/{invoice_id}/void';
+};
+
+export type SalesInvoicesVoidErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type SalesInvoicesVoidError = SalesInvoicesVoidErrors[keyof SalesInvoicesVoidErrors];
+
+export type SalesInvoicesVoidResponses = {
+    200: SalesInvoice;
+};
+
+export type SalesInvoicesVoidResponse = SalesInvoicesVoidResponses[keyof SalesInvoicesVoidResponses];
+
+export type SalesItemsListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Include inactive items (managers only)
+         */
+        include_inactive?: boolean;
+        /**
+         * product or service
+         */
+        kind?: string;
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+        /**
+         * Part of the code or name
+         */
+        q?: string;
+    };
+    url: '/api/v1/sales/items';
+};
+
+export type SalesItemsListResponses = {
+    200: SalesItemPage;
+};
+
+export type SalesItemsListResponse = SalesItemsListResponses[keyof SalesItemsListResponses];
+
+export type SalesItemsCreateData = {
+    body?: SalesItemWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/sales/items';
+};
+
+export type SalesItemsCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type SalesItemsCreateError = SalesItemsCreateErrors[keyof SalesItemsCreateErrors];
+
+export type SalesItemsCreateResponses = {
+    201: SalesItem;
+};
+
+export type SalesItemsCreateResponse = SalesItemsCreateResponses[keyof SalesItemsCreateResponses];
+
+export type SalesItemsDeleteData = {
+    body?: never;
+    path: {
+        item_id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/items/{item_id}';
+};
+
+export type SalesItemsDeleteErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * DEPENDENCY_VIOLATION
+     */
+    409: ErrorResponse;
+};
+
+export type SalesItemsDeleteError = SalesItemsDeleteErrors[keyof SalesItemsDeleteErrors];
+
+export type SalesItemsDeleteResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type SalesItemsDeleteResponse = SalesItemsDeleteResponses[keyof SalesItemsDeleteResponses];
+
+export type SalesItemsGetData = {
+    body?: never;
+    path: {
+        item_id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/items/{item_id}';
+};
+
+export type SalesItemsGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type SalesItemsGetError = SalesItemsGetErrors[keyof SalesItemsGetErrors];
+
+export type SalesItemsGetResponses = {
+    200: SalesItem;
+};
+
+export type SalesItemsGetResponse = SalesItemsGetResponses[keyof SalesItemsGetResponses];
+
+export type SalesItemsUpdateData = {
+    body?: PatchedSalesItemWrite;
+    path: {
+        item_id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/items/{item_id}';
+};
+
+export type SalesItemsUpdateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type SalesItemsUpdateError = SalesItemsUpdateErrors[keyof SalesItemsUpdateErrors];
+
+export type SalesItemsUpdateResponses = {
+    200: SalesItem;
+};
+
+export type SalesItemsUpdateResponse = SalesItemsUpdateResponses[keyof SalesItemsUpdateResponses];
+
+export type SalesPartiesListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Only active (true) or only inactive (false) records
+         */
+        active?: boolean;
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+        /**
+         * Part of the name, code, email or phone
+         */
+        q?: string;
+        /**
+         * customer or vendor
+         */
+        role?: string;
+    };
+    url: '/api/v1/sales/parties';
+};
+
+export type SalesPartiesListResponses = {
+    200: SalesPartyPage;
+};
+
+export type SalesPartiesListResponse = SalesPartiesListResponses[keyof SalesPartiesListResponses];
+
+export type SalesPartiesCreateData = {
+    body?: SalesPartyWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/sales/parties';
+};
+
+export type SalesPartiesCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type SalesPartiesCreateError = SalesPartiesCreateErrors[keyof SalesPartiesCreateErrors];
+
+export type SalesPartiesCreateResponses = {
+    201: SalesParty;
+};
+
+export type SalesPartiesCreateResponse = SalesPartiesCreateResponses[keyof SalesPartiesCreateResponses];
+
+export type SalesPartiesGetData = {
+    body?: never;
+    path: {
+        party_id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/parties/{party_id}';
+};
+
+export type SalesPartiesGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type SalesPartiesGetError = SalesPartiesGetErrors[keyof SalesPartiesGetErrors];
+
+export type SalesPartiesGetResponses = {
+    200: SalesParty;
+};
+
+export type SalesPartiesGetResponse = SalesPartiesGetResponses[keyof SalesPartiesGetResponses];
+
+export type SalesPartiesUpdateData = {
+    body?: PatchedSalesPartyWrite;
+    path: {
+        party_id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/parties/{party_id}';
+};
+
+export type SalesPartiesUpdateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type SalesPartiesUpdateError = SalesPartiesUpdateErrors[keyof SalesPartiesUpdateErrors];
+
+export type SalesPartiesUpdateResponses = {
+    200: SalesParty;
+};
+
+export type SalesPartiesUpdateResponse = SalesPartiesUpdateResponses[keyof SalesPartiesUpdateResponses];
+
+export type SalesPartyActivityData = {
+    body?: never;
+    path: {
+        party_id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/parties/{party_id}/activity';
+};
+
+export type SalesPartyActivityErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type SalesPartyActivityError = SalesPartyActivityErrors[keyof SalesPartyActivityErrors];
+
+export type SalesPartyActivityResponses = {
+    200: Array<SalesActivity>;
+};
+
+export type SalesPartyActivityResponse = SalesPartyActivityResponses[keyof SalesPartyActivityResponses];
+
+export type SalesContactsCreateData = {
+    body?: SalesContactWrite;
+    path: {
+        party_id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/parties/{party_id}/contacts';
+};
+
+export type SalesContactsCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type SalesContactsCreateError = SalesContactsCreateErrors[keyof SalesContactsCreateErrors];
+
+export type SalesContactsCreateResponses = {
+    201: SalesContact;
+};
+
+export type SalesContactsCreateResponse = SalesContactsCreateResponses[keyof SalesContactsCreateResponses];
+
+export type SalesContactsDeleteData = {
+    body?: never;
+    path: {
+        contact_id: string;
+        party_id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/parties/{party_id}/contacts/{contact_id}';
+};
+
+export type SalesContactsDeleteErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * DEPENDENCY_VIOLATION
+     */
+    409: ErrorResponse;
+};
+
+export type SalesContactsDeleteError = SalesContactsDeleteErrors[keyof SalesContactsDeleteErrors];
+
+export type SalesContactsDeleteResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type SalesContactsDeleteResponse = SalesContactsDeleteResponses[keyof SalesContactsDeleteResponses];
+
+export type SalesContactsUpdateData = {
+    body?: PatchedSalesContactWrite;
+    path: {
+        contact_id: string;
+        party_id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/parties/{party_id}/contacts/{contact_id}';
+};
+
+export type SalesContactsUpdateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type SalesContactsUpdateError = SalesContactsUpdateErrors[keyof SalesContactsUpdateErrors];
+
+export type SalesContactsUpdateResponses = {
+    200: SalesContact;
+};
+
+export type SalesContactsUpdateResponse = SalesContactsUpdateResponses[keyof SalesContactsUpdateResponses];
+
+export type SalesPartyDocumentsListData = {
+    body?: never;
+    path: {
+        party_id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/parties/{party_id}/documents';
+};
+
+export type SalesPartyDocumentsListErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type SalesPartyDocumentsListError = SalesPartyDocumentsListErrors[keyof SalesPartyDocumentsListErrors];
+
+export type SalesPartyDocumentsListResponses = {
+    200: Array<SalesDocumentFile>;
+};
+
+export type SalesPartyDocumentsListResponse = SalesPartyDocumentsListResponses[keyof SalesPartyDocumentsListResponses];
+
+export type SalesPartyDocumentsAttachData = {
+    body: SalesFileLink;
+    path: {
+        party_id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/parties/{party_id}/documents';
+};
+
+export type SalesPartyDocumentsAttachErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type SalesPartyDocumentsAttachError = SalesPartyDocumentsAttachErrors[keyof SalesPartyDocumentsAttachErrors];
+
+export type SalesPartyDocumentsAttachResponses = {
+    201: SalesDocumentFile;
+};
+
+export type SalesPartyDocumentsAttachResponse = SalesPartyDocumentsAttachResponses[keyof SalesPartyDocumentsAttachResponses];
+
+export type SalesPartyDocumentsRemoveData = {
+    body?: never;
+    path: {
+        file_id: string;
+        party_id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/parties/{party_id}/documents/{file_id}';
+};
+
+export type SalesPartyDocumentsRemoveErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type SalesPartyDocumentsRemoveError = SalesPartyDocumentsRemoveErrors[keyof SalesPartyDocumentsRemoveErrors];
+
+export type SalesPartyDocumentsRemoveResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type SalesPartyDocumentsRemoveResponse = SalesPartyDocumentsRemoveResponses[keyof SalesPartyDocumentsRemoveResponses];
+
+export type SalesPartyNotesListData = {
+    body?: never;
+    path: {
+        party_id: string;
+    };
+    query?: {
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+    };
+    url: '/api/v1/sales/parties/{party_id}/notes';
+};
+
+export type SalesPartyNotesListErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type SalesPartyNotesListError = SalesPartyNotesListErrors[keyof SalesPartyNotesListErrors];
+
+export type SalesPartyNotesListResponses = {
+    200: SalesPartyNotePage;
+};
+
+export type SalesPartyNotesListResponse = SalesPartyNotesListResponses[keyof SalesPartyNotesListResponses];
+
+export type SalesPartyNotesCreateData = {
+    body: SalesNoteBody;
+    path: {
+        party_id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/parties/{party_id}/notes';
+};
+
+export type SalesPartyNotesCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type SalesPartyNotesCreateError = SalesPartyNotesCreateErrors[keyof SalesPartyNotesCreateErrors];
+
+export type SalesPartyNotesCreateResponses = {
+    201: SalesPartyNote;
+};
+
+export type SalesPartyNotesCreateResponse = SalesPartyNotesCreateResponses[keyof SalesPartyNotesCreateResponses];
+
+export type SalesQuotationsListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Branch ID
+         */
+        branch?: string;
+        /**
+         * Department ID
+         */
+        department?: string;
+        /**
+         * Issue date from (YYYY-MM-DD)
+         */
+        from?: string;
+        /**
+         * Salesperson (employee) ID
+         */
+        owner?: string;
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+        /**
+         * Customer ID
+         */
+        party?: string;
+        /**
+         * Part of the number or the customer's name
+         */
+        q?: string;
+        /**
+         * A status
+         */
+        status?: string;
+        /**
+         * Issue date to (YYYY-MM-DD)
+         */
+        to?: string;
+    };
+    url: '/api/v1/sales/quotations';
+};
+
+export type SalesQuotationsListResponses = {
+    200: SalesQuotationPage;
+};
+
+export type SalesQuotationsListResponse = SalesQuotationsListResponses[keyof SalesQuotationsListResponses];
+
+export type SalesQuotationsCreateData = {
+    body?: SalesQuotationWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/sales/quotations';
+};
+
+export type SalesQuotationsCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type SalesQuotationsCreateError = SalesQuotationsCreateErrors[keyof SalesQuotationsCreateErrors];
+
+export type SalesQuotationsCreateResponses = {
+    201: SalesQuotation;
+};
+
+export type SalesQuotationsCreateResponse = SalesQuotationsCreateResponses[keyof SalesQuotationsCreateResponses];
+
+export type SalesQuotationsGetData = {
+    body?: never;
+    path: {
+        quotation_id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/quotations/{quotation_id}';
+};
+
+export type SalesQuotationsGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type SalesQuotationsGetError = SalesQuotationsGetErrors[keyof SalesQuotationsGetErrors];
+
+export type SalesQuotationsGetResponses = {
+    200: SalesQuotation;
+};
+
+export type SalesQuotationsGetResponse = SalesQuotationsGetResponses[keyof SalesQuotationsGetResponses];
+
+export type SalesQuotationsUpdateData = {
+    body?: PatchedSalesQuotationWrite;
+    path: {
+        quotation_id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/quotations/{quotation_id}';
+};
+
+export type SalesQuotationsUpdateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type SalesQuotationsUpdateError = SalesQuotationsUpdateErrors[keyof SalesQuotationsUpdateErrors];
+
+export type SalesQuotationsUpdateResponses = {
+    200: SalesQuotation;
+};
+
+export type SalesQuotationsUpdateResponse = SalesQuotationsUpdateResponses[keyof SalesQuotationsUpdateResponses];
+
+export type SalesQuotationsAcceptData = {
+    body?: SalesNote;
+    path: {
+        quotation_id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/quotations/{quotation_id}/accept';
+};
+
+export type SalesQuotationsAcceptErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type SalesQuotationsAcceptError = SalesQuotationsAcceptErrors[keyof SalesQuotationsAcceptErrors];
+
+export type SalesQuotationsAcceptResponses = {
+    200: SalesQuotation;
+};
+
+export type SalesQuotationsAcceptResponse = SalesQuotationsAcceptResponses[keyof SalesQuotationsAcceptResponses];
+
+export type SalesQuotationsCancelData = {
+    body?: SalesNote;
+    path: {
+        quotation_id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/quotations/{quotation_id}/cancel';
+};
+
+export type SalesQuotationsCancelErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type SalesQuotationsCancelError = SalesQuotationsCancelErrors[keyof SalesQuotationsCancelErrors];
+
+export type SalesQuotationsCancelResponses = {
+    200: SalesQuotation;
+};
+
+export type SalesQuotationsCancelResponse = SalesQuotationsCancelResponses[keyof SalesQuotationsCancelResponses];
+
+export type SalesQuotationsConvertData = {
+    body?: never;
+    path: {
+        quotation_id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/quotations/{quotation_id}/convert';
+};
+
+export type SalesQuotationsConvertErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type SalesQuotationsConvertError = SalesQuotationsConvertErrors[keyof SalesQuotationsConvertErrors];
+
+export type SalesQuotationsConvertResponses = {
+    201: SalesInvoice;
+};
+
+export type SalesQuotationsConvertResponse = SalesQuotationsConvertResponses[keyof SalesQuotationsConvertResponses];
+
+export type SalesQuotationsDeclineData = {
+    body?: SalesNote;
+    path: {
+        quotation_id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/quotations/{quotation_id}/decline';
+};
+
+export type SalesQuotationsDeclineErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type SalesQuotationsDeclineError = SalesQuotationsDeclineErrors[keyof SalesQuotationsDeclineErrors];
+
+export type SalesQuotationsDeclineResponses = {
+    200: SalesQuotation;
+};
+
+export type SalesQuotationsDeclineResponse = SalesQuotationsDeclineResponses[keyof SalesQuotationsDeclineResponses];
+
+export type SalesQuotationDocumentsListData = {
+    body?: never;
+    path: {
+        quotation_id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/quotations/{quotation_id}/documents';
+};
+
+export type SalesQuotationDocumentsListErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type SalesQuotationDocumentsListError = SalesQuotationDocumentsListErrors[keyof SalesQuotationDocumentsListErrors];
+
+export type SalesQuotationDocumentsListResponses = {
+    200: Array<SalesDocumentFile>;
+};
+
+export type SalesQuotationDocumentsListResponse = SalesQuotationDocumentsListResponses[keyof SalesQuotationDocumentsListResponses];
+
+export type SalesQuotationDocumentsAttachData = {
+    body: SalesFileLink;
+    path: {
+        quotation_id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/quotations/{quotation_id}/documents';
+};
+
+export type SalesQuotationDocumentsAttachErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type SalesQuotationDocumentsAttachError = SalesQuotationDocumentsAttachErrors[keyof SalesQuotationDocumentsAttachErrors];
+
+export type SalesQuotationDocumentsAttachResponses = {
+    201: SalesDocumentFile;
+};
+
+export type SalesQuotationDocumentsAttachResponse = SalesQuotationDocumentsAttachResponses[keyof SalesQuotationDocumentsAttachResponses];
+
+export type SalesQuotationDocumentsRemoveData = {
+    body?: never;
+    path: {
+        file_id: string;
+        quotation_id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/quotations/{quotation_id}/documents/{file_id}';
+};
+
+export type SalesQuotationDocumentsRemoveErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type SalesQuotationDocumentsRemoveError = SalesQuotationDocumentsRemoveErrors[keyof SalesQuotationDocumentsRemoveErrors];
+
+export type SalesQuotationDocumentsRemoveResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type SalesQuotationDocumentsRemoveResponse = SalesQuotationDocumentsRemoveResponses[keyof SalesQuotationDocumentsRemoveResponses];
+
+export type SalesQuotationsPdfData = {
+    body?: never;
+    path: {
+        quotation_id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/quotations/{quotation_id}/pdf';
+};
+
+export type SalesQuotationsPdfErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type SalesQuotationsPdfError = SalesQuotationsPdfErrors[keyof SalesQuotationsPdfErrors];
+
+export type SalesQuotationsPdfResponses = {
+    200: Blob | File;
+};
+
+export type SalesQuotationsPdfResponse = SalesQuotationsPdfResponses[keyof SalesQuotationsPdfResponses];
+
+export type SalesQuotationsReviseData = {
+    body?: never;
+    path: {
+        quotation_id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/quotations/{quotation_id}/revise';
+};
+
+export type SalesQuotationsReviseErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type SalesQuotationsReviseError = SalesQuotationsReviseErrors[keyof SalesQuotationsReviseErrors];
+
+export type SalesQuotationsReviseResponses = {
+    201: SalesQuotation;
+};
+
+export type SalesQuotationsReviseResponse = SalesQuotationsReviseResponses[keyof SalesQuotationsReviseResponses];
+
+export type SalesQuotationsSendData = {
+    body?: never;
+    path: {
+        quotation_id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/quotations/{quotation_id}/send';
+};
+
+export type SalesQuotationsSendErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type SalesQuotationsSendError = SalesQuotationsSendErrors[keyof SalesQuotationsSendErrors];
+
+export type SalesQuotationsSendResponses = {
+    200: SalesQuotation;
+};
+
+export type SalesQuotationsSendResponse = SalesQuotationsSendResponses[keyof SalesQuotationsSendResponses];
+
+export type SalesReportAgingData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Branch ID
+         */
+        branch?: string;
+        /**
+         * A currency code
+         */
+        currency?: string;
+        /**
+         * Department ID
+         */
+        department?: string;
+        /**
+         * First issue date (YYYY-MM-DD); default: the first of this year
+         */
+        from?: string;
+        /**
+         * How to group the rows
+         */
+        group?: string;
+        /**
+         * Salesperson (employee) ID
+         */
+        owner?: string;
+        /**
+         * Customer ID
+         */
+        party?: string;
+        /**
+         * Last issue date (YYYY-MM-DD); default: the end of this year
+         */
+        to?: string;
+    };
+    url: '/api/v1/sales/reports/aging';
+};
+
+export type SalesReportAgingErrors = {
+    /**
+     * INVALID_FILTER
+     */
+    400: ErrorResponse;
+};
+
+export type SalesReportAgingError = SalesReportAgingErrors[keyof SalesReportAgingErrors];
+
+export type SalesReportAgingResponses = {
+    200: SalesReport;
+};
+
+export type SalesReportAgingResponse = SalesReportAgingResponses[keyof SalesReportAgingResponses];
+
+export type SalesReportExportData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Branch ID
+         */
+        branch?: string;
+        /**
+         * A currency code
+         */
+        currency?: string;
+        /**
+         * Department ID
+         */
+        department?: string;
+        /**
+         * First issue date (YYYY-MM-DD); default: the first of this year
+         */
+        from?: string;
+        /**
+         * How to group the rows
+         */
+        group?: string;
+        /**
+         * Salesperson (employee) ID
+         */
+        owner?: string;
+        /**
+         * Customer ID
+         */
+        party?: string;
+        /**
+         * quotations, invoices, aging or sales
+         */
+        report?: string;
+        /**
+         * Last issue date (YYYY-MM-DD); default: the end of this year
+         */
+        to?: string;
+    };
+    url: '/api/v1/sales/reports/export';
+};
+
+export type SalesReportExportErrors = {
+    /**
+     * INVALID_FILTER
+     */
+    400: ErrorResponse;
+};
+
+export type SalesReportExportError = SalesReportExportErrors[keyof SalesReportExportErrors];
+
+export type SalesReportExportResponses = {
+    200: string;
+};
+
+export type SalesReportExportResponse = SalesReportExportResponses[keyof SalesReportExportResponses];
+
+export type SalesReportInvoicesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Branch ID
+         */
+        branch?: string;
+        /**
+         * A currency code
+         */
+        currency?: string;
+        /**
+         * Department ID
+         */
+        department?: string;
+        /**
+         * First issue date (YYYY-MM-DD); default: the first of this year
+         */
+        from?: string;
+        /**
+         * How to group the rows
+         */
+        group?: string;
+        /**
+         * Salesperson (employee) ID
+         */
+        owner?: string;
+        /**
+         * Customer ID
+         */
+        party?: string;
+        /**
+         * Last issue date (YYYY-MM-DD); default: the end of this year
+         */
+        to?: string;
+    };
+    url: '/api/v1/sales/reports/invoices';
+};
+
+export type SalesReportInvoicesErrors = {
+    /**
+     * INVALID_FILTER
+     */
+    400: ErrorResponse;
+};
+
+export type SalesReportInvoicesError = SalesReportInvoicesErrors[keyof SalesReportInvoicesErrors];
+
+export type SalesReportInvoicesResponses = {
+    200: SalesReport;
+};
+
+export type SalesReportInvoicesResponse = SalesReportInvoicesResponses[keyof SalesReportInvoicesResponses];
+
+export type SalesReportQuotationsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Branch ID
+         */
+        branch?: string;
+        /**
+         * A currency code
+         */
+        currency?: string;
+        /**
+         * Department ID
+         */
+        department?: string;
+        /**
+         * First issue date (YYYY-MM-DD); default: the first of this year
+         */
+        from?: string;
+        /**
+         * How to group the rows
+         */
+        group?: string;
+        /**
+         * Salesperson (employee) ID
+         */
+        owner?: string;
+        /**
+         * Customer ID
+         */
+        party?: string;
+        /**
+         * Last issue date (YYYY-MM-DD); default: the end of this year
+         */
+        to?: string;
+    };
+    url: '/api/v1/sales/reports/quotations';
+};
+
+export type SalesReportQuotationsErrors = {
+    /**
+     * INVALID_FILTER
+     */
+    400: ErrorResponse;
+};
+
+export type SalesReportQuotationsError = SalesReportQuotationsErrors[keyof SalesReportQuotationsErrors];
+
+export type SalesReportQuotationsResponses = {
+    200: SalesReport;
+};
+
+export type SalesReportQuotationsResponse = SalesReportQuotationsResponses[keyof SalesReportQuotationsResponses];
+
+export type SalesReportSalesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Branch ID
+         */
+        branch?: string;
+        /**
+         * A currency code
+         */
+        currency?: string;
+        /**
+         * Department ID
+         */
+        department?: string;
+        /**
+         * First issue date (YYYY-MM-DD); default: the first of this year
+         */
+        from?: string;
+        /**
+         * How to group the rows
+         */
+        group?: string;
+        /**
+         * Salesperson (employee) ID
+         */
+        owner?: string;
+        /**
+         * Customer ID
+         */
+        party?: string;
+        /**
+         * Last issue date (YYYY-MM-DD); default: the end of this year
+         */
+        to?: string;
+    };
+    url: '/api/v1/sales/reports/sales';
+};
+
+export type SalesReportSalesErrors = {
+    /**
+     * INVALID_FILTER
+     */
+    400: ErrorResponse;
+};
+
+export type SalesReportSalesError = SalesReportSalesErrors[keyof SalesReportSalesErrors];
+
+export type SalesReportSalesResponses = {
+    200: SalesReport;
+};
+
+export type SalesReportSalesResponse = SalesReportSalesResponses[keyof SalesReportSalesResponses];
+
+export type SalesSettingsGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/sales/settings';
+};
+
+export type SalesSettingsGetResponses = {
+    200: SalesSettings;
+};
+
+export type SalesSettingsGetResponse = SalesSettingsGetResponses[keyof SalesSettingsGetResponses];
+
+export type SalesSettingsUpdateData = {
+    body?: PatchedSalesSettingsWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/sales/settings';
+};
+
+export type SalesSettingsUpdateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type SalesSettingsUpdateError = SalesSettingsUpdateErrors[keyof SalesSettingsUpdateErrors];
+
+export type SalesSettingsUpdateResponses = {
+    200: SalesSettings;
+};
+
+export type SalesSettingsUpdateResponse = SalesSettingsUpdateResponses[keyof SalesSettingsUpdateResponses];
+
+export type SalesTaxRatesListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Include inactive rates (managers only)
+         */
+        include_inactive?: boolean;
+    };
+    url: '/api/v1/sales/tax-rates';
+};
+
+export type SalesTaxRatesListResponses = {
+    200: Array<SalesTaxRate>;
+};
+
+export type SalesTaxRatesListResponse = SalesTaxRatesListResponses[keyof SalesTaxRatesListResponses];
+
+export type SalesTaxRatesCreateData = {
+    body?: SalesTaxRateWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/sales/tax-rates';
+};
+
+export type SalesTaxRatesCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type SalesTaxRatesCreateError = SalesTaxRatesCreateErrors[keyof SalesTaxRatesCreateErrors];
+
+export type SalesTaxRatesCreateResponses = {
+    201: SalesTaxRate;
+};
+
+export type SalesTaxRatesCreateResponse = SalesTaxRatesCreateResponses[keyof SalesTaxRatesCreateResponses];
+
+export type SalesTaxRatesDeleteData = {
+    body?: never;
+    path: {
+        tax_id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/tax-rates/{tax_id}';
+};
+
+export type SalesTaxRatesDeleteErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * DEPENDENCY_VIOLATION
+     */
+    409: ErrorResponse;
+};
+
+export type SalesTaxRatesDeleteError = SalesTaxRatesDeleteErrors[keyof SalesTaxRatesDeleteErrors];
+
+export type SalesTaxRatesDeleteResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type SalesTaxRatesDeleteResponse = SalesTaxRatesDeleteResponses[keyof SalesTaxRatesDeleteResponses];
+
+export type SalesTaxRatesUpdateData = {
+    body?: PatchedSalesTaxRateWrite;
+    path: {
+        tax_id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/tax-rates/{tax_id}';
+};
+
+export type SalesTaxRatesUpdateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type SalesTaxRatesUpdateError = SalesTaxRatesUpdateErrors[keyof SalesTaxRatesUpdateErrors];
+
+export type SalesTaxRatesUpdateResponses = {
+    200: SalesTaxRate;
+};
+
+export type SalesTaxRatesUpdateResponse = SalesTaxRatesUpdateResponses[keyof SalesTaxRatesUpdateResponses];
 
 export type SensitiveAccessData = {
     body?: never;

@@ -50,6 +50,12 @@ GRANT SELECT, INSERT ON finance_advancerepayment TO :"app_role";
 REVOKE UPDATE, DELETE, TRUNCATE ON finance_budgetrevision FROM :"app_role";
 GRANT SELECT, INSERT ON finance_budgetrevision TO :"app_role";
 
+-- Sales: invoice payments (a mistake is a reversing entry) and party notes are append-only.
+REVOKE UPDATE, DELETE, TRUNCATE ON sales_invoicepayment FROM :"app_role";
+GRANT SELECT, INSERT ON sales_invoicepayment TO :"app_role";
+REVOKE UPDATE, DELETE, TRUNCATE ON sales_partynote FROM :"app_role";
+GRANT SELECT, INSERT ON sales_partynote TO :"app_role";
+
 -- Attendance records and corrections are facts (BR-41): never deleted. A record is closed by its
 -- check-out or automatically, so updates stay allowed.
 REVOKE DELETE, TRUNCATE ON attendance_attendancerecord FROM :"app_role";
