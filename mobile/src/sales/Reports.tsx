@@ -211,8 +211,8 @@ export function Reports() {
   const { me } = useSession();
   const access = salesAccess(me);
   const kinds: Kind[] = [
-    ...(access.quotations ? (["quotations"] as const) : []),
-    ...(access.invoices ? (["invoices", "aging", "sales"] as const) : []),
+    ...(access.quotationsOn ? (["quotations"] as const) : []),
+    ...(access.invoicesOn ? (["invoices", "aging", "sales"] as const) : []),
   ];
   const year = Number(todayInZone(me?.organization?.timezone).slice(0, 4));
   const [kind, setKind] = useState<Kind>(kinds[0] ?? "quotations");

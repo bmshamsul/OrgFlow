@@ -176,10 +176,17 @@ def test_nobody_starts_a_new_document_for_an_inactive_customer(sw: SalesWorld) -
     quotations.send(sent.pk, user=user)
     inv = sw.issued()
     parties.update_party(sw.customer.pk, {"is_active": False}, user=sw.user("alice"))
-    with pytest.raises(ValidationFailed):
-        quotations.revise(sent.pk, user=user)
-    with pytest.raises(ValidationFailed):
-        invoices.copy_invoice(inv.pk, user=user)
+    for call in (
+        lambda: quotations.revise(sent.pk, user=user),
+        lambda: invoices.copy_invoice(inv.pk, user=user),
+    ):
+        with pytest.raises(ValidationFailed) as caught:
+            call()
+        # No field: the pages that start these actions have no customer input, so the clients
+        # show the message itself.
+        assert [(d["field"], d["message"]) for d in caught.value.details] == [
+            ("", "This customer is no longer active.")
+        ]
 
 
 def test_the_expiry_notice_goes_only_to_an_owner_who_may_read_the_quotation(
@@ -265,3 +272,11 @@ def test_reports_and_activity_follow_the_feature_switches(sw: SalesWorld) -> Non
     assert bob.get(f"{V}sales/reports/quotations").status_code == 403
     assert bob.get(f"{V}sales/reports/invoices").status_code == 200
     assert kinds() == {"invoice"}
+
+
+def test_a_refusal_for_a_state_uses_the_right_article(sw: SalesWorld) -> None:
+    sw.exec()
+    inv = sw.issued()
+    with pytest.raises(StateInvalid) as caught:
+        invoices.update_invoice(inv.pk, {"notes": "x"}, user=sw.user("dina"))
+    assert "An issued invoice cannot do this." in str(caught.value)

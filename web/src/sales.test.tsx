@@ -696,6 +696,58 @@ describe("quotations", () => {
     expect(within(first).getByLabelText("Total of line 1").textContent).toBe("BDT 2,300.00");
   });
 
+  it("sends an empty price as empty so the server can ask for it", async () => {
+    let sent: Record<string, unknown> = {};
+    server.use(
+      meHandler(editor),
+      ...common,
+      http.post("*/api/v1/sales/quotations", async ({ request }) => {
+        sent = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ ...QUOTATION, id: "q9" }, { status: 201 });
+      }),
+      http.get("*/api/v1/sales/quotations/q9", () => HttpResponse.json({ ...QUOTATION, id: "q9" })),
+    );
+    renderApp("/sales/quotations/new?party=p1");
+    const first = await screen.findByRole("group", { name: "Line 1" });
+    fireEvent.change(within(first).getByLabelText("Description"), {
+      target: { value: "Free text" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await waitFor(() => expect(Object.keys(sent).length).toBeGreaterThan(0));
+    const lines = sent["lines"] as { unit_price: string }[];
+    expect(lines[0]?.unit_price).toBe("");
+  });
+
+  it("uses the tax rate's current percent for a saved line, as the server will", async () => {
+    server.use(
+      meHandler(editor),
+      ...common,
+      // The saved line carries 5.00 but the rate is 15.00 now.
+      http.get("*/api/v1/sales/quotations/q1", () =>
+        HttpResponse.json({
+          ...QUOTATION,
+          lines: [
+            {
+              ...QUOTATION.lines[0],
+              quantity: "1",
+              unit_price: "1000.00",
+              discount_type: "amount",
+              discount_value: "0",
+              tax_rate_id: "t1",
+              tax_name: "VAT 15%",
+              tax_percent: "5.00",
+            },
+          ],
+        }),
+      ),
+    );
+    renderApp("/sales/quotations/q1/edit");
+    const first = await screen.findByRole("group", { name: "Line 1" });
+    await waitFor(() =>
+      expect(within(first).getByLabelText("Total of line 1").textContent).toBe("BDT 1,150.00"),
+    );
+  });
+
   it("answers not found for a quotation that can no longer be edited", async () => {
     server.use(
       meHandler(editor),

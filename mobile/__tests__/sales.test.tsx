@@ -1268,6 +1268,15 @@ describe("reports", () => {
     expect(screen.queryByTestId("report-kind-picker-option-aging")).toBeNull();
   });
 
+  it("offers every report to a user who holds only the report right", async () => {
+    asUser({ "sales.report.view": ORGWIDE });
+    await app();
+    await go("/sales/reports");
+    await fireEvent.press(await screen.findByTestId("report-kind"));
+    for (const kind of ["quotations", "invoices", "aging", "sales"])
+      expect(await screen.findByTestId(`report-kind-picker-option-${kind}`)).toBeTruthy();
+  });
+
   it("says when there is nothing to report", async () => {
     asUser(ALL);
     fake.reports = {

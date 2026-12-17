@@ -83,7 +83,9 @@ def _locked(invoice_id: Any, user: Any, *codes: str) -> Invoice:
 
 def _need(i: Invoice, *allowed: str) -> None:
     if i.status not in allowed:
-        raise StateInvalid(f"A {i.get_status_display().lower()} invoice cannot do this.")
+        word = i.get_status_display().lower()
+        article = "An" if word[0] in "aeiou" else "A"
+        raise StateInvalid(f"{article} {word} invoice cannot do this.")
 
 
 def balance_of(i: Invoice) -> Decimal:
@@ -228,7 +230,7 @@ def copy_invoice(invoice_id: Any, *, user: Any) -> Invoice:
     if not policies.may_manage_invoice(user, old):
         raise NotFound("Invoice not found.")
     if not old.party.is_active:
-        raise base.fail("party_id", "INVALID", "This customer is no longer active.")
+        raise base.fail("", "PARTY_INACTIVE", "This customer is no longer active.")
     fresh = Invoice(
         created_by=user,
         status=Status.DRAFT,
@@ -275,7 +277,7 @@ def create_from_quotation(quotation_id: Any, *, user: Any) -> Invoice:
     if q.status != Quotation.Status.ACCEPTED:
         raise StateInvalid("Only an accepted quotation can become an invoice.")
     if not q.party.is_active:
-        raise base.fail("party_id", "INVALID", "This customer is no longer active.")
+        raise base.fail("", "PARTY_INACTIVE", "This customer is no longer active.")
     owner = documents.resolve_owner(user, q.owner_id, policies.INVOICE_MANAGE, current=None)
     invoice = Invoice(
         created_by=user,

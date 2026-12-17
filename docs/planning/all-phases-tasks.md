@@ -109,6 +109,8 @@ Plan and assumptions: `phase-6-implementation-plan.md`; test cases (one document
 | Customers and vendors: profiles, contacts, notes, documents, related records, activity | SAL-10..14 | Built (backend, web, Android) |
 | Items and tax rates, numbering and company settings | SAL-02, SAL-03 | Built |
 | Review round 1: payment reversal under the restricted database role, discount-share tie rule, expiry notice access, catalogue queries, inactive customers, void and line guards in the database, feature gates on reports and activity, empty price, saved tax percent, organization date on the phone | | Fixed (2026-12-17) |
+| Review round 2: Android reports for a reports-only user, "customer no longer active" shown as its own message, article in state refusals, web tests for the empty price and the current tax percent, test-case document corrected to the real labels and seed data | | Fixed (2026-12-17) |
+| Test server `orgflow_demo`: sales migrations 0001 to 0003 and `seed_demo_sales`, then restart of the API, worker and web build | | Waiting for the person who may restart ports 8000 and 4173 |
 | Open for the PO: credit notes, fiscal year, Bengali PDF font (DR-17), e-mail delivery, an "Open quotations" card on the phone Home | plan section 14 | Waiting |
 
 ## Phase 7: Communication and collaboration (Planned)

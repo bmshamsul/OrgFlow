@@ -72,7 +72,9 @@ def _reload(quotation_id: Any) -> Quotation:
 
 def _need(q: Quotation, *allowed: str) -> None:
     if q.status not in allowed:
-        raise StateInvalid(f"A {q.get_status_display().lower()} quotation cannot do this.")
+        word = q.get_status_display().lower()
+        article = "An" if word[0] in "aeiou" else "A"
+        raise StateInvalid(f"{article} {word} quotation cannot do this.")
 
 
 def _next_number(year: int) -> str:
@@ -266,7 +268,7 @@ def revise(quotation_id: Any, *, user: Any) -> Quotation:
     old = _locked(quotation_id, user)
     _need(old, Status.SENT, Status.DECLINED, Status.EXPIRED)
     if not old.party.is_active:
-        raise base.fail("party_id", "INVALID", "This customer is no longer active.")
+        raise base.fail("", "PARTY_INACTIVE", "This customer is no longer active.")
     settings = config.get_settings()
     today = base.today()
     fresh = Quotation(

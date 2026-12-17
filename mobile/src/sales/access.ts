@@ -14,6 +14,9 @@ export type SalesAccess = {
   invoices: boolean;
   invoicesManage: boolean;
   reports: boolean;
+  /** Feature switches alone: a reports-only user reads reports without the view rights. */
+  quotationsOn: boolean;
+  invoicesOn: boolean;
   /** Numbering, defaults and company details. */
   settingsDocuments: boolean;
   items: boolean;
@@ -35,6 +38,8 @@ export function salesAccess(me: Me | null): SalesAccess {
     invoices: on("invoices") && can(me, "sales.invoice.view"),
     invoicesManage: on("invoices") && can(me, "sales.invoice.manage"),
     reports: on("reports") && can(me, "sales.report.view"),
+    quotationsOn: on("quotations"),
+    invoicesOn: on("invoices"),
     settingsDocuments: module && can(me, "sales.settings.manage"),
     items: module && can(me, "sales.item.manage"),
     taxes: module && can(me, "sales.tax.manage"),

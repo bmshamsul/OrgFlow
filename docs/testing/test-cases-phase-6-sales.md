@@ -50,7 +50,7 @@ status is written in words; money has two decimals, thousands separators and the
 | Items | Services: Consulting (hour, 3,500, VAT 15%), Website design (project, 85,000, 15%), Annual maintenance (year, 24,000, 15%), Training day (day, 12,000, 5%). Products: Laptop (pcs, 78,000, 15%), Office chair (pcs, 9,500, 15%), Printer paper (box, 1,400, 5%), Wi-Fi router (pcs, 6,800, 15%). Codes ITM-0001 to ITM-0008 |
 | Customers (6) | Dhaka: Padma Textiles Ltd. (30 days), Jamuna Foods (15 days, two contacts). Chattogram: Karnaphuli Shipping (45), Port City Hardware (30). Sylhet: Surma Tea Estates (30), Sylhet Print House (15). Codes PTY-00001 to PTY-00006 |
 | Vendors (2) | Dhaka Office Supplies (PTY-00007), Chattogram Cables (PTY-00008): vendor only, so they cannot go on a quotation |
-| Quotations `QUO-<year>-000nn`, in this order | 01 draft Mitu Das, Padma, 62,177.50. 02 draft Shirin Akter, Karnaphuli, 269,100.00. 03 **sent** Mitu, Jamuna, 112,815.00. 04 sent Mamun Mia, Surma, 153,870.00. 05 sent Habib Rahman, Port City, 102,500.00 (valid 5 more days). 06 **accepted** Shakil Mahmud, Padma, 450,215.80. 07 accepted Shirin, Port City, 96,600.00. 08 declined Poly Rani, Print House, 97,750.00. 09 **expired** Tania Sarker, Karnaphuli, 61,950.00. 10 **cancelled** Shakil, Jamuna, 131,100.00. 11, 12, 13 **converted**: Mitu 86,250.00, Shirin 206,466.40, Mamun 92,400.00 |
+| Quotations `QUO-<year>-000nn`, in this order | 01 draft Mitu Das, Padma, 62,177.50. 02 draft Shirin Akter, Karnaphuli, 269,100.00. 03 **sent** Mitu, Jamuna, 112,815.00. 04 sent Mamun Mia, Surma, 153,870.00. 05 sent Habib Rahman, Port City, 102,500.00 (valid 5 more days). 06 **accepted** Shakil Mahmud, Padma, 450,215.80. 07 accepted Shirin, Port City, 96,600.00. 08 declined Poly Rani, Print House, 97,750.00. 09 **expired** Tania Sarker, Karnaphuli, 61,950.00. 10 **cancelled** Shakil, Jamuna, 131,100.00. 11, 12, 13 **converted** (shown as "Invoiced"): Mitu 86,250.00, Shirin 206,466.40, Mamun 92,400.00 |
 | Invoices (numbers use the year they were issued) | From quotation 11: **paid** in full (bank), 86,250.00. From 12: **partly paid**, 103,233.20 paid (cheque) of 206,466.40, due in about 33 days. From 13: **overdue** about 40 days, 92,400.00, nothing paid (Surma Tea Estates). One invoice made without a quotation, **issued** 3 days ago for Jamuna Foods, 30,800.00, due in 12 days (owner Shakil Mahmud). One **draft** invoice for Jamuna Foods (30,800.00, no number) |
 | Owners with an account | Mitu Das `ho.sales`, Shirin Akter `ctg.sales`, Mamun Mia `syl.sales`. Shakil, Habib, Tania, Poly have no sign-in |
 | Company on PDFs | Meghna Trading Ltd., Gulshan-1 Dhaka, tax id, footer "Thank you for your business." (Sales settings) |
@@ -82,7 +82,7 @@ Emails end in `@meghna.test`; sections below write only the part before the `@`.
 
 | # | Steps | Expected |
 |---|---|---|
-| A1 | Open Customers and vendors [`GET /sales/parties`]. Filter Vendors; filter Customers; search `mill`, then `PTY-00003` | 8 records; vendors: 2 (Dhaka Office Supplies, Chattogram Cables); customers: 6; each search finds its record; the list shows the primary contact |
+| A1 | Open Customers and vendors [`GET /sales/parties`]. Filter Vendors; filter Customers; search `padma`, then `PTY-00003` | 8 records; vendors: 2 (Dhaka Office Supplies, Chattogram Cables); customers: 6; each search finds its record; the list shows the primary contact |
 | A2 | Add a customer: name `Test Garments Ltd`, phone `01712345678` [`POST /sales/parties`] | Refused with a message on the phone field ("Use an international number such as +8801712345678") |
 | A3 | Repeat with phone `+8801712345678`, email `Buy@Test.example`, country Bangladesh, payment terms 20 | Saved as code `PTY-00009`, email stored in lower case, role Customer; the record opens |
 | A4 | On it add contact `Rahim` (title Buyer), then `Karim`; make Karim the primary one; delete Rahim [`/contacts`] | The first contact was primary; after the change only Karim is primary; Rahim is gone |
@@ -92,9 +92,9 @@ Emails end in `@meghna.test`; sections below write only the part before the `@`.
 | A8 | Make a quotation for Test Garments Ltd: line Consulting, quantity 2 [`POST /sales/quotations`] | Number `QUO-<year>-00014`, status Draft, valid until 30 days after today, owner you, unit price 3,500.00 and VAT 15% filled from the item. Subtotal 7,000.00, tax 1,050.00, total **8,050.00** |
 | A9 | Edit the draft: add a second line "Delivery", quantity 1, price 500, no tax; document discount 10% [`PATCH`] | Subtotal 7,500.00, discount 750.00, tax 945.00 (15% of 7,000 - 700 = 6,300), total **7,695.00**. The first line's tax is 945.00 and the second 0.00 |
 | A10 | Download the PDF [`GET .../pdf`] | A4 PDF with the company details, "QUOTATION", the number, "Prepared for" the customer, the two lines, the discount, the VAT line and the total. While the status is Draft the page carries a "DRAFT" mark |
-| A11 | Send it; then try to change the notes [`POST /send`, `PATCH`] | Status Sent; the change is refused with a message that a sent quotation cannot change (409) |
+| A11 | Send it; then try to change the notes [`POST /send`, `PATCH`] | Status Sent; the change is refused (409) with "A sent quotation cannot do this." (the screen offers no Edit on a sent quotation; the message appears only through the API) |
 | A12 | Accept it with the note "By phone"; open the history | Status Accepted; history lists draft, sent, accepted with your name and the note |
-| A13 | Convert it [`POST /convert`] | A draft invoice appears with no number, the same lines and total 7,695.00; the quotation shows Converted and links to it. Converting again is refused |
+| A13 | Convert it [`POST /convert`] | A draft invoice appears with no number, the same lines and total 7,695.00; the quotation shows **Invoiced** (status `converted`) and links to it. Converting again is refused |
 | A14 | Edit the draft invoice (change a note); look for Issue | You can edit; there is **no** Issue button and `POST .../issue` answers 403 |
 | A15 | Delete that draft invoice | It disappears; the quotation is Accepted again and can be converted again |
 | A16 | Open quotation 02 (Shirin's) by its address [`GET /sales/quotations/<id>`] | "Not found". The list contains only quotations 01, 03, 11 and your new one |
@@ -117,14 +117,14 @@ Emails end in `@meghna.test`; sections below write only the part before the `@`.
 
 | # | Steps | Expected |
 |---|---|---|
-| C1 | Open your quotations | 02 (Draft), 07 (Accepted), 12 (Converted) |
-| C2 | Open 07 (accepted) and convert it | A draft invoice for Port City Hardware, 96,600.00; quotation 07 is Converted |
+| C1 | Open your quotations | 02 (Draft), 07 (Accepted), 12 (Invoiced) |
+| C2 | Open 07 (accepted) and convert it | A draft invoice for Port City Hardware, 96,600.00; quotation 07 is Invoiced |
 | C3 | Open 02 (draft): edit a line quantity; send it; then choose Revise | A new draft with the next number, "Revision of QUO-...-00002"; the old one is Cancelled with "Replaced by ..." in its history |
 | C4 | Cancel the new draft; make another quotation | The cancelled number is **not** used again (the next number is one higher) |
-| C5 | Open 12 (converted) | No edit, send or cancel actions; it links to its invoice |
-| C6 | As `ctg.manager` open 09 (expired, Tania Sarker) and 05 (sent) | 09 shows Expired and offers Revise only; 05 shows Sent with Accept, Decline, Cancel, Revise |
+| C5 | Open 12 (Invoiced) | No edit, send or cancel actions; it links to its invoice |
+| C6 | As `ctg.manager` open 09 (expired, Tania Sarker) and 05 (sent) | 09 shows Expired and offers Revise only; 05 shows Sent with Record acceptance, Record decline, Cancel quotation and Revise |
 | C7 | As `ctg.manager` choose Record acceptance on 05 | It becomes Accepted. (Past its valid-until date it would refuse: "past its valid until date") |
-| C8 | Expiry (needs time). The demo quotations were made relative to the day the data was created: 05 is valid until 5 days after that day, 04 until 15 days after (read "Valid until" on the page). On the first day **after** such a date, run `~/.cache/orgflow/testenv/run-check.sh quotations` | The script prints the number expired (1 for 05, which belongs to Habib Rahman, who has no account, so nobody is told). For 04 (owner `syl.sales`) it also sends one notification "A quotation has expired" that links to it; running the script again prints `0` and sends nothing more. To test it earlier, make a quotation valid until today, send it, and run the script on the next day |
+| C8 | Expiry (needs time). Quotation 04 (owner `syl.sales`) is valid until 15 days after the day the data was created (read "Valid until" on the page). On the first day **after** that date, run `~/.cache/orgflow/testenv/run-check.sh quotations` (the worker also does this every 6 hours, so it may already be done; the script then prints `0`) | End state, whichever ran first: 04 shows **Expired**, and `syl.sales` has exactly **one** notification "A quotation has expired" that opens it. Running the script again prints `0` and sends nothing more. Quotation 05 is Accepted since C7 and is not expired. To test earlier, as `ho.sales` make a quotation valid until today, send it, and run the script the next day |
 | C9 | As `sales.head`: open quotation 08 (declined, Poly Rani, Sylhet Print House); in Customers deactivate Sylhet Print House; then choose Revise on 08 | Refused with a message on the customer ("This customer is no longer active."); no new quotation appears. Activate the customer again afterwards |
 
 ## D. Heads: documents in their scope (`sales.head`, `ctg.manager`, `syl.manager`)
@@ -133,17 +133,17 @@ Emails end in `@meghna.test`; sections below write only the part before the `@`.
 |---|---|---|
 | D1 | `sales.head` opens Quotations and Invoices | All 13 demo quotations and the 5 demo invoices (the Sales department), plus anything you made |
 | D2 | `sales.head` opens the draft invoice (Jamuna Foods) and chooses Issue | Number `INV-<year>-` the next one (after the demo ones), issue date today, due date today + 15 days, status Issued |
-| D3 | Try to edit it, change a line, delete it [`PATCH`, `DELETE`] | No edit or delete action; the server refuses with "cannot change" (409). Notes and lines stay as they were |
+| D3 | Try to edit it, change a line, delete it [`PATCH`, `DELETE`] | No edit or delete action; the server refuses with "An issued invoice cannot do this." (409; the message appears only through the API). Notes and lines stay as they were |
 | D4 | Download its PDF | "INVOICE", the number, the due date, "Balance due" equal to the total, no DRAFT or VOID mark |
 | D5 | Void it with the reason "Wrong customer" | Status Void, the reason shown, number kept; the PDF shows VOID and the reason |
 | D6 | Copy the void invoice; issue the copy | A new draft with the same lines; issued, it gets the **next** number (the voided number is not reused) |
-| D7 | Try to void the partly paid demo invoice (from quotation 12) | Refused: "This invoice has payments. Reverse them before voiding it." |
+| D7 | Open the partly paid demo invoice (from quotation 12) | There is **no** Void button while payments exist. Through the API, `POST .../void` is refused: "This invoice has payments. Reverse them before voiding it." (reverse the payments first, as `finance`) |
 | D8 | `sales.head` tries to record a payment | No such action; `POST .../payments` answers 403 |
-| D9 | `ctg.manager` opens Quotations and Invoices | Quotations 02, 05, 07, 09, 12 (the branch's owners Shirin, Habib, Tania); invoices: Shirin's one from quotation 12 (and the draft case C2 made) |
+| D9 | `ctg.manager` opens Quotations and Invoices | Quotations 02, 05, 07, 09, 12 (the branch's owners Shirin, Habib, Tania), plus the ones C3 and C4 made (the revision of 02, and the quotation from C4); invoices: Shirin's one from quotation 12 (and the draft case C2 made) |
 | D10 | `ctg.manager` opens quotation 04 (Mamun, Sylhet) by its address | Not found |
 | D11 | `syl.manager` opens Invoices | Only the overdue invoice from quotation 13; it shows Overdue with "about 40 days" and its balance 92,400.00 |
 | D12 | `ctg.manager` opens Settings, Items, Tax rates | Items and tax rates can be read (document makers) but not changed; Settings is refused (403) |
-| D13 | `sales.head` opens Home on the **web** | A card "Open quotations" lists the sent quotations 03, 04 and 05 (plus any you sent) with the link "See all quotations (N waiting for an answer)"; the card disappears when none is sent. The phone Home has no such card (only "Overdue invoices") |
+| D13 | `sales.head` opens Home on the **web** | A card "Open quotations" lists the sent quotations 03 and 04 (05 too until C7 accepts it; plus any you sent) with the link "See all quotations (N waiting for an answer)"; the card disappears when none is sent. The phone Home has no such card (only "Overdue invoices") |
 
 ## E. Finance Officer: payments and receivables (`finance`; `payroll` has the same rights)
 
@@ -158,7 +158,7 @@ Emails end in `@meghna.test`; sections below write only the part before the `@`.
 | E6a | Repeat E6 on the phone or web a second time with another payment (record 1,000, reverse it) | The reversal works every time and never shows a server error; the server runs under its restricted database role, which cannot change a payment row, so this proves reversals are new entries |
 | E7 | Try to reverse the same payment again, or the reversal | Refused ("already reversed", "a reversal cannot be reversed") |
 | E8 | Try to void, edit or issue an invoice; open Quotations | No actions; the routes answer 403; no Quotations menu entry |
-| E9 | Open Reports > Aging | Customer rows by bucket: Surma Tea Estates in "31-60 days" with its remaining balance; Karnaphuli Shipping and Jamuna Foods in "Not yet due"; totals per currency |
+| E9 | Open Reports > Receivables by age | Customer rows by bucket: Surma Tea Estates in "31-60 days" with its remaining balance; Karnaphuli Shipping and Jamuna Foods in "Not yet due"; totals per currency |
 | E10 | Open customer Jamuna Foods > Activity | Quotation and invoice events you may read, and the payment events, newest first |
 
 ## F. Management: reports only (`md`, `chairman`)
@@ -167,12 +167,12 @@ Numbers assume the untouched demo data and no cases above run first (otherwise t
 
 | # | Steps | Expected |
 |---|---|---|
-| F1 | Open Reports > Quotations, group by status | draft 2, sent 3, accepted 2, declined 1, expired 1, cancelled 1, converted 3. Summary: 10 sent, 5 accepted (accepted or converted), **acceptance 50.0%**, 3 converted, **conversion 30.0%** |
+| F1 | Open Reports > Quotations, group by status | draft 2, sent 3, accepted 2, declined 1, expired 1, cancelled 1, **Invoiced** 3 (the status `converted`). Summary: 10 sent, 5 accepted (accepted or converted), **acceptance 50.0%**, 3 invoiced, **conversion 30.0%** |
 | F2 | Group by salesperson, then by month | Counts per owner: Mitu 3, Shirin 3, Shakil 2, Mamun 2, Habib 1, Poly 1, Tania 1 (13 in all); the month list covers the last months |
 | F3 | Reports > Invoices, group by status | issued 1, partly paid 1, paid 1, overdue 1 (drafts are not in reports). Totals (BDT): 4 invoices, total 415,916.40, paid 189,483.20, balance 226,433.20, **overdue 92,400.00** |
-| F4 | Reports > Aging | Not yet due 134,033.20 (103,233.20 + 30,800.00); 1-30 days 0; **31-60 days 92,400.00**; others 0; total 226,433.20 |
+| F4 | Reports > Receivables by age | Not yet due 134,033.20 (103,233.20 + 30,800.00); 1-30 days 0; **31-60 days 92,400.00**; others 0; total 226,433.20 |
 | F5 | Reports > Sales by month, then by item | Months list the invoices by issue month with subtotal, discount, tax and total; items list quantity and amount before tax, biggest first; no void invoices |
-| F6 | Export each report as CSV | A file downloads; the header row is present; a customer named `=HYPERLINK(...)` (create one as `ho.sales`, put it on an invoice) appears with a leading apostrophe |
+| F6 | Export each report as CSV | A file downloads; the header row is present; a customer named `=HYPERLINK("x")` (as `ho.sales` create the customer and a quotation, convert it after acceptance; then as `sales.head` issue the draft invoice, because drafts are not in reports and `ho.sales` cannot issue) appears with a leading apostrophe |
 | F7 | Open Quotations, Invoices, Customers | No menu entries; the routes answer 403 |
 | F8 | `ctg.manager` opens Reports | Only the branch's documents are counted (quotation report shows 5 quotations) |
 
