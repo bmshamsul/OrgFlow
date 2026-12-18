@@ -1,0 +1,63 @@
+"""Finance's part of the department report: the month's expenses and budget use."""
+
+from decimal import Decimal
+
+from django.db.models import Count, Sum
+
+from orgflow.modules.finance import budgets as budget_rules
+from orgflow.modules.finance.models import Budget, ExpenseClaim, ExpenseItem
+from orgflow.modules.modules.interface import DepartmentContext, Figure, Section
+from orgflow.modules.organization.interface import get_organization
+
+ZERO = Decimal("0.00")
+
+
+def provider(ctx: DepartmentContext) -> Section:
+    try:
+        currency = get_organization().base_currency
+    except Exception:
+        currency = ""
+    items = ExpenseItem.objects.filter(
+        ctx.reach.employee_q("claim__employee__"),
+        claim__department_id__in=ctx.department_ids,
+        date__gte=ctx.start,
+        date__lte=ctx.end,
+    )
+    approved = items.filter(claim__status__in=budget_rules.SPENT_STATUSES).aggregate(
+        total=Sum("amount")
+    )["total"]
+    waiting = items.filter(claim__status=ExpenseClaim.Status.SUBMITTED).aggregate(
+        claims=Count("claim", distinct=True), total=Sum("amount")
+    )
+    budgets = list(
+        Budget.objects.filter(
+            department_id__in=ctx.department_ids,
+            status=Budget.Status.ACTIVE,
+            start_date__lte=ctx.end,
+            end_date__gte=ctx.start,
+        ).prefetch_related("lines__category")
+    )
+    used = budget_rules.utilization_many(budgets)
+    allocated = sum((u["allocated"] for u in used.values()), ZERO)
+    spent = sum((u["spent"] for u in used.values()), ZERO)
+    figures = [
+        Figure("expenses", "Approved expenses", approved or ZERO, "money", currency),
+        Figure("waiting_claims", "Claims waiting for approval", waiting["claims"] or 0),
+        Figure("waiting_amount", "Amount waiting", waiting["total"] or ZERO, "money", currency),
+    ]
+    if budgets:
+        figures += [
+            Figure("budget", "Budget", allocated, "money", currency),
+            Figure("budget_spent", "Budget spent", spent, "money", currency),
+            Figure(
+                "budget_percent", "Budget used", budget_rules.percent(spent, allocated), "percent"
+            ),
+        ]
+    return Section(
+        module="finance",
+        key="finance",
+        title="Expenses and budget",
+        figures=tuple(figures),
+        note="" if budgets else "No active budget for this department in this month.",
+        path="/finance/reports",
+    )

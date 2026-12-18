@@ -69,6 +69,7 @@ import {
   useMessagingSummary,
 } from "../commData";
 import { mayInvoices, mayParties, mayQuotations, mayReports, maySettings } from "../salesData";
+import { mayOpenReportsHub } from "../reportsData";
 import { mayViewRuns, payrollOn } from "../payrollData";
 import { approvalsAvailable, usePendingApprovals, useApprovalsAvailable } from "../leaveData";
 import { can, featureOn, moduleOn } from "../permissions";
@@ -126,6 +127,12 @@ export function navigation(
           label: "branches",
           icon: MapPin,
           visible: moduleOn(me, "organization"),
+        },
+        {
+          to: "/reports",
+          label: "navReports",
+          icon: FileBarChart,
+          visible: mayOpenReportsHub(me),
         },
         {
           to: "/my-hr",

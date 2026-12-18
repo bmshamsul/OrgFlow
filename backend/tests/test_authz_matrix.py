@@ -350,6 +350,26 @@ MATRIX: dict[tuple[str, str], Spec] = {
     ("GET", "api/v1/employees/summary"): Spec(
         "list", "people.employee.view", path=lambda c, i: V + "employees/summary"
     ),
+    ("GET", "api/v1/reports"): Spec("authenticated", path=lambda c, i: V + "reports"),
+    ("GET", "api/v1/reports/employees"): Spec(
+        "list", "people.report.view", path=lambda c, i: V + "reports/employees"
+    ),
+    ("GET", "api/v1/reports/employees/export"): Spec(
+        "list", "people.report.view", path=lambda c, i: V + "reports/employees/export"
+    ),
+    ("GET", "api/v1/reports/departments"): Spec(
+        "list", "organization.report.view", path=lambda c, i: V + "reports/departments"
+    ),
+    ("GET", "api/v1/reports/departments/<str:department_id>"): Spec(
+        "record",
+        "organization.report.view",
+        path=lambda c, i: f"{V}reports/departments/{dept(c, i).pk}",
+    ),
+    ("GET", "api/v1/reports/departments/<str:department_id>/export"): Spec(
+        "record",
+        "organization.report.view",
+        path=lambda c, i: f"{V}reports/departments/{dept(c, i).pk}/export",
+    ),
     ("GET", "api/v1/employees/next-code"): Spec(
         "list", "people.employee.create", path=lambda c, i: V + "employees/next-code"
     ),

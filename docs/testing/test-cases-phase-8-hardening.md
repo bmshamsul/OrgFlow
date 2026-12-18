@@ -1,0 +1,176 @@
+# Test cases: Phase 8, Reports consolidation and release hardening, by role
+
+Test server: the web address in `~/Desktop/OrgFlow-test-environment.txt` (also the Android server address). Company: Meghna Trading Ltd.
+Passwords are in that file; every email ends with `@meghna.test`.
+
+This is the one test-case document of Phase 8. Each part of the phase adds its own section below; **Part 1 (reports hub, employee report
+and department report)** is the first. Every case names the screen action and, in brackets, the API route behind it. A case passes only if the
+*result* matches; the route is a hint, not part of the expectation.
+
+## Part 1: Reports hub, employee report (RPT-01) and department report (RPT-10)
+
+### What exists
+
+- **Reports hub** (web: Reports in the menu; phone: Me > Reports). It lists the reports of the modules that are on, limited to the ones
+  the person's access level includes (`GET /reports`). Reports stay in their own modules; the hub only lists them and opens them.
+  The Administrator holds no business permission, so the hub is empty for `admin@`.
+- **Employee report** (permission `people.report.view`, scope-limited): headcount, joiners and leavers, grouped by department, branch, job
+  title and (while HR is on) employment type, with filters and a CSV (`GET /reports/employees`, `/reports/employees/export`).
+- **Department report** (permission `organization.report.view`, scope-limited): one department and its sub-departments, one section for each
+  module that is on (People, Leave, Attendance, Expenses and budget, Requisitions, Tasks, Projects) and, **only for a person who also holds
+  `payroll.report.view`**, a Payroll section. Totals only: no person is listed (`GET /reports/departments`, `/reports/departments/{id}`,
+  `.../export`). The month defaults to the current one in the organization's time zone.
+
+Rules the cases check:
+
+1. A report appears only while its module **and** feature are on and the permission is held in any scope.
+2. The department report shows a section only for a module that is on. A section never names a person.
+3. Payroll figures are visible only with `payroll.report.view`, and only for the people that permission reaches.
+4. Everything is limited to the people the person's own report permission reaches. A department outside that reach is "not found".
+5. A CSV never opens as a formula in a spreadsheet (a cell starting with `=`, `+`, `-` or `@` is written with a leading `'`).
+
+### Setup on the existing demo database
+
+A fresh `seed_demo_company` already has the two new permissions in the access levels. On the **existing** test database the person who runs
+the test server does these steps once, in this order, in `/Users/shamsul/Developments/OrgFlow/backend`:
+
+```
+cd /Users/shamsul/Developments/OrgFlow/backend
+export ORGFLOW_ENV=development ORGFLOW_DB_NAME=orgflow_demo
+export ORGFLOW_SECRET_KEY="$(cat ~/.cache/orgflow/testenv/secret_key)" ORGFLOW_FILES_DIR=~/.cache/orgflow/testenv/files
+
+# 1. Migrate (registers organization.report.view and people.report.view)
+ORGFLOW_DB_USER=orgflow_migrator uv run python manage.py migrate
+
+# 2. Access levels: one run per new permission group (adds missing grants; never touches admin@)
+for prefix in organization.report. people.report.; do
+  ORGFLOW_DB_USER=orgflow_migrator uv run python manage.py seed_demo_access_levels --prefix "$prefix"
+done
+```
+
+Step 2 prints `Added N grants and M level assignments.` the first time and `Added 0 grants and 0 level assignments.` when run again. Then
+restart the API and rebuild the web app (the phone needs the new APK). Sign out and in once on every account you test, so the menu reloads.
+
+For the Payroll and Leave sections, sign in as `admin@meghna.test`, open Administration > Modules and make sure **Leave**, **Attendance**,
+**Finance**, **Requisitions**, **Tasks**, **Projects** and **Payroll** are on, and that Payroll has a calculated run for the month you test
+(Payroll > Runs). A module you leave off simply has no section: that is also a case below.
+
+### Who is who
+
+| Account | Level | Reports reach |
+|---|---|---|
+| `admin@` | Administrator | none (not a data viewer) |
+| `chairman@` | Management | Employee report and Department report, whole company |
+| `md@` | Management, Line Manager | the same, whole company |
+| `hr.head@` | HR Manager, Department Head, Payroll Officer | Employee report: whole company. Department report: Human Resources. Payroll section: yes |
+| `sales.head@` | Department Head, Line Manager | Employee report and Department report: Sales. No Payroll section |
+| `ctg.manager@` | Branch Manager, Line Manager | Employee report and Department report: people of the Chittagong branch |
+| `payroll@` | Payroll Officer, Finance Officer | no Employee or Department report; sees Payroll and Finance reports in the hub |
+| `hr.officer@` | HR Officer | no Employee or Department report |
+| `ho.sales@` | Sales Executive | none |
+| `ctg.ops@` | Employee only | none |
+
+### A. Administrator (`admin@`)
+
+| # | Steps | Expected result |
+|---|---|---|
+| A1 | Sign in on the web. Look at the menu. | No **Reports** entry. |
+| A2 | Type `/reports` in the address bar. | The Reports page opens with "No reports for you yet". (`GET /reports` answers an empty list.) |
+| A3 | Type `/reports/employees`, then `/reports/departments`. | "Page not found" both times. (The API answers 403 to `GET /reports/employees` and `GET /reports/departments`.) |
+| A4 | On the phone open Me. | No **Reports** section. |
+
+### B. Management: `chairman@` (and `md@`)
+
+| # | Steps | Expected result |
+|---|---|---|
+| B1 | Open **Reports**. | Cards grouped by module. **People: Employees**, **Organization: Department report** are there. The other cards are the modules that are on and whose report permission this account holds (Leave, Attendance, Tasks and so on, per their own levels). No **Payroll** card. |
+| B2 | Type `leave` in the search box. | Only reports whose title, text or module mention it remain. Clear the box and type `zzzz`: "No report matches your search". |
+| B3 | Open **Employees**. | Headcount, Joiners and Leavers totals; a table grouped by Department. The Headcount total equals the number of active people on the People page. |
+| B4 | Choose **Branch**, then **Job title**, then **Employment type** (the last one only while HR is on). | The table changes each time; each table's Headcount column adds up to the total. |
+| B5 | Pick the department **Sales** as a filter. | The total falls to the people of Sales and its sub-departments. Set a Branch too: it falls again. |
+| B6 | Set **From** to 1 January this year and **To** to today. Note the Joiners figure. Open the People page, sort by "recently joined" and count those who joined in that period. | The two numbers are the same. |
+| B7 | Make **To** earlier than **From**. | The field says the end is before the start; no table is shown for the invalid dates. |
+| B8 | Press **Download CSV** with Department grouping. Open the file. | Header `Department,Headcount,Joiners,Leavers`, one row per department, last row `Total`. File name `employees-by-department.csv`. |
+| B9 | (HR on) Edit an employee's job title to `=SUM(1+1)` (as `hr.head@`). Reload the report, group by Job title, download the CSV. | The row is written `'=SUM(1+1)` (leading apostrophe), so a spreadsheet shows text, not 2. Put the job title back afterwards. |
+| B10 | Open **Department report**. | A department picker. Nothing is shown until one is chosen ("Choose a department to see its report."). Every active department is in the list. |
+| B11 | Choose **Sales**. | The title Sales, "Head: Tanvir Ahmed", "Includes its sub-departments." only if Sales has sub-departments, and one section per module that is on. People: "People now" equals the Sales headcount of B5. |
+| B12 | Use the month arrows to go back one month, then forward. | The month in the heading changes and the figures reload. The forward arrow is disabled in the current month. |
+| B13 | Switch **Tasks** and **Projects** off (Administration > Modules, as `admin@`; Projects first, because it needs Tasks), then reload the Sales department report. | The Tasks and Projects sections are gone. The other sections are unchanged. Switch them on again. |
+| B14 | Press **Download CSV** on the department report. | File `department-YYYY-MM.csv`: first row `Department,Sales,YYYY-MM`, second row `Section,Figure,Value,Unit,Currency`, then one row per figure. |
+| B15 | Look for a **Payroll** section on any department. | There is none: Management holds no payroll permission. |
+
+### C. HR head: `hr.head@` (HR Manager, Department Head, Payroll Officer)
+
+| # | Steps | Expected result |
+|---|---|---|
+| C1 | Open **Reports**. | Employees, Department report and the Payroll and Leave reports this account holds. |
+| C2 | Open **Employees**. | Whole-company figures (HR Manager reaches the organization). |
+| C3 | Open **Department report**. | Only **Human Resources** in the picker, and it opens at once (one department in reach). |
+| C4 | Read the sections. | People, Leave, Attendance and so on, as in B11, for Human Resources only. **A Payroll section is there** (People paid, Gross pay, Net pay, in the organization's currency) when Payroll is on and the chosen month has a calculated run; with no run it reads "No calculated payroll run for this month." |
+| C5 | In Payroll > Runs open the same month's run and add up Gross for the Human Resources people. | The Payroll section's Gross pay is the same figure. |
+| C6 | Type the address of another department's report (copy it from B11 as `chairman@`, `/reports/departments?department=<id>`). | The picker shows no department chosen and the page asks to choose one; the API answers "not found" for that department. |
+
+### D. Department head: `sales.head@`
+
+| # | Steps | Expected result |
+|---|---|---|
+| D1 | Open **Reports**. | **Employees** and **Department report** only (plus any other report this account holds). No Payroll card. |
+| D2 | Open **Employees**. | Only people of Sales and its sub-departments are counted. The Department grouping lists only Sales (and its sub-departments). |
+| D3 | Open **Department report**. | Sales opens at once. Sections for the modules that are on. **No Payroll section**, even when a payroll run exists. |
+| D4 | Compare the People figure with the People page filtered to Sales. | The same number. |
+| D5 | On the phone: Me > **Reports** > **Department report**. | Sales opens at once with the same sections and figures as on the web (the sections are lists of figures). |
+| D6 | On the phone press **Share as CSV**. | The share sheet offers the CSV text. |
+| D7 | On the phone open Me > Reports. | The **Employees** and **Department report** rows open their screens. A report that the phone has no screen for (Payroll) says "Open it on the web" and does nothing when pressed. |
+
+### E. Branch manager: `ctg.manager@`
+
+| # | Steps | Expected result |
+|---|---|---|
+| E1 | Open **Employees**. | Only the people of the Chittagong branch are counted, in every grouping. The Branch grouping has one row: Chittagong. |
+| E2 | Open **Department report**. | The picker lists the departments that have Chittagong people (Management, Sales, Finance & Accounts, Human Resources, Operations), not IT. |
+| E3 | Open the **Sales** department report. | People now counts only the Sales people who work in Chittagong, not the head office Sales people. |
+| E4 | (As `chairman@`) note the id of the **IT** department report. As `ctg.manager@` open `/reports/departments?department=<that id>`. | Not chosen / not found: nothing about IT is shown. |
+
+### F. Roles with no department or employee report
+
+| # | Account | Steps | Expected result |
+|---|---|---|---|
+| F1 | `payroll@` | Open **Reports**. | The hub lists **Payroll** and **Expenses and budgets** (and no Employees or Department report). |
+| F2 | `payroll@` | Type `/reports/employees`, then `/reports/departments`. | "Page not found" both times. |
+| F3 | `hr.officer@` | Open **Reports**. | Only the reports their level holds (for example none, or Leave); no Employees or Department report. |
+| F4 | `ho.sales@`, `ctg.ops@` | Look at the menu, then type `/reports`. | No **Reports** entry for `ctg.ops@`. If the account holds some report permission the page lists only those; otherwise "No reports for you yet". |
+| F5 | Any of F1-F4 on the phone | Open Me. | The **Reports** section appears only for an account that holds some report permission; `ctg.ops@` has none. |
+
+### G. A module that is off
+
+| # | Steps | Expected result |
+|---|---|---|
+| G1 | As `admin@` switch **Leave** off (Administration > Modules). Sign in as `chairman@`. | The hub has no Leave card. The department report has no Leave section. |
+| G2 | Turn the **Reports** feature of Leave off instead (Leave stays on). | The Leave report card is gone from the hub, but the Leave section of the department report stays (it is a different feature: applications). |
+| G3 | Switch Leave on again. | Both return. |
+| G4 | Switch **HR** off. Open the Employee report. | The **Employment type** grouping and filter are gone; the other groupings are unchanged. |
+
+### H. Privacy
+
+| # | Steps | Expected result |
+|---|---|---|
+| H1 | In HR settings (as `hr.head@`, whose HR Manager level holds `hr.field.manage` and HR private access for the whole company) mark **Employment type** private. As `chairman@` open the Employee report. | The **Employment type** grouping and filter are gone for `chairman@` (no HR private access). As `hr.head@` they stay. Undo the change afterwards. |
+| H2 | Look at every section of a department report. | Only totals. No name, email or phone of a person appears anywhere except the department head's name in the heading. |
+
+### I. Phone (Android), parity checks
+
+| # | Account | Steps | Expected result |
+|---|---|---|---|
+| I1 | `chairman@` | Me > **Reports**. | The same cards as the web, grouped by module. Typing in the search box filters them. |
+| I2 | `chairman@` | Open **Employees**. | Totals strip, a Group selector (Department, Branch, Job title, Employment type), department and branch filters, From and To dates. The rows read "N now · N joined · N left". |
+| I3 | `chairman@` | Set To before From. | A message says the end date is before the start; nothing is requested. |
+| I4 | `chairman@` | Open **Department report**, choose **Operations**, step back one month. | Sections load for that month; the Next month button is disabled in the current month. |
+| I5 | `hr.head@` | Open the department report. | A Payroll section is listed when a run exists; the figures are in the organization's currency (for example `BDT 50,000.00`). |
+| I6 | `sales.head@` | Open the department report. | No Payroll section. |
+| I7 | any | Open a card that lists a module report (for example **Leave**, **Attendance**, **Tasks**) from the hub. | The module's own report screen opens. |
+
+### Not part of this round
+
+- Reports across all departments in one table, charts, scheduled or e-mailed reports, and report downloads other than CSV.
+- Payroll reports on the phone: the hub lists them as "Open it on the web".
+- Per-person drill-down from a department report (a department report never lists people).

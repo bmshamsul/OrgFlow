@@ -97,6 +97,9 @@ export default function SignedInLayout() {
           <Stack.Screen name="payroll/structure/new" options={{ title: t("payStructureNew") }} />
           <Stack.Screen name="payroll/structure/[id]" options={{ title: t("payStructureEdit") }} />
           <Stack.Screen name="payroll/imports" options={{ title: t("payImportsTitle") }} />
+          <Stack.Screen name="reports/index" options={{ title: t("rptMenuTitle") }} />
+          <Stack.Screen name="reports/employees" options={{ title: t("rptEmployees") }} />
+          <Stack.Screen name="reports/departments" options={{ title: t("rptDepartments") }} />
           <Stack.Screen name="requisitions/index" options={{ title: t("reqMine") }} />
           <Stack.Screen name="requisitions/new" options={{ title: t("reqNew") }} />
           <Stack.Screen name="requisitions/edit" options={{ title: t("reqEditDraft") }} />

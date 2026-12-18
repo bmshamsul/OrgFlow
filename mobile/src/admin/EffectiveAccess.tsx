@@ -1,5 +1,5 @@
 /** "Check what an account can reach": the same resolver the server enforces, for one permission. */
-import { permissionsList, usersEffectiveAccess, type ScopeSet } from "@orgflow/api-client";
+import { usersEffectiveAccess, type ScopeSet } from "@orgflow/api-client";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
@@ -7,6 +7,7 @@ import { t } from "../strings";
 import { space } from "../theme";
 import { ErrorText, Picker, PickerField, SectionCard, Txt } from "../ui";
 import { call, useLoad } from "./api";
+import { loadAllPermissions } from "./data";
 import { permissionTitle } from "./auditFormat";
 
 export function describeScope(scope: ScopeSet): string {
@@ -24,10 +25,7 @@ export function describeScope(scope: ScopeSet): string {
 export function EffectiveAccess({ userId }: { userId: string }) {
   const [permission, setPermission] = useState("");
   const [open, setOpen] = useState(false);
-  const permissions = useLoad(async () => {
-    const result = await call(permissionsList({ query: { page_size: 100 } }));
-    return result.ok ? { ok: true as const, data: result.data.results } : result;
-  }, "permissions");
+  const permissions = useLoad(loadAllPermissions, "permissions");
   const result = useLoad(
     () => call(usersEffectiveAccess({ path: { user_id: userId }, query: { permission } })),
     `${userId}|${permission}`,

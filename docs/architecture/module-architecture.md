@@ -93,6 +93,19 @@ Enabling or disabling Attendance never affects the other three.
 `reports` is not a module. Each module owns its reports, gated by its own module/feature and permissions. The client
 Reports hub lists whatever the user is allowed to open.
 
+**Reports hub and department report (Phase 8, RPT-01, RPT-10).** A module describes its reports with
+`modules.interface.register_report(ReportDescriptor(...))` in its `apps.py` (key, title, module, feature, permission, description,
+web path, filters, CSV). `GET /api/v1/reports` returns only the reports whose module and feature are on and whose permission the caller
+holds in any scope; the check is quiet (no security-log entry for a card that is simply not shown). The department report (owner:
+`organization`, permission `organization.report.view`) asks the enabled modules through
+`register_department_provider(module, provider, feature=, permission=, order=)`; a provider receives a `DepartmentContext` (the department
+and its sub-departments, the active people the viewer's scope reaches, the month, the viewer, the scope) and returns a `Section` of
+`Figure`s, or nothing. A provider is called only while its module and feature are on and, when it names a `permission`, only for a
+viewer who holds it (Payroll names `payroll.report.view`). A failing provider is logged, listed in `unavailable` and never breaks the
+page. The employee report (owner: `people`, permission `people.report.view`) groups by department, branch and job title and by every
+*dimension* another module registers with `people.interface.register_dimension` (HR: employment type; a private field is offered only
+to a viewer whose `hr.private.view` reaches everyone). No module imports another for any of this.
+
 ## 3. Boundary rules
 1. A module may import only another module's public interface (`<module>.interface`), never `models`, `selectors`,
    `services`, or `api` internals.

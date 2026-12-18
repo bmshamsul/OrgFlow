@@ -21801,6 +21801,397 @@
                 "x-orgflow-access": "authenticated"
             }
         },
+        "/api/v1/reports": {
+            "get": {
+                "operationId": "reportsList",
+                "description": "The Reports hub: reports of enabled modules that the caller may open (RPT-01, RPT-10).",
+                "summary": "Reports the caller may open (module and feature on, permission held in any scope)",
+                "tags": [
+                    "reports"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ReportList"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "modules",
+                "x-orgflow-access": "authenticated"
+            }
+        },
+        "/api/v1/reports/departments": {
+            "get": {
+                "operationId": "departmentReportChoices",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Departments the caller may open a department report for",
+                "tags": [
+                    "reports"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/DepartmentReportChoices"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "organization",
+                "x-orgflow-feature": "organization.departments",
+                "x-orgflow-access": "permission:organization.report.view"
+            }
+        },
+        "/api/v1/reports/departments/{department_id}": {
+            "get": {
+                "operationId": "departmentReport",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "One department at a glance, from the modules that are on",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "department_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "query",
+                        "name": "month",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Month as YYYY-MM (default: this month)"
+                    }
+                ],
+                "tags": [
+                    "reports"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/DepartmentReport"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "INVALID_FILTER"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "organization",
+                "x-orgflow-feature": "organization.departments",
+                "x-orgflow-access": "permission:organization.report.view"
+            }
+        },
+        "/api/v1/reports/departments/{department_id}/export": {
+            "get": {
+                "operationId": "departmentReportExport",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "The department report as a CSV file",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "department_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "query",
+                        "name": "month",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Month as YYYY-MM (default: this month)"
+                    }
+                ],
+                "tags": [
+                    "reports"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "text/csv": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "organization",
+                "x-orgflow-feature": "organization.departments",
+                "x-orgflow-access": "permission:organization.report.view"
+            }
+        },
+        "/api/v1/reports/employees": {
+            "get": {
+                "operationId": "peopleReportEmployees",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Headcount, joiners and leavers by department, branch, job title and type",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "branch",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Branch ID"
+                    },
+                    {
+                        "in": "query",
+                        "name": "department",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Department ID (with its sub-departments)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "employment_type",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Employment type value (when HR is on)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "from",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "First day (YYYY-MM-DD, default 1 January this year)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "job_title",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Job title (exact, any case)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "to",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Last day (YYYY-MM-DD, default today)"
+                    }
+                ],
+                "tags": [
+                    "reports"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EmployeeReport"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "INVALID_FILTER"
+                    }
+                },
+                "x-orgflow-module": "people",
+                "x-orgflow-feature": "people.directory",
+                "x-orgflow-access": "permission:people.report.view"
+            }
+        },
+        "/api/v1/reports/employees/export": {
+            "get": {
+                "operationId": "peopleReportEmployeesExport",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "One grouping of the employee report as a CSV file",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "branch",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Branch ID"
+                    },
+                    {
+                        "in": "query",
+                        "name": "department",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Department ID (with its sub-departments)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "employment_type",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Employment type value (when HR is on)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "from",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "First day (YYYY-MM-DD, default 1 January this year)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "group",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "department (default), branch, job_title, ..."
+                    },
+                    {
+                        "in": "query",
+                        "name": "job_title",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Job title (exact, any case)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "to",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Last day (YYYY-MM-DD, default today)"
+                    }
+                ],
+                "tags": [
+                    "reports"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "text/csv": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "INVALID_FILTER"
+                    }
+                },
+                "x-orgflow-module": "people",
+                "x-orgflow-feature": "people.directory",
+                "x-orgflow-access": "permission:people.report.view"
+            }
+        },
         "/api/v1/requisitions": {
             "get": {
                 "operationId": "requisitionsList",
@@ -32892,6 +33283,35 @@
                     "parent_id"
                 ]
             },
+            "DepartmentFigure": {
+                "type": "object",
+                "properties": {
+                    "key": {
+                        "type": "string"
+                    },
+                    "label": {
+                        "type": "string"
+                    },
+                    "value": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "A number (decimal as text)."
+                    },
+                    "unit": {
+                        "$ref": "#/components/schemas/UnitEnum"
+                    },
+                    "currency": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "currency",
+                    "key",
+                    "label",
+                    "unit",
+                    "value"
+                ]
+            },
             "DepartmentPage": {
                 "type": "object",
                 "properties": {
@@ -32916,6 +33336,129 @@
                     "page",
                     "page_size",
                     "results"
+                ]
+            },
+            "DepartmentReport": {
+                "type": "object",
+                "properties": {
+                    "department": {
+                        "$ref": "#/components/schemas/DepartmentReportHeader"
+                    },
+                    "month": {
+                        "type": "string"
+                    },
+                    "from": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "to": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "includes_sub_departments": {
+                        "type": "boolean"
+                    },
+                    "sections": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/DepartmentReportSection"
+                        }
+                    },
+                    "unavailable": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "required": [
+                    "department",
+                    "from",
+                    "includes_sub_departments",
+                    "month",
+                    "sections",
+                    "to",
+                    "unavailable"
+                ]
+            },
+            "DepartmentReportChoices": {
+                "type": "object",
+                "properties": {
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ReportDepartmentChoice"
+                        }
+                    }
+                },
+                "required": [
+                    "results"
+                ]
+            },
+            "DepartmentReportHeader": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "code": {
+                        "type": "string"
+                    },
+                    "parent_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    },
+                    "head": {
+                        "type": "object",
+                        "additionalProperties": {},
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "code",
+                    "head",
+                    "id",
+                    "name",
+                    "parent_id"
+                ]
+            },
+            "DepartmentReportSection": {
+                "type": "object",
+                "properties": {
+                    "module": {
+                        "type": "string"
+                    },
+                    "key": {
+                        "type": "string"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "note": {
+                        "type": "string"
+                    },
+                    "path": {
+                        "type": "string"
+                    },
+                    "figures": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/DepartmentFigure"
+                        }
+                    }
+                },
+                "required": [
+                    "figures",
+                    "key",
+                    "module",
+                    "note",
+                    "path",
+                    "title"
                 ]
             },
             "DepartmentWrite": {
@@ -33377,6 +33920,105 @@
                     "employee_code",
                     "full_name",
                     "id"
+                ]
+            },
+            "EmployeeReport": {
+                "type": "object",
+                "properties": {
+                    "from": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "to": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "totals": {
+                        "$ref": "#/components/schemas/EmployeeReportTotals"
+                    },
+                    "dimensions": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/EmployeeReportDimension"
+                        }
+                    },
+                    "groups": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/components/schemas/EmployeeReportRow"
+                            }
+                        }
+                    }
+                },
+                "required": [
+                    "dimensions",
+                    "from",
+                    "groups",
+                    "to",
+                    "totals"
+                ]
+            },
+            "EmployeeReportDimension": {
+                "type": "object",
+                "properties": {
+                    "key": {
+                        "type": "string"
+                    },
+                    "label": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "key",
+                    "label"
+                ]
+            },
+            "EmployeeReportRow": {
+                "type": "object",
+                "properties": {
+                    "key": {
+                        "type": "string"
+                    },
+                    "label": {
+                        "type": "string"
+                    },
+                    "headcount": {
+                        "type": "integer"
+                    },
+                    "joiners": {
+                        "type": "integer"
+                    },
+                    "leavers": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "headcount",
+                    "joiners",
+                    "key",
+                    "label",
+                    "leavers"
+                ]
+            },
+            "EmployeeReportTotals": {
+                "type": "object",
+                "properties": {
+                    "headcount": {
+                        "type": "integer"
+                    },
+                    "joiners": {
+                        "type": "integer"
+                    },
+                    "leavers": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "headcount",
+                    "joiners",
+                    "leavers"
                 ]
             },
             "EmployeeSummary": {
@@ -39892,6 +40534,98 @@
                     "method"
                 ]
             },
+            "ReportDepartmentChoice": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "code": {
+                        "type": "string"
+                    },
+                    "parent_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "code",
+                    "id",
+                    "name",
+                    "parent_id"
+                ]
+            },
+            "ReportDescriptor": {
+                "type": "object",
+                "properties": {
+                    "key": {
+                        "type": "string"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "module": {
+                        "type": "string"
+                    },
+                    "module_name": {
+                        "type": "string"
+                    },
+                    "feature": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "permission": {
+                        "type": "string"
+                    },
+                    "path": {
+                        "type": "string",
+                        "description": "The web route that opens the report."
+                    },
+                    "filters": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "csv": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "csv",
+                    "description",
+                    "feature",
+                    "filters",
+                    "key",
+                    "module",
+                    "module_name",
+                    "path",
+                    "permission",
+                    "title"
+                ]
+            },
+            "ReportList": {
+                "type": "object",
+                "properties": {
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ReportDescriptor"
+                        }
+                    }
+                },
+                "required": [
+                    "results"
+                ]
+            },
             "Requisition": {
                 "type": "object",
                 "properties": {
@@ -42293,6 +43027,16 @@
                     "email",
                     "password"
                 ]
+            },
+            "UnitEnum": {
+                "enum": [
+                    "count",
+                    "days",
+                    "percent",
+                    "money"
+                ],
+                "type": "string",
+                "description": "* `count` - count\n* `days` - days\n* `percent` - percent\n* `money` - money"
             },
             "UnpaidClaim": {
                 "type": "object",

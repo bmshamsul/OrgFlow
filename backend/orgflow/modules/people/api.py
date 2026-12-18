@@ -10,6 +10,8 @@ import uuid
 from typing import Any
 
 from django.db.models import Count, F, Q, QuerySet
+from django.http import HttpResponse
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers
 from rest_framework.request import Request
@@ -20,6 +22,7 @@ from orgflow.common.api import (
     PAGE_PARAMS,
     body,
     choice_param,
+    date_param,
     page,
     paged,
     params,
@@ -33,7 +36,7 @@ from orgflow.modules.audit.interface import record
 from orgflow.modules.modules.interface import DeclaredAPIView, RequiresPermission
 from orgflow.modules.organization.interface import branch as find_branch
 from orgflow.modules.organization.interface import department as find_department
-from orgflow.modules.people import services
+from orgflow.modules.people import employee_report, services
 from orgflow.modules.people.models import Employee
 from orgflow.modules.people.selectors import (
     employees,
@@ -787,3 +790,103 @@ class EmployeeReactivateView(_PeopleView):
         target = _in(request, DEACTIVATE, employee_id)
         services.reactivate_employee(target.pk, actor=actor(request))
         return Response(_detail(request, target.pk))
+
+
+# --- employee report (RPT-01) -------------------------------------------------------------------
+
+REPORT_VIEW = "people.report.view"
+_REPORT_FIXED = {"from", "to", "department", "branch", "job_title"}
+_REPORT_DOC = params(
+    ("from", str, "First day (YYYY-MM-DD, default 1 January this year)"),
+    ("to", str, "Last day (YYYY-MM-DD, default today)"),
+    ("department", str, "Department ID (with its sub-departments)"),
+    ("branch", str, "Branch ID"),
+    ("job_title", str, "Job title (exact, any case)"),
+    ("employment_type", str, "Employment type value (when HR is on)"),
+)
+_ReportRow = inline_serializer(
+    "EmployeeReportRow",
+    {
+        "key": serializers.CharField(),
+        "label": serializers.CharField(),
+        "headcount": serializers.IntegerField(),
+        "joiners": serializers.IntegerField(),
+        "leavers": serializers.IntegerField(),
+    },
+)
+_EmployeeReport = inline_serializer(
+    "EmployeeReport",
+    {
+        "from": serializers.DateField(),
+        "to": serializers.DateField(),
+        "totals": inline_serializer(
+            "EmployeeReportTotals",
+            {
+                "headcount": serializers.IntegerField(),
+                "joiners": serializers.IntegerField(),
+                "leavers": serializers.IntegerField(),
+            },
+        ),
+        "dimensions": inline_serializer(
+            "EmployeeReportDimension",
+            {"key": serializers.CharField(), "label": serializers.CharField()},
+        ).__class__(many=True),
+        "groups": serializers.DictField(child=_ReportRow.__class__(many=True)),
+    },
+)
+
+
+def _employee_report(request: Request) -> dict[str, Any]:
+    allowed = _REPORT_FIXED | {d["key"] for d in employee_report.available_dimensions()}
+    found = query(request, allowed | {"group"})
+    today = dt.date.today()
+    first, last = employee_report.default_period(today)
+    start = date_param(found, "from") or first
+    end = date_param(found, "to") or last
+    extra = {k: v for k, v in found.items() if k not in _REPORT_FIXED | {"group"} and v != ""}
+    return employee_report.build(
+        reach=scope(request, REPORT_VIEW),
+        viewer=request.user,
+        start=start,
+        end=end,
+        department_id=uuid_param(found, "department"),
+        branch_id=uuid_param(found, "branch"),
+        job_title=found.get("job_title", "").strip(),
+        extra=extra,
+    )
+
+
+class EmployeeReportView(_PeopleView):
+    access = RequiresPermission(REPORT_VIEW)
+
+    @extend_schema(
+        operation_id="peopleReportEmployees",
+        summary="Headcount, joiners and leavers by department, branch, job title and type",
+        parameters=_REPORT_DOC,
+        responses={200: _EmployeeReport, 400: error_response("INVALID_FILTER")},
+    )
+    def get(self, request: Request) -> Response:
+        return Response(_employee_report(request))
+
+
+class EmployeeReportExportView(_PeopleView):
+    access = RequiresPermission(REPORT_VIEW)
+
+    @extend_schema(
+        operation_id="peopleReportEmployeesExport",
+        summary="One grouping of the employee report as a CSV file",
+        parameters=_REPORT_DOC
+        + params(("group", str, "department (default), branch, job_title, ...")),
+        responses={(200, "text/csv"): OpenApiTypes.STR, 400: error_response("INVALID_FILTER")},
+    )
+    def get(self, request: Request) -> HttpResponse:
+        report = _employee_report(request)
+        group = choice_param(
+            request.query_params, "group", [d["key"] for d in report["dimensions"]], "department"
+        )
+        response = HttpResponse(
+            employee_report.to_csv(report, group), content_type="text/csv; charset=utf-8"
+        )
+        response["Content-Disposition"] = f'attachment; filename="employees-by-{group}.csv"'
+        response["X-Content-Type-Options"] = "nosniff"
+        return response

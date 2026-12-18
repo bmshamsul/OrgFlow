@@ -24,3 +24,28 @@ class TasksConfig(AppConfig):
                 can_attach_to=policies.can_attach_to,
             ),
         )
+
+        from orgflow.modules.modules.interface import ReportDescriptor, register_report
+
+        register_report(
+            ReportDescriptor(
+                key="tasks.report",
+                title="Tasks",
+                module="tasks",
+                feature="tasks.reports",
+                permission="tasks.report.view",
+                description="Tasks by status, assignee, department or priority, with overdue.",
+                path="/tasks/report",
+                filters=("group", "department"),
+                csv=True,
+            )
+        )
+        from orgflow.modules.modules.interface import register_department_provider
+        from orgflow.modules.tasks import department_summary
+
+        register_department_provider(
+            "tasks",
+            department_summary.provider,
+            feature="tasks.tasks",
+            order=70,
+        )

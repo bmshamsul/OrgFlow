@@ -18,6 +18,7 @@ import "./styles/work.css";
 import "./styles/finance.css";
 import "./styles/sales.css";
 import "./styles/comm.css";
+import "./styles/reports.css";
 
 // Same-origin API: nginx proxies /api to the backend in production, Vite proxies it in development.
 configureApi();

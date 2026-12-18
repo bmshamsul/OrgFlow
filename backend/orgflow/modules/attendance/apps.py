@@ -16,3 +16,28 @@ class AttendanceConfig(AppConfig):
         register_attendance_source(
             "attendance", payroll_source.month_values, feature="attendance.reports"
         )
+
+        from orgflow.modules.modules.interface import ReportDescriptor, register_report
+
+        register_report(
+            ReportDescriptor(
+                key="attendance.monthly",
+                title="Attendance",
+                module="attendance",
+                feature="attendance.reports",
+                permission="attendance.report.view",
+                description="Days present, late, absent and on leave for a month, by group.",
+                path="/attendance/report",
+                filters=("month", "group", "department", "branch", "employee"),
+                csv=True,
+            )
+        )
+        from orgflow.modules.attendance import department_summary
+        from orgflow.modules.modules.interface import register_department_provider
+
+        register_department_provider(
+            "attendance",
+            department_summary.provider,
+            feature="attendance.reports",
+            order=20,
+        )

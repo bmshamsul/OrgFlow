@@ -54,6 +54,7 @@ import { CommunicationSection } from "../../../src/comm/MenuSection";
 import { financeAccess } from "../../../src/finance/access";
 import { salesAccess } from "../../../src/sales/access";
 import { hrAccess } from "../../../src/hr/access";
+import { mayOpenReportsHub } from "../../../src/reports/model";
 import { payrollAccess } from "../../../src/payroll/access";
 import { workAccess } from "../../../src/work/access";
 import { fullNameOf } from "../../../src/format";
@@ -89,6 +90,7 @@ export default function Profile() {
   const work = workAccess(me);
   const finance = financeAccess(me);
   const sales = salesAccess(me);
+  const reports = mayOpenReportsHub(me);
   const workflows = canManageWorkflows(me);
   const name = fullNameOf(me);
   const employee = me?.employee;
@@ -131,6 +133,20 @@ export default function Profile() {
           <ListRow icon={Building2} title={t("organization")} value={me?.organization?.name} />
         </ListGroup>
       </SectionCard>
+
+      {reports ? (
+        <SectionCard title={t("rptMenuTitle")} padded={false} testID="section-reports">
+          <ListGroup>
+            <ListRow
+              icon={FileBarChart}
+              title={t("rptMenuTitle")}
+              subtitle={t("rptMenuHint")}
+              onPress={() => router.push("/reports")}
+              testID="open-reports"
+            />
+          </ListGroup>
+        </SectionCard>
+      ) : null}
 
       <CommunicationSection />
 

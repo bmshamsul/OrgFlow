@@ -27,5 +27,9 @@ MANIFEST = ModuleManifest(
         PermissionSpec(
             "organization.branch.manage", "Create and edit branches.", category="management"
         ),
+        PermissionSpec(
+            "organization.report.view",
+            "View the department report: figures of each module for the people in scope.",
+        ),
     ),
 )

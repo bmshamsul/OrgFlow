@@ -401,6 +401,21 @@ describe("users", () => {
     expect(fake.calls("POST", /\/link-employee$/)[0]?.body).toEqual({ employee_id: null });
   });
 
+  it("reads every page: a permission after the first hundred can still be chosen", async () => {
+    fake.permissions = Array.from({ length: 126 }, (_, i) => ({
+      code: `m.thing${String(i).padStart(3, "0")}.view`,
+      description: `Thing ${i}`,
+      sensitive: false,
+    }));
+    await openArea("admin-users");
+    await fireEvent.press(await screen.findByTestId("user-omar@example.invalid"));
+    await fireEvent.press(await screen.findByTestId("effective-permission"));
+    await fireEvent.changeText(await screen.findByTestId("picker-effective-search"), "thing125");
+    await fireEvent.press(await screen.findByTestId("picker-effective-option-m.thing125.view"));
+    expect(await screen.findByTestId("effective-result")).toBeTruthy();
+    expect(fake.calls("GET", /\/permissions\?.*page=2/).length).toBeGreaterThan(0);
+  });
+
   it("gives an access level and checks what the account can reach", async () => {
     fake.permissions = [
       { code: "people.employee.view", description: "View employees", sensitive: false },

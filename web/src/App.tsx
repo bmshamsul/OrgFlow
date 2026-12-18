@@ -13,6 +13,9 @@ import { ApprovalDetail, ApprovalsPage } from "./pages/Approvals";
 import { ApprovalWorkflowsPage } from "./pages/ApprovalWorkflows";
 import { CorrectionPage, MyAttendance } from "./pages/Attendance";
 import { AttendanceSettings } from "./pages/AttendanceAdmin";
+import { DepartmentReport } from "./pages/DepartmentReport";
+import { EmployeeReport } from "./pages/EmployeeReport";
+import { ReportsHub } from "./pages/Reports";
 import { AttendanceReport } from "./pages/AttendanceReport";
 import { TeamAttendance } from "./pages/AttendanceTeam";
 import { LeaveApplicationPage, LeaveRequest, MyLeave } from "./pages/Leave";
@@ -102,6 +105,9 @@ function AppRoutes() {
             </Guard>
           }
         />
+        <Route path="reports" element={<ReportsHub />} />
+        <Route path="reports/employees" element={<EmployeeReport />} />
+        <Route path="reports/departments" element={<DepartmentReport />} />
         <Route path="attendance" element={<MyAttendance />} />
         <Route path="attendance/team" element={<TeamAttendance />} />
         <Route path="attendance/report" element={<AttendanceReport />} />

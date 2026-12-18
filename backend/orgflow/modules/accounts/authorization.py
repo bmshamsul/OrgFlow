@@ -317,6 +317,11 @@ class ScopePermissionChecker:
             log_sensitive_denial(user, code)
         return allowed
 
+    def holds(self, user: Any, code: str) -> bool:
+        """The same answer without a denial entry in the security log: for screens that only
+        ask what to show (the reports hub), where "no" is the normal case."""
+        return not resolve(user, code).empty
+
 
 def is_sensitive(code: str) -> bool:
     registry = current().registry

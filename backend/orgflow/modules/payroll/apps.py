@@ -30,3 +30,29 @@ class PayrollConfig(AppConfig):
                 can_attach_to=policies.can_attach_import,
             ),
         )
+
+        from orgflow.modules.modules.interface import ReportDescriptor, register_report
+
+        register_report(
+            ReportDescriptor(
+                key="payroll.reports",
+                title="Payroll",
+                module="payroll",
+                feature="payroll.reports",
+                permission="payroll.report.view",
+                description="Run totals by department, branch and component; month over month.",
+                path="/payroll/reports",
+                filters=("run", "group"),
+                csv=True,
+            )
+        )
+        from orgflow.modules.modules.interface import register_department_provider
+        from orgflow.modules.payroll import department_summary
+
+        register_department_provider(
+            "payroll",
+            department_summary.provider,
+            feature="payroll.reports",
+            permission="payroll.report.view",
+            order=90,
+        )

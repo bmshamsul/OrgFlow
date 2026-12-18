@@ -22,3 +22,28 @@ class RequisitionsConfig(AppConfig):
                 can_attach_to=policies.can_attach_to,
             ),
         )
+
+        from orgflow.modules.modules.interface import ReportDescriptor, register_report
+
+        register_report(
+            ReportDescriptor(
+                key="requisitions.report",
+                title="Requisitions",
+                module="requisitions",
+                feature="requisitions.reports",
+                permission="requisitions.report.view",
+                description="Requests by status, type and department.",
+                path="/requisitions/report",
+                filters=("group", "department"),
+                csv=True,
+            )
+        )
+        from orgflow.modules.modules.interface import register_department_provider
+        from orgflow.modules.requisitions import department_summary
+
+        register_department_provider(
+            "requisitions",
+            department_summary.provider,
+            feature="requisitions.requests",
+            order=60,
+        )

@@ -23,3 +23,28 @@ class FinanceConfig(AppConfig):
                 can_attach_to=policies.can_attach_to,
             ),
         )
+
+        from orgflow.modules.modules.interface import ReportDescriptor, register_report
+
+        register_report(
+            ReportDescriptor(
+                key="finance.reports",
+                title="Expenses and budgets",
+                module="finance",
+                feature="finance.reports",
+                permission="finance.report.view",
+                description="Expenses, unpaid claims, budgets against spending and advances.",
+                path="/finance/reports",
+                filters=("period", "group", "department"),
+                csv=True,
+            )
+        )
+        from orgflow.modules.finance import department_summary
+        from orgflow.modules.modules.interface import register_department_provider
+
+        register_department_provider(
+            "finance",
+            department_summary.provider,
+            feature="finance.expenses",
+            order=50,
+        )

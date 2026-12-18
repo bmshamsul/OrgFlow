@@ -21,3 +21,19 @@ class SalesConfig(AppConfig):
                     can_attach_to=policies.can_attach_to,
                 ),
             )
+
+        from orgflow.modules.modules.interface import ReportDescriptor, register_report
+
+        register_report(
+            ReportDescriptor(
+                key="sales.reports",
+                title="Quotations and invoices",
+                module="sales",
+                feature="sales.reports",
+                permission="sales.report.view",
+                description="Quotations, invoices, receivables by age and sales for a period.",
+                path="/sales/reports",
+                filters=("period", "party", "owner"),
+                csv=True,
+            )
+        )

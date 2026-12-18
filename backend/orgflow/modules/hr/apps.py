@@ -8,8 +8,9 @@ class HrConfig(AppConfig):
 
     def ready(self) -> None:
         from orgflow.modules.files.interface import FileAccessPolicy, register_policy
-        from orgflow.modules.hr import history, onboarding, policies
+        from orgflow.modules.hr import history, onboarding, policies, report_dimension
         from orgflow.modules.modules.interface import subscribe
+        from orgflow.modules.people.interface import register_dimension
 
         register_policy(
             "hr.document",
@@ -33,3 +34,10 @@ class HrConfig(AppConfig):
         )
         subscribe("people.employee_changed", module="hr")(history.on_employee_changed)
         subscribe("people.employee_changed", module="hr")(onboarding.on_employee_created)
+        register_dimension(
+            "employment_type",
+            "Employment type",
+            report_dimension.employment_type,
+            module="hr",
+            feature="hr.profiles",
+        )

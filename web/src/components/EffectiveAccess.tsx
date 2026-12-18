@@ -1,13 +1,9 @@
-import {
-  permissionsList,
-  usersEffectiveAccess,
-  usersList,
-  type ScopeSet,
-} from "@orgflow/api-client";
+import { usersEffectiveAccess, usersList, type ScopeSet } from "@orgflow/api-client";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { call } from "../api";
+import { loadAllPermissions } from "../data";
 import { permissionTitle } from "../format";
 import { t } from "../strings";
 import { Combobox } from "./Combobox";
@@ -36,7 +32,7 @@ export function EffectiveAccess({ userId }: { userId?: string }) {
   });
   const permissions = useQuery({
     queryKey: ["permissions"],
-    queryFn: () => call(permissionsList({ query: { page_size: 100 } })),
+    queryFn: loadAllPermissions,
   });
   const result = useQuery({
     queryKey: ["effective", selectedUser, permission],
@@ -65,7 +61,7 @@ export function EffectiveAccess({ userId }: { userId?: string }) {
           label={t("permission")}
           value={permission}
           onChange={setPermission}
-          options={(permissions.data?.results ?? []).map((p) => ({
+          options={(permissions.data ?? []).map((p) => ({
             value: p.code,
             label: permissionTitle(p.description, p.code),
             keywords: p.code,

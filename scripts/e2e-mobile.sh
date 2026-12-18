@@ -378,4 +378,22 @@ echo "== flow: messages: two colleagues write to each other, signing out and in"
 "$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e PASSWORD="$PASSWORD" -e OTHER_EMAIL="$ADMIN_EMAIL" -e API="http://127.0.0.1:$API_PORT" message-exchange.yaml
 echo "== flow: calendar: an employee accepts an invitation to an event"
 "$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e PASSWORD="$PASSWORD" calendar-invitation.yaml
+# Reports (Phase 8): a department head. The employee (E00003) moves into a department of their own (no
+# sub-departments, so the department report opens at once), becomes its head and gets the report
+# levels at department scope. Last on purpose: nothing after it depends on where E00003 works.
+ORGFLOW_DB_USER=orgflow_migrator manage shell -v0 -c "
+from orgflow.modules.accounts.models import Permission, Role, RolePermission, User, UserRole
+from orgflow.modules.organization import interface as org
+from orgflow.modules.people.models import Employee
+head = User.objects.get(email='$LEAVE_EMAIL')
+team = org.create_department({'name': 'Maestro Reports Team', 'code': 'MRT'})
+Employee.objects.filter(pk=head.employee_id).update(department=team)
+org.update_department(team.pk, {'head_id': str(head.employee_id)})
+role = Role.objects.create(name='Reports head e2e', description='Employee and department reports of the own department')
+for code in ('organization.report.view', 'people.report.view'):
+    RolePermission.objects.create(role=role, permission=Permission.objects.get(code=code), scope='department')
+UserRole.objects.create(user=head, role=role)
+print('department Maestro Reports Team; head $LEAVE_EMAIL')"
+echo "== flow: reports: a department head opens the reports hub and the department report"
+"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e PASSWORD="$PASSWORD" department-report.yaml
 echo "== all mobile E2E flows passed; screenshots in $OUT"

@@ -93,6 +93,8 @@ LEVELS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
         "Everyone in their department and its sub-departments, in every branch.",
         (
             ("people.employee.view", "department"),
+            ("organization.report.view", "department"),
+            ("people.report.view", "department"),
             ("leave.application.view", "department"),
             ("leave.application.approve", "department"),
             ("leave.balance.view", "department"),
@@ -142,6 +144,8 @@ LEVELS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
         "Everyone working in their branch; approves their leave.",
         (
             ("people.employee.view", "branch"),
+            ("organization.report.view", "branch"),
+            ("people.report.view", "branch"),
             ("leave.application.view", "branch"),
             ("leave.application.approve", "branch"),
             ("leave.application.manage", "branch"),
@@ -187,6 +191,7 @@ LEVELS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
         "All employees, personal details and leave administration.",
         (
             ("people.employee.view", "organization"),
+            ("people.report.view", "organization"),
             ("people.employee.view_personal", "organization"),
             ("people.employee.create", "organization"),
             ("people.employee.update", "organization"),
@@ -302,6 +307,8 @@ LEVELS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
         "add organization events.",
         (
             ("people.employee.view", "organization"),
+            ("organization.report.view", "organization"),
+            ("people.report.view", "organization"),
             ("leave.application.view", "organization"),
             ("leave.balance.view", "organization"),
             ("leave.report.view", "organization"),

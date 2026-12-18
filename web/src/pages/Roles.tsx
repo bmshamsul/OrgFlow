@@ -1,5 +1,4 @@
 import {
-  permissionsList,
   rolesCreate,
   rolesDeactivate,
   rolesDelete,
@@ -37,6 +36,7 @@ import {
   type Reach,
 } from "../access";
 import { ApiError, call } from "../api";
+import { loadAllPermissions } from "../data";
 import { ConfirmDialog } from "../components/Dialog";
 import { Menu, MenuItem } from "../components/Menu";
 import { useToast } from "../components/Toast";
@@ -172,7 +172,7 @@ export function RoleEditor() {
   const queryClient = useQueryClient();
   const permissions = useQuery({
     queryKey: ["permissions"],
-    queryFn: () => call(permissionsList({ query: { page_size: 100 } })),
+    queryFn: loadAllPermissions,
   });
   const role = useQuery({
     queryKey: ["role", id],
@@ -204,7 +204,7 @@ export function RoleEditor() {
     setModel({ ...model, rights });
   };
 
-  const permissionList = permissions.data?.results ?? [];
+  const permissionList = permissions.data ?? [];
   const grants = toGrants(model, permissionList);
   const save = useMutation({
     mutationFn: () => {

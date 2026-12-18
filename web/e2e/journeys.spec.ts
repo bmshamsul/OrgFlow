@@ -3559,3 +3559,59 @@ test("communication pages fit a phone-sized screen and keep their contrast in da
   await expectAccessible(hr);
   await hr.context().close();
 });
+
+// --- Phase 8: the reports hub and the department report -----------------------------------------------
+
+test("a department head finds the reports hub, the employee report and the department report", async ({
+  browser,
+  problems,
+}) => {
+  const head = await signedInPage(browser, MANAGER, problems);
+  await goTo(head, "Reports");
+  await expect(head.getByRole("heading", { name: "Reports", level: 1 })).toBeVisible();
+  // Reports of modules that are off or whose permission is not held are not listed.
+  await expect(head.getByRole("link", { name: "Open Employees" })).toBeVisible();
+  await expect(head.getByRole("link", { name: "Open Department report" })).toBeVisible();
+  await expect(head.getByRole("link", { name: /Open Payroll/ })).toHaveCount(0);
+  await head.getByRole("searchbox", { name: "Search reports" }).fill("zzzz");
+  await expect(head.getByText("No report matches your search")).toBeVisible();
+  await head.getByRole("searchbox", { name: "Search reports" }).fill("");
+  await expectAccessible(head);
+
+  // The employee report: the department's people, grouped, with a CSV.
+  await head.getByRole("link", { name: "Open Employees" }).click();
+  await expect(head.getByRole("heading", { name: "Employee report", level: 1 })).toBeVisible();
+  await expect(head.getByRole("columnheader", { name: "Headcount" })).toBeVisible();
+  await head.getByRole("radio", { name: "Branch" }).check();
+  await expect(head.getByRole("columnheader", { name: "Branch" })).toBeVisible();
+  const download = head.waitForEvent("download");
+  await head.getByRole("button", { name: "Download CSV" }).click();
+  expect((await download).suggestedFilename()).toBe("employees-by-branch.csv");
+  await expectAccessible(head);
+
+  // The department report: opens the one department in reach; People is always there.
+  await goTo(head, "Reports");
+  await head.getByRole("link", { name: "Open Department report" }).click();
+  await expect(head.getByRole("heading", { name: "Department report", level: 1 })).toBeVisible();
+  await expect(head.getByRole("heading", { name: "People", level: 2 })).toBeVisible();
+  await expect(head.getByText("People now")).toBeVisible();
+  await expect(head.getByRole("heading", { name: "Payroll", level: 2 })).toHaveCount(0);
+  const csv = head.waitForEvent("download");
+  await head.getByRole("button", { name: "Download CSV" }).click();
+  expect((await csv).suggestedFilename()).toMatch(/^department-\d{4}-\d{2}\.csv$/);
+  expect(await overflowsPage(head), "the department report overflows the page").toBe(false);
+  await expectAccessible(head);
+  await head.context().close();
+
+  // Someone without a report permission has no Reports entry and a direct address is not found.
+  const employee = await signedInPage(browser, JUNIOR, problems);
+  await openNavigation(employee);
+  await expect(
+    employee
+      .getByRole("navigation", { name: "Main navigation" })
+      .getByRole("link", { name: "Reports", exact: true }),
+  ).toHaveCount(0);
+  await employee.goto("/reports/departments");
+  await expect(employee.getByText(/not found/i).first()).toBeVisible();
+  await employee.context().close();
+});

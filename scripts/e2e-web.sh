@@ -149,6 +149,10 @@ for email, name, person, role, branch, department in (
     Employee.objects.filter(pk=person.pk).update(branch=branch, department=department, first_name=name.split()[0], last_name=name.split()[1])
     user = User.objects.create(email=email, display_name=name, password=password, employee=person)
     UserRole.objects.create(user=user, role=role)
+# Reports journey (Phase 8): the manager also heads their department for the reports hub (union with
+# the levels above): the employee report and the department report, both limited to the department.
+report_head = leave_role('E2E report head', [('organization.report.view', 'department'), ('people.report.view', 'department')])
+UserRole.objects.create(user=User.objects.get(email='manager@example.invalid'), role=report_head)
 # Background jobs journey (P2-E): one failed job to list and retry (no worker runs in the journeys).
 from orgflow.common import clock
 from orgflow.modules.jobs.models import Job

@@ -2,7 +2,6 @@
  * editor (templates, who they can see, what they can do, areas, a summary sentence). The editor
  * saves the same grants the web editor does (access.ts). */
 import {
-  permissionsList,
   rolesCreate,
   rolesDeactivate,
   rolesDelete,
@@ -53,6 +52,7 @@ import {
   type Reach,
 } from "./access";
 import { call, errorText, fieldErrors, useLoad, type Outcome } from "./api";
+import { loadAllPermissions } from "./data";
 import { flash, takeFlash } from "./flash";
 import { can } from "./permissions";
 
@@ -168,10 +168,7 @@ const REACH_LABEL: Record<Reach, [MessageKey, MessageKey]> = {
 export function RoleEditor({ creating = false }: { creating?: boolean }) {
   const params = useLocalSearchParams<{ id?: string }>();
   const id = creating ? "" : String(params.id ?? "");
-  const permissions = useLoad(async () => {
-    const result = await call(permissionsList({ query: { page_size: 100 } }));
-    return result.ok ? { ok: true as const, data: result.data.results } : result;
-  }, "permissions");
+  const permissions = useLoad(loadAllPermissions, "permissions");
   const role = useLoad(() => call(rolesGet({ path: { role_id: id } })), id, !creating);
   const waiting =
     (!creating && role.loading && !role.data) || (permissions.loading && !permissions.data);

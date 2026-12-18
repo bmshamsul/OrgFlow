@@ -1,0 +1,77 @@
+# Reports (Phase 8): a department head opens Me > Reports, finds the department report and the employee
+# report, opens the department report (their one department opens at once) and sees the People section
+# with the department's name; payroll is not listed. Run last by scripts/e2e-mobile.sh, which makes the
+# employee head of "Maestro Reports Team" and gives the report levels at department scope.
+# Env: SERVER, HOST, EMAIL and PASSWORD (the department head).
+appId: dev.orgflow.mobile
+---
+- launchApp:
+    clearState: true
+- runFlow: connect-and-sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: "section-profile"
+    timeout: 20000
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: "section-profile"
+      - extendedWaitUntil:
+          visible:
+            id: "me"
+          timeout: 5000
+- scrollUntilVisible:
+    element:
+      id: "open-reports"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "open-reports"
+- extendedWaitUntil:
+    visible:
+      id: "reports-hub"
+    timeout: 15000
+- extendedWaitUntil:
+    visible:
+      id: "open-report-organization.departments"
+    timeout: 15000
+- assertVisible:
+    id: "open-report-people.employees"
+- assertNotVisible:
+    id: "open-report-payroll.reports"
+- takeScreenshot: reports-10-hub
+- tapOn:
+    id: "open-report-organization.departments"
+- extendedWaitUntil:
+    visible:
+      id: "department-report"
+    timeout: 15000
+- extendedWaitUntil:
+    visible:
+      id: "report-header"
+    timeout: 20000
+- assertVisible: "Maestro Reports Team"
+- assertVisible:
+    id: "report-section-people"
+- assertVisible: "People now"
+- assertNotVisible:
+    id: "report-section-payroll"
+- takeScreenshot: reports-20-department
+- back
+- extendedWaitUntil:
+    visible:
+      id: "reports-hub"
+    timeout: 10000
+- tapOn:
+    id: "open-report-people.employees"
+- extendedWaitUntil:
+    visible:
+      id: "employee-report"
+    timeout: 15000
+- extendedWaitUntil:
+    visible:
+      id: "report-totals"
+    timeout: 20000
+- assertVisible: "Headcount"
+- takeScreenshot: reports-30-employees

@@ -1009,11 +1009,55 @@ export type Department = {
     is_active: boolean;
 };
 
+export type DepartmentFigure = {
+    key: string;
+    label: string;
+    /**
+     * A number (decimal as text).
+     */
+    value: string | null;
+    unit: UnitEnum;
+    currency: string;
+};
+
 export type DepartmentPage = {
     count: number;
     page: number;
     page_size: number;
     results: Array<Department>;
+};
+
+export type DepartmentReport = {
+    department: DepartmentReportHeader;
+    month: string;
+    from: string;
+    to: string;
+    includes_sub_departments: boolean;
+    sections: Array<DepartmentReportSection>;
+    unavailable: Array<string>;
+};
+
+export type DepartmentReportChoices = {
+    results: Array<ReportDepartmentChoice>;
+};
+
+export type DepartmentReportHeader = {
+    id: string;
+    name: string;
+    code: string;
+    parent_id: string | null;
+    head: {
+        [key: string]: unknown;
+    } | null;
+};
+
+export type DepartmentReportSection = {
+    module: string;
+    key: string;
+    title: string;
+    note: string;
+    path: string;
+    figures: Array<DepartmentFigure>;
 };
 
 export type DepartmentWrite = {
@@ -1159,6 +1203,35 @@ export type EmployeeRef = {
     id: string;
     employee_code: string;
     full_name: string;
+};
+
+export type EmployeeReport = {
+    from: string;
+    to: string;
+    totals: EmployeeReportTotals;
+    dimensions: Array<EmployeeReportDimension>;
+    groups: {
+        [key: string]: Array<EmployeeReportRow>;
+    };
+};
+
+export type EmployeeReportDimension = {
+    key: string;
+    label: string;
+};
+
+export type EmployeeReportRow = {
+    key: string;
+    label: string;
+    headcount: number;
+    joiners: number;
+    leavers: number;
+};
+
+export type EmployeeReportTotals = {
+    headcount: number;
+    joiners: number;
+    leavers: number;
 };
 
 export type EmployeeSummary = {
@@ -3283,6 +3356,33 @@ export type ReimbursementPay = {
     note?: string;
 };
 
+export type ReportDepartmentChoice = {
+    id: string;
+    name: string;
+    code: string;
+    parent_id: string | null;
+};
+
+export type ReportDescriptor = {
+    key: string;
+    title: string;
+    description: string;
+    module: string;
+    module_name: string;
+    feature: string | null;
+    permission: string;
+    /**
+     * The web route that opens the report.
+     */
+    path: string;
+    filters: Array<string>;
+    csv: boolean;
+};
+
+export type ReportList = {
+    results: Array<ReportDescriptor>;
+};
+
 export type Requisition = {
     /**
      * Requisition type
@@ -4027,6 +4127,14 @@ export type TokenRequest = {
     password: string;
     device_label?: string;
 };
+
+/**
+ * * `count` - count
+ * * `days` - days
+ * * `percent` - percent
+ * * `money` - money
+ */
+export type UnitEnum = 'count' | 'days' | 'percent' | 'money';
 
 export type UnpaidClaim = {
     id: string;
@@ -13755,6 +13863,192 @@ export type ReferenceDataResponses = {
 };
 
 export type ReferenceDataResponse = ReferenceDataResponses[keyof ReferenceDataResponses];
+
+export type ReportsListData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/reports';
+};
+
+export type ReportsListResponses = {
+    200: ReportList;
+};
+
+export type ReportsListResponse = ReportsListResponses[keyof ReportsListResponses];
+
+export type DepartmentReportChoicesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/reports/departments';
+};
+
+export type DepartmentReportChoicesResponses = {
+    200: DepartmentReportChoices;
+};
+
+export type DepartmentReportChoicesResponse = DepartmentReportChoicesResponses[keyof DepartmentReportChoicesResponses];
+
+export type DepartmentReportData = {
+    body?: never;
+    path: {
+        department_id: string;
+    };
+    query?: {
+        /**
+         * Month as YYYY-MM (default: this month)
+         */
+        month?: string;
+    };
+    url: '/api/v1/reports/departments/{department_id}';
+};
+
+export type DepartmentReportErrors = {
+    /**
+     * INVALID_FILTER
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type DepartmentReportError = DepartmentReportErrors[keyof DepartmentReportErrors];
+
+export type DepartmentReportResponses = {
+    200: DepartmentReport;
+};
+
+export type DepartmentReportResponse = DepartmentReportResponses[keyof DepartmentReportResponses];
+
+export type DepartmentReportExportData = {
+    body?: never;
+    path: {
+        department_id: string;
+    };
+    query?: {
+        /**
+         * Month as YYYY-MM (default: this month)
+         */
+        month?: string;
+    };
+    url: '/api/v1/reports/departments/{department_id}/export';
+};
+
+export type DepartmentReportExportErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type DepartmentReportExportError = DepartmentReportExportErrors[keyof DepartmentReportExportErrors];
+
+export type DepartmentReportExportResponses = {
+    200: string;
+};
+
+export type DepartmentReportExportResponse = DepartmentReportExportResponses[keyof DepartmentReportExportResponses];
+
+export type PeopleReportEmployeesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Branch ID
+         */
+        branch?: string;
+        /**
+         * Department ID (with its sub-departments)
+         */
+        department?: string;
+        /**
+         * Employment type value (when HR is on)
+         */
+        employment_type?: string;
+        /**
+         * First day (YYYY-MM-DD, default 1 January this year)
+         */
+        from?: string;
+        /**
+         * Job title (exact, any case)
+         */
+        job_title?: string;
+        /**
+         * Last day (YYYY-MM-DD, default today)
+         */
+        to?: string;
+    };
+    url: '/api/v1/reports/employees';
+};
+
+export type PeopleReportEmployeesErrors = {
+    /**
+     * INVALID_FILTER
+     */
+    400: ErrorResponse;
+};
+
+export type PeopleReportEmployeesError = PeopleReportEmployeesErrors[keyof PeopleReportEmployeesErrors];
+
+export type PeopleReportEmployeesResponses = {
+    200: EmployeeReport;
+};
+
+export type PeopleReportEmployeesResponse = PeopleReportEmployeesResponses[keyof PeopleReportEmployeesResponses];
+
+export type PeopleReportEmployeesExportData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Branch ID
+         */
+        branch?: string;
+        /**
+         * Department ID (with its sub-departments)
+         */
+        department?: string;
+        /**
+         * Employment type value (when HR is on)
+         */
+        employment_type?: string;
+        /**
+         * First day (YYYY-MM-DD, default 1 January this year)
+         */
+        from?: string;
+        /**
+         * department (default), branch, job_title, ...
+         */
+        group?: string;
+        /**
+         * Job title (exact, any case)
+         */
+        job_title?: string;
+        /**
+         * Last day (YYYY-MM-DD, default today)
+         */
+        to?: string;
+    };
+    url: '/api/v1/reports/employees/export';
+};
+
+export type PeopleReportEmployeesExportErrors = {
+    /**
+     * INVALID_FILTER
+     */
+    400: ErrorResponse;
+};
+
+export type PeopleReportEmployeesExportError = PeopleReportEmployeesExportErrors[keyof PeopleReportEmployeesExportErrors];
+
+export type PeopleReportEmployeesExportResponses = {
+    200: string;
+};
+
+export type PeopleReportEmployeesExportResponse = PeopleReportEmployeesExportResponses[keyof PeopleReportEmployeesExportResponses];
 
 export type RequisitionsListData = {
     body?: never;

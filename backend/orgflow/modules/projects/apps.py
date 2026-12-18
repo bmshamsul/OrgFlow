@@ -23,3 +23,28 @@ class ProjectsConfig(AppConfig):
                 can_assign=taskcontext.can_assign,
             ),
         )
+
+        from orgflow.modules.modules.interface import ReportDescriptor, register_report
+
+        register_report(
+            ReportDescriptor(
+                key="projects.report",
+                title="Projects",
+                module="projects",
+                feature="projects.reports",
+                permission="projects.report.view",
+                description="Projects by status, with progress and overdue work.",
+                path="/projects/report",
+                filters=("status", "department"),
+                csv=True,
+            )
+        )
+        from orgflow.modules.modules.interface import register_department_provider
+        from orgflow.modules.projects import department_summary
+
+        register_department_provider(
+            "projects",
+            department_summary.provider,
+            feature="projects.projects",
+            order=80,
+        )
