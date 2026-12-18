@@ -3,8 +3,8 @@
 Test server: the web address in `~/Desktop/OrgFlow-test-environment.txt` (also the Android server address). Company: Meghna Trading Ltd.
 Passwords are in that file; every email ends with `@meghna.test`.
 
-This is the one test-case document of Phase 8. Each part of the phase adds its own section below; **Part 1 (reports hub, employee report
-and department report)** is the first. Every case names the screen action and, in brackets, the API route behind it. A case passes only if the
+This is the one test-case document of Phase 8. Each part of the phase adds its own section below: **Part 1 (reports hub, employee report
+and department report)** and **Part 2 (hardening: what you can see of speed, access and safety)**. Every case names the screen action and, in brackets, the API route behind it. A case passes only if the
 *result* matches; the route is a hint, not part of the expectation.
 
 ## Part 1: Reports hub, employee report (RPT-01) and department report (RPT-10)
@@ -174,3 +174,81 @@ For the Payroll and Leave sections, sign in as `admin@meghna.test`, open Adminis
 - Reports across all departments in one table, charts, scheduled or e-mailed reports, and report downloads other than CSV.
 - Payroll reports on the phone: the hub lists them as "Open it on the web".
 - Per-person drill-down from a department report (a department report never lists people).
+
+---
+
+## Part 2: Hardening (speed, access, safe files and exports, audit, upgrade checks)
+
+Nothing in this part is a new screen. These are the checks that the release is safe to hand over: big lists stay fast, the Administrator sees no
+business data, an Employee sees only their own data, files and exports cannot be abused, secrets stay out of the audit log, and the install
+checks cover every part of the system. The automated version of each check is named in `docs/planning/phase-8-hardening.md`.
+
+Accounts as in Part 1: `admin@` (Administrator), `chairman@`, `hr.head@` (HR Manager, Payroll Officer), `payroll@`, `ho.sales@`, `ctg.ops@`
+(Employee only), all `@meghna.test`. Leave, Attendance, Payroll, Finance, Sales, Requisitions, Tasks, Projects and Forms are on, as in Part 1.
+
+### J. The Administrator sees no business data (`admin@`)
+
+| # | Steps | Expected result |
+|---|---|---|
+| J1 | Sign in on the web. Type `/payroll/runs`, then `/payroll/inputs`, `/leave/team`, `/attendance/team`, `/finance/reimbursements`, `/sales/invoices`, `/sales/customers`, `/reports/employees`, one after the other. | "Page not found" every time. |
+| J2 | Open **People** and open any person. | Name, job title, department, branch, work email and phone, manager. There is **no** Pay tab, no Leave tab, no HR or Documents tab, and no personal email or personal phone. |
+| J3 | Open **Administration > Access levels** and create a level "Payroll test" that includes payroll rights. Then open **Users**, open `admin@` and try to give yourself that level. | You cannot give yourself a level; the screen refuses. (The Administrator keeps only installation rights, and nobody gives themselves new rights.) |
+| J4 | Open **Administration > Audit log** and find an entry of a salary change (made in K3 below, as `hr.head@`). Expand it. | The change is listed; the salary values read `***`. |
+| J5 | On the phone sign in as `admin@` and open Me. | An **Administration** section (users, access levels, modules, audit log and so on). No Payroll, Leave approvals, Finance, Sales or Reports section. |
+
+### K. Access is limited to what the level allows
+
+| # | Account | Steps | Expected result |
+|---|---|---|---|
+| K1 | `ctg.ops@` | Open **People**. Search for `Tanvir`. | Only their own record is listed. The search finds nobody else. |
+| K2 | `ctg.ops@` | Copy the address of a colleague's page from `chairman@` (People > a person; the address ends in a long id). Open it while signed in as `ctg.ops@`. | "Page not found". |
+| K3 | `hr.head@` | Open a person in Human Resources > **Pay** tab > set a new salary from the first day of next month. | Saved. Then, as `admin@`, J4 shows the entry with `***` for the amounts. |
+| K4 | `ctg.ops@` | Open **Leave**. Then type `/leave/team`, `/payroll/runs`, `/finance/expenses/team`. | **Leave** shows their own balances and applications only. The three addresses answer "Page not found". |
+| K5 | `ctg.ops@` | Open **Attendance** and **My payslips**. | Only their own days and their own published payslips. |
+| K6 | `ctg.ops@` on the phone | Open the **People** tab, then Me. | People shows only themselves. Me has no Administration, Reports or Payroll runs section. |
+
+### L. Files cannot be opened by the wrong person
+
+| # | Steps | Expected result |
+|---|---|---|
+| L1 | As `ctg.ops@` apply for leave and attach a PDF. Open the application and note the address of the attachment's download link. | The attachment opens for them. |
+| L2 | Sign in as `ho.sales@` (no relation to that person) and open the same address. | The browser shows a "File not found" message. No file is sent. |
+| L3 | Sign out and open the same address. | You are asked to sign in ("Not authenticated"). |
+| L4 | Sign in as the person's line manager (`ctg.manager@`) and open the application. | The attachment opens. |
+| L5 | As `admin@` open the same address. | "File not found": the Administrator does not read business files. |
+
+### M. A spreadsheet cannot run what a report contains
+
+| # | Steps | Expected result |
+|---|---|---|
+| M1 | As `admin@` rename the department **Operations** to `=1+1 Operations` (Administration or Organization > Departments). | Saved. |
+| M2 | As `chairman@` download these CSV files, grouped by department where there is a grouping: Employees (Reports > Employees), Department report, Leave report, Attendance report, Expenses report, Requisitions report, Tasks report. Open each in a text editor. | In every file the cell reads `'=1+1 Operations` (a leading apostrophe), never `=1+1 Operations`. |
+| M3 | Open one of the files in a spreadsheet program. | The cell shows the text `=1+1 Operations`; nothing is calculated. Negative amounts such as `-120.00` are still plain numbers. |
+| M4 | Rename the department back to **Operations**. | Saved. |
+
+### N. Speed of big lists
+
+You do not need a big company to check this: the checks run on a separate throwaway database named `orgflow_perf` (500 employees, a year of
+leave and attendance, 12 payroll runs, 2,000 expense claims, 3,000 invoices, 1,000 quotations, 20,000 messages). Your own test server is not used.
+
+| # | Steps | Expected result |
+|---|---|---|
+| N1 | In a terminal: `cd /Users/shamsul/Developments/OrgFlow && scripts/perf.sh` (about 5 minutes; it drops and recreates only `orgflow_perf`). | It prints one table. |
+| N2 | Look at the last column of both tables. | Every row says `yes` (95 of 100 requests faster than 500 ms). No row says `NO`. |
+| N3 | Look at the **Note** column. | Empty for every list: a list of 30 rows does not ask the database more questions than a list of 3. A line starting `PER-ROW` would be a defect. |
+| N4 | Look at the slowest rows. | The attendance monthly report (500 people, one month) is the slowest, about a quarter of a second. Most rows are under 30 ms. |
+
+### O. The install checks cover every part
+
+| # | Steps | Expected result |
+|---|---|---|
+| O1 | On the machine that runs a server, in `backend`: `ORGFLOW_ENV=development ORGFLOW_DB_NAME=<database> ORGFLOW_DB_USER=orgflow_app uv run python manage.py orgflow_verify_install --allow-non-production` (the same command with `deploy/bin/orgflow-manage` on a real server). | Lines `PASS  module migrations: N modules on, every migration applied`, `PASS  jobs worker: N periodic tasks, last scheduled N min ago` (a `WARN` that the worker has not scheduled anything means orgflow-worker is not running), `PASS  files directory is writable`, `PASS  files directory space`, and a `push` line that says whether push is on. The run ends "Installation verification passed". |
+| O2 | Stop the background worker for 20 minutes, then run O1 again. | `WARN  jobs worker: the worker has not scheduled its periodic tasks for N minutes (is orgflow-worker running?)`. The run still ends "passed" (a warning, not a failure). |
+| O3 | On a server with systemd: add `--services`. | `PASS  service orgflow-web: active` and `PASS  service orgflow-worker: active`; a stopped one is a `FAIL`. |
+| O4 | `scripts/drill-backup-restore.sh` (about 2 minutes, uses `orgflow_drill_src` and `orgflow_drill_dst` only). | The whole demo company with every module on is backed up, restored and verified (130 tables match the manifest); ends with "drill passed". |
+| O5 | `scripts/rehearse-install.sh` (about 10 minutes, uses `orgflow_rehearse` and its own ports). | Install, worker with all 16 periodic tasks, upgrade, rollback, a release that fails at start-up rolled back by itself, nginx checks; ends with "rehearsal passed". This does not replace installing on the Ubuntu server, which is outside this phase. |
+
+### Not part of this round
+
+- Installing on the Ubuntu server, DNS, certificates and production hosting (postponed by you).
+- Penetration testing by a person, and the review by a human security reviewer (not pursued now).

@@ -136,3 +136,96 @@ def test_push_is_reported_and_never_a_failure(settings: Any) -> None:
     assert "PASS  push: through the Expo push service" in run()[0]
     settings.ORGFLOW_PUSH_ENABLED = False
     assert "PASS  push: switched off" in run()[0]
+
+
+def test_the_push_key_file_is_checked_for_its_mode(settings: Any, tmp_path: Path) -> None:
+    installed()
+    key = tmp_path / "fcm.json"
+    key.write_text("{}")
+    settings.ORGFLOW_PUSH_PROVIDER, settings.ORGFLOW_PUSH_ENABLED = "fcm", True
+    settings.ORGFLOW_FCM_PROJECT_ID, settings.ORGFLOW_FCM_CREDENTIALS_FILE = "p", str(key)
+    key.chmod(0o640)
+    out, error = run()
+    assert error is None and "WARN  push: the Firebase key file is -rw-r-----; use 600" in out
+    key.chmod(0o600)
+    assert "PASS  push: through Firebase Cloud Messaging (project p" in run()[0]
+    key.unlink()
+    assert "WARN  push: the Firebase key file can no longer be read" in run()[0]
+
+
+def test_the_files_directory_must_exist_and_be_writable(settings: Any, tmp_path: Path) -> None:
+    installed()
+    settings.ORGFLOW_FILES_DIR = str(tmp_path / "missing")
+    out, error = run()
+    assert error is None and "WARN  files directory:" in out  # a warning outside production
+    settings.ORGFLOW_ENV = "production"
+    out, error = run("--allow-non-production")
+    assert "FAIL  files directory" in out and error is not None
+    settings.ORGFLOW_ENV = "test"
+    shared = tmp_path / "files"
+    shared.mkdir()
+    shared.chmod(0o755)
+    settings.ORGFLOW_FILES_DIR = str(shared)
+    out, error = run()
+    assert error is None
+    assert "PASS  files directory is writable" in out
+    assert "WARN  files directory: drwxr-xr-x lets other users read the files" in out
+    assert "PASS  files directory space" in out
+    shared.chmod(0o700)
+    assert "lets other users read" not in run()[0]
+
+
+def test_a_worker_that_never_scheduled_anything_is_a_warning() -> None:
+    import datetime as dt
+
+    from orgflow.common import clock
+    from orgflow.modules.audit.interface import SYSTEM_ACTOR
+    from orgflow.modules.jobs.models import PeriodicRun
+    from orgflow.modules.modules import services as module_services
+
+    installed()
+    module_services.set_module("tasks", True, actor=SYSTEM_ACTOR)  # has an hourly periodic task
+    out, error = run()
+    assert error is None and "WARN  jobs worker: the worker has not scheduled" in out
+    PeriodicRun.objects.create(task="tasks.reminders", last_enqueued_at=clock.now())
+    out, error = run()
+    assert error is None and "PASS  jobs worker: " in out and "periodic tasks" in out
+    PeriodicRun.objects.all().update(last_enqueued_at=clock.now() - dt.timedelta(hours=5))
+    assert (
+        "WARN  jobs worker: the worker has not scheduled its periodic tasks for 300 minutes"
+        in run()[0]
+    )
+
+
+def test_every_module_that_is_on_has_its_migrations() -> None:
+    installed()
+    out, error = run()
+    assert error is None and "PASS  module migrations: " in out
+
+
+def test_a_stored_switch_for_an_unknown_module_is_a_warning() -> None:
+    from orgflow.modules.modules.models import ModuleState
+
+    installed()
+    ModuleState.objects.create(module_key="retired_module", enabled=False)
+    out, error = run()
+    assert error is None
+    assert "WARN  module switches: stored for modules this release does not have: retired" in out
+
+
+def test_services_are_asked_only_when_requested(monkeypatch: pytest.MonkeyPatch) -> None:
+    import subprocess
+
+    installed()
+    assert "service orgflow" not in run()[0]
+    answers = {"orgflow-web": "active", "orgflow-worker": "inactive"}
+
+    def fake(cmd: list[str], **kwargs: Any) -> Any:
+        return subprocess.CompletedProcess(cmd, 0, stdout=answers[cmd[2]] + "\n")
+
+    monkeypatch.setattr("shutil.which", lambda name: "/bin/systemctl")
+    monkeypatch.setattr(subprocess, "run", fake)
+    out, error = run("--services")
+    assert "PASS  service orgflow-web: active" in out
+    assert "FAIL  service orgflow-worker: orgflow-worker is inactive" in out
+    assert error is not None

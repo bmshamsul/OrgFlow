@@ -12,7 +12,7 @@ WORK="$(mktemp -d)"; REL="$WORK/opt/orgflow"; ETC="$WORK/etc"; RUN="$WORK/run"; 
 mkdir -p "$REL" "$ETC" "$RUN" "$TARB" "$WORK/backups"
 SOCK="$RUN/gunicorn.sock"; FAKE="$ROOT/scripts/rehearsal/fake-systemctl.sh"
 PYTHON="$(cd "$ROOT/backend" && uv python find 3.12)"
-cleanup() { [ -f "$RUN/gunicorn.pid" ] && kill "$(cat "$RUN/gunicorn.pid")" 2>/dev/null || true; [ -f "$RUN/worker.pid" ] && kill "$(cat "$RUN/worker.pid")" 2>/dev/null || true; pkill -f "$WORK" 2>/dev/null || true; dropdb --if-exists $DB 2>/dev/null || true; rm -rf "$WORK"; }
+cleanup() { [ -n "${PROBE_PID:-}" ] && kill "$PROBE_PID" 2>/dev/null || true; [ -f "$RUN/gunicorn.pid" ] && kill "$(cat "$RUN/gunicorn.pid")" 2>/dev/null || true; [ -f "$RUN/worker.pid" ] && kill "$(cat "$RUN/worker.pid")" 2>/dev/null || true; pkill -f "$WORK" 2>/dev/null || true; dropdb --if-exists $DB 2>/dev/null || true; rm -rf "$WORK"; }
 trap cleanup EXIT
 step() { printf '\n== %s\n' "$1"; }
 fail() { echo "REHEARSAL FAILED: $1"; exit 1; }
@@ -64,7 +64,7 @@ ORGFLOW_FILES_ACCEL_PREFIX=/protected-files
 ORGFLOW_BACKUP_DIR=$WORK/backups
 ORGFLOW_BACKUP_AGE_RECIPIENT=$RECIPIENT
 ENV
-chmod 600 "$ETC/orgflow.env"; ls -l "$ETC/orgflow.env" | awk '{print "  env file:", $1}'
+chmod 600 "$ETC/orgflow.env"; install -d -m 0750 "$WORK/files"; ls -l "$ETC/orgflow.env" | awk '{print "  env file:", $1}'
 mkdir -p "$REL/releases"; tar -xzf "$TARB/orgflow-0.1.0.tar.gz" -C "$REL/releases"; mv "$REL/releases/orgflow-0.1.0" "$REL/releases/0.1.0"
 "$PYTHON" -m venv "$REL/releases/0.1.0/venv"
 "$REL/releases/0.1.0/venv/bin/pip" install --quiet --disable-pip-version-check --require-hashes --no-deps -r "$REL/releases/0.1.0/requirements.lock"
@@ -80,6 +80,10 @@ ACCESS="$(echo "$TOKEN_JSON" | python3 -c 'import json,sys; print(json.load(sys.
 get -H "Authorization: Bearer $ACCESS" http://localhost/api/v1/me | python3 -c 'import json,sys; d=json.load(sys.stdin); print("  signed in as", d["user"]["email"], "| must change password:", d["user"]["must_change_password"], "| roles:", [r["name"] for r in d["roles"]])'
 unset ACCESS TOKEN_JSON BOOT
 
+step "every optional module on (the worker, the checks and the upgrade below then run with all of them)"
+"$REL/current/deploy/bin/orgflow-manage" shell -v0 -c "exec(open('$ROOT/scripts/enable_all_modules.py').read())" 2>&1 | grep -v '^{' | sed 's/^/  /'
+"$REL/current/deploy/bin/orgflow-manage" orgflow_verify_install --web-root "$REL/current/web" --env-file "$ETC/orgflow.env" 2>&1 | grep -E "module migrations|files directory|jobs worker|push|FAIL|verification" | sed 's/^/  /'
+
 step "background worker: periodic jobs run, a killed worker is replaced and its job is recovered"
 "$FAKE" restart orgflow-worker
 jobs_count() { psql -X -h localhost -U orgflow_migrator -d $DB -At -c "$1"; }
@@ -94,6 +98,11 @@ jobs_count "INSERT INTO jobs_job (id, created_at, updated_at, task, module, args
 for _ in $(seq 1 40); do [ "$(jobs_count "SELECT count(*) FROM jobs_job WHERE status='running'")" = 0 ] && break; sleep 1; done
 [ "$(jobs_count "SELECT count(*) FROM jobs_job WHERE status='running'")" = 0 ] || fail "the stale job was not recovered"
 echo "  the job left running by the killed worker was taken back and finished"
+VERIFY="$("$REL/current/deploy/bin/orgflow-manage" orgflow_verify_install --web-root "$REL/current/web" --env-file "$ETC/orgflow.env" 2>&1)"
+echo "$VERIFY" | grep -E "module migrations|jobs worker|files directory" | sed 's/^/  /'
+echo "$VERIFY" | grep -q "PASS  jobs worker: .* periodic tasks" || fail "the verification does not see the running worker"
+echo "$VERIFY" | grep -q "PASS  module migrations" || fail "the verification does not confirm the module migrations"
+echo "$VERIFY" | grep -q "FAIL" && fail "the verification reports a failure with all modules on"
 
 step "upgrade 0.1.0 -> 0.1.1 with a forward-compatible migration"
 ORGFLOW_MIGRATOR_PASSWORD=unused-local ORGFLOW_VERIFY_ARGS="--web-root $REL/current/web" "$ROOT/deploy/upgrade.sh" --tarball "$TARB/orgflow-0.1.1.tar.gz" --yes 2>&1 | sed 's/^/  /'
@@ -130,7 +139,7 @@ sed -e "s#__DOMAIN__#$HOSTNAME_UNDER_TEST#g" -e "s#/etc/letsencrypt/live/$HOSTNA
     "$ROOT/deploy/nginx/orgflow.conf.template" >"$NG/orgflow.conf"
 # The file download path: a stand-in application answers like the API does (X-Accel-Redirect plus
 # Content-Type and Content-Disposition) behind the very /protected-files/ location of the template.
-PROBE_PORT=18765; mkdir -p "$WORK/files/probe"; printf 'probe-content' >"$WORK/files/probe/hello.txt"
+PROBE_PORT="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1])')"; mkdir -p "$WORK/files/probe"; printf 'probe-content' >"$WORK/files/probe/hello.txt"
 python3 - "$PROBE_PORT" >/dev/null 2>&1 <<'PY' &
 import http.server, sys
 class H(http.server.BaseHTTPRequestHandler):
@@ -144,6 +153,7 @@ class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
 http.server.HTTPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()
 PY
+PROBE_PID=$!
 PROBE_LOCATION="$(sed -n '/location \/protected-files\//,/^    }/p' "$NG/orgflow.conf")"
 MIME="$(ls /etc/nginx/mime.types /opt/homebrew/etc/nginx/mime.types 2>/dev/null | head -1 || true)"
 cat >"$NG/nginx.conf" <<CONF
@@ -204,7 +214,9 @@ check() { ( set -a; . "$ETC/orgflow.env"; set +a; ORGFLOW_BACKUP_DIR="$WORK/back
 echo "  orgflow-check with a 1% disk limit (the job queue is read too):"; check 1
 touch -t 202001010000 "$WORK"/backups/orgflow-*.sha256
 echo "  orgflow-check with a backup that is years old:"; check 100
-# A worker that is gone: a job due an hour ago still waits, and the check says so (the job is removed again).
+# A worker that is gone (stopped here, as a crash would): a job due an hour ago still waits, and the
+# check says so (the job is removed again).
+[ -f "$RUN/worker.pid" ] && kill "$(cat "$RUN/worker.pid")" 2>/dev/null; sleep 2
 jobs_count "INSERT INTO jobs_job (id, created_at, updated_at, task, module, args, run_at, lock, status, attempts, max_attempts, last_error, request_id) VALUES (gen_random_uuid(), now(), now(), 'rehearsal.stuck', 'files', '{}', now() - interval '1 hour', '', 'queued', 0, 1, '', '')" >/dev/null
 echo "  orgflow-check with a job that has waited an hour:"; OUT="$(check 100)"; echo "$OUT"
 echo "$OUT" | grep -q "WARN job queue: the oldest due job has waited" || fail "orgflow-check did not report the stuck job"

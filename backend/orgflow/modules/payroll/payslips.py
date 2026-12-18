@@ -204,6 +204,7 @@ def payslips_of(employee_id: Any) -> Any:
     return (
         Payslip.objects.filter(run_line__employee_id=employee_id, published_at__isnull=False)
         .select_related("run_line__run__period", "run_line__employee")
+        .defer("run_line__run__snapshot")  # megabytes of JSON the payslip list never shows
         .order_by("-run_line__run__period__year", "-run_line__run__period__month")
     )
 
@@ -212,6 +213,7 @@ def get_payslip(payslip_id: Any) -> Payslip | None:
     try:
         return (
             Payslip.objects.select_related("run_line__run__period", "run_line__employee")
+            .defer("run_line__run__snapshot")
             .prefetch_related("run_line__items")
             .filter(pk=payslip_id, published_at__isnull=False)
             .first()

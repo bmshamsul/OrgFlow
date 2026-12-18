@@ -118,6 +118,7 @@ def month_over_month(start: tuple[int, int], end: tuple[int, int], scope_q: Q) -
             status__in=[PayrollRun.Status.CALCULATED, PayrollRun.Status.FINALIZED]
         )
         .select_related("period")
+        .defer("snapshot")
         .order_by("period__year", "period__month")
     )
     rows: list[dict[str, Any]] = []

@@ -1,6 +1,6 @@
 # OrgFlow: all phases and tasks
 
-Status as of 2026-12-17. Test cases: `docs/testing/test-cases-phase-3-payroll.md`, `test-cases-phase-4.md`, `test-cases-phase-5-finance.md`, `test-cases-phase-6-sales.md`. Updated by Kiro after each milestone. Sources: `docs/product/product-roadmap.md`
+Status as of 2026-12-18. Test cases: `docs/testing/test-cases-phase-3-payroll.md`, `test-cases-phase-4.md`, `test-cases-phase-5-finance.md`, `test-cases-phase-6-sales.md`. Updated by Kiro after each milestone. Sources: `docs/product/product-roadmap.md`
 (phases) and `docs/product/feature-catalogue.md` (feature IDs). Clients: W = web, M = Android (iOS later).
 
 Legend: **Done** (built, tested, merged into `main`) · **In progress** · **Waiting** (needs a PO decision or
@@ -17,8 +17,8 @@ input) · **Planned** (not started).
 | 4 | Requisitions, tasks, projects, forms | Built, ready for the PO's test (2026-12-16; not merged) |
 | 5 | Finance | Built, ready for the PO's test (2026-12-17; not merged) |
 | 6 | Sales and business records | Built on backend, web and Android; reviewed; ready for the PO's test (2026-12-17; not merged) |
-| 7 | Communication and collaboration | Planned |
-| 8 | Reports consolidation and release hardening | Planned |
+| 7 | Communication and collaboration | Built on backend, web and Android; reviewed in three rounds; ready for the PO's test (2026-12-18; not merged) |
+| 8 | Reports consolidation and release hardening | Built (reports hub, employee and department reports, hardening sweep, install checks); ready for the PO's test (2026-12-18; not merged). Ubuntu VM and client pilot remain postponed |
 | Later | Deployment on Ubuntu, iOS app, per-client app builds | Waiting (PO: after the initial phases) |
 
 ## Phase 1: Core organization platform (Done)
@@ -131,13 +131,19 @@ Plan and assumptions: `phase-7-implementation-plan.md`; test cases (one document
 | Test server `orgflow_demo`: migrate as `orgflow_migrator`, the four `seed_demo_*` commands, `seed_demo_access_levels --prefix <module>.` for each module, then restart (setup commands are in the test-case document) | | Waiting for the person who may restart ports 8000 and 4173 |
 | Open for the PO: directory rule for the Employee level, "offline" approximation, series-only calendar changes, who audits a move out of a confidential folder (recorded now as a security entry), the folder row count shown to an administrator | plan section 8 | Waiting |
 
-## Phase 8: Reports consolidation and release hardening (Planned)
+## Phase 8: Reports consolidation and release hardening (Built, 2026-12-18)
 
-| Task | IDs |
-|---|---|
-| Department reports and reports hub | RPT-01, RPT-10 |
-| Performance and security hardening, full review | |
-| Installer and upgrade polish, Ubuntu VM test, client pilot | DR-13/14 |
+Notes and numbers: `docs/planning/phase-8-hardening.md`; test cases (one document, cases per role, plus the hardening checks): `docs/testing/test-cases-phase-8.md`.
+
+| Task | IDs | Status |
+|---|---|---|
+| Reports hub: reports described by their modules, listed by module, feature and permission | RPT-01 | Built (backend, web, Android) |
+| Employee report: headcount, joiners, leavers by department, branch, job title, employment type; CSV | RPT-01 | Built (backend, web, Android) |
+| Department report: one department and its sub-departments, a section per module that is on, Payroll only with its own permission; CSV | RPT-10 | Built (backend, web, Android) |
+| Performance: scaled demo company (500 people, a year of leave and attendance, 12 payroll runs, 2,000 claims, 3,000 invoices, 20,000 messages) and a timing of every GET endpoint; the payroll run list and payslip lists no longer read the megabytes of run snapshot | | Done: no endpoint over 500 ms, no per-row queries |
+| Security sweep: Administrator sees no business data on any route, an Employee-only account sees only its own data, audit masking across modules, every file purpose closed to strangers and the Administrator, formula safety of every CSV export | | Done (tests in `test_security_sweep.py`, no defect found) |
+| Install checks: `orgflow_verify_install` covers every module's migrations, the jobs worker, the files directory, the push key and (with `--services`) the systemd units; install rehearsal and backup drill run with all modules on | | Done |
+| Installer on the Ubuntu VM, client pilot | DR-13/14 | Waiting (PO: after the initial phases) |
 
 ## Open decisions for the PO
 

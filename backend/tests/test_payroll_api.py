@@ -2,6 +2,7 @@
 the calculation job, reports, audit masking, query counts and gates."""
 
 import json
+import re
 from decimal import Decimal
 from typing import Any
 
@@ -711,3 +712,22 @@ def test_run_review_runs_the_same_queries_however_many_people_there_are(pw: PayW
         assert queries(officer, path) == small[path], path
     assert queries(alice, f"payroll/runs/{run.pk}/lines?page_size=100") == small_scoped
     assert officer.get(f"{V}payroll/runs/{run.pk}/lines?page_size=100").json()["count"] == 20
+
+
+def test_the_run_list_never_reads_the_snapshot_but_still_shows_its_summary(pw: PayWorld) -> None:
+    """Phase 8: a run's snapshot holds every line it used (megabytes at 500 people). The list
+    reads only the three small keys it shows; the answer is the same as the detail's."""
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    officer = pw.officer()
+    run = pw.new_run()
+    with CaptureQueriesContext(connection) as captured:
+        listed = officer.get(f"{V}payroll/runs").json()["results"][0]
+    run_sql = [q["sql"] for q in captured if 'FROM "payroll_payrollrun"' in q["sql"]]
+    assert run_sql
+    for sql in run_sql:
+        assert not re.search(r'"payroll_payrollrun"\."snapshot"(?! ->)', sql), sql
+    detail = officer.get(f"{V}payroll/runs/{run.pk}").json()
+    for key in ("warnings", "skipped", "modules_used"):
+        assert listed[key] == detail[key], key

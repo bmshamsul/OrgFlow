@@ -14,6 +14,7 @@ from typing import Any
 
 from django.conf import settings
 from django.db.models import Count, Q, Sum
+from django.db.models.fields.json import KeyTransform
 from django.http import HttpResponse
 from django.utils.http import content_disposition_header
 from drf_spectacular.types import OpenApiTypes
@@ -956,12 +957,27 @@ class RunListView(_Runs):
     def get(self, request: Request) -> Response:
         query(request, PAGE_PARAMS)
         scope_set = _any_scope(request, RUN_VIEW, RUN_PROCESS, RUN_FINALIZE)
-        queryset = PayrollRun.objects.select_related("period").order_by(
-            "-period__year", "-period__month"
+        # The snapshot of a run holds every line it used and can be megabytes; the list needs
+        # three small keys of it, so only those are read from the database.
+        queryset = (
+            PayrollRun.objects.select_related("period")
+            .defer("snapshot")
+            .annotate(
+                snap_warnings=KeyTransform("warnings", "snapshot"),
+                snap_skipped=KeyTransform("skipped", "snapshot"),
+                snap_modules=KeyTransform("modules_used", "snapshot"),
+            )
+            .order_by("-period__year", "-period__month")
         )
         extras: dict[str, Any] = {}
 
         def prepare(rows: list[Any]) -> None:
+            for r in rows:
+                r.snapshot = {
+                    "warnings": r.snap_warnings or [],
+                    "skipped": r.snap_skipped or [],
+                    "modules_used": r.snap_modules or [],
+                }
             extras.update(run_extras([r.pk for r in rows], scope_set))
 
         return page(
