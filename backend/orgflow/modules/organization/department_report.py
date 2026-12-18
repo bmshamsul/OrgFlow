@@ -11,9 +11,7 @@ import datetime as dt
 import io
 from collections.abc import Mapping
 from typing import Any
-from zoneinfo import ZoneInfo
 
-from orgflow.common import clock
 from orgflow.common.errors import InvalidFilter
 from orgflow.common.tabular import csv_cell
 from orgflow.modules.modules.interface import (
@@ -24,15 +22,11 @@ from orgflow.modules.modules.interface import (
 )
 from orgflow.modules.organization.models import Department
 from orgflow.modules.organization.selectors import departments, subtree_ids
-from orgflow.modules.organization.services import get_organization
+from orgflow.modules.organization.services import organization_today
 
 
 def today() -> dt.date:
-    try:
-        zone = ZoneInfo(get_organization().timezone)
-    except Exception:
-        zone = ZoneInfo("UTC")
-    return clock.now().astimezone(zone).date()
+    return organization_today()
 
 
 def parse_month(raw: str, current: dt.date) -> tuple[int, int]:

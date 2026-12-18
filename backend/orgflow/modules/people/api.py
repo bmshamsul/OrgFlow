@@ -36,6 +36,7 @@ from orgflow.modules.audit.interface import record
 from orgflow.modules.modules.interface import DeclaredAPIView, RequiresPermission
 from orgflow.modules.organization.interface import branch as find_branch
 from orgflow.modules.organization.interface import department as find_department
+from orgflow.modules.organization.interface import organization_today
 from orgflow.modules.people import employee_report, services
 from orgflow.modules.people.models import Employee
 from orgflow.modules.people.selectors import (
@@ -839,7 +840,7 @@ _EmployeeReport = inline_serializer(
 def _employee_report(request: Request) -> dict[str, Any]:
     allowed = _REPORT_FIXED | {d["key"] for d in employee_report.available_dimensions()}
     found = query(request, allowed | {"group"})
-    today = dt.date.today()
+    today = organization_today()
     first, last = employee_report.default_period(today)
     start = date_param(found, "from") or first
     end = date_param(found, "to") or last

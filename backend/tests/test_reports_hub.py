@@ -1,6 +1,7 @@
 """The reports hub (registry), the employee report (RPT-01) and the department report (RPT-10)."""
 
 import datetime as dt
+import re
 from collections.abc import Iterator
 from typing import Any
 
@@ -181,7 +182,7 @@ def set_employment_type(lw: Any, name: str, value: str) -> None:
 
 def test_hr_adds_the_employment_type_grouping_only_while_it_is_on(rw: PayWorld) -> None:
     lw = rw.lw
-    lw.grant("bob", ("people.report.view", "organization"))
+    lw.grant("bob", ("people.report.view", "organization"), ("hr.profile.view", "organization"))
     client = lw.client("bob")
     assert "employment_type" not in employee_report(client).json()["groups"]
     module_services.set_module("hr", True, actor=SYSTEM_ACTOR)
@@ -198,6 +199,27 @@ def test_hr_adds_the_employment_type_grouping_only_while_it_is_on(rw: PayWorld) 
     assert employee_report(client, "employment_type=contract").status_code == 400
 
 
+def test_the_employment_type_grouping_needs_hr_profile_access_to_every_person(
+    rw: PayWorld,
+) -> None:
+    """Without it a filter down to one person would show that person's HR value."""
+    lw = rw.lw
+    module_services.set_module("hr", True, actor=SYSTEM_ACTOR)
+    set_employment_type(lw, "alice", "permanent")
+    lw.grant("bob", ("people.report.view", "organization"))
+    client = lw.client("bob")
+    assert "employment_type" not in employee_report(client).json()["groups"]
+    assert employee_report(client, "employment_type=permanent").status_code == 400
+    # Reaching only some of the people counted is not enough either.
+    lw.grant("bob", ("hr.profile.view", "department"))
+    assert "employment_type" not in employee_report(client).json()["groups"]
+    lw.grant("bob", ("hr.profile.view", "organization"))
+    assert "employment_type" in employee_report(client).json()["groups"]
+    # A report narrowed to the people the HR permission reaches shows it.
+    lw.grant("carol", ("people.report.view", "department"), ("hr.profile.view", "department"))
+    assert "employment_type" in employee_report(lw.client("carol")).json()["groups"]
+
+
 def test_a_private_employment_type_stays_hidden_without_hr_private_access(rw: PayWorld) -> None:
     from orgflow.modules.hr.models import HrField
 
@@ -205,12 +227,26 @@ def test_a_private_employment_type_stays_hidden_without_hr_private_access(rw: Pa
     module_services.set_module("hr", True, actor=SYSTEM_ACTOR)
     HrField.objects.filter(key="employment_type").update(private=True)
     set_employment_type(lw, "alice", "permanent")
-    lw.grant("bob", ("people.report.view", "organization"))
+    lw.grant("bob", ("people.report.view", "organization"), ("hr.profile.view", "organization"))
     client = lw.client("bob")
     assert "employment_type" not in employee_report(client).json()["groups"]
     assert employee_report(client, "employment_type=permanent").status_code == 400
     lw.grant("bob", ("hr.private.view", "organization"))
     assert "employment_type" in employee_report(client).json()["groups"]
+
+
+def test_the_default_period_ends_on_the_organizations_date(
+    rw: PayWorld, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from orgflow.common import clock
+    from orgflow.modules.organization import interface as org
+
+    lw = rw.lw
+    lw.grant("bob", ("people.report.view", "organization"))
+    org.update_organization({"timezone": "Asia/Dhaka"})  # UTC+6
+    monkeypatch.setattr(clock, "now", lambda: dt.datetime(2031, 12, 31, 20, 0, tzinfo=dt.UTC))
+    body = employee_report(lw.client("bob")).json()
+    assert (body["from"], body["to"]) == ("2032-01-01", "2032-01-01")
 
 
 def test_the_employee_csv_is_formula_safe(rw: PayWorld) -> None:
@@ -284,6 +320,67 @@ def test_payroll_figures_need_payroll_report_view(rw: PayWorld) -> None:
         department_report(lw.client("carol"), lw.w.departments["Backend"], f"month={FEB}")
     )
     assert figures(narrow["payroll"])["people"] == "1"
+
+
+def make_budget(rw: PayWorld, department: Any) -> Any:
+    from orgflow.modules.finance.models import Budget
+
+    lw = rw.lw
+    return Budget.objects.create(
+        name="Year",
+        department=department,
+        currency="BDT",
+        start_date=dt.date(2031, 1, 1),
+        end_date=dt.date(2031, 12, 31),
+        status=Budget.Status.ACTIVE,
+        created_by=lw.user("bob"),
+    )
+
+
+def test_budget_figures_follow_the_budgets_feature(rw: PayWorld) -> None:
+    lw = rw.lw
+    finance = lw.w.departments["Finance"]
+    make_budget(rw, finance)
+    lw.grant("bob", ("organization.report.view", "organization"))
+    client = lw.client("bob")
+    shown = sections(department_report(client, finance, "month=2031-03"))["finance"]
+    assert {"budget", "budget_spent", "budget_percent"} <= set(figures(shown))
+    module_services.set_feature("finance.budgets", False, actor=SYSTEM_ACTOR)
+    hidden = sections(department_report(client, finance, "month=2031-03"))["finance"]
+    assert not [k for k in figures(hidden) if k.startswith("budget")]
+    assert "budget" not in hidden["note"].lower()
+    assert "expenses" in figures(hidden)  # the expenses feature is still on
+
+
+def test_budget_figures_need_the_department_in_the_viewers_reach(rw: PayWorld) -> None:
+    """Finance's own rule: a branch scope reaches people, never a department's budget."""
+    lw = rw.lw
+    finance = lw.w.departments["Finance"]
+    make_budget(rw, finance)
+    lw.grant("carol", ("organization.report.view", "branch"))  # Fin works at carol's branch
+    narrow = sections(department_report(lw.client("carol"), finance, "month=2031-03"))["finance"]
+    assert not [k for k in figures(narrow) if k.startswith("budget")]
+    assert "budget" not in narrow["note"].lower()
+    engineering = lw.w.departments["Engineering"]
+    make_budget(rw, engineering)
+    lw.grant("alice", ("organization.report.view", "department"))
+    own = sections(department_report(lw.client("alice"), engineering, "month=2031-03"))["finance"]
+    assert "budget" in figures(own)
+
+
+def test_the_payroll_section_never_reads_the_run_snapshot(rw: PayWorld) -> None:
+    lw = rw.lw
+    rw.new_run()
+    lw.grant("bob", ("organization.report.view", "organization"), OFFICER[-1])
+    with CaptureQueriesContext(connection) as captured:
+        body = department_report(
+            lw.client("bob"), lw.w.departments["Engineering"], f"month={FEB}"
+        ).json()
+    assert figures(next(s for s in body["sections"] if s["key"] == "payroll"))["people"] == "3"
+    run_sql = [q["sql"] for q in captured if 'FROM "payroll_payrollrun"' in q["sql"]]
+    assert run_sql
+    for sql in run_sql:
+        assert not re.search(r'"payroll_payrollrun"\."snapshot"', sql), sql
 
 
 def test_payroll_says_so_when_the_month_has_no_run(rw: PayWorld) -> None:

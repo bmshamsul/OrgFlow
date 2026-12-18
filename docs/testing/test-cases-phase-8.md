@@ -15,9 +15,9 @@ and department report)** and **Part 2 (hardening: what you can see of speed, acc
   the person's access level includes (`GET /reports`). Reports stay in their own modules; the hub only lists them and opens them.
   The Administrator holds no business permission, so the hub is empty for `admin@`.
 - **Employee report** (permission `people.report.view`, scope-limited): headcount, joiners and leavers, grouped by department, branch, job
-  title and (while HR is on) employment type, with filters and a CSV (`GET /reports/employees`, `/reports/employees/export`).
+  title and (while HR is on and the person also holds `hr.profile.view` for everyone counted) employment type, with filters and a CSV (`GET /reports/employees`, `/reports/employees/export`).
 - **Department report** (permission `organization.report.view`, scope-limited): one department and its sub-departments, one section for each
-  module that is on (People, Leave, Attendance, Expenses and budget, Requisitions, Tasks, Projects) and, **only for a person who also holds
+  module that is on (People, Leave, Attendance, Expenses and budget, Requisitions, Tasks, Projects; the budget figures only while Finance's Budgets feature is on and the department is in the person's own reach) and, **only for a person who also holds
   `payroll.report.view`**, a Payroll section. Totals only: no person is listed (`GET /reports/departments`, `/reports/departments/{id}`,
   `.../export`). The month defaults to the current one in the organization's time zone.
 
@@ -25,7 +25,9 @@ Rules the cases check:
 
 1. A report appears only while its module **and** feature are on and the permission is held in any scope.
 2. The department report shows a section only for a module that is on. A section never names a person.
-3. Payroll figures are visible only with `payroll.report.view`, and only for the people that permission reaches.
+3. Payroll figures are visible only with `payroll.report.view`, and only for the people that permission reaches. (The Payroll section is limited by that permission's reach, the other sections by the `organization.report.view` reach, so for a branch viewer the People and Payroll figures can cover different people.)
+4. The Employment type grouping and filter need `hr.profile.view` for every person counted, as well as the report permission (and `hr.private.view` when the field is private). `chairman@` holds no HR permission, so use `hr.head@` for them.
+5. Budget figures in the department report need Finance's Budgets feature on and the department inside the viewer's own reach (a department, organization or reports scope names it; a branch scope reaches people, not a department's budget).
 4. Everything is limited to the people the person's own report permission reaches. A department outside that reach is "not found".
 5. A CSV never opens as a formula in a spreadsheet (a cell starting with `=`, `+`, `-` or `@` is written with a leading `'`).
 
@@ -86,7 +88,8 @@ For the Payroll and Leave sections, sign in as `admin@meghna.test`, open Adminis
 | B1 | Open **Reports**. | Cards grouped by module. **People: Employees**, **Organization: Department report** are there. The other cards are the modules that are on and whose report permission this account holds (Leave, Attendance, Tasks and so on, per their own levels). No **Payroll** card. |
 | B2 | Type `leave` in the search box. | Only reports whose title, text or module mention it remain. Clear the box and type `zzzz`: "No report matches your search". |
 | B3 | Open **Employees**. | Headcount, Joiners and Leavers totals; a table grouped by Department. The Headcount total equals the number of active people on the People page. |
-| B4 | Choose **Branch**, then **Job title**, then **Employment type** (the last one only while HR is on). | The table changes each time; each table's Headcount column adds up to the total. |
+| B4 | Choose **Branch**, then **Job title**. (**Employment type** is not offered to `chairman@`, who holds no HR permission; B4a below covers it.) | The table changes each time; each table's Headcount column adds up to the total. |
+| B4a | Sign in as `hr.head@` (HR is on) and open **Employees**. Choose **Employment type**. | The grouping is offered and its Headcount column adds up to the total. |
 | B5 | Pick the department **Sales** as a filter. | The total falls to the people of Sales and its sub-departments. Set a Branch too: it falls again. |
 | B6 | Set **From** to 1 January this year and **To** to today. Note the Joiners figure. Open the People page, sort by "recently joined" and count those who joined in that period. | The two numbers are the same. |
 | B7 | Make **To** earlier than **From**. | The field says the end is before the start; no table is shown for the invalid dates. |
@@ -108,7 +111,7 @@ For the Payroll and Leave sections, sign in as `admin@meghna.test`, open Adminis
 | C3 | Open **Department report**. | Only **Human Resources** in the picker, and it opens at once (one department in reach). |
 | C4 | Read the sections. | People, Leave, Attendance and so on, as in B11, for Human Resources only. **A Payroll section is there** (People paid, Gross pay, Net pay, in the organization's currency) when Payroll is on and the chosen month has a calculated run; with no run it reads "No calculated payroll run for this month." |
 | C5 | In Payroll > Runs open the same month's run and add up Gross for the Human Resources people. | The Payroll section's Gross pay is the same figure. |
-| C6 | Type the address of another department's report (copy it from B11 as `chairman@`, `/reports/departments?department=<id>`). | The picker shows no department chosen and the page asks to choose one; the API answers "not found" for that department. |
+| C6 | As `chairman@` open the **IT** report and copy the id after `department=` in the address bar. As `hr.head@` open `/reports/departments?department=<that id>`. Then, in the same browser, open `/api/v1/reports/departments/<that id>`. | The page ignores the id and opens **Human Resources** (the only department in reach); nothing about IT is shown. The second address shows a JSON answer with the code `NOT_FOUND`. |
 
 ### D. Department head: `sales.head@`
 
@@ -117,6 +120,7 @@ For the Payroll and Leave sections, sign in as `admin@meghna.test`, open Adminis
 | D1 | Open **Reports**. | **Employees** and **Department report** only (plus any other report this account holds). No Payroll card. |
 | D2 | Open **Employees**. | Only people of Sales and its sub-departments are counted. The Department grouping lists only Sales (and its sub-departments). |
 | D3 | Open **Department report**. | Sales opens at once. Sections for the modules that are on. **No Payroll section**, even when a payroll run exists. |
+| D3a | In Finance > Budgets (as `payroll@`) make sure Sales has an active budget for the month; reload the Sales department report as `sales.head@`. | The **Expenses and budget** section also shows Budget, Budget spent and Budget used. |
 | D4 | Compare the People figure with the People page filtered to Sales. | The same number. |
 | D5 | On the phone: Me > **Reports** > **Department report**. | Sales opens at once with the same sections and figures as on the web (the sections are lists of figures). |
 | D6 | On the phone press **Share as CSV**. | The share sheet offers the CSV text. |
@@ -129,13 +133,14 @@ For the Payroll and Leave sections, sign in as `admin@meghna.test`, open Adminis
 | E1 | Open **Employees**. | Only the people of the Chittagong branch are counted, in every grouping. The Branch grouping has one row: Chittagong. |
 | E2 | Open **Department report**. | The picker lists the departments that have Chittagong people (Management, Sales, Finance & Accounts, Human Resources, Operations), not IT. |
 | E3 | Open the **Sales** department report. | People now counts only the Sales people who work in Chittagong, not the head office Sales people. |
-| E4 | (As `chairman@`) note the id of the **IT** department report. As `ctg.manager@` open `/reports/departments?department=<that id>`. | Not chosen / not found: nothing about IT is shown. |
+| E4 | (As `chairman@`) note the id of the **IT** department report (the id after `department=` in the address). As `ctg.manager@` open `/reports/departments?department=<that id>`, then open `/api/v1/reports/departments/<that id>` in the same browser. | The page treats the id as no choice and asks to choose a department; nothing about IT is shown. The second address shows a JSON answer with the code `NOT_FOUND`. |
+| E5 | As `ctg.manager@` open the department report of a department that has an active budget for the month (Finance > Budgets as `payroll@` shows which). | The **Expenses and budget** section shows expenses and waiting claims but **no budget figures**: a branch scope does not reach a department's budget. |
 
 ### F. Roles with no department or employee report
 
 | # | Account | Steps | Expected result |
 |---|---|---|---|
-| F1 | `payroll@` | Open **Reports**. | The hub lists **Payroll** and **Expenses and budgets** (and no Employees or Department report). |
+| F1 | `payroll@` | Open **Reports**. | The hub lists the Payroll reports, **Expenses and budgets** and **Quotations and invoices** (`payroll@` also holds the Finance Officer level, which includes the sales report), and no Employees or Department report. |
 | F2 | `payroll@` | Type `/reports/employees`, then `/reports/departments`. | "Page not found" both times. |
 | F3 | `hr.officer@` | Open **Reports**. | Only the reports their level holds (for example none, or Leave); no Employees or Department report. |
 | F4 | `ho.sales@`, `ctg.ops@` | Look at the menu, then type `/reports`. | No **Reports** entry for `ctg.ops@`. If the account holds some report permission the page lists only those; otherwise "No reports for you yet". |
@@ -148,13 +153,14 @@ For the Payroll and Leave sections, sign in as `admin@meghna.test`, open Adminis
 | G1 | As `admin@` switch **Leave** off (Administration > Modules). Sign in as `chairman@`. | The hub has no Leave card. The department report has no Leave section. |
 | G2 | Turn the **Reports** feature of Leave off instead (Leave stays on). | The Leave report card is gone from the hub, but the Leave section of the department report stays (it is a different feature: applications). |
 | G3 | Switch Leave on again. | Both return. |
-| G4 | Switch **HR** off. Open the Employee report. | The **Employment type** grouping and filter are gone; the other groupings are unchanged. |
+| G4 | As `hr.head@` (who sees Employment type) switch **HR** off. Open the Employee report. | The **Employment type** grouping and filter are gone; the other groupings are unchanged. |
+| G5 | Switch **Finance > Budgets** off (Administration > Modules, the Finance features) and open a department report that showed budget figures (D3a) as `sales.head@`. | The budget figures are gone; the expenses figures stay. Switch it on again. |
 
 ### H. Privacy
 
 | # | Steps | Expected result |
 |---|---|---|
-| H1 | In HR settings (as `hr.head@`, whose HR Manager level holds `hr.field.manage` and HR private access for the whole company) mark **Employment type** private. As `chairman@` open the Employee report. | The **Employment type** grouping and filter are gone for `chairman@` (no HR private access). As `hr.head@` they stay. Undo the change afterwards. |
+| H1 | In HR settings (as `hr.head@`, whose HR Manager level holds `hr.field.manage`, `hr.profile.view` and HR private access for the whole company) mark **Employment type** private. As `hr.head@` open the Employee report. | The **Employment type** grouping is still offered (private access for the whole company). A person with `hr.profile.view` but without `hr.private.view` would lose it; the automated tests cover that case. Undo the change afterwards. |
 | H2 | Look at every section of a department report. | Only totals. No name, email or phone of a person appears anywhere except the department head's name in the heading. |
 
 ### I. Phone (Android), parity checks
@@ -162,7 +168,7 @@ For the Payroll and Leave sections, sign in as `admin@meghna.test`, open Adminis
 | # | Account | Steps | Expected result |
 |---|---|---|---|
 | I1 | `chairman@` | Me > **Reports**. | The same cards as the web, grouped by module. Typing in the search box filters them. |
-| I2 | `chairman@` | Open **Employees**. | Totals strip, a Group selector (Department, Branch, Job title, Employment type), department and branch filters, From and To dates. The rows read "N now · N joined · N left". |
+| I2 | `chairman@` | Open **Employees**. | Totals strip, a Group selector (Department, Branch, Job title; Employment type for `hr.head@`), department and branch filters, From and To dates. The rows read "N now · N joined · N left". |
 | I3 | `chairman@` | Set To before From. | A message says the end date is before the start; nothing is requested. |
 | I4 | `chairman@` | Open **Department report**, choose **Operations**, step back one month. | Sections load for that month; the Next month button is disabled in the current month. |
 | I5 | `hr.head@` | Open the department report. | A Payroll section is listed when a run exists; the figures are in the organization's currency (for example `BDT 50,000.00`). |
@@ -211,11 +217,11 @@ Accounts as in Part 1: `admin@` (Administrator), `chairman@`, `hr.head@` (HR Man
 
 | # | Steps | Expected result |
 |---|---|---|
-| L1 | As `ctg.ops@` apply for leave and attach a PDF. Open the application and note the address of the attachment's download link. | The attachment opens for them. |
-| L2 | Sign in as `ho.sales@` (no relation to that person) and open the same address. | The browser shows a "File not found" message. No file is sent. |
-| L3 | Sign out and open the same address. | You are asked to sign in ("Not authenticated"). |
-| L4 | Sign in as the person's line manager (`ctg.manager@`) and open the application. | The attachment opens. |
-| L5 | As `admin@` open the same address. | "File not found": the Administrator does not read business files. |
+| L1 | As `ctg.ops@` apply for leave and attach a PDF. Open the application with the browser's developer tools (Network tab) open, press the attachment, and note the number in the request address `/api/v1/files/<id>` (an attachment is a button, so there is no link to copy). | The attachment downloads for them. |
+| L2 | Sign in as `ho.sales@` (no relation to that person) and open `/api/v1/files/<id>` in the address bar. | The browser shows a JSON answer with the code `NOT_FOUND`. No file is sent. |
+| L3 | Sign out and open the same address. | A JSON answer with the code `NOT_AUTHENTICATED` (status 401). |
+| L4 | Sign in as the person's line manager (`ctg.supervisor@`) and open the application. | The attachment downloads. |
+| L5 | As `admin@` open `/api/v1/files/<id>`. | `NOT_FOUND`: the Administrator does not read business files. |
 
 ### M. A spreadsheet cannot run what a report contains
 
@@ -234,16 +240,16 @@ leave and attendance, 12 payroll runs, 2,000 expense claims, 3,000 invoices, 1,0
 | # | Steps | Expected result |
 |---|---|---|
 | N1 | In a terminal: `cd /Users/shamsul/Developments/OrgFlow && scripts/perf.sh` (about 5 minutes; it drops and recreates only `orgflow_perf`). | It prints one table. |
-| N2 | Look at the last column of both tables. | Every row says `yes` (95 of 100 requests faster than 500 ms). No row says `NO`. |
-| N3 | Look at the **Note** column. | Empty for every list: a list of 30 rows does not ask the database more questions than a list of 3. A line starting `PER-ROW` would be a defect. |
+| N2 | Look at the second-to-last column of both tables. | Every timed row says `yes` (95 of 100 requests faster than 500 ms). No row says `NO`. A row that was not timed shows `-`. |
+| N3 | Look at the **Note** column (the last column of the second table). | Empty for every list: a list of 30 rows does not ask the database more questions than a list of 3. A line starting `PER-ROW` would be a defect. |
 | N4 | Look at the slowest rows. | The attendance monthly report (500 people, one month) is the slowest, about a quarter of a second. Most rows are under 30 ms. |
 
 ### O. The install checks cover every part
 
 | # | Steps | Expected result |
 |---|---|---|
-| O1 | On the machine that runs a server, in `backend`: `ORGFLOW_ENV=development ORGFLOW_DB_NAME=<database> ORGFLOW_DB_USER=orgflow_app uv run python manage.py orgflow_verify_install --allow-non-production` (the same command with `deploy/bin/orgflow-manage` on a real server). | Lines `PASS  module migrations: N modules on, every migration applied`, `PASS  jobs worker: N periodic tasks, last scheduled N min ago` (a `WARN` that the worker has not scheduled anything means orgflow-worker is not running), `PASS  files directory is writable`, `PASS  files directory space`, and a `push` line that says whether push is on. The run ends "Installation verification passed". |
-| O2 | Stop the background worker for 20 minutes, then run O1 again. | `WARN  jobs worker: the worker has not scheduled its periodic tasks for N minutes (is orgflow-worker running?)`. The run still ends "passed" (a warning, not a failure). |
+| O1 | On the machine that runs a server, in `backend` (in a new terminal first run the two `export` lines of the Part 1 setup, `ORGFLOW_SECRET_KEY` and `ORGFLOW_FILES_DIR`): `ORGFLOW_ENV=development ORGFLOW_DB_NAME=<database> ORGFLOW_DB_USER=orgflow_app uv run python manage.py orgflow_verify_install --allow-non-production` (the same command with `deploy/bin/orgflow-manage` on a real server). | Lines `PASS  module migrations: N modules on, every migration applied`, `PASS  jobs worker: N periodic tasks, last scheduled N min ago` (a `WARN` that the worker has not scheduled anything means orgflow-worker is not running), `PASS  files directory is writable`, `PASS  files directory space`, and a `push` line that says whether push is on. The run ends "Installation verification passed". |
+| O2 | Stop the background worker for 35 minutes (the warning appears after three times the shortest repeat interval of the modules that are on, at least 15 minutes: Payroll's 10 minutes gives 30; with Calendar or Announcements on it is 15), then run O1 again. | `WARN  jobs worker: the worker has not scheduled its periodic tasks for N minutes (is orgflow-worker running?)`. The run still ends "passed" (a warning, not a failure). |
 | O3 | On a server with systemd: add `--services`. | `PASS  service orgflow-web: active` and `PASS  service orgflow-worker: active`; a stopped one is a `FAIL`. |
 | O4 | `scripts/drill-backup-restore.sh` (about 2 minutes, uses `orgflow_drill_src` and `orgflow_drill_dst` only). | The whole demo company with every module on is backed up, restored and verified (130 tables match the manifest); ends with "drill passed". |
 | O5 | `scripts/rehearse-install.sh` (about 10 minutes, uses `orgflow_rehearse` and its own ports). | Install, worker with all 16 periodic tasks, upgrade, rollback, a release that fails at start-up rolled back by itself, nginx checks; ends with "rehearsal passed". This does not replace installing on the Ubuntu server, which is outside this phase. |

@@ -337,10 +337,10 @@ route without a matrix entry already fails `test_matrix_covers_every_route`, so 
 
 | Check | How | Result |
 |---|---|---|
-| The Administrator gets no business data | For every route whose permission is outside the Administrator baseline (reads and writes, inside and outside scope) the Administrator is refused (403 or 404). For every read route that is in the baseline the answer has no personal contact, date of birth, salary or bank field at any depth. | **No defect.** More than 300 calls refused; 15+ directory and management routes read without private keys. The Administrator role holds exactly the baseline. |
+| The Administrator gets no business data | For every route whose permission is outside the Administrator baseline (reads and writes, inside and outside scope) the Administrator is refused (403 or 404). For every read route that is in the baseline the answer has no personal contact, date of birth, salary or bank field at any depth. | **No defect.** More than 300 calls refused; the 15+ baseline routes and the "authenticated" routes (no permission; they answer with the caller's own data) read without private keys; on the "authenticated" routes the Administrator's answer names no other person, except the documented directory pickers (`DIRECTORY` in the test: departments, branches, `me`, `calendar/people` and `projects/people`, which list people through `people.employee.view`, a right the Administrator holds). The Administrator role holds exactly the baseline. |
 | An Employee-only account sees only its own data | The demo "Employee" access level (every grant at scope `own`) calls every GET route of the matrix with its own and with another person's record. No answer may contain the id or sign-in address of any other employee or user. Documented directory routes (departments, branches, `/me`) are excluded. | **No defect.** More than 40 answered routes scanned. A second test gives the account organization-wide `people.employee.view` and proves the scan then finds the leak (the scan is not vacuous). A third test checks that organization-wide write routes stay closed to it. |
 | Audit masking | (a) Canary values go through the services and routes of People (personal e-mail and phone), HR (a private field value, a private document title), Payroll (basic salary, an adjustment amount, label and note, attendance inputs), Accounts (the one-time passwords of a new account and of a reset) and Messaging (a message and its edit); none appears in any audit entry. (b) Every write route of the matrix is called by a user holding every permission, then every audit entry (changes and context) of 12 or more modules is checked: a key that names a secret (password, token, salary, bank, ...) holds only the mask. | **No defect.** Nine secrets stayed out; a control test shows an ordinary field is stored and a secret-looking key is masked. |
-| File purposes | For each of the 15 purposes: its policy exists, its attach permission exists and is not in the Administrator baseline; a stranger and the Administrator cannot upload; a holder uploads, then anonymous gets 401, a stranger and the Administrator get 404, the holder gets 200; unknown owner records grant nothing. The list of purposes in the test equals the registered ones. | **No defect.** |
+| File purposes | For each of the 15 purposes: its policy exists, its attach permission exists and is not in the Administrator baseline; a stranger and the Administrator cannot upload; a holder uploads (a failed upload fails the test; nothing is skipped), then anonymous gets 401, a stranger and the Administrator get 404, the holder gets 200; unknown owner records grant nothing. The list of purposes in the test equals the registered ones. | **No defect.** |
 | CSV formula safety | One parametrised test calls all 11 export routes in all 28 report variants (finance and sales: four reports each, payroll: four, projects: two, grouped exports: each grouping tested). Before the call every free-text column of every record is set to `=cmd|'CANARY'!A0 <id>`. No cell may start with `=`, `+`, `-`, `@`, tab or CR unless it is a plain number, and the planted text must arrive with the leading apostrophe. | **No defect.** Every export that carries text received the planted text neutralized; the month-over-month payroll report holds figures only. A unit check shows the detector flags `=1+1`. |
 | `make check-security` | bandit, pip-audit, audit policy, secret scan | See the verification list at the end of this file. |
 
@@ -378,19 +378,40 @@ regression test for all four.
   status computation of a month into one SQL query or cache the finished months.
 - The perf seed writes payslips without PDF files, so the download endpoints answer 404 in the sweep.
 
+## 4a. Review fixes (2026-12-18)
+
+| Finding | Fix |
+|---|---|
+| B1 Department report showed budget figures with Finance's Budgets feature off | The Finance provider skips the budget query, figures and note unless `finance.budgets` is on (`test_budget_figures_follow_the_budgets_feature`). |
+| S1 Payroll section read the run snapshot; the perf sweep sent no month | `.defer("snapshot")`; `perf_measure.py` sends `month=` for the department report and its export (the scaled data has runs for the past months); `test_the_payroll_section_never_reads_the_run_snapshot`. |
+| S2 Budget figures ignored the viewer's reach | Shown only when the scope is organization-wide or names the department; a branch scope reaches no budget, as in Finance (`test_budget_figures_need_the_department_in_the_viewers_reach`). |
+| S3 Employment type grouping showed HR data without HR access | Needs `hr.profile.view` over every person counted (one count query), plus `hr.private.view` when private (`test_the_employment_type_grouping_needs_hr_profile_access_to_every_person`). `chairman@` loses the grouping; `hr.head@` keeps it. |
+| S4 Administrator sweep skipped routes without a permission | Both Administrator reads include them; a new test scans them for other people's ids and addresses. |
+| S5 Silent skip in the file purposes test | The skip is now an assertion that the upload succeeds. |
+| S6 Employee report used the server's date | `organization.interface.organization_today()` (clock plus the organization's time zone), also used by the department report. |
+| S7 Test-case document | Corrected (C6, E4, L1 to L5, F1, N2, O1, O2) and new cases for the budget and HR rules. |
+| N1 | `run_body(..., snapshot=)` takes the three list keys; the deferred field is never assigned. |
+| N3 | Import-linter contract: Organization and People never import an optional module. |
+| N4 | `files_dir_checks` reports an unreadable directory as WARN (FAIL in production) instead of raising, and a non-writable one as WARN outside production. |
+| N5, N6 | The export test asserts the exact route list; the unused counter is gone; a test covers pending migrations. |
+| N7 | The perf seed generates its password hash from a random value. |
+
+Not changed: N2 (the Payroll section follows `payroll.report.view` reach and the other sections follow `organization.report.view` reach; stated in the test cases, rule 3).
+
 ## 5. Verification record (2026-12-18, after the last code change)
 
 | Gate | Result |
 |---|---|
 | `make schema` then `make test-contract` | contract check passed (no API change) |
-| `make test-backend` (`check`, `makemigrations --check`, pytest) | 3832 passed in 21 min 46 s |
-| `make lint`, `make typecheck`, `make check-boundaries` | passed; 9 import contracts kept, 0 broken |
+| `make test-backend` (`check`, `makemigrations --check`, pytest) | 3841 passed in 19 min 20 s (after the review fixes; the changed security, reports and install tests were re-run once more after the last edit: 122 passed) |
+| `make lint`, `make typecheck`, `make check-boundaries` | passed; 10 import contracts kept, 0 broken |
 | `make check-security` | bandit clean (after replacing a partial `systemctl` path), pip-audit and audit policy passed (no high or critical; the moderate dev-tooling advisories are the accepted ones of `security-architecture.md` 11a), secret scan exit 0 |
 | `make check-lockfiles` | lockfiles reproduce the baselines |
 | Web: vitest and build | 503 passed; build succeeds |
 | Mobile: jest | 845 passed |
-| Web journeys (`E2E_WEB_PORT=4273`, API on 8100) | 76 passed, 4 skipped in each of chromium, firefox and webkit (one Firefox run failed on a 30 s timeout while the backend suite ran on the same machine; it passed on a quiet machine) |
-| Android: rebuilt debug APK, `timeout 3600 env ORGFLOW_E2E_API_PORT=8200 bash scripts/e2e-mobile.sh` | all 26 flows passed on `emulator-5554`; database connections stayed at 10 (below 60); ports 8081 and 8200 were free before and after |
+| Web journeys (`E2E_WEB_PORT=4273`, API on 8100) | 76 passed, 4 skipped (screenshots) in each of chromium, firefox and webkit, run one after the other on a quiet machine |
+| Android: rebuilt debug APK, `timeout 3600 env ORGFLOW_E2E_API_PORT=8200 bash scripts/e2e-mobile.sh` | all 26 flows passed on `emulator-5554` (the first run failed once on an immediate `assertVisible "Partly paid"` right after a payment reversal in `sales-payment.yaml`, which reloads the invoice; the flow now waits for the status with `extendedWaitUntil` and the whole run passed); database connections stayed at 10 (below 60); ports 8081 and 8200 were free before and after |
+| `scripts/perf.sh` | no row slower than 500 ms at p95, no `PER-ROW` note; the department report is now measured with a month that has a run: 58 queries, p95 44 ms |
 | `scripts/drill-backup-restore.sh` | drill passed with every module on |
 | `scripts/rehearse-install.sh` | rehearsal passed with every module on |
 

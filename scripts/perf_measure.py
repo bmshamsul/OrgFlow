@@ -8,6 +8,7 @@ import json
 import os
 import random
 import re
+import secrets
 import statistics
 import time
 
@@ -65,7 +66,7 @@ def seed_audit() -> None:
 
 
 def seed_users() -> tuple[User, User]:
-    password = hash_password("perf only passphrase 123")
+    password = hash_password(secrets.token_urlsafe(24))  # nobody signs in: sessions are forced
     role = Role.objects.create(name="Perf operator")
     for p in Permission.objects.all():
         RolePermission.objects.create(role=role, permission=p, scope="organization")
@@ -206,6 +207,9 @@ QUERY = {
     "calendar/events": f"from={YEAR}-06-01&to={YEAR}-06-30",
     "reports/employees": DAYS,
     "reports/employees/export": DAYS,
+    # A month with a finalized run, so the payroll section of the department report is measured.
+    "reports/departments/{department_id}": f"month={LAST_MONTH}",
+    "reports/departments/{department_id}/export": f"month={LAST_MONTH}",
     "finance/reports/expenses": DAYS,
     "finance/reports/export": "report=expenses&" + DAYS,
     "sales/reports/invoices": DAYS,

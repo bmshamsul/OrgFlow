@@ -175,6 +175,62 @@ def test_the_files_directory_must_exist_and_be_writable(settings: Any, tmp_path:
     assert "lets other users read" not in run()[0]
 
 
+def test_a_files_directory_that_cannot_be_read_is_reported_not_a_traceback(
+    settings: Any, tmp_path: Path
+) -> None:
+    installed()
+    outer = tmp_path / "outer"
+    (outer / "files").mkdir(parents=True)
+    settings.ORGFLOW_FILES_DIR = str(outer / "files")
+    outer.chmod(0)
+    try:
+        out, error = run()
+        assert error is None and "WARN  files directory: " in out and "cannot be read" in out
+        settings.ORGFLOW_ENV = "production"
+        out, error = run()
+        assert "FAIL  files directory: " in out and error is not None
+    finally:
+        outer.chmod(0o700)
+
+
+def test_a_files_directory_that_is_not_writable_follows_the_environment(
+    settings: Any, tmp_path: Path
+) -> None:
+    installed()
+    shared = tmp_path / "files"
+    shared.mkdir()
+    shared.chmod(0o500)
+    settings.ORGFLOW_FILES_DIR = str(shared)
+    try:
+        out, error = run()
+        assert error is None and "WARN  files directory: " in out and "not writable" in out
+        settings.ORGFLOW_ENV = "production"
+        out, error = run()
+        assert "FAIL  files directory: " in out and error is not None
+    finally:
+        shared.chmod(0o700)
+
+
+def test_a_module_with_pending_migrations_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    from types import SimpleNamespace
+
+    from django.db.migrations.executor import MigrationExecutor
+
+    from orgflow.modules.audit.interface import SYSTEM_ACTOR
+    from orgflow.modules.modules import services as module_services
+
+    installed()
+    module_services.set_module("tasks", True, actor=SYSTEM_ACTOR)
+    monkeypatch.setattr(
+        MigrationExecutor,
+        "migration_plan",
+        lambda self, targets, clean_start=False: [(SimpleNamespace(app_label="tasks"), False)],
+    )
+    out, error = run()
+    assert error is not None
+    assert "FAIL  module migrations: modules with pending migrations: tasks" in out
+
+
 def test_a_worker_that_never_scheduled_anything_is_a_warning() -> None:
     import datetime as dt
 

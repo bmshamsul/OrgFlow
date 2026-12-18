@@ -538,9 +538,11 @@ def run_body(
     scope_set: ScopeSet | None = None,
     *,
     extras: Mapping[str, Mapping[Any, Any]] | None = None,
+    snapshot: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """The run with totals over the people ``scope_set`` reaches (everyone when ``None``/all).
-    ``extras`` (from ``run_extras``) saves the per-run queries when listing many runs."""
+    ``extras`` (from ``run_extras``) saves the per-run queries when listing many runs.
+    ``snapshot`` is the few snapshot keys a list read (the row itself is deferred)."""
     zero = Decimal("0.00")
     if scope_set is None or scope_set.all:
         totals = {
@@ -562,7 +564,7 @@ def run_body(
             "net": t.get("net") or zero,
             "employees": t.get("employees") or 0,
         }
-    snapshot = run.snapshot or {}
+    snapshot = snapshot if snapshot is not None else (run.snapshot or {})
     final = run.status == PayrollRun.Status.FINALIZED
     open_run = run.status in (PayrollRun.Status.DRAFT, PayrollRun.Status.CALCULATED)
     return {
@@ -972,19 +974,24 @@ class RunListView(_Runs):
         extras: dict[str, Any] = {}
 
         def prepare(rows: list[Any]) -> None:
-            for r in rows:
-                r.snapshot = {
-                    "warnings": r.snap_warnings or [],
-                    "skipped": r.snap_skipped or [],
-                    "modules_used": r.snap_modules or [],
-                }
             extras.update(run_extras([r.pk for r in rows], scope_set))
 
         return page(
             request,
             self,
             queryset,
-            lambda r: plain(run_body(r, scope_set, extras=extras)),
+            lambda r: plain(
+                run_body(
+                    r,
+                    scope_set,
+                    extras=extras,
+                    snapshot={
+                        "warnings": r.snap_warnings or [],
+                        "skipped": r.snap_skipped or [],
+                        "modules_used": r.snap_modules or [],
+                    },
+                )
+            ),
             prepare=prepare,
         )
 

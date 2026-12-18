@@ -11,6 +11,7 @@ through the payroll services so the figures are real.
 import datetime as dt
 import os
 import random
+import secrets
 import uuid
 from decimal import Decimal
 
@@ -61,7 +62,7 @@ def enable_modules() -> None:
 
 
 def accounts() -> tuple[User, User, User, list[User]]:
-    password = hash_password("perf only passphrase 123")
+    password = hash_password(secrets.token_urlsafe(24))  # nobody signs in: sessions are forced
     employees = list(Employee.objects.order_by("employee_code"))
     admin_all = Role.objects.create(name="Perf operator")
     RolePermission.objects.bulk_create(

@@ -126,7 +126,10 @@ appId: dev.orgflow.mobile
       id: "invoice-pay"
     direction: UP
     timeout: 15000
-- assertVisible: "Partly paid"
+# The invoice reloads after the reversal: wait for the status instead of reading it at once.
+- extendedWaitUntil:
+    visible: "Partly paid"
+    timeout: 15000
 - tapOn:
     id: "invoice-pay"
 - extendedWaitUntil:

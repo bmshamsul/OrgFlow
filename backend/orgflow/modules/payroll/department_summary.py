@@ -20,6 +20,7 @@ def provider(ctx: DepartmentContext) -> Section:
             status__in=[PayrollRun.Status.CALCULATED, PayrollRun.Status.FINALIZED],
         )
         .select_related("period")
+        .defer("snapshot")
         .first()
     )
     if run is None:

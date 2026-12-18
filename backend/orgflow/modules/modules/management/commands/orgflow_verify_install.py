@@ -303,23 +303,33 @@ class Command(BaseCommand):
         to it. Nothing is created or written here."""
         path = Path(settings.ORGFLOW_FILES_DIR)
         production = settings.ORGFLOW_ENV == "production"
-        if not path.is_dir():
-            message = f"{path} does not exist (create it, owned by the service user)"
+
+        def problem(message: str) -> None:
             if production:
                 self.fail("files directory", message)
             else:
                 self.warn("files directory", message)
+
+        try:
+            exists = path.is_dir()
+            mode = path.stat().st_mode if exists else 0
+        except OSError as error:
+            problem(f"{path} cannot be read by the user running this check ({error.strerror})")
             return
-        mode = path.stat().st_mode
-        self.expect(
-            "files directory is writable",
-            os.access(path, os.W_OK | os.X_OK),
-            str(path),
-            failure=f"{path} is not writable by the user running this check",
-        )
+        if not exists:
+            problem(f"{path} does not exist (create it, owned by the service user)")
+            return
+        if os.access(path, os.W_OK | os.X_OK):
+            self.ok("files directory is writable", str(path))
+        else:
+            problem(f"{path} is not writable by the user running this check")
         if mode & 0o007:
             self.warn("files directory", f"{stat.filemode(mode)} lets other users read the files")
-        free = shutil.disk_usage(path).free
+        try:
+            free = shutil.disk_usage(path).free
+        except OSError:
+            self.warn("files directory", "free space could not be read")
+            return
         if free < MIN_FREE_BYTES:
             self.warn("files directory", f"only {free // 1024**2} MiB free")
         else:

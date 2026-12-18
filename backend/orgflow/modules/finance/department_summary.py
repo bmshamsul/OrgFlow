@@ -6,10 +6,30 @@ from django.db.models import Count, Sum
 
 from orgflow.modules.finance import budgets as budget_rules
 from orgflow.modules.finance.models import Budget, ExpenseClaim, ExpenseItem
-from orgflow.modules.modules.interface import DepartmentContext, Figure, Section
+from orgflow.modules.modules.interface import DepartmentContext, Figure, Section, current
 from orgflow.modules.organization.interface import get_organization
 
 ZERO = Decimal("0.00")
+
+
+def _budgets_visible(ctx: DepartmentContext) -> bool:
+    """Budgets follow the Budgets feature and Finance's own reach rule: a department is a budget's
+    owner, so only a viewer whose scope names the department (or everything) sees its budget. A
+    branch scope reaches people of a department, not its budget."""
+    if not current().state.is_feature_enabled("finance.budgets"):
+        return False
+    return bool(ctx.reach.all or ctx.department_id in ctx.reach.department_ids)
+
+
+def _budgets(ctx: DepartmentContext) -> list[Budget]:
+    return list(
+        Budget.objects.filter(
+            department_id__in=ctx.department_ids,
+            status=Budget.Status.ACTIVE,
+            start_date__lte=ctx.end,
+            end_date__gte=ctx.start,
+        ).prefetch_related("lines__category")
+    )
 
 
 def provider(ctx: DepartmentContext) -> Section:
@@ -29,15 +49,8 @@ def provider(ctx: DepartmentContext) -> Section:
     waiting = items.filter(claim__status=ExpenseClaim.Status.SUBMITTED).aggregate(
         claims=Count("claim", distinct=True), total=Sum("amount")
     )
-    budgets = list(
-        Budget.objects.filter(
-            department_id__in=ctx.department_ids,
-            status=Budget.Status.ACTIVE,
-            start_date__lte=ctx.end,
-            end_date__gte=ctx.start,
-        ).prefetch_related("lines__category")
-    )
-    used = budget_rules.utilization_many(budgets)
+    budgets = _budgets(ctx) if _budgets_visible(ctx) else None
+    used = budget_rules.utilization_many(budgets or [])
     allocated = sum((u["allocated"] for u in used.values()), ZERO)
     spent = sum((u["spent"] for u in used.values()), ZERO)
     figures = [
@@ -58,6 +71,8 @@ def provider(ctx: DepartmentContext) -> Section:
         key="finance",
         title="Expenses and budget",
         figures=tuple(figures),
-        note="" if budgets else "No active budget for this department in this month.",
+        note=""
+        if budgets is None or budgets
+        else "No active budget for this department in this month.",
         path="/finance/reports",
     )

@@ -51,6 +51,10 @@ DIRECTORY = {
     "api/v1/branches": "organization structure with branch heads",
     "api/v1/branches/<str:branch_id>": "organization structure with the head",
     "api/v1/me": "the person's own bootstrap, names the line manager",
+    "api/v1/projects/people": "owner and member picker; includes the people.employee.view "
+    "directory reach, which the Administrator holds",
+    "api/v1/calendar/people": "invitee picker over people.employee.view, a directory right the "
+    "Administrator holds",
 }
 
 
@@ -59,7 +63,10 @@ def _all_ids(c: Ctx, own_employee: Any, own_user: Any) -> dict[str, str]:
     found: dict[str, str] = {}
     from orgflow.modules.people.models import Employee
 
-    for employee in Employee.objects.exclude(pk=own_employee.pk):
+    others = Employee.objects.all()
+    if own_employee is not None:
+        others = others.exclude(pk=own_employee.pk)
+    for employee in others:
         found[str(employee.pk)] = f"employee {employee.first_name} {employee.last_name}"
     for user in User.objects.exclude(pk=own_user.pk):
         found[str(user.pk)] = f"user {user.email}"
@@ -129,7 +136,11 @@ def test_administrator_reads_the_directory_without_personal_or_pay_data() -> Non
     for key in RUNNABLE:
         method, route = key
         spec = MATRIX[key]
-        if method != "GET" or spec.permission not in ADMINISTRATOR_BASELINE:
+        # Baseline routes and "authenticated" routes (no permission: the answer is the caller's
+        # own data, which the Administrator's own record may fill) must show no private keys.
+        if method != "GET" or not (
+            spec.permission in ADMINISTRATOR_BASELINE or spec.kind == "authenticated"
+        ):
             continue
         response = _call(client, spec, c, True)
         if response.status_code != 200 or "json" not in response.get("Content-Type", ""):
@@ -137,7 +148,38 @@ def test_administrator_reads_the_directory_without_personal_or_pay_data() -> Non
         seen += 1
         names = _keys(response.json())
         assert not names & set(PRIVATE_KEYS), (route, names & set(PRIVATE_KEYS))
-    assert seen > 15, seen
+    assert seen > 40, seen
+
+
+def test_administrator_sees_no_other_person_on_routes_without_a_permission() -> None:
+    """Routes that need no permission answer with the caller's own data. For the Administrator
+    that must not name any other person, whatever the module (the 38 "authenticated" routes)."""
+    c = _ctx()
+    admin = User.objects.get(pk=c.w.users["dan"].pk)
+    forbidden = _all_ids(c, admin.employee, admin)
+    client = _client(admin)
+    problems: list[str] = []
+    answered = 0
+    for key in RUNNABLE:
+        method, route = key
+        spec = MATRIX[key]
+        if method != "GET" or spec.kind != "authenticated" or route in DIRECTORY:
+            continue
+        for inside in (True, False):
+            response = _call(client, spec, c, inside)
+            if response.status_code >= 500:
+                problems.append(f"{route}: server error {response.status_code}")
+            if response.status_code != 200:
+                continue
+            answered += 1
+            text = _json_text(response)
+            problems += [
+                f"{route} (inside={inside}) shows {label}"
+                for token, label in forbidden.items()
+                if token in text
+            ]
+    assert answered > 20, answered
+    assert not problems, problems
 
 
 def test_the_administrator_role_holds_no_business_permission() -> None:
@@ -507,8 +549,8 @@ def test_a_file_purpose_is_closed_to_strangers_and_the_administrator(purpose: st
         {"file": SimpleUploadedFile("a.pdf", PDF, "application/pdf"), "purpose": purpose},
         format="multipart",
     )
-    if response.status_code != 201:
-        pytest.skip(f"{purpose}: upload needs more than its attach permission here")
+    # No purpose is skipped: every one must reach the read-path checks below.
+    assert response.status_code == 201, (purpose, response.status_code, response.content[:200])
     file_id = response.json()["id"]
     assert _client(None).get(f"{V}files/{file_id}").status_code == 401
     for who in (stranger, admin):
@@ -653,12 +695,25 @@ VARIANTS: dict[str, tuple[str, ...]] = {
     "api/v1/requisitions/reports/summary/export": ("group=type", "group=department"),
 }
 CASES = [(key, variant) for key in EXPORTS for variant in VARIANTS.get(key[1], ("",))]
-CANARY_HITS: dict[str, int] = {}
 
 
 def test_every_export_is_listed() -> None:
-    routes = {r for _, r in EXPORTS}
-    assert len(routes) == 11, routes
+    routes = {r.removeprefix("api/v1/") for _, r in EXPORTS}
+    # A new export route must be added to VARIANTS and the planted-text setup, so a missing one
+    # fails here instead of going untested.
+    assert routes == {
+        "attendance/reports/monthly/export",
+        "finance/reports/export",
+        "leave/reports/summary/export",
+        "payroll/reports/export",
+        "projects/reports/summary/export",
+        "reports/departments/<str:department_id>/export",
+        "reports/employees/export",
+        "requisitions/reports/summary/export",
+        "sales/reports/export",
+        "tasks/reports/summary/export",
+        "forms/submissions/export",
+    }, sorted(routes)
     assert len(CASES) >= 28, len(CASES)
 
 
@@ -682,12 +737,10 @@ def test_csv_exports_neutralize_formulas(key: tuple[str, str], variant: str) -> 
     content = response.content.decode("utf-8")
     bad, canaries = _dangerous_cells(content)
     assert not bad, bad[:5]
-    CANARY_HITS[path] = canaries
     if "month-over-month" not in path:  # figures only; every other export carries free text
         assert canaries > 0, f"{path}: the planted text never reached the export (test is vacuous)"
     if canaries:
         assert "'=cmd|" in content, "planted text arrived without the neutralizing quote"
-    print(f"CANARY {canaries:3d} cells  {path.removeprefix(V)[:90]}")
 
 
 def test_the_cell_check_itself_flags_a_formula() -> None:
