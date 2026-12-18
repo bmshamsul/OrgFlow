@@ -51,6 +51,12 @@ DIRECTORY = {
     "api/v1/branches": "organization structure with branch heads",
     "api/v1/branches/<str:branch_id>": "organization structure with the head",
     "api/v1/me": "the person's own bootstrap, names the line manager",
+}
+
+
+# Pickers that name people to anyone holding a directory right (which the Administrator holds).
+# Only the Administrator test skips them; the Employee-only scan still checks them.
+ADMIN_DIRECTORY = {
     "api/v1/projects/people": "owner and member picker; includes the people.employee.view "
     "directory reach, which the Administrator holds",
     "api/v1/calendar/people": "invitee picker over people.employee.view, a directory right the "
@@ -163,7 +169,8 @@ def test_administrator_sees_no_other_person_on_routes_without_a_permission() -> 
     for key in RUNNABLE:
         method, route = key
         spec = MATRIX[key]
-        if method != "GET" or spec.kind != "authenticated" or route in DIRECTORY:
+        skipped = route in DIRECTORY or route in ADMIN_DIRECTORY
+        if method != "GET" or spec.kind != "authenticated" or skipped:
             continue
         for inside in (True, False):
             response = _call(client, spec, c, inside)

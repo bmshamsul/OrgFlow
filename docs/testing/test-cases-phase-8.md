@@ -27,9 +27,9 @@ Rules the cases check:
 2. The department report shows a section only for a module that is on. A section never names a person.
 3. Payroll figures are visible only with `payroll.report.view`, and only for the people that permission reaches. (The Payroll section is limited by that permission's reach, the other sections by the `organization.report.view` reach, so for a branch viewer the People and Payroll figures can cover different people.)
 4. The Employment type grouping and filter need `hr.profile.view` for every person counted, as well as the report permission (and `hr.private.view` when the field is private). `chairman@` holds no HR permission, so use `hr.head@` for them.
-5. Budget figures in the department report need Finance's Budgets feature on and the department inside the viewer's own reach (a department, organization or reports scope names it; a branch scope reaches people, not a department's budget).
-4. Everything is limited to the people the person's own report permission reaches. A department outside that reach is "not found".
-5. A CSV never opens as a formula in a spreadsheet (a cell starting with `=`, `+`, `-` or `@` is written with a leading `'`).
+5. Budget figures in the department report need Finance's Budgets feature on and the department inside the viewer's own reach Each budget counts only when its own department is in that reach: an access target without sub-departments hides the budgets of the departments below, and a branch scope reaches people, not a department's budget.
+6. Everything is limited to the people the person's own report permission reaches. A department outside that reach is "not found".
+7. A CSV never opens as a formula in a spreadsheet (a cell starting with `=`, `+`, `-` or `@` is written with a leading `'`).
 
 ### Setup on the existing demo database
 
@@ -217,7 +217,7 @@ Accounts as in Part 1: `admin@` (Administrator), `chairman@`, `hr.head@` (HR Man
 
 | # | Steps | Expected result |
 |---|---|---|
-| L1 | As `ctg.ops@` apply for leave and attach a PDF. Open the application with the browser's developer tools (Network tab) open, press the attachment, and note the number in the request address `/api/v1/files/<id>` (an attachment is a button, so there is no link to copy). | The attachment downloads for them. |
+| L1 | As `ctg.ops@` apply for leave and attach a PDF. Open the application with the browser's developer tools (Network tab) open, press the attachment, and note the id (a UUID) in the request address `/api/v1/files/<id>` (an attachment is a button, so there is no link to copy). | The attachment downloads for them. |
 | L2 | Sign in as `ho.sales@` (no relation to that person) and open `/api/v1/files/<id>` in the address bar. | The browser shows a JSON answer with the code `NOT_FOUND`. No file is sent. |
 | L3 | Sign out and open the same address. | A JSON answer with the code `NOT_AUTHENTICATED` (status 401). |
 | L4 | Sign in as the person's line manager (`ctg.supervisor@`) and open the application. | The attachment downloads. |

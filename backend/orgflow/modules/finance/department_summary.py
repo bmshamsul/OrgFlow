@@ -22,9 +22,14 @@ def _budgets_visible(ctx: DepartmentContext) -> bool:
 
 
 def _budgets(ctx: DepartmentContext) -> list[Budget]:
+    # A budget belongs to one department: each must be inside the viewer's own reach, so a target
+    # without sub-departments never shows the budgets of the departments below.
+    ids = set(ctx.department_ids)
+    if not ctx.reach.all:
+        ids &= set(ctx.reach.department_ids)
     return list(
         Budget.objects.filter(
-            department_id__in=ctx.department_ids,
+            department_id__in=ids,
             status=Budget.Status.ACTIVE,
             start_date__lte=ctx.end,
             end_date__gte=ctx.start,

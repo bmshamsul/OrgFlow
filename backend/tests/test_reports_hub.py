@@ -368,6 +368,24 @@ def test_budget_figures_need_the_department_in_the_viewers_reach(rw: PayWorld) -
     assert "budget" in figures(own)
 
 
+def test_sub_department_budgets_need_the_sub_department_in_reach(rw: PayWorld) -> None:
+    from orgflow.modules.finance.models import BudgetLine
+    from tests.authz_world import give, make_role
+
+    lw = rw.lw
+    engineering = lw.w.departments["Engineering"]
+    backend = lw.w.departments["Backend"]
+    for department, amount in ((engineering, "100.00"), (backend, "40.00")):
+        BudgetLine.objects.create(budget=make_budget(rw, department), allocated=amount)
+    role = make_role("eng-only", ("organization.report.view", "department"))
+    give(lw.user("alice"), role, ("department", engineering, False))
+    narrow = sections(department_report(lw.client("alice"), engineering, "month=2031-03"))
+    assert figures(narrow["finance"])["budget"] == "100.00"
+    lw.grant("bob", ("organization.report.view", "organization"))
+    wide = sections(department_report(lw.client("bob"), engineering, "month=2031-03"))
+    assert figures(wide["finance"])["budget"] == "140.00"
+
+
 def test_the_payroll_section_never_reads_the_run_snapshot(rw: PayWorld) -> None:
     lw = rw.lw
     rw.new_run()
