@@ -16,18 +16,47 @@ def _excerpt(text: str) -> str:
     return flat if len(flat) <= EXCERPT else flat[: EXCERPT - 1].rstrip() + "…"
 
 
-def member(row: Participant) -> dict[str, Any]:
+def member(row: Participant, viewer: Any = None) -> dict[str, Any]:
+    """A member; whether they muted the conversation is private to them."""
     body = person(row.user) or {}
-    body.update({"role": row.role, "joined_at": row.joined_at, "muted": row.muted})
+    body.update({"role": row.role, "joined_at": row.joined_at})
+    if viewer is not None and row.user_id == viewer.pk:
+        body["muted"] = row.muted
     return body
 
 
-def messages(rows: Sequence[Message], user: Any) -> list[dict[str, Any]]:
-    """Messages with their senders, replies and attachments (a fixed number of queries)."""
-    files = links_of_many(policies.ATTACHMENT_OWNER, [m.pk for m in rows if not m.deleted_at])
+def _reply(reply: Message | None, visible_from: int | None) -> dict[str, Any] | None:
+    if reply is None:
+        return None
+    if visible_from is not None and reply.seq <= visible_from:
+        # Written before the reader joined: never shown, not even as a quote.
+        return {"id": None, "sender": None, "excerpt": "", "deleted": False, "unavailable": True}
+    return {
+        "id": reply.pk,
+        "sender": person(reply.sender),
+        "excerpt": "" if reply.deleted_at else _excerpt(reply.body),
+        "deleted": reply.deleted_at is not None,
+        "unavailable": False,
+    }
+
+
+def messages(
+    rows: Sequence[Message],
+    user: Any,
+    *,
+    visible_from: int | None = None,
+    with_files: bool = True,
+) -> list[dict[str, Any]]:
+    """Messages with their senders, replies and attachments (a fixed number of queries).
+
+    ``visible_from``: the reader's join mark; a quoted message at or before it is hidden."""
+    files = (
+        links_of_many(policies.ATTACHMENT_OWNER, [m.pk for m in rows if not m.deleted_at])
+        if with_files
+        else {}
+    )
     out = []
     for m in rows:
-        reply = m.reply_to
         out.append(
             {
                 "id": m.pk,
@@ -41,16 +70,7 @@ def messages(rows: Sequence[Message], user: Any) -> list[dict[str, Any]]:
                 "removed_by_moderator": bool(m.removal_reason),
                 "edited_at": m.edited_at,
                 "created_at": m.created_at,
-                "reply_to": (
-                    {
-                        "id": reply.pk,
-                        "sender": person(reply.sender),
-                        "excerpt": "" if reply.deleted_at else _excerpt(reply.body),
-                        "deleted": reply.deleted_at is not None,
-                    }
-                    if reply is not None
-                    else None
-                ),
+                "reply_to": _reply(m.reply_to, visible_from),
                 "attachments": [file_body(f) for f in files.get(str(m.pk), [])],
             }
         )
@@ -86,8 +106,7 @@ def conversations(rows: Sequence[Participant], user: Any) -> list[dict[str, Any]
         last = newest.get(newest_of[r.pk])
         shown = None
         if last is not None:
-            shown = messages([last], user)[0]
-            shown["attachments"] = []
+            shown = messages([last], user, with_files=False)[0]
             shown["reply_to"] = None
         out.append(
             {
@@ -118,7 +137,7 @@ def conversation_detail(c: Conversation, mine: Participant, user: Any) -> dict[s
         "archived": c.archived,
         "muted": mine.muted,
         "role": mine.role,
-        "members": [member(p) for p in people],
+        "members": [member(p, user) for p in people],
         "can_manage": admin and not c.archived,
         "can_send": not c.archived,
         "last_activity_at": c.last_activity_at,
@@ -141,7 +160,8 @@ def report_row(r: MessageReport) -> dict[str, Any]:
         "handled_at": r.handled_at,
         "message": {
             "id": m.pk,
-            "body": m.body,
+            # Only an open report shows the text; once handled the moderator reads nothing.
+            "body": m.body if r.status == MessageReport.Status.OPEN else "",
             "deleted": m.deleted_at is not None,
             "sender": person(m.sender),
             "written_at": m.created_at,

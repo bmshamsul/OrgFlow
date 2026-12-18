@@ -256,7 +256,15 @@ function MonthGrid({
   onSelect: (day: string) => void;
 }) {
   const theme = useTheme();
-  const weekdays = ["M", "T", "W", "T", "F", "S", "S"];
+  const weekdays = [
+    t("cmWeekMon"),
+    t("cmWeekTue"),
+    t("cmWeekWed"),
+    t("cmWeekThu"),
+    t("cmWeekFri"),
+    t("cmWeekSat"),
+    t("cmWeekSun"),
+  ];
   return (
     <View testID="month-grid" accessibilityLabel={monthTitle(month)}>
       <View style={styles.weekRow}>
@@ -278,7 +286,7 @@ function MonthGrid({
               <Pressable
                 key={di}
                 accessibilityRole="button"
-                accessibilityLabel={`${longDate(day)}${count ? `, ${count}` : ""}${items?.holidays.length ? `, ${items.holidays.join(", ")}` : ""}`}
+                accessibilityLabel={`${longDate(day)}${count ? `, ${t(count === 1 ? "cmEventsOne" : "cmEventsMany", { count })}` : ""}${items?.holidays.length ? `, ${items.holidays.join(", ")}` : ""}`}
                 accessibilityState={{ selected: chosen }}
                 onPress={() => onSelect(day)}
                 testID={`day-${day}`}

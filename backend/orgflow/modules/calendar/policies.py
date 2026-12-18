@@ -47,7 +47,9 @@ def visible_q(user: Any) -> Q:
     chain = department_chain(user)
     scope = resolve(user, DEPT_MANAGE)
     reach = set(chain) | set(scope.department_ids)
-    if reach:
+    if scope.all:
+        q |= Q(calendar__kind=Calendar.Kind.DEPARTMENT)
+    elif reach:
         q |= Q(calendar__kind=Calendar.Kind.DEPARTMENT, calendar__department_id__in=reach)
     q |= Q(pk__in=Invitation.objects.filter(invitee_id=user.pk).values("event_id"))
     return q

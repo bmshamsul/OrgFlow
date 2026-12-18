@@ -151,6 +151,27 @@ def test_a_publisher_may_address_people_in_scope_only(cw: CommWorld) -> None:
         )
 
 
+def test_readers_do_not_learn_which_people_were_picked(cw: CommWorld) -> None:
+    from orgflow.modules.announcements import bodies
+
+    everyone(cw)
+    ann = publish(
+        cw,
+        write(
+            cw,
+            audience="targeted",
+            targets=[
+                {"kind": "department", "id": str(cw.dept("Engineering").pk)},
+                {"kind": "user", "id": str(cw.user("dina").pk)},
+            ],
+        ),
+    )
+    reader = bodies.detail(ann, cw.user("dina"))
+    assert [t["kind"] for t in reader["targets"]] == ["department"]
+    author = bodies.detail(ann, cw.user("bob"))
+    assert sorted(t["kind"] for t in author["targets"]) == ["department", "user"]
+
+
 def test_without_the_publish_right_nothing_can_be_written(cw: CommWorld) -> None:
     with pytest.raises(PermissionDenied):
         write(cw, "carol")

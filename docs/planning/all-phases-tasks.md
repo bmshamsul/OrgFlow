@@ -114,14 +114,21 @@ Plan and assumptions: `phase-6-implementation-plan.md`; test cases (one document
 | Test server `orgflow_demo`: sales migrations 0001 to 0003, `seed_demo_sales`, then `seed_demo_access_levels` (without it no demo account has a Sales menu), then restart of the API, worker and web build | | Waiting for the person who may restart ports 8000 and 4173 |
 | Open for the PO: credit notes, fiscal year, Bengali PDF font (DR-17), e-mail delivery, an "Open quotations" card on the phone Home | plan section 14 | Waiting |
 
-## Phase 7: Communication and collaboration (Planned)
+## Phase 7: Communication and collaboration (Built; review round 1 fixed 2026-12-18)
 
-| Task | IDs |
-|---|---|
-| Announcements: organization, department, targeted, attachments, read status | ANN-01..05, NTF-06 |
-| Messaging: one-to-one, groups, files, notifications, history | MSG-01..05 |
-| Documents: uploads, folders, sharing, permissions, department access | DOC-01..05 |
-| Calendar: personal, organization, events, invitations, reminders | CAL-01..05 |
+Plan and assumptions: `phase-7-implementation-plan.md`; test cases (one document, cases per role, web and phone, setup commands for an existing demo database, background checks): `docs/testing/test-cases-phase-7-communication.md`.
+
+| Task | IDs | Status |
+|---|---|---|
+| Announcements: organization, department, targeted, attachments, scheduled publishing, read and acknowledgement, status report | ANN-01..05, NTF-06 | Built (backend, web, Android) |
+| Messaging: one-to-one, groups, files, polling and push without text, history, edits, moderation of reported messages | MSG-01..05 | Built (backend, web, Android) |
+| Documents: folder tree with inherited access, versions, confidential folders, department access, administration right | DOC-01..05 | Built (backend, web, Android) |
+| Calendar: personal, department and organization calendars, repeating events, invitations, reminders, Leave and Tasks overlays, ICS export | CAL-01..05 | Built (backend, web, Android) |
+| Review round 1, blockers: a reply quote no longer shows what was written before a member joined; an open Android conversation that started empty now polls | | Fixed (2026-12-18) |
+| Review round 1, should-fix: department events of an organization-wide manager, conversation list queries, feature gates on list, summary and search, no text in closed reports, reminders after many ended repeating events (keyset batches), invitation list queries, announcement targeting shown to managers only, security audit for folder department changes and moves out of confidential folders, test case F22 | | Fixed (2026-12-18) |
+| Review round 1, small items: muted flag private to its owner, mark-read sends the last message shown, phone month grid strings | | Fixed (2026-12-18) |
+| Test server `orgflow_demo`: migrate as `orgflow_migrator`, the four `seed_demo_*` commands, `seed_demo_access_levels --prefix <module>.` for each module, then restart (setup commands are in the test-case document) | | Waiting for the person who may restart ports 8000 and 4173 |
+| Open for the PO: directory rule for the Employee level, "offline" approximation, series-only calendar changes, who audits a move out of a confidential folder (recorded now as a security entry), the folder row count shown to an administrator | plan section 8 | Waiting |
 
 ## Phase 8: Reports consolidation and release hardening (Planned)
 

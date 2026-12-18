@@ -288,7 +288,7 @@ export function useThread(id: string) {
   useEffect(() => start(), [start]);
 
   const poll = useCallback(async () => {
-    if (busy.current || cursor.current === 0) return;
+    if (busy.current) return;
     busy.current = true;
     try {
       for (let round = 0; round < 5; round += 1) {
@@ -362,7 +362,11 @@ function Bubble({
               {message.reply_to.sender?.name ?? ""}
             </Txt>
             <Txt variant="caption" tone="secondary" numberOfLines={2}>
-              {message.reply_to.deleted ? t("cmMessageDeleted") : message.reply_to.excerpt}
+              {message.reply_to.unavailable
+                ? t("cmReplyUnavailable")
+                : message.reply_to.deleted
+                  ? t("cmMessageDeleted")
+                  : message.reply_to.excerpt}
             </Txt>
           </View>
         ) : null}
@@ -444,9 +448,9 @@ function ConversationBody({ id }: { id: string }) {
   useEffect(() => {
     if (!thread.loaded || !lastId || lastRead.current === lastId) return;
     lastRead.current = lastId;
-    void ccall(messagingConversationsRead({ path: { conversation_id: id }, body: {} })).then(() =>
-      refresh(),
-    );
+    void ccall(
+      messagingConversationsRead({ path: { conversation_id: id }, body: { up_to_id: lastId } }),
+    ).then(() => refresh());
   }, [thread.loaded, lastId, id, refresh]);
 
   if (!conversation)

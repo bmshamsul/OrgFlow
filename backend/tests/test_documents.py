@@ -276,6 +276,25 @@ def test_access_changes_are_audited_as_security_entries(cw: CommWorld) -> None:
     assert "everyone" in str(entry.changes)
 
 
+def test_a_department_change_and_a_move_out_of_a_confidential_folder_are_security_entries(
+    cw: CommWorld,
+) -> None:
+    root = top(cw, "bob", "Open")
+    safe = top(cw, "bob", "Salaries", is_confidential=True)
+    services.update_folder(cw.user("bob"), root.pk, {"name": "Open two"})
+    assert not AuditEntry.objects.filter(action="folder.update", severity="security").exists()
+    services.update_folder(
+        cw.user("bob"), root.pk, {"department_id": str(cw.dept("Engineering").pk)}
+    )
+    assert AuditEntry.objects.filter(action="folder.update", severity="security").count() == 1
+    doc = add(cw, "bob", safe, "Pay list")
+    services.update_document(cw.user("bob"), doc.pk, {"title": "Pay list 2"})
+    assert not AuditEntry.objects.filter(action="document.update", severity="security").exists()
+    services.update_document(cw.user("bob"), doc.pk, {"folder_id": str(root.pk)})
+    entry = AuditEntry.objects.get(action="document.update", severity="security")
+    assert entry.actor_user_id == cw.user("bob").pk
+
+
 # --- the administration right -------------------------------------------------------------------
 
 

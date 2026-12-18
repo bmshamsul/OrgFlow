@@ -178,11 +178,12 @@ class InvitationListView(_View):
             raise InvalidFilter(
                 details=[{"field": "response", "code": "INVALID", "message": "Unknown answer."}]
             )
+        tz = services.zone()
         return page(
             request,
             self,
             services.my_invitations(request.user, response),
-            lambda i: plain(bodies.invitation_row(i)),
+            lambda i: plain(bodies.invitation_row(i, tz)),
         )
 
 

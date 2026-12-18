@@ -145,9 +145,11 @@ appId: dev.orgflow.mobile
     element:
       id: "sign-out"
     direction: DOWN
-    timeout: 15000
-    # The button sits just above the navigation bar; a scroll that ends there can report it as
-    # not wholly visible.
+    # The Me tab of an account with many rights is long: scroll fast and allow time. The button
+    # sits just above the navigation bar; a scroll that ends there can report it as not wholly
+    # visible.
+    speed: 80
+    timeout: 60000
     visibilityPercentage: 50
 - tapOn:
     id: "sign-out"
@@ -198,9 +200,11 @@ appId: dev.orgflow.mobile
     element:
       id: "sign-out"
     direction: DOWN
-    timeout: 15000
-    # The button sits just above the navigation bar; a scroll that ends there can report it as
-    # not wholly visible.
+    # The Me tab of an account with many rights is long: scroll fast and allow time. The button
+    # sits just above the navigation bar; a scroll that ends there can report it as not wholly
+    # visible.
+    speed: 80
+    timeout: 60000
     visibilityPercentage: 50
 - tapOn:
     id: "sign-out"

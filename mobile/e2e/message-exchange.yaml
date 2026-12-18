@@ -2,6 +2,8 @@
 # answers, and the employee reads the answer. Two accounts, signing out and in. Run by
 # scripts/e2e-mobile.sh. Env: SERVER, HOST, EMAIL and PASSWORD (the employee), OTHER_EMAIL (the
 # colleague, same PASSWORD).
+# Also checks that an open thread that started empty shows a message that arrives while it is open
+# (the colleague writes through the API; env API is the host URL of the throwaway API).
 # Needs: the messaging module on; both accounts hold messaging.message.send and can see each other in
 # the directory (the colleague is the only other person who may be written to).
 appId: dev.orgflow.mobile
@@ -52,6 +54,18 @@ appId: dev.orgflow.mobile
     visible:
       id: "message-input"
     timeout: 15000
+# The thread is empty and open: the colleague writes now, and it appears without leaving the screen.
+- runScript:
+    file: scripts/send-message.js
+    env:
+      API: ${API}
+      EMAIL: ${OTHER_EMAIL}
+      PASSWORD: ${PASSWORD}
+      TEXT: "Live hello from the colleague"
+- extendedWaitUntil:
+    visible: "Live hello from the colleague"
+    timeout: 20000
+- takeScreenshot: comm-11b-received-live
 - tapOn:
     id: "message-input"
 - inputText: "Hello from Maestro"

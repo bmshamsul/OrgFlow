@@ -92,7 +92,13 @@ export type ChatMessage = {
   removed_by_moderator: boolean;
   edited_at: string | null;
   created_at: string;
-  reply_to: { id: string; sender: PersonRef | null; excerpt: string; deleted: boolean } | null;
+  reply_to: {
+    id: string | null;
+    sender: PersonRef | null;
+    excerpt: string;
+    deleted: boolean;
+    unavailable?: boolean;
+  } | null;
   attachments: Attachment[];
 };
 

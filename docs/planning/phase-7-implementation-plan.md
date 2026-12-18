@@ -185,9 +185,17 @@ personal event of the head of Sales.
     it is in the audience of, and the organization calendar.
 11. DR-16 stays a working assumption: no websocket, no new dependency; the polling endpoints are the contract, a push only wakes the phone.
 
-## 9. Not built in this change
+## 9. Built since, and still not built
 
-The web and Android screens for the four modules, their unit tests, Playwright journeys and Maestro flows, and the notification link
-targets they open (`/announcements/{id}`, `/messaging/{conversation}`, `/calendar/events/{id}`; `/documents/...` for sharing). The
-backend is complete and covered by the API tests listed in the test-case document
-(`docs/testing/test-cases-phase-7-communication.md`).
+The web and Android screens, their unit tests, Playwright journeys and Maestro flows are built, with the notification link targets
+(`/announcements/{id}`, `/messaging/{conversation}`, `/calendar/events/{id}`, `/documents/...`). Review round 1 (2026-12-18) added:
+
+12. A reply quote never shows a message at or before the reader's join mark (`reply_to.unavailable`, no id, sender or text).
+13. The conversation list, summary and search keep to the messaging features that are on (`messaging.direct`, `messaging.groups`).
+14. A report that is no longer open shows no message text; the "muted" flag of a member is shown only to that member.
+15. Reminders read events in keyset batches (500), skip repeating events that have ended, and look the time zone up once per run.
+16. An organization-wide `calendar.department.manage` holder sees every department calendar.
+17. Announcement readers see department and branch targets at most; people and access levels picked are shown to those who may change the
+    announcement or read its report.
+18. A change of a folder's department, and a move of a document between a confidential and an ordinary folder, are security audit entries
+    (for the PO to confirm: the alternative is to require manage access on the confidential source folder).

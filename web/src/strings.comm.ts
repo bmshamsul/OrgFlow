@@ -128,6 +128,7 @@ export const commStrings = {
   cmYouSaid: "You: {text}",
   cmAttachmentSent: "Sent an attachment",
   cmMessageDeleted: "This message was deleted",
+  cmReplyUnavailable: "A message from before you joined",
   cmRemovedByModerator: "Removed by a moderator",
   cmMuted: "Muted",
   cmUnreadCount: "{count} unread messages",

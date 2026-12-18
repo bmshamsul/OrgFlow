@@ -245,6 +245,12 @@ def test_each_calendar_has_its_own_right(cw: CommWorld) -> None:
     )
     with pytest.raises(PermissionDenied):  # organization right does not give personal events
         services.create(cw.user("bob"), data)
+    cw.grant("dina", (DEPT, "organization"))  # every department
+    org_wide = services.create(
+        cw.user("dina"),
+        {**data, "calendar": "department", "department_id": str(cw.dept("Finance").pk)},
+    )
+    assert services.get(cw.user("dina"), org_wide.pk).pk == org_wide.pk  # and sees what it made
     cw.grant("alice", (DEPT, "department"))  # Engineering and below
     ok = services.create(
         cw.user("alice"),
@@ -821,4 +827,60 @@ def test_the_feed_runs_the_same_queries_however_many_events(cw: CommWorld) -> No
             recurrence={"kind": "weekly", "until": "2031-03-31"},
             invitee_ids=[str(cw.user("carol").pk), str(cw.user("dina").pk)],
         )
+    assert count() == few
+
+
+def test_reminders_still_reach_later_events_after_many_ended_repeating_ones(
+    cw: CommWorld, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(services, "REMINDER_BATCH", 3)
+    for i in range(7):  # ended long ago, with reminders
+        make(
+            cw,
+            title=f"Old {i}",
+            start="2031-01-01T10:00:00Z",
+            end="2031-01-01T11:00:00Z",
+            recurrence={"kind": "daily", "until": "2031-01-05"},
+            reminder_minutes=30,
+        )
+    make(
+        cw,
+        title="Later",
+        start="2031-03-03T10:00:00Z",
+        end="2031-03-03T11:00:00Z",
+        reminder_minutes=30,
+    )
+    cw.now(monkeypatch, local("2031-03-03", "09:45"))
+    assert services.send_due_reminders() == 1
+    assert Notification.objects.get(kind="calendar.reminder").title == "Reminder: Later"
+
+
+def test_the_invitation_list_runs_the_same_queries_however_many(cw: CommWorld) -> None:
+    cw.grant("alice", (DEPT, "organization"), ("people.employee.view", "organization"))
+    client = cw.client("carol")
+    path = f"{V}calendar/invitations"
+
+    def count() -> int:
+        client.get(path)
+        with CaptureQueriesContext(connection) as queries:
+            assert client.get(path).status_code == 200
+        return len(queries)
+
+    def invite(title: str) -> None:
+        services.create(
+            cw.user("alice"),
+            {
+                "title": title,
+                "calendar": "department",
+                "department_id": str(cw.dept("Finance").pk),
+                "start": "2031-03-10T09:00:00Z",
+                "end": "2031-03-10T10:00:00Z",
+                "invitee_ids": [str(cw.user("carol").pk)],
+            },
+        )
+
+    invite("First")
+    few = count()
+    for i in range(6):
+        invite(f"More {i}")
     assert count() == few

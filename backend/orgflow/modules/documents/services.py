@@ -187,7 +187,9 @@ def update_folder(user: Any, folder_id: Any, data: Mapping[str, Any]) -> Folder:
         actor=_actor(user),
         before=before,
         after=_describe(folder),
-        security="is_confidential" in data and before["confidential"] != folder.is_confidential,
+        # A department or a change of confidentiality changes who may read the folder.
+        security=before["confidential"] != folder.is_confidential
+        or before["department_id"] != folder.department_id,
     )
     return folder
 
@@ -463,10 +465,14 @@ def update_document(user: Any, document_id: Any, data: Mapping[str, Any]) -> Doc
     found = _document_or_404(access, document_id, minimum=EDIT)
     document = Document.objects.select_for_update().get(pk=found.pk, deleted_at__isnull=True)
     before = {"title": document.title, "folder_id": document.folder_id}
+    leaves_confidential = False
     if "title" in data:
         document.title = line(data, "title", limit=200, required=True, label="A title")
     if "folder_id" in data and uuid_of(data.get("folder_id"), "folder_id") != document.folder_id:
         target = folder_or_404(access, data.get("folder_id"), minimum=EDIT)
+        # Downloads from a confidential folder are audited; a move out of one ends that, so the
+        # move itself is recorded as a security event.
+        leaves_confidential = document.folder.is_confidential != target.is_confidential
         document.folder = target
     document.save()
     record(
@@ -477,6 +483,7 @@ def update_document(user: Any, document_id: Any, data: Mapping[str, Any]) -> Doc
         actor=_actor(user),
         before=before,
         after={"title": document.title, "folder_id": document.folder_id},
+        security=leaves_confidential,
     )
     return document
 

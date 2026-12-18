@@ -56,7 +56,9 @@ def test_announcements_are_read_and_acknowledged_by_the_runtime_role(
         announcements.mark_read(ann.pk, user=carol)
         announcements.acknowledge(ann.pk, user=carol)
         announcements.acknowledge(ann.pk, user=carol)
-        return announcements.report(announcements.get(ann.pk))
+        found = announcements.get(ann.pk)
+        assert found is not None
+        return announcements.report(found)
 
     report = as_runtime_role(settings, work)
     assert (report["read"], report["acknowledged"]) == (1, 1)

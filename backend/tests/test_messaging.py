@@ -207,6 +207,57 @@ def test_someone_added_later_sees_only_what_is_written_after(cw: CommWorld) -> N
     assert [m.body for m in rows] == []  # what was written while away stays unseen
 
 
+def test_a_reply_never_quotes_what_was_written_before_the_reader_joined(cw: CommWorld) -> None:
+    chat(cw, "alice", "bob", "carol")
+    team = group(cw, "alice", "bob")
+    first = say(cw, "alice", team, "a secret from before")
+    services.add_member(cw.user("alice"), team.pk, cw.user("carol").pk)
+    say(cw, "alice", team, "replying to the old one", reply_to_id=str(first.pk))
+    carol = cw.client("carol").get(f"{V}messaging/conversations/{team.pk}/messages").json()
+    assert [m["body"] for m in carol["results"]] == ["replying to the old one"]
+    quote = carol["results"][0]["reply_to"]
+    assert quote == {
+        "id": None,
+        "sender": None,
+        "excerpt": "",
+        "deleted": False,
+        "unavailable": True,
+    }
+    assert "secret" not in str(carol)
+    bob = cw.client("bob").get(f"{V}messaging/conversations/{team.pk}/messages").json()
+    shown = bob["results"][-1]["reply_to"]
+    assert shown["excerpt"] == "a secret from before" and shown["unavailable"] is False
+
+
+def test_a_member_does_not_see_whether_others_muted(cw: CommWorld) -> None:
+    chat(cw, "alice", "bob")
+    team = group(cw, "alice", "bob")
+    services.set_muted(cw.user("bob"), team.pk, True)
+    for who, expected in (("alice", {}), ("bob", {"muted": True})):
+        body = cw.client(who).get(f"{V}messaging/conversations/{team.pk}").json()
+        bobs = next(m for m in body["members"] if m["id"] == str(cw.user("bob").pk))
+        assert {k: v for k, v in bobs.items() if k == "muted"} == expected
+
+
+def test_switching_a_feature_off_hides_its_conversations_everywhere(cw: CommWorld) -> None:
+    from orgflow.modules.audit.interface import SYSTEM_ACTOR
+    from orgflow.modules.modules import services as module_services
+
+    chat(cw, "alice", "carol")
+    talk = direct(cw, "alice", "carol")
+    say(cw, "carol", talk, "findable words")
+    team = group(cw, "alice", "carol", title="Crew")
+    say(cw, "carol", team, "findable group words")
+    client = cw.client("alice")
+    assert client.get(f"{V}messaging/summary").json()["unread_messages"] == 2
+    module_services.set_feature("messaging.direct", False, actor=SYSTEM_ACTOR)
+    listed = client.get(f"{V}messaging/conversations").json()["results"]
+    assert [c["id"] for c in listed] == [str(team.pk)]
+    assert client.get(f"{V}messaging/summary").json()["unread_messages"] == 1
+    hits = client.get(f"{V}messaging/search?q=findable").json()["results"]
+    assert [h["conversation"]["id"] for h in hits] == [str(team.pk)]
+
+
 def test_archived_groups_cannot_be_written_in(cw: CommWorld) -> None:
     chat(cw, "alice", "bob")
     team = group(cw, "alice", "bob")
@@ -614,6 +665,10 @@ def test_a_report_can_be_dismissed(cw: CommWorld) -> None:
     services.report(cw.user("carol"), message.pk, {"reason": "Rude"})
     report = services.reports(cw.user("bob")).get()
     assert cw.client("bob").post(f"{V}messaging/reports/{report.pk}/dismiss").status_code == 200
+    services.edit(cw.user("alice"), message.pk, {"body": "edited later"})
+    for status in ("dismissed", "all"):
+        rows = cw.client("bob").get(f"{V}messaging/reports?status={status}").json()["results"]
+        assert rows and all(r["message"]["body"] == "" for r in rows)  # only open reports show text
     assert cw.client("bob").post(f"{V}messaging/reports/{report.pk}/dismiss").status_code == 404
     with pytest.raises(NotFound):
         services.remove_message(cw.user("bob"), message.pk, {"reason": "late"})
@@ -688,7 +743,8 @@ def test_lists_and_messages_run_the_same_queries_however_many(cw: CommWorld) -> 
     say(cw, "carol", talk, "x", reply_to_id=str(say(cw, "alice", talk, "y").pk))
     few = [count(p) for p in paths]
     for i in range(6):
-        group(cw, "alice", "carol", "dina", title=f"G{i}")
+        crew = group(cw, "alice", "carol", "dina", title=f"G{i}")
+        say(cw, "dina", crew, f"in group {i}")
         say(cw, "carol", talk, f"m{i}", reply_to_id=str(say(cw, "alice", talk, f"n{i}").pk))
     assert [count(p) for p in paths] == few
 

@@ -60,10 +60,13 @@ def row(ann: Announcement, user: Any, *, mine: dict[str, Any] | None = None) -> 
 
 
 def detail(ann: Announcement, user: Any) -> dict[str, Any]:
+    can_change = policies.may_change(user, ann)
     targets = services.targets_of(ann)
+    if not (can_change or policies.may_see_report(user, ann)):
+        # Readers learn at most which departments and branches it is for, never who was picked.
+        targets = [t for t in targets if t.kind in ("department", "branch")]
     names = _target_names(targets)
     state = services.my_state(user, ann)
-    can_change = policies.may_change(user, ann)
     body = row(ann, user)
     body.update(
         {

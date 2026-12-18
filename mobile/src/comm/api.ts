@@ -109,7 +109,7 @@ export const loadMessages = (
       path: { conversation_id: id },
       query: {
         ...(query.before ? { before: query.before } : {}),
-        ...(query.changed_since ? { changed_since: query.changed_since } : {}),
+        ...(query.changed_since !== undefined ? { changed_since: query.changed_since } : {}),
         limit: query.limit ?? 50,
       },
     }),

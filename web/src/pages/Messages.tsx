@@ -381,7 +381,11 @@ function MessageView({
           <blockquote className="msg-quote">
             <span className="msg-quote-name">{message.reply_to.sender?.name}</span>
             <span>
-              {message.reply_to.deleted ? t("cmMessageDeleted") : message.reply_to.excerpt}
+              {message.reply_to.unavailable
+                ? t("cmReplyUnavailable")
+                : message.reply_to.deleted
+                  ? t("cmMessageDeleted")
+                  : message.reply_to.excerpt}
             </span>
           </blockquote>
         ) : null}
@@ -872,7 +876,7 @@ function Thread({ id }: { id: string }) {
   useEffect(() => {
     if (!visible || !thread.loaded || !last || lastRead.current === last.id) return;
     lastRead.current = last.id;
-    call(messagingConversationsRead({ path: { conversation_id: id }, body: {} }))
+    call(messagingConversationsRead({ path: { conversation_id: id }, body: { up_to_id: last.id } }))
       .then(() => queryClient.invalidateQueries({ queryKey: ["messaging"] }))
       .catch(() => undefined);
   }, [visible, thread.loaded, last, id, queryClient]);

@@ -286,7 +286,13 @@ class MessageListView(_Action):
         return Response(
             plain(
                 {
-                    "results": bodies.messages(rows, request.user),
+                    "results": bodies.messages(
+                        rows,
+                        request.user,
+                        visible_from=services.membership(request.user, conversation_id)[
+                            1
+                        ].visible_from_seq,
+                    ),
                     "has_more": more,
                     "cursor": cursor,
                 }

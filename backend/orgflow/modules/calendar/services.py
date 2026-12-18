@@ -32,6 +32,7 @@ INVITATIONS = policies.INVITATIONS
 MAX_RANGE_DAYS = 62
 MAX_INVITEES = 200
 MAX_REMINDER = 10080  # a week, in minutes
+REMINDER_BATCH = 500
 MAX_YEARS = 5
 
 
@@ -101,7 +102,12 @@ def candidates(user: Any, begin: dt.datetime, finish: dt.datetime) -> QuerySet[E
     """Visible events that may have an occurrence in the window (repeating ones are expanded by
     the caller)."""
     plain = Q(recurrence=Event.Recurrence.NONE, start__lt=finish, end__gte=begin)
-    repeating = ~Q(recurrence=Event.Recurrence.NONE) & Q(start__lt=finish)
+    last_day = begin.astimezone(zone()).date()
+    repeating = (
+        ~Q(recurrence=Event.Recurrence.NONE)
+        & Q(start__lt=finish)
+        & (Q(recurrence_until__isnull=True) | Q(recurrence_until__gte=last_day))
+    )
     return (
         Event.objects.filter(policies.visible_q(user))
         .filter(plain | repeating)
@@ -503,7 +509,13 @@ def my_invitations(user: Any, response: str = "") -> QuerySet[Invitation]:
     )
     found = Invitation.objects.filter(
         Q(event__end__gte=clock.now()) | still_to_come, invitee_id=user.pk
-    ).select_related("event", "event__calendar", "event__organizer", "event__organizer__employee")
+    ).select_related(
+        "event",
+        "event__calendar",
+        "event__calendar__department",
+        "event__organizer",
+        "event__organizer__employee",
+    )
     if response:
         found = found.filter(response=response)
     return found.order_by("event__start", "id")
@@ -540,20 +552,42 @@ def send_due_reminders(now: dt.datetime | None = None) -> int:
     Repeating the run sends nothing twice: each (event, person, occurrence) is remembered."""
     moment_now = now or clock.now()
     horizon = moment_now + dt.timedelta(minutes=MAX_REMINDER)
-    events = list(
+    tz = zone()
+    today = moment_now.astimezone(tz).date()
+    wanted = (
         Event.objects.filter(
             Q(reminder_minutes__isnull=False) | Q(invitations__reminder_minutes__isnull=False),
             start__lt=horizon,
         )
         .filter(
             Q(recurrence=Event.Recurrence.NONE, start__gte=moment_now)
-            | ~Q(recurrence=Event.Recurrence.NONE)
+            | (
+                ~Q(recurrence=Event.Recurrence.NONE)
+                & (Q(recurrence_until__isnull=True) | Q(recurrence_until__gte=today))
+            )
         )
         .select_related("calendar")
         .prefetch_related("invitations")
         .distinct()
-        .order_by("start", "id")[:2000]
+        .order_by("pk")
     )
+    sent = 0
+    last_pk = None
+    while True:
+        batch_query = wanted if last_pk is None else wanted.filter(pk__gt=last_pk)
+        events = list(batch_query[:REMINDER_BATCH])
+        if not events:
+            break
+        last_pk = events[-1].pk
+        sent += _remind_batch(events, moment_now, horizon, tz)
+        if len(events) < REMINDER_BATCH:
+            break
+    return sent
+
+
+def _remind_batch(
+    events: list[Event], moment_now: dt.datetime, horizon: dt.datetime, tz: ZoneInfo
+) -> int:
     sent = 0
     for event, occ_start, _ in occurrences_in(events, moment_now, horizon):
         recipients: dict[Any, int] = {}
@@ -586,7 +620,7 @@ def send_due_reminders(now: dt.datetime | None = None) -> int:
             except IntegrityError:
                 continue
         if fresh:
-            local = occ_start.astimezone(zone())
+            local = occ_start.astimezone(tz)
             when = (
                 local.strftime("%d %b %Y") if event.all_day else local.strftime("%d %b %Y, %H:%M")
             )

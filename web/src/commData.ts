@@ -155,10 +155,11 @@ export type ChatMessage = {
   edited_at: string | null;
   created_at: string;
   reply_to: {
-    id: string;
+    id: string | null;
     sender: PersonRef | null;
     excerpt: string;
     deleted: boolean;
+    unavailable?: boolean;
   } | null;
   attachments: Attachment[];
 };

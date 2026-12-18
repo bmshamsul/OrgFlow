@@ -850,6 +850,25 @@ describe("messaging", () => {
     expect(screen.queryByText(/Replying to/)).toBeNull();
   });
 
+  it("shows a quote of a message from before the person joined only as a note", async () => {
+    server.use(
+      meHandler(withComm(SEND)),
+      ...quiet(),
+      csrf,
+      conversations(),
+      http.get("*/api/v1/messaging/conversations/c1", () => HttpResponse.json(DETAIL)),
+      http.post("*/api/v1/messaging/conversations/c1/read", () => HttpResponse.json({ ok: true })),
+      thread([
+        message({
+          reply_to: { id: null, sender: null, excerpt: "", deleted: false, unavailable: true },
+        }),
+      ]),
+    );
+    renderApp("/messaging/c1");
+    const log = await screen.findByRole("log", { name: "Messages" });
+    expect(await within(log).findByText("A message from before you joined")).toBeTruthy();
+  });
+
   it("starts a direct message with a person the server offers", async () => {
     let made: unknown = null;
     server.use(

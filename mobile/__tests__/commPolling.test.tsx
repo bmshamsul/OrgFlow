@@ -89,6 +89,17 @@ describe("the open conversation", () => {
     expect(mockLoad).toHaveBeenLastCalledWith("c1", { changed_since: 3, limit: 100 });
   });
 
+  it("polls a conversation that started empty and shows the first message that arrives", async () => {
+    mockLoad.mockResolvedValueOnce(page([], 0));
+    await render(<Probe />);
+    await act(async () => {});
+    expect(screen.getByTestId("order")).toHaveTextContent("");
+    mockLoad.mockResolvedValueOnce(page([msg("a", 1)], 1));
+    await tick(THREAD_POLL_MS);
+    expect(mockLoad).toHaveBeenLastCalledWith("c1", { changed_since: 0, limit: 100 });
+    expect(screen.getByTestId("order")).toHaveTextContent("a");
+  });
+
   it("shows an edited or deleted message as it changed", async () => {
     mockLoad.mockResolvedValueOnce(page([msg("a", 1)], 1));
     await render(<Probe />);

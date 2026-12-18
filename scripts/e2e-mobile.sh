@@ -375,7 +375,7 @@ sleep 3  # the API re-reads module state every ORGFLOW_MODULE_STATE_TTL_SECONDS 
 echo "== flow: announcements: an employee acknowledges an announcement, the author reads the report"
 "$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e PASSWORD="$PASSWORD" -e AUTHOR_EMAIL="$ADMIN_EMAIL" announcement-acknowledge.yaml
 echo "== flow: messages: two colleagues write to each other, signing out and in"
-"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e PASSWORD="$PASSWORD" -e OTHER_EMAIL="$ADMIN_EMAIL" message-exchange.yaml
+"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e PASSWORD="$PASSWORD" -e OTHER_EMAIL="$ADMIN_EMAIL" -e API="http://127.0.0.1:$API_PORT" message-exchange.yaml
 echo "== flow: calendar: an employee accepts an invitation to an event"
 "$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e PASSWORD="$PASSWORD" calendar-invitation.yaml
 echo "== all mobile E2E flows passed; screenshots in $OUT"

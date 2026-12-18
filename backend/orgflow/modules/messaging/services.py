@@ -374,10 +374,24 @@ def _unread_sq() -> Any:
     )
 
 
+def enabled_kinds() -> list[str]:
+    """The conversation kinds whose feature is on (direct, group)."""
+    kinds = []
+    for kind in Conversation.Kind.values:
+        try:
+            ensure_enabled(MODULE, policies.feature_of(kind))
+        except (ModuleDisabled, FeatureDisabled):
+            continue
+        kinds.append(kind)
+    return kinds
+
+
 def my_conversations(user: Any, *, since: Any = None) -> QuerySet[Participant]:
     """The caller's memberships with unread counts and the id of the newest message."""
     found = (
-        Participant.objects.filter(user_id=user.pk, left_at__isnull=True)
+        Participant.objects.filter(
+            user_id=user.pk, left_at__isnull=True, conversation__kind__in=enabled_kinds()
+        )
         .select_related("conversation")
         .annotate(
             unread=Coalesce(_unread_sq(), 0),
@@ -706,6 +720,7 @@ def search(user: Any, q: str, conversation_id: Any = None) -> QuerySet[Message]:
     found = Message.objects.filter(
         conversation__participants__user_id=user.pk,
         conversation__participants__left_at__isnull=True,
+        conversation__kind__in=enabled_kinds(),
         seq__gt=F("conversation__participants__visible_from_seq"),
         deleted_at__isnull=True,
         body__icontains=q.strip(),

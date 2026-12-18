@@ -74,8 +74,8 @@ def invitee(i: Invitation) -> dict[str, Any]:
     return body
 
 
-def invitation_row(i: Invitation) -> dict[str, Any]:
-    body = occurrence(i.event, i.event.start, i.event.end, {i.event_id: i}, services.zone())
+def invitation_row(i: Invitation, tz: ZoneInfo) -> dict[str, Any]:
+    body = occurrence(i.event, i.event.start, i.event.end, {i.event_id: i}, tz)
     body["response"] = i.response
     return body
 
