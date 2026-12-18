@@ -114,7 +114,7 @@ Plan and assumptions: `phase-6-implementation-plan.md`; test cases (one document
 | Test server `orgflow_demo`: sales migrations 0001 to 0003, `seed_demo_sales`, then `seed_demo_access_levels` (without it no demo account has a Sales menu), then restart of the API, worker and web build | | Waiting for the person who may restart ports 8000 and 4173 |
 | Open for the PO: credit notes, fiscal year, Bengali PDF font (DR-17), e-mail delivery, an "Open quotations" card on the phone Home | plan section 14 | Waiting |
 
-## Phase 7: Communication and collaboration (Built; review round 1 fixed 2026-12-18)
+## Phase 7: Communication and collaboration (Built; review rounds 1 and 2 fixed 2026-12-18)
 
 Plan and assumptions: `phase-7-implementation-plan.md`; test cases (one document, cases per role, web and phone, setup commands for an existing demo database, background checks): `docs/testing/test-cases-phase-7-communication.md`.
 
@@ -127,6 +127,7 @@ Plan and assumptions: `phase-7-implementation-plan.md`; test cases (one document
 | Review round 1, blockers: a reply quote no longer shows what was written before a member joined; an open Android conversation that started empty now polls | | Fixed (2026-12-18) |
 | Review round 1, should-fix: department events of an organization-wide manager, conversation list queries, feature gates on list, summary and search, no text in closed reports, reminders after many ended repeating events (keyset batches), invitation list queries, announcement targeting shown to managers only, security audit for folder department changes and moves out of confidential folders, test case F22 | | Fixed (2026-12-18) |
 | Review round 1, small items: muted flag private to its owner, mark-read sends the last message shown, phone month grid strings | | Fixed (2026-12-18) |
+| Review round 2: a move out of a subfolder of a confidential folder is a security audit entry (inherited confidentiality), reminder test with several batches of live events, reminders are neither sent nor remembered while Calendar is off, Android test for the "before you joined" quote, test-case document corrected to the real data and labels (A2, A3, A12, B7/B19/F28, C6, C7, C10, C15, D15, F21, weekly-meeting answers) | | Fixed (2026-12-18) |
 | Test server `orgflow_demo`: migrate as `orgflow_migrator`, the four `seed_demo_*` commands, `seed_demo_access_levels --prefix <module>.` for each module, then restart (setup commands are in the test-case document) | | Waiting for the person who may restart ports 8000 and 4173 |
 | Open for the PO: directory rule for the Employee level, "offline" approximation, series-only calendar changes, who audits a move out of a confidential folder (recorded now as a security entry), the folder row count shown to an administrator | plan section 8 | Waiting |
 

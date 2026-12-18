@@ -850,9 +850,33 @@ def test_reminders_still_reach_later_events_after_many_ended_repeating_ones(
         end="2031-03-03T11:00:00Z",
         reminder_minutes=30,
     )
+    for i in range(5):  # live candidates: more than one batch of three
+        make(
+            cw,
+            title=f"Live {i}",
+            start="2031-03-03T10:00:00Z",
+            end="2031-03-03T11:00:00Z",
+            recurrence={"kind": "daily"},
+            reminder_minutes=30,
+        )
     cw.now(monkeypatch, local("2031-03-03", "09:45"))
+    assert services.send_due_reminders() == 6
+    titles = set(
+        Notification.objects.filter(kind="calendar.reminder").values_list("title", flat=True)
+    )
+    assert titles == {"Reminder: Later", *(f"Reminder: Live {i}" for i in range(5))}
+    assert services.send_due_reminders() == 0
+
+
+def test_reminders_are_not_marked_sent_while_the_module_is_off(
+    cw: CommWorld, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    make(cw, start="2031-03-03T10:00:00Z", end="2031-03-03T11:00:00Z", reminder_minutes=30)
+    cw.now(monkeypatch, local("2031-03-03", "09:45"))
+    module_services.set_module("calendar", False, actor=SYSTEM_ACTOR)
+    assert services.send_due_reminders() == 0
+    module_services.set_module("calendar", True, actor=SYSTEM_ACTOR)
     assert services.send_due_reminders() == 1
-    assert Notification.objects.get(kind="calendar.reminder").title == "Reminder: Later"
 
 
 def test_the_invitation_list_runs_the_same_queries_however_many(cw: CommWorld) -> None:

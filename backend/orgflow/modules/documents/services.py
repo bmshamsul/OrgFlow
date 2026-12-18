@@ -472,7 +472,9 @@ def update_document(user: Any, document_id: Any, data: Mapping[str, Any]) -> Doc
         target = folder_or_404(access, data.get("folder_id"), minimum=EDIT)
         # Downloads from a confidential folder are audited; a move out of one ends that, so the
         # move itself is recorded as a security event.
-        leaves_confidential = document.folder.is_confidential != target.is_confidential
+        leaves_confidential = access.confidential(document.folder_id) and not access.confidential(
+            target.pk
+        )
         document.folder = target
     document.save()
     record(

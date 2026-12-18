@@ -460,6 +460,24 @@ describe("messages", () => {
     expect(screen.getByTestId("conversation-title")).toHaveTextContent("Rina Ahmed");
   });
 
+  it("shows a quote of a message from before the reader joined without its text or sender", async () => {
+    asUser(SEND);
+    fake.messages = [
+      message({
+        id: "m2",
+        seq: 2,
+        rev: 2,
+        body: "Answer",
+        reply_to: { id: null, sender: null, excerpt: "", deleted: false, unavailable: true },
+      }),
+    ];
+    await app();
+    await go(`/messages/${CONV_ID}`);
+    expect(await screen.findByText("Answer")).toBeTruthy();
+    expect(screen.getByText("A message from before you joined")).toBeTruthy();
+    expect(screen.queryByText("Secret before")).toBeNull();
+  });
+
   it("sends a message", async () => {
     asUser(SEND);
     await app();
