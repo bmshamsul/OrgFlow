@@ -879,6 +879,19 @@ def test_reminders_are_not_marked_sent_while_the_module_is_off(
     assert services.send_due_reminders() == 1
 
 
+def test_reminders_are_not_marked_sent_while_the_events_feature_is_off(
+    cw: CommWorld, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    make(cw, start="2031-03-03T10:00:00Z", end="2031-03-03T11:00:00Z", reminder_minutes=30)
+    cw.now(monkeypatch, local("2031-03-03", "09:45"))
+    module_services.set_feature("calendar.invitations", False, actor=SYSTEM_ACTOR)
+    module_services.set_feature("calendar.events", False, actor=SYSTEM_ACTOR)
+    assert services.send_due_reminders() == 0
+    module_services.set_feature("calendar.events", True, actor=SYSTEM_ACTOR)
+    module_services.set_feature("calendar.invitations", True, actor=SYSTEM_ACTOR)
+    assert services.send_due_reminders() == 1
+
+
 def test_the_invitation_list_runs_the_same_queries_however_many(cw: CommWorld) -> None:
     cw.grant("alice", (DEPT, "organization"), ("people.employee.view", "organization"))
     client = cw.client("carol")

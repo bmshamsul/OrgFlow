@@ -404,3 +404,6 @@ Single-client self-hosted; no multi-tenancy; no Docker; no microservices; Web+An
 
 ## 2026-12-18: Phase 7 review round 2 fixes (no ADR change)
 - Documents: a move of a document is a security audit entry when the source is confidential (own flag or inherited from a folder above) and the target is not (`Access.confidential`). Calendar: `send_due_reminders` returns 0 and records nothing while the module is off, so reminders are not lost on re-enabling. Folder `document_count` for a non-reader (N3) stays open for the PO. Test-case document corrected against seeds and labels.
+
+## 2026-12-18: Phase 7 review round 3 (no ADR change)
+- `calendar.send_due_reminders` now also needs the `calendar.events` feature (returns 0, remembers nothing). Test-case document corrected to real web behaviour ("Page not found" for missing rights on the web, worker-race wording for `run-check.sh` cases). Gates re-run: backend 3715, web 489, mobile 827, journeys pass (E2E_WEB_PORT=4273), Maestro all flows on emulator-5554.

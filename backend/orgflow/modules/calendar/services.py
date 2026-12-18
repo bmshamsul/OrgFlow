@@ -551,8 +551,8 @@ def send_due_reminders(now: dt.datetime | None = None) -> int:
     their own or else the event's. A reminder is sent while the occurrence has not started yet.
     Repeating the run sends nothing twice: each (event, person, occurrence) is remembered."""
     try:
-        ensure_enabled(MODULE)
-    except ModuleDisabled:
+        ensure_enabled(MODULE, EVENTS)
+    except (ModuleDisabled, FeatureDisabled):
         return 0  # nothing is remembered as sent while the module is off
     moment_now = now or clock.now()
     horizon = moment_now + dt.timedelta(minutes=MAX_REMINDER)

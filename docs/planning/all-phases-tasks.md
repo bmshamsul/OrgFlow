@@ -114,7 +114,7 @@ Plan and assumptions: `phase-6-implementation-plan.md`; test cases (one document
 | Test server `orgflow_demo`: sales migrations 0001 to 0003, `seed_demo_sales`, then `seed_demo_access_levels` (without it no demo account has a Sales menu), then restart of the API, worker and web build | | Waiting for the person who may restart ports 8000 and 4173 |
 | Open for the PO: credit notes, fiscal year, Bengali PDF font (DR-17), e-mail delivery, an "Open quotations" card on the phone Home | plan section 14 | Waiting |
 
-## Phase 7: Communication and collaboration (Built; review rounds 1 and 2 fixed 2026-12-18)
+## Phase 7: Communication and collaboration (Built; review rounds 1 to 3 fixed 2026-12-18)
 
 Plan and assumptions: `phase-7-implementation-plan.md`; test cases (one document, cases per role, web and phone, setup commands for an existing demo database, background checks): `docs/testing/test-cases-phase-7-communication.md`.
 
