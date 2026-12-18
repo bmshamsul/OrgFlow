@@ -801,11 +801,10 @@ main > .skeleton-page {
   position: relative;
   /* Never grows by itself: in a column container a flex-basis would become a height. Row
      toolbars opt in to growing below. */
-  flex: none;
+  flex: 0 1 auto;
   min-width: 0;
 }
-.toolbar > .search-field,
-.toolbar-fields > .search-field {
+.toolbar > .search-field {
   flex: 1 1 240px;
 }
 .search-field svg {

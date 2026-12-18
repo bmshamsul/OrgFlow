@@ -236,6 +236,7 @@ export function ListRow({
   trailing,
   testID,
   showEmptyValue = false,
+  expanded,
 }: {
   icon?: LucideIcon;
   title: string;
@@ -247,6 +248,8 @@ export function ListRow({
   trailing?: ReactNode;
   testID?: string;
   showEmptyValue?: boolean;
+  /** For a row that opens or closes a list below it: announces the state. */
+  expanded?: boolean;
 }) {
   const theme = useTheme();
   const detail = value !== undefined || showEmptyValue;
@@ -286,6 +289,7 @@ export function ListRow({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={detail ? `${title}: ${value || "—"}` : title}
+        accessibilityState={expanded === undefined ? undefined : { expanded }}
         onPress={onPress}
         testID={testID}
         android_ripple={{ color: theme.ripple }}

@@ -221,9 +221,10 @@
   justify-content: space-between;
 }
 .stat-strip {
-  grid-auto-flow: column;
-  grid-auto-columns: max-content;
-  gap: 24px;
+  /* Wraps on a narrow screen (375 px) instead of widening the page. */
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
 }
 .form-cards {
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));

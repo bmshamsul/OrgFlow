@@ -22,7 +22,7 @@
 | `/tasks` scrolled sideways at 375 px (six-option segmented control). | `.segmented` wraps and is `max-width: 100%`. |
 | Tapping the current page's entry in the mobile drawer left the drawer open. | Nav links close the drawer on click. |
 | Shared `.search-field` had `flex: 1 1 240px`, which becomes a height in a column container (Messages list, Documents side, Tasks, Reports, HR choice search). | Default `flex: none`; only `.toolbar` and `.toolbar-fields` rows let it grow. The one-off Messages override is removed. |
-| Month calendar: many "On leave: name" lines crowded out events. | Month cell: events, then holidays and task due dates, then one "N on leave" button that opens the day. Week/day lists: events, holidays, tasks, then leave. Android day list: events, holidays, tasks, then one "N on leave" row that expands to names. |
+| Month calendar: many "On leave: name" lines crowded out events. | Month cell: events, then holidays and task due dates, then one "N on leave" button that opens the week. Week/day lists: events, holidays, tasks, then leave. Android day list: events, holidays, tasks, then one "N on leave" row that expands to names. |
 
 ## Looked at, nothing to change
 Home, People, Messages, Calendar, My leave, My attendance, My tasks (manager, 375 px and 1366 px,

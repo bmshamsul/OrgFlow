@@ -1577,7 +1577,7 @@ describe("calendar", () => {
     const grid = await screen.findByRole("table");
     expect(within(grid).getAllByRole("link", { name: /Sales meeting/ })).toHaveLength(2);
     expect(within(grid).getByText("Holiday: Victory Day")).toBeTruthy();
-    expect(within(grid).getAllByRole("button", { name: "1 on leave" })).toHaveLength(2);
+    expect(within(grid).getAllByRole("button", { name: /^1 on leave, / })).toHaveLength(2);
     expect(sources[0]).toBe("events,holidays,leave");
     // The tasks switch exists only while Tasks is on.
     expect(screen.queryByRole("switch", { name: "My task due dates" })).toBeNull();

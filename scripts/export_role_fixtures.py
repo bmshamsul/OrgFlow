@@ -14,7 +14,6 @@ from orgflow.modules.accounts.baseline import ADMINISTRATOR_BASELINE
 from orgflow.modules.accounts.management.commands.seed_demo_company import ACCOUNTS, LEVELS
 from orgflow.modules.modules import interface as registry
 
-sync_permissions()
 ORDER = ("own", "reports", "department", "branch", "organization")
 
 
@@ -27,19 +26,29 @@ def merge(grants):
     return {code: sorted(s, key=ORDER.index) for code, s in out.items()}
 
 
-roles = {}
-for local, person, levels in ACCOUNTS:
-    names = ("Employee", *levels) if person else ()
-    grants = [g for name in names for g in LEVELS[name][1]]
-    if person is None:
-        grants = [(code, "organization") for code in ADMINISTRATOR_BASELINE]
-    roles[local] = {"employee": bool(person), "permissions": merge(grants)}
-modules = [
-    {"key": m.key, "features": [f"{m.key}.{f.key}" for f in m.features]}
-    for m in registry.current().registry
-    if m.available
-]
-path = os.path.join(os.getcwd(), "..", "mobile", "test-support", "roleFixtures.json")
-with open(path, "w") as handle:
-    json.dump({"modules": modules, "roles": roles}, handle, indent=1, sort_keys=True)
-print("written", len(roles), "roles,", len(modules), "modules")
+def build():
+    """The fixture content (needs a database that has run migrate). The backend test
+    test_role_fixtures compares it with the committed file."""
+    sync_permissions()
+    roles = {}
+    for local, person, levels in ACCOUNTS:
+        names = ("Employee", *levels) if person else ()
+        grants = [g for name in names for g in LEVELS[name][1]]
+        if person is None:
+            grants = [(code, "organization") for code in ADMINISTRATOR_BASELINE]
+        roles[local] = {"employee": bool(person), "permissions": merge(grants)}
+    modules = [
+        {"key": m.key, "features": [f"{m.key}.{f.key}" for f in m.features]}
+        for m in registry.current().registry
+        if m.available
+    ]
+    return {"modules": modules, "roles": roles}
+
+
+PATH = os.path.join(os.getcwd(), "..", "mobile", "test-support", "roleFixtures.json")
+
+if __name__ != "export_role_fixtures":  # run through manage.py shell, not imported by the test
+    data = build()
+    with open(PATH, "w") as handle:
+        json.dump(data, handle, indent=1, sort_keys=True)
+    print("written", len(data["roles"]), "roles,", len(data["modules"]), "modules")

@@ -991,6 +991,27 @@ describe("employee profile, HR tabs", () => {
     expect(screen.getByTestId("tab-history")).toBeTruthy();
   });
 
+  it("offers a tab held only for oneself on the own profile and never on another's", async () => {
+    asUser({ "people.employee.view": all, "hr.history.view": ["own"] });
+    server.employeeDetails.e1 = { ...EMPLOYEE_DETAIL, id: "e1", full_name: "Ana Silva" };
+    await app();
+    await go("/employee/e5");
+    await screen.findByTestId("employee-detail");
+    expect(screen.queryByTestId("tab-history")).toBeNull();
+    await go("/employee/e1");
+    await screen.findByTestId("employee-detail");
+    expect(await screen.findByTestId("tab-history")).toBeTruthy();
+  });
+
+  it("does not open a hidden tab named by a link", async () => {
+    asUser({ "people.employee.view": all, "hr.document.view": ["own"] });
+    await app();
+    await go("/employee/e5?tab=documents");
+    await screen.findByTestId("employee-detail");
+    expect(screen.queryByTestId("tab-documents")).toBeNull();
+    expect(screen.getByTestId("tab-job")).toBeTruthy();
+  });
+
   it("shows sections as read rows with a lock on private fields, and the completeness", async () => {
     asUser(profileTabs);
     await app();

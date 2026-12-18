@@ -121,7 +121,7 @@ async function tabs(page: Page, where: string, narrow: boolean): Promise<string[
     .filter(Boolean)
     .slice(0, 12);
   for (const name of names) {
-    const tab = page.locator('#main [role="tab"]').filter({ hasText: name }).first();
+    const tab = page.locator("#main").getByRole("tab", { name, exact: true });
     if (!(await tab.isVisible().catch(() => false))) continue;
     await tab.scrollIntoViewIfNeeded().catch(() => undefined);
     await tab.click();

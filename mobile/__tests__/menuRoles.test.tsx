@@ -216,7 +216,6 @@ describe("every Home card and Me row opens a screen the role may use", () => {
         }
         expect(problems).toEqual([]);
         expect(opened).toBeGreaterThan(0);
-        console.log(`${role}: ${opened} entries opened`);
       },
       120_000,
     );

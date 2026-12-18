@@ -11,7 +11,14 @@ import {
   calendarRespond,
 } from "@orgflow/api-client";
 import { router, useLocalSearchParams } from "expo-router";
-import { CalendarDays, ChevronLeft, ChevronRight, Plus } from "lucide-react-native";
+import {
+  CalendarDays,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  Plus,
+} from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, Share, StyleSheet, View } from "react-native";
 
@@ -144,6 +151,7 @@ function EventRow({ e, zone, day }: { e: Occurrence; zone: string; day?: string 
 
 function DayList({ day, items, zone }: { day: string; items: DayItems | undefined; zone: string }) {
   // Everybody on leave is one line ("N on leave"); pressing it lists the names.
+  const theme = useTheme();
   const [leaveOpen, setLeaveOpen] = useState(false);
   const empty =
     !items ||
@@ -174,6 +182,15 @@ function DayList({ day, items, zone }: { day: string; items: DayItems | undefine
             <ListRow
               title={t("cmLeaveCount", { count: items.leave.length })}
               onPress={() => setLeaveOpen((open) => !open)}
+              chevron={false}
+              expanded={leaveOpen}
+              trailing={
+                leaveOpen ? (
+                  <ChevronUp size={20} strokeWidth={1.75} color={theme.textMuted} />
+                ) : (
+                  <ChevronDown size={20} strokeWidth={1.75} color={theme.textMuted} />
+                )
+              }
               testID={`leave-count-${day}`}
             />
           ) : null}
@@ -455,7 +472,7 @@ export function CalendarScreen() {
             />
           </SectionCard>
           {feed.data || !feed.loading ? (
-            <DayList day={selected} items={days.get(selected)} zone={zone} />
+            <DayList key={selected} day={selected} items={days.get(selected)} zone={zone} />
           ) : (
             <Skeleton height={80} />
           )}

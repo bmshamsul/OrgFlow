@@ -131,10 +131,12 @@ function EventLink({ o, zone, day }: { o: Occurrence; zone: string; day: string 
 function Extras({
   items,
   compact,
+  day,
   onOpenDay,
 }: {
   items: DayItems;
   compact?: boolean;
+  day?: string;
   onOpenDay?: () => void;
 }) {
   const holidays = items.holidays.map((h) => (
@@ -155,7 +157,12 @@ function Extras({
         {holidays}
         {tasks}
         {items.leave.length > 0 ? (
-          <button type="button" className="cal-note cal-leave cal-leave-count" onClick={onOpenDay}>
+          <button
+            type="button"
+            className="cal-note cal-leave cal-leave-count"
+            onClick={onOpenDay}
+            aria-label={`${t("cmLeaveCount", { count: items.leave.length })}${day ? `, ${dayLong(day)}` : ""}`}
+          >
             {t("cmLeaveCount", { count: items.leave.length })}
           </button>
         ) : null}
@@ -244,7 +251,7 @@ function MonthView({
                         </button>
                       ) : null}
                       {items ? (
-                        <Extras items={items} compact onOpenDay={() => onOpenWeek(day)} />
+                        <Extras items={items} compact day={day} onOpenDay={() => onOpenWeek(day)} />
                       ) : null}
                     </div>
                   </td>

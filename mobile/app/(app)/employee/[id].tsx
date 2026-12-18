@@ -98,15 +98,28 @@ function EmployeeView({ id, requestedTab }: { id: string; requestedTab?: string 
   const [missing, setMissing] = useState(false);
   const [reports, setReports] = useState<Employee[] | null>(null);
   const [message, setMessage] = useState("");
+  // Which profile tabs this person may open for this record (the tab bar and the panels use the same map).
+  const shown = {
+    hr: hr.viewProfile && canFor(me, "hr.profile.view", id),
+    documents: hr.viewDocuments && canFor(me, "hr.document.view", id),
+    history: hr.viewHistory && canFor(me, "hr.history.view", id),
+    onboarding: hr.viewOnboarding && canFor(me, "hr.onboarding.view", id),
+    access: admin.viewAccess,
+    leave: leave.viewBalances && canFor(me, "leave.balance.view", id),
+    pay:
+      (payroll.viewSalary && canFor(me, "payroll.salary.view", id)) ||
+      (payroll.viewPayslips && canFor(me, "payroll.payslip.view", id)),
+    attendance: attendance.team && canFor(me, "attendance.record.view", id),
+  };
   // A link may name the tab to open (onboarding from a notification, documents from the expiring list).
   const [tab, setTab] = useState<Tab>(
-    requestedTab === "onboarding" && hr.viewOnboarding
+    requestedTab === "onboarding" && shown.onboarding
       ? "onboarding"
-      : requestedTab === "documents" && hr.viewDocuments
+      : requestedTab === "documents" && shown.documents
         ? "documents"
-        : requestedTab === "attendance" && attendance.team
+        : requestedTab === "attendance" && shown.attendance
           ? "attendance"
-          : requestedTab === "pay" && payroll.profileTab
+          : requestedTab === "pay" && shown.pay
             ? "pay"
             : "job",
   );
@@ -264,30 +277,20 @@ function EmployeeView({ id, requestedTab }: { id: string; requestedTab?: string 
         tabs={[
           { key: "job", label: t("tabJob"), testID: "tab-job" },
           { key: "contact", label: t("tabContact"), testID: "tab-contact" },
-          ...(hr.viewProfile && canFor(me, "hr.profile.view", employee.id)
-            ? [{ key: "hr", label: t("hrTabHr"), testID: "tab-hr" }]
-            : []),
-          ...(hr.viewDocuments && canFor(me, "hr.document.view", employee.id)
+          ...(shown.hr ? [{ key: "hr", label: t("hrTabHr"), testID: "tab-hr" }] : []),
+          ...(shown.documents
             ? [{ key: "documents", label: t("hrTabDocuments"), testID: "tab-documents" }]
             : []),
-          ...(hr.viewHistory && canFor(me, "hr.history.view", employee.id)
+          ...(shown.history
             ? [{ key: "history", label: t("hrTabHistory"), testID: "tab-history" }]
             : []),
-          ...(hr.viewOnboarding && canFor(me, "hr.onboarding.view", employee.id)
+          ...(shown.onboarding
             ? [{ key: "onboarding", label: t("hrTabOnboarding"), testID: "tab-onboarding" }]
             : []),
-          ...(admin.viewAccess
-            ? [{ key: "access", label: t("tabAccess"), testID: "tab-access" }]
-            : []),
-          ...(leave.viewBalances && canFor(me, "leave.balance.view", employee.id)
-            ? [{ key: "leave", label: t("tabLeave"), testID: "tab-leave" }]
-            : []),
-          ...(payroll.profileTab &&
-          (canFor(me, "payroll.salary.view", employee.id) ||
-            canFor(me, "payroll.payslip.view", employee.id))
-            ? [{ key: "pay", label: t("payTabPay"), testID: "tab-pay" }]
-            : []),
-          ...(attendance.team && canFor(me, "attendance.record.view", employee.id)
+          ...(shown.access ? [{ key: "access", label: t("tabAccess"), testID: "tab-access" }] : []),
+          ...(shown.leave ? [{ key: "leave", label: t("tabLeave"), testID: "tab-leave" }] : []),
+          ...(shown.pay ? [{ key: "pay", label: t("payTabPay"), testID: "tab-pay" }] : []),
+          ...(shown.attendance
             ? [{ key: "attendance", label: t("tabAttendance"), testID: "tab-attendance" }]
             : []),
         ]}
@@ -463,21 +466,21 @@ function EmployeeView({ id, requestedTab }: { id: string; requestedTab?: string 
             </SectionCard>
           ) : null}
         </>
-      ) : tab === "hr" && hr.viewProfile ? (
+      ) : tab === "hr" && shown.hr ? (
         <HrProfile employeeId={id} canSeePrivate={hr.viewPrivate} notify={setMessage} />
-      ) : tab === "documents" && hr.viewDocuments ? (
+      ) : tab === "documents" && shown.documents ? (
         <HrDocuments employeeId={id} canManage={hr.manageDocuments} notify={setMessage} />
-      ) : tab === "history" && hr.viewHistory ? (
+      ) : tab === "history" && shown.history ? (
         <HrHistory employeeId={id} canManage={hr.manageHistory} notify={setMessage} />
-      ) : tab === "onboarding" && hr.viewOnboarding ? (
+      ) : tab === "onboarding" && shown.onboarding ? (
         <EmployeeOnboarding employeeId={id} canManage={hr.manageOnboarding} notify={setMessage} />
-      ) : tab === "leave" && leave.viewBalances ? (
+      ) : tab === "leave" && shown.leave ? (
         <EmployeeLeave employeeId={id} />
-      ) : tab === "pay" && payroll.profileTab ? (
+      ) : tab === "pay" && shown.pay ? (
         <EmployeePay employeeId={id} notify={setMessage} />
-      ) : tab === "attendance" && attendance.team ? (
+      ) : tab === "attendance" && shown.attendance ? (
         <EmployeeAttendance employee={employee} />
-      ) : tab === "access" && admin.viewAccess ? (
+      ) : tab === "access" && shown.access ? (
         <AccessTab
           employee={employee}
           onChanged={() => setNonce((n) => n + 1)}
