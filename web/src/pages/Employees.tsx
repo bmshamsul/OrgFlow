@@ -98,7 +98,7 @@ import {
 } from "../hrData";
 import { callingCountries, formatPhone } from "../phone";
 import { attendanceOn } from "../attendanceData";
-import { can, featureOn, moduleOn } from "../permissions";
+import { can, canFor, featureOn, moduleOn } from "../permissions";
 import { useSession } from "../session";
 import { t } from "../strings";
 import { AccessTab } from "./EmployeeAccess";
@@ -1029,7 +1029,7 @@ export function EmployeeDetail() {
   const canStatus = can(me, "people.employee.deactivate");
   const hasPersonal = e.personal_email !== undefined || e.personal_phone !== undefined;
   const showAccess = can(me, "accounts.user.view");
-  const hrProfiles = hrAllowed(me, "profiles", "hr.profile.view");
+  const hrProfiles = hrAllowed(me, "profiles") && canFor(me, "hr.profile.view", e.id);
   const hrCanUpdate = can(me, "hr.profile.update");
   const tab = params.get("tab") ?? "personal";
   const begin = (key: SectionKey, values: Record<string, string>) => {
@@ -1392,14 +1392,16 @@ export function EmployeeDetail() {
   );
 
   const showLeave =
-    moduleOn(me, "leave") && featureOn(me, "leave", "balances") && can(me, "leave.balance.view");
+    moduleOn(me, "leave") &&
+    featureOn(me, "leave", "balances") &&
+    canFor(me, "leave.balance.view", e.id);
   const tabs = [
     { key: "personal", label: t("tabPersonal"), panel: personal },
     { key: "job", label: t("tabJob"), panel: job },
     ...(showLeave
       ? [{ key: "leave", label: t("tabLeave"), panel: <LeaveTab employee={e} /> }]
       : []),
-    ...(attendanceOn(me, "checkin") && can(me, "attendance.record.view")
+    ...(attendanceOn(me, "checkin") && canFor(me, "attendance.record.view", e.id)
       ? [
           {
             key: "attendance",
@@ -1409,8 +1411,8 @@ export function EmployeeDetail() {
         ]
       : []),
     // The same rule on Android: the salary (salary.view) or the payslips (payslip.view) of the person.
-    ...((payrollOn(me, "structures") && can(me, "payroll.salary.view")) ||
-    (payrollOn(me, "payslips") && can(me, "payroll.payslip.view"))
+    ...((payrollOn(me, "structures") && canFor(me, "payroll.salary.view", e.id)) ||
+    (payrollOn(me, "payslips") && canFor(me, "payroll.payslip.view", e.id))
       ? [
           {
             key: "pay",
@@ -1419,7 +1421,7 @@ export function EmployeeDetail() {
           },
         ]
       : []),
-    ...(hrAllowed(me, "documents", "hr.document.view")
+    ...(hrAllowed(me, "documents") && canFor(me, "hr.document.view", e.id)
       ? [
           {
             key: "documents",
@@ -1430,7 +1432,7 @@ export function EmployeeDetail() {
           },
         ]
       : []),
-    ...(hrAllowed(me, "history", "hr.history.view")
+    ...(hrAllowed(me, "history") && canFor(me, "hr.history.view", e.id)
       ? [
           {
             key: "history",
@@ -1439,7 +1441,7 @@ export function EmployeeDetail() {
           },
         ]
       : []),
-    ...(hrAllowed(me, "onboarding", "hr.onboarding.view")
+    ...(hrAllowed(me, "onboarding") && canFor(me, "hr.onboarding.view", e.id)
       ? [
           {
             key: "onboarding",

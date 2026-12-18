@@ -875,3 +875,16 @@ a.cal-event:hover {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* The "N on leave" line of a month cell is a button that opens the day's list. */
+button.cal-leave-count {
+  width: 100%;
+  border: 0;
+  font: inherit;
+  font-size: var(--text-caption);
+  text-align: left;
+  cursor: pointer;
+}
+button.cal-leave-count:hover {
+  text-decoration: underline;
+}

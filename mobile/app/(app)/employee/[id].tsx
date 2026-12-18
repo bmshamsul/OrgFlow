@@ -25,7 +25,7 @@ import { Linking, StyleSheet, View } from "react-native";
 import { AccessTab } from "../../../src/admin/EmployeeAccess";
 import { call, errorText, type Outcome } from "../../../src/admin/api";
 import { takeFlash } from "../../../src/admin/flash";
-import { adminAccess } from "../../../src/admin/permissions";
+import { adminAccess, canFor } from "../../../src/admin/permissions";
 import { PersonPicker, type PersonRef } from "../../../src/admin/PersonPicker";
 import { callingCountries, formatPhone } from "../../../src/admin/phone";
 import { useReferenceData } from "../../../src/referenceData";
@@ -264,24 +264,30 @@ function EmployeeView({ id, requestedTab }: { id: string; requestedTab?: string 
         tabs={[
           { key: "job", label: t("tabJob"), testID: "tab-job" },
           { key: "contact", label: t("tabContact"), testID: "tab-contact" },
-          ...(hr.viewProfile ? [{ key: "hr", label: t("hrTabHr"), testID: "tab-hr" }] : []),
-          ...(hr.viewDocuments
+          ...(hr.viewProfile && canFor(me, "hr.profile.view", employee.id)
+            ? [{ key: "hr", label: t("hrTabHr"), testID: "tab-hr" }]
+            : []),
+          ...(hr.viewDocuments && canFor(me, "hr.document.view", employee.id)
             ? [{ key: "documents", label: t("hrTabDocuments"), testID: "tab-documents" }]
             : []),
-          ...(hr.viewHistory
+          ...(hr.viewHistory && canFor(me, "hr.history.view", employee.id)
             ? [{ key: "history", label: t("hrTabHistory"), testID: "tab-history" }]
             : []),
-          ...(hr.viewOnboarding
+          ...(hr.viewOnboarding && canFor(me, "hr.onboarding.view", employee.id)
             ? [{ key: "onboarding", label: t("hrTabOnboarding"), testID: "tab-onboarding" }]
             : []),
           ...(admin.viewAccess
             ? [{ key: "access", label: t("tabAccess"), testID: "tab-access" }]
             : []),
-          ...(leave.viewBalances
+          ...(leave.viewBalances && canFor(me, "leave.balance.view", employee.id)
             ? [{ key: "leave", label: t("tabLeave"), testID: "tab-leave" }]
             : []),
-          ...(payroll.profileTab ? [{ key: "pay", label: t("payTabPay"), testID: "tab-pay" }] : []),
-          ...(attendance.team
+          ...(payroll.profileTab &&
+          (canFor(me, "payroll.salary.view", employee.id) ||
+            canFor(me, "payroll.payslip.view", employee.id))
+            ? [{ key: "pay", label: t("payTabPay"), testID: "tab-pay" }]
+            : []),
+          ...(attendance.team && canFor(me, "attendance.record.view", employee.id)
             ? [{ key: "attendance", label: t("tabAttendance"), testID: "tab-attendance" }]
             : []),
         ]}

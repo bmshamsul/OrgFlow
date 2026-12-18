@@ -305,6 +305,7 @@ export const commEn = {
   cmNothingScheduled: "Nothing scheduled",
   cmAllDay: "All day",
   cmHoliday: "Holiday: {name}",
+  cmLeaveCount: "{count} on leave",
   cmOnLeave: "On leave: {name}",
   cmTaskDue: "Task due: {title}",
   cmShowOnCalendar: "Show on the calendar",

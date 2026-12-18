@@ -170,3 +170,31 @@ export function issueInThePast(invoiceId: string, daysAgo: number): string {
   if (!match?.[1]) throw new Error(`no invoice number in: ${out}`);
   return match[1];
 }
+
+/**
+ * Switches every available optional module on (the journeys that need a module do it through the
+ * screen; the menu journey needs all of them at once, so it runs after those and does this directly).
+ */
+export function enableAllModules(): string {
+  const code = [
+    "from orgflow.modules.audit.interface import SYSTEM_ACTOR",
+    "from orgflow.modules.modules import interface as registry",
+    "from orgflow.modules.modules import services",
+    "pending = [m.key for m in registry.current().registry if m.kind == 'optional' and m.available]",
+    "for _ in range(5):",
+    "    left = []",
+    "    for key in pending:",
+    "        try:",
+    "            services.set_module(key, True, actor=SYSTEM_ACTOR)",
+    "        except Exception as error:",
+    "            if 'already enabled' not in str(error):",
+    "                left.append(key)",
+    "    pending = left",
+    "print('LEFT=' + ','.join(pending))",
+  ].join("\n");
+  return execFileSync("uv", ["run", "python", "manage.py", "shell", "-v0", "-c", code], {
+    cwd: path.resolve(process.cwd(), "../backend"),
+    env: { ...process.env, ORGFLOW_DB_USER: "orgflow_app" },
+    encoding: "utf8",
+  });
+}

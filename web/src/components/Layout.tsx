@@ -606,6 +606,7 @@ export function Layout() {
                   <li key={item.to}>
                     <NavLink
                       to={item.to}
+                      onClick={() => setOpen(false)}
                       end={
                         item.to === "/" ||
                         item.to === "/leave" ||

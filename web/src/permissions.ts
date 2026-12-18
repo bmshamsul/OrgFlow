@@ -5,6 +5,23 @@ export function can(me: Me | null | undefined, permission: string): boolean {
   return Boolean(me && (me.permissions[permission]?.length ?? 0) > 0);
 }
 
+/**
+ * Whether the permission can apply to this particular person. A permission held only with the
+ * "own" scope reaches nobody but the signed-in person, so a tab or button for someone else's record
+ * would only end in "not found". Wider scopes (reports, department, branch) depend on the
+ * organization and are decided by the server.
+ */
+export function canFor(
+  me: Me | null | undefined,
+  permission: string,
+  employeeId: string | undefined,
+): boolean {
+  const scopes = me?.permissions[permission] ?? [];
+  if (scopes.length === 0) return false;
+  if (scopes.some((scope) => scope !== "own")) return true;
+  return Boolean(employeeId) && me?.employee?.id === employeeId;
+}
+
 export function canEverywhere(me: Me | null | undefined, permission: string): boolean {
   return Boolean(me?.permissions[permission]?.includes("organization"));
 }

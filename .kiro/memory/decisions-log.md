@@ -429,3 +429,8 @@ Single-client self-hosted; no multi-tenancy; no Docker; no microservices; Web+An
 
 ## 2026-12-18: Phase 8 review round 2 (no ADR change)
 - Department-report budget figures count each budget only when its own department is in the viewer's reach (`ctx.department_ids & reach.department_ids`), so an access target without sub-departments hides sub-department budgets. The security sweep keeps `calendar/people` and `projects/people` in the Employee-only scan (`ADMIN_DIRECTORY` is skipped only by the Administrator test). Test-case rules renumbered 1 to 7.
+
+## 2026-12-18: Polish round 1 (web and Android; no ADR change; list in docs/testing/polish-checklist.md)
+- New rule: a profile tab or action for someone else's record needs `canFor(me, permission, employeeId)` (web/src/permissions.ts, mobile/src/admin/permissions.ts): an own-only permission reaches only the signed-in person. Wider scopes stay with the server.
+- Shared `.search-field` is `flex: none` by default; only `.toolbar`/`.toolbar-fields` rows let it grow. Month calendar shows one "N on leave" line per day after events (web button, Android expandable row).
+- New tests: web/e2e/menu.spec.ts (ten role accounts seeded in scripts/e2e-web.sh from seed_demo_company.LEVELS, runs after journeys.spec.ts because it switches every module on), web/e2e/sweep.spec.ts (screenshots), mobile/__tests__/menuRoles.test.tsx with test-support/roleFixtures.json (regenerate with scripts/export_role_fixtures.py).

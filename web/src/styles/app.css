@@ -797,13 +797,16 @@ main > .skeleton-page {
   font-weight: 500;
 }
 
-.field .search-field {
-  flex: none;
-}
 .search-field {
   position: relative;
-  flex: 1 1 240px;
+  /* Never grows by itself: in a column container a flex-basis would become a height. Row
+     toolbars opt in to growing below. */
+  flex: none;
   min-width: 0;
+}
+.toolbar > .search-field,
+.toolbar-fields > .search-field {
+  flex: 1 1 240px;
 }
 .search-field svg {
   position: absolute;
@@ -913,6 +916,8 @@ main > .skeleton-page {
 
 .segmented {
   display: inline-flex;
+  flex-wrap: wrap; /* many options wrap on a phone instead of widening the page */
+  max-width: 100%;
   margin: 0;
   padding: 3px;
   min-width: 0;

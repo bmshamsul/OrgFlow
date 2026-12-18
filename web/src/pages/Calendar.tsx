@@ -128,29 +128,49 @@ function EventLink({ o, zone, day }: { o: Occurrence; zone: string; day: string 
   );
 }
 
-function Extras({ items, compact }: { items: DayItems; compact?: boolean }) {
+function Extras({
+  items,
+  compact,
+  onOpenDay,
+}: {
+  items: DayItems;
+  compact?: boolean;
+  onOpenDay?: () => void;
+}) {
+  const holidays = items.holidays.map((h) => (
+    <span key={h} className="cal-note cal-holiday">
+      {t("cmHoliday", { name: h })}
+    </span>
+  ));
+  const tasks = items.tasks.map((task) => (
+    <Link key={task.id} to={task.link || `/tasks/${task.id}`} className="cal-note cal-task">
+      {t("cmTaskDue", { title: task.title })}
+    </Link>
+  ));
+  if (compact) {
+    // Month cell: events come first (rendered by the caller), then holidays and task due dates,
+    // then one line for everybody on leave that opens the day's list.
+    return (
+      <>
+        {holidays}
+        {tasks}
+        {items.leave.length > 0 ? (
+          <button type="button" className="cal-note cal-leave cal-leave-count" onClick={onOpenDay}>
+            {t("cmLeaveCount", { count: items.leave.length })}
+          </button>
+        ) : null}
+      </>
+    );
+  }
   return (
     <>
-      {items.holidays.map((h) => (
-        <span key={h} className="cal-note cal-holiday">
-          {t("cmHoliday", { name: h })}
-        </span>
-      ))}
-      {items.leave.slice(0, compact ? 2 : 50).map((l, i) => (
+      {holidays}
+      {tasks}
+      {items.leave.map((l, i) => (
         <span key={`${l.employee_id}-${i}`} className="cal-note cal-leave">
           {t("cmOnLeave", { name: l.name })}
           {l.label ? <span className="sr-only"> ({l.label})</span> : null}
         </span>
-      ))}
-      {compact && items.leave.length > 2 ? (
-        <span className="cal-note cal-leave">
-          {t("cmMoreLeave", { count: items.leave.length - 2 })}
-        </span>
-      ) : null}
-      {items.tasks.map((task) => (
-        <Link key={task.id} to={task.link || `/tasks/${task.id}`} className="cal-note cal-task">
-          {t("cmTaskDue", { title: task.title })}
-        </Link>
       ))}
     </>
   );
@@ -223,7 +243,9 @@ function MonthView({
                           {t("cmMoreEvents", { count: events.length - 3 })}
                         </button>
                       ) : null}
-                      {items ? <Extras items={items} compact /> : null}
+                      {items ? (
+                        <Extras items={items} compact onOpenDay={() => onOpenWeek(day)} />
+                      ) : null}
                     </div>
                   </td>
                 );

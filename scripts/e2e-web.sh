@@ -153,6 +153,39 @@ for email, name, person, role, branch, department in (
 # the levels above): the employee report and the department report, both limited to the department.
 report_head = leave_role('E2E report head', [('organization.report.view', 'department'), ('people.report.view', 'department')])
 UserRole.objects.create(user=User.objects.get(email='manager@example.invalid'), role=report_head)
+# Menu journey (polish): one account per working role, using the real access levels of the demo
+# company (seed_demo_company.LEVELS), each linked to an employee of its own that has no other
+# account (the Administrator has none). The journey switches every module on first.
+from django.db.models import Q
+from orgflow.modules.accounts.authorization import administrator_role
+from orgflow.modules.accounts.management.commands.seed_demo_company import LEVELS
+level_roles = {}
+for level_name, (description, grants) in LEVELS.items():
+    level_role = Role.objects.create(name=f'Level {level_name}', description=description)
+    for code, scope in grants:
+        RolePermission.objects.create(role=level_role, permission=Permission.objects.get(code=code), scope=scope)
+    level_roles[level_name] = level_role
+free = Employee.objects.filter(status='active').exclude(pk__in=User.objects.exclude(employee=None).values('employee'))
+managers = list(free.filter(direct_reports__isnull=False).distinct().order_by('employee_code'))
+others = list(free.filter(direct_reports__isnull=True).order_by('employee_code'))
+for email, name, levels, kind in (
+    ('role-staff@example.invalid', 'Role Staff', ('Employee',), 'other'),
+    ('role-linemanager@example.invalid', 'Role Line Manager', ('Employee', 'Line Manager'), 'manager'),
+    ('role-head@example.invalid', 'Role Department Head', ('Employee', 'Department Head', 'Line Manager'), 'manager'),
+    ('role-branch@example.invalid', 'Role Branch Manager', ('Employee', 'Branch Manager', 'Line Manager'), 'manager'),
+    ('role-hr@example.invalid', 'Role HR', ('Employee', 'HR Manager', 'HR Officer'), 'other'),
+    ('role-payroll@example.invalid', 'Role Payroll', ('Employee', 'Payroll Officer'), 'other'),
+    ('role-finance@example.invalid', 'Role Finance', ('Employee', 'Finance Officer'), 'other'),
+    ('role-sales@example.invalid', 'Role Sales', ('Employee', 'Sales Executive'), 'other'),
+    ('role-management@example.invalid', 'Role Management', ('Employee', 'Management'), 'other'),
+    ('role-admin@example.invalid', 'Role Administrator', (), None),
+):
+    person = None if kind is None else (managers if kind == 'manager' else others).pop(0)
+    user = User.objects.create(email=email, display_name=name, password=password, employee=person)
+    for level_name in levels:
+        UserRole.objects.create(user=user, role=level_roles[level_name])
+    if kind is None:
+        UserRole.objects.create(user=user, role=administrator_role())
 # Background jobs journey (P2-E): one failed job to list and retry (no worker runs in the journeys).
 from orgflow.common import clock
 from orgflow.modules.jobs.models import Job

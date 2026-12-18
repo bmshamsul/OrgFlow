@@ -5,6 +5,19 @@ import { can } from "../session";
 
 export { can };
 
+/**
+ * Whether the permission can apply to this particular person. A permission held only with the
+ * "own" scope reaches nobody but the signed-in person, so a tab for someone else's record would only
+ * end in "not found". Wider scopes (reports, department, branch) are decided by the server.
+ * (Same rule as canFor in web/src/permissions.ts.)
+ */
+export function canFor(me: Me | null, permission: string, employeeId: string | undefined): boolean {
+  const scopes = me?.permissions[permission] ?? [];
+  if (scopes.length === 0) return false;
+  if (scopes.some((scope) => scope !== "own")) return true;
+  return Boolean(employeeId) && me?.employee?.id === employeeId;
+}
+
 export function canEverywhere(me: Me | null, permission: string): boolean {
   return Boolean(me?.permissions[permission]?.includes("organization"));
 }

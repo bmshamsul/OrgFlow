@@ -143,6 +143,8 @@ function EventRow({ e, zone, day }: { e: Occurrence; zone: string; day?: string 
 }
 
 function DayList({ day, items, zone }: { day: string; items: DayItems | undefined; zone: string }) {
+  // Everybody on leave is one line ("N on leave"); pressing it lists the names.
+  const [leaveOpen, setLeaveOpen] = useState(false);
   const empty =
     !items ||
     (items.events.length === 0 &&
@@ -159,22 +161,31 @@ function DayList({ day, items, zone }: { day: string; items: DayItems | undefine
         </View>
       ) : (
         <ListGroup>
-          {items.holidays.map((h) => (
-            <ListRow key={`h-${h}`} title={t("cmHoliday", { name: h })} />
-          ))}
           {items.events.map((e) => (
             <EventRow key={`${e.id}-${e.start}`} e={e} zone={zone} day={day} />
           ))}
-          {items.leave.map((l) => (
-            <ListRow
-              key={`l-${l.employee_id}-${l.start_date}`}
-              title={t("cmOnLeave", { name: l.name })}
-              subtitle={l.label}
-            />
+          {items.holidays.map((h) => (
+            <ListRow key={`h-${h}`} title={t("cmHoliday", { name: h })} />
           ))}
           {items.tasks.map((task) => (
             <ListRow key={`t-${task.id}`} title={t("cmTaskDue", { title: task.title })} />
           ))}
+          {items.leave.length > 0 ? (
+            <ListRow
+              title={t("cmLeaveCount", { count: items.leave.length })}
+              onPress={() => setLeaveOpen((open) => !open)}
+              testID={`leave-count-${day}`}
+            />
+          ) : null}
+          {leaveOpen
+            ? items.leave.map((l) => (
+                <ListRow
+                  key={`l-${l.employee_id}-${l.start_date}`}
+                  title={l.name}
+                  subtitle={l.label}
+                />
+              ))
+            : null}
         </ListGroup>
       )}
     </SectionCard>

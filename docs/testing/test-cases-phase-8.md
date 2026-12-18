@@ -258,3 +258,16 @@ leave and attendance, 12 payroll runs, 2,000 expense claims, 3,000 invoices, 1,0
 
 - Installing on the Ubuntu server, DNS, certificates and production hosting (postponed by you).
 - Penetration testing by a person, and the review by a human security reviewer (not pursued now).
+
+
+## Part 3: polish journeys (automated)
+
+- `web/e2e/menu.spec.ts` "every menu entry opens a page": run with
+  `E2E_WEB_PORT=4273 bash scripts/e2e-web.sh e2e/menu.spec.ts`. Passes when, for each of the ten role
+  accounts, every navigation, bell and account-menu entry (and every tab) opens a titled page with no
+  error banner, no sideways scroll at 375 px and no search field above 48 px.
+- `mobile/__tests__/menuRoles.test.tsx`: `cd mobile && npx jest __tests__/menuRoles.test.tsx`.
+- Screenshots: `E2E_SCREENSHOTS=/tmp/sweep E2E_WEB_PORT=4273 bash scripts/e2e-web.sh e2e/sweep.spec.ts`.
+- Manual: in the calendar month view, a day with several people on leave shows one "N on leave" line
+  after its events; clicking it opens the week with the names. On Android the day list shows the same
+  line and expands on tap. See docs/testing/polish-checklist.md.

@@ -285,7 +285,7 @@ export const commStrings = {
   cmNothingScheduled: "Nothing scheduled",
   cmAllDay: "All day",
   cmMoreEvents: "{count} more",
-  cmMoreLeave: "+{count} on leave",
+  cmLeaveCount: "{count} on leave",
   cmHoliday: "Holiday: {name}",
   cmOnLeave: "On leave: {name}",
   cmTaskDue: "Task due: {title}",
