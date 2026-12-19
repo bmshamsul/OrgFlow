@@ -341,7 +341,7 @@ function ReadReport({ id, requiresAck }: { id: string; requiresAck: boolean }) {
           </dl>
           {data.departments.length > 0 ? (
             <div className="table-wrap" role="region" aria-label={t("cmByDepartment")} tabIndex={0}>
-              <table className="table">
+              <table className="data-table">
                 <thead>
                   <tr>
                     <th scope="col">{t("department")}</th>
@@ -389,7 +389,7 @@ function ReadReport({ id, requiresAck }: { id: string; requiresAck: boolean }) {
         />
       </div>
       <div className="table-wrap" role="region" aria-label={t("cmReaders")} tabIndex={0}>
-        <table className="table">
+        <table className="data-table">
           <thead>
             <tr>
               <th scope="col">{t("name")}</th>

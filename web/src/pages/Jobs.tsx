@@ -92,7 +92,7 @@ export function JobsPage() {
           <EmptyState icon={CircleCheck} title={t("jobsEmptyTitle")} body={t("jobsEmptyBody")} />
         ) : (
           <TableWrap label={t("jobsTable")}>
-            <table className="table">
+            <table className="data-table">
               <thead>
                 <tr>
                   <th scope="col">{t("jobsColTask")}</th>

@@ -170,15 +170,19 @@ function Dashboard() {
       </div>
       <div className="grid-2 grid-2-wide">
         <SectionCard title={t("newHires")} description={t("newHiresHelp")}>
-          <Columns
-            name={t("newHires")}
-            points={data.hires_by_month.map((m) => ({
-              key: m.month,
-              label: monthName(m.month, "short"),
-              full: monthName(m.month, "long"),
-              value: m.count,
-            }))}
-          />
+          {data.hires_by_month.every((m) => m.count === 0) ? (
+            <p className="muted">{t("noHiresLastYear")}</p>
+          ) : (
+            <Columns
+              name={t("newHires")}
+              points={data.hires_by_month.map((m) => ({
+                key: m.month,
+                label: monthName(m.month, "short"),
+                full: monthName(m.month, "long"),
+                value: m.count,
+              }))}
+            />
+          )}
         </SectionCard>
         <Anniversaries items={data.anniversaries} />
       </div>
@@ -285,13 +289,15 @@ export function Home() {
       description={formatLongDate(new Date())}
       actions={actions.length ? actions : undefined}
     >
-      <CommHomeCards />
-      <LeaveHomeCards />
-      <AttendanceHomeCards />
-      <WorkHomeCards />
-      <FinanceHomeCards />
-      <SalesHomeCards />
-      <HrHomeCards />
+      <div className="home-cards">
+        <CommHomeCards />
+        <LeaveHomeCards />
+        <AttendanceHomeCards />
+        <WorkHomeCards />
+        <FinanceHomeCards />
+        <SalesHomeCards />
+        <HrHomeCards />
+      </div>
       {browse ? <Dashboard /> : <Myself />}
       {!browse && can(me, "audit.log.view") ? <RecentChanges /> : null}
     </Page>

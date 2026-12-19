@@ -530,7 +530,7 @@ function DocumentTable({ rows }: { rows: DocumentRow[] }) {
   return (
     <>
       <div className="table-wrap" role="region" aria-label={t("cmDocumentsTable")} tabIndex={0}>
-        <table className="table">
+        <table className="data-table">
           <thead>
             <tr>
               <th scope="col">{t("cmDocumentTitle")}</th>
@@ -1002,7 +1002,7 @@ export function DocumentPage() {
       </SectionCard>
       <SectionCard title={t("cmVersions")} flush>
         <div className="table-wrap" role="region" aria-label={t("cmVersionsTable")} tabIndex={0}>
-          <table className="table">
+          <table className="data-table">
             <thead>
               <tr>
                 <th scope="col">{t("cmVersion")}</th>

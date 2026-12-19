@@ -29,6 +29,7 @@ export const more = {
   byBranch: "By branch",
   newHires: "New hires",
   newHiresHelp: "People who joined, by month, for the last 12 months.",
+  noHiresLastYear: "Nobody joined in the last 12 months.",
   others: "Others",
   upcomingAnniversaries: "Upcoming work anniversaries",
   noAnniversaries: "No work anniversaries in the next 30 days.",
