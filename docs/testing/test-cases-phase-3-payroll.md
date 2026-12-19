@@ -1,49 +1,57 @@
 # Test cases: Phase 3, Payroll
 
-Test server: the web address in `~/Desktop/OrgFlow-test-environment.txt` (also the Android server
-address). Company: Meghna Trading Ltd. Passwords are in that file; every email ends with `@meghna.test`.
-Currency BDT; weekly off Friday and Saturday.
+Test server: https://relaxed-gelding-ideally.ngrok-free.app (also the Android server address), database `orgflow_zoje`.
+Company: ZOJE (sewing machinery sales; China Head Office, Dhaka Office, Chittagong Sales Office). Every email ends with `@zoje.test`;
+the account list is in [test-accounts.md](test-accounts.md). Passwords are not in this repository: they are in the Product Owner's
+environment file. Currency BDT; weekly off Friday and Saturday.
+
+**Payroll covers the Bangladesh offices only.** The 7 China Head Office people (`chairman`, `md`, `intl.sales`, `finance.controller`,
+and three without an account) have no salary: a run lists them as skipped with the reason "no salary". The other 27 people (Dhaka
+Office and Chittagong Sales Office) have a salary, so a run has **27 lines**. Payroll is switched on by the Administrator or the Owner
+(Administration > Modules); the demo data (7 components, one structure "Standard monthly", 27 salaries) is there after a fresh seed.
 
 ## Who can do what
 
 | Account | Person | Payroll rights | Can | Cannot |
 |---|---|---|---|---|
-| `payroll` | Ruma Begum, Payroll Officer (HO) | everything in Payroll | set up components and structures, change salaries, enter inputs, import, calculate, finalize, publish, reports | change Leave, HR or user settings |
-| `hr.head` | Arif Hossain, Head of HR | Payroll Officer + HR Manager | everything `payroll` can | nothing extra in payroll |
-| `ctg.sales`, `syl.sales`, `ho.sales`, `ctg.ops`, `syl.ops` | staff | own payslips only | see and download their own published payslips | see anyone's salary, see runs, see other payslips |
-| `ctg.manager`, `syl.manager`, `sales.head` | managers | none | nothing in Payroll (no Payroll menu) | see salaries or payslips of their team |
-| `md`, `chairman` | top management | none (by design) | nothing in Payroll | see salaries (payroll data is given only by a payroll access level) |
+| `accounts` | Ruma Begum, Accountant (Dhaka) | Payroll Officer: everything in Payroll | set up components and structures, change salaries, enter inputs, import, calculate, finalize, publish, reports | change Leave, HR or user settings |
+| `shamsul` | Owner (no employee record) | everything, as the Owner level holds every permission | everything `accounts` can | see "My payslips" (no employee record) |
+| `ctg.sales`, `dhaka.sales`, `store`, `service.engineer` | Shirin Akter (E00031), Mitu Das (E00010), Kamrul Islam (E00021), Sohel Rana (E00016) | own payslips only | see and download their own published payslips | see anyone's salary, see runs, see other payslips |
+| `ctg.manager`, `country.manager`, `sales.head`, `service.manager`, `warehouse` | managers | none | nothing in Payroll (no Payroll menu) | see salaries or payslips of their team |
+| `hr.head`, `hr.officer`, `finance` | HR and finance | none (payroll data is given only by a payroll access level) | nothing in Payroll | see salaries |
+| `md`, `chairman` | top management (China) | none (by design) | nothing in Payroll | see salaries |
 | `admin` | Administrator | none | switch the Payroll module on/off, manage users | see any salary, run or payslip |
 
-## A. Set-up (sign in as `payroll`)
+## A. Set-up (sign in as `accounts`)
 
 | # | Steps | Expected |
 |---|---|---|
 | A1 | Payroll → Settings → Components | 7 components: House rent (50% of basic), Medical allowance (1500), Conveyance (1000), Overtime (150 per hour), Provident fund (10% of basic, deduction), Unpaid leave (per unpaid day, deduction), Absence (per absent day, deduction). Basic salary is set per employee on the Pay tab |
 | A2 | Add component "Mobile allowance", earning, fixed 500 | Saved; appears in the list |
 | A3 | Try to change "Unpaid leave" to an earning | Refused: per-unpaid-day components must be deductions |
-| A4 | Settings → Structures → open the structure, add "Mobile allowance" | Saved; the line shows 500 |
-| A5 | People → open Shirin Akter → Pay tab | Salary history with basic and structure; "Change salary" with a start date |
+| A4 | Settings → Structures → open "Standard monthly", add "Mobile allowance" | Saved; the line shows 500 |
+| A5 | People → open Shirin Akter (E00031, Sales Executive, Chittagong) → Pay tab | Salary history with basic 45,000 and the structure; "Change salary" with a start date |
 | A6 | Change Shirin's basic from the 1st of next month | New row with the new start date; the old row ends the day before |
+| A7 | People → open Jianguo Zhou (Chairman, China Head Office) → Pay tab | "No salary yet" (the China Head Office is not on this payroll) |
 
-## B. Monthly run (sign in as `payroll`)
+## B. Monthly run (sign in as `accounts`)
 
 | # | Steps | Expected |
 |---|---|---|
-| B1 | Payroll → Runs → create December 2026 → Calculate | Status "Calculated"; one line per employee with gross, deductions, net |
+| B1 | Payroll → Runs → create December 2026 → Calculate | Status "Calculated"; 27 lines (one per Bangladesh employee) with gross, deductions, net; the 7 China Head Office people are listed as skipped ("no salary") |
 | B2 | Open Shirin's line | Breakdown: Basic, House rent = 50% of basic, Medical allowance 1500, Conveyance 1000, Mobile allowance 500, Provident fund = 10% of basic; net = earnings − deductions |
 | B3 | Attendance inputs → December → give Shirin 1 unpaid day (manual) | Saved with a "Manual" badge; the run shows "Out of date" |
 | B4 | Recalculate, open Shirin's line | "Unpaid leave" deduction = basic ÷ working days of December, rounded to 2 decimals |
 | B5 | Add an adjustment for Shirin: bonus 3000, note "Year-end" | Line shows the bonus after recalculating; the note says the employee will see it |
-| B6 | A person with approved unpaid leave in December (from the Leave module) | Their unpaid days appear with a "Leave" source; a manual entry for the same person overrides it and the grid says so |
+| B6 | The demo has no leave applications. As `dhaka.sales` (Mitu Das) apply for Unpaid leave of 2 days in December; as `sales.head` (Tanvir Ahmed, her manager) approve it; then, as `accounts`, open the December inputs | Mitu's unpaid days appear with a "Leave" source; a manual entry for the same person overrides it and the grid says so |
 | B7 | Finalize the run | Asks for confirmation; status "Finalized"; no more edits, adjustments or inputs for December |
 | B8 | Change a component amount after finalizing, open the finalized run again | Numbers unchanged (the finalized run keeps what it used) |
-| B9 | Publish payslips | Progress, then "Published"; staff get a notification "Your payslip for December 2026 is ready" (no amount in it) |
+| B9 | Publish payslips | Progress, then "Published"; the 27 staff get a notification "Your payslip for December 2026 is ready" (no amount in it); the 7 skipped people get none |
 
-## C. Imports (sign in as `payroll`)
+## C. Imports (sign in as `accounts`)
 
 Prepare `inputs.csv` with a header row `code,unpaid,absent` and three rows: two valid employee codes
-(see People) and one with the code `NOPE`.
+(for example `E00031` Shirin Akter and `E00010` Mitu Das) and one with the code `NOPE`.
 
 | # | Steps | Expected |
 |---|---|---|
@@ -54,7 +62,7 @@ Prepare `inputs.csv` with a header row `code,unpaid,absent` and three rows: two 
 | C5 | Upload an Excel file (.xlsx) with the same columns | Same preview as CSV |
 | C6 | Put `1,5` in a number cell | Row error "Use a point for decimals" (`1,500` is read as one thousand five hundred) |
 
-## D. Employees (sign in as `ctg.sales`, web and phone)
+## D. Employees (sign in as `ctg.sales`, Shirin Akter, web and phone)
 
 | # | Steps | Expected |
 |---|---|---|
@@ -68,17 +76,18 @@ Prepare `inputs.csv` with a header row `code,unpaid,absent` and three rows: two 
 
 | # | Account | Steps | Expected |
 |---|---|---|---|
-| E1 | `ctg.manager` | Open a team member's profile | No Pay tab, no salary |
-| E2 | `md` | Look for Payroll | No Payroll menu (payroll access is given only through a payroll access level) |
+| E1 | `ctg.manager` (Mahbub Alam) | Open Shirin Akter's profile | No Pay tab, no salary |
+| E2 | `md` (Mingyu Chen) and `hr.head` (Arif Hossain) | Look for Payroll | No Payroll menu (payroll access is given only through a payroll access level; the HR Manager level has none) |
 | E3 | `admin` | Modules → Payroll; then try the Payroll pages | Can switch the module; sees no runs, salaries or payslips |
 | E4 | `admin` | Audit log, filter Payroll | Entries show "changed" with amounts hidden |
-| E5 | `payroll` | Change your own salary (Ruma Begum) | Allowed for now, recorded in the audit log as a security entry (open question for the PO) |
+| E5 | `accounts` | Change your own salary (Ruma Begum, E00024) | Allowed for now, recorded in the audit log as a security entry (open question for the PO) |
+| E6 | `shamsul` (Owner) | Open Payroll, Runs, Reports | Everything is offered (the Owner holds every permission); there is no "My payslips" because the Owner has no employee record |
 
-## F. Reports (sign in as `payroll`)
+## F. Reports (sign in as `accounts`)
 
 | # | Steps | Expected |
 |---|---|---|
-| F1 | Payroll → Reports → December 2026 | Totals by department and branch; component totals |
+| F1 | Payroll → Reports → December 2026 | Totals by department and branch (Dhaka Office and Chittagong Sales Office only); component totals |
 | F2 | Month over month | December vs November with change in % |
 | F3 | Download CSV | Opens in Excel; no cell starts with `=` formulas |
 

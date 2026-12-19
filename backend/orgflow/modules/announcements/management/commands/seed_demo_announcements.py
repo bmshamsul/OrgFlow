@@ -1,7 +1,8 @@
 """Create demo announcements for ZOJE (development and test databases only): a pinned
 organization-wide Eid closure notice that asks for acknowledgement (written by the HR & Admin
 Manager), a Chittagong Sales Office notice (by its manager), a scheduled new product training
-announcement for Sales (by the Head of Sales Bangladesh) and a draft, with some people having read
+announcement for Sales (by the International Sales Director, who holds the Department Head level
+and so may publish it) and a draft, with some people having read
 and acknowledged.
 
 Rows are written directly (the services need the module enabled), so no audit entries or
@@ -69,7 +70,7 @@ class Command(BaseCommand):
         now = clock.now()
         hr_head = _user("Arif", "Hossain")
         ctg_manager = _user("Mahbub", "Alam")
-        sales_head = _user("Tanvir", "Ahmed")
+        sales_head = _user("Haoran", "Lin")  # Department Head of Sales: holds the publish right
         count = 0
         first = _make(
             hr_head,

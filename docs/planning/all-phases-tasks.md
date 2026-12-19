@@ -1,6 +1,6 @@
 # OrgFlow: all phases and tasks
 
-Status as of 2026-12-18. Test cases: `docs/testing/test-cases-phase-3-payroll.md`, `test-cases-phase-4.md`, `test-cases-phase-5-finance.md`, `test-cases-phase-6-sales.md`. Updated by Kiro after each milestone. Sources: `docs/product/product-roadmap.md`
+Status as of 2026-12-19. Test cases (all written for the ZOJE demo company; accounts in `docs/testing/test-accounts.md`): `docs/testing/test-cases-phase-3-payroll.md`, `test-cases-phase-4.md`, `test-cases-phase-5-finance.md`, `test-cases-phase-6-sales.md`, `test-cases-phase-7-communication.md`, `test-cases-phase-8.md`, `polish-checklist.md`. Updated by Kiro after each milestone. Sources: `docs/product/product-roadmap.md`
 (phases) and `docs/product/feature-catalogue.md` (feature IDs). Clients: W = web, M = Android (iOS later).
 
 Legend: **Done** (built, tested, merged into `main`) · **In progress** · **Waiting** (needs a PO decision or
@@ -19,6 +19,7 @@ input) · **Planned** (not started).
 | 6 | Sales and business records | Built on backend, web and Android; reviewed; ready for the PO's test (2026-12-17; not merged) |
 | 7 | Communication and collaboration | Built on backend, web and Android; reviewed in three rounds; ready for the PO's test (2026-12-18; not merged) |
 | 8 | Reports consolidation and release hardening | Built (reports hub, employee and department reports, hardening sweep, install checks); ready for the PO's test (2026-12-18; not merged). Ubuntu VM and client pilot remain postponed |
+| Owner level, ZOJE demo, built-in server address, test accounts | PO decisions 2026-12-19 | Built (branch `feature/orgflow-owner-zoje-demo`, stacked on Phase 8; not merged) |
 | Later | Deployment on Ubuntu, iOS app, per-client app builds | Waiting (PO: after the initial phases) |
 
 ## Phase 1: Core organization platform (Done)
@@ -52,7 +53,7 @@ input) · **Planned** (not started).
 | HR records: admin-configurable fields, documents, history, onboarding checklist | HR-01..05 | Done |
 | Attendance: check-in/out with GPS, offline, check-in areas, corrections, shifts, board, report | ATT-01..05, RPT-02 | Done |
 | Background jobs and reminders | background-jobs.md | Done |
-| Demo company (Chairman, MD, head office, two branches) | | Done |
+| Demo company (originally Meghna Trading; replaced by ZOJE on 2026-12-19, see "PO decisions of 2026-12-19") | | Done |
 | Leave rules (leave year, carry-forward) | DR-44 | Waiting (assumptions in use) |
 | Push-only Firebase key for real servers; shared-key risk reconfirmation | DR-07 | Waiting |
 | Phase 2 final review (P2-F) | | Planned |
@@ -144,6 +145,21 @@ Notes and numbers: `docs/planning/phase-8-hardening.md`; test cases (one documen
 | Security sweep: Administrator sees no business data on any route, an Employee-only account sees only its own data, audit masking across modules, every file purpose closed to strangers and the Administrator, formula safety of every CSV export | | Done (tests in `test_security_sweep.py`, no defect found) |
 | Install checks: `orgflow_verify_install` covers every module's migrations, the jobs worker, the files directory, the push key and (with `--services`) the systemd units; install rehearsal and backup drill run with all modules on | | Done |
 | Installer on the Ubuntu VM, client pilot | DR-13/14 | Waiting (PO: after the initial phases) |
+
+## PO decisions of 2026-12-19: Owner level, ZOJE demo, test builds (Built; not merged)
+
+Branch `feature/orgflow-owner-zoje-demo`, stacked on `feature/orgflow-phase8-hardening`. Decision record: `docs/planning/decision-register.md` Part H.
+
+| Task | Status |
+|---|---|
+| Built-in **Owner** access level: a second system role that holds every registered permission at organization scope and is re-seeded when permissions change (`authorization-model.md` 6a.3a, BR-29a). The Administrator is unchanged and still sees no business data | Built (backend, web, Android) |
+| Only an Owner gives or removes the Owner level, or resets, deactivates or signs out an Owner; both changes are security audit entries; the last active Owner cannot lose the level or be deactivated; `manage.py assign_owner --email` is the bootstrap | Built |
+| **ZOJE demo company** replaces Meghna Trading: sewing machinery sales; small China Head Office (7), full Dhaka Office (22), sales-only Chittagong Sales Office (5); 34 people, 20 accounts; every module seed rewritten (leave, HR, attendance, payroll for the Bangladesh offices only, requisitions, tasks, projects, forms, finance, sales, announcements, messaging, documents, calendar) | Built |
+| Shamsul is the Owner (account `shamsul`, no employee record); the Chairman is a different person; `admin` stays the Administrator; the Sales Manager level is new | Built |
+| Test Android builds carry a built-in server address (`ORGFLOW_DEFAULT_SERVER`, https only): first start goes to sign-in, with a fallback to the server screen and "Use a different server" on sign-in | Built (Android) |
+| Test-case documents of phases 3 to 8 and the polish checklist rewritten for ZOJE; `docs/testing/test-accounts.md` lists every account (no passwords), the people tree and the dotted lines | Built (docs) |
+| Demo seeds corrected so the scheduled announcement and the Sales folder belong to the Department Head of Sales (Haoran Lin), who holds the publish and folder-create rights; Tanvir Ahmed (Sales Manager level) holds neither | Built |
+| Test server database `orgflow_zoje`: seed with `seed_demo_company --passwords-file`, switch the modules on, restart; passwords stay in the PO's environment file | Waiting (done by the person who runs the test server) |
 
 ## Open decisions for the PO
 

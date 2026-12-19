@@ -42,7 +42,8 @@ class Command(BaseCommand):
 
     def _seed(self) -> int:
         hr_head = _user("Arif", "Hossain")
-        sales_head = _user("Tanvir", "Ahmed")
+        # The Sales folder belongs to the Department Head of Sales (holds the folder create right).
+        sales_head = _user("Haoran", "Lin")
         ctg_manager = _user("Mahbub", "Alam")
         fallback = hr_head or sales_head or User.objects.order_by("created_at").first()
         if fallback is None:
