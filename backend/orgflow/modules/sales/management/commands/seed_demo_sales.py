@@ -1,7 +1,9 @@
-"""Create demo Sales data (development and test databases only): two tax rates, eight items, six
-customers and two vendors with contacts in Dhaka, Chattogram and Sylhet, quotations in every status
-owned by the sales staff of the three locations, and invoices (issued from quotations: one paid,
-one partly paid, one overdue; plus one issued directly and one draft).
+"""Create demo Sales data for ZOJE (development and test databases only): two tax rates, eight
+items (industrial sewing machines, a spare parts kit, service and training), six garment-factory
+customers (Gazipur, Savar, Narayanganj, Ashulia, Chattogram EPZ) and two vendors, quotations in
+every status owned by the sales staff of the Dhaka Office and the Chittagong Sales Office, and
+invoices (issued from quotations: one paid, one partly paid, one overdue; plus one issued directly
+and one draft).
 
 Rows are written directly (the Sales services need the module enabled), so no audit entries are
 created for this synthetic data, and the module stays off until the person testing enables it.
@@ -38,132 +40,140 @@ from orgflow.modules.sales.models import (
 )
 
 TAXES = (("VAT 15%", "15"), ("VAT 5%", "5"))
-# name, kind, unit, price, tax
+LOCKSTITCH = "Single-needle lockstitch machine (direct drive)"
+OVERLOCK = "4-thread overlock machine"
+FLATLOCK = "Flatlock / interlock machine"
+BARTACK = "Bartack machine"
+BUTTONHOLE = "Buttonhole machine"
+PARTS_KIT = "Spare parts kit"
+SERVICE = "Annual service contract"
+TRAINING = "Installation and training (per day)"
+# name, kind, unit, price (BDT), tax
 ITEMS = (
-    ("Consulting", "service", "hour", "3500", "VAT 15%"),
-    ("Website design", "service", "project", "85000", "VAT 15%"),
-    ("Annual maintenance", "service", "year", "24000", "VAT 15%"),
-    ("Training day", "service", "day", "12000", "VAT 5%"),
-    ("Laptop", "product", "pcs", "78000", "VAT 15%"),
-    ("Office chair", "product", "pcs", "9500", "VAT 15%"),
-    ("Printer paper", "product", "box", "1400", "VAT 5%"),
-    ("Wi-Fi router", "product", "pcs", "6800", "VAT 15%"),
+    (LOCKSTITCH, "product", "pcs", "48500", "VAT 15%"),
+    (OVERLOCK, "product", "pcs", "68000", "VAT 15%"),
+    (FLATLOCK, "product", "pcs", "92000", "VAT 15%"),
+    (BARTACK, "product", "pcs", "265000", "VAT 15%"),
+    (BUTTONHOLE, "product", "pcs", "320000", "VAT 15%"),
+    (PARTS_KIT, "product", "kit", "12500", "VAT 15%"),
+    (SERVICE, "service", "year", "45000", "VAT 15%"),
+    (TRAINING, "service", "day", "9000", "VAT 5%"),
 )
 # name, customer, vendor, city, phone, terms, contacts (name, title, phone)
 PARTIES = (
     (
-        "Padma Textiles Ltd.",
+        "Gazipur Apparels Ltd.",
         True,
         False,
-        "Dhaka",
+        "Gazipur",
         "+8801711000101",
         30,
         (("Rahim Uddin", "Purchase Manager", "+8801711000102"),),
     ),
     (
-        "Jamuna Foods",
+        "Savar Knitwear Ltd.",
         True,
         False,
-        "Dhaka",
+        "Savar",
         "+8801711000201",
-        15,
+        30,
         (
-            ("Salma Khatun", "Owner", "+8801711000202"),
+            ("Salma Khatun", "Managing Director", "+8801711000202"),
             ("Kamal Hossain", "Accounts", "+8801711000203"),
         ),
     ),
     (
-        "Karnaphuli Shipping",
+        "Narayanganj Garments Co.",
         True,
         False,
-        "Chattogram",
+        "Narayanganj",
         "+8801811000301",
         45,
-        (("Nurul Alam", "Operations Head", "+8801811000302"),),
+        (("Nurul Alam", "Production Head", "+8801811000302"),),
     ),
     (
-        "Port City Hardware",
+        "Ashulia Fashion Wear Ltd.",
         True,
         False,
-        "Chattogram",
+        "Ashulia",
         "+8801811000401",
         30,
         (("Jasim Chowdhury", "Director", "+8801811000402"),),
     ),
     (
-        "Surma Tea Estates",
+        "Chattogram EPZ Textiles Ltd.",
         True,
         False,
-        "Sylhet",
+        "Chattogram",
         "+8801911000501",
         30,
-        (("Mizanur Rahman", "Manager", "+8801911000502"),),
+        (("Mizanur Rahman", "General Manager", "+8801911000502"),),
     ),
     (
-        "Sylhet Print House",
+        "Tongi Sweater Factory",
         True,
         False,
-        "Sylhet",
+        "Gazipur",
         "+8801911000601",
         15,
         (("Farhana Begum", "Owner", "+8801911000602"),),
     ),
     (
-        "Dhaka Office Supplies",
+        "ZOJE Sewing Machine Co., Ltd. (Head Office)",
         False,
         True,
-        "Dhaka",
-        "+8801711000701",
-        30,
-        (("Anis Mia", "Sales", "+8801711000702"),),
+        "Taizhou",
+        "+8657600000701",
+        60,
+        (("Zhiwei Liu", "Export Sales", "+8657600000702"),),
     ),
     (
-        "Chattogram Cables",
+        "Eastern Freight Forwarders Ltd.",
         False,
         True,
         "Chattogram",
         "+8801811000801",
         30,
-        (("Dilip Das", "Sales", "+8801811000802"),),
+        (("Dilip Das", "Operations", "+8801811000802"),),
     ),
 )
-# status, owner, customer, valid_until (days from today), lines (item name or text, quantity),
-# discount (type, value), note
+# status, owner, customer, valid_until (days from today), lines (item name, quantity),
+# discount (type, value), issued (days from today; negative is in the past)
 QUOTATIONS: tuple[tuple[Any, ...], ...] = (
     (
         "draft",
         ("Mitu", "Das"),
         0,
         30,
-        (("Consulting", "10"), ("Training day", "2")),
+        ((LOCKSTITCH, "20"), (TRAINING, "2")),
         ("percent", "5"),
         -2,
     ),
-    ("draft", ("Shirin", "Akter"), 2, 30, (("Laptop", "3"),), ("amount", "0"), -1),
+    ("draft", ("Shirin", "Akter"), 4, 30, ((OVERLOCK, "6"),), ("amount", "0"), -1),
     (
         "sent",
         ("Mitu", "Das"),
         1,
         20,
-        (("Website design", "1"), ("Annual maintenance", "1")),
+        ((OVERLOCK, "10"), (SERVICE, "1")),
         ("percent", "10"),
         -9,
     ),
     (
         "sent",
-        ("Mamun", "Mia"),
-        4,
+        ("Nusrat", "Jahan"),
+        3,
         15,
-        (("Wi-Fi router", "6"), ("Office chair", "10")),
-        ("amount", "2000"),
+        ((LOCKSTITCH, "30"), (PARTS_KIT, "3")),
+        ("amount", "20000"),
         -12,
     ),
     (
         "sent",
         ("Habib", "Rahman"),
-        3,
+        4,
         5,
-        (("Printer paper", "40"), ("Office chair", "4")),
+        ((BARTACK, "2"), (PARTS_KIT, "2")),
         ("amount", "0"),
         -25,
     ),
@@ -172,46 +182,46 @@ QUOTATIONS: tuple[tuple[Any, ...], ...] = (
         ("Shakil", "Mahmud"),
         0,
         25,
-        (("Laptop", "5"), ("Wi-Fi router", "2")),
+        ((FLATLOCK, "5"), (SERVICE, "1")),
         ("percent", "3"),
         -14,
     ),
-    ("accepted", ("Shirin", "Akter"), 3, 18, (("Consulting", "24"),), ("amount", "0"), -11),
-    ("declined", ("Poly", "Rani"), 5, 10, (("Website design", "1"),), ("amount", "0"), -30),
+    ("accepted", ("Shirin", "Akter"), 4, 18, ((BUTTONHOLE, "2"),), ("amount", "0"), -11),
+    ("declined", ("Arman", "Hossain"), 5, 10, ((BARTACK, "1"),), ("amount", "0"), -30),
     (
         "expired",
         ("Tania", "Sarker"),
-        2,
+        4,
         -10,
-        (("Training day", "3"), ("Consulting", "6")),
+        ((TRAINING, "3"), (PARTS_KIT, "4")),
         ("amount", "0"),
         -55,
     ),
-    ("cancelled", ("Shakil", "Mahmud"), 1, 12, (("Office chair", "12"),), ("amount", "0"), -20),
+    ("cancelled", ("Shakil", "Mahmud"), 1, 12, ((FLATLOCK, "3"),), ("amount", "0"), -20),
     (
         "converted",
         ("Mitu", "Das"),
         0,
         10,
-        (("Annual maintenance", "2"), ("Consulting", "8")),
-        ("amount", "1000"),
+        ((LOCKSTITCH, "40"), (TRAINING, "4")),
+        ("amount", "10000"),
         -50,
     ),
     (
         "converted",
         ("Shirin", "Akter"),
-        2,
+        4,
         10,
-        (("Laptop", "2"), ("Wi-Fi router", "4")),
+        ((OVERLOCK, "8"), (PARTS_KIT, "2")),
         ("percent", "2"),
         -35,
     ),
     (
         "converted",
-        ("Mamun", "Mia"),
-        4,
+        ("Nusrat", "Jahan"),
+        2,
         10,
-        (("Training day", "5"), ("Printer paper", "20")),
+        ((LOCKSTITCH, "25"), (SERVICE, "1")),
         ("amount", "0"),
         -80,
     ),
@@ -288,10 +298,12 @@ class Command(BaseCommand):
         SalesSettings.objects.update_or_create(
             key="default",
             defaults={
-                "company_name": organization.name if organization else "",
-                "company_address": "House 12, Road 5, Gulshan-1, Dhaka 1212",
-                "company_tax_id": "BIN 000123456-0101",
-                "company_email": "accounts@meghna.test",
+                "company_name": (organization.legal_name or organization.name)
+                if organization
+                else "",
+                "company_address": "Plot 14, Tejgaon Industrial Area, Dhaka 1208",
+                "company_tax_id": "BIN 000987654-0101",
+                "company_email": "accounts@zoje.test",
                 "company_phone": "+8801700000000",
                 "footer": "Thank you for your business.",
                 "quotation_terms": "Prices are valid until the date shown. "
@@ -324,7 +336,7 @@ class Command(BaseCommand):
                 phone=phone,
                 billing_address=f"{city} - business address on file",
                 shipping_address=f"{city} - warehouse",
-                country="BD",
+                country="CN" if city == "Taizhou" else "BD",
                 default_currency=currency,
                 payment_terms_days=terms,
                 created_by=fallback,
@@ -409,7 +421,7 @@ class Command(BaseCommand):
             if payment:
                 self._pay(invoice, payment, fallback)
         # One invoice issued without a quotation, and one draft.
-        owner = _person("Shakil", "Mahmud")
+        owner = _person("Arman", "Hossain")
         if owner is not None:
             invoices_made += self._direct(owner, customers[1], items, fallback, today)
         return {
@@ -496,7 +508,7 @@ class Command(BaseCommand):
         self, owner: Any, party: Party, items: dict[str, Item], fallback: Any, today: dt.date
     ) -> int:
         settings_row = SalesSettings.objects.get(key="default")
-        inputs = _lines((("Consulting", "4"), ("Printer paper", "10")), items, {})
+        inputs = _lines(((SERVICE, "2"), (PARTS_KIT, "6")), items, {})
         made = 0
         for status in ("issued", "draft"):
             by = User.objects.filter(employee=owner).first() or fallback

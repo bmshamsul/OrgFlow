@@ -12,6 +12,7 @@ import os
 from orgflow.modules.accounts.authorization import sync_permissions
 from orgflow.modules.accounts.baseline import ADMINISTRATOR_BASELINE
 from orgflow.modules.accounts.management.commands.seed_demo_company import ACCOUNTS, LEVELS
+from orgflow.modules.accounts.models import Permission
 from orgflow.modules.modules import interface as registry
 
 ORDER = ("own", "reports", "department", "branch", "organization")
@@ -34,7 +35,10 @@ def build():
     for local, person, levels in ACCOUNTS:
         names = ("Employee", *levels) if person else ()
         grants = [g for name in names for g in LEVELS[name][1]]
-        if person is None:
+        if person is None and "Owner" in levels:  # the built-in Owner level: everything
+            everything = Permission.objects.values_list("code", flat=True)
+            grants = [(code, "organization") for code in everything]
+        elif person is None:
             grants = [(code, "organization") for code in ADMINISTRATOR_BASELINE]
         roles[local] = {"employee": bool(person), "permissions": merge(grants)}
     modules = [

@@ -1152,7 +1152,7 @@ describe("settings", () => {
     default_payment_terms_days: 30,
     quotation_terms: "",
     invoice_terms: "",
-    company_name: "Meghna Group",
+    company_name: "ZOJE Group",
     company_address: "",
     company_tax_id: "",
     company_email: "",
@@ -1190,10 +1190,10 @@ describe("settings", () => {
     renderApp("/sales/settings");
     expect(await screen.findByTestId("number-example")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Invoice prefix"), { target: { value: "TAX" } });
-    fireEvent.change(screen.getByLabelText("Company name"), { target: { value: "Meghna Ltd" } });
+    fireEvent.change(screen.getByLabelText("Company name"), { target: { value: "ZOJE Ltd" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(body["invoice_prefix"]).toBe("TAX"));
-    expect(body["company_name"]).toBe("Meghna Ltd");
+    expect(body["company_name"]).toBe("ZOJE Ltd");
     expect(body["number_width"]).toBe(5);
   });
 

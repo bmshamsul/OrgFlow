@@ -29,15 +29,15 @@ def _sales_rights(email: str) -> set[str]:
 
 def test_missing_sales_levels_are_added_to_an_old_demo_database(tmp_path: Path) -> None:
     call_command("seed_demo_company", passwords_file=str(tmp_path / "accounts.txt"))
-    before = {e: _sales_rights(e) for e in ("ho.sales@meghna.test", "sales.head@meghna.test")}
-    assert before["ho.sales@meghna.test"] == {"sales.party.view", "sales.quotation.manage"}
-    assert "sales.invoice.issue" in before["sales.head@meghna.test"]
+    before = {e: _sales_rights(e) for e in ("dhaka.sales@zoje.test", "sales.head@zoje.test")}
+    assert before["dhaka.sales@zoje.test"] == {"sales.party.view", "sales.quotation.manage"}
+    assert "sales.invoice.issue" in before["sales.head@zoje.test"]
     # Make the database look as it did before Sales existed.
     UserRole.objects.filter(role__name="Sales Executive").delete()
     RolePermission.objects.filter(permission__code__startswith="sales.").delete()
     Role.objects.filter(name="Sales Executive").delete()
-    assert _sales_rights("ho.sales@meghna.test") == set()
-    assert _sales_rights("sales.head@meghna.test") == set()
+    assert _sales_rights("dhaka.sales@zoje.test") == set()
+    assert _sales_rights("sales.head@zoje.test") == set()
 
     out = StringIO()
     call_command("seed_demo_access_levels", stdout=out)
@@ -47,7 +47,7 @@ def test_missing_sales_levels_are_added_to_an_old_demo_database(tmp_path: Path) 
     again = StringIO()
     call_command("seed_demo_access_levels", stdout=again)
     assert again.getvalue().strip() == "Added 0 grants and 0 level assignments."
-    assert _sales_rights("admin@meghna.test") == set()
+    assert _sales_rights("admin@zoje.test") == set()
 
 
 def test_the_prefix_must_end_with_a_dot() -> None:

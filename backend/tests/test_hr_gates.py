@@ -141,11 +141,11 @@ def test_the_demo_company_gets_hr_access_levels_and_data(tmp_path: Path) -> None
         assert roles[level]["hr.profile.view"] == scope and roles[level]["hr.history.view"] == scope
         assert "hr.profile.update" not in roles[level]
     assert roles["Employee"]["hr.profile.view"] == "own"
-    assert can("hr.head@meghna.test", "hr.private.view")
-    assert can("hr.officer@meghna.test", "hr.onboarding.manage")
-    assert not can("hr.officer@meghna.test", "hr.private.view")
-    assert can("ctg.sales@meghna.test", "hr.profile.view")  # own record only
-    assert not can("ctg.sales@meghna.test", "hr.profile.update")
-    assert not can("admin@meghna.test", "hr.profile.view")  # the Administrator sees no HR data
+    assert can("hr.head@zoje.test", "hr.private.view")
+    assert can("hr.officer@zoje.test", "hr.onboarding.manage")
+    assert not can("hr.officer@zoje.test", "hr.private.view")
+    assert can("ctg.sales@zoje.test", "hr.profile.view")  # own record only
+    assert not can("ctg.sales@zoje.test", "hr.profile.update")
+    assert not can("admin@zoje.test", "hr.profile.view")  # the Administrator sees no HR data
     with pytest.raises(Exception, match="already exists"):
         call_command("seed_demo_hr")

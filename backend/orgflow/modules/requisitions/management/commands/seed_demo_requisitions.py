@@ -1,5 +1,5 @@
-"""Create three demo requisition types (development and test databases only): Purchase (with an
-estimated amount), Equipment and Training request.
+"""Create three demo requisition types for ZOJE (development and test databases only): Spare parts
+purchase (with an estimated amount), Demo machine for showroom and Training request.
 
 Runs only when no requisition type exists and never enables the module. The rows are written
 directly (the services need the module enabled), so no audit entries are created for this
@@ -17,39 +17,53 @@ from orgflow.modules.requisitions.models import RequisitionType
 
 TYPES: tuple[tuple[str, str, str, bool, list[dict[str, Any]]], ...] = (
     (
-        "Purchase",
+        "Spare parts purchase",
         "purchase",
-        "Buy goods or services for the business.",
+        "Order spare parts from the ZOJE head office or a local supplier.",
         True,
         [
             {"label": "Supplier", "type": "text", "required": True},
+            {"label": "Part numbers and description", "type": "long_text", "required": True},
             {"label": "Quantity", "type": "number", "required": True},
             {
-                "label": "Budget line",
+                "label": "How urgent?",
                 "type": "single_choice",
-                "options": [{"label": "Operations"}, {"label": "Marketing"}, {"label": "IT"}],
+                "options": [{"label": "Normal"}, {"label": "Urgent: a machine is down"}],
             },
         ],
     ),
     (
-        "Equipment",
+        "Demo machine for showroom",
         "equipment",
-        "Ask for a laptop, phone or other equipment.",
+        "Ask for a demonstration machine for a showroom or a customer trial.",
         False,
         [
             {
-                "label": "Item",
+                "label": "Machine",
                 "type": "single_choice",
                 "required": True,
-                "options": [{"label": "Laptop"}, {"label": "Phone"}, {"label": "Monitor"}],
+                "options": [
+                    {"label": "Single-needle lockstitch (direct drive)"},
+                    {"label": "4-thread overlock"},
+                    {"label": "Flatlock / interlock"},
+                    {"label": "Bartack"},
+                    {"label": "Buttonhole"},
+                ],
             },
+            {
+                "label": "Showroom",
+                "type": "single_choice",
+                "required": True,
+                "options": [{"label": "Dhaka showroom"}, {"label": "Chattogram showroom"}],
+            },
+            {"label": "Needed by", "type": "date", "required": True},
             {"label": "Why do you need it?", "type": "long_text", "required": True},
         ],
     ),
     (
         "Training request",
         "custom",
-        "Ask to attend a course or conference.",
+        "Ask to attend a course, a factory training or a supplier workshop.",
         True,
         [
             {"label": "Course", "type": "text", "required": True},

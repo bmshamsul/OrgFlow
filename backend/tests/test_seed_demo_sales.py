@@ -50,7 +50,8 @@ def test_the_demo_company_gets_catalogue_parties_quotations_and_invoices(tmp_pat
     assert all(p.contacts.filter(is_primary=True).count() == 1 for p in Party.objects.all())
     assert PartyContact.objects.count() >= 8
     cities = {p.billing_address.split(" - ")[0] for p in Party.objects.all()}
-    assert cities == {"Dhaka", "Chattogram", "Sylhet"}
+    assert cities == {"Gazipur", "Savar", "Narayanganj", "Ashulia", "Chattogram", "Taizhou"}
+    assert Item.objects.filter(name__icontains="lockstitch").exists()
     statuses = {q.status for q in Quotation.objects.all()}
     assert statuses == {
         "draft",
@@ -62,7 +63,7 @@ def test_the_demo_company_gets_catalogue_parties_quotations_and_invoices(tmp_pat
         "converted",
     }
     branches = {q.branch.name for q in Quotation.objects.select_related("branch") if q.branch}
-    assert len(branches) == 3
+    assert branches == {"Dhaka Office", "Chittagong Sales Office"}
     year = dt.date.today().year
     assert all(q.number.startswith(f"QUO-{year}-") for q in Quotation.objects.all())
     assert sorted(q.number for q in Quotation.objects.all())[0].endswith("00001")
@@ -105,7 +106,7 @@ def test_each_demo_account_sees_what_its_access_level_allows(tmp_path: Path) -> 
     module_services.set_module("sales", True, actor=SYSTEM_ACTOR)
     total_q, total_i = Quotation.objects.count(), Invoice.objects.count()
     # A sales executive sees the customers and their own documents only.
-    for email in ("ho.sales@meghna.test", "ctg.sales@meghna.test", "syl.sales@meghna.test"):
+    for email in ("dhaka.sales@zoje.test", "ctg.sales@zoje.test"):
         c = client(email)
         assert c.get(f"{V}sales/parties").json()["count"] == 8
         mine = c.get(f"{V}sales/quotations").json()["results"]
@@ -117,25 +118,29 @@ def test_each_demo_account_sees_what_its_access_level_allows(tmp_path: Path) -> 
         assert c.get(f"{V}sales/reports/quotations").status_code == 403
         assert c.get(f"{V}sales/settings").status_code == 403
     # The head of sales sees the department; a branch manager the branch.
-    head = client("sales.head@meghna.test").get(f"{V}sales/quotations").json()["count"]
+    head = client("intl.sales@zoje.test").get(f"{V}sales/quotations").json()["count"]
     assert head == total_q
-    ctg = client("ctg.manager@meghna.test").get(f"{V}sales/quotations").json()["results"]
-    assert ctg and {q["branch"]["name"] for q in ctg} == {"Chittagong Branch"}
-    assert client("ctg.manager@meghna.test").get(f"{V}sales/invoices").json()["count"] >= 1
+    # The Head of Sales Bangladesh sees the Dhaka team (their reports), not the Chittagong office.
+    bangladesh = client("sales.head@zoje.test").get(f"{V}sales/quotations").json()["results"]
+    assert bangladesh and {q["branch"]["name"] for q in bangladesh} == {"Dhaka Office"}
+    ctg = client("ctg.manager@zoje.test").get(f"{V}sales/quotations").json()["results"]
+    assert ctg and {q["branch"]["name"] for q in ctg} == {"Chittagong Sales Office"}
+    assert client("ctg.manager@zoje.test").get(f"{V}sales/invoices").json()["count"] >= 1
     # Heads can issue and void in their scope and keep the catalogue and the settings.
-    assert client("sales.head@meghna.test").get(f"{V}sales/settings").status_code == 200
+    assert client("intl.sales@zoje.test").get(f"{V}sales/settings").status_code == 200
+    assert client("sales.head@zoje.test").get(f"{V}sales/settings").status_code == 403
     # Finance records payments and reads invoices and reports organization-wide.
-    finance = client("finance@meghna.test")
+    finance = client("finance@zoje.test")
     assert finance.get(f"{V}sales/invoices").json()["count"] == total_i
     assert finance.get(f"{V}sales/reports/aging").status_code == 200
     assert finance.get(f"{V}sales/quotations").status_code == 403
     assert finance.post(f"{V}sales/quotations", {}, format="json").status_code == 403
     # Management reads reports only.
-    boss = client("md@meghna.test")
+    boss = client("md@zoje.test")
     assert boss.get(f"{V}sales/reports/invoices").status_code == 200
     assert boss.get(f"{V}sales/invoices").status_code == 403
     # The Administrator holds nothing here.
-    admin = client("admin@meghna.test")
+    admin = client("admin@zoje.test")
     assert admin.get(f"{V}sales/parties").status_code == 403
     assert admin.get(f"{V}sales/reports/invoices").status_code == 403
 
@@ -146,7 +151,7 @@ def test_a_seeded_quotation_can_be_worked_with_through_the_services(tmp_path: Pa
     seeded(tmp_path)
     module_services.set_module("sales", True, actor=SYSTEM_ACTOR)
     accepted = Quotation.objects.filter(status="accepted")[0]
-    user = User.objects.get(email="sales.head@meghna.test")
+    user = User.objects.get(email="intl.sales@zoje.test")
     made = invoices.create_from_quotation(accepted.pk, user=user)
     assert made.total == accepted.total
     sent = Quotation.objects.filter(status="sent")[0]

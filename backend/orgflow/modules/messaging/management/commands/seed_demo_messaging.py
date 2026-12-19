@@ -1,5 +1,5 @@
-"""Create demo conversations (development and test databases only): the group "Sales team" with the
-sales people of the three locations and a few direct conversations, with some unread messages.
+"""Create demo conversations for ZOJE (development and test databases only): the groups "Sales
+Bangladesh" and "Service team" and a few direct conversations, with some unread messages.
 
 Rows are written directly (the services need the module enabled), so no audit entries or
 notifications are created. People are found by name; one who does not exist is skipped. Runs only
@@ -21,12 +21,12 @@ from orgflow.modules.people.interface import employees
 SALES_TEAM = (
     ("Tanvir", "Ahmed"),
     ("Mitu", "Das"),
-    ("Shakil", "Mahmud"),
-    ("Rafiq", "Islam"),
+    ("Mahbub", "Alam"),
     ("Shirin", "Akter"),
-    ("Sharmin", "Nahar"),
-    ("Mamun", "Mia"),
+    ("Shakil", "Mahmud"),
+    ("Nusrat", "Jahan"),
 )
+SERVICE_TEAM = (("Rezaul", "Karim"), ("Sohel", "Rana"), ("Anwar", "Hossain"))
 
 
 def _user(first: str, last: str) -> Any:
@@ -78,7 +78,7 @@ class Command(BaseCommand):
             raise CommandError("There are no sales people yet: run seed_demo_company first.")
         head = members[0]
         group = Conversation.objects.create(
-            kind=Conversation.Kind.GROUP, title="Sales team", created_by=head
+            kind=Conversation.Kind.GROUP, title="Sales Bangladesh", created_by=head
         )
         Participant.objects.bulk_create(
             Participant(
@@ -89,11 +89,11 @@ class Command(BaseCommand):
             for u in members
         )
         script = (
-            (0, "Welcome to the Sales team group. Share wins and blockers here.", 600),
-            (1, "Padma Textiles asked for a revised quotation.", 480),
+            (0, "Welcome to the Sales Bangladesh group. Share wins and blockers here.", 600),
+            (1, "Gazipur Apparels asked for a revised quotation for 20 lockstitch machines.", 480),
             (0, "Please send it today. Use the 5% discount we agreed.", 470),
-            (3, "Chittagong pipeline is up this week.", 90),
-            (4, "Two site visits booked for Thursday.", 60),
+            (2, "Chattogram EPZ wants a bartack demo on Thursday.", 90),
+            (3, "I can bring the demo machine from the showroom.", 60),
         )
         for index, body, ago in script:
             if index < len(members):
@@ -101,16 +101,45 @@ class Command(BaseCommand):
         for u in members[:3]:
             _read_all(group, u)
         made = 1
+        team = [u for u in (_user(f, last) for f, last in SERVICE_TEAM) if u is not None]
+        if len(team) >= 2:
+            service = Conversation.objects.create(
+                kind=Conversation.Kind.GROUP, title="Service team", created_by=team[0]
+            )
+            Participant.objects.bulk_create(
+                Participant(
+                    conversation=service,
+                    user=u,
+                    role=Participant.Role.ADMIN if u == team[0] else Participant.Role.MEMBER,
+                )
+                for u in team
+            )
+            for index, body, ago in (
+                (0, "Gazipur installation starts Monday. Who takes the first line?", 300),
+                (1, "I can start Monday. I need two belt sets from the store.", 240),
+                (2 if len(team) > 2 else 0, "Belt sets are ready at the counter.", 180),
+            ):
+                _say(service, team[index], body, ago)
+            _read_all(service, team[0])
+            made += 1
         pairs = (
             (
                 ("Tanvir", "Ahmed"),
                 ("Mitu", "Das"),
-                ("Can you share the Jamuna Foods file?", "Sent it by email."),
+                ("Can you share the Gazipur Apparels file?", "Sent it by email."),
             ),
             (
-                ("Farida", "Rahman"),
-                ("Arif", "Hossain"),
-                ("Please review the leave policy draft.", "Will do by Friday."),
+                ("Mingyu", "Chen"),
+                ("Iftekhar", "Rahman"),
+                (
+                    "Please send the monthly Bangladesh sales summary before our review.",
+                    "Will send it by Thursday.",
+                ),
+            ),
+            (
+                ("Rezaul", "Karim"),
+                ("Anwar", "Hossain"),
+                ("Do we have spare parts kits for the Savar visit?", "Two kits in stock."),
             ),
         )
         for a, b, (first, second) in pairs:

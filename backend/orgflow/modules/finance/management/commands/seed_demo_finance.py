@@ -4,7 +4,7 @@ and three advances.
 
 Rows are written directly (the Finance services need the module enabled), so no audit entries
 are created for this synthetic data, and the module stays off until the person testing enables
-it. Claims and advances are attached to people of the Meghna demo company by name; a person who
+it. Claims and advances are attached to people of the ZOJE demo company by name; a person who
 does not exist is skipped, so the command also runs on other demo databases. Seeded claims have no
 approval request (they start in their final state). Runs only when no category exists.
 """
@@ -38,19 +38,23 @@ from orgflow.modules.people.interface import employees
 # name, code, receipt needed above, daily limit, monthly limit
 CATEGORIES: tuple[tuple[str, str, str | None, str | None, str | None], ...] = (
     ("Travel", "TRAVEL", "1000", None, None),
+    ("Customer visits", "VISITS", "1000", None, "40000"),
+    ("Fuel", "FUEL", "0", None, "25000"),
     ("Meals", "MEALS", "500", "1500", "20000"),
+    ("Courier & freight", "COURIER", "300", None, None),
     ("Office supplies", "OFFICE", "500", None, None),
-    ("Fuel", "FUEL", "0", None, "15000"),
-    ("Training", "TRAIN", "0", None, None),
-    ("Communication", "COMMS", "300", None, "3000"),
 )
 LARGE_CLAIM = "20000"
 ANNUAL: dict[str, tuple[tuple[str, str], tuple[str, str]]] = {
     # department name -> two (category code, allocation) lines
-    "Sales": (("TRAVEL", "300000"), ("MEALS", "120000")),
-    "Management": (("TRAVEL", "400000"), ("OFFICE", "80000")),
+    "Sales": (("TRAVEL", "600000"), ("VISITS", "300000")),
+    "Technical Service": (("FUEL", "400000"), ("TRAVEL", "250000")),
+    "Spare Parts & Warehouse": (("COURIER", "300000"), ("FUEL", "120000")),
+    "Finance & Accounts": (("OFFICE", "60000"), ("COURIER", "40000")),
+    "HR & Admin": (("OFFICE", "120000"), ("MEALS", "50000")),
+    "Management": (("TRAVEL", "500000"), ("OFFICE", "100000")),
 }
-DEFAULT_LINES = (("OFFICE", "60000"), ("COMMS", "36000"))
+DEFAULT_LINES = (("OFFICE", "80000"), ("COURIER", "20000"))
 
 
 def _person(first: str, last: str) -> Any:
@@ -171,42 +175,45 @@ class Command(BaseCommand):
         counter = 0
         wanted: tuple[tuple[str, str, str, str, list[tuple[int, str, str, str]]], ...] = (
             (
-                "Shirin",
-                "Akter",
-                "Client visit to Dhaka",
+                "Mitu",
+                "Das",
+                "Customer visit to Gazipur Apparels",
                 "approved",
                 [
-                    (9, "TRAVEL", "Bus to Dhaka and back", "1800"),
-                    (9, "MEALS", "Lunch with client", "1400"),
+                    (9, "VISITS", "Microbus to Gazipur and back", "2500"),
+                    (9, "MEALS", "Lunch with the purchase manager", "900"),
                 ],
             ),
             (
-                "Mamun",
-                "Mia",
-                "Sylhet market survey",
+                "Sohel",
+                "Rana",
+                "Service visits in Savar",
                 "reimbursed",
-                [(20, "FUEL", "Motorbike fuel", "2400"), (20, "MEALS", "Lunch", "650")],
+                [(20, "FUEL", "Motorbike fuel", "2400"), (20, "TRAVEL", "Bus fare", "1100")],
             ),
             (
-                "Mitu",
-                "Das",
-                "Office supplies for sales desk",
-                "draft",
-                [(2, "OFFICE", "Printer paper and pens", "1250")],
-            ),
-            (
-                "Rafiq",
+                "Kamrul",
                 "Islam",
-                "Training course fee",
-                "rejected",
-                [(14, "TRAIN", "Excel course", "12000")],
+                "Courier of spare parts to Chattogram",
+                "draft",
+                [(2, "COURIER", "Parcel to the Chattogram showroom", "1850")],
             ),
             (
-                "Jamal",
-                "Uddin",
-                "Warehouse trips",
+                "Shirin",
+                "Akter",
+                "Customer dinner, Chattogram EPZ",
+                "rejected",
+                [(14, "MEALS", "Dinner for four", "4500")],
+            ),
+            (
+                "Rezaul",
+                "Karim",
+                "Site survey, Gazipur factory",
                 "approved",
-                [(5, "FUEL", "Delivery van fuel", "4200")],
+                [
+                    (5, "TRAVEL", "Car hire for the survey", "3600"),
+                    (5, "FUEL", "Fuel", "1800"),
+                ],
             ),
         )
         for first, last, title, status, items in wanted:
@@ -244,17 +251,35 @@ class Command(BaseCommand):
         rows: tuple[tuple[str, str, str, str, str, int, int, str], ...] = (
             # first, last, purpose, amount, status, paid days ago, settle in days, repaid
             (
-                "Shirin",
-                "Akter",
-                "Advance for the Dhaka trade fair",
+                "Mitu",
+                "Das",
+                "Advance for the dealer meeting in Chattogram",
                 "20000",
                 "partly_repaid",
                 20,
                 15,
                 "8000",
             ),
-            ("Jamal", "Uddin", "Advance for site supplies", "10000", "paid", 40, -10, "0"),
-            ("Ripon", "Das", "Advance for a training trip", "5000", "approved", 0, 30, "0"),
+            (
+                "Sohel",
+                "Rana",
+                "Advance for site supplies at the Gazipur installation",
+                "10000",
+                "paid",
+                40,
+                -10,
+                "0",
+            ),
+            (
+                "Shirin",
+                "Akter",
+                "Advance for a customer visit trip",
+                "5000",
+                "approved",
+                0,
+                30,
+                "0",
+            ),
         )
         made = 0
         for first, last, purpose, amount, status, paid_ago, settle_in, repaid in rows:

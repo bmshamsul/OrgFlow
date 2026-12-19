@@ -70,12 +70,17 @@ class Command(BaseCommand):
             )
             by_key = {f.key: f for f in HrField.objects.filter(is_system=True)}
             filled = 0
-            for index, person in enumerate(employees().order_by("employee_code")[:12]):
+            for index, person in enumerate(
+                employees().select_related("branch").order_by("employee_code")
+            ):
+                branch = person.branch
+                country = branch.country if branch and branch.country else "BD"
+                city = branch.city if branch and branch.city else "Dhaka"
                 for key, value in (
                     ("gender", GENDERS[index % 2]),
-                    ("nationality", "BD"),
+                    ("nationality", country),
                     ("employment_type", TYPES[index % len(TYPES)]),
-                    ("present_address", f"House {index + 1}, Road {index + 3}, Dhaka"),
+                    ("present_address", f"House {index + 1}, Road {index + 3}, {city}"),
                 ):
                     HrFieldValue.objects.create(employee=person, field=by_key[key], value=value)
                     filled += 1

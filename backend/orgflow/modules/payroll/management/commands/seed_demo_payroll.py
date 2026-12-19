@@ -1,5 +1,6 @@
-"""Create demo payroll data: salary components, one structure and a salary for every employee by
-job level (development and test databases only).
+"""Create demo payroll data: salary components, one structure and a salary in BDT for every
+employee of the Bangladesh offices by job level (development and test databases only). The
+China Head Office staff are not on the Bangladesh payroll and get no salary.
 
 Rows are written directly (the payroll services need the module enabled), so no audit entries are
 created for this synthetic data. It never enables the Payroll module, never creates a run and
@@ -33,32 +34,29 @@ COMPONENTS: tuple[tuple[str, str, str, str, str | None, str | None, int], ...] =
     ("ABSENT", "Absence", "deduction", "per_absent_day", None, None, 120),
 )
 
-# Monthly basic salary (BDT) by job title, from the Chairman down to the assistants.
+# Monthly basic salary (BDT) by job title for the Bangladesh offices.
 BASIC_BY_TITLE: dict[str, str] = {
-    "Chairman": "500000",
-    "Managing Director": "350000",
-    "Head of Sales": "180000",
-    "Head of Finance": "180000",
-    "Head of HR": "180000",
-    "Head of Operations": "180000",
-    "Head of IT": "180000",
-    "Branch Manager": "150000",
-    "Branch Sales Manager": "90000",
-    "Software Engineer": "75000",
-    "Executive Assistant": "60000",
+    "Country Manager Bangladesh": "180000",
+    "Head of Sales Bangladesh": "120000",
+    "Service Manager": "110000",
+    "Finance Manager": "100000",
+    "Branch Manager": "100000",
+    "HR & Admin Manager": "95000",
+    "Warehouse Manager": "85000",
+    "Senior Service Engineer": "65000",
+    "IT Officer": "60000",
     "Accountant": "55000",
-    "Operations Supervisor": "55000",
-    "Accounts Officer": "48000",
+    "Service Engineer": "48000",
     "Sales Executive": "45000",
-    "HR Officer": "45000",
-    "IT Support Officer": "42000",
-    "Branch Accounts Officer": "42000",
-    "HR Executive": "40000",
-    "Admin & HR Officer": "38000",
-    "Operations Executive": "38000",
-    "Operations Assistant": "28000",
+    "Accounts Officer": "42000",
+    "HR Officer": "40000",
+    "Service Coordinator": "38000",
+    "Sales Coordinator": "35000",
+    "Admin Officer": "32000",
+    "Storekeeper": "28000",
 }
 DEFAULT_BASIC = "35000"
+PAYROLL_COUNTRY = "BD"
 
 
 class Command(BaseCommand):
@@ -91,7 +89,11 @@ class Command(BaseCommand):
                 [StructureLine(structure=structure, component=c) for c in made.values()]
             )
             count = 0
-            for employee in employees():
+            skipped = 0
+            for employee in employees().select_related("branch"):
+                if employee.branch is None or employee.branch.country != PAYROLL_COUNTRY:
+                    skipped += 1
+                    continue
                 if EmployeeSalary.objects.filter(employee=employee).exists():
                     continue
                 EmployeeSalary.objects.create(
@@ -103,5 +105,6 @@ class Command(BaseCommand):
                 count += 1
         self.stdout.write(
             f"Created {len(COMPONENTS)} payroll components, 1 structure and {count} salaries "
-            "(the Payroll module stays off until you enable it)."
+            f"for the Bangladesh offices ({skipped} China Head Office staff are not on the "
+            "Bangladesh payroll and have none). The Payroll module stays off until you enable it."
         )

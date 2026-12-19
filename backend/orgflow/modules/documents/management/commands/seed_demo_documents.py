@@ -1,6 +1,7 @@
-"""Create demo folders (development and test databases only): Company policies (everyone may view),
-HR (tied to the Human Resources department), Sales (tied to Sales, with a confidential price list
-folder inside) and Chittagong Branch (open to that branch).
+"""Create demo folders for ZOJE (development and test databases only): Company policies
+(everyone may view), HR (tied to the HR & Admin department), Sales (tied to Sales, with a
+confidential Price lists folder inside), Technical service manuals (tied to Technical Service) and
+Chittagong Sales Office (open to that branch).
 
 Rows are written directly (the services need the module enabled), so no audit entries are created.
 No documents are made: upload some to try versions and downloads. People and departments are found
@@ -57,9 +58,18 @@ class Command(BaseCommand):
             name="Leave and attendance", parent=policies, owner=hr_head or fallback
         )
         made += 2
-        hr = Department.objects.filter(name="Human Resources").first()
+        hr = Department.objects.filter(name="HR & Admin").first()
         Folder.objects.create(
             name="HR", owner=hr_head or fallback, department=hr, access_mode=Folder.Mode.OWN
+        )
+        made += 1
+        service = Department.objects.filter(name="Technical Service").first()
+        service_head = _user("Rezaul", "Karim")
+        Folder.objects.create(
+            name="Technical service manuals",
+            owner=service_head or fallback,
+            department=service,
+            access_mode=Folder.Mode.OWN,
         )
         made += 1
         sales = Department.objects.filter(name="Sales").first()
@@ -78,7 +88,9 @@ class Command(BaseCommand):
         made += 2
         branch = Branch.objects.filter(code="CTG").first()
         ctg = Folder.objects.create(
-            name="Chittagong Branch", owner=ctg_manager or fallback, access_mode=Folder.Mode.OWN
+            name="Chittagong Sales Office",
+            owner=ctg_manager or fallback,
+            access_mode=Folder.Mode.OWN,
         )
         if branch is not None:
             FolderAccess.objects.create(

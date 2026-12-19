@@ -113,7 +113,7 @@ def test_an_invoice_pdf_shows_status_payments_and_the_company(sw: SalesWorld) ->
     from orgflow.modules.sales import config
 
     config.update_settings(
-        {"company_name": "Meghna Traders", "company_tax_id": "BIN 123", "footer": "Thank you"}
+        {"company_name": "ZOJE Traders", "company_tax_id": "BIN 123", "footer": "Thank you"}
     )
     sw.exec()
     sw.grant(
@@ -130,7 +130,7 @@ def test_an_invoice_pdf_shows_status_payments_and_the_company(sw: SalesWorld) ->
     for needle in (
         b"(INVOICE)",
         b"(INV-2031-00001)",
-        b"(Meghna Traders)",
+        b"(ZOJE Traders)",
         b"(Tax ID: BIN 123)",
         b"(Thank you)",
         b"(Balance due)",

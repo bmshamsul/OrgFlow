@@ -1,4 +1,5 @@
-"""Create demo leave types and this year's holidays (development and test databases only).
+"""Create demo leave types and the Bangladesh public holidays of this and next year
+(development and test databases only).
 
 With ``--notice-role-id`` it also creates the leave approval workflow listing those access levels
 as notice-only (top management gives notice, PO decision 2026-12-14).
@@ -25,12 +26,22 @@ TYPES = (
     ("Casual", "CL", True, "10", "0", True, 2),
     ("Unpaid", "UL", False, "0", "0", False, 3),
 )
+# Fixed-date Bangladesh public holidays (month, day, name).
 HOLIDAYS = (
-    (1, 1, "New Year's Day"),
-    (5, 1, "Labour Day"),
+    (2, 21, "International Mother Language Day"),
+    (3, 26, "Independence Day"),
+    (4, 14, "Pohela Boishakh (Bengali New Year)"),
+    (5, 1, "May Day"),
     (12, 16, "Victory Day"),
     (12, 25, "Christmas Day"),
 )
+# The Eid days follow the moon and are announced shortly before; these dates are the expected
+# first day of each holiday and only stand in for demonstration (year -> month, day, name).
+MOVABLE_HOLIDAYS: dict[int, tuple[tuple[int, int, str], ...]] = {
+    2026: ((3, 21, "Eid-ul-Fitr"), (5, 27, "Eid-ul-Adha")),
+    2027: ((3, 10, "Eid-ul-Fitr"), (5, 17, "Eid-ul-Adha")),
+    2028: ((2, 27, "Eid-ul-Fitr"), (5, 5, "Eid-ul-Adha")),
+}
 
 
 class Command(BaseCommand):
@@ -65,9 +76,10 @@ class Command(BaseCommand):
                     )
                     created_types += 1
             if not Holiday.objects.exists():
-                for month, day, name in HOLIDAYS:
-                    Holiday.objects.create(date=dt.date(year, month, day), name=name)
-                    created_holidays += 1
+                for holiday_year in (year, year + 1):
+                    for month, day, name in (*HOLIDAYS, *MOVABLE_HOLIDAYS.get(holiday_year, ())):
+                        Holiday.objects.create(date=dt.date(holiday_year, month, day), name=name)
+                        created_holidays += 1
         self.stdout.write(
             f"Created {created_types} leave types and {created_holidays} holidays "
             "(the Leave module stays off until you enable it)."

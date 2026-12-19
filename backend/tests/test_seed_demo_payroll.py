@@ -48,13 +48,18 @@ def test_the_demo_company_has_payroll_components_a_structure_and_salaries(tmp_pa
     assert kinds["OT"] == "per_overtime_hour" and kinds["PF"] == "percent_of_basic"
     assert SalaryComponent.objects.get(code="PF").kind == "deduction"
     assert SalaryStructure.objects.count() == 1
-    assert EmployeeSalary.objects.count() == Employee.objects.count()
+    bangladesh = Employee.objects.filter(branch__country="BD")
+    assert EmployeeSalary.objects.count() == bangladesh.count() > 0
+    # The China Head Office staff are not on the Bangladesh payroll.
+    assert not EmployeeSalary.objects.filter(employee__branch__country="CN").exists()
+    assert Employee.objects.filter(branch__country="CN").exists()
     by_title = {
         s.employee.job_title: s.basic for s in EmployeeSalary.objects.select_related("employee")
     }
-    assert by_title["Chairman"] == Decimal("500000") > by_title["Managing Director"]
-    assert by_title["Managing Director"] > by_title["Head of Finance"] > by_title["Sales Executive"]
-    assert by_title["Sales Executive"] > by_title["Operations Assistant"]
+    assert "Chairman" not in by_title and "Managing Director" not in by_title
+    assert by_title["Country Manager Bangladesh"] == Decimal("180000")
+    assert by_title["Country Manager Bangladesh"] > by_title["Finance Manager"]
+    assert by_title["Finance Manager"] > by_title["Sales Executive"] > by_title["Storekeeper"]
     # Nothing is switched on or run for the tester.
     assert not current().state.is_module_enabled("payroll")
     assert not PayrollRun.objects.exists()
@@ -62,17 +67,16 @@ def test_the_demo_company_has_payroll_components_a_structure_and_salaries(tmp_pa
 
 def test_the_payroll_officer_account_and_level(tmp_path: Path) -> None:
     seeded(tmp_path)
-    officer = User.objects.get(email="payroll@meghna.test")
+    officer = User.objects.get(email="accounts@zoje.test")
     assert officer.employee is not None and officer.employee.full_name == "Ruma Begum"
     assert officer.employee.department is not None
     assert officer.employee.department.name == "Finance & Accounts"
     assert set(officer.role_assignments.values_list("role__name", flat=True)) == {
         "Employee",
         "Payroll Officer",
-        "Finance Officer",  # Ruma Begum also pays claims and advances (Phase 5)
     }
-    head = User.objects.get(email="hr.head@meghna.test")
-    assert "Payroll Officer" in head.role_assignments.values_list("role__name", flat=True)
+    head = User.objects.get(email="hr.head@zoje.test")
+    assert "Payroll Officer" not in head.role_assignments.values_list("role__name", flat=True)
     level = Role.objects.get(name="Payroll Officer")
     granted = {g.permission.code: g.scope for g in level.grants.select_related("permission")}
     assert {c for c in granted if c.startswith("payroll.")} == {
@@ -112,16 +116,19 @@ def test_the_seeded_company_can_run_payroll_end_to_end(tmp_path: Path) -> None:
     last = today.replace(day=1) - dt.timedelta(days=1)
     run = runs.create_run(last.year, last.month)
     run = runs.calculate_now(run.pk)
-    assert run.employee_count == Employee.objects.count() and run.currency == "BDT"
-    assert run.total_net > 0 and not run.snapshot["skipped"]
+    assert run.employee_count == EmployeeSalary.objects.count() and run.currency == "BDT"
+    assert run.total_net > 0
+    # Only the China Head Office staff are left out (they have no salary here).
+    skipped = {s["employee_id"] for s in run.snapshot["skipped"]}
+    assert skipped == {str(e.pk) for e in Employee.objects.filter(branch__country="CN")}
     client = APIClient()
-    officer = User.objects.get(email="payroll@meghna.test")
+    officer = User.objects.get(email="accounts@zoje.test")
     client.credentials(
         HTTP_AUTHORIZATION=f"Bearer {sessions.start_token_family(officer).access_token}"
     )
     body = client.get("/api/v1/payroll/runs").json()
     assert body["results"][0]["employee_count"] == run.employee_count
-    admin = User.objects.get(email="admin@meghna.test")
+    admin = User.objects.get(email="admin@zoje.test")
     other = APIClient()
     other.credentials(
         HTTP_AUTHORIZATION=f"Bearer {sessions.start_token_family(admin).access_token}"

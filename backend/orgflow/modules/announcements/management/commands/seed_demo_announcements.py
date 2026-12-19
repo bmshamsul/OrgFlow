@@ -1,6 +1,8 @@
-"""Create demo announcements (development and test databases only): a pinned organization-wide
-one that asks for acknowledgement (written by the head of HR), one for the Chittagong branch (by
-its manager), a scheduled one for Sales and a draft, with some people having read and acknowledged.
+"""Create demo announcements for ZOJE (development and test databases only): a pinned
+organization-wide Eid closure notice that asks for acknowledgement (written by the HR & Admin
+Manager), a Chittagong Sales Office notice (by its manager), a scheduled new product training
+announcement for Sales (by the Head of Sales Bangladesh) and a draft, with some people having read
+and acknowledged.
 
 Rows are written directly (the services need the module enabled), so no audit entries or
 notifications are created for this synthetic data. People are found by name; one who does not
@@ -73,9 +75,11 @@ class Command(BaseCommand):
             hr_head,
             title="Office closed for the Eid holidays",
             body=(
-                "The head office and all branches are closed from the first to the fourth day of "
-                "Eid.\n\nBefore you leave:\n- Hand over urgent work to a colleague\n"
-                "- Switch off equipment\n- Submit pending leave requests\n\n"
+                "The Dhaka Office and the Chittagong Sales Office are closed from the first to "
+                "the fourth day of Eid.\n\nBefore you leave:\n"
+                "- Hand over urgent service calls to a colleague\n"
+                "- Lock the spare parts store and hand in the keys\n"
+                "- Submit pending leave requests\n\n"
                 "Please acknowledge that you have read this."
             ),
             status=Announcement.Status.PUBLISHED,
@@ -90,7 +94,7 @@ class Command(BaseCommand):
             for who, ack in (
                 (_user("Mitu", "Das"), True),
                 (_user("Shirin", "Akter"), False),
-                (_user("Rafiq", "Islam"), True),
+                (_user("Mahbub", "Alam"), True),
             ):
                 if who is not None:
                     AnnouncementRead.objects.create(
@@ -105,10 +109,10 @@ class Command(BaseCommand):
         branch = Branch.objects.filter(code="CTG").first()
         second = _make(
             ctg_manager,
-            title="Chittagong branch: fire drill on Thursday",
+            title="Chittagong Sales Office: showroom fit-out on Thursday",
             body=(
-                "A fire drill takes place on Thursday at 11:00.\n\n"
-                "- Meet at the car park\n- Take your ID card"
+                "Contractors fit out the new demo showroom on Thursday from 10:00.\n\n"
+                "- Park on the side road\n- Keep the demo machines covered"
             ),
             status=Announcement.Status.PUBLISHED,
             audience_kind=Announcement.Audience.TARGETED,
@@ -123,8 +127,11 @@ class Command(BaseCommand):
         sales = Department.objects.filter(name="Sales").first()
         third = _make(
             sales_head,
-            title="Sales kickoff next week",
-            body="We start the quarter with a kickoff meeting. Bring your pipeline numbers.",
+            title="New product training for Sales",
+            body=(
+                "The new 4-thread overlock and the bartack machine are explained next week. "
+                "Bring your customer questions."
+            ),
             status=Announcement.Status.SCHEDULED,
             audience_kind=Announcement.Audience.TARGETED,
             publish_at=now + dt.timedelta(days=2),

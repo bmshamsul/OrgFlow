@@ -458,6 +458,7 @@ def test_me_reports_enabled_modules_and_effective_permissions(w: World) -> None:
             "id": str(w.users["carol"].role_assignments.get().role_id),
             "name": "Lead",
             "is_system": False,
+            "system_key": None,
         }
     ]
     assert me["organization"]["name"] == "Example"

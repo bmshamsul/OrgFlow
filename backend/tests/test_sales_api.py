@@ -404,7 +404,7 @@ def test_settings_round_trip_and_the_example_number(sw: SalesWorld) -> None:
         {
             "invoice_prefix": "bill",
             "number_width": 6,
-            "company_name": "Meghna",
+            "company_name": "ZOJE",
             "company_phone": "+8801712345678",
             "company_email": "a@b.example",
         },
@@ -412,7 +412,7 @@ def test_settings_round_trip_and_the_example_number(sw: SalesWorld) -> None:
     ).json()
     assert (
         changed["example_invoice_number"] == "BILL-2031-000001"
-        and changed["company_name"] == "Meghna"
+        and changed["company_name"] == "ZOJE"
     )
     assert c.patch(f"{V}sales/settings", {"company_phone": "123"}, format="json").status_code == 400
     assert c.patch(f"{V}sales/settings", {"nope": 1}, format="json").status_code == 400

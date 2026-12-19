@@ -1,5 +1,5 @@
 """Create two demo forms (development and test databases only): an IT support request that goes
-to approval and a Feedback form that does not.
+to approval and a Service visit report that does not.
 
 Runs only when no form exists and never enables the module. The rows are written directly (the
 services need the module enabled), so no audit entries are created for this synthetic data.
@@ -39,18 +39,27 @@ FORMS: tuple[tuple[str, str, bool, list[dict[str, Any]]], ...] = (
         ],
     ),
     (
-        "Feedback",
-        "Tell us what works and what does not.",
+        "Service visit report",
+        "Record what was done at a customer's factory.",
         False,
         [
-            {"label": "Your feedback", "type": "long_text", "required": True, "key": "feedback"},
+            {"label": "Customer", "type": "text", "required": True, "key": "customer"},
+            {"label": "Machine model", "type": "text"},
             {
-                "label": "How are things?",
+                "label": "Visit type",
                 "type": "single_choice",
-                "options": [{"label": "Good"}, {"label": "Fine"}, {"label": "Not good"}],
+                "required": True,
+                "options": [
+                    {"label": "Installation"},
+                    {"label": "Repair"},
+                    {"label": "Preventive maintenance"},
+                    {"label": "Training"},
+                ],
             },
-            {"label": "Contact me", "type": "yes_no"},
-            {"label": "Email", "type": "email"},
+            {"label": "Work done", "type": "long_text", "required": True, "key": "work_done"},
+            {"label": "Parts used", "type": "long_text"},
+            {"label": "Customer confirmed the work", "type": "yes_no"},
+            {"label": "Next visit", "type": "date"},
         ],
     ),
 )

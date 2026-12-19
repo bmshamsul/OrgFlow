@@ -20,17 +20,24 @@ pytestmark = pytest.mark.django_db
 def test_the_demo_company_gets_requisitions_tasks_projects_and_forms(tmp_path: Path) -> None:
     call_command("seed_demo_company", passwords_file=str(tmp_path / "accounts.txt"))
     assert {t.name for t in RequisitionType.objects.all()} == {
-        "Purchase",
-        "Equipment",
+        "Spare parts purchase",
+        "Demo machine for showroom",
         "Training request",
     }
-    assert RequisitionType.objects.get(name="Purchase").amount_required
+    assert RequisitionType.objects.get(name="Spare parts purchase").amount_required
     forms = {f.name: f for f in Form.objects.all()}
-    assert forms["IT support request"].requires_approval and not forms["Feedback"].requires_approval
+    assert forms["IT support request"].requires_approval
+    assert not forms["Service visit report"].requires_approval
     assert Task.objects.filter(context_type="").count() >= 20
     assert Task.objects.filter(due_on__lt=__import__("datetime").date.today()).exists()
     projects = list(Project.objects.all())
-    assert len(projects) == Branch.objects.count() == 3
+    assert len(projects) == 3 and Branch.objects.count() == 3
+    by_name = {p.name: p for p in projects}
+    assert (
+        by_name["Gazipur factory installation: 120 machines"].owner.job_title == "Service Manager"
+    )
+    assert by_name["Chattogram showroom launch"].owner.job_title == "Branch Manager"
+    assert by_name["Dealer training program"].owner.job_title == "Head of Sales Bangladesh"
     for project in projects:
         assert project.members.filter(role="owner", employee=project.owner).count() == 1
         assert Task.objects.filter(context_id=str(project.pk)).count() == 5
@@ -63,17 +70,17 @@ def test_the_demo_access_levels_carry_the_new_permissions(tmp_path: Path) -> Non
     def scope(email: str, code: str) -> Any:
         return resolve(User.objects.get(email=email), code)
 
-    assert not scope("ho.sales@meghna.test", "requisitions.request.create").empty
-    assert not scope("ho.sales@meghna.test", "tasks.task.create").empty
-    assert not scope("ho.sales@meghna.test", "forms.submission.create").empty
-    assert scope("ho.sales@meghna.test", "projects.project.create").empty  # an employee
-    assert not scope("ctg.salesmanager@meghna.test", "tasks.task.assign").empty
-    assert not scope("ctg.manager@meghna.test", "requisitions.request.fulfil").empty
-    assert scope("hr.head@meghna.test", "forms.form.manage").all
-    assert scope("chairman@meghna.test", "tasks.report.view").all
-    assert scope("chairman@meghna.test", "tasks.task.view").empty  # reports only
+    assert not scope("dhaka.sales@zoje.test", "requisitions.request.create").empty
+    assert not scope("dhaka.sales@zoje.test", "tasks.task.create").empty
+    assert not scope("dhaka.sales@zoje.test", "forms.submission.create").empty
+    assert scope("dhaka.sales@zoje.test", "projects.project.create").empty  # an employee
+    assert not scope("sales.head@zoje.test", "tasks.task.assign").empty
+    assert not scope("ctg.manager@zoje.test", "requisitions.request.fulfil").empty
+    assert scope("hr.head@zoje.test", "forms.form.manage").all
+    assert scope("chairman@zoje.test", "tasks.report.view").all
+    assert scope("chairman@zoje.test", "tasks.task.view").empty  # reports only
     # The Administrator holds none of them.
-    admin = "admin@meghna.test"
+    admin = "admin@zoje.test"
     for code in (
         "requisitions.request.view",
         "tasks.task.view",

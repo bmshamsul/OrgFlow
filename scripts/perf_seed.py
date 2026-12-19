@@ -133,7 +133,7 @@ def run_commands() -> None:
         if command in get_commands():
             try:
                 call_command(command, verbosity=0)
-            except Exception as error:  # noqa: BLE001 (a command that expects the Meghna company)
+            except Exception as error:  # noqa: BLE001 (a command that expects the ZOJE company)
                 step(f"{command}: skipped ({type(error).__name__}: {str(error)[:80]})")
 
 

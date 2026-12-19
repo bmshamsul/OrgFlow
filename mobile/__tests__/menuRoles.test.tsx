@@ -72,14 +72,14 @@ const KNOWN =
 // One account per working role (the keys of ACCOUNTS in seed_demo_company).
 const ROLES = [
   "admin",
-  "ctg.ops",
-  "ctg.salesmanager",
+  "service.engineer",
+  "sales.head",
   "ctg.manager",
   "hr.head",
   "hr.officer",
-  "payroll",
+  "accounts",
   "finance",
-  "ho.sales",
+  "dhaka.sales",
   "chairman",
 ] as const;
 
@@ -224,7 +224,7 @@ describe("every Home card and Me row opens a screen the role may use", () => {
 
 describe("the check itself", () => {
   it("sees the not-allowed state when a screen is opened without its permission", async () => {
-    await start("ctg.ops");
+    await start("service.engineer");
     await go("/admin/audit");
     expect(await screen.findByTestId("not-allowed")).toBeTruthy();
   });

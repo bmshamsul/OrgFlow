@@ -1,6 +1,7 @@
-"""Create demo calendar events (development and test databases only): organization events for the
-next month, a weekly Sales team meeting on the Sales calendar with invitations, and a personal
-event for the head of Sales.
+"""Create demo calendar events for ZOJE (development and test databases only): organization
+events for the next month (the monthly management review with the China head office), a weekly Sales
+Bangladesh meeting on the Sales calendar with invitations, planned service visits on the Technical
+Service calendar and a personal customer visit for the head of Sales.
 
 Rows are written directly (the services need the module enabled), so no audit entries or
 notifications are created. People and departments are found by name; one that does not exist is
@@ -24,10 +25,10 @@ from orgflow.modules.people.interface import employees
 SALES_TEAM = (
     ("Mitu", "Das"),
     ("Shakil", "Mahmud"),
-    ("Rafiq", "Islam"),
+    ("Nusrat", "Jahan"),
+    ("Mahbub", "Alam"),
     ("Shirin", "Akter"),
-    ("Sharmin", "Nahar"),
-    ("Mamun", "Mia"),
+    ("Haoran", "Lin"),
 )
 
 
@@ -60,6 +61,8 @@ class Command(BaseCommand):
     def _seed(self) -> int:
         today = clock.now().astimezone(services.zone()).date()
         hr_head = _user("Arif", "Hossain")
+        country_manager = _user("Iftekhar", "Rahman")
+        service_head = _user("Rezaul", "Karim")
         sales_head = _user("Tanvir", "Ahmed")
         fallback = hr_head or sales_head or User.objects.order_by("created_at").first()
         if fallback is None:
@@ -67,17 +70,26 @@ class Command(BaseCommand):
         organization = services.calendar_of(Calendar.Kind.ORGANIZATION)
         made = 0
         monday = today + dt.timedelta(days=(7 - today.weekday()) % 7 or 7)
-        for title, offset, hour, length, recurrence, location in (
+        for title, offset, hour, length, recurrence, location, host in (
             (
-                "All-hands meeting",
-                2,
-                10,
-                60,
+                "Monthly management review with China",
+                3,
+                11,
+                90,
                 Event.Recurrence.MONTHLY,
-                "Head Office, meeting room 1",
+                "Video call, Dhaka Office meeting room 1",
+                country_manager,
             ),
-            ("Safety training", 9, 14, 120, Event.Recurrence.NONE, "Head Office, training room"),
-            ("Quarter-end accounts close", 20, 9, 480, Event.Recurrence.NONE, ""),
+            (
+                "Dealer training day",
+                9,
+                10,
+                360,
+                Event.Recurrence.NONE,
+                "Dhaka Office, training room",
+                sales_head,
+            ),
+            ("Quarter-end accounts close", 20, 9, 480, Event.Recurrence.NONE, "", hr_head),
         ):
             day = today + dt.timedelta(days=offset)
             Event.objects.create(
@@ -86,7 +98,7 @@ class Command(BaseCommand):
                 location=location,
                 start=_local(day, hour),
                 end=_local(day, hour) + dt.timedelta(minutes=length),
-                organizer=hr_head or fallback,
+                organizer=host or hr_head or fallback,
                 recurrence=recurrence,
                 reminder_minutes=60,
             )
@@ -96,9 +108,9 @@ class Command(BaseCommand):
             calendar = services.calendar_of(Calendar.Kind.DEPARTMENT, department_id=sales.pk)
             meeting = Event.objects.create(
                 calendar=calendar,
-                title="Sales team weekly meeting",
+                title="Sales Bangladesh weekly meeting",
                 description="Pipeline, blockers and next week's visits.",
-                location="Head Office, meeting room 2",
+                location="Dhaka Office, meeting room 2",
                 start=_local(monday, 10),
                 end=_local(monday, 10, 30),
                 organizer=sales_head,
@@ -130,12 +142,32 @@ class Command(BaseCommand):
             day = today + dt.timedelta(days=3)
             Event.objects.create(
                 calendar=personal,
-                title="Customer visit: Padma Textiles",
-                location="Narayanganj",
+                title="Customer visit: Gazipur Apparels",
+                location="Gazipur",
                 start=_local(day, 11),
                 end=_local(day, 12, 30),
                 organizer=sales_head,
                 reminder_minutes=30,
             )
             made += 1
+        technical = Department.objects.filter(name="Technical Service").first()
+        if technical is not None and service_head is not None:
+            service_calendar = services.calendar_of(
+                Calendar.Kind.DEPARTMENT, department_id=technical.pk
+            )
+            for title, offset, place in (
+                ("Service visit: Narayanganj Garments", 4, "Narayanganj"),
+                ("Service visit: Savar Knitwear", 6, "Savar"),
+            ):
+                day = today + dt.timedelta(days=offset)
+                Event.objects.create(
+                    calendar=service_calendar,
+                    title=title,
+                    location=place,
+                    start=_local(day, 10),
+                    end=_local(day, 13),
+                    organizer=service_head,
+                    reminder_minutes=60,
+                )
+                made += 1
         return made
