@@ -606,7 +606,8 @@ def lock_owners() -> None:
 
 
 def _refuse_targets_for_system_role(role: Role, parsed: list[tuple[str, uuid.UUID, bool]]) -> None:
-    """A built-in level reaches the whole organization; targets would only narrow it as a role approver."""
+    """A built-in level reaches the whole organization; targets would only narrow it (also as a
+    role approver)."""
     if parsed and role.is_system:
         raise ValidationFailed(
             details=[
