@@ -74,6 +74,7 @@ async function choose(field: string, picker: string, option: string) {
 }
 
 beforeEach(() => {
+  profileRoles = [];
   server = new FakeServer();
   fake = installAdmin(server);
   store = memoryStorage();
@@ -355,8 +356,10 @@ describe("add employee", () => {
 
 const detailPerms = { ...admin, "people.employee.view_personal": all };
 
+let profileRoles: unknown[] = [];
+
 async function openProfile(extra: Record<string, unknown> = {}) {
-  server.me = meBody({ modules, permissions: detailPerms });
+  server.me = meBody({ modules, permissions: detailPerms, roles: profileRoles });
   const body = employeeBody({
     personal_email: "ana.home@example.invalid",
     personal_phone: "+8801712345678",
@@ -575,5 +578,63 @@ describe("Access tab", () => {
     await waitFor(() => expect(fake.calls("POST", /users\/u7\/deactivate$/)).toHaveLength(1));
     await fireEvent.press(screen.getByTestId("assignment-remove-Employee"));
     await waitFor(() => expect(fake.calls("DELETE", /role-assignments\/a1$/)).toHaveLength(1));
+  });
+});
+
+describe("Access tab and the Owner level", () => {
+  const ownerRole = {
+    id: "r-owner",
+    name: "Owner",
+    description: "Everything, across the whole organization.",
+    is_system: true,
+    system_key: "owner",
+    is_active: true,
+    grants: [],
+    active_holders: 1,
+  };
+  const ownerRef = { id: "r-owner", name: "Owner", is_system: true, system_key: "owner" };
+
+  async function openAccess(meRoles: unknown[]) {
+    fake.roles.push(ownerRole);
+    fake.users.u7 = {
+      id: "u7",
+      email: "ana@example.invalid",
+      display_name: "Ana",
+      is_active: true,
+      must_change_password: false,
+      employee: null,
+      last_login_at: null,
+      created_at: "2026-12-01T00:00:00Z",
+    };
+    fake.assignments = [
+      {
+        id: "a-owner",
+        user_id: "u7",
+        role: ownerRef,
+        targets: [],
+        created_at: "2026-12-01T00:00:00Z",
+      },
+    ];
+    profileRoles = meRoles;
+    await openProfile({ user_id: "u7" });
+    await fireEvent.press(await screen.findByTestId("tab-access"));
+    await screen.findByTestId("assignment-Owner");
+  }
+
+  it("offers the Owner level only to an Owner and lets only an Owner remove it", async () => {
+    await openAccess([]);
+    expect(screen.getByText("Everything, across the whole organization.")).toBeTruthy();
+    expect(screen.queryByTestId("assignment-remove-Owner")).toBeNull();
+    expect(screen.queryByTestId("target-add-Owner")).toBeNull();
+    await fireEvent.press(screen.getByTestId("assign-level"));
+    expect(await screen.findByTestId("picker-assign-option-r-emp")).toBeTruthy();
+    expect(screen.queryByTestId("picker-assign-option-r-owner")).toBeNull();
+  });
+
+  it("shows the Owner level in the picker to an Owner", async () => {
+    await openAccess([ownerRef]);
+    expect(screen.getByTestId("assignment-remove-Owner")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("assign-level"));
+    expect(await screen.findByTestId("picker-assign-option-r-owner")).toBeTruthy();
   });
 });

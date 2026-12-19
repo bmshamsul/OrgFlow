@@ -25,6 +25,8 @@ from orgflow.modules.accounts.baseline import (
     ADMINISTRATOR_KEY,
     ADMINISTRATOR_NAME,
     ORGANIZATION_ONLY,
+    OWNER_KEY,
+    OWNER_NAME,
     PRIVILEGED_PERMISSIONS,
 )
 from orgflow.modules.accounts.models import (
@@ -36,11 +38,12 @@ from orgflow.modules.accounts.models import (
     User,
     UserRole,
 )
-from orgflow.modules.audit.interface import Actor, record
+from orgflow.modules.audit.interface import SYSTEM_ACTOR, Actor, record
 from orgflow.modules.organization.interface import branch as find_branch
 from orgflow.modules.organization.interface import department as find_department
 
 MODULE = "accounts"
+LAST_OWNER_MESSAGE = "This is the last active Owner. Give the Owner level to someone else first."
 
 
 def _error(field: str, code: str, message: str) -> dict[str, str]:
@@ -49,6 +52,16 @@ def _error(field: str, code: str, message: str) -> dict[str, str]:
 
 def _holds_org(actor: User, code: str) -> bool:
     return resolve(actor, code).all
+
+
+def holds_owner(user: User) -> bool:
+    """Whether the active account holds the active built-in Owner level."""
+    return (
+        user.is_active
+        and UserRole.objects.filter(
+            user=user, role__system_key=OWNER_KEY, role__is_active=True
+        ).exists()
+    )
 
 
 def require_org(actor: User, code: str) -> None:
@@ -150,7 +163,7 @@ def _clean_name(data: Mapping[str, Any], *, required: bool) -> str | None:
     name = str(data["name"] or "").strip()
     if not name or len(name) > 100:
         raise ValidationFailed(details=[_error("name", "INVALID", "1 to 100 characters.")])
-    if name.lower() == ADMINISTRATOR_NAME.lower():
+    if name.lower() in (ADMINISTRATOR_NAME.lower(), OWNER_NAME.lower()):
         raise ValidationFailed(
             details=[_error("name", "RESERVED", "This name belongs to a system role.")]
         )
@@ -354,6 +367,9 @@ def require_manageable_target(actor: User, target: User, action: str) -> None:
     if actor.pk == target.pk:
         return
     held = UserRole.objects.filter(user=target, role__is_active=True)
+    if held.filter(role__system_key=OWNER_KEY).exists() and not holds_owner(actor):
+        _audit_denial(actor, action, "accounts.user", target.pk, "owner_target")
+        raise PermissionDenied("This account holds the Owner level; only an Owner can act on it.")
     needed: str | None = None
     if held.filter(role__system_key=ADMINISTRATOR_KEY).exists():
         needed = "accounts.admin_role.assign"
@@ -429,6 +445,12 @@ def _create_targets(assignment: UserRole, targets: list[tuple[str, uuid.UUID, bo
 def _assignment_rights(actor: User, role: Role) -> bool:
     """Who may assign or remove ``role`` (6 and 6a). Returns whether it is security-relevant."""
     require_org(actor, "accounts.user.assign_role")
+    if role.system_key == OWNER_KEY:
+        # The Owner level is given and taken away only by an Owner (PO decision 2026-12-19). An
+        # Owner holds every permission, so no further grant check applies.
+        if not holds_owner(actor):
+            raise PermissionDenied("Only an Owner can give or remove the Owner level.")
+        return True
     if role.is_system and not _holds_org(actor, "accounts.admin_role.assign"):
         raise PermissionDenied(
             "Assigning the Administrator role requires accounts.admin_role.assign."
@@ -441,6 +463,34 @@ def _assignment_rights(actor: User, role: Role) -> bool:
         else codes,
     )
     return sensitive or role.is_system
+
+
+@transaction.atomic
+def assign_owner_as_system(email: str) -> tuple[UserRole, bool]:
+    """Bootstrap path of the Owner level (``manage.py assign_owner``): no acting user, audited as
+    the system actor at security level. Returns the assignment and whether it was new."""
+    user = User.objects.select_for_update().filter(email=email.strip().lower()).first()
+    if user is None:
+        raise NotFound("No account has this e-mail address.")
+    if not user.is_active:
+        raise StateInvalid("The account is inactive.")
+    role = Role.objects.get(system_key=OWNER_KEY)
+    existing = UserRole.objects.filter(user=user, role=role).first()
+    if existing is not None:
+        return existing, False
+    assignment = UserRole.objects.create(user=user, role=role)
+    record(
+        module=MODULE,
+        action="role_assignment.add",
+        entity_type="accounts.userrole",
+        entity_id=assignment.pk,
+        actor=SYSTEM_ACTOR,
+        after={"user_id": user.pk, "role_id": role.pk, "role_name": role.name},
+        context={"reason": "assign_owner_command"},
+        security=True,
+    )
+    forget(user)
+    return assignment, True
 
 
 def assign_role(
@@ -496,6 +546,18 @@ def active_administrator_count(*, exclude_user: uuid.UUID | None = None) -> int:
     return queryset.count()
 
 
+def active_owner_count(*, exclude_user: uuid.UUID | None = None) -> int:
+    queryset = UserRole.objects.filter(role__system_key=OWNER_KEY, user__is_active=True)
+    if exclude_user is not None:
+        queryset = queryset.exclude(user_id=exclude_user)
+    return queryset.count()
+
+
+def lock_owners() -> None:
+    """Serialize changes that could remove the last Owner (row lock on the system role)."""
+    Role.objects.select_for_update().get(system_key=OWNER_KEY)
+
+
 def lock_administrators() -> None:
     """Serialize changes that could remove the last administrator (row lock on the system role)."""
     Role.objects.select_for_update().get(pk=administrator_role().pk)
@@ -511,7 +573,11 @@ def remove_assignment(assignment_id: uuid.UUID | str, *, actor: User) -> None:
 def _remove_assignment(assignment_id: uuid.UUID | str, *, actor: User) -> None:
     assignment = _assignment(assignment_id)
     security = _assignment_rights(actor, assignment.role)
-    if assignment.role.is_system:
+    if assignment.role.system_key == OWNER_KEY:
+        lock_owners()
+        if assignment.user.is_active and active_owner_count(exclude_user=assignment.user_id) == 0:
+            raise DependencyViolation(LAST_OWNER_MESSAGE)
+    elif assignment.role.is_system:
         lock_administrators()
         if (
             assignment.user.is_active

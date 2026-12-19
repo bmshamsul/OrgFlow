@@ -98,7 +98,7 @@ import {
 } from "../hrData";
 import { callingCountries, formatPhone } from "../phone";
 import { attendanceOn } from "../attendanceData";
-import { can, canFor, featureOn, moduleOn } from "../permissions";
+import { can, canFor, featureOn, isOwner, moduleOn } from "../permissions";
 import { useSession } from "../session";
 import { t } from "../strings";
 import { AccessTab } from "./EmployeeAccess";
@@ -791,7 +791,7 @@ function CreateFlow({ onAnother }: { onAnother: () => void }) {
                     label={t("accessLevelPick")}
                     value={chosenRole}
                     onChange={setRoleId}
-                    options={roleOptions(roleList)}
+                    options={roleOptions(roleList, isOwner(me))}
                     placeholder={t("choose")}
                     hint={t("accessLevelPickHelp")}
                     error={problem.access_role}

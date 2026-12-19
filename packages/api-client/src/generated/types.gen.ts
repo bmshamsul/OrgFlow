@@ -2098,6 +2098,7 @@ export type MeRole = {
     id: string;
     name: string;
     is_system: boolean;
+    system_key?: string | null;
 };
 
 export type Message = {
@@ -3529,6 +3530,7 @@ export type Role = {
     name: string;
     description: string;
     is_system: boolean;
+    system_key?: string | null;
     is_active: boolean;
     grants: Array<Grant>;
     active_holders: number;
@@ -3566,6 +3568,7 @@ export type RoleRef = {
     id: string;
     name: string;
     is_system: boolean;
+    system_key?: string | null;
 };
 
 export type RoleWrite = {

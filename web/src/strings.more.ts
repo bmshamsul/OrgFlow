@@ -181,6 +181,13 @@ export const more = {
   accessLevelDescription: "Description",
   accessLevelNameHint: "For example: Branch manager",
   builtIn: "Built in",
+  ownerLevelTagline: "Everything, across the whole organization.",
+  ownerLevelExplain:
+    "The Owner level is built in. Whoever holds it can see and do everything in every module that is switched on, including pay and private HR details. New rights join it automatically. Only an Owner can give it, take it away, or act on an Owner's account, and there is always at least one Owner.",
+  ownerLevelSummary:
+    "Everything, across the whole organization. This level cannot be edited, deactivated or deleted.",
+  ownerLevelHolders: "Who holds it",
+  ownerLevelOnlyOwners: "Only an Owner can give or remove this level.",
   builtInExplain:
     "This access level is built in and managed by OrgFlow. You can read it but not change it. To make a variation, create a new access level.",
   readOnlyAccess: "You can view this access level but not change it.",

@@ -1,5 +1,5 @@
 /** What the signed-in user may do (usability only: the server enforces every call). */
-import type { Me } from "@orgflow/api-client";
+import type { Me, Role } from "@orgflow/api-client";
 
 import { can } from "../session";
 
@@ -16,6 +16,19 @@ export function canFor(me: Me | null, permission: string, employeeId: string | u
   if (scopes.length === 0) return false;
   if (scopes.some((scope) => scope !== "own")) return true;
   return Boolean(employeeId) && me?.employee?.id === employeeId;
+}
+
+/** The built-in Owner access level (usability only; the server decides who may give it). */
+export const OWNER_KEY = "owner";
+
+export function isOwner(me: Me | null): boolean {
+  return Boolean(me?.roles.some((r) => r.system_key === OWNER_KEY));
+}
+
+/** Active access levels that may be offered to this person: the Owner level only to an Owner. */
+export function offerableLevels(roles: Role[] | null | undefined, me: Me | null): Role[] {
+  const owner = isOwner(me);
+  return (roles ?? []).filter((r) => r.is_active && (owner || r.system_key !== OWNER_KEY));
 }
 
 export function canEverywhere(me: Me | null, permission: string): boolean {

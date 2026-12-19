@@ -486,6 +486,30 @@ describe("access levels", () => {
     expect(screen.getByText("System")).toBeTruthy();
   });
 
+  it("shows the Owner level as a built-in card and a read-only page", async () => {
+    fake.roles.push({
+      id: "r-owner",
+      name: "Owner",
+      description: "Everything, across the whole organization.",
+      is_system: true,
+      system_key: "owner",
+      is_active: true,
+      grants: [{ permission: "payroll.salary.view", scope: "organization" }],
+      active_holders: 2,
+    });
+    await openArea("admin-roles");
+    expect(await screen.findByTestId("role-count-Owner")).toHaveTextContent("2 people");
+    expect(screen.getByText("Built in")).toBeTruthy();
+    expect(screen.getByText("Everything, across the whole organization.")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("role-Owner"));
+    expect(await screen.findByTestId("role-summary")).toHaveTextContent(
+      /Everything, across the whole organization\. This level cannot be edited/,
+    );
+    expect(screen.getByTestId("owner-holders")).toHaveTextContent("2 people");
+    expect(screen.queryByTestId("role-save")).toBeNull();
+    expect(screen.queryByTestId("role-name")).toBeNull();
+  });
+
   it("creates an access level from the HR template", async () => {
     await openArea("admin-roles");
     await fireEvent.press(await screen.findByTestId("add-role"));

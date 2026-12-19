@@ -36765,6 +36765,10 @@
                     },
                     "is_system": {
                         "type": "boolean"
+                    },
+                    "system_key": {
+                        "type": "string",
+                        "nullable": true
                     }
                 },
                 "required": [
@@ -41061,6 +41065,10 @@
                     "is_system": {
                         "type": "boolean"
                     },
+                    "system_key": {
+                        "type": "string",
+                        "nullable": true
+                    },
                     "is_active": {
                         "type": "boolean"
                     },
@@ -41204,6 +41212,10 @@
                     },
                     "is_system": {
                         "type": "boolean"
+                    },
+                    "system_key": {
+                        "type": "string",
+                        "nullable": true
                     }
                 },
                 "required": [

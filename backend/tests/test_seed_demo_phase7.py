@@ -146,16 +146,19 @@ def test_an_older_demo_database_gets_the_missing_levels_and_grants(
     tmp_path: Path, prefix: str
 ) -> None:
     seeded(tmp_path)
-    mine = RolePermission.objects.filter(permission__code__startswith=prefix)
+    # The Owner level is kept by sync_permissions, not by this command.
+    mine = RolePermission.objects.filter(permission__code__startswith=prefix).exclude(
+        role__system_key="owner"
+    )
     before = set(mine.values_list("role__name", "permission__code", "scope"))
     assert before
     mine.delete()
     out = StringIO()
     call_command("seed_demo_access_levels", prefix=prefix, stdout=out)
     after = set(
-        RolePermission.objects.filter(permission__code__startswith=prefix).values_list(
-            "role__name", "permission__code", "scope"
-        )
+        RolePermission.objects.filter(permission__code__startswith=prefix)
+        .exclude(role__system_key="owner")
+        .values_list("role__name", "permission__code", "scope")
     )
     assert after == before
     again = StringIO()

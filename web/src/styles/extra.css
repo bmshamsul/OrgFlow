@@ -825,3 +825,6 @@
   flex: none;
   color: var(--link);
 }
+.level-card-owner {
+  border-color: var(--primary);
+}

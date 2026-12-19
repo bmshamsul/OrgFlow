@@ -41,6 +41,7 @@ Rules not listed here have not been decided. Do not infer them.
 | BR-27 | Users cannot grant themselves permissions or escalate their own role. | ASSUMPTION |
 | BR-28 | Login attempts (success and failure) are recorded in login history. | SPEC |
 | BR-29 | The built-in Administrator role holds only installation-management permissions from a fixed, reviewed baseline. Business-data and sensitive permissions (payroll, private HR data) are never granted to it automatically, and newly registered permissions are not granted to any role automatically; they reach a user only through an explicitly assigned role, which a user cannot assign to themselves. | ASSUMPTION (DR-10f) |
+| BR-29a | Note to BR-29 (PO decision 2026-12-19): BR-29 applies to the Administrator only. The separate built-in **Owner** access level holds every registered permission at organization scope, including newly registered ones, and is the explicit way to give one person everything. Only an Owner can give or remove it or act on an Owner's account; the last active Owner cannot lose it or be deactivated; assigning or removing it is a security-severity audit entry. See authorization-model.md 6a.3a. | DECIDED (PO 2026-12-19) |
 
 ## Organization structure
 | ID | Rule | Tag |

@@ -363,6 +363,7 @@ _Me = inline_serializer(
                 "id": serializers.UUIDField(),
                 "name": serializers.CharField(),
                 "is_system": serializers.BooleanField(),
+                "system_key": serializers.CharField(allow_null=True, required=False),
             },
             many=True,
         ),

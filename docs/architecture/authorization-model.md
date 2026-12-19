@@ -133,6 +133,18 @@ Audit entries never contain unmasked sensitive values (BR-97), so audit viewing 
 | R8 | The bootstrap command creates the organization and the first administrator with the Administrator role only (DR-36, DR-10f f3). |
 | R9 | Upgrades re-seed system roles only from the versioned baseline list; custom roles are never modified by an upgrade. |
 
+### 6a.3a The Owner level (PO decision 2026-12-19)
+The built-in **Owner** access level (`system_key = "owner"`, description "Everything, across the whole organization.") is the explicit way to give one person everything. Rules R1 to R3 describe the Administrator and are unchanged; the Owner is a separate system role.
+| # | Rule |
+|---|---|
+| O1 | The Owner role holds **every registered permission at organization scope**. `sync_permissions` re-seeds it on every migrate exactly as it re-seeds the Administrator baseline: a newly registered permission joins it, a retired one leaves it. Its grants cannot be edited, and the role cannot be edited, deactivated, deleted or renamed. The name "Owner" is reserved. |
+| O2 | The Owner reaches data through the normal scope rules: the module gate still applies first (a disabled module blocks the Owner too), and organization scope reaches everyone. |
+| O3 | Only a holder of the Owner level may give or remove it, or reset the password of, deactivate, or sign out an Owner (extension of `require_manageable_target`). Holding `accounts.admin_role.assign` or `accounts.role.grant_sensitive` is not enough, so the Administrator cannot take the Owner level. R5 (no self-assignment) applies. |
+| O4 | Giving or removing the level, and deactivating an Owner, are audited at security severity. |
+| O5 | The last active Owner cannot lose the level or be deactivated (409 `DEPENDENCY_VIOLATION`, "This is the last active Owner..."), serialized by a row lock on the role, like BR-25 for the Administrator. |
+| O6 | `GET /sensitive-access` lists Owner holders (the Owner holds every sensitive permission). |
+| O7 | Bootstrap: `manage.py assign_owner --email <email>` gives an existing active account the level in every environment. It is audited as the system actor at security severity and is idempotent. |
+
 ### 6a.4 Honest limits
 An administrator can still create a second account and grant it payroll access (delegation is part of managing roles). The design does not stop that, but makes it explicit, never automatic, never self-assigned, audited at security severity and reportable.
 True separation of duties (two-person approval of sensitive grants) is future scope (Advanced Security). For a one-person installation, see DR-10f f3.

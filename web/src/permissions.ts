@@ -22,6 +22,13 @@ export function canFor(
   return Boolean(employeeId) && me?.employee?.id === employeeId;
 }
 
+/** The built-in Owner access level (usability only; the server decides who may give it). */
+export const OWNER_KEY = "owner";
+
+export function isOwner(me: Me | null | undefined): boolean {
+  return Boolean(me?.roles.some((r) => r.system_key === OWNER_KEY));
+}
+
 export function canEverywhere(me: Me | null | undefined, permission: string): boolean {
   return Boolean(me?.permissions[permission]?.includes("organization"));
 }

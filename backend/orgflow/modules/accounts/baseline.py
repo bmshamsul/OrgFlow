@@ -8,6 +8,12 @@ Administrator role equals ``ADMINISTRATOR_BASELINE`` exactly and that every perm
 
 ADMINISTRATOR_KEY = "administrator"
 ADMINISTRATOR_NAME = "Administrator"
+# The built-in Owner access level (PO decision 2026-12-19): holds every registered permission at
+# organization scope. It is the explicit way to give one person everything; the Administrator
+# baseline above is unchanged.
+OWNER_KEY = "owner"
+OWNER_NAME = "Owner"
+OWNER_DESCRIPTION = "Everything, across the whole organization."
 BASELINE_VERSION = 1
 
 ADMINISTRATOR_BASELINE: tuple[str, ...] = (

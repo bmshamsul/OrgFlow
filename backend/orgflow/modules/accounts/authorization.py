@@ -23,6 +23,9 @@ from orgflow.modules.accounts.baseline import (
     ADMINISTRATOR_KEY,
     ADMINISTRATOR_NAME,
     MANAGEMENT_PERMISSIONS,
+    OWNER_DESCRIPTION,
+    OWNER_KEY,
+    OWNER_NAME,
 )
 from orgflow.modules.accounts.models import Permission, Role, RolePermission, User, UserRole
 from orgflow.modules.modules.interface import ModuleRegistry, current
@@ -350,7 +353,8 @@ def management_problems(registry: ModuleRegistry) -> list[str]:
 @transaction.atomic
 def sync_permissions(registry: ModuleRegistry | None = None) -> dict[str, int]:
     """Create or update a ``Permission`` row per manifest permission (no grants are created) and
-    re-seed the Administrator role from the baseline. Custom roles are never touched."""
+    re-seed the Administrator role from the baseline and the Owner role with every registered
+    permission. Custom roles are never touched."""
     registry = registry or current().registry
     specs = {
         spec.code: (manifest.key, spec) for manifest in registry for spec in manifest.permissions
@@ -380,7 +384,17 @@ def sync_permissions(registry: ModuleRegistry | None = None) -> dict[str, int]:
         system_key=ADMINISTRATOR_KEY,
         defaults={"name": ADMINISTRATOR_NAME, "description": "Installation management only."},
     )
-    wanted = set(ADMINISTRATOR_BASELINE) & set(specs)
+    _reseed_grants(role, set(ADMINISTRATOR_BASELINE) & set(specs))
+    owner, _ = Role.objects.get_or_create(
+        system_key=OWNER_KEY,
+        defaults={"name": OWNER_NAME, "description": OWNER_DESCRIPTION},
+    )
+    _reseed_grants(owner, set(specs))
+    return {"created": created, "updated": updated, "retired": retired}
+
+
+def _reseed_grants(role: Role, wanted: set[str]) -> None:
+    """Make ``role`` hold exactly ``wanted`` at organization scope."""
     current_grants = {
         (g.permission.code, g.scope): g for g in role.grants.select_related("permission")
     }
@@ -395,11 +409,14 @@ def sync_permissions(registry: ModuleRegistry | None = None) -> dict[str, int]:
             for c in sorted(wanted - have)
         ]
     )
-    return {"created": created, "updated": updated, "retired": retired}
 
 
 def administrator_role() -> Role:
     return Role.objects.get(system_key=ADMINISTRATOR_KEY)
+
+
+def owner_role() -> Role:
+    return Role.objects.get(system_key=OWNER_KEY)
 
 
 def users_holding(codes: Iterable[str]) -> dict[str, list[uuid.UUID]]:
@@ -438,4 +455,12 @@ def role_names(user: Any) -> list[dict[str, Any]]:
         .select_related("role")
         .order_by("role__name")
     )
-    return [{"id": a.role.pk, "name": a.role.name, "is_system": a.role.is_system} for a in rows]
+    return [
+        {
+            "id": a.role.pk,
+            "name": a.role.name,
+            "is_system": a.role.is_system,
+            "system_key": a.role.system_key,
+        }
+        for a in rows
+    ]
