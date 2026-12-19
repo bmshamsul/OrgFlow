@@ -91,7 +91,10 @@ class Command(BaseCommand):
             count = 0
             skipped = 0
             for employee in employees().select_related("branch"):
-                if employee.branch is None or employee.branch.country != PAYROLL_COUNTRY:
+                # A branch of another country is off this payroll; an employee with no branch or a
+                # branch with no country recorded (the generic demo data) is on it.
+                country = employee.branch.country if employee.branch else ""
+                if country and country != PAYROLL_COUNTRY:
                     skipped += 1
                     continue
                 if EmployeeSalary.objects.filter(employee=employee).exists():

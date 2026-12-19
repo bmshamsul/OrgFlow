@@ -1,4 +1,4 @@
-# Forms (Phase 4): an employee fills in the Feedback form and sees the sent answer.
+# Forms (Phase 4): an employee fills in the Service visit report form and sees the sent answer.
 # Run by scripts/e2e-mobile.sh. Env: SERVER, HOST, EMAIL and PASSWORD (the employee).
 # Needs: the forms module on, the demo forms seeded, the employee holding forms.submission.create.
 appId: dev.orgflow.mobile
@@ -30,13 +30,20 @@ appId: dev.orgflow.mobile
     visible:
       id: "forms"
     timeout: 15000
-- tapOn: "Feedback"
+- tapOn: "Service visit report"
 - extendedWaitUntil:
     visible:
       id: "form-fill"
     timeout: 15000
 - tapOn:
-    id: "hr-field-feedback"
+    id: "hr-field-customer"
+- inputText: "Maestro Garments"
+- hideKeyboard
+- tapOn:
+    id: "hr-field-visit_type"
+- tapOn: "Repair"
+- tapOn:
+    id: "hr-field-work_done"
 - inputText: "Maestro feedback"
 - hideKeyboard
 - takeScreenshot: form-01-fill

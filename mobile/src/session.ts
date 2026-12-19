@@ -43,6 +43,9 @@ export type SessionState = {
   info: SystemInfo | null;
   me: Me | null;
   notice: Notice;
+  /** Set when the build's default server could not be used: the server screen shows the address
+   * and the reason. Cleared as soon as a server is chosen or the server is changed. */
+  connectHint: { address: string; problem: Extract<ServerCheck, { ok: false }>["problem"] } | null;
 };
 
 export type FieldError = { field: string | null; code: string; message: string };
@@ -80,6 +83,9 @@ type Deps = {
   storage: Storage;
   allowInsecureLocalhost: boolean;
   upload: FormSender;
+  /** The server address built into this build (app.config.ts), if any. Used only at a start
+   * with no stored server. */
+  defaultServer: string | null;
 };
 
 const AUTH_ENDPOINT = /\/api\/v1\/auth\/token(\/refresh)?$/;
@@ -123,6 +129,7 @@ export class SessionManager {
     info: null,
     me: null,
     notice: null,
+    connectHint: null,
   };
   private listeners = new Set<() => void>();
   private accessToken: string | null = null;
@@ -137,6 +144,7 @@ export class SessionManager {
       purgeCache: deps.purgeCache ?? (async () => undefined),
       beforeSignOut: deps.beforeSignOut ?? (async () => undefined),
       upload: deps.upload ?? xhrSender,
+      defaultServer: deps.defaultServer ?? null,
     };
     client.setConfig({ fetch: this.authFetch });
   }
@@ -284,7 +292,9 @@ export class SessionManager {
     await this.purgeFiles(); // leftovers of an earlier run (a crash, or the app closed mid-share)
     const serverUrl = await this.deps.storage.getServer();
     if (!serverUrl) {
-      this.set({ phase: "no_server" });
+      const builtIn = this.deps.defaultServer;
+      if (builtIn) await this.connectBuiltIn(builtIn);
+      else this.set({ phase: "no_server" });
       return;
     }
     client.setConfig({ baseUrl: serverUrl });
@@ -301,6 +311,15 @@ export class SessionManager {
     this.set({ info: found.info });
     if (await this.refresh()) await this.loadMe();
     else if (this.state.phase === "loading") this.set({ phase: "signed_out" });
+  }
+
+  /** First start of a build with a built-in server: the normal check, and when it passes the
+   * server is saved and the person goes straight to sign-in. When it fails the server screen
+   * opens with the address filled in and the reason shown. */
+  private async connectBuiltIn(address: string): Promise<void> {
+    const check = await this.checkServer(address);
+    if (check.ok) await this.useServer(check);
+    else this.set({ phase: "no_server", connectHint: { address, problem: check.problem } });
   }
 
   /** Validate an address and query the server; nothing is saved until ``useServer``. */
@@ -333,6 +352,7 @@ export class SessionManager {
       info: check.info,
       me: null,
       notice: null,
+      connectHint: null,
       phase:
         verdict.kind === "ok"
           ? "signed_out"
@@ -432,6 +452,7 @@ export class SessionManager {
       info: null,
       me: null,
       notice: null,
+      connectHint: null,
     });
   }
 

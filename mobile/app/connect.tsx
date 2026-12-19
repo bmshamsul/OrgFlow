@@ -4,7 +4,7 @@ import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { problemMessage } from "../src/messages";
-import { useSessionManager } from "../src/SessionContext";
+import { useSession, useSessionManager } from "../src/SessionContext";
 import type { ServerCheck } from "../src/session";
 import { serverFromInvite } from "../src/serverUrl";
 import { t } from "../src/strings";
@@ -17,9 +17,15 @@ export default function Connect() {
   const manager = useSessionManager();
   const theme = useTheme();
   const params = useLocalSearchParams<{ server?: string }>();
-  const [address, setAddress] = useState(() => serverFromInvite(params.server));
+  // The build's own server address failed its check: show it with the reason.
+  const { connectHint } = useSession();
+  const [address, setAddress] = useState(
+    () => connectHint?.address ?? serverFromInvite(params.server),
+  );
   const [checking, setChecking] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(() =>
+    connectHint ? problemMessage(connectHint.problem) : "",
+  );
   const [candidate, setCandidate] = useState<Extract<ServerCheck, { ok: true }> | null>(null);
 
   async function check() {

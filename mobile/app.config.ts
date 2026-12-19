@@ -8,7 +8,7 @@
  * - ``ORGFLOW_EAS_PROJECT_ID`` -> ``extra.eas.projectId``: optional, only for installations whose
  *   server uses the Expo push service instead of FCM.
  *
- * Without the Firebase file the build is exactly the build without push: nothing is added, the app
+ * - ``ORGFLOW_DEFAULT_SERVER`` -> ``extra.defaultServer``: optional built-in server address for\n *   test builds (https only, same rules as the server screen). On first start the app checks it\n *   and goes straight to sign-in. A wrong value stops the build. Without it nothing changes.\n *\n * Without the Firebase file the build is exactly the build without push: nothing is added, the app
  * starts and works, and Me > Notifications says push is not set up in this build.
  */
 import { existsSync } from "node:fs";
@@ -16,9 +16,27 @@ import path from "node:path";
 
 import type { ExpoConfig } from "expo/config";
 
+// The ".ts" is needed: Expo compiles this file to plain JavaScript and Node then loads the import.
+import { normalizeServerUrl } from "./src/serverUrl.ts";
+
 export const DEFAULT_GOOGLE_SERVICES = path.join("credentials", "google-services.json");
 
 type Env = Record<string, string | undefined>;
+
+/** The built-in server address of the build, normalized, or null when none was named. Only https
+ * is accepted (no local-development exception); anything else stops the build. */
+export function defaultServerFrom(env: Env): string | null {
+  const named = (env.ORGFLOW_DEFAULT_SERVER ?? "").trim();
+  if (!named) return null;
+  const result = normalizeServerUrl(named);
+  if (!result.ok) {
+    throw new Error(
+      `ORGFLOW_DEFAULT_SERVER is not a usable server address (${result.problem}). ` +
+        "Use https://host or https://host:port, with no path, user name or http.",
+    );
+  }
+  return result.url;
+}
 
 /** The base configuration with the build's credentials applied. ``exists`` is replaceable for
  * tests. A path that was named but does not exist stops the build with a clear message instead of
@@ -52,6 +70,8 @@ export function withCredentials(
   // Push can work with the Firebase file alone (native FCM token). The app reads this flag; it
   // never reads the files.
   extra.pushConfigured = Boolean(googleServices);
+  const defaultServer = defaultServerFrom(env);
+  if (defaultServer) extra.defaultServer = defaultServer;
   return {
     ...base,
     extra,

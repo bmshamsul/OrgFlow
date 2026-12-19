@@ -50,6 +50,7 @@ const base = {
   signIn: "Sign in",
   signingIn: "Signing in…",
   changeServer: "Change server",
+  useDifferentServer: "Use a different server",
   invalidCredentials: "The email or password is not correct.",
   rateLimited: "Too many attempts. Wait {seconds} seconds and try again.",
   signInFailed: "Could not sign in. Try again.",

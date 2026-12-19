@@ -54,6 +54,89 @@ describe("connect", () => {
     });
   });
 
+  it("without a built-in server a first start asks for the address", async () => {
+    const manager = new SessionManager({
+      fetch: server.fetch as unknown as typeof fetch,
+      storage: store.storage,
+    });
+    await manager.start();
+    expect(manager.getState()).toMatchObject({ phase: "no_server", connectHint: null });
+    expect(server.requests).toEqual([]);
+  });
+
+  it("with a built-in server a first start checks it, saves it and goes to sign-in", async () => {
+    const manager = new SessionManager({
+      fetch: server.fetch as unknown as typeof fetch,
+      storage: store.storage,
+      defaultServer: BASE,
+    });
+    await manager.start();
+    expect(manager.getState()).toMatchObject({
+      phase: "signed_out",
+      serverUrl: BASE,
+      serverHost: "orgflow.example.org",
+      connectHint: null,
+    });
+    expect(store.data.get("server")).toBe(BASE);
+    expect(server.requests.map((r) => r.path)).toEqual(["/api/v1/system/info"]);
+  });
+
+  it("a stored server wins over the built-in one", async () => {
+    store.data.set("server", "https://other.example.org");
+    const manager = new SessionManager({
+      fetch: server.fetch as unknown as typeof fetch,
+      storage: store.storage,
+      defaultServer: BASE,
+    });
+    await manager.start();
+    expect(store.data.get("server")).toBe("https://other.example.org");
+    expect(manager.getState().serverHost).toBe("other.example.org");
+  });
+
+  it("when the built-in server fails its check the server screen gets the address and the reason", async () => {
+    server.fail = true;
+    const manager = new SessionManager({
+      fetch: server.fetch as unknown as typeof fetch,
+      storage: store.storage,
+      defaultServer: BASE,
+    });
+    await manager.start();
+    expect(manager.getState()).toMatchObject({
+      phase: "no_server",
+      serverUrl: null,
+      connectHint: { address: BASE, problem: "unreachable" },
+    });
+    expect(store.data.has("server")).toBe(false);
+  });
+
+  it("a built-in server that is not OrgFlow is not saved", async () => {
+    server.info = { product: "Something else" };
+    const manager = new SessionManager({
+      fetch: server.fetch as unknown as typeof fetch,
+      storage: store.storage,
+      defaultServer: BASE,
+    });
+    await manager.start();
+    expect(manager.getState().connectHint).toEqual({ address: BASE, problem: "not_orgflow" });
+    expect(store.data.has("server")).toBe(false);
+  });
+
+  it("changing the server clears the hint and does not reconnect to the built-in one", async () => {
+    const manager = new SessionManager({
+      fetch: server.fetch as unknown as typeof fetch,
+      storage: store.storage,
+      defaultServer: BASE,
+    });
+    await manager.start();
+    await manager.changeServer();
+    expect(manager.getState()).toMatchObject({
+      phase: "no_server",
+      serverUrl: null,
+      connectHint: null,
+    });
+    expect(store.data.has("server")).toBe(false);
+  });
+
   it("does not accept a server that is not OrgFlow", async () => {
     server.info = { product: "Something else" };
     const manager = new SessionManager({

@@ -40,22 +40,36 @@ appId: dev.orgflow.mobile
     timeout: 15000
 - tapOn:
     id: "requisition-type"
-- tapOn: "Equipment"
+- tapOn: "Spare parts purchase"
 - tapOn:
     id: "requisition-title"
-- inputText: "Maestro laptop"
+- inputText: "Maestro spare parts"
 - hideKeyboard
 - scrollUntilVisible:
     element:
-      id: "hr-field-item"
+      id: "requisition-amount"
     direction: DOWN
     timeout: 10000
 - tapOn:
-    id: "hr-field-item"
-- tapOn: "Laptop"
+    id: "requisition-amount"
+- inputText: "1200"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "hr-field-supplier"
+    direction: DOWN
+    timeout: 10000
 - tapOn:
-    id: "hr-field-why_do_you_need_it"
-- inputText: "Old one is broken"
+    id: "hr-field-supplier"
+- inputText: "ZOJE head office"
+- hideKeyboard
+- tapOn:
+    id: "hr-field-part_numbers_and_description"
+- inputText: "Needle plates for 10 machines"
+- hideKeyboard
+- tapOn:
+    id: "hr-field-quantity"
+- inputText: "10"
 - hideKeyboard
 - takeScreenshot: requisition-01-form
 - scrollUntilVisible:

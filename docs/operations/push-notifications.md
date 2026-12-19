@@ -106,6 +106,14 @@ Without the Firebase file the build is the build without push: the app starts an
 "Notifications on this phone" says "Push notifications are not set up in this app build." Install the
 APK on the phone as before.
 
+**Optional built-in server address (test builds).** To save testers from typing the address, build
+with `ORGFLOW_DEFAULT_SERVER=https://orgflow.example.org` (https only, host and optional port, no path;
+an invalid value stops the build). On the first start, when no server is stored, the app runs the
+normal check against that address and opens the sign-in screen; if the check fails, the server screen
+opens with the address filled in and the reason. Sign-in keeps a "Use a different server" link, and a
+server the person types or confirms is stored and wins over the built-in one. Without the variable
+the build asks for the address as before. The address is not a secret; it is readable in the APK.
+
 ### 6. In OrgFlow
 
 Modules > Notifications > **Push notifications** must be on (it is on by default). `ORGFLOW_PUSH_ENABLED=false`
