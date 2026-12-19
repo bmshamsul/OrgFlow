@@ -306,3 +306,129 @@ def test_assign_owner_command_refuses_unknown_and_inactive_accounts(w: World) ->
     deactivate_user(w.users["dina"].pk)
     with pytest.raises(CommandError, match="inactive"):
         run("--email", "dina@example.invalid")
+
+
+def test_api_refuses_a_non_owner_reactivating_an_owner_and_audits_it(w: World) -> None:
+    owner, other = make_owner("sham"), make_owner("second")
+    deactivate_user(other.pk)
+    admin = APIClient()
+    admin.credentials(
+        HTTP_AUTHORIZATION=f"Bearer {sessions.start_token_family(w.users['dan']).access_token}"
+    )
+    assert admin.post(f"{V}users/{other.pk}/activate").status_code == 403
+    assert not User.objects.get(pk=other.pk).is_active
+    as_owner = APIClient()
+    as_owner.credentials(
+        HTTP_AUTHORIZATION=f"Bearer {sessions.start_token_family(owner).access_token}"
+    )
+    assert as_owner.post(f"{V}users/{other.pk}/activate").status_code == 200
+    assert User.objects.get(pk=other.pk).is_active
+    assert security_entries().filter(action="user.activate", entity_id=str(other.pk)).exists()
+
+
+def test_a_custom_level_named_owner_is_renamed_so_the_sync_cannot_fail(
+    registry: ModuleRegistry,
+) -> None:
+    UserRole.objects.all().delete()
+    Role.objects.filter(system_key=OWNER_KEY).delete()
+    custom = Role.objects.create(name="owner", description="Made by hand")
+    sync_permissions(registry)
+    custom.refresh_from_db()
+    assert custom.name == "owner (custom)"
+    assert custom.system_key is None
+    assert owner_role().name == "Owner"
+    sync_permissions(registry)  # idempotent
+    assert Role.objects.filter(name__iexact="owner").count() == 1
+
+
+# --- review fixes: no targets on built-in levels, actor re-checked under the lock --------------
+
+
+def test_targets_cannot_narrow_a_built_in_level(w: World) -> None:
+    sham = User.objects.get(pk=make_owner("sham").pk)
+    branch = [{"kind": "branch", "id": str(w.branches["HQ"].pk)}]
+    with pytest.raises(ValidationFailed):
+        svc.assign_role(w.users["carol"].pk, owner_role().pk, targets=branch, actor=sham)
+    plain = svc.assign_role(w.users["carol"].pk, owner_role().pk, actor=sham)
+    with pytest.raises(ValidationFailed):
+        svc.add_targets(plain.pk, branch, actor=sham)
+    assert not plain.targets.exists()
+    # The Administrator level is a built-in level too.
+    with pytest.raises(ValidationFailed):
+        svc.assign_role(
+            w.users["carol"].pk, administrator_role().pk, targets=branch, actor=w.fresh("dan")
+        )
+
+
+def test_an_actor_who_loses_the_owner_level_while_waiting_is_refused(
+    w: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    actor, victim = make_owner("actor"), make_owner("victim")
+    make_owner("keeper")  # so the last-Owner rule is not what refuses the call
+    held = UserRole.objects.get(user=victim, role=owner_role())
+    real_lock = svc.lock_owners
+
+    def lock_after_actor_lost_the_level() -> None:
+        real_lock()
+        UserRole.objects.filter(user=actor, role=owner_role()).delete()
+
+    monkeypatch.setattr(svc, "lock_owners", lock_after_actor_lost_the_level)
+    with pytest.raises(PermissionDenied, match="Only an Owner"):
+        svc._remove_assignment(held.pk, actor=User.objects.get(pk=actor.pk))
+    assert UserRole.objects.filter(user=victim, role=owner_role()).exists()
+
+
+def test_assigning_the_owner_level_rechecks_the_actor_under_the_lock(
+    w: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    actor = make_owner("actor")
+    make_owner("keeper")
+    target = User.objects.create(
+        email="target@example.invalid", password=hash_password("x" * 20), display_name="t"
+    )
+    real_lock = svc.lock_owners
+
+    def lock_after_actor_lost_the_level() -> None:
+        real_lock()
+        UserRole.objects.filter(user=actor, role=owner_role()).delete()
+
+    monkeypatch.setattr(svc, "lock_owners", lock_after_actor_lost_the_level)
+    with pytest.raises(PermissionDenied, match="Only an Owner"):
+        svc._assign_role(target, owner_role().pk, None, User.objects.get(pk=actor.pk))
+    assert not UserRole.objects.filter(user=target, role=owner_role()).exists()
+
+
+def test_acting_on_an_owner_account_rechecks_the_actor_under_the_lock(
+    w: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    actor, victim = make_owner("actor"), make_owner("victim")
+    real_lock = svc.lock_owners
+
+    def lock_after_actor_lost_the_level() -> None:
+        real_lock()
+        UserRole.objects.filter(user=actor, role=owner_role()).delete()
+
+    monkeypatch.setattr(svc, "lock_owners", lock_after_actor_lost_the_level)
+    with pytest.raises(PermissionDenied, match="only an Owner"):
+        svc.require_manageable_target(
+            User.objects.get(pk=actor.pk), User.objects.get(pk=victim.pk), "user.reset_password"
+        )
+
+
+def test_an_actor_deactivated_while_waiting_is_refused(
+    w: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    actor, victim = make_owner("actor"), make_owner("victim")
+    make_owner("keeper")
+    held = UserRole.objects.get(user=victim, role=owner_role())
+    real_lock = svc.lock_owners
+
+    def lock_after_actor_was_deactivated() -> None:
+        real_lock()
+        User.objects.filter(pk=actor.pk).update(is_active=False)
+
+    monkeypatch.setattr(svc, "lock_owners", lock_after_actor_was_deactivated)
+    # The in-memory object still says is_active=True; the database no longer does.
+    with pytest.raises(PermissionDenied, match="Only an Owner"):
+        svc._remove_assignment(held.pk, actor=User.objects.get(pk=actor.pk))
+    assert UserRole.objects.filter(user=victim, role=owner_role()).exists()

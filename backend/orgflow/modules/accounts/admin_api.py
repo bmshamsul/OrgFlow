@@ -270,8 +270,8 @@ class UserDeactivateView(_UserAction):
     )
     def post(self, request: Request, user_id: str) -> Response:
         target = self.target(request, "accounts.user.activate", user_id)
-        roles.require_manageable_target(acting_user(request), target, "user.deactivate")
-        services.deactivate_user(target.pk, actor=actor(request))
+        with roles.manageable_target(acting_user(request), target, "user.deactivate"):
+            services.deactivate_user(target.pk, actor=actor(request))
         return Response(user_body(User.objects.select_related("employee").get(pk=target.pk)))
 
 
@@ -286,7 +286,8 @@ class UserActivateView(_UserAction):
     )
     def post(self, request: Request, user_id: str) -> Response:
         target = self.target(request, "accounts.user.activate", user_id)
-        services.reactivate_user(target.pk, actor=actor(request))
+        with roles.manageable_target(acting_user(request), target, "user.activate"):
+            services.reactivate_user(target.pk, actor=actor(request))
         return Response(user_body(User.objects.select_related("employee").get(pk=target.pk)))
 
 
@@ -301,8 +302,8 @@ class UserResetPasswordView(_UserAction):
     )
     def post(self, request: Request, user_id: str) -> Response:
         target = self.target(request, "accounts.user.reset_password", user_id)
-        roles.require_manageable_target(acting_user(request), target, "user.reset_password")
-        result = services.admin_reset_password(target.pk, actor=actor(request))
+        with roles.manageable_target(acting_user(request), target, "user.reset_password"):
+            result = services.admin_reset_password(target.pk, actor=actor(request))
         user = User.objects.select_related("employee").get(pk=target.pk)
         return Response(
             {"user": user_body(user), "temporary_password": result.temporary_password},
@@ -343,8 +344,7 @@ class UserRevokeSessionsView(_UserAction):
     )
     def post(self, request: Request, user_id: str) -> Response:
         target = self.target(request, "accounts.session.revoke", user_id)
-        roles.require_manageable_target(acting_user(request), target, "session.revoke_all")
-        with transaction.atomic():
+        with roles.manageable_target(acting_user(request), target, "session.revoke_all"):
             count = sessions.revoke_all(target, reason="revoked_by_administrator")
             record(
                 module="accounts",

@@ -113,15 +113,14 @@ class Command(BaseCommand):
                     created_by=creator,
                 )
                 ProjectMember.objects.create(project=project, employee=owner, role="owner")
+                candidates = employees().filter(job_title__in=member_titles)
+                if owner_branch == "CTG":
+                    candidates = candidates.filter(branch__code="CTG")
                 people = list(
-                    employees()
-                    .filter(job_title__in=member_titles)
-                    .select_related("branch")
+                    candidates.select_related("branch")
                     .exclude(pk=owner.pk)
                     .order_by("employee_code")[:6]
                 )
-                if owner_branch == "CTG":
-                    people = [p for p in people if p.branch and p.branch.code == "CTG"]
                 for position, person in enumerate(people):
                     ProjectMember.objects.create(
                         project=project,

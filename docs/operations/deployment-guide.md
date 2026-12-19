@@ -43,6 +43,7 @@ Copy `deploy/orgflow.env.example` to `/etc/orgflow/orgflow.env` (mode 0600, owne
 1. Migrations as the schema owner: `deploy/bin/orgflow-manage --as-migrator migrate` (asks for the `orgflow_migrator` password on the terminal).
 2. Grants: `psql -X -h 127.0.0.1 -U orgflow_migrator -d orgflow -v ON_ERROR_STOP=1 -v app_role=orgflow_app -f deploy/db-grants.sql` (restates the append-only audit rule; safe to repeat).
 3. First administrator and organization, as the runtime role: `deploy/bin/orgflow-manage bootstrap_organization --organization-name "<name>" --admin-email <email>`. It prints a one-time password once; the administrator must change it at first sign-in. The Administrator role holds installation management only, no business data (DR-10f).
+   Then give the Owner level to the person who runs the installation: `deploy/bin/orgflow-manage assign_owner --email <email>` (run as the system actor, audited, safe to repeat). A new installation has no Owner until this is run; afterwards only an Owner gives or removes the level.
 4. Check: `deploy/bin/orgflow-manage orgflow_verify_install --web-root /opt/orgflow/current/web --env-file /etc/orgflow/orgflow.env --backup-dir /var/lib/orgflow/backups`. It must end with "passed". Expected warnings from Django's `check --deploy`: `SECURE_HSTS_SECONDS` and `SECURE_SSL_REDIRECT` (nginx does both).
 
 ## 6. Services **[VM]**

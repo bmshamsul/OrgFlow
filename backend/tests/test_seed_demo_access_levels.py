@@ -50,6 +50,27 @@ def test_missing_sales_levels_are_added_to_an_old_demo_database(tmp_path: Path) 
     assert _sales_rights("admin@zoje.test") == set()
 
 
+def test_every_scope_of_a_level_is_added_and_a_fresh_seed_can_be_run_again(tmp_path: Path) -> None:
+    call_command("seed_demo_company", passwords_file=str(tmp_path / "accounts.txt"))
+    call_command("seed_demo_access_levels", prefix="sales.")  # no crash, nothing to add
+    wanted = {"own", "reports"}
+
+    def scopes() -> set[str]:
+        return set(
+            RolePermission.objects.filter(
+                role__name="Sales Manager", permission__code="sales.invoice.view"
+            ).values_list("scope", flat=True)
+        )
+
+    assert scopes() == wanted
+    RolePermission.objects.filter(
+        role__name="Sales Manager", permission__code="sales.invoice.view", scope="reports"
+    ).delete()
+    assert scopes() == {"own"}
+    call_command("seed_demo_access_levels", prefix="sales.")
+    assert scopes() == wanted
+
+
 def test_the_prefix_must_end_with_a_dot() -> None:
     with pytest.raises(CommandError):
         call_command("seed_demo_access_levels", prefix="sales")

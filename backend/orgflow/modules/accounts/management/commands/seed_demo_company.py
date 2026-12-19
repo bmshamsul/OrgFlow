@@ -13,7 +13,10 @@ sign-in account on purpose; the leave of his report Sohel Rana (``service.engine
 Habibur's manager, ``service.manager``. The Chairman and the Managing Director hold Management,
 which the leave workflow lists as notice-only: their leave is recorded as a notice.
 
-Every record is created through the module services, so every write is audited. Sign-in accounts
+People, structure, users and most module records are created through the module services (those
+writes are audited). The access levels, their grants and the level assignments, and the records
+of some module seeds (for example projects and finance), are written directly without audit
+entries (the seed is the only writer, on an empty database). Sign-in accounts
 get the passwords passed in ``--passwords-file`` (one ``email password`` pair per line, written by
 this command when the file does not exist yet); they are never printed.
 """
@@ -123,8 +126,6 @@ LEVELS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("finance.expense.approve", "department"),
             ("finance.advance.view", "department"),
             ("finance.budget.view", "department"),
-            ("sales.party.view", "organization"),
-            ("sales.party.manage", "organization"),
             ("sales.quotation.view", "department"),
             ("sales.quotation.manage", "department"),
             ("sales.invoice.view", "department"),
@@ -132,9 +133,6 @@ LEVELS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("sales.invoice.issue", "department"),
             ("sales.invoice.void", "department"),
             ("sales.report.view", "department"),
-            ("sales.item.manage", "organization"),
-            ("sales.tax.manage", "organization"),
-            ("sales.settings.manage", "organization"),
             ("announcements.announcement.publish", "department"),
             ("announcements.announcement.manage", "department"),
             ("announcements.report.view", "department"),
@@ -303,6 +301,17 @@ LEVELS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("sales.quotation.manage", "own"),
             ("sales.invoice.view", "own"),
             ("sales.invoice.manage", "own"),
+        ),
+    ),
+    "Sales Setup": (
+        "Customers and vendors, items, tax rates and the sales settings, organization-wide "
+        "(Head of International Sales).",
+        (
+            ("sales.party.view", "organization"),
+            ("sales.party.manage", "organization"),
+            ("sales.item.manage", "organization"),
+            ("sales.tax.manage", "organization"),
+            ("sales.settings.manage", "organization"),
         ),
     ),
     "Sales Manager": (
@@ -481,7 +490,7 @@ ACCOUNTS: tuple[tuple[str, str | None, tuple[str, ...]], ...] = (
     ("admin", None, ()),  # installation management only (Administrator)
     ("chairman", "chairman", ("Management",)),
     ("md", "md", ("Management", "Line Manager")),
-    ("intl.sales", "intl", ("Department Head", "Line Manager")),
+    ("intl.sales", "intl", ("Department Head", "Sales Setup", "Line Manager")),
     ("finance.controller", "fin_ctrl", ("Department Head", "Line Manager")),
     ("country.manager", "cm", ("Branch Manager", "Line Manager")),
     ("sales.head", "sales_head", ("Sales Manager", "Line Manager")),

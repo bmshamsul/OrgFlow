@@ -135,4 +135,30 @@ describe("the built-in Owner access level", () => {
     renderApp("/users/u9");
     expect(await screen.findByRole("button", { name: /Owner/ })).toBeTruthy();
   });
+  it("offers Add target on an ordinary level but not on a built-in one", async () => {
+    const admin = {
+      id: "a-admin",
+      user_id: "u9",
+      role: { id: "r-admin", name: "Administrator", is_system: true, system_key: "administrator" },
+      targets: [],
+      created_at: "2026-12-19T00:00:00Z",
+    };
+    const plain = {
+      id: "a-emp",
+      user_id: "u9",
+      role: { id: "r-emp", name: "Employee", is_system: false, system_key: null },
+      targets: [],
+      created_at: "2026-12-19T00:00:00Z",
+    };
+    server.use(
+      meHandler(owner),
+      ...userHandlers,
+      http.get("*/api/v1/role-assignments", () =>
+        HttpResponse.json({ count: 2, results: [admin, plain] }),
+      ),
+    );
+    renderApp("/users/u9");
+    await screen.findByText("Administrator");
+    expect(screen.getAllByRole("button", { name: "Add target" })).toHaveLength(1);
+  });
 });

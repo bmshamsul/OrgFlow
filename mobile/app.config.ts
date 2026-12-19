@@ -8,7 +8,10 @@
  * - ``ORGFLOW_EAS_PROJECT_ID`` -> ``extra.eas.projectId``: optional, only for installations whose
  *   server uses the Expo push service instead of FCM.
  *
- * - ``ORGFLOW_DEFAULT_SERVER`` -> ``extra.defaultServer``: optional built-in server address for\n *   test builds (https only, same rules as the server screen). On first start the app checks it\n *   and goes straight to sign-in. A wrong value stops the build. Without it nothing changes.\n *\n * Without the Firebase file the build is exactly the build without push: nothing is added, the app
+ * - ``ORGFLOW_DEFAULT_SERVER`` -> ``extra.defaultServer``: optional built-in server address for
+ *   test builds (https only, same rules as the server screen). On first start the app checks it
+ *   and goes straight to sign-in. A wrong value stops the build. Without it nothing changes.
+ * Without the Firebase file the build is exactly the build without push: nothing is added, the app
  * starts and works, and Me > Notifications says push is not set up in this build.
  */
 import { existsSync } from "node:fs";

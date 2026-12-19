@@ -439,7 +439,7 @@ export function Assignments({
           </View>
           {manage ? (
             <View style={styles.actions}>
-              {a.role.system_key !== OWNER_KEY ? (
+              {!a.role.is_system ? (
                 <Button
                   label={t("addTarget")}
                   icon={Plus}

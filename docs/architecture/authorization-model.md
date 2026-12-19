@@ -124,7 +124,7 @@ Audit entries never contain unmasked sensitive values (BR-97), so audit viewing 
 | # | Rule |
 |---|---|
 | R1 | The Administrator role is an explicit allowlist, not "all permissions". The allowlist cannot be edited through the UI or API. |
-| R2 | **New permissions are never granted automatically.** Registering a permission (new module or upgrade) creates a permission row only. No role, including Administrator, gains it. Changing the Administrator baseline requires a reviewed code change plus release note and may only add `management` permissions that are not `sensitive` data permissions. |
+| R2 | **New permissions are never granted automatically.** Registering a permission (new module or upgrade) creates a permission row only. No role, including Administrator, gains it (the one exception is the built-in Owner level, rule O1, which holds every registered permission). Changing the Administrator baseline requires a reviewed code change plus release note and may only add `management` permissions that are not `sensitive` data permissions. |
 | R3 | Sensitive and business-data permissions reach a user only through a role that is **explicitly assigned** to that user. |
 | R4 | Putting a sensitive permission into a role, or assigning a role that contains one, requires `accounts.role.grant_sensitive`. Whether Administrator holds it is DR-10f f2. |
 | R5 | No self-assignment: a user cannot add or remove roles or targets on their own account. Combined with R3 it means an administrator cannot silently give themselves payroll access. |
@@ -139,10 +139,11 @@ The built-in **Owner** access level (`system_key = "owner"`, description "Everyt
 |---|---|
 | O1 | The Owner role holds **every registered permission at organization scope**. `sync_permissions` re-seeds it on every migrate exactly as it re-seeds the Administrator baseline: a newly registered permission joins it, a retired one leaves it. Its grants cannot be edited, and the role cannot be edited, deactivated, deleted or renamed. The name "Owner" is reserved. |
 | O2 | The Owner reaches data through the normal scope rules: the module gate still applies first (a disabled module blocks the Owner too), and organization scope reaches everyone. |
-| O3 | Only a holder of the Owner level may give or remove it, or reset the password of, deactivate, or sign out an Owner (extension of `require_manageable_target`). Holding `accounts.admin_role.assign` or `accounts.role.grant_sensitive` is not enough, so the Administrator cannot take the Owner level. R5 (no self-assignment) applies. |
+| O3 | Only a holder of the Owner level may give or remove it, or reset the password of, deactivate, reactivate, or sign out an Owner (extension of `require_manageable_target`). Holding `accounts.admin_role.assign` or `accounts.role.grant_sensitive` is not enough, so the Administrator cannot take the Owner level. R5 (no self-assignment) applies. |
 | O4 | Giving or removing the level, and deactivating an Owner, are audited at security severity. |
 | O5 | The last active Owner cannot lose the level or be deactivated (409 `DEPENDENCY_VIOLATION`, "This is the last active Owner..."), serialized by a row lock on the role, like BR-25 for the Administrator. |
 | O6 | `GET /sensitive-access` lists Owner holders (the Owner holds every sensitive permission). |
+| O8 | A built-in level (Owner, Administrator) carries **no access targets**: targets only give department- and branch-scoped grants their range, so on these organization-scope levels they would have no effect on scope, yet they would narrow the holder as a role approver. The API refuses them (validation error on `targets`) and the clients do not offer "Add target" on a built-in level. |
 | O7 | Bootstrap: `manage.py assign_owner --email <email>` gives an existing active account the level in every environment. It is audited as the system actor at security severity and is idempotent. |
 
 ### 6a.4 Honest limits

@@ -631,6 +631,31 @@ describe("Access tab and the Owner level", () => {
     expect(screen.queryByTestId("picker-assign-option-r-owner")).toBeNull();
   });
 
+  it("offers Add target on an ordinary level but not on a built-in one", async () => {
+    await openAccess([ownerRef]);
+    fake.assignments.push(
+      {
+        id: "a-admin",
+        user_id: "u7",
+        role: { id: "r-adm", name: "Administrator", is_system: true, system_key: "administrator" },
+        targets: [],
+        created_at: "2026-12-01T00:00:00Z",
+      },
+      {
+        id: "a-plain",
+        user_id: "u7",
+        role: { id: "r-plain", name: "Helper", is_system: false, system_key: null },
+        targets: [],
+        created_at: "2026-12-01T00:00:00Z",
+      },
+    );
+    await fireEvent.press(screen.getByTestId("tab-job"));
+    await fireEvent.press(await screen.findByTestId("tab-access"));
+    await screen.findByTestId("assignment-Helper");
+    expect(screen.getByTestId("target-add-Helper")).toBeTruthy();
+    expect(screen.queryByTestId("target-add-Administrator")).toBeNull();
+  });
+
   it("shows the Owner level in the picker to an Owner", async () => {
     await openAccess([ownerRef]);
     expect(screen.getByTestId("assignment-remove-Owner")).toBeTruthy();

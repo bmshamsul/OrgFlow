@@ -45,7 +45,7 @@ def test_the_demo_company_has_a_chairman_three_offices_and_scoped_access(tmp_pat
         d.parent is not None and d.parent.name == "Management"
         for d in Department.objects.exclude(name="Management")
     )
-    assert 33 <= Employee.objects.count() <= 36
+    assert Employee.objects.count() == 34
     chairman = Employee.objects.get(job_title="Chairman")
     assert chairman.manager is None
     md = Employee.objects.get(job_title="Managing Director")
@@ -112,8 +112,8 @@ def test_the_demo_company_can_test_escalation_and_leave_notices(tmp_path: Path) 
     call_command("seed_demo_company", passwords_file=str(tmp_path / "accounts.txt"))
     lead = Employee.objects.get(job_title="Senior Service Engineer")
     assert not User.objects.filter(employee=lead).exists()  # no account on purpose
-    ripon = User.objects.get(email="service.engineer@zoje.test")
-    assert ripon.employee is not None and ripon.employee.manager == lead
+    sohel = User.objects.get(email="service.engineer@zoje.test")
+    assert sohel.employee is not None and sohel.employee.manager == lead
     workflow = ApprovalWorkflow.objects.get(subject_type="leave.application")
     assert [r["name"] for r in engine.workflow_body("leave.application")["notice_only_roles"]] == [
         "Management"
@@ -125,7 +125,7 @@ def test_the_demo_company_can_test_escalation_and_leave_notices(tmp_path: Path) 
     while day.weekday() in (4, 5):  # the demo company's weekly days off (Friday, Saturday)
         day += dt.timedelta(days=1)
     data = {"leave_type_id": str(annual.pk), "start_date": day, "end_date": day}
-    app = leave.apply(ripon.employee_id, {k: str(v) for k, v in data.items()}, user=ripon)
+    app = leave.apply(sohel.employee_id, {k: str(v) for k, v in data.items()}, user=sohel)
     request = ApprovalRequest.objects.get(pk=str(app.approval_request_id))
     step = request.steps.get()
     assert step.approver is not None and step.approver.email == "service.manager@zoje.test"

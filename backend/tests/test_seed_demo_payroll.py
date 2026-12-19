@@ -97,14 +97,9 @@ def test_the_payroll_officer_account_and_level(tmp_path: Path) -> None:
     }
     assert set(granted.values()) == {"organization"}
     # Ordinary levels hold nothing of payroll; the Administrator neither.
-    for name in (
-        "Employee",
-        "Line Manager",
-        "Department Head",
-        "HR Manager",
-        "HR Officer",
-        "Management",
-    ):
+    from orgflow.modules.accounts.management.commands.seed_demo_company import LEVELS
+
+    for name in sorted(set(LEVELS) - {"Payroll Officer"}):
         codes = Role.objects.get(name=name).grants.values_list("permission__code", flat=True)
         assert not [c for c in codes if c.startswith("payroll.")], name
 

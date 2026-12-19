@@ -24,6 +24,7 @@ from orgflow.common.errors import (
 )
 from orgflow.common.request_context import current_client_ip
 from orgflow.modules.accounts import sessions
+from orgflow.modules.accounts.baseline import ADMINISTRATOR_KEY, OWNER_KEY
 from orgflow.modules.accounts.models import AuthSession, LoginEvent, PasswordResetToken, User
 from orgflow.modules.accounts.passwords import (
     dummy_check,
@@ -191,10 +192,10 @@ def deactivate_user(user_id: uuid.UUID | str, *, actor: Actor = SYSTEM_ACTOR) ->
     user = _get(user_id, lock=True)
     if not user.is_active:
         raise StateInvalid("The user is already inactive.")
-    is_owner = user.role_assignments.filter(role__system_key="owner").exists()
+    is_owner = user.role_assignments.filter(role__system_key=OWNER_KEY).exists()
     if is_owner and active_owner_count(exclude_user=user.pk) == 0:
         raise DependencyViolation(LAST_OWNER_MESSAGE)
-    is_admin = user.role_assignments.filter(role__system_key="administrator").exists()
+    is_admin = user.role_assignments.filter(role__system_key=ADMINISTRATOR_KEY).exists()
     if is_admin and active_administrator_count(exclude_user=user.pk) == 0:
         raise DependencyViolation("This is the last active administrator.")
     before = _snapshot(user)
@@ -226,6 +227,9 @@ def reactivate_user(user_id: uuid.UUID | str, *, actor: Actor = SYSTEM_ACTOR) ->
     before = _snapshot(user)
     user.is_active = True
     user.save()
+    privileged = user.role_assignments.filter(
+        role__system_key__in=(OWNER_KEY, ADMINISTRATOR_KEY)
+    ).exists()
     record(
         module=MODULE,
         action="user.activate",
@@ -234,6 +238,7 @@ def reactivate_user(user_id: uuid.UUID | str, *, actor: Actor = SYSTEM_ACTOR) ->
         actor=actor,
         before=before,
         after=_snapshot(user),
+        security=privileged,
     )
     return user
 

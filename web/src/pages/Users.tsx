@@ -395,7 +395,7 @@ export function Assignments({ userId, self }: { userId: string; self: boolean })
                         </li>
                       ))}
                     </ul>
-                    {manage && target?.assignment === a.id && a.role.system_key !== OWNER_KEY ? (
+                    {manage && target?.assignment === a.id && !a.role.is_system ? (
                       <form
                         className="inline-form"
                         onSubmit={(e: FormEvent) => {
@@ -464,7 +464,7 @@ export function Assignments({ userId, self }: { userId: string; self: boolean })
                   </td>
                   {manage ? (
                     <td className="col-actions col-actions-wide">
-                      {a.role.system_key !== OWNER_KEY ? (
+                      {!a.role.is_system ? (
                         <Button
                           icon={Plus}
                           onClick={() =>

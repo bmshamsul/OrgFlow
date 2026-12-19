@@ -54,7 +54,7 @@ class Command(BaseCommand):
                 if permission is None:
                     raise CommandError(f"Unknown permission {code}: migrate first.")
                 _, made = RolePermission.objects.get_or_create(
-                    role=role, permission=permission, defaults={"scope": scope}
+                    role=role, permission=permission, scope=scope
                 )
                 grants += int(made)
             touched[name] = role

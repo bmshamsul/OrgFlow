@@ -385,12 +385,42 @@ def sync_permissions(registry: ModuleRegistry | None = None) -> dict[str, int]:
         defaults={"name": ADMINISTRATOR_NAME, "description": "Installation management only."},
     )
     _reseed_grants(role, set(ADMINISTRATOR_BASELINE) & set(specs))
+    _free_owner_name()
     owner, _ = Role.objects.get_or_create(
         system_key=OWNER_KEY,
         defaults={"name": OWNER_NAME, "description": OWNER_DESCRIPTION},
     )
     _reseed_grants(owner, set(specs))
     return {"created": created, "updated": updated, "retired": retired}
+
+
+def _free_owner_name() -> None:
+    """A custom level that already carries the name "Owner" (any letter case) would collide with
+    the built-in one (unique name, case-insensitive). Rename it so the upgrade cannot fail."""
+    if Role.objects.filter(system_key=OWNER_KEY).exists():
+        return
+    from orgflow.modules.audit.interface import SYSTEM_ACTOR, record
+
+    for role in list(Role.objects.filter(name__iexact=OWNER_NAME)):
+        old_name = role.name
+        new_name = f"{old_name} (custom)"
+        counter = 2
+        while Role.objects.filter(name__iexact=new_name).exists():
+            new_name = f"{old_name} (custom {counter})"
+            counter += 1
+        role.name = new_name
+        role.save(update_fields=["name"])
+        record(
+            module="accounts",
+            action="role.rename",
+            entity_type="accounts.role",
+            entity_id=role.pk,
+            actor=SYSTEM_ACTOR,
+            before={"name": old_name},
+            after={"name": new_name},
+            context={"reason": "name reserved for the built-in Owner level"},
+            security=True,
+        )
 
 
 def _reseed_grants(role: Role, wanted: set[str]) -> None:

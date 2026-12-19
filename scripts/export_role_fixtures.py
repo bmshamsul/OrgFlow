@@ -36,7 +36,9 @@ def build():
         names = ("Employee", *levels) if person else ()
         grants = [g for name in names for g in LEVELS[name][1]]
         if person is None and "Owner" in levels:  # the built-in Owner level: everything
-            everything = Permission.objects.values_list("code", flat=True)
+            everything = Permission.objects.filter(is_registered=True).values_list(
+                "code", flat=True
+            )
             grants = [(code, "organization") for code in everything]
         elif person is None:
             grants = [(code, "organization") for code in ADMINISTRATOR_BASELINE]

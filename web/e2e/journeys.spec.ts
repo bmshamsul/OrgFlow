@@ -720,19 +720,36 @@ const isoDay = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 
 /** A Tuesday and the Wednesday after it, `weeksAhead` weeks from about a month out. */
+/** Holidays the demo leave seed creates (backend seed_demo_leave: fixed days every year plus the
+ * approximate Eid days), so a chosen pair of working days never falls on one. */
+const FIXED_HOLIDAYS = ["1-1", "2-21", "3-26", "4-14", "5-1", "12-16", "12-25", "12-26"];
+const MOVABLE_HOLIDAYS = [
+  "2026-03-21",
+  "2026-05-27",
+  "2027-03-10",
+  "2027-05-17",
+  "2028-02-27",
+  "2028-05-05",
+];
+
+function isHoliday(date: Date): boolean {
+  return (
+    FIXED_HOLIDAYS.includes(`${date.getMonth() + 1}-${date.getDate()}`) ||
+    MOVABLE_HOLIDAYS.includes(isoDay(date))
+  );
+}
+
 function workdays(weeksAhead: number): { start: string; end: string; year: number } {
   const date = new Date();
   date.setDate(date.getDate() + 28 + weeksAhead * 7);
-  while (
-    date.getDay() !== 2 ||
-    [`${date.getMonth() + 1}-${date.getDate()}`].some((d) =>
-      ["1-1", "5-1", "12-16", "12-25", "12-26"].includes(d),
-    )
-  )
+  const next = () => {
+    const day = new Date(date);
+    day.setDate(day.getDate() + 1);
+    return day;
+  };
+  while (date.getDay() !== 2 || isHoliday(date) || isHoliday(next()))
     date.setDate(date.getDate() + (date.getDay() === 2 ? 7 : 1));
-  const next = new Date(date);
-  next.setDate(next.getDate() + 1);
-  return { start: isoDay(date), end: isoDay(next), year: date.getFullYear() };
+  return { start: isoDay(date), end: isoDay(next()), year: date.getFullYear() };
 }
 
 /** Shows the month of `day` in the leave request calendar. */

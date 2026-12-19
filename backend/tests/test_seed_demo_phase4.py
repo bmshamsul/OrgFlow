@@ -10,6 +10,7 @@ from orgflow.modules.accounts.authorization import resolve
 from orgflow.modules.accounts.models import User
 from orgflow.modules.forms.models import Form
 from orgflow.modules.organization.models import Branch
+from orgflow.modules.people.models import Employee
 from orgflow.modules.projects.models import Project
 from orgflow.modules.requisitions.models import RequisitionType
 from orgflow.modules.tasks.models import Task
@@ -37,6 +38,11 @@ def test_the_demo_company_gets_requisitions_tasks_projects_and_forms(tmp_path: P
         by_name["Gazipur factory installation: 120 machines"].owner.job_title == "Service Manager"
     )
     assert by_name["Chattogram showroom launch"].owner.job_title == "Branch Manager"
+    ctg = by_name["Chattogram showroom launch"]
+    # Every Chittagong sales person is a member (the branch filter runs before the cap of six).
+    assert set(ctg.members.values_list("employee__employee_code", flat=True)) == set(
+        Employee.objects.filter(branch__code="CTG").values_list("employee_code", flat=True)
+    )
     assert by_name["Dealer training program"].owner.job_title == "Head of Sales Bangladesh"
     for project in projects:
         assert project.members.filter(role="owner", employee=project.owner).count() == 1
