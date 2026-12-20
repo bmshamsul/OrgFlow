@@ -173,3 +173,24 @@ def test_an_older_demo_database_gets_the_missing_levels_and_grants(
         role__assignments__user=admin, permission__code__startswith=prefix
     ).exists()
     assert Role.objects.filter(name="HR Manager").exists()
+
+
+def test_published_demo_announcements_reach_the_bell_once(tmp_path: Path) -> None:
+    """A published demo announcement notifies its audience like a real publish, once per person."""
+    from orgflow.modules.announcements.services import audience_users, notify_published_demo
+    from orgflow.modules.notifications.models import Notification
+
+    seeded(tmp_path)
+    published = Announcement.objects.filter(status="published")
+    assert published.exists()
+    for ann in published:
+        notify_published_demo(ann)
+        expected = audience_users(ann).exclude(pk=ann.author_id).count()
+        got = Notification.objects.filter(
+            kind="announcements.published", subject_type="announcement", subject_id=str(ann.pk)
+        )
+        assert expected > 0 and got.count() == expected
+        assert {n.link for n in got} == {f"/announcements/{ann.pk}"}
+        assert notify_published_demo(ann) == 0  # again: nothing new
+    bell = client("dhaka.sales").get(f"{V}notifications").json()["results"]
+    assert any(n["kind"] == "announcements.published" for n in bell)

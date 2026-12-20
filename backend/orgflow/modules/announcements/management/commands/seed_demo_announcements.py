@@ -25,6 +25,7 @@ from orgflow.modules.announcements.models import (
     AnnouncementRead,
     AnnouncementTarget,
 )
+from orgflow.modules.announcements.services import notify_published_demo
 from orgflow.modules.organization.interface import Branch, Department
 from orgflow.modules.people.interface import employees
 
@@ -150,4 +151,8 @@ class Command(BaseCommand):
         )
         if draft is not None:
             count += 1
+        # Published demo announcements reach the bell like a real publish does.
+        for ann in (first, second, third):
+            if ann is not None and ann.status == Announcement.Status.PUBLISHED:
+                notify_published_demo(ann)
         return count

@@ -95,3 +95,12 @@ def mark_read(user: Any, notification_id: uuid.UUID | str) -> Notification:
 def mark_all_read(user: Any) -> int:
     now = clock.now()
     return visible(user).filter(read_at__isnull=True).update(read_at=now, updated_at=now)
+
+
+def already_notified(recipient_id: Any, subject_type: str, subject_id: Any) -> bool:
+    """True when the person already has a notification about this subject (any state)."""
+    from orgflow.modules.notifications.models import Notification
+
+    return Notification.objects.filter(
+        recipient_id=recipient_id, subject_type=subject_type, subject_id=str(subject_id)
+    ).exists()

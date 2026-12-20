@@ -41,7 +41,7 @@ from orgflow.modules.audit.interface import SYSTEM_ACTOR, Actor, record
 from orgflow.modules.files.interface import is_attachable, links_of, retire
 from orgflow.modules.files.interface import link as link_file
 from orgflow.modules.modules.interface import requires_module
-from orgflow.modules.notifications.interface import notify
+from orgflow.modules.notifications.interface import already_notified, notify
 from orgflow.modules.organization.interface import Branch, Department, subtree_ids
 
 MODULE = policies.MODULE
@@ -421,6 +421,34 @@ def _publish_now(ann: Announcement, *, actor: Actor, at: dt.datetime) -> int:
         actor=actor,
         after={**_describe(ann), "notified": count},
     )
+    return count
+
+
+def notify_published_demo(ann: Announcement) -> int:
+    """Sends the publish notification for an announcement that is already published (demo seeds
+    and backfill only): the same recipients, kind and link as a real publish, once per person."""
+    if ann.status != Announcement.Status.PUBLISHED:
+        return 0
+    recipients = [
+        pk
+        for pk in audience_users(ann).values_list("pk", flat=True)
+        if pk != ann.author_id and not already_notified(pk, "announcement", ann.pk)
+    ]
+    try:
+        count = notify(
+            recipients,
+            source_module=MODULE,
+            kind="announcements.published",
+            title=ann.title[:200],
+            body="Please acknowledge this announcement." if ann.requires_acknowledgement else "",
+            link=_link(ann),
+            subject_type="announcement",
+            subject_id=ann.pk,
+        )
+    except (ModuleDisabled, FeatureDisabled):
+        return 0
+    ann.notified_count = (ann.notified_count or 0) + count
+    ann.save(update_fields=["notified_count", "updated_at"])
     return count
 
 
