@@ -2,6 +2,7 @@ import { employeesList } from "@orgflow/api-client";
 import { useQuery } from "@tanstack/react-query";
 import {
   Banknote,
+  Bell,
   Blocks,
   HandCoins,
   PiggyBank,
@@ -823,6 +824,10 @@ export function Layout() {
           >
             <MenuIcon size={20} aria-hidden="true" />
           </button>
+          <Link to="/" className="topbar-brand" aria-label={t("appName")}>
+            <img src={markImage} alt="" width={28} height={28} />
+            <span className="topbar-brand-text">{t("appName")}</span>
+          </Link>
           <span className="topbar-context">{context}</span>
           {moduleOn(me, "people") && reachBeyondOwn(me) && can(me, "people.employee.view") ? (
             <PeopleSearch />
@@ -864,9 +869,21 @@ export function Layout() {
               <PersonCell name={name} seed={me?.user.id} size={40} secondary={me?.user.email} />
             }
           >
+            {me?.employee ? (
+              <MenuLink to={`/employees/${me.employee.id}`} icon={IdCard}>
+                {t("hmMyProfile")}
+              </MenuLink>
+            ) : null}
             <MenuLink to="/account" icon={CircleUser}>
-              {t("account")}
+              {t("hmAccountPassword")}
             </MenuLink>
+            {me?.modules.some(
+              (m) => m.key === "notifications" && m.features.includes("notifications.in-app"),
+            ) ? (
+              <MenuLink to="/notifications" icon={Bell}>
+                {t("hmNotifications")}
+              </MenuLink>
+            ) : null}
             <MenuSeparator />
             <MenuItem icon={LogOut} onSelect={() => void signOut()}>
               {t("signOut")}

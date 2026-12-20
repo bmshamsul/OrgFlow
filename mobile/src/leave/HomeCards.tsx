@@ -60,7 +60,7 @@ export function MyLeaveCard() {
   if (!access.balances && !access.mine) return null;
   return (
     <SectionCard
-      title={t("leaveMine")}
+      title={t("hmTimeOff")}
       padded={false}
       action={{
         label: t("leaveHome"),

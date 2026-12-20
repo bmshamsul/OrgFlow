@@ -8,22 +8,16 @@ import {
 import { ListTree, Lock, Network, Search, Settings2 } from "lucide-react-native";
 import { router } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
-import {
-  dateLine,
-  firstNameOf,
-  fullNameOf,
-  greetingFor,
-  monthParts,
-  shortDay,
-} from "../../../src/format";
+import { dateLine, firstNameOf, greetingFor, monthParts, shortDay } from "../../../src/format";
 import { CheckCard } from "../../../src/attendance/CheckCard";
 import {
   AnnouncementsCard,
   TodaysEventsCard,
   UnreadMessagesCard,
 } from "../../../src/comm/HomeCards";
+import { MyTodos, PersonalPanel } from "../../../src/home/Personal";
 import { MyOpenClaimsCard } from "../../../src/finance/HomeCard";
 import { OverdueInvoicesCard } from "../../../src/sales/HomeCard";
 import { MyTasksTodayCard } from "../../../src/work/HomeCard";
@@ -32,12 +26,10 @@ import { accessFor } from "../../../src/navigation";
 import { TabActions } from "../../../src/comm/TopShortcuts";
 import { useSession } from "../../../src/SessionContext";
 import { t } from "../../../src/strings";
-import { space, useTheme } from "../../../src/theme";
+import { space } from "../../../src/theme";
 import {
-  Avatar,
   AvatarStack,
   BarList,
-  Chip,
   ColumnChart,
   ListGroup,
   ListRow,
@@ -63,7 +55,6 @@ function openEmployee(id: string) {
  * line and team, and shortcuts. */
 export default function Home() {
   const { me } = useSession();
-  const theme = useTheme();
   const access = accessFor(me);
   const employeeId = me?.employee?.id;
   const [self, setSelf] = useState<Employee | null>(null);
@@ -113,37 +104,6 @@ export default function Home() {
     setAttempt((n) => n + 1);
   }, []);
 
-  const name = fullNameOf(me);
-  const subtitle = [self?.job_title || me?.employee?.job_title, self?.department?.name]
-    .filter(Boolean)
-    .join(" · ");
-  const youId = me?.employee?.id ?? me?.user.id ?? "";
-  const body = (
-    <View style={styles.youRow}>
-      <Avatar name={name} id={youId} size={56} />
-      <View style={styles.flex}>
-        <Txt variant="cardTitle" numberOfLines={2}>
-          {name}
-        </Txt>
-        {subtitle ? (
-          <Txt variant="secondary" tone="secondary" numberOfLines={2}>
-            {subtitle}
-          </Txt>
-        ) : null}
-        {!me?.employee ? (
-          <Txt variant="secondary" tone="muted">
-            {t("noEmployeeLinked")}
-          </Txt>
-        ) : null}
-        {self?.branch ? (
-          <View style={styles.chips}>
-            <Chip label={self.branch.name} />
-          </View>
-        ) : null}
-      </View>
-    </View>
-  );
-
   return (
     <Screen
       title={greetingFor(firstNameOf(me))}
@@ -153,6 +113,8 @@ export default function Home() {
       onRefresh={access.directory ? refresh : undefined}
       testID="home"
     >
+      <PersonalPanel self={self} canOpen={access.directory} />
+      <MyTodos />
       <CheckCard />
       <UnreadMessagesCard />
       <AnnouncementsCard />
@@ -166,34 +128,6 @@ export default function Home() {
 
       {access.directory && access.reach ? (
         <Dashboard summary={summary} failed={summaryFailed} />
-      ) : null}
-
-      <SectionCard title={t("you")} padded={false}>
-        {employeeId && access.directory ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`${t("you")}: ${name}`}
-            onPress={() => openEmployee(employeeId)}
-            android_ripple={{ color: theme.ripple }}
-            testID="home-you"
-          >
-            {body}
-          </Pressable>
-        ) : (
-          <View testID="home-you">{body}</View>
-        )}
-      </SectionCard>
-
-      {self?.manager ? (
-        <SectionCard title={t("reportsTo")} padded={false}>
-          <PersonRow
-            id={self.manager.id}
-            name={self.manager.full_name}
-            detail={self.manager.employee_code}
-            onPress={() => openEmployee(self.manager?.id ?? "")}
-            testID={`home-manager-${self.manager.employee_code}`}
-          />
-        </SectionCard>
       ) : null}
 
       {team.count > 0 ? (

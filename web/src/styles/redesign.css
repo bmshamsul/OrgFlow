@@ -1,0 +1,182 @@
+/* BambooHR-style redesign, slice 1: top bar brand, Home personal panel and to-dos, profile header.
+   Classic and flat: thin rules, small radius, no shadows or gradients (DESIGN.md). */
+
+.topbar-brand {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--text);
+  font-weight: 700;
+  text-decoration: none;
+}
+.topbar-brand img {
+  display: block;
+}
+
+/* --- Home: the person --------------------------------------------------------------------- */
+.home-me {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+.home-me:has(> :nth-child(2):last-child) {
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+}
+.home-me:has(> :only-child) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.home-me > * {
+  padding: 20px 24px;
+  min-width: 0;
+}
+.home-me > * + * {
+  border-left: 1px solid var(--border);
+}
+.home-me-person {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+}
+.home-me-text {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+.home-me-name {
+  font-size: var(--text-section);
+  line-height: 1.3;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.home-me-name a {
+  color: var(--text);
+  text-decoration: none;
+}
+.home-me-name a:hover {
+  text-decoration: underline;
+}
+.home-me-title {
+  color: var(--text-secondary);
+}
+.home-me-facts {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+  font-size: var(--text-small);
+}
+.home-me-facts > div {
+  display: flex;
+  gap: 8px;
+}
+.home-me-facts dt {
+  flex: none;
+  min-width: 96px;
+  color: var(--text-muted);
+}
+.home-me-facts dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.home-me-heading {
+  font-size: var(--text-card);
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+.home-me-link {
+  margin-top: 12px;
+  font-size: var(--text-small);
+}
+.home-balances {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.home-balance-number {
+  display: block;
+  font-size: 24px;
+  line-height: 1.2;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.home-balance-type {
+  display: block;
+  font-size: var(--text-small);
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+.home-today-line {
+  color: var(--text);
+}
+
+/* --- Home: to-dos ------------------------------------------------------------------------- */
+.todo-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.todo-list li + li {
+  border-top: 1px solid var(--border);
+}
+.todo-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 0;
+  color: var(--text);
+  text-decoration: none;
+}
+.todo-row:hover {
+  color: var(--link);
+}
+.todo-count {
+  flex: none;
+  min-width: 32px;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  background: var(--primary-subtle);
+  color: var(--link);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* --- Profile header ----------------------------------------------------------------------- */
+.profile-contact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  font-size: var(--text-small);
+  color: var(--text-secondary);
+}
+.profile-contact span {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 959px) {
+  .topbar-brand {
+    display: inline-flex;
+  }
+}
+@media (max-width: 800px) {
+  .home-me,
+  .home-me:has(> :nth-child(2):last-child) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .home-me > * {
+    padding: 16px;
+  }
+  .home-me > * + * {
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+  .home-me-person {
+    gap: 16px;
+  }
+}

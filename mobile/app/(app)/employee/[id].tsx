@@ -20,7 +20,7 @@ import {
 } from "lucide-react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Linking, StyleSheet, View } from "react-native";
+import { Linking, Pressable, StyleSheet, View } from "react-native";
 
 import { AccessTab } from "../../../src/admin/EmployeeAccess";
 import { call, errorText, type Outcome } from "../../../src/admin/api";
@@ -242,6 +242,26 @@ function EmployeeView({ id, requestedTab }: { id: string; requestedTab?: string 
           {employee.department ? <Chip icon={Network} label={employee.department.name} /> : null}
           {employee.branch ? <Chip icon={MapPin} label={employee.branch.name} /> : null}
         </View>
+        <Txt variant="caption" tone="muted" style={styles.center} testID="profile-code">
+          {t("hmProfileCode", { code: employee.employee_code })}
+        </Txt>
+        {employee.manager ? (
+          <Pressable
+            accessibilityRole="link"
+            onPress={() =>
+              router.push({
+                pathname: "/employee/[id]",
+                params: { id: employee.manager?.id ?? "" },
+              })
+            }
+            style={styles.reportsTo}
+            testID="profile-reports-to"
+          >
+            <Txt variant="secondary" tone="primary">
+              {t("hmProfileReportsTo", { name: employee.manager.full_name })}
+            </Txt>
+          </Pressable>
+        ) : null}
       </View>
 
       {employee.work_email || employee.work_phone ? (
@@ -600,6 +620,7 @@ function EmployeeView({ id, requestedTab }: { id: string; requestedTab?: string 
 }
 
 const styles = StyleSheet.create({
+  reportsTo: { minHeight: 44, justifyContent: "center", alignItems: "center" },
   header: { alignItems: "center", gap: space.sm, paddingVertical: space.sm },
   center: { textAlign: "center" },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: space.sm, justifyContent: "center" },

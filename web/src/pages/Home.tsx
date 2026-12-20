@@ -6,12 +6,13 @@ import {
   type AuditEntry,
 } from "@orgflow/api-client";
 import { useQuery } from "@tanstack/react-query";
-import { MapPin, Network, Share2, UserPlus, UserRoundCheck, PlusCircle } from "lucide-react";
+import { Share2, UserPlus, UserRoundCheck, PlusCircle } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 
 import { call } from "../api";
 import { Avatar, PersonCell, SystemAvatar } from "../components/Avatar";
+import { HomePersonal, MyTodos } from "../components/HomePersonal";
 import { HrHomeCards } from "../components/HrHome";
 import { AttendanceHomeCards } from "../components/AttendanceHome";
 import { LeaveHomeCards } from "../components/LeaveHome";
@@ -22,7 +23,6 @@ import { CommHomeCards } from "../components/CommHome";
 import { BarChart, Columns, Donut, StatTile, topSlices } from "../components/charts";
 import {
   ButtonLink,
-  Chip,
   EmptyState,
   ErrorBanner,
   Loading,
@@ -217,46 +217,17 @@ function Myself() {
         />
       </SectionCard>
     );
-  const e = detail.data;
+  if (!team.data || team.data.results.length === 0) return null;
   return (
-    <div className="grid-2">
-      <SectionCard title={t("you")}>
-        <PersonCell
-          name={own.full_name}
-          seed={own.id}
-          size={56}
-          secondary={[own.job_title, e?.department?.name].filter(Boolean).join(" · ")}
-        />
-        {e ? (
-          <div className="chip-row">
-            {e.department ? <Chip icon={Network}>{e.department.name}</Chip> : null}
-            {e.branch ? <Chip icon={MapPin}>{e.branch.name}</Chip> : null}
-          </div>
-        ) : null}
-      </SectionCard>
-      <SectionCard title={t("reportsTo")}>
-        {e?.manager ? (
-          <PersonCell
-            name={e.manager.full_name}
-            seed={e.manager.id}
-            secondary={e.manager.employee_code}
-          />
-        ) : (
-          <p className="muted">{t("noManager")}</p>
-        )}
-      </SectionCard>
-      {team.data && team.data.results.length > 0 ? (
-        <SectionCard title={t("yourTeam")}>
-          <ul className="avatar-row">
-            {team.data.results.map((m) => (
-              <li key={m.id}>
-                <PersonCell name={m.full_name} seed={m.id} secondary={m.job_title} />
-              </li>
-            ))}
-          </ul>
-        </SectionCard>
-      ) : null}
-    </div>
+    <SectionCard title={t("yourTeam")}>
+      <ul className="avatar-row">
+        {team.data.results.map((m) => (
+          <li key={m.id}>
+            <PersonCell name={m.full_name} seed={m.id} secondary={m.job_title} />
+          </li>
+        ))}
+      </ul>
+    </SectionCard>
   );
 }
 
@@ -289,6 +260,8 @@ export function Home() {
       description={formatLongDate(new Date())}
       actions={actions.length ? actions : undefined}
     >
+      <HomePersonal />
+      <MyTodos />
       <div className="home-cards">
         <CommHomeCards />
         <LeaveHomeCards />

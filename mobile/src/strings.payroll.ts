@@ -15,7 +15,7 @@ export const payrollEn = {
   payStructuresHint: "Which components a pay grade uses",
   payImports: "Imports",
   payImportsHint: "Files uploaded for a month",
-  payTabPay: "Pay",
+  payTabPay: "Payroll",
 
   // payslips
   payPayslipsTitle: "Payslips",

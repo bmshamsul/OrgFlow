@@ -1496,6 +1496,19 @@ export function EmployeeDetail() {
               <ActivePill active={active} />
               <HrCompletenessChip who={e.id} enabled={hrProfiles} />
             </div>
+            <p className="profile-contact" data-testid="profile-contact">
+              <span>{t("hmProfileCode", { code: e.employee_code })}</span>
+              {e.work_email ? (
+                <span>
+                  <a href={`mailto:${e.work_email}`}>{e.work_email}</a>
+                </span>
+              ) : null}
+              {e.work_phone ? (
+                <span>
+                  <a href={`tel:${e.work_phone.replace(/\s+/g, "")}`}>{e.work_phone}</a>
+                </span>
+              ) : null}
+            </p>
           </div>
           {canTransfer || canStatus ? (
             <div className="page-actions">

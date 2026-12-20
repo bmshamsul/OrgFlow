@@ -252,7 +252,7 @@ export const leaveEn = {
   holidayPrev: "Previous year",
   holidayNext: "Next year",
   // leave: balances on the employee profile
-  tabLeave: "Leave",
+  tabLeave: "Time off",
   leaveBalanceOf: "Leave balances",
   leaveLedger: "History",
   leaveLedgerEmpty: "No balance movements this year.",

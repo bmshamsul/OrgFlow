@@ -8,7 +8,7 @@ import { NotificationBell } from "../notifications/NotificationBell";
 import { useSession } from "../SessionContext";
 import { t } from "../strings";
 import { fonts, touch, useTheme } from "../theme";
-import { Txt } from "../ui";
+import { Avatar, Txt } from "../ui";
 import { commAccess } from "./access";
 import { useCommSummary } from "./Summary";
 
@@ -80,6 +80,19 @@ export function TabActions() {
         />
       ) : null}
       <NotificationBell />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t("hmAccountEntry")}
+        onPress={() => router.navigate("/profile")}
+        style={styles.button}
+        testID="shortcut-account"
+      >
+        <Avatar
+          name={me?.employee?.full_name || me?.user.display_name || me?.user.email || ""}
+          id={me?.user.id ?? ""}
+          size={32}
+        />
+      </Pressable>
     </View>
   );
 }

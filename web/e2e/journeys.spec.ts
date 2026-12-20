@@ -3685,3 +3685,48 @@ test("a department head finds the reports hub, the employee report and the depar
   await expect(employee.getByText(/not found/i).first()).toBeVisible();
   await employee.context().close();
 });
+
+// --- Redesign slice 1: account menu, personal Home, profile tabs -----------------------------------
+
+test("account menu, personal Home panel and profile tabs in the URL", async ({
+  browser,
+  problems,
+}) => {
+  const me = await signedInPage(browser, EMPLOYEE, problems);
+  // Home starts with who I am and the to-do list.
+  const panel = me.getByTestId("home-personal");
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole("heading", { level: 2 })).toBeVisible();
+  await expect(me.getByRole("heading", { name: "My to-dos" })).toBeVisible();
+  await expectAccessible(me);
+
+  // The account menu holds profile, password, notifications and sign out; Escape returns focus.
+  const button = me.getByRole("button", { name: "Account menu" });
+  await button.click();
+  const menu = me.getByRole("menu", { name: "Account menu" });
+  await expect(menu.getByRole("menuitem", { name: "My profile" })).toBeFocused();
+  await expect(menu.getByRole("menuitem", { name: "Account and password" })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: "Sign out" })).toBeVisible();
+  await me.keyboard.press("ArrowDown");
+  await expect(menu.getByRole("menuitem", { name: "Account and password" })).toBeFocused();
+  await me.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(button).toBeFocused();
+
+  // My profile: header with the code, tabs in the URL, arrow keys move between tabs.
+  await button.click();
+  await me.getByRole("menuitem", { name: "My profile" }).click();
+  await expect(me.getByTestId("profile-contact")).toContainText("Code E");
+  const tabs = me.getByRole("tablist", { name: "Profile sections" });
+  await tabs.getByRole("tab", { name: "Job" }).click();
+  await expect(me).toHaveURL(/\?tab=job$/);
+  await tabs.getByRole("tab", { name: "Job" }).press("ArrowLeft");
+  await expect(tabs.getByRole("tab", { name: "Personal" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await me.goto(`${new URL(me.url()).pathname}?tab=job`);
+  await expect(me.getByRole("tab", { name: "Job" })).toHaveAttribute("aria-selected", "true");
+  await expectAccessible(me);
+  await me.context().close();
+});

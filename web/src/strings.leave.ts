@@ -9,7 +9,7 @@ export const leaveStrings = {
   leaveSettings: "Leave settings",
   approvalWorkflows: "Approval workflows",
   waitingForYou: "{count} waiting for your decision",
-  tabLeave: "Leave",
+  tabLeave: "Time off",
   // shared words
   employee: "Employee",
   dates: "Dates",

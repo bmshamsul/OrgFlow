@@ -9,7 +9,7 @@ export const payrollStrings = {
   payNavReports: "Payroll reports",
   payNavSettings: "Payroll settings",
   payMyPayslips: "My payslips",
-  tabPay: "Pay",
+  tabPay: "Payroll",
 
   // words used on several screens
   payMonth: "Month",
