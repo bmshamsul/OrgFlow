@@ -159,7 +159,7 @@
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 959px) {
+@media (max-width: 767px) {
   .topbar-brand {
     display: inline-flex;
   }

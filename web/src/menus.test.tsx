@@ -319,6 +319,102 @@ describe("collapsible groups", () => {
   });
 });
 
+describe("collapsed menu", () => {
+  async function collapse() {
+    const nav = await mainNav();
+    fireEvent.click(screen.getByRole("button", { name: "Collapse menu" }));
+    return nav;
+  }
+
+  it("keeps notifications out of the account menu (the bell is the one way in)", async () => {
+    server.use(meHandler(person(STAFF)), ...background(), ...summaries());
+    renderApp("/");
+    await screen.findByRole("button", { name: "Notifications" });
+    fireEvent.click(screen.getByRole("button", { name: "Account menu" }));
+    const menu = await screen.findByRole("menu", { name: "Account menu" });
+    expect(within(menu).queryByRole("menuitem", { name: "Notifications" })).toBeNull();
+  });
+
+  it("toggles with the button and is remembered for the person", async () => {
+    server.use(meHandler(person(STAFF)), ...background(), ...summaries());
+    const view = renderApp("/account");
+    const nav = await collapse();
+    const expand = screen.getByRole("button", { name: "Expand menu" });
+    expect(expand.getAttribute("aria-expanded")).toBe("false");
+    expect(within(nav).getByRole("button", { name: "Time off" })).toBeTruthy();
+    expect(localStorage.getItem("orgflow.nav.collapsed.u-test")).toBe("true");
+    view.unmount();
+
+    renderApp("/account");
+    await screen.findByRole("button", { name: "Expand menu" });
+    fireEvent.click(screen.getByRole("button", { name: "Expand menu" }));
+    expect(localStorage.getItem("orgflow.nav.collapsed.u-test")).toBe("false");
+    expect(
+      screen.getByRole("button", { name: "Collapse menu" }).getAttribute("aria-expanded"),
+    ).toBe("true");
+  });
+
+  it("shows an icon with an accessible name for each entry and group", async () => {
+    server.use(meHandler(person(STAFF)), ...background(), ...summaries());
+    renderApp("/account");
+    const nav = await collapse();
+    expect(within(nav).getByRole("link", { name: "Home" })).toBeTruthy();
+    for (const group of ["Time off", "Attendance", "Communication"]) {
+      const button = within(nav).getByRole("button", { name: group });
+      expect(button.getAttribute("aria-expanded")).toBe("false");
+      expect(button.getAttribute("aria-controls")).toBeTruthy();
+    }
+  });
+
+  it("opens a flyout with the person's entries on hover and on focus", async () => {
+    server.use(meHandler(person(STAFF)), ...background(), ...summaries());
+    renderApp("/account");
+    const nav = await collapse();
+    const button = within(nav).getByRole("button", { name: "Time off" });
+    expect(within(nav).queryByRole("link", { name: "My leave" })).toBeNull();
+    fireEvent.mouseEnter(button.closest("li") as HTMLElement);
+    const flyout = await within(nav).findByRole("group", { name: "Time off" });
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    expect(within(flyout).getByRole("link", { name: "My leave" })).toBeTruthy();
+    // Staff get only their own entries, no team or report pages.
+    expect(within(flyout).queryByRole("link", { name: "Team calendar" })).toBeNull();
+    expect(within(flyout).queryByRole("link", { name: "Leave report" })).toBeNull();
+
+    const other = within(nav).getByRole("button", { name: "Attendance" });
+    fireEvent.focusIn(other);
+    expect(await within(nav).findByRole("group", { name: "Attendance" })).toBeTruthy();
+  });
+
+  it("closes with Escape, returning focus to the icon, and moves with the arrow keys", async () => {
+    server.use(meHandler(person(STAFF)), ...background(), ...summaries());
+    renderApp("/account");
+    const nav = await collapse();
+    const button = within(nav).getByRole("button", { name: "Time off" });
+    button.focus();
+    fireEvent.click(button);
+    const flyout = await within(nav).findByRole("group", { name: "Time off" });
+    const links = within(flyout).getAllByRole("link");
+    fireEvent.keyDown(button, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(links[0]);
+    fireEvent.keyDown(links[0] as HTMLElement, { key: "ArrowUp" });
+    expect(document.activeElement).toBe(button);
+    fireEvent.keyDown(links[0] as HTMLElement, { key: "Escape" });
+    await waitFor(() => expect(button.getAttribute("aria-expanded")).toBe("false"));
+    expect(document.activeElement).toBe(button);
+  });
+
+  it("closes when a click lands outside", async () => {
+    server.use(meHandler(person(STAFF)), ...background(), ...summaries());
+    renderApp("/account");
+    const nav = await collapse();
+    const button = within(nav).getByRole("button", { name: "Time off" });
+    fireEvent.click(button);
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.pointerDown(document.body);
+    await waitFor(() => expect(button.getAttribute("aria-expanded")).toBe("false"));
+  });
+});
+
 describe("top bar shortcuts", () => {
   it("shows Messages and Announcements with their unread counts", async () => {
     server.use(meHandler(person(STAFF)), ...background(), ...summaries(3, 7));

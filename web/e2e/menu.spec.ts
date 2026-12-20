@@ -310,4 +310,27 @@ test.describe("the menu by need", () => {
     );
     await page.context().close();
   });
+
+  test("the sidebar collapses to icons, opens a flyout on hover and stays collapsed", async ({
+    browser,
+  }) => {
+    const { page } = await menu(browser, "role-linemanager");
+    await page.getByRole("button", { name: "Collapse menu" }).click();
+    const rail = page.getByRole("button", { name: "Time off", exact: true });
+    await expect(page.getByRole("button", { name: "Expand menu" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    await expect(rail).toBeVisible();
+    await expect(page.locator(".sidebar")).toHaveCSS("width", "72px");
+    await rail.hover();
+    await expect(rail).toHaveAttribute("aria-expanded", "true");
+    await page.getByRole("link", { name: "My leave", exact: true }).click();
+    await expect(page).toHaveURL(/\/leave$/);
+    await expect(page.locator("#main h1").first()).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Expand menu" })).toBeVisible();
+    await expect(page.locator(".sidebar")).toHaveCSS("width", "72px");
+    await page.context().close();
+  });
 });

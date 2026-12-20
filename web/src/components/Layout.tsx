@@ -2,7 +2,6 @@ import { employeesList } from "@orgflow/api-client";
 import { useQuery } from "@tanstack/react-query";
 import {
   Banknote,
-  Bell,
   Blocks,
   HandCoins,
   PiggyBank,
@@ -32,6 +31,8 @@ import {
   LogOut,
   MapPin,
   ChevronDown,
+  ChevronsLeft,
+  ChevronsRight,
   Megaphone,
   MessageSquare,
   FolderOpen,
@@ -52,7 +53,14 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type KeyboardEvent,
+} from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 
 import { call } from "../api";
@@ -88,6 +96,7 @@ import { t, type MessageKey } from "../strings";
 import { Avatar, PersonCell } from "./Avatar";
 import { NotificationBell } from "./Notifications";
 import { Menu, MenuItem, MenuLink, MenuSeparator } from "./Menu";
+import { SidebarRail } from "./SidebarRail";
 import { SearchField } from "./ui";
 
 type Item = {
@@ -636,6 +645,33 @@ function writeNavState(userId: string | undefined, state: Record<string, boolean
   }
 }
 
+const COLLAPSED_KEY = "orgflow.nav.collapsed.";
+const PHONE = "(max-width: 767px)";
+const MIDDLE = "(min-width: 768px) and (max-width: 1023px)";
+
+function useMedia(query: string): boolean {
+  return useSyncExternalStore(
+    (notify) => {
+      const list = window.matchMedia?.(query);
+      list?.addEventListener?.("change", notify);
+      return () => list?.removeEventListener?.("change", notify);
+    },
+    () => window.matchMedia?.(query).matches ?? false,
+    () => false,
+  );
+}
+
+/** The person's own choice (true = collapsed); null while they have made none. */
+function readCollapsed(userId: string | undefined): boolean | null {
+  if (!userId) return null;
+  try {
+    const raw = window.localStorage.getItem(COLLAPSED_KEY + userId);
+    return raw === "true" ? true : raw === "false" ? false : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Shell and navigation built from ``/me`` (visibility only; every call is enforced by the server). */
 export function Layout() {
   const { me, signOut } = useSession();
@@ -660,6 +696,25 @@ export function Layout() {
   const userId = me?.user.id;
   const [chosen, setChosen] = useState<Record<string, boolean>>(() => readNavState(userId));
   const [touched, setTouched] = useState(false);
+  const phone = useMedia(PHONE);
+  const middle = useMedia(MIDDLE);
+  const [collapsedChoice, setCollapsedChoice] = useState<boolean | null>(() =>
+    readCollapsed(userId),
+  );
+  // Desktop starts expanded, a tablet width starts collapsed; a choice made by hand wins. The
+  // phone keeps the drawer.
+  const collapsed = !phone && (collapsedChoice ?? middle);
+  function toggleCollapsed() {
+    const next = !collapsed;
+    setCollapsedChoice(next);
+    if (userId) {
+      try {
+        window.localStorage.setItem(COLLAPSED_KEY + userId, String(next));
+      } catch {
+        /* storage may be unavailable: the choice then lasts for this visit only */
+      }
+    }
+  }
   // Only a choice made by hand is stored (signing in alone leaves the storage empty).
   useEffect(() => {
     if (touched) writeNavState(userId, chosen);
@@ -699,7 +754,11 @@ export function Layout() {
   }, [open]);
 
   return (
-    <div className="shell" data-nav-open={open || undefined}>
+    <div
+      className="shell"
+      data-nav-open={open || undefined}
+      data-collapsed={collapsed || undefined}
+    >
       <a href="#main" className="skip-link">
         {t("skipToContent")}
       </a>
@@ -726,7 +785,15 @@ export function Layout() {
           </button>
         </div>
         <nav aria-label={t("mainNavigation")} className="sidebar-nav">
-          {groups.map((group, index) => {
+          {collapsed ? (
+            <SidebarRail
+              groups={groups}
+              currentGroup={currentGroup}
+              closeSignal={pathname}
+              onNavigate={() => setOpen(false)}
+            />
+          ) : null}
+          {(collapsed ? [] : groups).map((group, index) => {
             const label = group.label;
             const expanded = label === null || isOpen(label);
             const waiting = group.items.reduce((sum, item) => sum + (item.badge ?? 0), 0);
@@ -801,6 +868,21 @@ export function Layout() {
             );
           })}
         </nav>
+        <button
+          type="button"
+          className="sidebar-collapse"
+          aria-expanded={!collapsed}
+          aria-controls="sidebar"
+          aria-label={collapsed ? t("hmExpandMenu") : t("hmCollapseMenu")}
+          onClick={toggleCollapsed}
+        >
+          {collapsed ? (
+            <ChevronsRight size={20} aria-hidden="true" />
+          ) : (
+            <ChevronsLeft size={20} aria-hidden="true" />
+          )}
+          {collapsed ? null : <span>{t("hmCollapseMenu")}</span>}
+        </button>
         {me?.organization ? (
           <div className="sidebar-org">
             <Building2 size={16} aria-hidden="true" />
@@ -877,13 +959,6 @@ export function Layout() {
             <MenuLink to="/account" icon={CircleUser}>
               {t("hmAccountPassword")}
             </MenuLink>
-            {me?.modules.some(
-              (m) => m.key === "notifications" && m.features.includes("notifications.in-app"),
-            ) ? (
-              <MenuLink to="/notifications" icon={Bell}>
-                {t("hmNotifications")}
-              </MenuLink>
-            ) : null}
             <MenuSeparator />
             <MenuItem icon={LogOut} onSelect={() => void signOut()}>
               {t("signOut")}

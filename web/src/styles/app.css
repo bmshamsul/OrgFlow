@@ -2355,7 +2355,7 @@ h2.profile-name {
   }
 }
 
-@media (max-width: 959px) {
+@media (max-width: 767px) {
   .sidebar {
     transform: translateX(-100%);
     visibility: hidden;
@@ -2551,5 +2551,151 @@ h2.profile-name {
   .icon-button {
     width: 44px;
     height: 44px;
+  }
+}
+
+/* ---------------------------------------------------------------- collapsed menu (icon rail) */
+
+.sidebar-collapse {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+  min-height: 44px;
+  margin: 0 12px 8px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.sidebar-collapse:hover {
+  background: var(--surface-muted);
+  color: var(--text);
+}
+.sidebar-collapse:focus-visible,
+.rail-button:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: var(--focus-ring);
+}
+
+.shell[data-collapsed] {
+  --sidebar-width: 72px;
+}
+.shell[data-collapsed] .sidebar-brand {
+  justify-content: center;
+  padding: 0;
+}
+.shell[data-collapsed] .sidebar-wordmark {
+  display: none;
+}
+.shell[data-collapsed] .sidebar-nav {
+  padding: 8px 0 16px;
+  overflow-x: hidden;
+}
+.shell[data-collapsed] .sidebar-collapse {
+  justify-content: center;
+  margin: 0 auto 8px;
+  width: 48px;
+  padding: 0;
+}
+.shell[data-collapsed] .sidebar-org {
+  display: none;
+}
+
+.rail {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rail-entry {
+  position: relative;
+}
+.sidebar-nav .rail-button {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.sidebar-nav .rail-button:hover,
+.sidebar-nav .rail-button[aria-expanded="true"] {
+  background: var(--surface-muted);
+  color: var(--text);
+}
+.sidebar-nav .rail-button[data-active],
+.sidebar-nav .rail-button.active {
+  background: var(--primary-subtle);
+  color: var(--primary-hover);
+}
+.sidebar-nav .rail-button svg {
+  color: inherit;
+}
+.rail-badge {
+  position: absolute;
+  top: 4px;
+  right: 2px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  font-size: 11px;
+  line-height: 18px;
+}
+
+.rail-flyout {
+  position: fixed;
+  z-index: 60;
+  min-width: 220px;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-raised);
+  color: var(--text);
+}
+.rail-flyout[hidden] {
+  display: none;
+}
+.rail-flyout ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rail-flyout-title {
+  margin: 0;
+  padding: 6px 12px 8px;
+  color: var(--text-secondary);
+  font-size: var(--text-caption);
+  font-weight: 600;
+}
+.rail-flyout a {
+  min-height: 44px;
+}
+.rail-tip {
+  min-width: 0;
+  padding: 10px 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+@media (max-width: 767px) {
+  .sidebar-collapse {
+    display: none;
   }
 }

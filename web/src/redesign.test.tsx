@@ -111,15 +111,14 @@ describe("account menu", () => {
     expect(items.map((i) => i.textContent?.trim())).toEqual([
       "My profile",
       "Account and password",
-      "Notifications",
       "Sign out",
     ]);
     await waitFor(() => expect(document.activeElement).toBe(items[0]));
     fireEvent.keyDown(items[0] as HTMLElement, { key: "ArrowDown" });
     expect(document.activeElement).toBe(items[1]);
     fireEvent.keyDown(items[1] as HTMLElement, { key: "End" });
-    expect(document.activeElement).toBe(items[3]);
-    fireEvent.keyDown(items[3] as HTMLElement, { key: "Escape" });
+    expect(document.activeElement).toBe(items[2]);
+    fireEvent.keyDown(items[2] as HTMLElement, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
     expect(document.activeElement).toBe(button);
   });
