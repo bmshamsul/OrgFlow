@@ -186,6 +186,27 @@ describe("notifications", () => {
     expect(screen.getByText("Old news")).toBeTruthy();
   });
 
+  it("labels each notification by kind and opens an announcement", async () => {
+    fake.notifications = [
+      notification("n1", {
+        kind: "announcements.published",
+        title: "Office closed on Friday",
+        link: "/announcements/a1",
+      }),
+      notification("n2", {
+        kind: "payroll.payslip_published",
+        title: "Your payslip is ready",
+        link: "",
+      }),
+    ];
+    await app();
+    await fireEvent.press(await screen.findByTestId("notification-bell"));
+    expect(await screen.findByTestId("notification-kind-n1")).toHaveTextContent("Announcement");
+    expect(screen.getByTestId("notification-kind-n2")).toHaveTextContent("Payslip");
+    await fireEvent.press(screen.getByTestId("notification-n1"));
+    await waitFor(() => expect(fake.calls("POST", /notifications\/n1\/read$/)).toHaveLength(1));
+  });
+
   it("marks a notification read and opens the screen it links to", async () => {
     fake.details.ar1 = approvalDetail("ar1");
     asUser({});

@@ -17,6 +17,7 @@ import {
   renderApp,
   server,
   startMockServer,
+  findNav,
 } from "./test-utils";
 
 startMockServer();
@@ -184,7 +185,7 @@ describe("navigation", () => {
       http.get("*/api/v1/announcements", () => page([])),
     );
     renderApp("/");
-    const nav = await screen.findByRole("navigation", { name: "Main navigation" });
+    const nav = await findNav();
     for (const name of ["Announcements", "Messages", "Calendar"])
       expect(within(nav).getByRole("link", { name })).toBeTruthy();
     expect(within(nav).queryByRole("link", { name: "Documents" })).toBeNull();
@@ -193,7 +194,7 @@ describe("navigation", () => {
   it("hides Messages from someone who may not send messages", async () => {
     server.use(meHandler(withComm([])), ...quiet());
     renderApp("/");
-    const nav = await screen.findByRole("navigation", { name: "Main navigation" });
+    const nav = await findNav();
     expect(within(nav).queryByRole("link", { name: "Messages" })).toBeNull();
     expect(within(nav).getByRole("link", { name: "Documents" })).toBeTruthy();
   });
@@ -214,7 +215,7 @@ describe("navigation", () => {
       http.get("*/api/v1/announcements", () => page([])),
     );
     renderApp("/");
-    const nav = await screen.findByRole("navigation", { name: "Main navigation" });
+    const nav = await findNav();
     await waitFor(() => {
       expect(
         within(within(nav).getByRole("link", { name: /Announcements/ })).getByText("3"),
@@ -1875,7 +1876,7 @@ describe("home cards", () => {
   it("hides the announcements card when nothing is unread", async () => {
     server.use(meHandler(withComm([], ["announcements"])), ...quiet(0, 0));
     renderApp("/");
-    await screen.findByRole("navigation", { name: "Main navigation" });
+    await findNav();
     expect(screen.queryByRole("heading", { name: "Announcements for you" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Today's events" })).toBeNull();
   });

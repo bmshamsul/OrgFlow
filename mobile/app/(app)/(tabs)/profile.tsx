@@ -59,7 +59,17 @@ import { payrollAccess } from "../../../src/payroll/access";
 import { workAccess } from "../../../src/work/access";
 import { fullNameOf } from "../../../src/format";
 import { accessFor } from "../../../src/navigation";
-import { NotificationBell } from "../../../src/notifications/NotificationBell";
+import { TabActions } from "../../../src/comm/TopShortcuts";
+import {
+  narrowAttendance,
+  narrowFinance,
+  narrowHr,
+  narrowLeave,
+  narrowPayroll,
+  narrowSales,
+  narrowWork,
+  shortMenu,
+} from "../../../src/menuByNeed";
 import { PushSettings } from "../../../src/push/PushSettings";
 import { useSession, useSessionManager } from "../../../src/SessionContext";
 import { t } from "../../../src/strings";
@@ -81,21 +91,22 @@ export default function Profile() {
   const manager = useSessionManager();
   const { me, serverUrl, info } = useSession();
   const access = accessFor(me);
+  const short = shortMenu(me);
   const areas = adminAreas(me);
-  const leave = leaveAccess(me);
+  const leave = narrowLeave(leaveAccess(me), short);
   const approvals = approvalsOn(me);
-  const hr = hrAccess(me);
-  const attendance = attendanceAccess(me);
-  const payroll = payrollAccess(me);
-  const work = workAccess(me);
-  const finance = financeAccess(me);
-  const sales = salesAccess(me);
-  const reports = mayOpenReportsHub(me);
-  const workflows = canManageWorkflows(me);
+  const hr = narrowHr(hrAccess(me), short);
+  const attendance = narrowAttendance(attendanceAccess(me), short);
+  const payroll = narrowPayroll(payrollAccess(me), short);
+  const work = narrowWork(workAccess(me), short);
+  const finance = narrowFinance(financeAccess(me), short);
+  const sales = narrowSales(salesAccess(me), short);
+  const reports = !short && mayOpenReportsHub(me);
+  const workflows = !short && canManageWorkflows(me);
   const name = fullNameOf(me);
   const employee = me?.employee;
   return (
-    <Screen title={t("me")} trailing={<NotificationBell />} testID="me">
+    <Screen title={t("me")} trailing={<TabActions />} testID="me">
       <SectionCard>
         <View style={styles.header}>
           <Avatar name={name} id={employee?.id ?? me?.user.id ?? ""} size={56} />
@@ -591,7 +602,7 @@ export default function Profile() {
         </SectionCard>
       ) : null}
 
-      {hasAdminAreas(me) || workflows || hr.configure || hr.viewOnboarding ? (
+      {!short && (hasAdminAreas(me) || workflows || hr.configure || hr.viewOnboarding) ? (
         <SectionCard title={t("administration")} padded={false} testID="section-administration">
           <ListGroup>
             {areas.organization ? (

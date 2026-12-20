@@ -13,6 +13,8 @@ import {
   renderApp,
   server,
   startMockServer,
+  findNav,
+  reaching,
 } from "./test-utils";
 
 startMockServer();
@@ -165,9 +167,9 @@ const quietBoard = http.get("*/api/v1/attendance/board", () =>
 
 describe("navigation", () => {
   it("shows the Attendance group for what the person may use", async () => {
-    server.use(meHandler(withAtt(TEAM)), ...background(), quietBoard);
+    server.use(meHandler(reaching(withAtt(TEAM))), ...background(), quietBoard);
     renderApp("/");
-    const nav = await screen.findByRole("navigation", { name: "Main navigation" });
+    const nav = await findNav();
     expect(within(nav).getByRole("link", { name: "My attendance" })).toBeTruthy();
     expect(within(nav).getByRole("link", { name: "Team attendance" })).toBeTruthy();
     expect(within(nav).queryByRole("link", { name: "Attendance report" })).toBeNull();
@@ -176,12 +178,14 @@ describe("navigation", () => {
 
   it("offers the report and the settings to those who hold the permissions", async () => {
     server.use(
-      meHandler(withAtt([...TEAM, "attendance.report.view", "attendance.settings.manage"])),
+      meHandler(
+        reaching(withAtt([...TEAM, "attendance.report.view", "attendance.settings.manage"])),
+      ),
       ...background(),
       quietBoard,
     );
     renderApp("/");
-    const nav = await screen.findByRole("navigation", { name: "Main navigation" });
+    const nav = await findNav();
     expect(within(nav).getByRole("link", { name: "Attendance report" })).toBeTruthy();
     expect(within(nav).getByRole("link", { name: "Attendance settings" })).toBeTruthy();
   });
@@ -191,7 +195,7 @@ describe("navigation", () => {
     off.modules = off.modules.filter((m) => m.key !== "attendance");
     server.use(meHandler(off), ...background());
     renderApp("/");
-    const nav = await screen.findByRole("navigation", { name: "Main navigation" });
+    const nav = await findNav();
     expect(within(nav).queryByRole("link", { name: "My attendance" })).toBeNull();
     expect(within(nav).queryByRole("link", { name: "Approvals" })).toBeNull();
   });
@@ -199,7 +203,7 @@ describe("navigation", () => {
   it("gives Approvals to a person while only attendance corrections can be decided", async () => {
     server.use(meHandler(withAtt(MINE)), ...background(0, 1));
     renderApp("/");
-    const nav = await screen.findByRole("navigation", { name: "Main navigation" });
+    const nav = await findNav();
     expect(within(nav).getByRole("link", { name: "Approvals" })).toBeTruthy();
   });
 });
@@ -808,7 +812,7 @@ describe("Home", () => {
   it("shows no attendance cards without the permission", async () => {
     server.use(meHandler(withAtt(MINE)), ...background());
     renderApp("/");
-    await screen.findByRole("navigation", { name: "Main navigation" });
+    await findNav();
     expect(screen.queryByText("Present today")).toBeNull();
   });
 });

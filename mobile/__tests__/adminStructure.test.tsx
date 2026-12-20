@@ -146,7 +146,7 @@ describe("organization actions", () => {
   });
 
   it("offers nothing to a user who cannot manage the structure", async () => {
-    server.me = meBody({ modules });
+    server.me = meBody({ modules, permissions: { "audit.log.view": ["organization"] } });
     await openOrganization();
     await screen.findByTestId("department-ENG");
     expect(screen.queryByTestId("add-department")).toBeNull();

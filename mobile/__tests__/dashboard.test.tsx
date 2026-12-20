@@ -314,7 +314,7 @@ describe("Department and branch pages", () => {
   });
 
   it("explains that people are hidden when the caller cannot view the directory", async () => {
-    server.me = meBody({ modules });
+    server.me = meBody({ modules, permissions: { "audit.log.view": ["organization"] } });
     server.departments = [dept("e", "Engineering", null, "ENG")];
     await app();
     await signIn();

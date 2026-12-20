@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
-import { ADMIN, meHandler, renderApp, server, startMockServer } from "./test-utils";
+import { ADMIN, meHandler, renderApp, server, startMockServer, findNav } from "./test-utils";
 
 startMockServer();
 
@@ -65,7 +65,7 @@ describe("sign-in and session", () => {
     });
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "x" } });
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
-    await screen.findByRole("navigation", { name: "Main navigation" });
+    await findNav();
     expect(tokens).toHaveLength(2);
     expect(tokens[1]).not.toBe(tokens[0]);
   });
@@ -179,7 +179,7 @@ describe("navigation follows /me", () => {
   it("lists only what the user may open", async () => {
     server.use(meHandler({ ...ADMIN, permissions: { "accounts.user.view": ["organization"] } }));
     renderApp();
-    const nav = await screen.findByRole("navigation", { name: "Main navigation" });
+    const nav = await findNav();
     expect(within(nav).getByRole("link", { name: "Users" })).toBeTruthy();
     expect(within(nav).queryByRole("link", { name: "Access levels" })).toBeNull();
     expect(within(nav).queryByRole("link", { name: "Audit log" })).toBeNull();
@@ -189,7 +189,7 @@ describe("navigation follows /me", () => {
   it("hides people when the people module is off, even with the permission", async () => {
     server.use(meHandler({ ...ADMIN, permissions: { "people.employee.view": ["organization"] } }));
     renderApp();
-    const nav = await screen.findByRole("navigation", { name: "Main navigation" });
+    const nav = await findNav();
     expect(within(nav).queryByRole("link", { name: "People" })).toBeNull();
   });
 

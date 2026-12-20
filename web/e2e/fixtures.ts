@@ -38,12 +38,24 @@ export async function signIn(page: Page, email: string, password = PASSWORD): Pr
   await page.getByRole("button", { name: "Sign in" }).click();
 }
 
-export async function signInOk(page: Page, email: string): Promise<void> {
+/** Opens every collapsed menu group (they start closed; the menu tests cover the closing). */
+export async function expandNav(page: Page): Promise<void> {
+  await page.evaluate(() =>
+    document
+      .querySelectorAll<HTMLElement>(
+        'nav[aria-label="Main navigation"] button[aria-expanded="false"]',
+      )
+      .forEach((button) => button.click()),
+  );
+}
+
+export async function signInOk(page: Page, email: string, expand = true): Promise<void> {
   await signIn(page, email);
   // Below 960px the navigation is an off-canvas drawer: present in the page, not on screen.
   // (A closed drawer is hidden from assistive technology, so look for the element itself.)
   await expect(page.locator('nav[aria-label="Main navigation"]')).toBeAttached();
   await expect(page.locator("#main")).toBeVisible();
+  if (expand) await expandNav(page);
 }
 
 export async function signedInPage(
@@ -99,8 +111,25 @@ export async function chooseAction(page: Page, item: string): Promise<void> {
   await page.getByRole("menuitem", { name: item }).click();
 }
 
-export async function goTo(page: Page, name: string): Promise<void> {
+/** Opens the menu group of an entry when the group is collapsed (groups start closed). */
+export async function revealNav(page: Page, name: string): Promise<void> {
   await openNavigation(page);
+  const link = page
+    .getByRole("navigation", { name: "Main navigation" })
+    .getByRole("link", { name, exact: true });
+  const toggle = page
+    .locator('nav[aria-label="Main navigation"] .nav-group')
+    .filter({ has: page.locator("a", { hasText: new RegExp(`^\\s*${name}\\s*\\d*$`) }) })
+    .locator('button[aria-expanded="false"]')
+    .first();
+  // The entry shows in an open group, or its closed group shows a button (a module that has just
+  // been switched on appears only after the session reloads).
+  await expect(link.or(toggle)).toBeVisible();
+  if (!(await link.isVisible())) await toggle.click();
+}
+
+export async function goTo(page: Page, name: string): Promise<void> {
+  await revealNav(page, name);
   await page
     .getByRole("navigation", { name: "Main navigation" })
     .getByRole("link", { name, exact: true })

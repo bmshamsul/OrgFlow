@@ -190,7 +190,11 @@ describe("the Me tab", () => {
   });
 
   it("offers the administration of types and forms to managers", async () => {
-    asUser({ "requisitions.type.manage": ALL, "forms.form.manage": ALL });
+    asUser({
+      "requisitions.type.manage": ALL,
+      "forms.form.manage": ALL,
+      "people.employee.view": ["reports"],
+    });
     await app();
     await go("/profile");
     await screen.findByTestId("open-requisition-types");

@@ -5,6 +5,7 @@ import {
   expect,
   goTo,
   expectAccessible,
+  revealNav,
   PASSWORD,
   chooseAction,
   issueInThePast,
@@ -35,7 +36,8 @@ test("served build carries a strict CSP, keeps no tokens in web storage, and the
   expect(header).not.toContain("unsafe-eval");
   await expect(page.locator('meta[http-equiv="Content-Security-Policy"]')).toHaveCount(1);
   await expectAccessible(page);
-  await signInOk(page, OPERATOR);
+  // The menu remembers a group a person opens by hand; signing in alone stores nothing.
+  await signInOk(page, OPERATOR, false);
   await expect(page.getByRole("heading", { name: /Welcome/ })).toBeVisible();
   const storage = await page.evaluate(() => ({
     local: { ...localStorage },
@@ -508,7 +510,8 @@ test("a session ended by an administrator returns the user to sign-in", async ({
   await page.getByRole("link", { name: "revoked@example.invalid" }).click();
   await chooseAction(page, "Sign out everywhere");
   await expect(page.getByText(/session\(s\) revoked/)).toBeVisible();
-  await goTo(victim, "People");
+  // The next call of the signed-out browser ends in the sign-in page (the bell asks the server).
+  await victim.getByRole("button", { name: /^Notifications/ }).click();
   await expect(victim.getByRole("heading", { name: "Sign in to OrgFlow" })).toBeVisible();
   await expect(victim.getByText("Your session has ended")).toBeVisible();
   await victim.context().close();
@@ -821,8 +824,10 @@ test("an administrator turns Leave on through the Modules page and its areas app
   await toggle.click();
   await expect(toggle).toBeChecked();
   await openNavigation(page);
-  for (const link of ["Approvals", "My leave", "Team leave", "Leave report", "Leave settings"])
+  for (const link of ["Approvals", "My leave", "Team leave", "Leave report", "Leave settings"]) {
+    await revealNav(page, link); // a group that has just appeared starts closed
     await expect(nav.getByRole("link", { name: link, exact: true })).toBeVisible();
+  }
   await goTo(page, "Approval workflows");
   await expect(
     page.getByRole("heading", { name: "Approval workflows", exact: true }),
@@ -1528,8 +1533,10 @@ test("an administrator turns Attendance on, allows web check-in and sets up a sh
     "Team attendance",
     "Attendance report",
     "Attendance settings",
-  ])
+  ]) {
+    await revealNav(page, link); // a group that has just appeared starts closed
     await expect(nav.getByRole("link", { name: link, exact: true })).toBeVisible();
+  }
 
   await goTo(page, "Attendance settings");
   // The page title and the settings card share the name; once the tab has rendered both exist.
@@ -1873,8 +1880,10 @@ test("an administrator turns Payroll on and sets up components and a structure",
     "Payroll runs",
     "Payroll reports",
     "Payroll settings",
-  ])
+  ]) {
+    await revealNav(page, link); // a group that has just appeared starts closed
     await expect(nav.getByRole("link", { name: link, exact: true })).toBeVisible();
+  }
 
   await goTo(page, "Payroll settings");
   await expect(page.getByRole("heading", { name: "Payroll settings", level: 1 })).toBeVisible();
@@ -2215,8 +2224,10 @@ test("an administrator turns the four work modules on and their areas appear", a
     await expect(toggle).toBeChecked();
   }
   await openNavigation(page);
-  for (const link of ["My requisitions", "My tasks", "Projects", "Forms"])
+  for (const link of ["My requisitions", "My tasks", "Projects", "Forms"]) {
+    await revealNav(page, link); // a group that has just appeared starts closed
     await expect(nav.getByRole("link", { name: link, exact: true })).toBeVisible();
+  }
 });
 
 test("HR sets up a purchase requisition type; an employee asks, the manager approves, HR fulfils it", async ({
@@ -2533,8 +2544,10 @@ test("an administrator turns Finance on and its areas appear", async ({ page }) 
     "Budgets",
     "Finance reports",
     "Finance settings",
-  ])
+  ]) {
+    await revealNav(page, link); // a group that has just appeared starts closed
     await expect(nav.getByRole("link", { name: link, exact: true })).toBeVisible();
+  }
 });
 
 let claimUrl = ""; // the claim of the second journey, for the phone-width check
@@ -2894,8 +2907,10 @@ test("an administrator turns Sales on and its areas appear", async ({ page }) =>
     "Invoices",
     "Sales reports",
     "Sales settings",
-  ])
+  ]) {
+    await revealNav(page, link); // a group that has just appeared starts closed
     await expect(nav.getByRole("link", { name: link, exact: true })).toBeVisible();
+  }
 });
 
 test("a representative adds a customer with a contact", async ({ browser, problems }) => {
@@ -3221,8 +3236,10 @@ test("an administrator turns the four communication modules on and their areas a
     await expect(toggle).toBeChecked();
   }
   await openNavigation(page);
-  for (const link of ["Announcements", "Messages", "Documents", "Calendar"])
+  for (const link of ["Announcements", "Messages", "Documents", "Calendar"]) {
+    await revealNav(page, link); // a group that has just appeared starts closed
     await expect(nav.getByRole("link", { name: link, exact: true })).toBeVisible();
+  }
 });
 
 test("HR publishes an announcement to the North branch; a North person acknowledges it; South never sees it", async ({

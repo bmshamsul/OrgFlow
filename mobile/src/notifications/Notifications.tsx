@@ -6,7 +6,17 @@ import {
   notificationsReadAll,
   type Notification,
 } from "@orgflow/api-client";
-import { Bell, CheckCheck } from "lucide-react-native";
+import {
+  Bell,
+  CalendarCheck,
+  CheckCheck,
+  CheckSquare,
+  ListChecks,
+  Megaphone,
+  MessageSquare,
+  Receipt,
+  type LucideIcon,
+} from "lucide-react-native";
 import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
@@ -15,7 +25,8 @@ import { call, errorText } from "../admin/api";
 import { useFeed } from "../admin/paging";
 import { routeForLink } from "../features";
 import { relativeTime } from "../format";
-import { t } from "../strings";
+import { notificationKind, type NotificationKind } from "../menuByNeed";
+import { t, type MessageKey } from "../strings";
 import { fonts, space, useTheme } from "../theme";
 import {
   Button,
@@ -33,13 +44,25 @@ import { useUnread } from "./Unread";
 
 const PAGE_SIZE = 25;
 
+const KINDS: Record<NotificationKind, { icon: LucideIcon; label: MessageKey }> = {
+  approval: { icon: CheckSquare, label: "kindApproval" },
+  leave: { icon: CalendarCheck, label: "kindLeave" },
+  message: { icon: MessageSquare, label: "kindMessage" },
+  announcement: { icon: Megaphone, label: "kindAnnouncement" },
+  task: { icon: ListChecks, label: "kindTask" },
+  payslip: { icon: Receipt, label: "kindPayslip" },
+  other: { icon: Bell, label: "kindOther" },
+};
+
 function Row({ item, onPress }: { item: Notification; onPress: () => void }) {
   const theme = useTheme();
   const unread = item.read_at === null;
+  const kind = KINDS[notificationKind(item.kind)];
+  const KindIcon = kind.icon;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${unread ? `${t("notificationUnread")}. ` : ""}${item.title}. ${item.body}`}
+      accessibilityLabel={`${unread ? `${t("notificationUnread")}. ` : ""}${t(kind.label)}. ${item.title}. ${item.body}`}
       onPress={onPress}
       android_ripple={{ color: theme.ripple }}
       style={[styles.row, unread && { backgroundColor: theme.primarySubtle }]}
@@ -49,6 +72,7 @@ function Row({ item, onPress }: { item: Notification; onPress: () => void }) {
         style={[styles.dot, { backgroundColor: unread ? theme.primary : "transparent" }]}
         testID={unread ? "notification-unread" : undefined}
       />
+      <KindIcon size={20} strokeWidth={1.75} color={theme.textSecondary} />
       <View style={styles.flex}>
         <Txt variant="body" style={unread ? { fontFamily: fonts.semibold } : undefined}>
           {item.title}
@@ -59,6 +83,10 @@ function Row({ item, onPress }: { item: Notification; onPress: () => void }) {
           </Txt>
         ) : null}
         <Txt variant="caption" tone="muted">
+          <Txt variant="caption" tone="muted" testID={`notification-kind-${item.id}`}>
+            {t(kind.label)}
+          </Txt>
+          {" · "}
           {relativeTime(item.created_at)}
         </Txt>
       </View>

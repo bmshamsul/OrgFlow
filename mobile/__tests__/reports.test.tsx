@@ -133,7 +133,11 @@ describe("the Me tab and the hub", () => {
   });
 
   it("lists the reports the server returns and opens one that has a screen", async () => {
-    asUser({ "people.report.view": DEPT, "organization.report.view": DEPT });
+    asUser({
+      "people.report.view": DEPT,
+      "organization.report.view": DEPT,
+      "people.employee.view": ["reports"],
+    });
     await app();
     await go("/profile");
     await fireEvent.press(await screen.findByTestId("open-reports"));

@@ -23,6 +23,8 @@ import {
   renderApp,
   server,
   startMockServer,
+  findNav,
+  reaching,
 } from "./test-utils";
 
 startMockServer();
@@ -327,13 +329,15 @@ describe("line arithmetic (the server's documented table)", () => {
 describe("navigation", () => {
   it("shows each Sales area only with its feature and permission", async () => {
     server.use(
-      meHandler(withSales(["sales.party.view", "sales.quotation.view", "sales.report.view"])),
+      meHandler(
+        reaching(withSales(["sales.party.view", "sales.quotation.view", "sales.report.view"])),
+      ),
       ...background(),
       http.get("*/api/v1/sales/quotations", () => page([])),
       http.get("*/api/v1/sales/invoices", () => page([])),
     );
     renderApp("/");
-    const nav = await screen.findByRole("navigation", { name: "Main navigation" });
+    const nav = await findNav();
     for (const name of ["Customers and vendors", "Quotations", "Sales reports"])
       expect(within(nav).getByRole("link", { name })).toBeTruthy();
     for (const name of ["Invoices", "Sales settings"])
@@ -347,7 +351,7 @@ describe("navigation", () => {
       http.get("*/api/v1/sales/quotations", () => page([])),
     );
     renderApp("/");
-    const nav = await screen.findByRole("navigation", { name: "Main navigation" });
+    const nav = await findNav();
     expect(within(nav).getByRole("link", { name: "Quotations" })).toBeTruthy();
     expect(within(nav).queryByRole("link", { name: "Invoices" })).toBeNull();
   });
@@ -361,9 +365,9 @@ describe("navigation", () => {
   });
 
   it("shows the settings link to someone who manages only tax rates", async () => {
-    server.use(meHandler(withSales(["sales.tax.manage"], [])), ...background());
+    server.use(meHandler(reaching(withSales(["sales.tax.manage"], []))), ...background());
     renderApp("/");
-    const nav = await screen.findByRole("navigation", { name: "Main navigation" });
+    const nav = await findNav();
     expect(within(nav).getByRole("link", { name: "Sales settings" })).toBeTruthy();
   });
 });
@@ -1348,7 +1352,7 @@ describe("home cards", () => {
   it("shows no Sales card without the permission", async () => {
     server.use(meHandler(withSales(["sales.party.view"])), ...background());
     renderApp("/");
-    await screen.findByRole("navigation", { name: "Main navigation" });
+    await findNav();
     expect(screen.queryByRole("heading", { name: "Overdue invoices" })).toBeNull();
   });
 });

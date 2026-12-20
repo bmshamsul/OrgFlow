@@ -5,6 +5,7 @@ export const workStrings = {
 
   navRequisitions: "Requisitions",
   navTasks: "Tasks",
+  navTasksProjects: "Tasks and projects",
   navProjects: "Projects",
   navForms: "Forms",
   homeTasksToday: "My tasks due today",

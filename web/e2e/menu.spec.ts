@@ -107,6 +107,16 @@ async function openDrawer(page: Page): Promise<void> {
   }
 }
 
+/** Opens the group of a menu entry when its group is collapsed (groups start closed). */
+async function revealLink(page: Page, href: string): Promise<void> {
+  const link = page.locator(`nav[aria-label="Main navigation"] a[href="${href}"]`);
+  if (await link.isVisible()) return;
+  await page
+    .locator(`.nav-group:has(a[href="${href}"]) button.nav-group-toggle[aria-expanded="false"]`)
+    .click();
+  await expect(link).toBeVisible();
+}
+
 async function closedDrawer(page: Page): Promise<void> {
   const menu = page.locator("button.topbar-menu");
   if (await menu.isVisible()) await expect(menu).toHaveAttribute("aria-expanded", "false");
@@ -145,7 +155,7 @@ async function walk(browser: Browser, role: string, width: number): Promise<void
   page.setDefaultTimeout(15_000);
   const consoleProblems: string[] = [];
   watch(page, consoleProblems);
-  await signInOk(page, `${role}@example.invalid`);
+  await signInOk(page, `${role}@example.invalid`, false);
   await settle(page);
   const found: string[] = [];
   const narrow = width <= 480;
@@ -156,6 +166,7 @@ async function walk(browser: Browser, role: string, width: number): Promise<void
   for (const href of nav) {
     await openDrawer(page);
     const before = await title(page);
+    await revealLink(page, href);
     await page.locator(`nav[aria-label="Main navigation"] a[href="${href}"]`).click();
     await expect(page).toHaveURL(
       new RegExp(`${href === "/" ? "/$" : href.replace(/\//g, "\\/")}(\\?.*)?$`),
@@ -209,4 +220,94 @@ test.describe("every menu entry opens a page", () => {
       });
     }
   }
+});
+
+// Menus by need (PO plan 2026-12-19): a person whose rights stop at their own record has a short
+// menu; managers and administrators keep the full one. Menus only hide: the server decides.
+const HIDDEN_FROM_STAFF = [
+  "/employees",
+  "/org-chart",
+  "/departments",
+  "/branches",
+  "/reports",
+  "/leave/team",
+  "/leave/report",
+  "/leave/settings",
+  "/attendance/team",
+  "/attendance/report",
+  "/attendance/settings",
+  "/payroll/runs",
+  "/payroll/settings",
+  "/requisitions/team",
+  "/tasks/team",
+  "/forms/manage",
+  "/finance/expenses/team",
+  "/finance/budgets",
+  "/finance/settings",
+  "/sales/settings",
+  "/organization",
+  "/users",
+  "/roles",
+  "/modules",
+  "/audit",
+  "/login-history",
+  "/settings/hr",
+  "/settings/approvals",
+  "/settings/jobs",
+];
+
+test.describe("the menu by need", () => {
+  async function menu(browser: Browser, role: string): Promise<{ links: string[]; page: Page }> {
+    const context = await browser.newContext({ viewport: { width: 1366, height: 800 } });
+    const page = await context.newPage();
+    watch(page, []);
+    await signInOk(page, `${role}@example.invalid`, false);
+    await settle(page);
+    return { links: await hrefs(page, 'nav[aria-label="Main navigation"] a'), page };
+  }
+
+  test("an ordinary employee has the short menu", async ({ browser }) => {
+    const { links, page } = await menu(browser, "role-staff");
+    for (const href of HIDDEN_FROM_STAFF) expect(links, href).not.toContain(href);
+    for (const href of ["/", "/my-hr", "/leave", "/attendance", "/messaging", "/announcements"])
+      expect(links, href).toContain(href);
+    await expect(page.getByRole("button", { name: "Settings" })).toHaveCount(0);
+    // The top bar shortcuts and the bell stand beside the account menu.
+    await expect(page.locator('.topbar a[href="/messaging"]')).toBeVisible();
+    await expect(page.locator('.topbar a[href="/announcements"]')).toBeVisible();
+    // A hidden page still opens when the server allows it (the menu only hides).
+    await page.goto("/departments");
+    await expect(page.locator("#main h1").first()).toBeVisible();
+    await page.context().close();
+  });
+
+  for (const role of ["role-linemanager", "role-head", "role-hr", "role-admin"]) {
+    test(`${role} keeps the full menu`, async ({ browser }) => {
+      const { links, page } = await menu(browser, role);
+      if (role === "role-admin") {
+        for (const href of ["/departments", "/branches", "/users", "/roles", "/modules", "/audit"])
+          expect(links, href).toContain(href);
+        await expect(page.getByRole("button", { name: "Settings" })).toBeVisible();
+      } else {
+        for (const href of ["/employees", "/org-chart", "/departments", "/branches", "/leave/team"])
+          expect(links, href).toContain(href);
+      }
+      await page.context().close();
+    });
+  }
+
+  test("groups open and close with their buttons and are remembered", async ({ browser }) => {
+    const { page } = await menu(browser, "role-linemanager");
+    const group = page.getByRole("button", { name: "Time off", exact: true });
+    await expect(group).toHaveAttribute("aria-expanded", "false");
+    await group.click();
+    await expect(group).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByRole("link", { name: "My leave", exact: true })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Time off", exact: true })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    await page.context().close();
+  });
 });

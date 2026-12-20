@@ -13,6 +13,8 @@ import {
   renderApp,
   server,
   startMockServer,
+  findNav,
+  reaching,
 } from "./test-utils";
 import { currentMonth, recentMonths, warningText } from "./payrollData";
 
@@ -194,9 +196,12 @@ const ERROR = (code: string, message: string, status = 400, details: unknown[] =
 
 describe("navigation", () => {
   it("shows the Payroll group for what the person may use", async () => {
-    server.use(meHandler(withPay(["payroll.run.view", "payroll.report.view"])), ...background());
+    server.use(
+      meHandler(reaching(withPay(["payroll.run.view", "payroll.report.view"]))),
+      ...background(),
+    );
     renderApp("/");
-    const nav = await screen.findByRole("navigation", { name: "Main navigation" });
+    const nav = await findNav();
     expect(within(nav).getByRole("link", { name: /^Payroll$/ })).toBeTruthy();
     expect(within(nav).getByRole("link", { name: "Payroll runs" })).toBeTruthy();
     expect(within(nav).getByRole("link", { name: "Payroll reports" })).toBeTruthy();
@@ -212,18 +217,18 @@ describe("navigation", () => {
     off.modules = off.modules.filter((m) => m.key !== "payroll");
     server.use(meHandler(off), ...background());
     renderApp("/");
-    const nav = await screen.findByRole("navigation", { name: "Main navigation" });
+    const nav = await findNav();
     expect(within(nav).queryByRole("link", { name: "Payroll runs" })).toBeNull();
     expect(within(nav).queryByRole("link", { name: "My payslips" })).toBeNull();
   });
 
   it("hides what a turned-off feature covers", async () => {
     server.use(
-      meHandler(withPay(ALL, {}, ["payroll.structures", "payroll.payslips"])),
+      meHandler(reaching(withPay(ALL, {}, ["payroll.structures", "payroll.payslips"]))),
       ...background(),
     );
     renderApp("/");
-    const nav = await screen.findByRole("navigation", { name: "Main navigation" });
+    const nav = await findNav();
     expect(within(nav).getByRole("link", { name: "Payroll settings" })).toBeTruthy();
     expect(within(nav).queryByRole("link", { name: "Payroll runs" })).toBeNull();
     expect(within(nav).queryByRole("link", { name: "Payroll imports" })).toBeNull();

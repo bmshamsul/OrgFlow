@@ -42,3 +42,54 @@ export function featureOn(me: Me | null | undefined, module: string, feature: st
     me?.modules.find((m) => m.key === module)?.features.includes(`${module}.${feature}`),
   );
 }
+
+/** The built-in Administrator level (usability only). */
+export const ADMINISTRATOR_KEY = "administrator";
+
+/**
+ * Permissions of the reviewed management list (backend accounts/baseline.py
+ * ``MANAGEMENT_PERMISSIONS``). Keep in step with ``mobile/src/admin/permissions.ts``.
+ */
+export const MANAGEMENT_PERMISSIONS: readonly string[] = [
+  "organization.profile.update",
+  "organization.settings.manage",
+  "organization.department.manage",
+  "organization.branch.manage",
+  "people.employee.create",
+  "people.employee.update",
+  "people.employee.deactivate",
+  "people.employee.transfer",
+  "accounts.user.view",
+  "accounts.user.create",
+  "accounts.user.update",
+  "accounts.user.activate",
+  "accounts.user.reset_password",
+  "accounts.user.link_employee",
+  "accounts.session.revoke",
+  "accounts.role.view",
+  "accounts.role.manage",
+  "accounts.user.assign_role",
+  "accounts.admin_role.assign",
+  "accounts.role.grant_sensitive",
+  "accounts.sensitive_access.view",
+  "modules.config.manage",
+  "approvals.workflow.manage",
+  "audit.log.view",
+  "audit.login_history.view",
+  "jobs.failed.view",
+  "jobs.failed.retry",
+];
+
+/**
+ * Whether the person's rights reach further than their own record: the menu is short for everyone
+ * else. People view at any scope but "own", structure or settings management, any management
+ * permission, or the Owner or Administrator level. Menus only hide entries; the server decides.
+ */
+export function reachBeyondOwn(me: Me | null | undefined): boolean {
+  if (!me) return false;
+  if (me.roles.some((r) => r.system_key === OWNER_KEY || r.system_key === ADMINISTRATOR_KEY)) {
+    return true;
+  }
+  if ((me.permissions["people.employee.view"] ?? []).some((scope) => scope !== "own")) return true;
+  return MANAGEMENT_PERMISSIONS.some((code) => (me.permissions[code]?.length ?? 0) > 0);
+}

@@ -266,6 +266,7 @@ describe("the Me tab", () => {
 
   it("offers the officer pages to a finance officer", async () => {
     asUser({
+      "people.employee.view": ["reports"],
       "finance.expense.view": ALL,
       "finance.reimbursement.manage": ALL,
       "finance.advance.view": ALL,

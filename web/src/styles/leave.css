@@ -203,6 +203,11 @@
 .notification-unread .notification-dot {
   background: var(--primary);
 }
+.notification-kind {
+  flex: none;
+  margin-top: 2px;
+  color: var(--text-muted);
+}
 .notification-text {
   display: grid;
   gap: 2px;

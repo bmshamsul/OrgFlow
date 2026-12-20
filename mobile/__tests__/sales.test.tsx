@@ -150,6 +150,7 @@ describe("the Me tab", () => {
 
   it("offers every entry to a sales manager", async () => {
     asUser({
+      "people.employee.view": ["reports"],
       "sales.party.view": ORGWIDE,
       "sales.quotation.view": ORGWIDE,
       "sales.invoice.view": ORGWIDE,

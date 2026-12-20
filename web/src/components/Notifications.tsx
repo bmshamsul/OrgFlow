@@ -6,18 +6,52 @@ import {
   type Notification,
 } from "@orgflow/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell, CheckCheck } from "lucide-react";
+import {
+  Bell,
+  CalendarCheck,
+  CheckCheck,
+  CheckSquare,
+  ListChecks,
+  Megaphone,
+  MessageSquare,
+  Receipt,
+  type LucideIcon,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 
 import { call } from "../api";
-import { t } from "../strings";
+import { t, type MessageKey } from "../strings";
 import { RelativeTime } from "./ui";
 
 /** A link from the server is followed only when it is a path inside this app. */
 export function internalPath(link: string): string | null {
   return link.startsWith("/") && !link.startsWith("//") && !link.includes("\\") ? link : null;
 }
+
+export type NotificationKind =
+  "approval" | "leave" | "message" | "announcement" | "task" | "payslip" | "other";
+
+/** The group a notification belongs to, from the server's kind ("announcements.published"). */
+export function notificationKind(kind: string): NotificationKind {
+  if (kind.startsWith("approval.")) return "approval";
+  if (kind.startsWith("leave.")) return "leave";
+  if (kind.startsWith("messaging.")) return "message";
+  if (kind.startsWith("announcements.")) return "announcement";
+  if (/^(tasks|projects|requisitions)\./.test(kind)) return "task";
+  if (kind.startsWith("payroll.")) return "payslip";
+  return "other";
+}
+
+const KINDS: Record<NotificationKind, { icon: LucideIcon; label: MessageKey }> = {
+  approval: { icon: CheckSquare, label: "kindApproval" },
+  leave: { icon: CalendarCheck, label: "kindLeave" },
+  message: { icon: MessageSquare, label: "kindMessage" },
+  announcement: { icon: Megaphone, label: "kindAnnouncement" },
+  task: { icon: ListChecks, label: "kindTask" },
+  payslip: { icon: Receipt, label: "kindPayslip" },
+  other: { icon: Bell, label: "kindOther" },
+};
 
 export function useUnreadCount(enabled = true) {
   return useQuery({
@@ -50,6 +84,8 @@ export function NotificationItem({ item, onOpen }: { item: Notification; onOpen?
   const { read } = useNotificationActions();
   const target = internalPath(item.link);
   const unread = item.read_at === null;
+  const kind = KINDS[notificationKind(item.kind)];
+  const KindIcon = kind.icon;
   const open = () => {
     if (unread) read.mutate(item.id);
     onOpen?.();
@@ -59,6 +95,7 @@ export function NotificationItem({ item, onOpen }: { item: Notification; onOpen?
     <li className={`notification${unread ? " notification-unread" : ""}`}>
       <button type="button" className="notification-main" onClick={open}>
         <span className="notification-dot" aria-hidden="true" />
+        <KindIcon size={18} aria-hidden="true" className="notification-kind" />
         <span className="notification-text">
           <span className="notification-title">
             {item.title}
@@ -66,6 +103,8 @@ export function NotificationItem({ item, onOpen }: { item: Notification; onOpen?
           </span>
           {item.body ? <span className="notification-body">{item.body}</span> : null}
           <span className="notification-time">
+            <span data-testid="notification-kind">{t(kind.label)}</span>
+            {" · "}
             <RelativeTime value={item.created_at} />
           </span>
         </span>

@@ -14,6 +14,8 @@ import {
   renderApp,
   server,
   startMockServer,
+  findNav,
+  reaching,
 } from "./test-utils";
 import { activeFields, draftFrom, valuesPayload, type FieldDef } from "./workData";
 
@@ -148,17 +150,19 @@ describe("navigation", () => {
   it("shows each area only while its module is on and the person may use it", async () => {
     server.use(
       meHandler(
-        withWork([
-          "requisitions.request.create",
-          "tasks.task.create",
-          "forms.submission.create",
-          "tasks.task.view",
-        ]),
+        reaching(
+          withWork([
+            "requisitions.request.create",
+            "tasks.task.create",
+            "forms.submission.create",
+            "tasks.task.view",
+          ]),
+        ),
       ),
       ...background(),
     );
     renderApp("/");
-    const nav = await screen.findByRole("navigation", { name: "Main navigation" });
+    const nav = await findNav();
     expect(within(nav).getByRole("link", { name: "My requisitions" })).toBeTruthy();
     expect(within(nav).getByRole("link", { name: "My tasks" })).toBeTruthy();
     expect(within(nav).getByRole("link", { name: "Team tasks" })).toBeTruthy();
@@ -174,7 +178,7 @@ describe("navigation", () => {
       ...background(),
     );
     renderApp("/");
-    const nav = await screen.findByRole("navigation", { name: "Main navigation" });
+    const nav = await findNav();
     expect(within(nav).getByRole("link", { name: "My tasks" })).toBeTruthy();
     expect(within(nav).queryByRole("link", { name: "My requisitions" })).toBeNull();
     expect(within(nav).queryByRole("link", { name: "Projects" })).toBeNull();
@@ -186,7 +190,7 @@ describe("navigation", () => {
       ...background(),
     );
     renderApp("/");
-    const nav = await screen.findByRole("navigation", { name: "Main navigation" });
+    const nav = await findNav();
     expect(within(nav).getByRole("link", { name: "Approvals" })).toBeTruthy();
   });
 

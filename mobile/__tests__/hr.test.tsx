@@ -557,6 +557,7 @@ describe("field settings", () => {
   });
 
   it("is offered under Administration only with hr.field.manage", async () => {
+    asUser({ "hr.field.manage": all, "people.employee.view": ["reports"] });
     await app();
     await fireEvent.press(await screen.findByTestId("section-profile"));
     expect(await screen.findByTestId("admin-hr-fields")).toBeTruthy();

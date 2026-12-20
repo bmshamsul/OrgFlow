@@ -1,7 +1,7 @@
 /** Strings of Phase 2 P2-A: notifications, approvals and Leave. */
 export const leaveStrings = {
   // navigation
-  navLeave: "Leave",
+  navLeave: "Time off",
   approvals: "Approvals",
   myLeave: "My leave",
   teamLeave: "Team leave",
@@ -46,6 +46,13 @@ export const leaveStrings = {
   "status.blocked": "Blocked",
   // notifications
   latestNotifications: "Latest notifications",
+  kindApproval: "Approval",
+  kindLeave: "Time off",
+  kindMessage: "Message",
+  kindAnnouncement: "Announcement",
+  kindTask: "Task",
+  kindPayslip: "Payslip",
+  kindOther: "Update",
   notificationsUnread: "Notifications, {count} unread",
   notificationsDescription: "What happened that needs your attention.",
   pushTitle: "Push notifications",

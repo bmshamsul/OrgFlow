@@ -151,7 +151,7 @@ for email, name, person, role, branch, department in (
     UserRole.objects.create(user=user, role=role)
 # Reports journey (Phase 8): the manager also heads their department for the reports hub (union with
 # the levels above): the employee report and the department report, both limited to the department.
-report_head = leave_role('E2E report head', [('organization.report.view', 'department'), ('people.report.view', 'department')])
+report_head = leave_role('E2E report head', [('organization.report.view', 'department'), ('people.report.view', 'department'), ('people.employee.view', 'department')])
 UserRole.objects.create(user=User.objects.get(email='manager@example.invalid'), role=report_head)
 # Menu journey (polish): one account per working role, using the real access levels of the demo
 # company (seed_demo_company.LEVELS), each linked to an employee of its own that has no other

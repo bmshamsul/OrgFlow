@@ -29,7 +29,7 @@ import { OverdueInvoicesCard } from "../../../src/sales/HomeCard";
 import { MyTasksTodayCard } from "../../../src/work/HomeCard";
 import { AwayTodayCard, MyLeaveCard, PendingApprovalsCard } from "../../../src/leave/HomeCards";
 import { accessFor } from "../../../src/navigation";
-import { NotificationBell } from "../../../src/notifications/NotificationBell";
+import { TabActions } from "../../../src/comm/TopShortcuts";
 import { useSession } from "../../../src/SessionContext";
 import { t } from "../../../src/strings";
 import { space, useTheme } from "../../../src/theme";
@@ -77,15 +77,19 @@ export default function Home() {
     let active = true;
     if (!access.directory) return undefined;
     // Every call is best effort: the page still works from /me when one fails.
-    const jobs: Promise<unknown>[] = [
-      employeesSummary()
-        .then((r) => {
-          if (!active) return;
-          setSummary(r.data ?? null);
-          setSummaryFailed(!r.data);
-        })
-        .catch(() => active && setSummaryFailed(true)),
-    ];
+    const jobs: Promise<unknown>[] = [];
+    // The workforce numbers are for people whose rights reach beyond their own record.
+    if (access.reach) {
+      jobs.push(
+        employeesSummary()
+          .then((r) => {
+            if (!active) return;
+            setSummary(r.data ?? null);
+            setSummaryFailed(!r.data);
+          })
+          .catch(() => active && setSummaryFailed(true)),
+      );
+    }
     if (employeeId) {
       jobs.push(
         employeesGet({ path: { employee_id: employeeId } })
@@ -102,7 +106,7 @@ export default function Home() {
     return () => {
       active = false;
     };
-  }, [employeeId, access.directory, attempt]);
+  }, [employeeId, access.directory, access.reach, attempt]);
 
   const refresh = useCallback(() => {
     setRefreshing(true);
@@ -143,7 +147,7 @@ export default function Home() {
   return (
     <Screen
       title={greetingFor(firstNameOf(me))}
-      trailing={<NotificationBell />}
+      trailing={<TabActions />}
       subtitle={dateLine()}
       refreshing={refreshing}
       onRefresh={access.directory ? refresh : undefined}
@@ -160,7 +164,9 @@ export default function Home() {
       <MyOpenClaimsCard />
       <OverdueInvoicesCard />
 
-      {access.directory ? <Dashboard summary={summary} failed={summaryFailed} /> : null}
+      {access.directory && access.reach ? (
+        <Dashboard summary={summary} failed={summaryFailed} />
+      ) : null}
 
       <SectionCard title={t("you")} padded={false}>
         {employeeId && access.directory ? (
@@ -212,7 +218,7 @@ export default function Home() {
 
       <SectionCard title={t("shortcuts")} padded={false}>
         <ListGroup>
-          {access.directory ? (
+          {access.directory && access.reach ? (
             <ListRow
               icon={ListTree}
               title={t("orgChart")}
@@ -221,7 +227,7 @@ export default function Home() {
               testID="shortcut-org-chart"
             />
           ) : null}
-          {access.directory ? (
+          {access.directory && access.reach ? (
             <ListRow
               icon={Search}
               title={t("findPeople")}
@@ -230,7 +236,7 @@ export default function Home() {
               testID="shortcut-directory"
             />
           ) : null}
-          {access.structure ? (
+          {access.structure && access.reach ? (
             <ListRow
               icon={Network}
               title={t("viewStructure")}

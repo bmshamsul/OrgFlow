@@ -224,7 +224,10 @@ describe("organization settings", () => {
   });
 
   it("is read-only with only the view permission", async () => {
-    server.me = meBody({ modules, permissions: { "organization.profile.view": all } });
+    server.me = meBody({
+      modules,
+      permissions: { "organization.profile.view": all, "people.employee.view": ["reports"] },
+    });
     await openArea("admin-organization");
     await screen.findByText("Example Ltd");
     expect(screen.queryByTestId("org-save")).toBeNull();

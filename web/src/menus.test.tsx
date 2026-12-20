@@ -1,0 +1,353 @@
+/** Menus by need: the short menu, collapsible groups, top-bar shortcuts and notification kinds. */
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
+import { describe, expect, it } from "vitest";
+import type { Me } from "@orgflow/api-client";
+
+import { notificationKind } from "./components/Notifications";
+import { reachBeyondOwn } from "./permissions";
+import {
+  ADMIN,
+  background,
+  csrf,
+  meHandler,
+  page,
+  renderApp,
+  server,
+  startMockServer,
+} from "./test-utils";
+
+startMockServer();
+
+const FEATURES: Record<string, string[]> = {
+  leave: ["leave.types", "leave.applications", "leave.balances", "leave.reports"],
+  attendance: ["attendance.checkin", "attendance.shifts", "attendance.reports"],
+  payroll: ["payroll.structures", "payroll.runs", "payroll.payslips", "payroll.reports"],
+  tasks: ["tasks.tasks", "tasks.reports"],
+  forms: ["forms.forms", "forms.submissions"],
+  announcements: ["announcements.announcements"],
+  messaging: ["messaging.direct", "messaging.groups"],
+  documents: ["documents.folders"],
+  calendar: ["calendar.events"],
+  hr: ["hr.profiles"],
+};
+
+function person(permissions: Record<string, string[]>, over: Partial<Me> = {}): Me {
+  return {
+    ...ADMIN,
+    user: { ...ADMIN.user, id: "u-test", display_name: "Asha Rahman" },
+    employee: { id: "e1", employee_code: "E1", full_name: "Asha Rahman", job_title: "Engineer" },
+    roles: [],
+    permissions,
+    modules: [
+      { key: "organization", features: [] },
+      { key: "people", features: [] },
+      { key: "accounts", features: [] },
+      { key: "notifications", features: ["notifications.in-app", "notifications.push"] },
+      { key: "approvals", features: [] },
+      ...Object.entries(FEATURES).map(([key, features]) => ({ key, features })),
+    ],
+    ...over,
+  };
+}
+
+const OWN = ["own"];
+/** What an ordinary employee holds: only their own things. */
+const STAFF: Record<string, string[]> = {
+  "people.employee.view": OWN,
+  "leave.application.apply": OWN,
+  "leave.application.view": OWN,
+  "leave.report.view": OWN,
+  "attendance.record.checkin": OWN,
+  "attendance.record.view": OWN,
+  "attendance.report.view": OWN,
+  "tasks.task.create": OWN,
+  "tasks.task.view": OWN,
+  "tasks.report.view": OWN,
+  "forms.submission.create": OWN,
+  "forms.submission.view": OWN,
+  "announcements.announcement.view": OWN,
+  "messaging.message.send": OWN,
+  "organization.profile.view": ["organization"],
+};
+const MANAGER = {
+  ...STAFF,
+  "people.employee.view": ["reports"],
+  "leave.application.view": ["reports"],
+};
+
+const summaries = (announcements = 0, messages = 0) => [
+  http.get("*/api/v1/announcements/summary", () =>
+    HttpResponse.json({ unread: announcements, to_acknowledge: 0 }),
+  ),
+  http.get("*/api/v1/messaging/summary", () =>
+    HttpResponse.json({ unread_messages: messages, unread_conversations: messages ? 1 : 0 }),
+  ),
+];
+
+async function mainNav() {
+  return screen.findByRole("navigation", { name: "Main navigation" });
+}
+const names = (nav: HTMLElement) =>
+  within(nav)
+    .queryAllByRole("link")
+    .map((a) => a.textContent?.trim() ?? "");
+async function openAll(nav: HTMLElement) {
+  for (const toggle of within(nav).queryAllByRole("button", { expanded: false })) {
+    fireEvent.click(toggle);
+  }
+}
+
+describe("reachBeyondOwn", () => {
+  it("is false for nobody and for someone whose rights stop at their own record", () => {
+    expect(reachBeyondOwn(null)).toBe(false);
+    expect(reachBeyondOwn(person(STAFF))).toBe(false);
+    expect(reachBeyondOwn(person({}))).toBe(false);
+  });
+
+  it("is true for people view beyond own, structure or settings management, or any management right", () => {
+    expect(reachBeyondOwn(person({ "people.employee.view": ["reports"] }))).toBe(true);
+    expect(reachBeyondOwn(person({ "people.employee.view": ["own", "department"] }))).toBe(true);
+    for (const code of [
+      "organization.department.manage",
+      "organization.branch.manage",
+      "organization.settings.manage",
+      "audit.log.view",
+      "accounts.role.manage",
+    ]) {
+      expect(reachBeyondOwn(person({ ...STAFF, [code]: ["organization"] })), code).toBe(true);
+    }
+  });
+
+  it("is true for the Owner and Administrator levels", () => {
+    const level = (system_key: string) =>
+      person(STAFF, {
+        roles: [{ id: "r", name: system_key, system_key } as Me["roles"][number]],
+      });
+    expect(reachBeyondOwn(level("owner"))).toBe(true);
+    expect(reachBeyondOwn(level("administrator"))).toBe(true);
+    expect(reachBeyondOwn(level("custom"))).toBe(false);
+  });
+});
+
+describe("the menu by need", () => {
+  it("is short for an ordinary employee", async () => {
+    server.use(meHandler(person(STAFF)), ...background(), ...summaries());
+    renderApp("/account");
+    const nav = await mainNav();
+    await openAll(nav);
+    const shown = names(nav);
+    expect(shown).toEqual(
+      expect.arrayContaining([
+        "Home",
+        "Announcements",
+        "Messages",
+        "Documents",
+        "Calendar",
+        "My leave",
+        "My attendance",
+        "My tasks",
+        "Forms",
+      ]),
+    );
+    for (const hidden of [
+      "People",
+      "Org chart",
+      "Departments",
+      "Branches",
+      "Reports",
+      "Team leave",
+      "Leave report",
+      "Team attendance",
+      "Attendance report",
+      "Team tasks",
+      "Task report",
+      "Form submissions",
+      "Organization",
+      "Users",
+    ]) {
+      expect(shown, hidden).not.toContain(hidden);
+    }
+    expect(within(nav).queryByRole("button", { name: "Settings" })).toBeNull();
+  });
+
+  it("is the full menu for a manager", async () => {
+    server.use(meHandler(person(MANAGER)), ...background(), ...summaries());
+    renderApp("/account");
+    const nav = await mainNav();
+    await openAll(nav);
+    const shown = names(nav);
+    for (const label of ["People", "Org chart", "Departments", "Branches", "Team leave"]) {
+      expect(shown, label).toContain(label);
+    }
+  });
+
+  it("is the full menu, with Settings, for an administrator", async () => {
+    server.use(meHandler(ADMIN), ...background(), ...summaries());
+    renderApp("/account");
+    const nav = await mainNav();
+    await openAll(nav);
+    const shown = names(nav);
+    for (const label of ["Departments", "Branches", "Users", "Access levels"]) {
+      expect(shown, label).toContain(label);
+    }
+    expect(within(nav).getByRole("button", { name: "Settings" })).toBeTruthy();
+  });
+
+  it("calls the leave group Time off", async () => {
+    server.use(meHandler(person(STAFF)), ...background(), ...summaries());
+    renderApp("/account");
+    const nav = await mainNav();
+    expect(within(nav).getByRole("button", { name: "Time off" })).toBeTruthy();
+    expect(within(nav).queryByRole("button", { name: "Leave" })).toBeNull();
+  });
+});
+
+describe("collapsible groups", () => {
+  it("starts closed, opens with the button and is remembered for the person", async () => {
+    server.use(meHandler(person(STAFF)), ...background(), ...summaries());
+    const view = renderApp("/account");
+    const nav = await mainNav();
+    const toggle = within(nav).getByRole("button", { name: "Time off" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(within(nav).queryByRole("link", { name: "My leave" })).toBeNull();
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(within(nav).getByRole("link", { name: "My leave" })).toBeTruthy();
+    expect(JSON.parse(localStorage.getItem("orgflow.nav.u-test") ?? "{}")).toEqual({
+      navLeave: true,
+    });
+    view.unmount();
+
+    renderApp("/account");
+    const again = await mainNav();
+    await waitFor(() =>
+      expect(
+        within(again).getByRole("button", { name: "Time off" }).getAttribute("aria-expanded"),
+      ).toBe("true"),
+    );
+    fireEvent.click(within(again).getByRole("button", { name: "Time off" }));
+    await waitFor(() =>
+      expect(JSON.parse(localStorage.getItem("orgflow.nav.u-test") ?? "{}")).toEqual({
+        navLeave: false,
+      }),
+    );
+  });
+
+  it("opens the group of the current page", async () => {
+    server.use(
+      meHandler(person(STAFF)),
+      ...background(),
+      ...summaries(),
+      http.get("*/api/v1/leave/balances", () => page([])),
+      http.get("*/api/v1/leave/applications", () => page([])),
+      http.get("*/api/v1/leave/types", () => page([])),
+      http.get("*/api/v1/leave/me/applications", () => page([])),
+      http.get("*/api/v1/leave/me/balances", () => HttpResponse.json({ year: 2026, results: [] })),
+      http.get("*/api/v1/leave/holidays", () => page([])),
+    );
+    renderApp("/leave");
+    const nav = await mainNav();
+    expect(
+      within(nav).getByRole("button", { name: "Time off" }).getAttribute("aria-expanded"),
+    ).toBe("true");
+    expect(
+      within(nav).getByRole("button", { name: "Attendance" }).getAttribute("aria-expanded"),
+    ).toBe("false");
+  });
+});
+
+describe("top bar shortcuts", () => {
+  it("shows Messages and Announcements with their unread counts", async () => {
+    server.use(meHandler(person(STAFF)), ...background(), ...summaries(3, 7));
+    renderApp("/account");
+    const messages = await screen.findByRole("link", { name: "Messages, 7 unread" });
+    expect(messages.getAttribute("href")).toBe("/messaging");
+    const announcements = await screen.findByRole("link", { name: "Announcements, 3 unread" });
+    expect(announcements.getAttribute("href")).toBe("/announcements");
+    expect(within(messages).getByText("7")).toBeTruthy();
+  });
+
+  it("shows no count while nothing is unread", async () => {
+    server.use(meHandler(person(STAFF)), ...background(), ...summaries(0, 0));
+    renderApp("/account");
+    expect(await screen.findByRole("link", { name: "Messages" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Announcements" })).toBeTruthy();
+  });
+
+  it("leaves them out when the module or the right is missing", async () => {
+    const me = person(STAFF);
+    const { "messaging.message.send": _drop, ...rest } = me.permissions;
+    void _drop;
+    me.permissions = rest;
+    me.modules = me.modules.filter((m) => m.key !== "announcements");
+    server.use(meHandler(me), ...background(), ...summaries(1, 1));
+    renderApp("/account");
+    await screen.findByRole("button", { name: "Notifications" });
+    expect(screen.queryByRole("link", { name: /^Messages/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /^Announcements/ })).toBeNull();
+  });
+});
+
+describe("notification kinds", () => {
+  it("groups the server's kinds", () => {
+    expect(notificationKind("approval.requested")).toBe("approval");
+    expect(notificationKind("leave.notice")).toBe("leave");
+    expect(notificationKind("messaging.message")).toBe("message");
+    expect(notificationKind("announcements.published")).toBe("announcement");
+    expect(notificationKind("tasks.assigned")).toBe("task");
+    expect(notificationKind("requisitions.fulfilled")).toBe("task");
+    expect(notificationKind("payroll.payslip_published")).toBe("payslip");
+    expect(notificationKind("calendar.invited")).toBe("other");
+  });
+
+  it("labels each item in the bell, marks it read on opening and follows its link", async () => {
+    const read: string[] = [];
+    const item = (id: string, kind: string, title: string, link: string) => ({
+      id,
+      kind,
+      title,
+      body: "",
+      link,
+      source_module: "x",
+      subject_type: "",
+      subject_id: "",
+      read_at: null,
+      created_at: "2026-12-10T08:00:00Z",
+    });
+    server.use(
+      meHandler(person(STAFF)),
+      ...background(1),
+      ...summaries(),
+      http.get("*/api/v1/notifications", () =>
+        page([
+          item("n1", "announcements.published", "Office closed on Friday", "/announcements/a1"),
+          item("n2", "payroll.payslip_published", "Payslip ready", "/payroll/payslips/p1"),
+        ]),
+      ),
+      http.post("*/api/v1/notifications/n1/read", () => {
+        read.push("n1");
+        return HttpResponse.json({});
+      }),
+      http.get("*/api/v1/announcements/a1", () =>
+        HttpResponse.json(
+          { error: { code: "NOT_FOUND", message: "x", details: [], request_id: "r" } },
+          { status: 404 },
+        ),
+      ),
+      csrf,
+    );
+    renderApp("/account");
+    fireEvent.click(await screen.findByRole("button", { name: "Notifications, 1 unread" }));
+    const panel = await screen.findByRole("region", { name: "Latest notifications" });
+    const labels = (await within(panel).findAllByTestId("notification-kind")).map(
+      (n) => n.textContent,
+    );
+    expect(labels).toEqual(["Announcement", "Payslip"]);
+    fireEvent.click(within(panel).getAllByRole("button", { name: /Office closed on Friday/ })[0]!);
+    await waitFor(() => expect(read).toEqual(["n1"]));
+    await waitFor(() =>
+      expect(screen.queryByRole("region", { name: "Latest notifications" })).toBeNull(),
+    );
+  });
+});

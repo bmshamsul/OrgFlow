@@ -30,6 +30,7 @@ import {
   LayoutDashboard,
   LogOut,
   MapPin,
+  ChevronDown,
   Megaphone,
   MessageSquare,
   FolderOpen,
@@ -51,7 +52,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 
 import { call } from "../api";
 import markImage from "../assets/brand/mark-128.png";
@@ -72,7 +73,7 @@ import { mayInvoices, mayParties, mayQuotations, mayReports, maySettings } from 
 import { mayOpenReportsHub } from "../reportsData";
 import { mayViewRuns, payrollOn } from "../payrollData";
 import { approvalsAvailable, usePendingApprovals, useApprovalsAvailable } from "../leaveData";
-import { can, featureOn, moduleOn } from "../permissions";
+import { can, featureOn, moduleOn, reachBeyondOwn } from "../permissions";
 import { useSession } from "../session";
 import { t, type MessageKey } from "../strings";
 import { Avatar, PersonCell } from "./Avatar";
@@ -89,6 +90,8 @@ type Item = {
   badge?: number;
   /** What a screen reader hears for the badge (the default counts decisions waiting). */
   badgeLabel?: MessageKey;
+  /** Reaches other people's records, a team, a report or a setting: not in the short menu. */
+  wide?: boolean;
 };
 type Group = { label: MessageKey | null; items: Item[] };
 
@@ -99,37 +102,43 @@ export function navigation(
 ): Group[] {
   const leave = moduleOn(me, "leave");
   const approvals = approvalsAvailable(me);
-  return [
+  const short = !reachBeyondOwn(me);
+  const groups: Group[] = [
     {
       label: null,
       items: [
         { to: "/", label: "home", icon: LayoutDashboard, visible: true },
         {
           to: "/employees",
+          wide: true,
           label: "people",
           icon: Users,
           visible: moduleOn(me, "people") && can(me, "people.employee.view"),
         },
         {
           to: "/org-chart",
+          wide: true,
           label: "orgChart",
           icon: Share2,
           visible: moduleOn(me, "people") && can(me, "people.employee.view"),
         },
         {
           to: "/departments",
+          wide: true,
           label: "departments",
           icon: Network,
           visible: moduleOn(me, "organization"),
         },
         {
           to: "/branches",
+          wide: true,
           label: "branches",
           icon: MapPin,
           visible: moduleOn(me, "organization"),
         },
         {
           to: "/reports",
+          wide: true,
           label: "navReports",
           icon: FileBarChart,
           visible: mayOpenReportsHub(me),
@@ -184,6 +193,7 @@ export function navigation(
         },
         {
           to: "/leave/team",
+          wide: true,
           label: "teamLeave",
           icon: CalendarRange,
           visible:
@@ -191,12 +201,14 @@ export function navigation(
         },
         {
           to: "/leave/report",
+          wide: true,
           label: "leaveReport",
           icon: FileBarChart,
           visible: leave && featureOn(me, "leave", "reports") && can(me, "leave.report.view"),
         },
         {
           to: "/leave/settings",
+          wide: true,
           label: "leaveSettings",
           icon: CalendarCog,
           visible: leave && featureOn(me, "leave", "types") && can(me, "leave.type.manage"),
@@ -214,18 +226,21 @@ export function navigation(
         },
         {
           to: "/attendance/team",
+          wide: true,
           label: "attTeam",
           icon: UserCheck,
           visible: attendanceOn(me, "checkin") && can(me, "attendance.record.view"),
         },
         {
           to: "/attendance/report",
+          wide: true,
           label: "attReport",
           icon: ClipboardCheck,
           visible: attendanceOn(me, "reports") && can(me, "attendance.report.view"),
         },
         {
           to: "/attendance/settings",
+          wide: true,
           label: "attSettings",
           icon: Settings2,
           visible:
@@ -240,6 +255,7 @@ export function navigation(
       items: [
         {
           to: "/payroll",
+          wide: true,
           label: "payNavHome",
           icon: WalletCards,
           visible:
@@ -255,30 +271,35 @@ export function navigation(
         },
         {
           to: "/payroll/inputs",
+          wide: true,
           label: "payNavInputs",
           icon: ClipboardList,
           visible: payrollOn(me, "runs") && can(me, "payroll.input.manage"),
         },
         {
           to: "/payroll/imports",
+          wide: true,
           label: "payNavImports",
           icon: Upload,
           visible: payrollOn(me, "imports") && can(me, "payroll.import.manage"),
         },
         {
           to: "/payroll/runs",
+          wide: true,
           label: "payNavRuns",
           icon: Receipt,
           visible: payrollOn(me, "runs") && mayViewRuns(me),
         },
         {
           to: "/payroll/reports",
+          wide: true,
           label: "payNavReports",
           icon: FileBarChart,
           visible: payrollOn(me, "reports") && can(me, "payroll.report.view"),
         },
         {
           to: "/payroll/settings",
+          wide: true,
           label: "payNavSettings",
           icon: Settings2,
           visible:
@@ -304,18 +325,21 @@ export function navigation(
         },
         {
           to: "/requisitions/team",
+          wide: true,
           label: "reqNavTeam",
           icon: ClipboardList,
           visible: isOn(me, "requisitions", "requests") && can(me, "requisitions.request.view"),
         },
         {
           to: "/requisitions/report",
+          wide: true,
           label: "reqNavReport",
           icon: FileBarChart,
           visible: isOn(me, "requisitions", "reports") && can(me, "requisitions.report.view"),
         },
         {
           to: "/requisitions/settings",
+          wide: true,
           label: "reqNavSettings",
           icon: Settings2,
           visible: isOn(me, "requisitions", "types") && can(me, "requisitions.type.manage"),
@@ -323,7 +347,7 @@ export function navigation(
       ],
     },
     {
-      label: "navTasks",
+      label: "navTasksProjects",
       items: [
         {
           to: "/tasks",
@@ -333,21 +357,18 @@ export function navigation(
         },
         {
           to: "/tasks/team",
+          wide: true,
           label: "tskNavTeam",
           icon: Users,
           visible: isOn(me, "tasks", "tasks") && can(me, "tasks.task.view"),
         },
         {
           to: "/tasks/report",
+          wide: true,
           label: "tskNavReport",
           icon: FileBarChart,
           visible: isOn(me, "tasks", "reports") && can(me, "tasks.report.view"),
         },
-      ],
-    },
-    {
-      label: "navProjects",
-      items: [
         {
           to: "/projects",
           label: "prjNavProjects",
@@ -359,6 +380,7 @@ export function navigation(
         },
         {
           to: "/projects/report",
+          wide: true,
           label: "prjNavReport",
           icon: FileBarChart,
           visible: isOn(me, "projects", "reports") && can(me, "projects.report.view"),
@@ -376,12 +398,14 @@ export function navigation(
         },
         {
           to: "/forms/submissions",
+          wide: true,
           label: "frmNavSubmissions",
           icon: ClipboardCheck,
           visible: isOn(me, "forms", "submissions") && can(me, "forms.submission.view"),
         },
         {
           to: "/forms/manage",
+          wide: true,
           label: "frmNavManage",
           icon: Cog,
           visible: isOn(me, "forms", "forms") && can(me, "forms.form.manage"),
@@ -399,12 +423,14 @@ export function navigation(
         },
         {
           to: "/finance/expenses/team",
+          wide: true,
           label: "finNavTeam",
           icon: ClipboardList,
           visible: isOn(me, "finance", "expenses") && can(me, "finance.expense.view"),
         },
         {
           to: "/finance/reimbursements",
+          wide: true,
           label: "finNavPayments",
           icon: Banknote,
           visible: isOn(me, "finance", "reimbursements") && can(me, "finance.reimbursement.manage"),
@@ -417,24 +443,28 @@ export function navigation(
         },
         {
           to: "/finance/advances/team",
+          wide: true,
           label: "finNavTeamAdvances",
           icon: Users,
           visible: isOn(me, "finance", "advances") && can(me, "finance.advance.view"),
         },
         {
           to: "/finance/budgets",
+          wide: true,
           label: "finNavBudgets",
           icon: PiggyBank,
           visible: isOn(me, "finance", "budgets") && can(me, "finance.budget.view"),
         },
         {
           to: "/finance/reports",
+          wide: true,
           label: "finNavReports",
           icon: FileBarChart,
           visible: isOn(me, "finance", "reports") && can(me, "finance.report.view"),
         },
         {
           to: "/finance/settings",
+          wide: true,
           label: "finNavSettings",
           icon: Tags,
           visible: isOn(me, "finance", "expenses") && can(me, "finance.category.manage"),
@@ -464,12 +494,14 @@ export function navigation(
         },
         {
           to: "/sales/reports",
+          wide: true,
           label: "salNavReports",
           icon: FileSpreadsheet,
           visible: mayReports(me),
         },
         {
           to: "/sales/settings",
+          wide: true,
           label: "salNavSettings",
           icon: Cog,
           visible: maySettings(me),
@@ -521,6 +553,40 @@ export function navigation(
       ],
     },
   ];
+  // The short menu of a person whose rights stop at their own record. Menus only hide: the server
+  // decides what a direct link may open.
+  return groups.map((group) => ({
+    ...group,
+    items: group.items.map((item) => ({
+      ...item,
+      visible: item.visible && !(short && (item.wide || group.label === "navAdministration")),
+    })),
+  }));
+}
+
+const NAV_KEY = "orgflow.nav.";
+
+/** The groups a person opened or closed by hand (kept per user on this browser). */
+function readNavState(userId: string | undefined): Record<string, boolean> {
+  if (!userId) return {};
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(NAV_KEY + userId) ?? "{}");
+    if (!raw || typeof raw !== "object") return {};
+    return Object.fromEntries(
+      Object.entries(raw as Record<string, unknown>).filter(([, v]) => typeof v === "boolean"),
+    ) as Record<string, boolean>;
+  } catch {
+    return {};
+  }
+}
+
+function writeNavState(userId: string | undefined, state: Record<string, boolean>): void {
+  if (!userId) return;
+  try {
+    window.localStorage.setItem(NAV_KEY + userId, JSON.stringify(state));
+  } catch {
+    /* storage may be unavailable (private mode): the choice then lasts for this visit only */
+  }
 }
 
 /** Shell and navigation built from ``/me`` (visibility only; every call is enforced by the server). */
@@ -543,6 +609,20 @@ export function Layout() {
     .flatMap((group) => group.items)
     .filter((item) => (item.to === "/" ? pathname === "/" : pathname.startsWith(item.to)))
     .sort((a, b) => b.to.length - a.to.length)[0];
+  const currentGroup = groups.find((group) => current && group.items.includes(current))?.label;
+  const userId = me?.user.id;
+  const [chosen, setChosen] = useState<Record<string, boolean>>(() => readNavState(userId));
+  const [touched, setTouched] = useState(false);
+  // Only a choice made by hand is stored (signing in alone leaves the storage empty).
+  useEffect(() => {
+    if (touched) writeNavState(userId, chosen);
+  }, [touched, chosen, userId]);
+  // A group opened or closed by hand stays so; the group of the current page is open until then.
+  const isOpen = (label: MessageKey) => chosen[label] ?? label === currentGroup;
+  function toggle(label: MessageKey) {
+    setTouched(true);
+    setChosen((now) => ({ ...now, [label]: !(now[label] ?? label === currentGroup) }));
+  }
   const context = current ? t(current.label) : pathname.startsWith("/account") ? t("account") : "";
   const name = me?.employee?.full_name || me?.user.display_name || me?.user.email || "";
 
@@ -550,6 +630,14 @@ export function Layout() {
   if (seenPath !== pathname) {
     setSeenPath(pathname);
     setOpen(false);
+    if (currentGroup && chosen[currentGroup] === false) {
+      setTouched(true);
+      setChosen((now) => {
+        const next = { ...now };
+        delete next[currentGroup];
+        return next;
+      });
+    }
   }
   useEffect(() => {
     if (!open) return;
@@ -591,54 +679,75 @@ export function Layout() {
           </button>
         </div>
         <nav aria-label={t("mainNavigation")} className="sidebar-nav">
-          {groups.map((group, index) => (
-            <div key={group.label ?? "main"} className="nav-group">
-              {group.label ? (
-                <p className="nav-group-label" id={`nav-${group.label}`}>
-                  {t(group.label)}
-                </p>
-              ) : null}
-              <ul
-                aria-labelledby={group.label ? `nav-${group.label}` : undefined}
-                data-group={index}
-              >
-                {group.items.map((item) => (
-                  <li key={item.to}>
-                    <NavLink
-                      to={item.to}
-                      onClick={() => setOpen(false)}
-                      end={
-                        item.to === "/" ||
-                        item.to === "/leave" ||
-                        item.to === "/attendance" ||
-                        item.to === "/payroll" ||
-                        item.to === "/requisitions" ||
-                        item.to === "/tasks" ||
-                        item.to === "/projects" ||
-                        item.to === "/forms" ||
-                        item.to === "/finance/expenses" ||
-                        item.to === "/finance/advances"
-                      }
-                      aria-describedby={item.badge ? `badge-${item.to.slice(1)}` : undefined}
+          {groups.map((group, index) => {
+            const label = group.label;
+            const expanded = label === null || isOpen(label);
+            const waiting = group.items.reduce((sum, item) => sum + (item.badge ?? 0), 0);
+            return (
+              <div key={label ?? "main"} className="nav-group">
+                {label ? (
+                  <div className="nav-group-label" id={`nav-${label}`}>
+                    <button
+                      type="button"
+                      className="nav-group-toggle"
+                      aria-expanded={expanded}
+                      aria-controls={`navlist-${label}`}
+                      onClick={() => toggle(label)}
                     >
-                      <item.icon size={20} aria-hidden="true" />
-                      {t(item.label)}
-                      {item.badge ? (
+                      <span>{t(label)}</span>
+                      {!expanded && waiting > 0 ? (
                         <span className="nav-badge" aria-hidden="true">
-                          {item.badge > 99 ? "99+" : item.badge}
+                          {waiting > 99 ? "99+" : waiting}
                         </span>
                       ) : null}
-                    </NavLink>
-                    {item.badge ? (
-                      <span id={`badge-${item.to.slice(1)}`} className="sr-only">
-                        {t(item.badgeLabel ?? "waitingForYou", { count: item.badge })}
-                      </span>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
+                      <ChevronDown size={16} aria-hidden="true" className="nav-group-chevron" />
+                    </button>
+                  </div>
+                ) : null}
+                <ul
+                  id={label ? `navlist-${label}` : undefined}
+                  aria-labelledby={label ? `nav-${label}` : undefined}
+                  data-group={index}
+                  hidden={!expanded}
+                >
+                  {group.items.map((item) => (
+                    <li key={item.to}>
+                      <NavLink
+                        to={item.to}
+                        onClick={() => setOpen(false)}
+                        end={
+                          item.to === "/" ||
+                          item.to === "/leave" ||
+                          item.to === "/attendance" ||
+                          item.to === "/payroll" ||
+                          item.to === "/requisitions" ||
+                          item.to === "/tasks" ||
+                          item.to === "/projects" ||
+                          item.to === "/forms" ||
+                          item.to === "/finance/expenses" ||
+                          item.to === "/finance/advances"
+                        }
+                        aria-describedby={item.badge ? `badge-${item.to.slice(1)}` : undefined}
+                      >
+                        <item.icon size={20} aria-hidden="true" />
+                        {t(item.label)}
+                        {item.badge ? (
+                          <span className="nav-badge" aria-hidden="true">
+                            {item.badge > 99 ? "99+" : item.badge}
+                          </span>
+                        ) : null}
+                      </NavLink>
+                      {item.badge ? (
+                        <span id={`badge-${item.to.slice(1)}`} className="sr-only">
+                          {t(item.badgeLabel ?? "waitingForYou", { count: item.badge })}
+                        </span>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
         </nav>
         {me?.organization ? (
           <div className="sidebar-org">
@@ -665,6 +774,24 @@ export function Layout() {
           </button>
           <span className="topbar-context">{context}</span>
           {moduleOn(me, "people") && can(me, "people.employee.view") ? <PeopleSearch /> : null}
+          {messagingOn(me) ? (
+            <TopShortcut
+              to="/messaging"
+              icon={MessageSquare}
+              count={unreadMessages}
+              label={t("cmShortcutMessages")}
+              unreadLabel={t("cmShortcutMessagesUnread", { count: unreadMessages })}
+            />
+          ) : null}
+          {announcementsOn(me) ? (
+            <TopShortcut
+              to="/announcements"
+              icon={Megaphone}
+              count={unreadAnnouncements}
+              label={t("cmShortcutAnnouncements")}
+              unreadLabel={t("cmShortcutAnnouncementsUnread", { count: unreadAnnouncements })}
+            />
+          ) : null}
           {me?.modules.some(
             (m) => m.key === "notifications" && m.features.includes("notifications.in-app"),
           ) ? (
@@ -698,6 +825,37 @@ export function Layout() {
         </main>
       </div>
     </div>
+  );
+}
+
+/** A top-bar link with an unread count (messages, announcements). */
+function TopShortcut({
+  to,
+  icon: Icon,
+  count,
+  label,
+  unreadLabel,
+}: {
+  to: string;
+  icon: LucideIcon;
+  count: number;
+  label: string;
+  unreadLabel: string;
+}) {
+  return (
+    <Link
+      to={to}
+      className="icon-button bell-button top-shortcut"
+      aria-label={count > 0 ? unreadLabel : label}
+      title={label}
+    >
+      <Icon size={20} aria-hidden="true" />
+      {count > 0 ? (
+        <span className="bell-badge" aria-hidden="true">
+          {count > 99 ? "99+" : count}
+        </span>
+      ) : null}
+    </Link>
   );
 }
 

@@ -178,19 +178,63 @@ code {
   padding: 8px 12px 16px;
 }
 .nav-group + .nav-group {
-  margin-top: 20px;
-  padding-top: 16px;
+  margin-top: 8px;
+  padding-top: 8px;
   border-top: 1px solid var(--border);
 }
 .nav-group-label {
-  padding: 0 12px 6px;
-  font-size: var(--text-caption);
-  font-weight: 600;
-  color: var(--text-muted);
+  padding: 0 0 6px;
 }
 .nav-group ul {
   display: grid;
   gap: 2px;
+}
+.nav-group ul[hidden] {
+  display: none;
+}
+.nav-group-label {
+  margin: 0;
+}
+.nav-group-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 0 12px 0 12px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--text-caption);
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.nav-group-toggle:hover {
+  background: var(--surface-muted);
+  color: var(--text);
+}
+.nav-group-toggle:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: var(--focus-ring);
+}
+.nav-group-toggle > span:first-child {
+  flex: 1;
+}
+.nav-group-toggle .nav-badge {
+  margin-left: 0;
+}
+.nav-group-chevron {
+  flex: none;
+  transition: transform var(--duration) var(--ease);
+}
+.nav-group-toggle[aria-expanded="false"] .nav-group-chevron {
+  transform: rotate(-90deg);
+}
+.top-shortcut {
+  text-decoration: none;
 }
 .sidebar-nav a {
   display: flex;

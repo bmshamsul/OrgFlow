@@ -15,6 +15,8 @@ import {
   renderApp,
   server,
   startMockServer,
+  findNav,
+  reaching,
 } from "./test-utils";
 
 startMockServer();
@@ -225,18 +227,20 @@ describe("navigation", () => {
   it("shows each Finance area only with its feature and permission", async () => {
     server.use(
       meHandler(
-        withFinance([
-          "finance.expense.create",
-          "finance.advance.create",
-          "finance.budget.view",
-          "finance.report.view",
-        ]),
+        reaching(
+          withFinance([
+            "finance.expense.create",
+            "finance.advance.create",
+            "finance.budget.view",
+            "finance.report.view",
+          ]),
+        ),
       ),
       ...background(),
       http.get("*/api/v1/finance/expenses/me", () => page([])),
     );
     renderApp("/");
-    const nav = await screen.findByRole("navigation", { name: "Main navigation" });
+    const nav = await findNav();
     for (const name of ["My expenses", "My advances", "Budgets", "Finance reports", "Approvals"])
       expect(within(nav).getByRole("link", { name })).toBeTruthy();
     for (const name of ["Team expenses", "Payments", "Team advances", "Finance settings"])
@@ -254,7 +258,7 @@ describe("navigation", () => {
       ...background(),
     );
     renderApp("/");
-    const nav = await screen.findByRole("navigation", { name: "Main navigation" });
+    const nav = await findNav();
     expect(within(nav).getByRole("link", { name: "My advances" })).toBeTruthy();
     expect(within(nav).queryByRole("link", { name: "My expenses" })).toBeNull();
     expect(within(nav).queryByRole("link", { name: "Payments" })).toBeNull();
@@ -265,7 +269,7 @@ describe("navigation", () => {
     me.modules = me.modules.filter((m) => m.key !== "finance");
     server.use(meHandler(me), ...background());
     renderApp("/");
-    const nav = await screen.findByRole("navigation", { name: "Main navigation" });
+    const nav = await findNav();
     expect(within(nav).queryByRole("link", { name: "My expenses" })).toBeNull();
   });
 
@@ -1061,7 +1065,7 @@ describe("approvals of claims and advances", () => {
       ...background(),
     );
     renderApp("/");
-    const nav = await screen.findByRole("navigation", { name: "Main navigation" });
+    const nav = await findNav();
     expect(within(nav).getByRole("link", { name: "Approvals" })).toBeTruthy();
   });
 });
@@ -1087,7 +1091,7 @@ describe("home", () => {
       http.get("*/api/v1/finance/expenses/me", () => page([])),
     );
     renderApp("/");
-    await screen.findByRole("navigation", { name: "Main navigation" });
+    await findNav();
     await waitFor(() =>
       expect(screen.queryByRole("heading", { name: "My open claims" })).toBeNull(),
     );

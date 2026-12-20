@@ -13,6 +13,7 @@ import {
   server,
   startMockServer,
   withLeave,
+  findNav,
 } from "./test-utils";
 
 startMockServer();
@@ -48,7 +49,7 @@ describe("navigation", () => {
   it("shows Leave and Approvals only while Leave is on and the person may use them", async () => {
     server.use(meHandler(withLeave(APPLY)), ...background(0, 2));
     renderApp("/");
-    const nav = await screen.findByRole("navigation", { name: "Main navigation" });
+    const nav = await findNav();
     expect(within(nav).getByRole("link", { name: "My leave" })).toBeTruthy();
     expect(within(nav).getByRole("link", { name: "Approvals" })).toBeTruthy();
     expect(within(nav).queryByRole("link", { name: "Team leave" })).toBeNull();
@@ -66,7 +67,7 @@ describe("navigation", () => {
     me.modules = me.modules.filter((m) => m.key !== "leave");
     server.use(meHandler(me), ...background());
     renderApp("/");
-    const nav = await screen.findByRole("navigation", { name: "Main navigation" });
+    const nav = await findNav();
     expect(within(nav).queryByRole("link", { name: "My leave" })).toBeNull();
     expect(within(nav).queryByRole("link", { name: "Approvals" })).toBeNull();
   });
@@ -80,7 +81,7 @@ describe("navigation", () => {
     );
     server.use(meHandler(me), ...background());
     renderApp("/");
-    const nav = await screen.findByRole("navigation", { name: "Main navigation" });
+    const nav = await findNav();
     expect(within(nav).queryByRole("link", { name: "Approvals" })).toBeNull();
   });
 
@@ -90,7 +91,7 @@ describe("navigation", () => {
       ...background(),
     );
     renderApp("/");
-    const nav = await screen.findByRole("navigation", { name: "Main navigation" });
+    const nav = await findNav();
     expect(within(nav).getByRole("link", { name: "Approval workflows" })).toBeTruthy();
   });
 });

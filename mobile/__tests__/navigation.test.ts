@@ -19,7 +19,14 @@ describe("navigation tabs", () => {
   });
 
   it("hides People without people.employee.view, and when the people module is off", () => {
-    expect(tabsFor(me({ modules: MODULES }))).toEqual(["index", "organization", "profile"]);
+    // Someone whose rights stop at their own record has the short menu: Home and Me.
+    expect(tabsFor(me({ modules: MODULES }))).toEqual(["index", "profile"]);
+    const manages = { "organization.department.manage": ["organization"] };
+    expect(tabsFor(me({ modules: MODULES, permissions: manages }))).toEqual([
+      "index",
+      "organization",
+      "profile",
+    ]);
     const permissions = { "people.employee.view": ["organization"] };
     expect(tabsFor(me({ modules: MODULES, permissions }))).toEqual([
       "index",

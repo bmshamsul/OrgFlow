@@ -307,7 +307,7 @@ level('Finance e2e employee', 'Own claims and advances', ['finance.expense.creat
 level('Finance e2e manager', 'Views and approves for the E2E flows', [], ['finance.expense.view', 'finance.expense.approve', 'finance.advance.view'], '$ADMIN_EMAIL')
 officer = User.objects.create(email='$FINANCE_EMAIL', password=hash_password(os.environ['E2E_PASSWORD']), employee=employees().get(employee_code='E00005'))
 role = Role.objects.create(name='Finance e2e officer', description='Pays claims and advances')
-for code in ('finance.reimbursement.manage', 'finance.expense.view', 'finance.advance.view', 'finance.advance.manage'):
+for code in ('finance.reimbursement.manage', 'finance.expense.view', 'finance.advance.view', 'finance.advance.manage', 'people.employee.view'):
     RolePermission.objects.create(role=role, permission=Permission.objects.get(code=code), scope='organization')
 UserRole.objects.create(user=officer, role=role)
 print('finance on; categories Travel and Meals; officer $FINANCE_EMAIL (E00005)')"
@@ -390,7 +390,7 @@ team = org.create_department({'name': 'Maestro Reports Team', 'code': 'MRT'})
 Employee.objects.filter(pk=head.employee_id).update(department=team)
 org.update_department(team.pk, {'head_id': str(head.employee_id)})
 role = Role.objects.create(name='Reports head e2e', description='Employee and department reports of the own department')
-for code in ('organization.report.view', 'people.report.view'):
+for code in ('organization.report.view', 'people.report.view', 'people.employee.view'):
     RolePermission.objects.create(role=role, permission=Permission.objects.get(code=code), scope='department')
 UserRole.objects.create(user=head, role=role)
 print('department Maestro Reports Team; head $LEAVE_EMAIL')"

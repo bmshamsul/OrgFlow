@@ -6,7 +6,16 @@ import type { Me } from "@orgflow/api-client";
 
 import { loadAllPermissions } from "./data";
 import { figureText, type Figure } from "./reportsData";
-import { ADMIN, background, meHandler, renderApp, server, startMockServer } from "./test-utils";
+import {
+  ADMIN,
+  background,
+  meHandler,
+  renderApp,
+  server,
+  startMockServer,
+  findNav,
+  reaching,
+} from "./test-utils";
 
 startMockServer();
 
@@ -121,12 +130,12 @@ describe("the Reports hub", () => {
   it("shows the navigation entry only with a report permission", async () => {
     server.use(meHandler(person([])), ...background(), hub([]));
     renderApp("/");
-    await screen.findByRole("navigation", { name: "Main navigation" });
+    await findNav();
     expect(screen.queryByRole("link", { name: "Reports" })).toBeNull();
   });
 
   it("shows the entry for a holder of a report permission", async () => {
-    server.use(meHandler(person(["people.report.view"])), ...background(), hub());
+    server.use(meHandler(reaching(person(["people.report.view"]))), ...background(), hub());
     renderApp("/");
     const link = await screen.findByRole("link", { name: "Reports" });
     expect(link.getAttribute("href")).toBe("/reports");

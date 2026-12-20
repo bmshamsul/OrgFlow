@@ -12,7 +12,17 @@ import { DynamicField } from "./components/DynamicField";
 import type { DraftValue, HrFieldDef } from "./hrData";
 import { SessionProvider } from "./session";
 import { isoDate } from "./leaveData";
-import { ADMIN, csrf, meHandler, page, renderApp, server, startMockServer } from "./test-utils";
+import {
+  ADMIN,
+  csrf,
+  meHandler,
+  page,
+  renderApp,
+  server,
+  startMockServer,
+  findNav,
+  reaching,
+} from "./test-utils";
 
 startMockServer();
 
@@ -366,12 +376,12 @@ function settingsHandlers(fields: HrFieldDef[], sections = [SECTION, EMPLOYMENT]
 describe("navigation", () => {
   it("offers HR settings and My HR record only while HR is on and the person may use them", async () => {
     server.use(
-      meHandler(hrMe(["hr.field.manage"])),
+      meHandler(reaching(hrMe(["hr.field.manage"]))),
       csrf,
       http.get("*/api/v1/employees", () => page([])),
     );
     renderApp("/");
-    const nav = await screen.findByRole("navigation", { name: "Main navigation" });
+    const nav = await findNav();
     expect(within(nav).getByRole("link", { name: "HR settings" })).toBeTruthy();
     expect(within(nav).getByRole("link", { name: "My HR record" })).toBeTruthy();
   });
@@ -385,7 +395,7 @@ describe("navigation", () => {
       http.get("*/api/v1/employees", () => page([])),
     );
     renderApp("/");
-    const nav = await screen.findByRole("navigation", { name: "Main navigation" });
+    const nav = await findNav();
     expect(within(nav).queryByRole("link", { name: "HR settings" })).toBeNull();
     expect(within(nav).queryByRole("link", { name: "My HR record" })).toBeNull();
   });
@@ -1724,7 +1734,7 @@ describe("expiring documents on Home", () => {
       }),
     );
     renderApp("/");
-    await screen.findByRole("navigation", { name: "Main navigation" });
+    await findNav();
     expect(screen.queryByText("Documents expiring soon")).toBeNull();
     expect(asked).toBe(0);
   });

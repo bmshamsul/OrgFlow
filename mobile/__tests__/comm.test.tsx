@@ -212,6 +212,59 @@ describe("the Me tab", () => {
   });
 });
 
+describe("top bar shortcuts and the short menu", () => {
+  it("shows Messages and Announcements with unread counts beside the bell", async () => {
+    asUser(everything);
+    fake.msgSummary = { unread_messages: 4, unread_conversations: 1 };
+    fake.summary = { unread: 2, to_acknowledge: 0 };
+    await app();
+    const messages = await screen.findByTestId("shortcut-messages");
+    await waitFor(() =>
+      expect(screen.getByTestId("shortcut-messages").props.accessibilityLabel).toBe(
+        "Messages, 4 unread",
+      ),
+    );
+    expect(await screen.findByTestId("shortcut-messages-badge")).toHaveTextContent("4");
+    expect(screen.getByTestId("shortcut-announcements").props.accessibilityLabel).toBe(
+      "Announcements, 2 unread",
+    );
+    await fireEvent.press(messages);
+    expect(await screen.findByTestId("messages")).toBeTruthy();
+  });
+
+  it("leaves a shortcut out where the module or the right is missing", async () => {
+    asUser({});
+    await app();
+    await screen.findByTestId("home");
+    expect(screen.queryByTestId("shortcut-messages")).toBeNull();
+    expect(screen.getByTestId("shortcut-announcements")).toBeTruthy();
+  });
+
+  it("shows only Home and Me, and no People shortcut, to someone who sees only their own record", async () => {
+    asUser({ "people.employee.view": ["own"], "messaging.message.send": ["own"] });
+    await app();
+    await screen.findByTestId("home");
+    expect(screen.queryByTestId("section-directory")).toBeNull();
+    expect(screen.queryByTestId("section-structure")).toBeNull();
+    expect(screen.queryByTestId("shortcut-directory")).toBeNull();
+    expect(screen.queryByTestId("shortcut-org-chart")).toBeNull();
+    expect(screen.queryByTestId("shortcut-structure")).toBeNull();
+    await go("/profile");
+    await screen.findByTestId("section-communication");
+    expect(screen.queryByTestId("section-administration")).toBeNull();
+    expect(screen.queryByTestId("open-reports")).toBeNull();
+  });
+
+  it("keeps People and Organization for someone who sees other people", async () => {
+    asUser({ "people.employee.view": ["reports"] });
+    await app();
+    await screen.findByTestId("home");
+    expect(screen.getByTestId("section-directory")).toBeTruthy();
+    expect(screen.getByTestId("section-structure")).toBeTruthy();
+    expect(screen.getByTestId("shortcut-directory")).toBeTruthy();
+  });
+});
+
 describe("Home", () => {
   it("shows unread messages, announcements and today's events while they exist", async () => {
     asUser(everything);
