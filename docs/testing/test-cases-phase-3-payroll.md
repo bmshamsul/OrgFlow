@@ -62,6 +62,19 @@ Prepare `inputs.csv` with a header row `code,unpaid,absent` and three rows: two 
 | C5 | Upload an Excel file (.xlsx) with the same columns | Same preview as CSV |
 | C6 | Put `1,5` in a number cell | Row error "Use a point for decimals" (`1,500` is read as one thousand five hundred) |
 
+### C-sample. Sample file (sign in as `accounts`, web only; Android has no import screen)
+
+| # | Steps | Expected |
+|---|---|---|
+| C7 | Payroll → Imports. Step 1 "Download a sample file": keep Attendance inputs, All offices, All departments, click Download sample | A file `payroll-attendance-sample-all-<YYYY-MM>.csv` downloads. It opens in Excel with Bangla and English names readable. Header: Employee code, Employee name, Branch, Department, then Days present, Days absent, Unpaid leave days, Overtime hours, Times late. One row per person on the payroll, ordered by office, department, name. All value columns are empty |
+| C8 | Open the file: look for the China Head Office staff | They are not listed (they have no salary, so they are not on the payroll) |
+| C9 | Choose Office = Dhaka Office, download again | File name contains `dhaka-office`; only Dhaka people. Add Department = Sales: only that department and its sub-departments |
+| C10 | Type a value in "Days absent" for two people, save as CSV, upload it below for the same month | Columns match by name without choosing a template; the check shows 2 valid rows, 0 problems (people you left empty are skipped, not errors) |
+| C11 | Choose Adjustments, download | Header: Employee code, Employee name, Branch, Department, Component code, Earning or deduction, Label, Amount, Note. Fill one row (component code and amount), upload | 1 valid row |
+| C12 | Sign in as `hr.head` (no payroll rights), open `/payroll/imports` | Page not found; no sample is available |
+| C13 | Rename a person to start with `=` (Employees → edit), download the sample | The name cell reads `'=...`; Excel does not run it as a formula |
+
+
 ## D. Employees (sign in as `ctg.sales`, Shirin Akter, web and phone)
 
 | # | Steps | Expected |

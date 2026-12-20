@@ -8,11 +8,12 @@ import {
   payrollImportsValidate,
 } from "@orgflow/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileUp, History, Upload } from "lucide-react";
+import { Download, FileUp, History, Upload } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
 import { call } from "../api";
 import { useOrgZone } from "../attendanceData";
+import { downloadFrom } from "../components/LeaveBits";
 import { useToast } from "../components/Toast";
 import {
   Button,
@@ -31,6 +32,7 @@ import {
   TextField,
   fieldError,
 } from "../components/ui";
+import { useBranches, useDepartments } from "../data";
 import { formatDateTime } from "../format";
 import {
   as,
@@ -120,6 +122,11 @@ function UploadForm({
   const [template, setTemplate] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [missing, setMissing] = useState(false);
+  const [branch, setBranch] = useState("");
+  const [department, setDepartment] = useState("");
+  const [sampleFailed, setSampleFailed] = useState(false);
+  const branches = useBranches();
+  const departments = useDepartments();
   const upload = useMutation({
     mutationFn: () =>
       call(
@@ -168,6 +175,51 @@ function UploadForm({
             { value: "adjustments", label: t("payImportAdjustments") },
           ]}
         />
+        <section aria-labelledby="pay-sample-title" className="form-stack">
+          <h3 id="pay-sample-title">{t("paySampleTitle")}</h3>
+          <p className="muted">{t("paySampleHelp")}</p>
+          {sampleFailed ? <ErrorBanner error={new Error("download")} /> : null}
+          <div className="form-grid">
+            <SelectField
+              label={t("paySampleBranch")}
+              value={branch}
+              onChange={(event) => setBranch(event.target.value)}
+              options={[
+                { value: "", label: t("paySampleAllBranches") },
+                ...(branches.data ?? []).map((b) => ({ value: b.id, label: b.name })),
+              ]}
+            />
+            <SelectField
+              label={t("paySampleDepartment")}
+              value={department}
+              onChange={(event) => setDepartment(event.target.value)}
+              options={[
+                { value: "", label: t("paySampleAllDepartments") },
+                ...(departments.data ?? []).map((d) => ({ value: d.id, label: d.name })),
+              ]}
+            />
+          </div>
+          <div className="form-actions">
+            <Button
+              icon={Download}
+              onClick={() => {
+                setSampleFailed(false);
+                const place = branches.data?.find((b) => b.id === branch)?.name;
+                const query =
+                  `kind=${kind}&month=${month}` +
+                  (branch ? `&branch=${branch}` : "") +
+                  (department ? `&department=${department}` : "");
+                downloadFrom(
+                  `/api/v1/payroll/imports/sample?${query}`,
+                  `payroll-${kind}-sample-${place ? place.toLowerCase().replace(/[^a-z0-9]+/g, "-") : "all"}-${month}.csv`,
+                ).catch(() => setSampleFailed(true));
+              }}
+            >
+              {t("paySampleDownload")}
+            </Button>
+          </div>
+        </section>
+        <h3>{t("payUploadTitle")}</h3>
         <div className="form-grid">
           <SelectField
             label={t("payMonth")}

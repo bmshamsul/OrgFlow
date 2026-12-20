@@ -12525,6 +12525,49 @@ export type PayrollImportsValidateResponses = {
 
 export type PayrollImportsValidateResponse = PayrollImportsValidateResponses[keyof PayrollImportsValidateResponses];
 
+export type PayrollImportSampleData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Only this office (ID)
+         */
+        branch?: string;
+        /**
+         * Only this department and below (ID)
+         */
+        department?: string;
+        /**
+         * attendance or adjustments
+         */
+        kind?: string;
+        /**
+         * Month YYYY-MM (default: this month)
+         */
+        month?: string;
+    };
+    url: '/api/v1/payroll/imports/sample';
+};
+
+export type PayrollImportSampleErrors = {
+    /**
+     * INVALID_FILTER
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type PayrollImportSampleError = PayrollImportSampleErrors[keyof PayrollImportSampleErrors];
+
+export type PayrollImportSampleResponses = {
+    200: string;
+};
+
+export type PayrollImportSampleResponse = PayrollImportSampleResponses[keyof PayrollImportSampleResponses];
+
 export type PayrollMyPayslipsData = {
     body?: never;
     path?: never;

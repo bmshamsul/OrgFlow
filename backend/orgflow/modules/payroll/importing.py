@@ -7,7 +7,9 @@ valid rows once). Committing the same batch again does nothing. Every row proble
 the user's own file. The generic reading lives in ``orgflow.common.tabular``.
 """
 
+import csv
 import datetime as dt
+import io
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from decimal import Decimal
@@ -21,6 +23,7 @@ from orgflow.common.errors import Conflict, NotFound, StateInvalid, ValidationFa
 from orgflow.common.tabular import (
     Table,
     TableError,
+    csv_cell,
     parse_decimal,
     read_table,
     resolve_columns,
@@ -39,13 +42,14 @@ from orgflow.modules.payroll.config import (
 from orgflow.modules.payroll.errors import RunBusy, RunFinalized
 from orgflow.modules.payroll.models import (
     AttendanceInput,
+    EmployeeSalary,
     ImportBatch,
     ImportTemplate,
     PayrollPeriod,
     PayrollRun,
     RunAdjustment,
 )
-from orgflow.modules.payroll.workdays import month_bounds
+from orgflow.modules.payroll.workdays import employment_window, month_bounds
 
 MODULE = "payroll"
 IMPORTS = "payroll.imports"
@@ -83,6 +87,78 @@ def target_fields(kind: str) -> list[dict[str, Any]]:
         {"field": name, "label": label, "required": name in REQUIRED[kind]}
         for name, label in TARGETS[kind].items()
     ]
+
+
+# --- sample file ----------------------------------------------------------------------------------
+
+#: Reference columns of the sample file. The importer ignores them (nothing maps to them).
+SAMPLE_REFERENCE = ("Employee name", "Branch", "Department")
+
+
+def sample_header(kind: str) -> list[str]:
+    """Column names of the sample file: the field labels, which the import screen maps by name
+    without a template. The employee code comes first, then the reference columns."""
+    labels = list(TARGETS[kind].values())
+    return [labels[0], *SAMPLE_REFERENCE, *labels[1:]]
+
+
+def sample_employees(
+    month: tuple[int, int], *, branch_id: Any = None, department_id: Any = None
+) -> list[Any]:
+    """People of the month who are on the payroll (a salary in force on their last day of work
+    in the month), ordered by branch, department and name."""
+    start, end = month_bounds(*month)
+    people = list(
+        inputs.period_employees(
+            start,
+            end,
+            branch_id=branch_id,
+            department_id=department_id,
+            include_sub_departments=True,
+        )
+    )
+    windows = {e.pk: employment_window(e.joined_on, e.left_on, start, end) for e in people}
+    salaries = EmployeeSalary.objects.filter(
+        employee_id__in=[pk for pk, w in windows.items() if w], effective_from__lte=end
+    ).values_list("employee_id", "effective_from", "effective_to")
+    paid: set[Any] = set()
+    for employee_id, first, last in salaries:
+        day = windows[employee_id][1]  # type: ignore[index]
+        if first <= day and (last is None or last >= day):
+            paid.add(employee_id)
+    chosen = [e for e in people if e.pk in paid]
+    chosen.sort(
+        key=lambda e: (
+            (e.branch.name if e.branch else "").casefold(),
+            (e.department.name if e.department else "").casefold(),
+            e.full_name.casefold(),
+            e.employee_code,
+        )
+    )
+    return chosen
+
+
+def sample_csv(kind: str, people: Any) -> bytes:
+    """The sample as UTF-8 with a byte order mark (Excel then reads Bangla and English names):
+    a header row, then one row per person with every value column empty."""
+    if kind not in TARGETS:
+        raise bad("kind", "INVALID", "Choose attendance or adjustments.")
+    buffer = io.StringIO()
+    writer = csv.writer(buffer, lineterminator="\r\n")
+    header = sample_header(kind)
+    writer.writerow(header)
+    blanks = [""] * (len(header) - 1 - len(SAMPLE_REFERENCE))
+    for e in people:
+        writer.writerow(
+            [
+                csv_cell(e.employee_code),
+                csv_cell(e.full_name),
+                csv_cell(e.branch.name if e.branch else ""),
+                csv_cell(e.department.name if e.department else ""),
+                *blanks,
+            ]
+        )
+    return ("\ufeff" + buffer.getvalue()).encode("utf-8")
 
 
 # --- templates ----------------------------------------------------------------------------------
@@ -316,11 +392,15 @@ def plan_rows(
         if not any(cell.strip() for cell in row):
             continue
         number = index + 1
-        plan.total += 1
 
         def cell(name: str, row: list[str] = row) -> str:
             at = columns.get(name)
             return row[at].strip() if at is not None and at < len(row) else ""
+
+        # A row with only the person named (a line of the sample file nobody filled in) is skipped.
+        if cell("employee_code") and not any(cell(n) for n in columns if n != "employee_code"):
+            continue
+        plan.total += 1
 
         problems_here: list[dict[str, Any]] = []
         employee = None

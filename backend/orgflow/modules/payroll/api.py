@@ -17,6 +17,7 @@ from django.db.models import Count, Q, Sum
 from django.db.models.fields.json import KeyTransform
 from django.http import HttpResponse
 from django.utils.http import content_disposition_header
+from django.utils.text import slugify
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers
@@ -42,7 +43,9 @@ from orgflow.common.schema import error_response
 from orgflow.modules.accounts.interface import ScopeSet, actor, in_scope_or_404, scope
 from orgflow.modules.files import interface as files
 from orgflow.modules.modules.interface import AUTHENTICATED, DeclaredAPIView, RequiresPermission
-from orgflow.modules.organization.interface import subtree_ids
+from orgflow.modules.organization.interface import branch as find_branch
+from orgflow.modules.organization.interface import department as find_department
+from orgflow.modules.organization.interface import organization_today, subtree_ids
 from orgflow.modules.payroll import config, importing, inputs, payslips, reports, runs
 from orgflow.modules.payroll.models import (
     EmployeeSalary,
@@ -1374,6 +1377,58 @@ class ImportFieldsView(_Imports):
         found = query(request, {"kind"})
         kind = choice_param(found, "kind", list(importing.TARGETS), "attendance")
         return Response(importing.target_fields(kind))
+
+
+class ImportSampleView(_Imports):
+    access = RequiresPermission(IMPORT_MANAGE)
+
+    @extend_schema(
+        operation_id="payrollImportSample",
+        summary="A sample file for an import: your payroll employees with empty value columns",
+        parameters=params(
+            ("kind", str, "attendance or adjustments"),
+            ("branch", str, "Only this office (ID)"),
+            ("department", str, "Only this department and below (ID)"),
+            ("month", str, "Month YYYY-MM (default: this month)"),
+        ),
+        responses={
+            (200, "text/csv"): OpenApiTypes.STR,
+            400: error_response("INVALID_FILTER"),
+            404: error_response("NOT_FOUND"),
+        },
+    )
+    def get(self, request: Request) -> HttpResponse:
+        _require_all(request, IMPORT_MANAGE)
+        found = query(request, {"kind", "branch", "department", "month"})
+        if not found.get("kind"):
+            raise InvalidFilter(
+                details=[{"field": "kind", "code": "REQUIRED", "message": "Choose a kind."}]
+            )
+        kind = choice_param(found, "kind", list(importing.TARGETS), "")
+        branch_id = uuid_param(found, "branch")
+        branch = None
+        if branch_id is not None:
+            branch = find_branch(branch_id)
+            if branch is None:
+                raise NotFound("Office not found.")
+        department_id = uuid_param(found, "department")
+        if department_id is not None and find_department(department_id) is None:
+            raise NotFound("Department not found.")
+        year, mon = _month_param(found) or (
+            (today := organization_today()).year,
+            today.month,
+        )
+        people = importing.sample_employees(
+            (year, mon), branch_id=branch_id, department_id=department_id
+        )
+        content = importing.sample_csv(kind, people)
+        place = slugify(branch.name) if branch is not None else "all"
+        name = f"payroll-{kind}-sample-{place or 'all'}-{year:04d}-{mon:02d}.csv"
+        response = HttpResponse(content, content_type="text/csv; charset=utf-8")
+        response["Content-Disposition"] = content_disposition_header(True, name)
+        response["Cache-Control"] = "private, no-store"
+        response["X-Content-Type-Options"] = "nosniff"
+        return response
 
 
 class ImportTemplateListView(_Imports):

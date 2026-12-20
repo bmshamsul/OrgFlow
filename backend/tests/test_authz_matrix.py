@@ -1300,6 +1300,11 @@ MATRIX: dict[tuple[str, str], Spec] = {
     ("GET", "api/v1/payroll/import-fields"): Spec(
         "org", "payroll.import.manage", path=lambda c, i: V + "payroll/import-fields"
     ),
+    ("GET", "api/v1/payroll/imports/sample"): Spec(
+        "org",
+        "payroll.import.manage",
+        path=lambda c, i: V + "payroll/imports/sample?kind=attendance",
+    ),
     ("GET", "api/v1/payroll/import-templates"): Spec(
         "org", "payroll.import.manage", path=lambda c, i: V + "payroll/import-templates"
     ),

@@ -76,6 +76,7 @@ urlpatterns = [
         name="payroll-import-template",
     ),
     path("payroll/imports", api.ImportListView.as_view(), name="payroll-imports"),
+    path("payroll/imports/sample", api.ImportSampleView.as_view(), name="payroll-import-sample"),
     path("payroll/imports/<str:batch_id>", api.ImportDetailView.as_view(), name="payroll-import"),
     path(
         "payroll/imports/<str:batch_id>/validate",

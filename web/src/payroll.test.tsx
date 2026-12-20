@@ -663,6 +663,45 @@ describe("imports", () => {
     expect(await screen.findByText("Match columns")).toBeTruthy();
   };
 
+  it("downloads a sample file for the chosen kind, office and department", async () => {
+    const asked: string[] = [];
+    importHandlers(batch(), [
+      http.get("*/api/v1/branches", () =>
+        HttpResponse.json({
+          count: 1,
+          page: 1,
+          page_size: 100,
+          results: [{ id: "b-dhk", name: "Dhaka Office", is_active: true }],
+        }),
+      ),
+      http.get("*/api/v1/payroll/imports/sample", ({ request }) => {
+        asked.push(new URL(request.url).search);
+        return new HttpResponse("\ufeffEmployee code\r\n", {
+          headers: { "content-type": "text/csv" },
+        });
+      }),
+    ]);
+    URL.createObjectURL = () => "blob:x";
+    URL.revokeObjectURL = () => undefined;
+    renderApp("/payroll/imports");
+    expect(await screen.findByText("1. Download a sample file")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "The sample lists your employees with empty columns. Fill in the values, save, and upload it below.",
+      ),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Download sample" }));
+    await waitFor(() => expect(asked.length).toBe(1));
+    expect(asked[0]).toMatch(/^\?kind=attendance&month=\d{4}-\d{2}$/);
+    await screen.findByRole("option", { name: "Dhaka Office" });
+    fireEvent.change(screen.getByLabelText("Office"), { target: { value: "b-dhk" } });
+    fireEvent.click(screen.getByRole("radio", { name: "Adjustments" }));
+    fireEvent.click(screen.getByRole("button", { name: "Download sample" }));
+    await waitFor(() => expect(asked.length).toBe(2));
+    expect(asked[1]).toContain("kind=adjustments");
+    expect(asked[1]).toContain("branch=b-dhk");
+  });
+
   it("matches columns by name, shows the row problems and holds the import back", async () => {
     let mapping: Record<string, unknown> | null = null;
     importHandlers(
