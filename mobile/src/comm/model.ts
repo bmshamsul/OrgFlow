@@ -180,7 +180,7 @@ export type FolderRow = {
 };
 
 export type AccessKind = "user" | "department" | "branch" | "role" | "everyone";
-export type AccessLevel = "view" | "edit" | "manage";
+export type AccessLevel = "view_only" | "view" | "edit" | "manage";
 export type AccessEntry = { kind: AccessKind; id: string | null; name: string; level: AccessLevel };
 
 export type FolderDetail = FolderRow & {
@@ -207,6 +207,8 @@ export type DocumentRow = {
   uploaded_by: PersonRef | null;
   updated_at: string;
   created_at: string;
+  previewable: boolean;
+  can_download: boolean;
 };
 
 export type DocumentVersion = {
@@ -218,6 +220,8 @@ export type DocumentVersion = {
   content_type: string;
   size: number;
   available: boolean;
+  previewable: boolean;
+  can_download: boolean;
 };
 
 export type DocumentDetail = DocumentRow & {

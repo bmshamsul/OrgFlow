@@ -5,6 +5,7 @@ from typing import Any
 from drf_spectacular.utils import inline_serializer
 from rest_framework import serializers as s
 
+from orgflow.common.preview import is_previewable
 from orgflow.common.schema import error_response
 
 Obj = s.DictField()
@@ -17,6 +18,8 @@ AttachedFile = inline_serializer(
         "name": s.CharField(),
         "content_type": s.CharField(),
         "size": s.IntegerField(),
+        "previewable": s.BooleanField(),
+        "can_download": s.BooleanField(),
     },
 )
 AttachedFileLink = inline_serializer("AttachedFileLink", {"file_id": s.UUIDField()})
@@ -45,6 +48,21 @@ def file_body(file: Any) -> dict[str, Any]:
         "name": file.original_name,
         "content_type": file.content_type,
         "size": file.size,
+        "previewable": is_previewable(file.content_type),
+        "can_download": True,
+    }
+
+
+def file_brief(file: Any) -> dict[str, Any]:
+    """The short description of a file attached to a record. The person already may open it (the
+    record's rules decided that), and every module except Documents lets who opens also download."""
+    return {
+        "id": file.pk,
+        "name": file.original_name,
+        "size": file.size,
+        "content_type": file.content_type,
+        "previewable": is_previewable(file.content_type),
+        "can_download": True,
     }
 
 

@@ -22,7 +22,8 @@ import {
 import { callingCountries, formatPhone } from "../phone";
 import { t } from "../strings";
 import { Combobox } from "./Combobox";
-import { downloadFrom, TextArea } from "./LeaveBits";
+import { FileItem } from "./FileViewer";
+import { TextArea } from "./LeaveBits";
 import { PhoneField } from "./PhoneField";
 import { Button, Checkbox, SearchField, TextField } from "./ui";
 
@@ -479,28 +480,7 @@ export function FieldValue({ item }: { item: ProfileItem }) {
 }
 
 export function FileLink({ file }: { file: StoredFile }) {
-  const [failed, setFailed] = useState(false);
-  return (
-    <>
-      <button
-        type="button"
-        className="link-button"
-        onClick={() => {
-          setFailed(false);
-          downloadFrom(`/api/v1/files/${file.id}`, file.name).catch(() => setFailed(true));
-        }}
-      >
-        <Paperclip size={14} aria-hidden="true" />
-        {file.name}
-        <span className="muted"> ({sizeText(file.size)})</span>
-      </button>
-      {failed ? (
-        <small role="alert" className="field-error">
-          {t("downloadFailed")}
-        </small>
-      ) : null}
-    </>
-  );
+  return <FileItem file={file} />;
 }
 
 /** A label that marks a private field with a lock (the lock has a text for screen readers). */

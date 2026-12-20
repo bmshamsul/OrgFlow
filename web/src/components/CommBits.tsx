@@ -1,13 +1,13 @@
 import { calendarPeople, employeesList, messagingPeople } from "@orgflow/api-client";
 import { useQuery } from "@tanstack/react-query";
-import { Paperclip, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { call } from "../api";
-import { as, fileSize, textBlocks, type PersonRef } from "../commData";
+import { as, textBlocks, type PersonRef } from "../commData";
 import { t } from "../strings";
 import { Combobox, type ComboOption } from "./Combobox";
-import { downloadFrom } from "./LeaveBits";
+import { FileItem, type FileRef } from "./FileViewer";
 
 /** A text drawn as paragraphs and bullet lists. Nothing in it is ever treated as markup. */
 export function TextBlocks({ text, className }: { text: string; className?: string }) {
@@ -147,42 +147,17 @@ export function PersonPicker({
   );
 }
 
-/** A file list: each name downloads through the API client's transport. */
-export function FileList({
-  files,
-  label,
-}: {
-  files: { id: string; name: string; size: number }[];
-  label?: string;
-}) {
-  const [failed, setFailed] = useState(false);
+/** A file list: each file opens in the viewer when it can be shown, and downloads otherwise. */
+export function FileList({ files, label }: { files: FileRef[]; label?: string }) {
   if (files.length === 0) return null;
   return (
-    <div>
-      <ul className="attachment-list" aria-label={label ?? t("attachments")}>
-        {files.map((file) => (
-          <li key={file.id}>
-            <button
-              type="button"
-              className="link-button"
-              onClick={() => {
-                setFailed(false);
-                downloadFrom(`/api/v1/files/${file.id}`, file.name).catch(() => setFailed(true));
-              }}
-            >
-              <Paperclip size={14} aria-hidden="true" />
-              {file.name}
-              <span className="muted"> ({fileSize(file.size)})</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-      {failed ? (
-        <p role="alert" className="field-error">
-          {t("downloadFailed")}
-        </p>
-      ) : null}
-    </div>
+    <ul className="attachment-list" aria-label={label ?? t("attachments")}>
+      {files.map((file) => (
+        <li key={file.id}>
+          <FileItem file={file} />
+        </li>
+      ))}
+    </ul>
   );
 }
 

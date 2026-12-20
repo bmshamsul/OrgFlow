@@ -27,6 +27,7 @@ from orgflow.common.errors import (
     StateInvalid,
     ValidationFailed,
 )
+from orgflow.common.shapes import file_brief
 from orgflow.modules.audit.interface import SYSTEM_ACTOR, Actor, record
 from orgflow.modules.files.interface import link as link_file
 from orgflow.modules.files.interface import links_of
@@ -751,7 +752,4 @@ def attach(requisition_id: Any, file_id: Any, *, user: Any) -> Requisition:
 
 
 def attachments(requisition_id: Any) -> list[dict[str, Any]]:
-    return [
-        {"id": f.pk, "name": f.original_name, "size": f.size}
-        for f in links_of(SUBJECT, requisition_id)
-    ]
+    return [file_brief(f) for f in links_of(SUBJECT, requisition_id)]

@@ -376,6 +376,8 @@ export type AttachedFile = {
     name: string;
     content_type: string;
     size: number;
+    previewable: boolean;
+    can_download: boolean;
 };
 
 export type AttachedFileLink = {
@@ -1088,6 +1090,9 @@ export type Document = {
     size: number;
     updated_at: string;
     created_at: string;
+    previewable: boolean;
+    can_download: boolean;
+    my_level: string;
     versions: Array<{
         [key: string]: unknown;
     }>;
@@ -1120,6 +1125,8 @@ export type DocumentRow = {
     size: number;
     updated_at: string;
     created_at: string;
+    previewable: boolean;
+    can_download: boolean;
 };
 
 export type DocumentSearchPage = {
@@ -1429,6 +1436,8 @@ export type FileInfo = {
     content_type: string;
     size: number;
     purpose: string;
+    previewable: boolean;
+    can_download: boolean;
 };
 
 export type FileUpload = {
@@ -2069,11 +2078,12 @@ export type LeaveTypeWrite = {
 };
 
 /**
+ * * `view_only` - view_only
  * * `view` - view
  * * `edit` - edit
  * * `manage` - manage
  */
-export type LevelEnum = 'view' | 'edit' | 'manage';
+export type LevelEnum = 'view_only' | 'view' | 'edit' | 'manage';
 
 export type LinkEmployee = {
     employee_id: string | null;
@@ -3661,6 +3671,8 @@ export type SalesDocumentFile = {
     size: number;
     content_type: string;
     uploaded_at: string;
+    previewable: boolean;
+    can_download: boolean;
 };
 
 export type SalesFileLink = {
@@ -6928,6 +6940,40 @@ export type DocumentsVersionsAddResponses = {
 
 export type DocumentsVersionsAddResponse = DocumentsVersionsAddResponses[keyof DocumentsVersionsAddResponses];
 
+export type DocumentsViewData = {
+    body?: never;
+    path: {
+        document_id: string;
+    };
+    query?: {
+        /**
+         * Version number
+         */
+        version?: number;
+    };
+    url: '/api/v1/documents/documents/{document_id}/view';
+};
+
+export type DocumentsViewErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * NOT_PREVIEWABLE
+     */
+    415: ErrorResponse;
+};
+
+export type DocumentsViewError = DocumentsViewErrors[keyof DocumentsViewErrors];
+
+export type DocumentsViewResponses = {
+    200: Blob | File;
+    206: Blob | File;
+};
+
+export type DocumentsViewResponse = DocumentsViewResponses[keyof DocumentsViewResponses];
+
 export type DocumentsFoldersListData = {
     body?: never;
     path?: never;
@@ -7539,6 +7585,39 @@ export type FilesDownloadResponses = {
 };
 
 export type FilesDownloadResponse = FilesDownloadResponses[keyof FilesDownloadResponses];
+
+export type FilesViewData = {
+    body?: never;
+    path: {
+        file_id: string;
+    };
+    query?: never;
+    url: '/api/v1/files/{file_id}/view';
+};
+
+export type FilesViewErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * NOT_PREVIEWABLE
+     */
+    415: ErrorResponse;
+    /**
+     * RANGE_NOT_SATISFIABLE
+     */
+    416: ErrorResponse;
+};
+
+export type FilesViewError = FilesViewErrors[keyof FilesViewErrors];
+
+export type FilesViewResponses = {
+    200: Blob | File;
+    206: Blob | File;
+};
+
+export type FilesViewResponse = FilesViewResponses[keyof FilesViewResponses];
 
 export type FinanceAdvancesListData = {
     body?: never;

@@ -14,9 +14,11 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from orgflow.common.errors import ValidationFailed
+from orgflow.common.preview import is_previewable
 from orgflow.common.schema import error_response
 from orgflow.modules.files import services
 from orgflow.modules.files.models import FileObject
+from orgflow.modules.files.viewing import view_response
 from orgflow.modules.modules.interface import AUTHENTICATED, DeclaredAPIView
 
 _File = inline_serializer(
@@ -27,6 +29,8 @@ _File = inline_serializer(
         "content_type": serializers.CharField(),
         "size": serializers.IntegerField(),
         "purpose": serializers.CharField(),
+        "previewable": serializers.BooleanField(),
+        "can_download": serializers.BooleanField(),
     },
 )
 _Upload = inline_serializer(
@@ -41,6 +45,8 @@ def file_body(f: FileObject) -> dict[str, Any]:
         "content_type": f.content_type,
         "size": f.size,
         "purpose": f.purpose,
+        "previewable": is_previewable(f.content_type),
+        "can_download": True,
     }
 
 
@@ -107,3 +113,22 @@ class FileDownloadView(DeclaredAPIView):
         response["Content-Security-Policy"] = "default-src 'none'; sandbox"
         response["Cache-Control"] = "private, no-store"
         return response
+
+
+class FileViewView(DeclaredAPIView):
+    module = "files"
+    access = AUTHENTICATED
+
+    @extend_schema(
+        operation_id="filesView",
+        summary="Open a file inside the application (PDF, image, video, audio; inline)",
+        responses={
+            (200, "application/octet-stream"): OpenApiTypes.BINARY,
+            (206, "application/octet-stream"): OpenApiTypes.BINARY,
+            404: error_response("NOT_FOUND"),
+            415: error_response("NOT_PREVIEWABLE"),
+            416: error_response("RANGE_NOT_SATISFIABLE"),
+        },
+    )
+    def get(self, request: Request, file_id: str) -> HttpResponse:
+        return view_response(request, services.open_for_view(file_id, request.user), request.user)

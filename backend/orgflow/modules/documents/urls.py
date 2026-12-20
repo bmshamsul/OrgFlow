@@ -29,6 +29,11 @@ urlpatterns = [
         name="documents-versions",
     ),
     path(
+        "documents/documents/<str:document_id>/view",
+        api.DocumentViewView.as_view(),
+        name="documents-view",
+    ),
+    path(
         "documents/documents/<str:document_id>/download",
         api.DocumentDownloadView.as_view(),
         name="documents-download",

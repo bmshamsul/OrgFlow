@@ -187,6 +187,8 @@ Document = inline_serializer(
         "size": s.IntegerField(),
         "content_type": s.CharField(),
         "uploaded_at": s.DateTimeField(),
+        "previewable": s.BooleanField(),
+        "can_download": s.BooleanField(),
     },
 )
 LineWrite = inline_serializer(

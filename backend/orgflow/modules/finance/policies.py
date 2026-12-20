@@ -7,6 +7,7 @@ from typing import Any
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 
+from orgflow.common.shapes import file_brief
 from orgflow.modules.accounts.interface import resolve
 from orgflow.modules.approvals.interface import LevelSpec, SubjectSummary, is_participant
 from orgflow.modules.files.interface import links_of_many
@@ -104,11 +105,7 @@ class ClaimApprovalHandler:
         receipts = links_of_many(base.ITEM, [i.pk for i in items])
         return {
             "fields": [{"key": k, "label": label, "value": v} for k, label, v in fields],
-            "attachments": [
-                {"id": f.pk, "name": f.original_name, "size": f.size}
-                for i in items
-                for f in receipts[str(i.pk)]
-            ],
+            "attachments": [file_brief(f) for i in items for f in receipts[str(i.pk)]],
         }
 
     def can_view(self, user: Any, subject_id: str) -> bool:

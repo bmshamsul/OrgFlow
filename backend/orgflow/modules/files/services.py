@@ -16,11 +16,13 @@ from django.db.models import Count, Sum
 from orgflow.common import clock
 from orgflow.common.errors import (
     NotFound,
+    NotPreviewable,
     PayloadTooLarge,
     PermissionDenied,
     UploadLimitReached,
     ValidationFailed,
 )
+from orgflow.common.preview import is_previewable
 from orgflow.modules.audit.interface import SYSTEM_ACTOR, Actor, record
 from orgflow.modules.files.models import FileLink, FileObject
 from orgflow.modules.files.policies import FileAccessPolicy, policy_for
@@ -268,10 +270,7 @@ def links_of_many(owner_type: str, owner_ids: Iterable[Any]) -> dict[str, list[F
     return found
 
 
-def may_read(file: FileObject, user: Any) -> bool:
-    """BR-91. Unlinked files: only the uploader. Linked files: the owner's policy for the record.
-    The owner module must be enabled, but that is only said to people who may read the file:
-    anyone else gets "not found" whether or not the file exists."""
+def _may(file: FileObject, user: Any, download: bool) -> bool:
     links = list(file.links.all())
     if not links:
         if file.uploaded_by_id != user.pk:
@@ -285,10 +284,30 @@ def may_read(file: FileObject, user: Any) -> bool:
         policy = policy_for(item.purpose)
         if policy is None:
             continue
-        if policy.can_read(user, item.owner_type, item.owner_id):
-            ensure_enabled(policy.module, policy.feature)
-            return True
+        if not policy.can_read(user, item.owner_type, item.owner_id):
+            continue
+        if (
+            download
+            and policy.can_download is not None
+            and not policy.can_download(user, item.owner_type, item.owner_id)
+        ):
+            continue
+        ensure_enabled(policy.module, policy.feature)
+        return True
     return False
+
+
+def may_read(file: FileObject, user: Any) -> bool:
+    """BR-91, the right to open (view) a file. Unlinked files: only the uploader. Linked files: the
+    owner's policy for the record. The owner module must be enabled, but that is only said to
+    people who may read the file: anyone else gets "not found" whether or not the file exists."""
+    return _may(file, user, False)
+
+
+def may_download(file: FileObject, user: Any) -> bool:
+    """The right to take a copy. Equal to ``may_read`` unless the owner's policy narrows it
+    (Documents' "open only" level)."""
+    return _may(file, user, True)
 
 
 @dataclass(frozen=True)
@@ -297,17 +316,30 @@ class Download:
     content: bytes
 
 
-def open_for_download(file_id: str, user: Any, *, read_content: bool = True) -> Download:
+def _found(file_id: str, user: Any, allowed: Any) -> FileObject:
     try:
         file = FileObject.objects.get(pk=file_id, status="active")
     except (FileObject.DoesNotExist, ValueError, TypeError, DjangoValidationError):
         raise NotFound("File not found.") from None
-    if not may_read(file, user):
+    if not allowed(file, user):
         raise NotFound("File not found.")
-    store = storage()
-    if not store.exists(file.storage_key):
+    if not storage().exists(file.storage_key):
         raise NotFound("File not found.")
-    return Download(file, store.read(file.storage_key) if read_content else b"")
+    return file
+
+
+def open_for_download(file_id: str, user: Any, *, read_content: bool = True) -> Download:
+    file = _found(file_id, user, may_download)
+    return Download(file, storage().read(file.storage_key) if read_content else b"")
+
+
+def open_for_view(file_id: str, user: Any) -> Download:
+    """The bytes of a file the person may open in the application. Access is decided first (so a
+    stranger learns nothing about the type), then the type: only the preview allow-list is shown."""
+    file = _found(file_id, user, may_read)
+    if not is_previewable(file.content_type):
+        raise NotPreviewable()
+    return Download(file, storage().read(file.storage_key))
 
 
 def purge_unlinked(*, older_than_hours: int = PURGE_AFTER_HOURS) -> int:

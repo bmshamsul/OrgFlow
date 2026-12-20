@@ -35,7 +35,8 @@ import {
   useRoles,
 } from "../admin/data";
 import { can } from "../admin/permissions";
-import { shareDownloaded, sizeText, type UploadedFile } from "../files";
+import { canShowHere, shareDownloaded, sizeText, type UploadedFile } from "../files";
+import { FileViewerModal, watermarkText } from "../viewer/FileViewerModal";
 import { FileInput } from "../hr/FileInput";
 import { useSession } from "../SessionContext";
 import { t, type MessageKey } from "../strings";
@@ -363,7 +364,8 @@ function AccessSheet({
   const kinds = KINDS.filter(
     (k) => (k !== "role" || rolesAllowed) && (k !== "user" || can(me, "people.employee.view")),
   );
-  const levels: AccessLevel[] = kind === "everyone" ? ["view", "edit"] : ["view", "edit", "manage"];
+  const levels: AccessLevel[] =
+    kind === "everyone" ? ["view_only", "view", "edit"] : ["view_only", "view", "edit", "manage"];
   const levelLabel = (l: AccessLevel) => t(`cmLevel.${l}` as MessageKey);
 
   const add = (entry: Draft) =>
@@ -841,6 +843,12 @@ export function DocumentScreen() {
   const [sheet, setSheet] = useState<"version" | "rename" | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [opening, setOpening] = useState<number | null>(null);
+  const [viewing, setViewing] = useState<{
+    number: number;
+    name: string;
+    canDownload: boolean;
+  } | null>(null);
+  const { me } = useSession();
   const [problem, setProblem] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -864,8 +872,23 @@ export function DocumentScreen() {
       </Screen>
     );
 
-  async function open(number: number, name: string) {
+  async function open(v: {
+    number: number;
+    name: string;
+    content_type: string;
+    previewable: boolean;
+    can_download: boolean;
+  }) {
+    const { number, name } = v;
     setProblem("");
+    if (canShowHere(v)) {
+      setViewing({ number, name, canDownload: v.can_download });
+      return;
+    }
+    if (!v.can_download) {
+      setProblem(t(v.previewable ? "viewerNoCopyOnPhone" : "viewerNoCopy"));
+      return;
+    }
     setOpening(number);
     const result = await call(
       documentsDownload({
@@ -961,7 +984,15 @@ export function DocumentScreen() {
         <Button
           label={opening === d.current_number ? t("cmOpening") : t("cmOpenFile")}
           busy={opening === d.current_number}
-          onPress={() => void open(d.current_number, d.name)}
+          onPress={() =>
+            void open({
+              number: d.current_number,
+              name: d.name,
+              content_type: d.content_type,
+              previewable: d.previewable,
+              can_download: d.can_download,
+            })
+          }
           testID="document-open"
         />
         {d.is_confidential ? (
@@ -1025,13 +1056,32 @@ export function DocumentScreen() {
               ]
                 .filter(Boolean)
                 .join(" · ")}
-              onPress={v.available ? () => void open(v.number, v.name) : undefined}
+              onPress={v.available ? () => void open(v) : undefined}
               chevron={false}
               testID={`version-${v.number}`}
             />
           ))}
         </ListGroup>
       </SectionCard>
+      {viewing ? (
+        <FileViewerModal
+          file={{ id: key, name: viewing.name }}
+          source={{ kind: "document", version: viewing.number }}
+          watermark={
+            viewing.canDownload || !me
+              ? null
+              : watermarkText(
+                  {
+                    name: me.employee?.full_name || me.user.display_name || me.user.email,
+                    email: me.user.email,
+                  },
+                  new Date(),
+                )
+          }
+          canDownload={viewing.canDownload}
+          onClose={() => setViewing(null)}
+        />
+      ) : null}
       <FormSheet
         visible={sheet === "version"}
         title={t("cmNewVersion")}

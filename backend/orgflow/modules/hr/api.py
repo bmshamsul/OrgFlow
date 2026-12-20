@@ -30,6 +30,7 @@ from orgflow.common.api import (
 )
 from orgflow.common.errors import NotFound, ValidationFailed
 from orgflow.common.schema import error_response
+from orgflow.common.shapes import file_brief
 from orgflow.modules.accounts.interface import actor, in_scope_or_404, scope, user_labels
 from orgflow.modules.files.interface import links_of_many
 from orgflow.modules.hr import (
@@ -981,11 +982,7 @@ def document_body(
         "issued_on": d.issued_on,
         "expires_on": d.expires_on,
         "expired": bool(d.expires_on and d.expires_on < today),
-        "file": (
-            {"id": linked[0].pk, "name": linked[0].original_name, "size": linked[0].size}
-            if linked
-            else None
-        ),
+        "file": (file_brief(linked[0]) if linked else None),
         "created_at": d.created_at,
     }
 

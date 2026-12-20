@@ -4,6 +4,7 @@ runs no query of its own."""
 from collections.abc import Mapping
 from typing import Any
 
+from orgflow.common.shapes import file_brief
 from orgflow.modules.accounts.interface import user_labels
 from orgflow.modules.finance import advances, base, claims, payments
 from orgflow.modules.finance.models import (
@@ -94,10 +95,7 @@ def claim_body(
             "amount": i.amount,
             "budget_id": i.budget_id,
             "receipt_required": claims._needs_receipt(i.category, i.amount),
-            "receipts": [
-                {"id": f.pk, "name": f.original_name, "size": f.size}
-                for f in receipts.get(str(i.pk), [])
-            ],
+            "receipts": [file_brief(f) for f in receipts.get(str(i.pk), [])],
         }
         for i in c.items.all()
     ]

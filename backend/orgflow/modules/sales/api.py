@@ -22,6 +22,7 @@ from orgflow.common.api import (
     query,
 )
 from orgflow.common.errors import NotFound, PermissionDenied
+from orgflow.common.preview import is_previewable
 from orgflow.common.schema import error_response
 from orgflow.modules.accounts.interface import actor, has, user_labels
 from orgflow.modules.modules.interface import AUTHENTICATED, DeclaredAPIView, RequiresPermission
@@ -422,6 +423,8 @@ def file_body(f: Any) -> dict[str, Any]:
         "size": f.size,
         "content_type": f.content_type,
         "uploaded_at": f.created_at,
+        "previewable": is_previewable(f.content_type),
+        "can_download": True,
     }
 
 

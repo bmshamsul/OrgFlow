@@ -5,6 +5,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from orgflow.common import fieldvalues
+from orgflow.common.shapes import file_brief
 from orgflow.modules.accounts.interface import resolve
 from orgflow.modules.approvals.interface import LevelSpec, SubjectSummary, is_participant
 from orgflow.modules.files.interface import links_of
@@ -90,10 +91,7 @@ class RequisitionApprovalHandler:
         fields.extend((r["key"], r["label"], r["value"]) for r in value_rows(found))
         return {
             "fields": [{"key": k, "label": label, "value": v} for k, label, v in fields],
-            "attachments": [
-                {"id": f.pk, "name": f.original_name, "size": f.size}
-                for f in links_of(services.SUBJECT, found.pk)
-            ],
+            "attachments": [file_brief(f) for f in links_of(services.SUBJECT, found.pk)],
         }
 
     def can_view(self, user: Any, subject_id: str) -> bool:

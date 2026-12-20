@@ -148,6 +148,8 @@ export const documentRow = (extra: Json = {}): Json => ({
   uploaded_by: person(),
   updated_at: "2026-12-16T09:00:00Z",
   created_at: "2026-12-10T09:00:00Z",
+  previewable: true,
+  can_download: true,
   ...extra,
 });
 
@@ -163,6 +165,8 @@ export const documentDetail = (extra: Json = {}): Json => ({
       content_type: "application/pdf",
       size: 20480,
       available: true,
+      previewable: true,
+      can_download: true,
     },
     {
       number: 1,
@@ -173,6 +177,8 @@ export const documentDetail = (extra: Json = {}): Json => ({
       content_type: "application/pdf",
       size: 10240,
       available: true,
+      previewable: true,
+      can_download: true,
     },
   ],
   can_edit: true,
@@ -445,6 +451,7 @@ export function installComm(server: FakeServer): CommFake {
       if (parts[0] === "documents") {
         const sub = parts[2];
         if (sub === "download") return { status: 200, body: "%PDF-1.4" };
+        if (sub === "view") return { status: 200, body: "%PDF-1.4" };
         if (sub === "versions") return { status: 201, body: fake.docDetail };
         if (!sub) {
           if (r.method === "GET") return { status: 200, body: fake.docDetail };

@@ -3,10 +3,11 @@
 from collections.abc import Sequence
 from typing import Any
 
+from orgflow.common.preview import is_previewable
 from orgflow.common.shapes import person
 from orgflow.modules.documents import services
 from orgflow.modules.documents.models import Document, DocumentVersion, Folder
-from orgflow.modules.documents.policies import EDIT, MANAGE, Access
+from orgflow.modules.documents.policies import EDIT, MANAGE, VIEW, Access
 
 
 def folder_row(access: Access, f: Folder, counts: dict[Any, int]) -> dict[str, Any]:
@@ -60,7 +61,7 @@ def _no_upload(user: Any) -> bool:
     return not policies.holds(user, policies.UPLOAD)
 
 
-def version_body(v: DocumentVersion, file: Any) -> dict[str, Any]:
+def version_body(v: DocumentVersion, file: Any, *, can_download: bool) -> dict[str, Any]:
     return {
         "number": v.number,
         "note": v.note,
@@ -70,11 +71,17 @@ def version_body(v: DocumentVersion, file: Any) -> dict[str, Any]:
         "content_type": file.content_type if file is not None else "",
         "size": file.size if file is not None else 0,
         "available": file is not None,
+        "previewable": file is not None and is_previewable(file.content_type),
+        "can_download": can_download and file is not None,
     }
 
 
 def document_row(
-    d: Document, current: tuple[Any, Any] | None, *, with_folder: bool = False
+    d: Document,
+    current: tuple[Any, Any] | None,
+    *,
+    with_folder: bool = False,
+    can_download: bool = True,
 ) -> dict[str, Any]:
     version, file = current if current is not None else (None, None)
     return {
@@ -89,24 +96,42 @@ def document_row(
         "uploaded_by": person(version.uploaded_by) if version is not None else None,
         "updated_at": d.updated_at,
         "created_at": d.created_at,
+        "previewable": file is not None and is_previewable(file.content_type),
+        "can_download": can_download and file is not None,
     }
 
 
-def document_rows(rows: Sequence[Document], *, with_folder: bool = False) -> list[dict[str, Any]]:
+def document_rows(
+    access: Access, rows: Sequence[Document], *, with_folder: bool = False
+) -> list[dict[str, Any]]:
     found = services.version_files([d.pk for d in rows])
     wanted = {d.pk: d.current_number for d in rows}
     current = {
         v.document_id: (v, f) for v, f in found.values() if v.number == wanted.get(v.document_id)
     }
-    return [document_row(d, current.get(d.pk), with_folder=with_folder) for d in rows]
+    return [
+        document_row(
+            d,
+            current.get(d.pk),
+            with_folder=with_folder,
+            can_download=access.level(d.folder_id) >= VIEW,
+        )
+        for d in rows
+    ]
 
 
 def document_detail(access: Access, d: Document, user: Any) -> dict[str, Any]:
     found = services.version_files([d.pk])
     versions = sorted(found.values(), key=lambda pair: -pair[0].number)
     level = access.level(d.folder_id)
-    body = document_row(d, next((p for p in versions if p[0].number == d.current_number), None))
-    body["versions"] = [version_body(v, f) for v, f in versions]
+    can_download = level >= VIEW
+    body = document_row(
+        d,
+        next((p for p in versions if p[0].number == d.current_number), None),
+        can_download=can_download,
+    )
+    body["versions"] = [version_body(v, f, can_download=can_download) for v, f in versions]
+    body["my_level"] = services.my_level(access, d.folder_id)
     body["can_edit"] = level >= EDIT
     body["can_delete"] = level >= MANAGE or (level >= EDIT and d.created_by_id == user.pk)
     body["is_confidential"] = access.confidential(d.folder_id)

@@ -6,6 +6,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+from orgflow.common.shapes import file_brief
 from orgflow.modules.accounts.interface import user_labels
 from orgflow.modules.files.interface import links_of_many
 from orgflow.modules.tasks import access, contexts, services
@@ -98,8 +99,5 @@ def body(task: Task, shown: Shown, *, detail: bool = False) -> dict[str, Any]:
             }
             for c in task.comments.all()
         ]
-        data["attachments"] = [
-            {"id": f.pk, "name": f.original_name, "size": f.size}
-            for f in shown.files.get(str(task.pk), [])
-        ]
+        data["attachments"] = [file_brief(f) for f in shown.files.get(str(task.pk), [])]
     return data

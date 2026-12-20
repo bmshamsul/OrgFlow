@@ -5939,6 +5939,89 @@
                 "x-orgflow-access": "authenticated"
             }
         },
+        "/api/v1/documents/documents/{document_id}/view": {
+            "get": {
+                "operationId": "documentsView",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Open a document inside the application (inline; any level that sees it)",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "document_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "query",
+                        "name": "version",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Version number"
+                    }
+                ],
+                "tags": [
+                    "documents"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/octet-stream": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "206": {
+                        "content": {
+                            "application/octet-stream": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "415": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_PREVIEWABLE"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "documents",
+                "x-orgflow-feature": "documents.folders",
+                "x-orgflow-access": "authenticated"
+            }
+        },
         "/api/v1/documents/folders": {
             "get": {
                 "operationId": "documentsFoldersList",
@@ -7345,6 +7428,90 @@
                             }
                         },
                         "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "files",
+                "x-orgflow-access": "authenticated"
+            }
+        },
+        "/api/v1/files/{file_id}/view": {
+            "get": {
+                "operationId": "filesView",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Open a file inside the application (PDF, image, video, audio; inline)",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "file_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "files"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/octet-stream": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "206": {
+                        "content": {
+                            "application/octet-stream": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "415": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_PREVIEWABLE"
+                    },
+                    "416": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "RANGE_NOT_SATISFIABLE"
                     }
                 },
                 "x-orgflow-module": "files",
@@ -31753,12 +31920,20 @@
                     },
                     "size": {
                         "type": "integer"
+                    },
+                    "previewable": {
+                        "type": "boolean"
+                    },
+                    "can_download": {
+                        "type": "boolean"
                     }
                 },
                 "required": [
+                    "can_download",
                     "content_type",
                     "id",
                     "name",
+                    "previewable",
                     "size"
                 ]
             },
@@ -34009,6 +34184,15 @@
                         "type": "string",
                         "format": "date-time"
                     },
+                    "previewable": {
+                        "type": "boolean"
+                    },
+                    "can_download": {
+                        "type": "boolean"
+                    },
+                    "my_level": {
+                        "type": "string"
+                    },
                     "versions": {
                         "type": "array",
                         "items": {
@@ -34035,6 +34219,7 @@
                 },
                 "required": [
                     "can_delete",
+                    "can_download",
                     "can_edit",
                     "content_type",
                     "created_at",
@@ -34043,8 +34228,10 @@
                     "folder_id",
                     "id",
                     "is_confidential",
+                    "my_level",
                     "name",
                     "path",
+                    "previewable",
                     "size",
                     "title",
                     "updated_at",
@@ -34120,9 +34307,16 @@
                     "created_at": {
                         "type": "string",
                         "format": "date-time"
+                    },
+                    "previewable": {
+                        "type": "boolean"
+                    },
+                    "can_download": {
+                        "type": "boolean"
                     }
                 },
                 "required": [
+                    "can_download",
                     "content_type",
                     "created_at",
                     "current_number",
@@ -34130,6 +34324,7 @@
                     "folder_id",
                     "id",
                     "name",
+                    "previewable",
                     "size",
                     "title",
                     "updated_at",
@@ -35134,12 +35329,20 @@
                     },
                     "purpose": {
                         "type": "string"
+                    },
+                    "previewable": {
+                        "type": "boolean"
+                    },
+                    "can_download": {
+                        "type": "boolean"
                     }
                 },
                 "required": [
+                    "can_download",
                     "content_type",
                     "id",
                     "name",
+                    "previewable",
                     "purpose",
                     "size"
                 ]
@@ -37117,12 +37320,13 @@
             },
             "LevelEnum": {
                 "enum": [
+                    "view_only",
                     "view",
                     "edit",
                     "manage"
                 ],
                 "type": "string",
-                "description": "* `view` - view\n* `edit` - edit\n* `manage` - manage"
+                "description": "* `view_only` - view_only\n* `view` - view\n* `edit` - edit\n* `manage` - manage"
             },
             "LinkEmployee": {
                 "type": "object",
@@ -41967,12 +42171,20 @@
                     "uploaded_at": {
                         "type": "string",
                         "format": "date-time"
+                    },
+                    "previewable": {
+                        "type": "boolean"
+                    },
+                    "can_download": {
+                        "type": "boolean"
                     }
                 },
                 "required": [
+                    "can_download",
                     "content_type",
                     "id",
                     "name",
+                    "previewable",
                     "size",
                     "uploaded_at"
                 ]

@@ -223,6 +223,8 @@ export type DocumentRow = {
   uploaded_by: PersonRef | null;
   updated_at: string;
   created_at: string;
+  previewable: boolean;
+  can_download: boolean;
 };
 
 export type DocumentVersion = {
@@ -234,10 +236,13 @@ export type DocumentVersion = {
   content_type: string;
   size: number;
   available: boolean;
+  previewable: boolean;
+  can_download: boolean;
 };
 
 export type DocumentDetail = DocumentRow & {
   versions: DocumentVersion[];
+  my_level: string;
   can_edit: boolean;
   can_delete: boolean;
   is_confidential: boolean;

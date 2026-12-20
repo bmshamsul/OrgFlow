@@ -34,6 +34,7 @@ from orgflow.common.api import (
 )
 from orgflow.common.errors import FeatureDisabled, InvalidFilter, NotFound, ValidationFailed
 from orgflow.common.schema import error_response
+from orgflow.common.shapes import file_brief
 from orgflow.modules.accounts.interface import actor, in_scope_or_404, scope
 from orgflow.modules.approvals.interface import notice_request_ids
 from orgflow.modules.files.interface import links_of_many
@@ -271,10 +272,7 @@ def application_body(
         "days": a.days,
         "reason": a.reason,
         "status": a.status,
-        "attachments": [
-            {"id": f.pk, "name": f.original_name, "size": f.size}
-            for f in ctx.files.get(str(a.pk), [])
-        ],
+        "attachments": [file_brief(f) for f in ctx.files.get(str(a.pk), [])],
         "approval_request_id": a.approval_request_id,
         "is_notice": a.approval_request_id in ctx.notices,
         "resubmission_of": a.resubmission_of_id,

@@ -491,6 +491,7 @@ MATRIX: dict[tuple[str, str], Spec] = {
     # files
     ("POST", "api/v1/files"): Spec("skip", reason=FILES),
     ("GET", "api/v1/files/<str:file_id>"): Spec("skip", reason=FILES),
+    ("GET", "api/v1/files/<str:file_id>/view"): Spec("skip", reason=FILES),
     # approvals
     ("GET", "api/v1/approvals/inbox"): Spec(
         "authenticated", path=lambda c, i: V + "approvals/inbox"
@@ -2782,6 +2783,7 @@ def _comm_specs() -> dict[tuple[str, str], Spec]:
         ("DELETE", "documents/documents/<str:document_id>"),
         ("POST", "documents/documents/<str:document_id>/versions"),
         ("GET", "documents/documents/<str:document_id>/download"),
+        ("GET", "documents/documents/<str:document_id>/view"),
         ("GET", "calendar/events/<str:event_id>"),
         ("PATCH", "calendar/events/<str:event_id>"),
         ("DELETE", "calendar/events/<str:event_id>"),

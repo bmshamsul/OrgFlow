@@ -4,6 +4,7 @@ policy. Who may see a leave application is decided here, from the caller's leave
 from collections.abc import Mapping
 from typing import Any
 
+from orgflow.common.shapes import file_brief
 from orgflow.modules.accounts.interface import resolve
 from orgflow.modules.approvals.interface import (
     LevelSpec,
@@ -86,10 +87,7 @@ class LeaveApprovalHandler:
                 application.employee_id, application.leave_type_id, application.start_date.year
             )
             fields.append(("balance", "Balance after this request", f"{days(balance)} days"))
-        attachments = [
-            {"id": f.pk, "name": f.original_name, "size": f.size}
-            for f in links_of(services.SUBJECT, application.pk)
-        ]
+        attachments = [file_brief(f) for f in links_of(services.SUBJECT, application.pk)]
         return {
             "fields": [{"key": k, "label": label, "value": value} for k, label, value in fields],
             "attachments": attachments,

@@ -18,6 +18,7 @@ from typing import Any
 from django.db import transaction
 
 from orgflow.common.errors import NotFound, StateInvalid, ValidationFailed
+from orgflow.common.shapes import file_brief
 from orgflow.modules.audit.interface import SYSTEM_ACTOR, Actor, record
 from orgflow.modules.files.interface import is_attachable, links_of_many
 from orgflow.modules.files.interface import link as link_file
@@ -140,11 +141,7 @@ def build_profile(employee: Employee, rights: Rights) -> dict[str, Any]:
                 for found in files.get(str(stored[(employee.pk, f.pk)].pk), [])
                 if str(found.pk) == current
             ]
-            item["file"] = (
-                {"id": linked[-1].pk, "name": linked[-1].original_name, "size": linked[-1].size}
-                if linked
-                else None
-            )
+            item["file"] = file_brief(linked[-1]) if linked else None
         sections[f.section_id]["fields"].append(item)
     return {
         "employee": {

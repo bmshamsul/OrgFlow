@@ -19,6 +19,7 @@ import {
   ChevronDown,
   ChevronRight,
   Download,
+  Eye,
   File as FileIcon,
   Folder,
   FolderPlus,
@@ -34,6 +35,7 @@ import { ApiError, call } from "../api";
 import { ChipList, PersonPicker } from "../components/CommBits";
 import { Combobox } from "../components/Combobox";
 import { ConfirmDialog, Modal } from "../components/Dialog";
+import { FileViewer } from "../components/FileViewer";
 import { downloadFrom, TextArea } from "../components/LeaveBits";
 import { Menu, MenuItem } from "../components/Menu";
 import { useToast } from "../components/Toast";
@@ -80,6 +82,77 @@ function useRefreshDocuments() {
 
 const downloadPath = (id: string, version?: number) =>
   `/api/v1/documents/documents/${id}/download${version ? `?version=${version}` : ""}`;
+const viewPath = (id: string, version?: number) =>
+  `/api/v1/documents/documents/${id}/view${version ? `?version=${version}` : ""}`;
+
+/**
+ * What a person can do with one version of a document: open it in the viewer (when its type can be
+ * shown) and download it (when their level allows a copy). "Open only" never downloads, and its
+ * viewer carries the watermark.
+ */
+function DocFileActions({
+  id,
+  title,
+  name,
+  contentType,
+  previewable,
+  canDownload,
+  version,
+  primary = false,
+  label,
+}: {
+  id: string;
+  title: string;
+  name: string;
+  contentType: string;
+  previewable: boolean;
+  canDownload: boolean;
+  version?: number;
+  primary?: boolean;
+  label?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const shown = label ?? title;
+  const paths = { view: viewPath(id, version), download: downloadPath(id, version) };
+  return (
+    <>
+      {previewable ? (
+        <Button kind={primary ? "primary" : "secondary"} icon={Eye} onClick={() => setOpen(true)}>
+          {t("cmOpen")}
+          <span className="sr-only"> {shown}</span>
+        </Button>
+      ) : null}
+      {canDownload ? (
+        <Button
+          icon={Download}
+          onClick={() => {
+            setFailed(false);
+            downloadFrom(paths.download, name || title).catch(() => setFailed(true));
+          }}
+        >
+          {t("cmDownload")}
+          <span className="sr-only"> {shown}</span>
+        </Button>
+      ) : null}
+      {!previewable && !canDownload ? <span className="muted">{t("fileNoCopy")}</span> : null}
+      {failed ? (
+        <p role="alert" className="field-error">
+          {t("downloadFailed")}
+        </p>
+      ) : null}
+      {open ? (
+        <FileViewer
+          file={{ id, name: name || title, content_type: contentType }}
+          paths={paths}
+          watermark={!canDownload}
+          canDownload={canDownload}
+          onClose={() => setOpen(false)}
+        />
+      ) : null}
+    </>
+  );
+}
 
 function useFolders(parent: string | null, enabled = true) {
   return useQuery({
@@ -461,8 +534,8 @@ function AccessDialog({
               value={level}
               onChange={(event) => setLevel(event.target.value as Draft["level"])}
               options={(kind === "everyone"
-                ? (["view", "edit"] as const)
-                : (["view", "edit", "manage"] as const)
+                ? (["view_only", "view", "edit"] as const)
+                : (["view_only", "view", "edit", "manage"] as const)
               ).map((l) => ({ value: l, label: t(`cmLevel.${l}`) }))}
             />
           </div>
@@ -526,7 +599,6 @@ function AccessDialog({
 // --- the folder page -------------------------------------------------------------------------------
 
 function DocumentTable({ rows }: { rows: DocumentRow[] }) {
-  const [failed, setFailed] = useState(false);
   return (
     <>
       <div className="table-wrap" role="region" aria-label={t("cmDocumentsTable")} tabIndex={0}>
@@ -559,29 +631,22 @@ function DocumentTable({ rows }: { rows: DocumentRow[] }) {
                   {d.uploaded_by ? <span className="muted"> · {d.uploaded_by.name}</span> : null}
                 </td>
                 <td>
-                  <Button
-                    icon={Download}
-                    onClick={() => {
-                      setFailed(false);
-                      downloadFrom(downloadPath(d.id), d.name || d.title).catch(() =>
-                        setFailed(true),
-                      );
-                    }}
-                  >
-                    {t("cmDownload")}
-                    <span className="sr-only"> {d.title}</span>
-                  </Button>
+                  <div className="doc-actions">
+                    <DocFileActions
+                      id={d.id}
+                      title={d.title}
+                      name={d.name}
+                      contentType={d.content_type}
+                      previewable={d.previewable}
+                      canDownload={d.can_download}
+                    />
+                  </div>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      {failed ? (
-        <p role="alert" className="field-error">
-          {t("downloadFailed")}
-        </p>
-      ) : null}
     </>
   );
 }
@@ -886,7 +951,6 @@ export function DocumentPage() {
   const navigate = useNavigate();
   const toast = useToast();
   const refresh = useRefreshDocuments();
-  const [failed, setFailed] = useState(false);
   const [dialog, setDialog] = useState<"version" | "rename" | "delete" | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [note, setNote] = useState("");
@@ -942,16 +1006,15 @@ export function DocumentPage() {
       back={{ to: `/documents/folders/${d.folder_id}`, label: d.folder ?? t("cmDocuments") }}
       actions={
         <>
-          <Button
-            kind="primary"
-            icon={Download}
-            onClick={() => {
-              setFailed(false);
-              downloadFrom(downloadPath(d.id), d.name || d.title).catch(() => setFailed(true));
-            }}
-          >
-            {t("cmDownload")}
-          </Button>
+          <DocFileActions
+            id={d.id}
+            title={d.title}
+            name={d.name}
+            contentType={d.content_type}
+            previewable={d.previewable}
+            canDownload={d.can_download}
+            primary
+          />
           {d.can_edit ? (
             <Button icon={Upload} onClick={() => setDialog("version")}>
               {t("cmNewVersion")}
@@ -975,11 +1038,6 @@ export function DocumentPage() {
         </>
       }
     >
-      {failed ? (
-        <p role="alert" className="field-error">
-          {t("downloadFailed")}
-        </p>
-      ) : null}
       {d.is_confidential ? (
         <div className="doc-facts">
           <Chip icon={Lock} tone="warning">
@@ -1033,18 +1091,18 @@ export function DocumentPage() {
                   <td>{v.note}</td>
                   <td>
                     {v.available ? (
-                      <Button
-                        icon={Download}
-                        onClick={() => {
-                          setFailed(false);
-                          downloadFrom(downloadPath(d.id, v.number), v.name || d.title).catch(() =>
-                            setFailed(true),
-                          );
-                        }}
-                      >
-                        {t("cmDownload")}
-                        <span className="sr-only"> v{v.number}</span>
-                      </Button>
+                      <div className="doc-actions">
+                        <DocFileActions
+                          id={d.id}
+                          title={d.title}
+                          name={v.name}
+                          contentType={v.content_type}
+                          previewable={v.previewable}
+                          canDownload={v.can_download}
+                          version={v.number}
+                          label={`v${v.number}`}
+                        />
+                      </div>
                     ) : (
                       <span className="muted">{t("cmNotAvailable")}</span>
                     )}

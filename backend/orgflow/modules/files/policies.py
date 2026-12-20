@@ -26,6 +26,10 @@ class FileAccessPolicy:
     can_attach_to: Callable[[Any, str, str], bool]
     # (user) -> may this user upload a file for this purpose at all? Checked besides the permission.
     can_upload: Callable[[Any], bool] | None = None
+    # (user, owner_type, owner_id) -> may this user DOWNLOAD the file of that record? ``None``:
+    # whoever may read it may also download it (every module except Documents' "open only"
+    # level). It is asked only after ``can_read`` said yes, so it can only narrow.
+    can_download: Callable[[Any, str, str], bool] | None = None
 
 
 _policies: dict[str, FileAccessPolicy] = {}

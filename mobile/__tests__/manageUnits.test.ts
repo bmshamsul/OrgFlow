@@ -24,6 +24,7 @@ import { payrollEn } from "../src/strings.payroll";
 import { pushEn } from "../src/strings.push";
 import { reportsEn } from "../src/strings.reports";
 import { salesEn } from "../src/strings.sales";
+import { viewerEn } from "../src/strings.viewer";
 import { workEn } from "../src/strings.work";
 
 describe("strings", () => {
@@ -44,6 +45,7 @@ describe("strings", () => {
       "strings.sales.ts": salesEn,
       "strings.comm.ts": commEn,
       "strings.reports.ts": reportsEn,
+      "strings.viewer.ts": viewerEn,
     };
     for (const [file, dictionary] of Object.entries(dictionaries))
       for (const key of Object.keys(dictionary)) {

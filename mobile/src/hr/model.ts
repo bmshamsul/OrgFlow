@@ -49,7 +49,14 @@ export type SectionDef = {
 
 export type Definitions = { sections: SectionDef[]; fields: FieldDef[] };
 
-export type FileRef = { id: string; name: string; size: number };
+export type FileRef = {
+  id: string;
+  name: string;
+  size: number;
+  content_type?: string;
+  previewable?: boolean;
+  can_download?: boolean;
+};
 
 export type ProfileField = FieldDef & {
   value: unknown;

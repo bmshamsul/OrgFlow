@@ -8,10 +8,10 @@ import {
   salesQuotationDocumentsRemove,
 } from "@orgflow/api-client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Download, Paperclip, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 
-import { ApiError, call } from "../api";
+import { call } from "../api";
 import { formatDate, formatDateTime } from "../format";
 import {
   centsText,
@@ -24,7 +24,7 @@ import {
 } from "../salesData";
 import { t, type MessageKey } from "../strings";
 import { uploadFile } from "./DynamicField";
-import { downloadFrom } from "./LeaveBits";
+import { FileItem } from "./FileViewer";
 import { Button, ErrorBanner, StatusPill } from "./ui";
 
 type Tone = "success" | "neutral" | "warning" | "danger";
@@ -219,12 +219,6 @@ export function HistoryList({ rows, kind }: { rows: HistoryRow[]; kind: "q" | "i
 
 export const dateText = (value: string | null | undefined) => (value ? formatDate(value) : "");
 
-function sizeText(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-}
-
 type DocumentKind = "party" | "quotation" | "invoice";
 const PURPOSE: Record<DocumentKind, string> = {
   party: "sales.party_document",
@@ -286,21 +280,7 @@ export function DocumentsPanel({
         <ul className="attachment-list" aria-label={t("salDocuments")}>
           {files.map((file) => (
             <li key={file.id}>
-              <button
-                type="button"
-                className="link-button"
-                onClick={() => {
-                  setFailed(null);
-                  downloadFrom(`/api/v1/files/${file.id}`, file.name).catch((error: unknown) =>
-                    setFailed(error ?? new ApiError(0, "NETWORK", "")),
-                  );
-                }}
-              >
-                <Paperclip size={14} aria-hidden="true" />
-                {file.name}
-                <span className="muted"> ({sizeText(file.size)})</span>
-                <Download size={14} aria-hidden="true" />
-              </button>
+              <FileItem file={file} />
               {canManage ? (
                 <Button
                   kind="ghost"

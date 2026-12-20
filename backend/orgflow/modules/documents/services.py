@@ -15,12 +15,13 @@ from orgflow.modules.accounts.interface import active_user_ids, resolve, role_la
 from orgflow.modules.audit.interface import Actor, record
 from orgflow.modules.documents import policies
 from orgflow.modules.documents.models import Document, DocumentVersion, Folder, FolderAccess
-from orgflow.modules.documents.policies import EDIT, MANAGE, VIEW, Access
+from orgflow.modules.documents.policies import EDIT, MANAGE, OPEN, VIEW, Access
 from orgflow.modules.files.interface import (
     Download,
     is_attachable,
     links_of,
     open_for_download,
+    open_for_view,
     retire,
 )
 from orgflow.modules.files.interface import link as link_file
@@ -53,7 +54,7 @@ def folder_or_404(access: Access, folder_id: Any, *, minimum: int = 0) -> Folder
     if found is None:
         raise NotFound()
     level = access.level(wanted)
-    if level < VIEW and not access.is_admin():
+    if level < OPEN and not access.is_admin():
         raise NotFound()
     if level < minimum:
         raise PermissionDenied()
@@ -67,7 +68,7 @@ def children(access: Access, parent_id: uuid.UUID | None) -> list[Folder]:
     tree = access.tree
 
     def visible(f: Folder) -> bool:
-        return admin or access.level(f.pk) >= VIEW
+        return admin or access.level(f.pk) >= OPEN
 
     if parent_id is not None:
         rows = [f for f in tree.values() if f.parent_id == parent_id and visible(f)]
@@ -76,7 +77,7 @@ def children(access: Access, parent_id: uuid.UUID | None) -> list[Folder]:
             f
             for f in tree.values()
             if visible(f)
-            and (f.parent_id is None or (not admin and access.level(f.parent_id) < VIEW))
+            and (f.parent_id is None or (not admin and access.level(f.parent_id) < OPEN))
         ]
     return sorted(rows, key=lambda f: (f.name.lower(), str(f.pk)))
 
@@ -357,7 +358,7 @@ def version_files(document_ids: list[Any]) -> dict[Any, Any]:
     return found
 
 
-def _document_or_404(access: Access, document_id: Any, *, minimum: int = VIEW) -> Document:
+def _document_or_404(access: Access, document_id: Any, *, minimum: int = OPEN) -> Document:
     try:
         found = (
             Document.objects.select_related("folder")
@@ -366,7 +367,7 @@ def _document_or_404(access: Access, document_id: Any, *, minimum: int = VIEW) -
         )
     except (ValueError, TypeError, DjangoValidationError):
         found = None
-    if found is None or access.level(found.folder_id) < VIEW:
+    if found is None or access.level(found.folder_id) < OPEN:
         raise NotFound()
     if access.level(found.folder_id) < minimum:
         raise PermissionDenied()
@@ -519,7 +520,7 @@ def delete_document(user: Any, document_id: Any) -> None:
 def documents_in(user: Any, folder_id: Any, q: str = "") -> QuerySet[Document]:
     access = Access(user)
     folder = folder_or_404(access, folder_id)
-    if access.level(folder.pk) < VIEW:
+    if access.level(folder.pk) < OPEN:
         raise NotFound()  # the administration right shows the folder, never its documents
     found = Document.objects.filter(folder_id=folder.pk, deleted_at__isnull=True)
     if q.strip():
@@ -543,17 +544,23 @@ def search(user: Any, q: str) -> QuerySet[Document]:
     )
 
 
-@requires_module(MODULE, FOLDERS)
-def download(user: Any, document_id: Any, number: int | None, *, read_content: bool) -> Download:
-    """The file of a version (the current one by default). Downloads from a confidential folder are
-    audited with who, what and which version."""
-    access = Access(user)
-    document = _document_or_404(access, document_id)
+def _version_of(document: Document, number: int | None) -> DocumentVersion:
     version = DocumentVersion.objects.filter(
         document=document, number=number or document.current_number
     ).first()
     if version is None:
         raise NotFound()
+    return version
+
+
+@requires_module(MODULE, FOLDERS)
+def download(user: Any, document_id: Any, number: int | None, *, read_content: bool) -> Download:
+    """The file of a version (the current one by default). Needs the view level: "open only" opens a
+    document but never takes a copy. Downloads from a confidential folder are audited with who,
+    what and which version."""
+    access = Access(user)
+    document = _document_or_404(access, document_id, minimum=VIEW)
+    version = _version_of(document, number)
     with policies.download_allowed():
         found = open_for_download(str(version.file_id), user, read_content=read_content)
     if access.confidential(document.folder_id):
@@ -567,6 +574,34 @@ def download(user: Any, document_id: Any, number: int | None, *, read_content: b
                 "version": version.number,
                 "folder_id": str(document.folder_id),
                 "title": document.title,
+            },
+        )
+    return found
+
+
+@requires_module(MODULE, FOLDERS)
+def view(
+    user: Any, document_id: Any, number: int | None, *, first_request: bool = True
+) -> Download:
+    """Open a version inside the application (any level that sees the document). Every open of a
+    Documents file is an audit entry (``file.view``); a browser's follow-up byte ranges are not."""
+    access = Access(user)
+    document = _document_or_404(access, document_id)
+    version = _version_of(document, number)
+    with policies.download_allowed():
+        found = open_for_view(str(version.file_id), user)
+    if first_request:
+        record(
+            module=MODULE,
+            action="file.view",
+            entity_type="document",
+            entity_id=document.pk,
+            actor=_actor(user),
+            context={
+                "version": version.number,
+                "folder_id": str(document.folder_id),
+                "title": document.title,
+                "level": policies.NAME.get(access.level(document.folder_id), ""),
             },
         )
     return found

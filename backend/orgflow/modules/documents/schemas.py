@@ -56,7 +56,7 @@ _Entry = inline_serializer(
     {
         "kind": s.ChoiceField(choices=["user", "department", "branch", "role", "everyone"]),
         "id": s.UUIDField(required=False),
-        "level": s.ChoiceField(choices=["view", "edit", "manage"]),
+        "level": s.ChoiceField(choices=["view_only", "view", "edit", "manage"]),
     },
 )
 AccessWrite = inline_serializer(
@@ -80,6 +80,8 @@ Document = inline_serializer(
         "uploaded_by": OptObj,
         "updated_at": s.DateTimeField(),
         "created_at": s.DateTimeField(),
+        "previewable": s.BooleanField(),
+        "can_download": s.BooleanField(),
     },
 )
 DocumentDetail = inline_serializer(
@@ -96,6 +98,9 @@ DocumentDetail = inline_serializer(
         "uploaded_by": OptObj,
         "updated_at": s.DateTimeField(),
         "created_at": s.DateTimeField(),
+        "previewable": s.BooleanField(),
+        "can_download": s.BooleanField(),
+        "my_level": s.CharField(allow_blank=True),
         "versions": s.ListField(child=s.DictField()),
         "can_edit": s.BooleanField(),
         "can_delete": s.BooleanField(),

@@ -14,7 +14,8 @@ import { StyleSheet, View } from "react-native";
 import { errorText, fieldErrors, useLoad, type Outcome } from "../admin/api";
 import { useFeed } from "../admin/paging";
 import { FormSheet } from "../admin/QuickCreate";
-import { openAttachment } from "../files";
+import { canShowHere, openAttachment } from "../files";
+import { FileViewerModal } from "../viewer/FileViewerModal";
 import { longDay } from "../format";
 import { t } from "../strings";
 import { space } from "../theme";
@@ -36,7 +37,7 @@ import {
 } from "../ui";
 import { FileInput, HR_DOCUMENT_PURPOSE } from "./FileInput";
 import { PAGE_SIZE, hrCall, loadDocumentTypes, loadDocuments } from "./api";
-import type { DocumentType, HrDocument } from "./model";
+import type { DocumentType, FileRef, HrDocument } from "./model";
 
 export function HrDocuments({
   employeeId,
@@ -60,10 +61,19 @@ export function HrDocuments({
   const [removeBusy, setRemoveBusy] = useState(false);
   const [removeError, setRemoveError] = useState("");
   const [openFailed, setOpenFailed] = useState("");
+  const [viewing, setViewing] = useState<FileRef | null>(null);
 
   async function open(doc: HrDocument) {
     if (!doc.file) return;
     setOpenFailed("");
+    if (canShowHere(doc.file)) {
+      setViewing(doc.file);
+      return;
+    }
+    if (doc.file.can_download === false) {
+      setOpenFailed(doc.id);
+      return;
+    }
     const result = await openAttachment({ id: doc.file.id, name: doc.file.name });
     if (result !== "opened") setOpenFailed(doc.id);
   }
@@ -85,6 +95,15 @@ export function HrDocuments({
 
   return (
     <View style={styles.stack} testID="hr-documents">
+      {viewing ? (
+        <FileViewerModal
+          file={viewing}
+          source={{ kind: "file" }}
+          watermark={null}
+          canDownload={viewing.can_download ?? true}
+          onClose={() => setViewing(null)}
+        />
+      ) : null}
       {canManage && employeeId ? (
         <Button
           label={t("hrAddDocument")}

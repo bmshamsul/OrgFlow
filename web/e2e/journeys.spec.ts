@@ -1433,8 +1433,15 @@ test("HR uploads a document with an expiry date, and HR and the employee can dow
   await expect(doc.getByText("Expires soon")).toBeVisible();
   await expectAccessible(hr);
   const hrDownload = hr.waitForEvent("download");
-  await doc.getByRole("button", { name: /safety\.pdf/ }).click();
+  await doc.getByRole("button", { name: "Download safety.pdf" }).click();
   expect((await hrDownload).suggestedFilename()).toBe("safety.pdf");
+  // A PDF also opens inside the application.
+  await doc.getByRole("button", { name: "Open safety.pdf" }).click();
+  await expect(hr.getByRole("dialog").locator('iframe[title="safety.pdf"]')).toHaveAttribute(
+    "src",
+    /\/api\/v1\/files\/[^/]+\/view$/,
+  );
+  await hr.getByRole("dialog").getByRole("button", { name: "Close" }).click();
 
   // The employee sees the document on My profile and can open it.
   await employee.goto("/my-hr");
@@ -1447,7 +1454,7 @@ test("HR uploads a document with an expiry date, and HR and the employee can dow
   await expect(mine).toBeVisible();
   await expect(mine.getByRole("button", { name: /Delete/ })).toHaveCount(0);
   const ownDownload = employee.waitForEvent("download");
-  await mine.getByRole("button", { name: /safety\.pdf/ }).click();
+  await mine.getByRole("button", { name: "Download safety.pdf" }).click();
   expect((await ownDownload).suggestedFilename()).toBe("safety.pdf");
   await employee.getByRole("tab", { name: "My tasks" }).click();
   await expect(employee.getByRole("heading", { name: "My tasks" })).toBeVisible();
@@ -2684,7 +2691,7 @@ test("an employee sends a claim of two expenses with a receipt, the manager appr
   await expect(employee.getByText("Waiting for approval").first()).toBeVisible();
   await expect(employee.getByText("Taxi to the client")).toBeVisible();
   await expect(employee.getByText("Lunch with the client")).toBeVisible();
-  await expect(employee.getByRole("button", { name: "safety.pdf" })).toBeVisible();
+  await expect(employee.getByRole("button", { name: "Open safety.pdf" })).toBeVisible();
   await expect(employee.getByText("BDT 190.00").first()).toBeVisible();
   await expectAccessible(employee);
   await goTo(employee, "Home");
@@ -2697,7 +2704,7 @@ test("an employee sends a claim of two expenses with a receipt, the manager appr
     .first()
     .click();
   await expect(manager.getByText("Taxi to the client")).toBeVisible();
-  await expect(manager.getByRole("button", { name: "safety.pdf" })).toBeVisible();
+  await expect(manager.getByRole("button", { name: "Open safety.pdf" })).toBeVisible();
   await expect(manager.getByText("190.00 BDT").first()).toBeVisible();
   await expectAccessible(manager);
   await manager.getByRole("button", { name: "Approve", exact: true }).click();
@@ -3579,6 +3586,74 @@ test("a folder tied to a department shows to its members only, and a new version
   await expect(south.getByRole("link", { name: new RegExp(folderName) }).first()).toBeVisible();
   await south.context().close();
   await north.context().close();
+  await hr.context().close();
+});
+
+test("a folder shared as open only is opened in the viewer with a watermark and never downloaded", async ({
+  browser,
+  problems,
+}) => {
+  const name = `Open only ${run}`;
+  const hr = await signedInPage(browser, COMMHR, problems);
+  await goTo(hr, "Documents");
+  await hr.getByRole("button", { name: "New folder" }).click();
+  const dialog = hr.getByRole("dialog");
+  await dialog.getByLabel("Folder name").fill(name);
+  await pick(dialog, "Department", "E2E Alpha");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(hr.getByRole("heading", { name: name, level: 1 })).toBeVisible();
+  await hr.getByRole("button", { name: "Upload a document" }).click();
+  const upload = hr.getByRole("dialog");
+  await upload.getByLabel("File", { exact: true }).setInputFiles(PDF);
+  await upload.getByLabel("Title").fill("Price list");
+  await upload.getByRole("button", { name: "Upload" }).click();
+  await expect(hr.getByRole("heading", { name: "Price list", level: 1 })).toBeVisible();
+  const documentId = hr.url().split("/").pop() ?? "";
+  // The owner may open and download.
+  await expect(hr.getByRole("button", { name: /^Open\s*Price list/ })).toBeVisible();
+  await expect(hr.getByRole("button", { name: /^Download\s*Price list/ })).toBeVisible();
+
+  // Share the folder with Beta as "Open only".
+  await hr.goBack();
+  await hr.getByRole("button", { name: "More actions" }).click();
+  await hr.getByRole("menuitem", { name: "Manage access" }).click();
+  const access = hr.getByRole("dialog");
+  await access.getByLabel("What they may do").selectOption({ label: "Open only" });
+  await pick(access, "Department", "E2E Beta");
+  await expect(access.getByRole("list", { name: "People with access" })).toContainText("Open only");
+  await access.getByRole("button", { name: "Save" }).click();
+
+  const south = await signedInPage(browser, SOUTH, problems);
+  await south.goto(`/documents/documents/${documentId}`);
+  await expect(south.getByRole("heading", { name: "Price list", level: 1 })).toBeVisible();
+  await expect(south.getByRole("button", { name: /^Download/ })).toHaveCount(0);
+  await expect(south.getByRole("button", { name: "Upload a new version" })).toHaveCount(0);
+  await expect(south.getByRole("button", { name: "Delete" })).toHaveCount(0);
+  await expectAccessible(south);
+  await south
+    .getByRole("button", { name: /^Open\s*Price list/ })
+    .first()
+    .click();
+  const viewer = south.getByRole("dialog");
+  await expect(viewer.locator('iframe[title="safety.pdf"]')).toHaveAttribute(
+    "src",
+    new RegExp(`/api/v1/documents/documents/${documentId}/view`),
+  );
+  const mark = viewer.getByTestId("watermark");
+  await expect(mark).toBeAttached();
+  await expect(mark).toContainText("south@example.invalid");
+  await expect(viewer.getByRole("button", { name: /^Download/ })).toHaveCount(0);
+  await viewer.getByRole("button", { name: "Close" }).click();
+  await expect(south.getByRole("dialog")).toHaveCount(0);
+
+  // The server agrees: the view route answers, every route to a copy is refused.
+  const view = await south.request.get(`/api/v1/documents/documents/${documentId}/view`);
+  expect(view.status()).toBe(200);
+  expect(view.headers()["content-disposition"]).toMatch(/^inline/);
+  expect(view.headers()["x-orgflow-viewer"]).toBe("south@example.invalid");
+  const direct = await south.request.get(`/api/v1/documents/documents/${documentId}/download`);
+  expect(direct.status()).toBe(403);
+  await south.context().close();
   await hr.context().close();
 });
 

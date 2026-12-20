@@ -68,6 +68,12 @@ class PayloadTooLarge(DomainError):
     default_message = "The file is larger than the allowed size."
 
 
+class NotPreviewable(DomainError):
+    status_code = 415
+    code = "NOT_PREVIEWABLE"
+    default_message = "This type of file cannot be shown in the application."
+
+
 class UploadLimitReached(DomainError):
     status_code = 429
     code = "UPLOAD_LIMIT_REACHED"

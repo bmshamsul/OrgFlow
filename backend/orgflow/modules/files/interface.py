@@ -9,13 +9,16 @@ from orgflow.modules.files.services import (
     link,
     links_of,
     links_of_many,
+    may_download,
     may_read,
     open_for_download,
+    open_for_view,
     purge_unlinked,
     retire,
     upload,
 )
 from orgflow.modules.files.storage import FileStorage, LocalDiskStorage, storage
+from orgflow.modules.files.viewing import is_first_request, view_response
 
 __all__ = [
     "PURGE_AFTER_HOURS",
@@ -24,14 +27,18 @@ __all__ = [
     "FileStorage",
     "LocalDiskStorage",
     "is_attachable",
+    "is_first_request",
     "link",
     "links_of",
     "links_of_many",
-    "open_for_download",
+    "may_download",
     "may_read",
+    "open_for_download",
+    "open_for_view",
     "purge_unlinked",
     "register_policy",
     "retire",
     "storage",
     "upload",
+    "view_response",
 ]

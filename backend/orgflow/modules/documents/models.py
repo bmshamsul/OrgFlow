@@ -57,6 +57,7 @@ class FolderAccess(BaseModel):
         EVERYONE = "everyone", "Everyone"
 
     class Level(models.TextChoices):
+        VIEW_ONLY = "view_only", "Open only"
         VIEW = "view", "View"
         EDIT = "edit", "Edit"
         MANAGE = "manage", "Manage"
@@ -64,7 +65,7 @@ class FolderAccess(BaseModel):
     folder = models.ForeignKey(Folder, on_delete=models.CASCADE, related_name="access")
     subject_kind = models.CharField(max_length=12, choices=Kind.choices)
     subject_id = models.UUIDField(null=True, blank=True)
-    level = models.CharField(max_length=6, choices=Level.choices)
+    level = models.CharField(max_length=9, choices=Level.choices)
 
     class Meta:
         ordering = ("subject_kind", "created_at", "id")
@@ -83,7 +84,7 @@ class FolderAccess(BaseModel):
                 condition=models.Q(
                     subject_kind__in=["user", "department", "branch", "role", "everyone"]
                 )
-                & models.Q(level__in=["view", "edit", "manage"])
+                & models.Q(level__in=["view_only", "view", "edit", "manage"])
                 & (
                     (models.Q(subject_kind="everyone") & models.Q(subject_id__isnull=True))
                     | (~models.Q(subject_kind="everyone") & models.Q(subject_id__isnull=False))

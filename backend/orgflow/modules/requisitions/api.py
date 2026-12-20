@@ -32,6 +32,7 @@ from orgflow.common.api import (
 )
 from orgflow.common.errors import FeatureDisabled, InvalidFilter, NotFound, PermissionDenied
 from orgflow.common.schema import error_response
+from orgflow.common.shapes import file_brief
 from orgflow.modules.accounts.interface import actor, in_scope_or_404, scope, user_labels
 from orgflow.modules.files.interface import links_of_many
 from orgflow.modules.modules.interface import (
@@ -209,10 +210,7 @@ def requisition_body(
         names = user_labels(
             {h.by_id for h in r.history.all() if h.by_id} | {c.author_id for c in r.comments.all()}
         )
-        data["attachments"] = [
-            {"id": f.pk, "name": f.original_name, "size": f.size}
-            for f in (files or {}).get(str(r.pk), [])
-        ]
+        data["attachments"] = [file_brief(f) for f in (files or {}).get(str(r.pk), [])]
         data["history"] = [
             {
                 "from_status": h.from_status,

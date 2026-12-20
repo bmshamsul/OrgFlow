@@ -17,6 +17,7 @@ from orgflow.common.shapes import ACTION, READ
 from orgflow.modules.documents import bodies, policies, schemas, services
 from orgflow.modules.documents.models import Document
 from orgflow.modules.documents.policies import Access
+from orgflow.modules.files.interface import is_first_request, view_response
 from orgflow.modules.modules.interface import (
     AUTHENTICATED,
     AccessDeclaration,
@@ -141,7 +142,7 @@ def _paged_documents(
     paginator = PagePagination()
     chunk: list[Document] = paginator.paginate_queryset(rows, request, view=view) or []
     return paginator.get_paginated_response(
-        plain(bodies.document_rows(chunk, with_folder=with_folder))
+        plain(bodies.document_rows(Access(request.user), chunk, with_folder=with_folder))
     )
 
 
@@ -205,6 +206,38 @@ class DocumentVersionsView(_View):
         return _document(request, document_id, 201)
 
 
+def _version_number(request: Request) -> int | None:
+    found = query(request, {"version"})
+    try:
+        return int(found["version"]) if found.get("version") else None
+    except ValueError:
+        raise InvalidFilter(
+            details=[{"field": "version", "code": "INVALID", "message": "Use a number."}]
+        ) from None
+
+
+class DocumentViewView(_View):
+    @extend_schema(
+        operation_id="documentsView",
+        summary="Open a document inside the application (inline; any level that sees it)",
+        parameters=params(("version", int, "Version number")),
+        responses={
+            (200, "application/octet-stream"): OpenApiTypes.BINARY,
+            (206, "application/octet-stream"): OpenApiTypes.BINARY,
+            415: error_response("NOT_PREVIEWABLE"),
+            **READ,
+        },
+    )
+    def get(self, request: Request, document_id: str) -> HttpResponse:
+        found = services.view(
+            request.user,
+            document_id,
+            _version_number(request),
+            first_request=is_first_request(request),
+        )
+        return view_response(request, found, request.user)
+
+
 class DocumentDownloadView(_View):
     @extend_schema(
         operation_id="documentsDownload",
@@ -213,13 +246,7 @@ class DocumentDownloadView(_View):
         responses={(200, "application/octet-stream"): OpenApiTypes.BINARY, **READ},
     )
     def get(self, request: Request, document_id: str) -> HttpResponse:
-        found = query(request, {"version"})
-        try:
-            number = int(found["version"]) if found.get("version") else None
-        except ValueError:
-            raise InvalidFilter(
-                details=[{"field": "version", "code": "INVALID", "message": "Use a number."}]
-            ) from None
+        number = _version_number(request)
         prefix = settings.ORGFLOW_FILES_ACCEL_PREFIX
         download = services.download(request.user, document_id, number, read_content=not prefix)
         file = download.file

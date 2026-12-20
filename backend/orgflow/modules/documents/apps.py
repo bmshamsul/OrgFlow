@@ -17,6 +17,7 @@ class DocumentsConfig(AppConfig):
                 feature=policies.FOLDERS,
                 attach_permission=policies.UPLOAD,
                 can_read=policies.can_read_file,
+                can_download=policies.can_download_file,
                 can_attach_to=policies.can_attach_to,
             ),
         )

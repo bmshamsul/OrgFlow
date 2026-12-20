@@ -6,7 +6,7 @@ import * as DocumentPicker from "expo-document-picker";
 import { router } from "expo-router";
 import { renderRouter } from "expo-router/testing-library";
 import * as Sharing from "expo-sharing";
-import { AppState, Share } from "react-native";
+import { AppState, Image, Share } from "react-native";
 
 import { SessionManager } from "../src/session";
 import { failure, installAdmin } from "../test-support/adminServer";
@@ -883,6 +883,65 @@ describe("documents", () => {
       `attachments/${DOC_ID}/leave-policy.pdf`,
     );
     expect(fake.calls("GET", /documents\/documents\/[^/]+\/download\?version=2/)).toHaveLength(1);
+  });
+
+  it("shows an image of a document inside the app, with a watermark for open only", async () => {
+    asUser(DOCS);
+    fake.docDetail = documentDetail({
+      name: "scan.png",
+      content_type: "image/png",
+      can_download: false,
+      versions: [
+        {
+          number: 2,
+          note: "",
+          uploaded_by: person(),
+          created_at: "2026-12-16T09:00:00Z",
+          name: "scan.png",
+          content_type: "image/png",
+          size: 2048,
+          available: true,
+          previewable: true,
+          can_download: false,
+        },
+      ],
+      can_edit: false,
+      can_delete: false,
+    });
+    jest
+      .spyOn(Image, "getSize")
+      .mockImplementation(((_uri: string, ok: (w: number, h: number) => void) =>
+        ok(200, 100)) as never);
+    await app();
+    await go(`/documents/document/${DOC_ID}`);
+    await fireEvent.press(await screen.findByTestId("document-open"));
+    expect(await screen.findByTestId("file-viewer-watermark")).toBeTruthy();
+    expect(screen.queryByTestId("file-viewer-share")).toBeNull();
+    expect(fake.calls("GET", /documents\/documents\/[^/]+\/view\?version=2/)).toHaveLength(1);
+    expect(fake.calls("GET", /\/download/)).toHaveLength(0);
+    expect(Sharing.shareAsync).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId("file-viewer-close"));
+    expect(screen.queryByTestId("file-viewer")).toBeNull();
+  });
+
+  it("offers neither a viewer nor a download for an open-only PDF the phone cannot show", async () => {
+    asUser(DOCS);
+    const versions = (documentDetail().versions as { number: number }[]).map((v) => ({
+      ...v,
+      can_download: false,
+    }));
+    fake.docDetail = documentDetail({
+      can_download: false,
+      can_edit: false,
+      can_delete: false,
+      versions,
+    });
+    await app();
+    await go(`/documents/document/${DOC_ID}`);
+    await fireEvent.press(await screen.findByTestId("version-1"));
+    expect(await screen.findByTestId("document-error")).toBeTruthy();
+    expect(fake.calls("GET", /\/(download|view)/)).toHaveLength(0);
+    expect(Sharing.shareAsync).not.toHaveBeenCalled();
   });
 
   it("opens an older version", async () => {

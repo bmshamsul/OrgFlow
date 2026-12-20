@@ -13,12 +13,15 @@ export function Modal({
   onClose,
   children,
   wide = false,
+  viewer = false,
 }: {
   open: boolean;
   title: string;
   onClose: () => void;
   children: ReactNode;
   wide?: boolean;
+  /** Large, for opening a file. */
+  viewer?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -36,7 +39,7 @@ export function Modal({
   return (
     <dialog
       ref={ref}
-      className={`dialog${wide ? " dialog-wide" : ""}`}
+      className={`dialog${wide ? " dialog-wide" : ""}${viewer ? " dialog-viewer" : ""}`}
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();

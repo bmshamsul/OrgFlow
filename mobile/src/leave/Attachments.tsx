@@ -5,10 +5,12 @@ import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import {
+  canShowHere,
   openAttachment,
   pickAttachment,
   sizeText,
   uploadAttachment,
+  type FileInfo,
   type PickedFile,
   type UploadedFile,
 } from "../files";
@@ -16,6 +18,7 @@ import { errorText, fieldErrors } from "../admin/api";
 import { useSessionManager } from "../SessionContext";
 import { t } from "../strings";
 import { space } from "../theme";
+import { FileViewerModal } from "../viewer/FileViewerModal";
 import { Button, ErrorText, ListRow, Txt } from "../ui";
 
 export const LEAVE_PURPOSE = "leave.attachment";
@@ -106,27 +109,43 @@ export function AttachmentField({
   );
 }
 
-/** A downloadable attachment: pressing it fetches the file and opens the system sheet. */
-export function AttachmentRow({ file }: { file: { id: string; name: string; size: number } }) {
+/** An attachment of a record. An image opens inside the app; another type that the person may
+ * download is fetched and handed to the system sheet; a file the person may not download and the
+ * phone cannot show says so. */
+export function AttachmentRow({ file }: { file: FileInfo }) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [viewing, setViewing] = useState(false);
+  const canDownload = file.can_download ?? true;
+  const inApp = canShowHere(file);
+  const note = !inApp && !canDownload;
   return (
     <>
       <ListRow
-        icon={busy ? undefined : Download}
+        icon={busy || note ? undefined : inApp ? Paperclip : Download}
         title={file.name}
-        subtitle={sizeText(file.size)}
+        subtitle={
+          note
+            ? file.previewable
+              ? t("viewerNoCopyOnPhone")
+              : t("viewerNoCopy")
+            : [sizeText(file.size), !inApp && file.previewable ? t("viewerOpensElsewhere") : ""]
+                .filter(Boolean)
+                .join(" · ")
+        }
         onPress={
-          busy
+          busy || note
             ? undefined
-            : () => {
-                setFailed(false);
-                setBusy(true);
-                void openAttachment(file).then((result) => {
-                  setBusy(false);
-                  setFailed(result !== "opened");
-                });
-              }
+            : inApp
+              ? () => setViewing(true)
+              : () => {
+                  setFailed(false);
+                  setBusy(true);
+                  void openAttachment(file).then((result) => {
+                    setBusy(false);
+                    setFailed(result !== "opened");
+                  });
+                }
         }
         chevron={false}
         trailing={busy ? <Txt variant="secondary">{t("attachmentOpening")}</Txt> : undefined}
@@ -136,6 +155,15 @@ export function AttachmentRow({ file }: { file: { id: string; name: string; size
         <View style={styles.error}>
           <ErrorText testID={`attachment-${file.id}-error`}>{t("attachmentOpenFailed")}</ErrorText>
         </View>
+      ) : null}
+      {viewing ? (
+        <FileViewerModal
+          file={file}
+          source={{ kind: "file" }}
+          watermark={null}
+          canDownload={canDownload}
+          onClose={() => setViewing(false)}
+        />
       ) : null}
     </>
   );

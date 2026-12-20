@@ -1159,6 +1159,8 @@ const DOC = {
   uploaded_by: MINA,
   updated_at: "2026-12-10T08:00:00Z",
   created_at: "2026-11-01T08:00:00Z",
+  previewable: true,
+  can_download: true,
 };
 
 const folders = (top: unknown[], inside: Record<string, unknown[]> = {}) =>
@@ -1428,6 +1430,8 @@ describe("documents", () => {
               content_type: "application/pdf",
               size: 20480,
               available: true,
+              previewable: true,
+              can_download: true,
             },
             {
               number: 1,
@@ -1438,6 +1442,8 @@ describe("documents", () => {
               content_type: "application/pdf",
               size: 10240,
               available: true,
+              previewable: true,
+              can_download: true,
             },
           ],
         }),
@@ -1456,6 +1462,51 @@ describe("documents", () => {
     expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
     fireEvent.click(within(versions).getByRole("button", { name: /Download\s*v1/ }));
     await waitFor(() => expect(downloads).toEqual(["1"]));
+  });
+
+  it("lets a person with the open-only level open a document with a watermark and never download it", async () => {
+    server.use(
+      meHandler(withComm([])),
+      ...quiet(),
+      csrf,
+      http.get("*/api/v1/documents/documents/d1", () =>
+        HttpResponse.json({
+          ...DOC,
+          can_download: false,
+          my_level: "view_only",
+          is_confidential: false,
+          can_edit: false,
+          can_delete: false,
+          path: [{ id: "f1", name: "Company policies" }],
+          versions: [
+            {
+              number: 2,
+              note: "",
+              uploaded_by: MINA,
+              created_at: "2026-12-10T08:00:00Z",
+              name: "leave-policy.pdf",
+              content_type: "application/pdf",
+              size: 20480,
+              available: true,
+              previewable: true,
+              can_download: false,
+            },
+          ],
+        }),
+      ),
+    );
+    renderApp("/documents/documents/d1");
+    expect(await screen.findByRole("heading", { name: "Leave policy", level: 1 })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Download/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Upload a new version" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
+    fireEvent.click(
+      screen.getAllByRole("button", { name: /^Open\s*Leave policy/ })[0] as HTMLElement,
+    );
+    const frame = await screen.findByTitle("leave-policy.pdf");
+    expect(frame.getAttribute("src")).toBe("/api/v1/documents/documents/d1/view");
+    expect(screen.getByTestId("watermark").textContent).toContain(ADMIN.user.email);
+    expect(screen.queryByRole("button", { name: /Download/ })).toBeNull();
   });
 
   it("uploads a new version with a note", async () => {

@@ -10,8 +10,10 @@ folder always has its own). On the governing folder the level is the highest of:
   hold, or everyone;
 - the department the folder is tied to: view, for that department's members.
 
-Levels: view reads and downloads; edit also uploads documents and versions, makes subfolders and
-changes documents; manage also changes the folder, its access and deletes documents.
+Levels: open only opens a document in the application (a watermark names the viewer) and never
+downloads, edits or deletes; view reads and downloads; edit also uploads documents and versions,
+makes subfolders and changes documents; manage also changes the folder, its access and deletes
+documents.
 ``documents.admin.manage`` lets a person see every folder and set its access. It never reads a
 document: that needs a level, like for anybody else, and every access change is audited.
 """
@@ -38,9 +40,10 @@ ADMIN = "documents.admin.manage"
 FILE_PURPOSE = "documents.file"
 FILE_OWNER = "documents.version"
 
-NONE, VIEW, EDIT, MANAGE = 0, 1, 2, 3
-RANK = {"view": VIEW, "edit": EDIT, "manage": MANAGE}
-NAME = {VIEW: "view", EDIT: "edit", MANAGE: "manage"}
+# OPEN is the lowest level that sees a folder or a document at all; VIEW also downloads.
+NONE, OPEN, VIEW, EDIT, MANAGE = 0, 1, 2, 3, 4
+RANK = {"view_only": OPEN, "view": VIEW, "edit": EDIT, "manage": MANAGE}
+NAME = {OPEN: "view_only", VIEW: "view", EDIT: "edit", MANAGE: "manage"}
 
 # Set while the documents download service reads a file, so that the generic file route cannot
 # be used to read a confidential document without the audit entry.
@@ -175,7 +178,7 @@ class Access:
         return list(reversed(chain))
 
     def readable_ids(self) -> list[uuid.UUID]:
-        return [pk for pk in self.tree if self.level(pk) >= VIEW]
+        return [pk for pk in self.tree if self.level(pk) >= OPEN]
 
     def is_admin(self) -> bool:
         return holds(self.user, ADMIN)
@@ -198,9 +201,7 @@ def _version(owner_id: str) -> DocumentVersion | None:
         return None
 
 
-def can_read_file(user: Any, owner_type: str, owner_id: str) -> bool:
-    """A file follows its document's folder (BR-91). A confidential folder's files are read only
-    through the documents download, which leaves the audit entry."""
+def _open_file(user: Any, owner_type: str, owner_id: str, minimum: int) -> bool:
     if owner_type != FILE_OWNER:
         return False
     found = _version(owner_id)
@@ -208,9 +209,20 @@ def can_read_file(user: Any, owner_type: str, owner_id: str) -> bool:
         return False
     access = Access(user)
     folder_id = found.document.folder_id
-    if access.level(folder_id) < VIEW:
+    if access.level(folder_id) < minimum:
         return False
     return not access.confidential(folder_id) or _via_documents.get()
+
+
+def can_read_file(user: Any, owner_type: str, owner_id: str) -> bool:
+    """A file follows its document's folder (BR-91). A confidential folder's files are read only
+    through the documents routes, which leave the audit entry. "Open only" may open it."""
+    return _open_file(user, owner_type, owner_id, OPEN)
+
+
+def can_download_file(user: Any, owner_type: str, owner_id: str) -> bool:
+    """Taking a copy needs the view level: "open only" never does."""
+    return _open_file(user, owner_type, owner_id, VIEW)
 
 
 def can_attach_to(user: Any, owner_type: str, owner_id: str) -> bool:

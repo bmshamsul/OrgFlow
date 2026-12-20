@@ -25,6 +25,7 @@ from orgflow.common.errors import (
     StateInvalid,
     ValidationFailed,
 )
+from orgflow.common.shapes import file_brief
 from orgflow.common.tabular import csv_cell
 from orgflow.modules.accounts.interface import role_labels, user_has_any_role
 from orgflow.modules.audit.interface import SYSTEM_ACTOR, Actor, record
@@ -387,10 +388,7 @@ def cancel(submission_id: Any, *, user: Any) -> Submission:
 
 
 def attachments(submission_id: Any) -> list[dict[str, Any]]:
-    return [
-        {"id": f.pk, "name": f.original_name, "size": f.size}
-        for f in links_of(SUBJECT, submission_id)
-    ]
+    return [file_brief(f) for f in links_of(SUBJECT, submission_id)]
 
 
 def answer_rows(submission: Submission) -> list[dict[str, Any]]:

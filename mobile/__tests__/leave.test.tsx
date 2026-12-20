@@ -7,7 +7,7 @@ import * as DocumentPicker from "expo-document-picker";
 import { router } from "expo-router";
 import * as Sharing from "expo-sharing";
 import { renderRouter } from "expo-router/testing-library";
-import { AppState, Share } from "react-native";
+import { AppState, Image, Share } from "react-native";
 
 import { SessionManager } from "../src/session";
 import { installAdmin, type AdminFake } from "../test-support/adminServer";
@@ -435,6 +435,54 @@ describe("approvals", () => {
     await go("/approval/ar1");
     await waitFor(() => expect(screen.queryByText("note.pdf")).toBeNull());
     expect(screen.queryByTestId("attachment-f1")).toBeNull();
+  });
+
+  it("shows an image attachment inside the app and keeps a PDF that cannot be downloaded closed", async () => {
+    const IMG = "00000000-0000-4000-8000-0000000000a1";
+    const PDF = "00000000-0000-4000-8000-0000000000a2";
+    fake.details.ar8 = approvalDetail("ar8", {
+      subject: {
+        fields: [{ key: "days", label: "Days", value: "2" }],
+        attachments: [
+          {
+            id: IMG,
+            name: "scan.png",
+            size: 2048,
+            content_type: "image/png",
+            previewable: true,
+            can_download: true,
+          },
+          {
+            id: PDF,
+            name: "secret.pdf",
+            size: 4096,
+            content_type: "application/pdf",
+            previewable: true,
+            can_download: false,
+          },
+        ],
+      },
+    });
+    jest
+      .spyOn(Image, "getSize")
+      .mockImplementation(((_uri: string, ok: (w: number, h: number) => void) =>
+        ok(10, 10)) as never);
+    const before = server.override;
+    server.override = (r) =>
+      r.path.includes(`/files/${IMG}/view`) ? { status: 200, body: "PNG" } : before?.(r);
+    await app();
+    await go("/approval/ar8");
+    expect(await screen.findByText("scan.png")).toBeTruthy();
+    expect(screen.getByText(/only in the app/)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId(`attachment-${PDF}`));
+    expect(screen.queryByTestId("file-viewer")).toBeNull();
+    await fireEvent.press(screen.getByTestId(`attachment-${IMG}`));
+    expect(await screen.findByTestId("file-viewer-fit")).toBeTruthy();
+    expect(screen.getByTestId("file-viewer-share")).toBeTruthy();
+    expect(screen.queryByTestId("file-viewer-watermark")).toBeNull();
+    await fireEvent.press(screen.getByTestId("file-viewer-close"));
+    expect(screen.queryByTestId("file-viewer")).toBeNull();
+    expect(server.requests.some((r) => r.path.includes(`/files/${PDF}`))).toBe(false);
   });
 
   it("shows My requests", async () => {

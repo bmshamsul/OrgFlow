@@ -6,6 +6,7 @@ import { attendanceStrings } from "./strings.attendance";
 import { hrStrings } from "./strings.hr";
 import { jobStrings } from "./strings.jobs";
 import { leaveStrings } from "./strings.leave";
+import { viewerStrings } from "./strings.viewer";
 import { payrollStrings } from "./strings.payroll";
 import { financeStrings } from "./strings.finance";
 import { salesStrings } from "./strings.sales";
@@ -511,6 +512,7 @@ const en = {
   ...commStrings,
   ...reportsStrings,
   ...homeStrings,
+  ...viewerStrings,
 } as const;
 
 export type MessageKey = keyof typeof en;

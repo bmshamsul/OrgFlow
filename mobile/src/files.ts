@@ -72,6 +72,21 @@ const MIME_BY_EXTENSION: Record<string, string> = {
 export type PickedFile = { name: string; uri: string; size: number | null; mimeType: string };
 export type UploadedFile = { id: string; name: string; size: number };
 
+/** What a list says about a file it shows: whether the server can show it and may hand out a copy. */
+export type FileInfo = {
+  id: string;
+  name: string;
+  size: number;
+  content_type?: string;
+  previewable?: boolean;
+  can_download?: boolean;
+};
+
+/** Only images can be shown inside the app today (no PDF, video or audio renderer is installed). */
+export function canShowHere(file: Pick<FileInfo, "content_type" | "previewable">): boolean {
+  return file.previewable === true && /^image\/(png|jpeg|gif|webp)$/i.test(file.content_type ?? "");
+}
+
 export function mimeOf(name: string, declared?: string | null): string {
   if (declared && declared !== "application/octet-stream") return declared;
   const extension = name.split(".").pop()?.toLowerCase() ?? "";
@@ -189,13 +204,7 @@ export async function shareDownloaded(
   try {
     // The receiving app may still be reading the previous copy, so it is removed only when the
     // next file is opened (and at sign-out and app start), never right after the share sheet.
-    discard(new Directory(Paths.cache, "attachments"));
-    const folder = new Directory(Paths.cache, "attachments", file.id);
-    folder.create({ intermediates: true, idempotent: true });
-    const target = new File(folder, safeName(file.name));
-    if (target.exists) target.delete();
-    target.create();
-    target.write(new Uint8Array(data));
+    const target = writeCopy(file, data);
     if (!(await Sharing.isAvailableAsync())) return "unavailable";
     await Sharing.shareAsync(target.uri, {
       mimeType: mimeOf(file.name),
@@ -204,6 +213,28 @@ export async function shareDownloaded(
     return "opened";
   } catch {
     return "failed";
+  }
+}
+
+/** Writes bytes to ``cache/attachments/<id>/<name>`` (replacing what was there). */
+export function writeCopy(file: { id: string; name: string }, data: ArrayBuffer): File {
+  discard(new Directory(Paths.cache, "attachments"));
+  const folder = new Directory(Paths.cache, "attachments", file.id);
+  folder.create({ intermediates: true, idempotent: true });
+  const target = new File(folder, safeName(file.name));
+  if (target.exists) target.delete();
+  target.create();
+  target.write(new Uint8Array(data));
+  return target;
+}
+
+/** Removes the cached copy of one file (the viewer does this when it closes). */
+export function removeCopy(id: string): void {
+  if (!isUuid(id)) return;
+  try {
+    discard(new Directory(Paths.cache, "attachments", id));
+  } catch {
+    // Nothing to remove.
   }
 }
 
