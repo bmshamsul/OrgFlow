@@ -154,7 +154,9 @@ export function navigation(
           to: "/my-hr",
           label: "hrNavMine",
           icon: IdCard,
-          visible: hrOn(me) && (Boolean(me?.employee) || hrOn(me, "onboarding")),
+          // Linked accounts use My profile (account menu); this entry stays only for onboarding
+          // helpers without an employee record.
+          visible: hrOn(me) && !me?.employee && hrOn(me, "onboarding"),
         },
         {
           to: "/approvals",

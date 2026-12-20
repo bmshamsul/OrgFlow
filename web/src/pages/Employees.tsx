@@ -51,7 +51,7 @@ import { LeaveTab } from "../components/LeaveTab";
 import { AttendanceTab } from "../components/AttendanceTab";
 import { PayTab } from "../components/PayTab";
 import { payrollOn } from "../payrollData";
-import { DocumentsPanel, HistoryPanel, OnboardingPanel } from "../components/HrTabs";
+import { DocumentsPanel, HistoryPanel, MyTasksPanel, OnboardingPanel } from "../components/HrTabs";
 import { HrCompletenessChip, HrFieldsBlock, HrProfileSections } from "../components/HrSections";
 import { Tabs } from "../components/Tabs";
 import { useToast } from "../components/Toast";
@@ -1454,6 +1454,10 @@ export function EmployeeDetail() {
             panel: <OnboardingPanel employeeId={e.id} active={active} />,
           },
         ]
+      : []),
+    // Your own profile also lists the onboarding tasks given to you for other people.
+    ...(me?.employee?.id === e.id && hrAllowed(me, "onboarding")
+      ? [{ key: "mytasks", label: t("hrTabMyTasks"), panel: <MyTasksPanel /> }]
       : []),
     ...(showAccess
       ? [{ key: "access", label: t("tabAccess"), panel: <AccessTab employee={e} /> }]

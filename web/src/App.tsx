@@ -20,7 +20,7 @@ import { AttendanceReport } from "./pages/AttendanceReport";
 import { TeamAttendance } from "./pages/AttendanceTeam";
 import { LeaveApplicationPage, LeaveRequest, MyLeave } from "./pages/Leave";
 import { HrSettings } from "./pages/HrSettings";
-import { MyHr } from "./pages/MyHr";
+import { MyHrRoute } from "./pages/MyHr";
 import { LeaveSettings } from "./pages/LeaveAdmin";
 import { LeaveReport } from "./pages/LeaveReport";
 import { TeamLeave } from "./pages/LeaveTeam";
@@ -183,7 +183,7 @@ function AppRoutes() {
         <Route path="calendar/events/new" element={<EventEditor />} />
         <Route path="calendar/events/:id" element={<EventPage />} />
         <Route path="calendar/events/:id/edit" element={<EventEditor />} />
-        <Route path="my-hr" element={<MyHr />} />
+        <Route path="my-hr" element={<MyHrRoute />} />
         <Route path="settings/hr" element={<HrSettings />} />
         <Route path="leave" element={<MyLeave />} />
         <Route path="leave/request" element={<LeaveRequest />} />

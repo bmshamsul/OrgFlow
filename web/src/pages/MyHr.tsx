@@ -1,7 +1,7 @@
 /** "My HR record": the signed-in person's own HR details, documents, history and tasks. Everything
  * here is their own data; what they may change is set per field by the administrator. */
 import { UserRound } from "lucide-react";
-import { useSearchParams } from "react-router";
+import { Navigate, useSearchParams } from "react-router";
 
 import { DocumentsPanel, HistoryPanel, MyTasksPanel } from "../components/HrTabs";
 import { HrProfileSections, useHrProfile } from "../components/HrSections";
@@ -79,4 +79,18 @@ export function MyHr() {
       />
     </Page>
   );
+}
+
+/** The /my-hr address: a linked account opens its own profile (My HR record is part of it now);
+ * an onboarding helper without an employee record keeps this page. */
+export function MyHrRoute() {
+  const { me } = useSession();
+  const [params] = useSearchParams();
+  if (me?.employee) {
+    const tab = params.get("tab");
+    const map: Record<string, string> = { tasks: "mytasks", details: "" };
+    const next = tab === null ? "" : (map[tab] ?? tab);
+    return <Navigate to={`/employees/${me.employee.id}${next ? `?tab=${next}` : ""}`} replace />;
+  }
+  return <MyHr />;
 }

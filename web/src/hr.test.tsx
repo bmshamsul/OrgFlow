@@ -4,7 +4,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { useState } from "react";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
+import { MyHr, MyHrRoute } from "./pages/MyHr";
+import { ToastProvider } from "./components/Toast";
 import type { Me } from "@orgflow/api-client";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -163,6 +165,25 @@ const named = (text: string) => new RegExp(`^${text.replace(/\s+/g, "\\s*")}$`);
 const shown = () => screen.getByTestId("value").textContent;
 
 // --- the renderer ---------------------------------------------------------------------------------
+
+/** The HR record page itself (a linked account reaches it inside My profile; /my-hr redirects). */
+function renderMyHr(path: string) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <SessionProvider>
+        <MemoryRouter initialEntries={[path]}>
+          <ToastProvider>
+            <Routes>
+              <Route path="/my-hr" element={<MyHr />} />
+              <Route path="/employees/:id" element={<p>Own profile</p>} />
+            </Routes>
+          </ToastProvider>
+        </MemoryRouter>
+      </SessionProvider>
+    </QueryClientProvider>,
+  );
+}
 
 describe("DynamicField", () => {
   it.each([
@@ -374,7 +395,7 @@ function settingsHandlers(fields: HrFieldDef[], sections = [SECTION, EMPLOYMENT]
 }
 
 describe("navigation", () => {
-  it("offers HR settings and My HR record only while HR is on and the person may use them", async () => {
+  it("offers HR settings; a linked person reaches their HR record through My profile, not the menu", async () => {
     server.use(
       meHandler(reaching(hrMe(["hr.field.manage"]))),
       csrf,
@@ -383,7 +404,7 @@ describe("navigation", () => {
     renderApp("/");
     const nav = await findNav();
     expect(within(nav).getByRole("link", { name: "HR settings" })).toBeTruthy();
-    expect(within(nav).getByRole("link", { name: "My HR record" })).toBeTruthy();
+    expect(within(nav).queryByRole("link", { name: "My HR record" })).toBeNull();
   });
 
   it("shows neither when the HR module is off", async () => {
@@ -1524,7 +1545,7 @@ describe("My HR record", () => {
         return HttpResponse.json({ personal_email: "b@home.test", personal_phone: "" });
       }),
     );
-    renderApp("/my-hr");
+    renderMyHr("/my-hr");
     await screen.findByText("a@home.test");
     fireEvent.click(await screen.findByRole("button", { name: /Edit\s*Personal contact/ }));
     const email = screen.getByLabelText("Personal email");
@@ -1567,7 +1588,7 @@ describe("My HR record", () => {
         );
       }),
     );
-    renderApp("/my-hr");
+    renderMyHr("/my-hr");
     expect(await screen.findByRole("heading", { name: "My HR record" })).toBeTruthy();
     const nid = (await screen.findByText("National ID number")).closest(
       ".detail-row",
@@ -1629,7 +1650,7 @@ describe("My HR record", () => {
         HttpResponse.json({ id: "k1", done_at: "2026-12-14T08:00:00Z" }),
       ),
     );
-    renderApp("/my-hr");
+    renderMyHr("/my-hr");
     fireEvent.click(await screen.findByRole("tab", { name: "Documents" }));
     expect(await screen.findByText("Offer letter")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Add document" })).toBeNull();
@@ -1647,7 +1668,7 @@ describe("My HR record", () => {
       meHandler(noTasks),
       http.get("*/api/v1/employees", () => page([])),
     );
-    renderApp("/my-hr");
+    renderMyHr("/my-hr");
     await waitFor(() => expect(screen.queryByRole("heading", { name: "My HR record" })).toBeNull());
   });
 
@@ -1693,7 +1714,7 @@ describe("My HR record", () => {
       ),
       http.get("*/api/v1/hr/me/onboarding/tasks", () => HttpResponse.json([task])),
     );
-    renderApp("/my-hr?tab=tasks");
+    renderMyHr("/my-hr?tab=tasks");
     expect(await screen.findByText("Prepare laptop")).toBeTruthy();
     expect(screen.getByRole("tab", { name: "My tasks", selected: true })).toBeTruthy();
   });
@@ -1767,5 +1788,29 @@ describe("expiring documents on Home", () => {
     await findNav();
     expect(screen.queryByText("Documents expiring soon")).toBeNull();
     expect(asked).toBe(0);
+  });
+});
+
+describe("one profile", () => {
+  it("sends /my-hr to the own profile and keeps the tasks tab", async () => {
+    server.use(meHandler(hrMe(["hr.profile.view"])), csrf);
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    function Where() {
+      const loc = useLocation();
+      return <p>{`at ${loc.pathname}${loc.search}`}</p>;
+    }
+    render(
+      <QueryClientProvider client={queryClient}>
+        <SessionProvider>
+          <MemoryRouter initialEntries={["/my-hr?tab=tasks"]}>
+            <Routes>
+              <Route path="/my-hr" element={<MyHrRoute />} />
+              <Route path="/employees/:id" element={<Where />} />
+            </Routes>
+          </MemoryRouter>
+        </SessionProvider>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText("at /employees/e1?tab=mytasks")).toBeTruthy();
   });
 });

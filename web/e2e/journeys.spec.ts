@@ -1386,8 +1386,10 @@ test("an employee edits an allowed field on My HR record and sees the rest read-
   problems,
 }) => {
   const employee = await signedInPage(browser, EMPLOYEE, problems);
-  await goTo(employee, "My HR record");
-  await expect(employee.getByRole("heading", { name: "My HR record", exact: true })).toBeVisible();
+  // My HR record is part of My profile now (account menu).
+  await employee.getByRole("button", { name: "Account menu" }).click();
+  await employee.getByRole("menuitem", { name: "My profile" }).click();
+  await expect(employee).toHaveURL(/\/employees\/[^/?]+/);
   await expectAccessible(employee);
   await employee.getByRole("button", { name: "Edit Personal" }).click();
   // Only the field marked "The employee can change this at any time" is in the form.
@@ -1434,8 +1436,9 @@ test("HR uploads a document with an expiry date, and HR and the employee can dow
   await doc.getByRole("button", { name: /safety\.pdf/ }).click();
   expect((await hrDownload).suggestedFilename()).toBe("safety.pdf");
 
-  // The employee sees the document on My HR record and can open it.
-  await goTo(employee, "My HR record");
+  // The employee sees the document on My profile and can open it.
+  await employee.goto("/my-hr");
+  await expect(employee).toHaveURL(/\/employees\/[^/?]+/);
   await employee.getByRole("tab", { name: "Documents" }).click();
   const mine = employee
     .getByRole("list", { name: "Documents", exact: true })
