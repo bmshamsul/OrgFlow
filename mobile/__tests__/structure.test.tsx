@@ -74,7 +74,7 @@ describe("department tree", () => {
 });
 
 describe("organization and structure screens", () => {
-  it("shows departments and branches to any signed-in user", async () => {
+  it("shows departments and branches to a signed-in user whose rights reach beyond their own record", async () => {
     server.me = meBody({ modules, permissions: { "audit.log.view": ["organization"] } });
     server.departments = [dept("c", "Company", null, "CO"), dept("e", "Engineering", "c", "ENG")];
     server.branches = [

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { Me } from "@orgflow/api-client";
 
 import { notificationKind } from "./components/Notifications";
-import { reachBeyondOwn } from "./permissions";
+import { reachBeyondOwn, reachesOthers } from "./permissions";
 import {
   ADMIN,
   background,
@@ -130,7 +130,69 @@ describe("reachBeyondOwn", () => {
   });
 });
 
+describe("reachesOthers", () => {
+  it("is true only for a scope beyond own", () => {
+    const me = person({ "a.b": ["own"], "c.d": ["own", "reports"], "e.f": ["organization"] });
+    expect(reachesOthers(me, "a.b")).toBe(false);
+    expect(reachesOthers(me, "a.b", "c.d")).toBe(true);
+    expect(reachesOthers(me, "e.f")).toBe(true);
+    expect(reachesOthers(me, "missing")).toBe(false);
+    expect(reachesOthers(null, "a.b")).toBe(false);
+  });
+});
+
 describe("the menu by need", () => {
+  it("keeps the entries an officer holds the right for, without any people view", async () => {
+    const ORG = ["organization"];
+    const officer = person(
+      {
+        ...STAFF,
+        "payroll.run.process": ORG,
+        "payroll.run.view": ORG,
+        "finance.reimbursement.manage": ORG,
+        "sales.settings.manage": ORG,
+        "sales.report.view": ["reports"],
+        "hr.field.manage": ORG,
+        "organization.report.view": ["reports"],
+      },
+      {
+        modules: [
+          ...person({}).modules,
+          { key: "finance", features: ["finance.expenses", "finance.reimbursements"] },
+          { key: "sales", features: ["sales.parties", "sales.reports"] },
+        ],
+      },
+    );
+    server.use(meHandler(officer), ...background(), ...summaries());
+    renderApp("/account");
+    const nav = await mainNav();
+    await openAll(nav);
+    const shown = names(nav);
+    for (const label of [
+      "Payments",
+      "Payroll runs",
+      "Sales settings",
+      "Sales reports",
+      "Reports",
+      "HR settings",
+    ]) {
+      expect(shown, label).toContain(label);
+    }
+    // The directory stays hidden: the person has no people view beyond their own record.
+    for (const hidden of ["People", "Org chart", "Departments", "Team leave"]) {
+      expect(shown, hidden).not.toContain(hidden);
+    }
+  });
+
+  it("gives an ordinary employee no people search and no workforce dashboard on Home", async () => {
+    server.use(meHandler(person(STAFF)), ...background(), ...summaries());
+    renderApp("/");
+    await mainNav();
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Org chart" })).toBeNull();
+    expect(screen.queryByText(/^Headcount/)).toBeNull();
+  });
+
   it("is short for an ordinary employee", async () => {
     server.use(meHandler(person(STAFF)), ...background(), ...summaries());
     renderApp("/account");
@@ -303,6 +365,7 @@ describe("notification kinds", () => {
 
   it("labels each item in the bell, marks it read on opening and follows its link", async () => {
     const read: string[] = [];
+    const opened: string[] = [];
     const item = (id: string, kind: string, title: string, link: string) => ({
       id,
       kind,
@@ -329,12 +392,13 @@ describe("notification kinds", () => {
         read.push("n1");
         return HttpResponse.json({});
       }),
-      http.get("*/api/v1/announcements/a1", () =>
-        HttpResponse.json(
+      http.get("*/api/v1/announcements/a1", () => {
+        opened.push("a1");
+        return HttpResponse.json(
           { error: { code: "NOT_FOUND", message: "x", details: [], request_id: "r" } },
           { status: 404 },
-        ),
-      ),
+        );
+      }),
       csrf,
     );
     renderApp("/account");
@@ -346,8 +410,39 @@ describe("notification kinds", () => {
     expect(labels).toEqual(["Announcement", "Payslip"]);
     fireEvent.click(within(panel).getAllByRole("button", { name: /Office closed on Friday/ })[0]!);
     await waitFor(() => expect(read).toEqual(["n1"]));
+    await waitFor(() => expect(opened).toEqual(["a1"]));
     await waitFor(() =>
       expect(screen.queryByRole("region", { name: "Latest notifications" })).toBeNull(),
     );
+  });
+});
+
+describe("a closed group with something waiting", () => {
+  it("tells a screen reader how many", async () => {
+    server.use(meHandler(person(STAFF)), ...background(), ...summaries(2, 3));
+    renderApp("/account");
+    const nav = await mainNav();
+    const toggle = await within(nav).findByRole("button", { name: /Communication/ });
+    await waitFor(() => expect(toggle.textContent).toContain("5 waiting"));
+  });
+});
+
+describe("the management list", () => {
+  it("equals the server's Administrator baseline without the two view rights", async () => {
+    const { readFileSync } = await import("node:fs");
+    const text = readFileSync("../backend/orgflow/modules/accounts/baseline.py", "utf8");
+    const block = /ADMINISTRATOR_BASELINE[^=]*=\s*\(([\s\S]*?)\n\)/.exec(text)?.[1] ?? "";
+    const server = [...block.matchAll(/^\s*"([a-z_.]+)",/gm)]
+      .map((m) => m[1]!)
+      .filter((code) => code !== "organization.profile.view" && code !== "people.employee.view");
+    expect(server.length).toBeGreaterThan(20);
+    const { MANAGEMENT_PERMISSIONS } = await import("./permissions");
+    expect([...MANAGEMENT_PERMISSIONS].sort()).toEqual([...server].sort());
+    // The phone keeps its own copy of the list: it must be the same one.
+    const phone = readFileSync("../mobile/src/admin/permissions.ts", "utf8");
+    const phoneBlock =
+      /MANAGEMENT_PERMISSIONS: readonly string\[\] = \[([\s\S]*?)\];/.exec(phone)?.[1] ?? "";
+    const onPhone = [...phoneBlock.matchAll(/"([a-z_.]+)"/g)].map((m) => m[1]!);
+    expect(onPhone.sort()).toEqual([...server].sort());
   });
 });

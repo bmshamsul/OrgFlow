@@ -7,6 +7,7 @@ export const commStrings = {
   cmNavDocuments: "Documents",
   cmNavCalendar: "Calendar",
   cmUnreadBadge: "{count} unread",
+  navGroupWaiting: "{count} waiting",
   cmShortcutMessages: "Messages",
   cmShortcutMessagesUnread: "Messages, {count} unread",
   cmShortcutAnnouncements: "Announcements",

@@ -45,6 +45,21 @@ test("served build carries a strict CSP, keeps no tokens in web storage, and the
   }));
   expect(storage).toEqual({ local: {}, session: {} });
   expect(await page.evaluate(() => document.cookie)).not.toContain("orgflow_session");
+  // A group opened by hand is the only thing stored: one key per person holding booleans.
+  await openNavigation(page);
+  const toggle = page
+    .getByRole("navigation", { name: "Main navigation" })
+    .locator("button[aria-expanded]")
+    .first();
+  await toggle.click();
+  const kept = await page.evaluate(() => ({ ...localStorage, session: { ...sessionStorage } }));
+  const { session, ...local } = kept as Record<string, unknown>;
+  expect(session).toEqual({});
+  expect(Object.keys(local)).toHaveLength(1);
+  const [key, value] = Object.entries(local)[0]!;
+  expect(key).toMatch(/^orgflow\.nav\./);
+  const parsed = JSON.parse(value as string) as Record<string, unknown>;
+  expect(Object.values(parsed).every((v) => typeof v === "boolean")).toBe(true);
 });
 
 test("login, wrong password, logout", async ({ page }) => {
@@ -3268,6 +3283,10 @@ test("HR publishes an announcement to the North branch; a North person acknowled
   const nav = north.getByRole("navigation", { name: "Main navigation" });
   await openNavigation(north);
   await expect(nav.getByRole("link", { name: /Announcements/ })).toContainText("1");
+  // The top bar carries the same real counts, and the bell has the announcement.
+  const bar = north.locator(".topbar");
+  await expect(bar.getByRole("link", { name: "Announcements, 1 unread" })).toBeVisible();
+  await expect(bar.getByRole("button", { name: "Notifications, 1 unread" })).toBeVisible();
   await goTo(north, "Announcements");
   const item = north.getByRole("link", { name: new RegExp(noticeTitle) });
   await expect(item).toContainText("Needs acknowledgement");
@@ -3282,6 +3301,20 @@ test("HR publishes an announcement to the North branch; a North person acknowled
   await north.getByRole("button", { name: "I have read this" }).click();
   await expect(north.getByText(/You acknowledged this on/)).toBeVisible();
   await expect(north.getByRole("button", { name: "I have read this" })).toHaveCount(0);
+
+  // The announcement is in the bell, labelled by kind; opening it goes to the announcement.
+  await north.goto("/");
+  await north
+    .locator(".topbar")
+    .getByRole("button", { name: /^Notifications/ })
+    .click();
+  const panel = north.getByRole("region", { name: "Latest notifications" });
+  const entry = panel.getByRole("button", { name: new RegExp(noticeTitle) }).first();
+  await expect(entry).toBeVisible();
+  await expect(panel.getByTestId("notification-kind").first()).toHaveText("Announcement");
+  await entry.click();
+  await expect(north).toHaveURL(/\/announcements\/[0-9a-f-]+$/);
+  await expect(north.getByRole("heading", { name: noticeTitle, level: 1 })).toBeVisible();
 
   const south = await signedInPage(browser, SOUTH, problems);
   await goTo(south, "Announcements");
@@ -3322,6 +3355,9 @@ test("two people exchange direct messages and one makes a group", async ({ brows
   await noel.reload();
   await openNavigation(noel);
   await expect(nav.getByRole("link", { name: /Messages/ })).toContainText("1");
+  await expect(
+    noel.locator(".topbar").getByRole("link", { name: "Messages, 1 unread" }),
+  ).toBeVisible();
   await goTo(noel, "Messages");
   const row = noel.getByRole("link", { name: /Nora Northwind/ });
   await expect(row.getByLabel("1 unread messages")).toBeVisible();

@@ -154,3 +154,8 @@ export function reachBeyondOwn(me: Me | null): boolean {
   if ((me.permissions["people.employee.view"] ?? []).some((scope) => scope !== "own")) return true;
   return MANAGEMENT_PERMISSIONS.some((code) => (me.permissions[code]?.length ?? 0) > 0);
 }
+
+/** Whether the permission is held at a scope other than "own" (it can reach other people). */
+export function reachesOthers(me: Me | null, ...codes: string[]): boolean {
+  return codes.some((code) => (me?.permissions[code] ?? []).some((scope) => scope !== "own"));
+}

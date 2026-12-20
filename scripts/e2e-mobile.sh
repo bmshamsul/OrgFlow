@@ -27,6 +27,10 @@ for port in $API_PORT 8081; do
 done
 LOGS="$(mktemp -d)"; PIDS=()
 cleanup() {
+  if [ "${LARGE_FONT:-0}" = 1 ]; then
+    "${ADB[@]}" shell wm density reset >/dev/null 2>&1 || true
+    "${ADB[@]}" shell settings put system font_scale 1.0 >/dev/null 2>&1 || true
+  fi
   for pid in "${PIDS[@]:-}"; do [ -n "$pid" ] || continue; pkill -P "$pid" 2>/dev/null || true; kill "$pid" 2>/dev/null || true; done
   pkill -f "expo start --port 8081" 2>/dev/null || true  # npx starts Metro as a grandchild
   pkill -f netsimd 2>/dev/null || true
@@ -48,6 +52,10 @@ until [ "$("${ADB[@]}" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r'
 # Wait until no such dialog has been seen for three checks in a row (15 s), choosing "Wait" on it.
 # Test emulator only: suppress system "not responding" and crash dialogs (Android developer setting).
 "${ADB[@]}" shell settings put global hide_error_dialogs 1 >/dev/null 2>&1 || true
+# The large-font check at the end changes density and font scale; a run stopped half way must not
+# leave them for the next one (they live in the emulator's user data).
+"${ADB[@]}" shell wm density reset >/dev/null 2>&1 || true
+"${ADB[@]}" shell settings put system font_scale 1.0 >/dev/null 2>&1 || true
 SETTLED=0
 for _ in $(seq 1 36); do
   if "${ADB[@]}" shell dumpsys window 2>/dev/null | grep -q "mCurrentFocus=.*Application Not Responding"; then
@@ -307,7 +315,7 @@ level('Finance e2e employee', 'Own claims and advances', ['finance.expense.creat
 level('Finance e2e manager', 'Views and approves for the E2E flows', [], ['finance.expense.view', 'finance.expense.approve', 'finance.advance.view'], '$ADMIN_EMAIL')
 officer = User.objects.create(email='$FINANCE_EMAIL', password=hash_password(os.environ['E2E_PASSWORD']), employee=employees().get(employee_code='E00005'))
 role = Role.objects.create(name='Finance e2e officer', description='Pays claims and advances')
-for code in ('finance.reimbursement.manage', 'finance.expense.view', 'finance.advance.view', 'finance.advance.manage', 'people.employee.view'):
+for code in ('finance.reimbursement.manage', 'finance.expense.view', 'finance.advance.view', 'finance.advance.manage'):
     RolePermission.objects.create(role=role, permission=Permission.objects.get(code=code), scope='organization')
 UserRole.objects.create(user=officer, role=role)
 print('finance on; categories Travel and Meals; officer $FINANCE_EMAIL (E00005)')"
@@ -396,4 +404,16 @@ UserRole.objects.create(user=head, role=role)
 print('department Maestro Reports Team; head $LEAVE_EMAIL')"
 echo "== flow: reports: a department head opens the reports hub and the department report"
 "$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e PASSWORD="$PASSWORD" department-report.yaml
+# Home app bar at 360dp width with the largest font (emulator only; both settings reset afterwards).
+"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e PASSWORD="$PASSWORD" home-large-font-sign-in.yaml
+WIDTH_PX="$("${ADB[@]}" shell wm size | tr -d '\r' | sed -E 's/.* ([0-9]+)x[0-9]+$/\1/' | tail -1)"
+"${ADB[@]}" shell wm density "$((WIDTH_PX * 160 / 360))"
+LARGE_FONT=1
+"${ADB[@]}" shell settings put system font_scale 2.0
+echo "== flow: Home app bar at 360dp with the largest font"
+LARGE_OK=0
+"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" home-large-font.yaml || LARGE_OK=$?
+"${ADB[@]}" shell wm density reset
+"${ADB[@]}" shell settings put system font_scale 1.0
+[ "$LARGE_OK" = 0 ] || exit "$LARGE_OK"
 echo "== all mobile E2E flows passed; screenshots in $OUT"

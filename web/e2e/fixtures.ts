@@ -119,7 +119,11 @@ export async function revealNav(page: Page, name: string): Promise<void> {
     .getByRole("link", { name, exact: true });
   const toggle = page
     .locator('nav[aria-label="Main navigation"] .nav-group')
-    .filter({ has: page.locator("a", { hasText: new RegExp(`^\\s*${name}\\s*\\d*$`) }) })
+    .filter({
+      has: page.locator("a", {
+        hasText: new RegExp(`^\\s*${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\d*$`),
+      }),
+    })
     .locator('button[aria-expanded="false"]')
     .first();
   // The entry shows in an open group, or its closed group shows a button (a module that has just

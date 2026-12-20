@@ -2,13 +2,19 @@
 import { describe, expect, it } from "@jest/globals";
 import type { Me } from "@orgflow/api-client";
 
-import { reachBeyondOwn } from "../src/admin/permissions";
+import { reachBeyondOwn, reachesOthers } from "../src/admin/permissions";
 import { attendanceAccess, leaveAccess } from "../src/features";
 import { financeAccess } from "../src/finance/access";
+import { hrAccess } from "../src/hr/access";
+import { payrollAccess } from "../src/payroll/access";
+import { salesAccess } from "../src/sales/access";
 import {
   narrowAttendance,
   narrowFinance,
+  narrowHr,
   narrowLeave,
+  narrowPayroll,
+  narrowSales,
   narrowWork,
   notificationKind,
   shortMenu,
@@ -83,30 +89,75 @@ describe("the short menu", () => {
   });
 
   it("keeps the person's own pages and drops team, report and settings entries", () => {
-    const leave = narrowLeave(leaveAccess(staff), shortMenu(staff));
+    const leave = narrowLeave(leaveAccess(staff), staff);
     expect(leave.mine).toBe(true);
     expect([leave.team, leave.report, leave.manageTypes]).toEqual([false, false, false]);
     expect(leave.any).toBe(true);
-    const attendance = narrowAttendance(attendanceAccess(staff), shortMenu(staff));
+    const attendance = narrowAttendance(attendanceAccess(staff), staff);
     expect(attendance.mine).toBe(true);
     expect([attendance.team, attendance.report, attendance.settings]).toEqual([
       false,
       false,
       false,
     ]);
-    const work = narrowWork(workAccess(staff), shortMenu(staff));
+    const work = narrowWork(workAccess(staff), staff);
     expect(work.tasksMine).toBe(true);
     expect([work.tasksTeam, work.tasksReport]).toEqual([false, false]);
-    const finance = narrowFinance(financeAccess(staff), shortMenu(staff));
+    const finance = narrowFinance(financeAccess(staff), staff);
     expect(finance.myClaims).toBe(true);
     expect([finance.teamClaims, finance.reports]).toEqual([false, false]);
   });
 
   it("changes nothing for a person who reaches beyond their own record", () => {
     expect(shortMenu(manager)).toBe(false);
-    expect(narrowLeave(leaveAccess(manager), false)).toEqual(leaveAccess(manager));
+    expect(narrowLeave(leaveAccess(manager), manager)).toEqual(leaveAccess(manager));
     expect(leaveAccess(manager).team).toBe(true);
     expect(attendanceAccess(manager).team).toBe(true);
+  });
+});
+
+describe("an officer with no people view", () => {
+  const ORG = ["organization"];
+  const officer = me({
+    modules: [
+      ...MODULES.filter((m) => m.key !== "finance"),
+      {
+        key: "finance",
+        features: [
+          "finance.expenses",
+          "finance.reports",
+          "finance.advances",
+          "finance.reimbursements",
+        ],
+      },
+      { key: "payroll", features: ["payroll.structures", "payroll.runs", "payroll.imports"] },
+      { key: "sales", features: ["sales.parties", "sales.reports"] },
+      { key: "hr", features: ["hr.profiles", "hr.documents"] },
+    ],
+    permissions: {
+      ...STAFF,
+      "payroll.run.process": ORG,
+      "finance.reimbursement.manage": ORG,
+      "sales.settings.manage": ORG,
+      "sales.report.view": ["reports"],
+      "hr.field.manage": ORG,
+    },
+    employee: EMPLOYEE,
+  });
+
+  it("keeps the entries their own right opens", () => {
+    expect(shortMenu(officer)).toBe(true);
+    expect(narrowPayroll(payrollAccess(officer), officer).runs).toBe(true);
+    expect(narrowFinance(financeAccess(officer), officer).pay).toBe(true);
+    expect(narrowSales(salesAccess(officer), officer).settings).toBe(true);
+    expect(narrowSales(salesAccess(officer), officer).reports).toBe(true);
+    expect(narrowHr(hrAccess(officer), officer).configure).toBe(true);
+    expect(reachesOthers(officer, "sales.report.view")).toBe(true);
+  });
+
+  it("still drops what only reaches their own record", () => {
+    expect(narrowFinance(financeAccess(officer), officer).reports).toBe(false);
+    expect(narrowLeave(leaveAccess(officer), officer).team).toBe(false);
   });
 });
 

@@ -43,7 +43,7 @@ import {
 import { router } from "expo-router";
 import { StyleSheet, View } from "react-native";
 
-import { adminAreas, hasAdminAreas } from "../../../src/admin/permissions";
+import { adminAreas, hasAdminAreas, reachesOthers } from "../../../src/admin/permissions";
 import {
   approvalsOn,
   attendanceAccess,
@@ -93,15 +93,21 @@ export default function Profile() {
   const access = accessFor(me);
   const short = shortMenu(me);
   const areas = adminAreas(me);
-  const leave = narrowLeave(leaveAccess(me), short);
+  const leave = narrowLeave(leaveAccess(me), me);
   const approvals = approvalsOn(me);
-  const hr = narrowHr(hrAccess(me), short);
-  const attendance = narrowAttendance(attendanceAccess(me), short);
-  const payroll = narrowPayroll(payrollAccess(me), short);
-  const work = narrowWork(workAccess(me), short);
-  const finance = narrowFinance(financeAccess(me), short);
-  const sales = narrowSales(salesAccess(me), short);
-  const reports = !short && mayOpenReportsHub(me);
+  const hr = narrowHr(hrAccess(me), me);
+  const attendance = narrowAttendance(attendanceAccess(me), me);
+  const payroll = narrowPayroll(payrollAccess(me), me);
+  const work = narrowWork(workAccess(me), me);
+  const finance = narrowFinance(financeAccess(me), me);
+  const sales = narrowSales(salesAccess(me), me);
+  const reports =
+    mayOpenReportsHub(me) &&
+    (!short ||
+      reachesOthers(
+        me,
+        ...Object.keys(me?.permissions ?? {}).filter((code) => code.endsWith(".report.view")),
+      ));
   const workflows = !short && canManageWorkflows(me);
   const name = fullNameOf(me);
   const employee = me?.employee;
@@ -602,7 +608,7 @@ export default function Profile() {
         </SectionCard>
       ) : null}
 
-      {!short && (hasAdminAreas(me) || workflows || hr.configure || hr.viewOnboarding) ? (
+      {hasAdminAreas(me) || workflows || hr.configure || hr.viewOnboarding ? (
         <SectionCard title={t("administration")} padded={false} testID="section-administration">
           <ListGroup>
             {areas.organization ? (

@@ -73,7 +73,15 @@ import { mayInvoices, mayParties, mayQuotations, mayReports, maySettings } from 
 import { mayOpenReportsHub } from "../reportsData";
 import { mayViewRuns, payrollOn } from "../payrollData";
 import { approvalsAvailable, usePendingApprovals, useApprovalsAvailable } from "../leaveData";
-import { can, featureOn, moduleOn, reachBeyondOwn } from "../permissions";
+import {
+  can,
+  featureOn,
+  heldWith,
+  moduleOn,
+  reachBeyondOwn,
+  reachesOthers,
+  reportCodes,
+} from "../permissions";
 import { useSession } from "../session";
 import { t, type MessageKey } from "../strings";
 import { Avatar, PersonCell } from "./Avatar";
@@ -92,6 +100,8 @@ type Item = {
   badgeLabel?: MessageKey;
   /** Reaches other people's records, a team, a report or a setting: not in the short menu. */
   wide?: boolean;
+  /** Permissions that keep a wide entry in the short menu when held beyond the own scope. */
+  via?: readonly string[];
 };
 type Group = { label: MessageKey | null; items: Item[] };
 
@@ -139,6 +149,7 @@ export function navigation(
         {
           to: "/reports",
           wide: true,
+          via: reportCodes(me),
           label: "navReports",
           icon: FileBarChart,
           visible: mayOpenReportsHub(me),
@@ -194,6 +205,7 @@ export function navigation(
         {
           to: "/leave/team",
           wide: true,
+          via: ["leave.application.view"],
           label: "teamLeave",
           icon: CalendarRange,
           visible:
@@ -202,6 +214,7 @@ export function navigation(
         {
           to: "/leave/report",
           wide: true,
+          via: ["leave.report.view"],
           label: "leaveReport",
           icon: FileBarChart,
           visible: leave && featureOn(me, "leave", "reports") && can(me, "leave.report.view"),
@@ -209,6 +222,7 @@ export function navigation(
         {
           to: "/leave/settings",
           wide: true,
+          via: ["leave.type.manage"],
           label: "leaveSettings",
           icon: CalendarCog,
           visible: leave && featureOn(me, "leave", "types") && can(me, "leave.type.manage"),
@@ -227,6 +241,7 @@ export function navigation(
         {
           to: "/attendance/team",
           wide: true,
+          via: ["attendance.record.view"],
           label: "attTeam",
           icon: UserCheck,
           visible: attendanceOn(me, "checkin") && can(me, "attendance.record.view"),
@@ -234,6 +249,7 @@ export function navigation(
         {
           to: "/attendance/report",
           wide: true,
+          via: ["attendance.report.view"],
           label: "attReport",
           icon: ClipboardCheck,
           visible: attendanceOn(me, "reports") && can(me, "attendance.report.view"),
@@ -241,6 +257,7 @@ export function navigation(
         {
           to: "/attendance/settings",
           wide: true,
+          via: ["attendance.settings.manage", "attendance.shift.manage"],
           label: "attSettings",
           icon: Settings2,
           visible:
@@ -256,6 +273,7 @@ export function navigation(
         {
           to: "/payroll",
           wide: true,
+          via: heldWith(me, "payroll."),
           label: "payNavHome",
           icon: WalletCards,
           visible:
@@ -272,6 +290,7 @@ export function navigation(
         {
           to: "/payroll/inputs",
           wide: true,
+          via: ["payroll.input.manage"],
           label: "payNavInputs",
           icon: ClipboardList,
           visible: payrollOn(me, "runs") && can(me, "payroll.input.manage"),
@@ -279,6 +298,7 @@ export function navigation(
         {
           to: "/payroll/imports",
           wide: true,
+          via: ["payroll.import.manage"],
           label: "payNavImports",
           icon: Upload,
           visible: payrollOn(me, "imports") && can(me, "payroll.import.manage"),
@@ -286,6 +306,7 @@ export function navigation(
         {
           to: "/payroll/runs",
           wide: true,
+          via: heldWith(me, "payroll."),
           label: "payNavRuns",
           icon: Receipt,
           visible: payrollOn(me, "runs") && mayViewRuns(me),
@@ -293,6 +314,7 @@ export function navigation(
         {
           to: "/payroll/reports",
           wide: true,
+          via: ["payroll.report.view"],
           label: "payNavReports",
           icon: FileBarChart,
           visible: payrollOn(me, "reports") && can(me, "payroll.report.view"),
@@ -300,6 +322,7 @@ export function navigation(
         {
           to: "/payroll/settings",
           wide: true,
+          via: ["payroll.component.manage", "payroll.structure.manage"],
           label: "payNavSettings",
           icon: Settings2,
           visible:
@@ -326,6 +349,7 @@ export function navigation(
         {
           to: "/requisitions/team",
           wide: true,
+          via: ["requisitions.request.view"],
           label: "reqNavTeam",
           icon: ClipboardList,
           visible: isOn(me, "requisitions", "requests") && can(me, "requisitions.request.view"),
@@ -333,6 +357,7 @@ export function navigation(
         {
           to: "/requisitions/report",
           wide: true,
+          via: ["requisitions.report.view"],
           label: "reqNavReport",
           icon: FileBarChart,
           visible: isOn(me, "requisitions", "reports") && can(me, "requisitions.report.view"),
@@ -340,6 +365,7 @@ export function navigation(
         {
           to: "/requisitions/settings",
           wide: true,
+          via: ["requisitions.type.manage"],
           label: "reqNavSettings",
           icon: Settings2,
           visible: isOn(me, "requisitions", "types") && can(me, "requisitions.type.manage"),
@@ -358,6 +384,7 @@ export function navigation(
         {
           to: "/tasks/team",
           wide: true,
+          via: ["tasks.task.view"],
           label: "tskNavTeam",
           icon: Users,
           visible: isOn(me, "tasks", "tasks") && can(me, "tasks.task.view"),
@@ -365,6 +392,7 @@ export function navigation(
         {
           to: "/tasks/report",
           wide: true,
+          via: ["tasks.report.view"],
           label: "tskNavReport",
           icon: FileBarChart,
           visible: isOn(me, "tasks", "reports") && can(me, "tasks.report.view"),
@@ -381,6 +409,7 @@ export function navigation(
         {
           to: "/projects/report",
           wide: true,
+          via: ["projects.report.view"],
           label: "prjNavReport",
           icon: FileBarChart,
           visible: isOn(me, "projects", "reports") && can(me, "projects.report.view"),
@@ -399,6 +428,7 @@ export function navigation(
         {
           to: "/forms/submissions",
           wide: true,
+          via: ["forms.submission.view"],
           label: "frmNavSubmissions",
           icon: ClipboardCheck,
           visible: isOn(me, "forms", "submissions") && can(me, "forms.submission.view"),
@@ -406,6 +436,7 @@ export function navigation(
         {
           to: "/forms/manage",
           wide: true,
+          via: ["forms.form.manage"],
           label: "frmNavManage",
           icon: Cog,
           visible: isOn(me, "forms", "forms") && can(me, "forms.form.manage"),
@@ -424,6 +455,7 @@ export function navigation(
         {
           to: "/finance/expenses/team",
           wide: true,
+          via: ["finance.expense.view"],
           label: "finNavTeam",
           icon: ClipboardList,
           visible: isOn(me, "finance", "expenses") && can(me, "finance.expense.view"),
@@ -431,6 +463,7 @@ export function navigation(
         {
           to: "/finance/reimbursements",
           wide: true,
+          via: ["finance.reimbursement.manage"],
           label: "finNavPayments",
           icon: Banknote,
           visible: isOn(me, "finance", "reimbursements") && can(me, "finance.reimbursement.manage"),
@@ -444,6 +477,7 @@ export function navigation(
         {
           to: "/finance/advances/team",
           wide: true,
+          via: ["finance.advance.view"],
           label: "finNavTeamAdvances",
           icon: Users,
           visible: isOn(me, "finance", "advances") && can(me, "finance.advance.view"),
@@ -451,6 +485,7 @@ export function navigation(
         {
           to: "/finance/budgets",
           wide: true,
+          via: ["finance.budget.view"],
           label: "finNavBudgets",
           icon: PiggyBank,
           visible: isOn(me, "finance", "budgets") && can(me, "finance.budget.view"),
@@ -458,6 +493,7 @@ export function navigation(
         {
           to: "/finance/reports",
           wide: true,
+          via: ["finance.report.view"],
           label: "finNavReports",
           icon: FileBarChart,
           visible: isOn(me, "finance", "reports") && can(me, "finance.report.view"),
@@ -465,6 +501,7 @@ export function navigation(
         {
           to: "/finance/settings",
           wide: true,
+          via: ["finance.category.manage"],
           label: "finNavSettings",
           icon: Tags,
           visible: isOn(me, "finance", "expenses") && can(me, "finance.category.manage"),
@@ -495,6 +532,7 @@ export function navigation(
         {
           to: "/sales/reports",
           wide: true,
+          via: ["sales.report.view"],
           label: "salNavReports",
           icon: FileSpreadsheet,
           visible: mayReports(me),
@@ -502,6 +540,7 @@ export function navigation(
         {
           to: "/sales/settings",
           wide: true,
+          via: ["sales.settings.manage", "sales.item.manage", "sales.tax.manage"],
           label: "salNavSettings",
           icon: Cog,
           visible: maySettings(me),
@@ -527,6 +566,7 @@ export function navigation(
         },
         {
           to: "/settings/hr",
+          via: ["hr.field.manage"],
           label: "hrNavSettings",
           icon: ClipboardList,
           visible: hrOn(me) && can(me, "hr.field.manage"),
@@ -559,7 +599,13 @@ export function navigation(
     ...group,
     items: group.items.map((item) => ({
       ...item,
-      visible: item.visible && !(short && (item.wide || group.label === "navAdministration")),
+      visible:
+        item.visible &&
+        !(
+          short &&
+          (item.wide || group.label === "navAdministration") &&
+          !(item.via && reachesOthers(me, ...item.via))
+        ),
     })),
   }));
 }
@@ -696,9 +742,14 @@ export function Layout() {
                     >
                       <span>{t(label)}</span>
                       {!expanded && waiting > 0 ? (
-                        <span className="nav-badge" aria-hidden="true">
-                          {waiting > 99 ? "99+" : waiting}
-                        </span>
+                        <>
+                          <span className="nav-badge" aria-hidden="true">
+                            {waiting > 99 ? "99+" : waiting}
+                          </span>
+                          <span className="sr-only">
+                            {t("navGroupWaiting", { count: waiting })}
+                          </span>
+                        </>
                       ) : null}
                       <ChevronDown size={16} aria-hidden="true" className="nav-group-chevron" />
                     </button>
@@ -773,7 +824,9 @@ export function Layout() {
             <MenuIcon size={20} aria-hidden="true" />
           </button>
           <span className="topbar-context">{context}</span>
-          {moduleOn(me, "people") && can(me, "people.employee.view") ? <PeopleSearch /> : null}
+          {moduleOn(me, "people") && reachBeyondOwn(me) && can(me, "people.employee.view") ? (
+            <PeopleSearch />
+          ) : null}
           {messagingOn(me) ? (
             <TopShortcut
               to="/messaging"

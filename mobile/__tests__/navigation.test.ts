@@ -42,6 +42,12 @@ describe("navigation tabs", () => {
     ]);
   });
 
+  it("gives a person whose people view stops at their own record only Home and Me", () => {
+    const own = { "people.employee.view": ["own"] };
+    expect(tabsFor(me({ modules: MODULES, permissions: own }))).toEqual(["index", "profile"]);
+    expect(accessFor(me({ modules: MODULES, permissions: own })).reach).toBe(false);
+  });
+
   it("hides the Organization tab when the organization module is off", () => {
     expect(tabsFor(me({ modules: [{ key: "people", features: [] }] }))).toEqual([
       "index",

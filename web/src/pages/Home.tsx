@@ -32,7 +32,7 @@ import {
 } from "../components/ui";
 import { useAccountDirectory, useKnownNames } from "../data";
 import { auditSentence, firstName, formatLongDate } from "../format";
-import { can, moduleOn } from "../permissions";
+import { can, moduleOn, reachBeyondOwn } from "../permissions";
 import { useSession } from "../session";
 import { t } from "../strings";
 
@@ -263,7 +263,7 @@ function Myself() {
 export function Home() {
   const { me } = useSession();
   const name = me?.employee?.full_name || me?.user.display_name || me?.user.email || "";
-  const browse = moduleOn(me, "people") && can(me, "people.employee.view");
+  const browse = moduleOn(me, "people") && reachBeyondOwn(me) && can(me, "people.employee.view");
   const actions: ReactNode[] = [];
   if (can(me, "people.employee.create"))
     actions.push(

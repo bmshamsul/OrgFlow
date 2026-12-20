@@ -93,3 +93,18 @@ export function reachBeyondOwn(me: Me | null | undefined): boolean {
   if ((me.permissions["people.employee.view"] ?? []).some((scope) => scope !== "own")) return true;
   return MANAGEMENT_PERMISSIONS.some((code) => (me.permissions[code]?.length ?? 0) > 0);
 }
+
+/** Whether the permission is held at a scope other than "own" (it can reach other people). */
+export function reachesOthers(me: Me | null | undefined, ...codes: string[]): boolean {
+  return codes.some((code) => (me?.permissions[code] ?? []).some((scope) => scope !== "own"));
+}
+
+/** Held permission codes that start with a prefix (usability only). */
+export function heldWith(me: Me | null | undefined, prefix: string): string[] {
+  return Object.keys(me?.permissions ?? {}).filter((code) => code.startsWith(prefix));
+}
+
+/** Held report permissions (the Reports entry of the hub). */
+export function reportCodes(me: Me | null | undefined): string[] {
+  return Object.keys(me?.permissions ?? {}).filter((code) => code.endsWith(".report.view"));
+}
