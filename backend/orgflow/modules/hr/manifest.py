@@ -11,7 +11,7 @@ MANIFEST = ModuleManifest(
     requires=("people",),
     optional=(),
     consumes={
-        "files": ("hr.document", "hr.field_file"),
+        "files": ("hr.document", "hr.request_document", "hr.field_file"),
         "notifications": (),
         "audit": (),
         "jobs": (),

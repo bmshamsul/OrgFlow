@@ -66,12 +66,64 @@ export type Completeness = {
   complete: boolean;
 };
 
+/** One gap in a profile: a field, a document type or a check of another module (the salary). */
+export type CompletionItem = {
+  kind: "field" | "document" | "check";
+  key: string;
+  label: string;
+  /** Who can close the gap: HR, or the employee (requested items and fields they may edit). */
+  who: "hr" | "employee";
+  requested: boolean;
+};
+
+/** Computed by the server; there is no button for it. */
+export type Completion = {
+  complete: boolean;
+  missing: CompletionItem[];
+  /** Gaps the viewer may not see by name (private fields and documents). */
+  hidden: number;
+  filled: number;
+  total: number;
+  percent: number;
+};
+
 export type Profile = {
   employee: { id: string; employee_code: string; full_name: string } | null;
   sections: ProfileSection[];
   completeness: Completeness;
+  completion?: Completion;
   can_edit: boolean;
 };
+
+export type RequestItem = {
+  id: string;
+  kind: "field" | "document";
+  key: string;
+  label: string;
+  satisfied: boolean;
+  satisfied_at: string | null;
+  /** The field definition (only in the employee's own list). */
+  field?: FieldDef;
+  document_type?: { id: string; name: string; private: boolean; requires_expiry: boolean };
+};
+
+export type ProfileRequest = {
+  id: string;
+  employee_id: string;
+  status: "open" | "completed" | "cancelled";
+  note: string;
+  requested_by: { id: string; display_name: string } | null;
+  created_at: string;
+  closed_at: string | null;
+  items: RequestItem[];
+};
+
+/** How many items of the open requests are still to do. */
+export function openItemCount(requests: ProfileRequest[] | null | undefined): number {
+  return (requests ?? [])
+    .filter((r) => r.status === "open")
+    .reduce((sum, r) => sum + r.items.filter((i) => !i.satisfied).length, 0);
+}
 
 export type FieldType = {
   type: FieldTypeKey;
@@ -85,6 +137,7 @@ export type DocumentType = {
   name: string;
   private: boolean;
   requires_expiry: boolean;
+  required?: boolean;
   is_active: boolean;
 };
 
@@ -121,6 +174,8 @@ export type OnboardingTask = {
   title: string;
   description: string;
   assignee_rule: AssigneeRule;
+  /** "profile": no done button, done by itself while the profile is complete. */
+  kind?: "manual" | "profile";
   assignee: Person | null;
   due_on: string | null;
   overdue: boolean;
@@ -145,6 +200,7 @@ export type TemplateTask = {
   assignee_rule: AssigneeRule;
   assignee_user: Person | null;
   due_offset_days: number;
+  kind?: "manual" | "profile";
 };
 
 export type Template = {

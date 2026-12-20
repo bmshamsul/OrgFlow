@@ -50,6 +50,10 @@ export type HrFake = {
   checklists: Json[];
   templates: Json[];
   myTasks: Json[];
+  /** Requests HR made, as the API sends them (open ones are the employee's own list). */
+  requests: Json[];
+  /** The computed completion of every profile (absent: the profile carries none). */
+  completion: Json | null;
   contact: { personal_email: string; personal_phone: string };
   files: Record<string, { name: string; size: number }>;
   /** Nothing is editable for the caller (a reader without hr.profile.update). */
@@ -99,6 +103,8 @@ export function installHr(server: FakeServer): HrFake {
     checklists: [],
     templates: [],
     myTasks: [],
+    requests: [],
+    completion: null,
     contact: { personal_email: "ana@home.test", personal_phone: "" },
     files: {},
     readOnly: false,
@@ -179,6 +185,7 @@ export function installHr(server: FakeServer): HrFake {
         missing,
         complete: missing.length === 0,
       },
+      ...(fake.completion ? { completion: fake.completion } : {}),
       can_edit: sections.some((s) => s.fields.some((f) => f.editable)),
     };
   };
@@ -256,6 +263,10 @@ export function installHr(server: FakeServer): HrFake {
               : fake.documentTypes.filter((x) => x.is_active),
         };
       if (url === "me/profile") return { status: 200, body: profile("e1", true) };
+      if (url === "me/requests")
+        return { status: 200, body: fake.requests.filter((x) => x.status === "open") };
+      if (parts[0] === "employees" && parts[2] === "requests")
+        return { status: 200, body: fake.requests };
       if (parts[0] === "employees" && parts[2] === "profile")
         return { status: 200, body: profile(parts[1] ?? "", false) };
       if (url === "documents/expiring")
@@ -289,6 +300,71 @@ export function installHr(server: FakeServer): HrFake {
     }
 
     if (r.method === "POST") {
+      if (
+        parts[0] === "employees" &&
+        parts[2] === "requests" &&
+        parts[3] &&
+        parts[4] === "cancel"
+      ) {
+        const found = find(fake.requests, parts[3]);
+        if (!found) return failure(404, "NOT_FOUND", "Request not found.");
+        found.status = "cancelled";
+        return { status: 200, body: found };
+      }
+      if (parts[0] === "employees" && parts[2] === "requests") {
+        counter += 1;
+        const created = {
+          id: `rq${counter}`,
+          employee_id: parts[1],
+          status: "open",
+          note: body.note ?? "",
+          requested_by: { id: "u2", display_name: "Hana HR" },
+          created_at: "2026-12-20T10:00:00Z",
+          closed_at: null,
+          items: [
+            ...((body.fields ?? []) as string[]).map((key, i) => ({
+              id: `ri${counter}-f${i}`,
+              kind: "field",
+              key,
+              label: String(fake.fields.find((f) => f.key === key)?.label ?? key),
+              satisfied: false,
+              satisfied_at: null,
+            })),
+            ...((body.document_types ?? []) as string[]).map((id, i) => ({
+              id: `ri${counter}-d${i}`,
+              kind: "document",
+              key: id,
+              label: String(find(fake.documentTypes, id)?.name ?? id),
+              satisfied: false,
+              satisfied_at: null,
+            })),
+          ],
+        };
+        fake.requests.unshift(created);
+        return { status: 201, body: created };
+      }
+      if (url === "me/documents") {
+        counter += 1;
+        const type = find(fake.documentTypes, String(body.document_type_id)) as Json;
+        const file = fake.files[String(body.file_id)];
+        const created = {
+          id: `d${counter}`,
+          employee: { id: "e1" },
+          document_type: { id: type.id, name: type.name, private: type.private },
+          title: type.name,
+          issued_on: null,
+          expires_on: body.expires_on ?? null,
+          expired: false,
+          file: file ? { id: body.file_id, ...file } : null,
+          created_at: "2026-12-20T11:00:00Z",
+        };
+        fake.documents.unshift(created);
+        for (const request of fake.requests)
+          for (const item of request.items as Json[])
+            if (item.kind === "document" && item.key === body.document_type_id)
+              item.satisfied = true;
+        return { status: 201, body: created };
+      }
       if (url === "values/validate") {
         const found = problems((body.values ?? {}) as Json, body.onboarding === true);
         return found.length

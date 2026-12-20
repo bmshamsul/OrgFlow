@@ -519,8 +519,35 @@ PURPOSES = sorted(
 )
 
 
+# Purposes any signed-in person may use while a request from HR is open for them (no permission to
+# hold); each has its own test below.
+SELF_SERVICE_PURPOSES = frozenset({"hr.request_document"})
+
+
 def test_the_list_of_purposes_is_complete() -> None:
-    assert set(PURPOSES) == set(registered_purposes())
+    assert set(PURPOSES) | SELF_SERVICE_PURPOSES == set(registered_purposes())
+
+
+@pytest.mark.parametrize("purpose", sorted(SELF_SERVICE_PURPOSES))
+def test_a_self_service_purpose_is_closed_without_an_open_request(purpose: str) -> None:
+    from orgflow.modules.files.policies import policy_for
+
+    c = _ctx()
+    policy = policy_for(purpose)
+    assert policy is not None and policy.attach_permission is None and policy.can_upload
+    stranger = User.objects.create(email="stranger@example.invalid")
+    admin = User.objects.get(pk=c.w.users["dan"].pk)
+    employee = User.objects.get(pk=c.w.users["bob"].pk)  # has an employee record, no request
+    for who in (stranger, admin, employee):
+        response = _client(who).post(
+            f"{V}files",
+            {"file": SimpleUploadedFile("a.pdf", PDF, "application/pdf"), "purpose": purpose},
+            format="multipart",
+        )
+        assert response.status_code == 403, (who.email, response.status_code)
+    for owner_type in ("x", "hr.document"):
+        assert not policy.can_read(stranger, owner_type, str(uuid.uuid4()))
+        assert not policy.can_attach_to(employee, owner_type, str(uuid.uuid4()))
 
 
 @pytest.mark.parametrize("purpose", PURPOSES)

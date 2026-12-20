@@ -802,6 +802,30 @@ MATRIX: dict[tuple[str, str], Spec] = {
         data=lambda c, i: {"values": {"blood_group": "O+"}},
         writes=True,
     ),
+    ("GET", "api/v1/hr/employees/<str:employee_id>/requests"): Spec(
+        "record",
+        "hr.profile.view",
+        path=lambda c, i: f"{V}hr/employees/{emp(c, i).pk}/requests",
+    ),
+    ("POST", "api/v1/hr/employees/<str:employee_id>/requests"): Spec(
+        "record",
+        "hr.profile.update",
+        path=lambda c, i: f"{V}hr/employees/{emp(c, i).pk}/requests",
+        data=lambda c, i: {"fields": ["blood_group"], "note": "Please fill in"},
+        ok=201,
+        writes=True,
+    ),
+    ("POST", "api/v1/hr/employees/<str:employee_id>/requests/<str:request_id>/cancel"): Spec(
+        "record",
+        "hr.profile.update",
+        path=lambda c, i: (
+            f"{V}hr/employees/{emp(c, i).pk}/requests/"
+            f"{c.target['hana_request' if i else 'carol_request'].pk}/cancel"
+        ),
+        writes=True,
+    ),
+    ("GET", "api/v1/hr/me/requests"): Spec("authenticated", path=lambda c, i: V + "hr/me/requests"),
+    ("POST", "api/v1/hr/me/documents"): Spec("skip", reason="covered by test_hr_requests.py"),
     ("GET", "api/v1/hr/me/profile"): Spec("authenticated", path=lambda c, i: V + "hr/me/profile"),
     ("PUT", "api/v1/hr/me/values"): Spec("skip", reason=HR),
     ("GET", "api/v1/hr/employees/<str:employee_id>/documents"): Spec(
@@ -3259,7 +3283,12 @@ def _hr_setup(c: Ctx) -> None:
     from orgflow.modules.audit.interface import SYSTEM_ACTOR
     from orgflow.modules.hr import config as hr_config
     from orgflow.modules.hr import onboarding as hr_onboarding
-    from orgflow.modules.hr.models import EmployeeDocument, HrFieldSection
+    from orgflow.modules.hr.models import (
+        EmployeeDocument,
+        HrFieldSection,
+        ProfileRequest,
+        ProfileRequestItem,
+    )
     from orgflow.modules.modules import services as module_services
 
     module_services.set_module("hr", True, actor=SYSTEM_ACTOR)
@@ -3272,6 +3301,13 @@ def _hr_setup(c: Ctx) -> None:
     c.target["hr_spare_field"] = hr_config.create_field(
         {"label": "Spare", "field_type": "text", "section_id": section}
     )
+    c.target["hr_requested_field"] = hr_config.create_field(
+        {
+            "label": "Locker",
+            "field_type": "text",
+            "section_id": str(HrFieldSection.objects.get(key="personal").pk),
+        }
+    )
     c.target["hr_section_order"] = lambda: [
         str(s.pk) for s in HrFieldSection.objects.order_by("order", "name", "id")
     ]
@@ -3283,6 +3319,11 @@ def _hr_setup(c: Ctx) -> None:
             document_type=c.target["hr_doctype"],
             title="Certificate",
             file_id=uuid.uuid4(),
+        )
+    for who, key in ((c.target["hana"], "hana_request"), (c.w.employees["carol"], "carol_request")):
+        c.target[key] = ProfileRequest.objects.create(employee=who)
+        ProfileRequestItem.objects.create(
+            request=c.target[key], kind="field", field=c.target["hr_requested_field"]
         )
     c.target["hr_template"] = hr_onboarding.create_template(
         {"name": "Standard", "tasks": [{"title": "Laptop", "assignee_rule": "hr"}]}

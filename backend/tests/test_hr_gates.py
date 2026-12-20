@@ -108,7 +108,11 @@ def test_hr_depends_on_people_and_consumes_the_platform_services() -> None:
     manifest = current().registry.get("hr")
     assert manifest.requires == ("people",) and manifest.available
     assert set(manifest.consumes) == {"files", "notifications", "audit", "jobs"}
-    assert set(manifest.consumes["files"]) == {"hr.document", "hr.field_file"}
+    assert set(manifest.consumes["files"]) == {
+        "hr.document",
+        "hr.request_document",
+        "hr.field_file",
+    }
     assert [f.key for f in manifest.features] == ["profiles", "documents", "history", "onboarding"]
 
 
@@ -123,9 +127,21 @@ def test_the_demo_company_gets_hr_access_levels_and_data(tmp_path: Path) -> None
 
     assert {t.name for t in HrDocumentType.objects.all()} == {
         "National ID copy",
+        "Educational certificate",
         "Certificate",
         "Contract",
     }
+    assert {t.name for t in HrDocumentType.objects.filter(required=True)} == {
+        "National ID copy",
+        "Educational certificate",
+    }
+    from orgflow.modules.hr.models import OnboardingTaskTemplate, ProfileRequest
+
+    asked = ProfileRequest.objects.get()  # the demo request: HR Manager to the service engineer
+    assert asked.employee_id == User.objects.get(email="service.engineer@zoje.test").employee_id
+    assert asked.requested_by_id == User.objects.get(email="hr.head@zoje.test").pk
+    assert asked.closed_at is None
+    assert OnboardingTaskTemplate.objects.get(title="Complete your profile").kind == "profile"
     private = {t.name: (t.private, t.requires_expiry) for t in HrDocumentType.objects.all()}
     assert private["Contract"] == (True, True) and private["Certificate"] == (False, False)
     template = OnboardingTemplate.objects.get(is_default=True)

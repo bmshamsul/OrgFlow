@@ -29,6 +29,7 @@ from orgflow.modules.hr.models import (
     HrField,
     HrFieldSection,
     HrFieldValue,
+    ProfileRequestItem,
 )
 from orgflow.modules.modules.interface import requires_module
 
@@ -467,9 +468,10 @@ def delete_field(field_id: Any, *, actor: Actor = SYSTEM_ACTOR) -> None:
     field = _field_for_update(field_id)
     if field.is_system:
         raise DependencyViolation("A built-in field cannot be deleted; make it inactive.")
-    if field.values.exists():
+    if field.values.exists() or ProfileRequestItem.objects.filter(field=field).exists():
         raise DependencyViolation(
-            "This field has values. Make it inactive instead; the values are kept."
+            "This field has values or was requested from employees. Make it inactive instead; "
+            "the values are kept."
         )
     before = field_snapshot(field)
     pk = field.pk
@@ -507,7 +509,7 @@ def reorder_fields(section_id: Any, ids: Any, *, actor: Actor = SYSTEM_ACTOR) ->
 
 # --- document types -----------------------------------------------------------------------------
 
-DOCTYPE_FIELDS = ("name", "private", "requires_expiry", "is_active")
+DOCTYPE_FIELDS = ("name", "private", "requires_expiry", "required", "is_active")
 
 
 def doctype_snapshot(t: HrDocumentType) -> dict[str, Any]:
@@ -515,6 +517,7 @@ def doctype_snapshot(t: HrDocumentType) -> dict[str, Any]:
         "name": t.name,
         "private": t.private,
         "requires_expiry": t.requires_expiry,
+        "required": t.required,
         "is_active": t.is_active,
     }
 
@@ -600,7 +603,10 @@ def update_document_type(
 @transaction.atomic
 def delete_document_type(type_id: Any, *, actor: Actor = SYSTEM_ACTOR) -> None:
     doctype = _doctype_for_update(type_id)
-    if EmployeeDocument.objects.filter(document_type=doctype).exists():
+    if (
+        EmployeeDocument.objects.filter(document_type=doctype).exists()
+        or ProfileRequestItem.objects.filter(document_type=doctype).exists()
+    ):
         raise DependencyViolation("This document type is used. Make it inactive instead.")
     before = doctype_snapshot(doctype)
     pk = doctype.pk

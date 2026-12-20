@@ -23,6 +23,17 @@ class HrConfig(AppConfig):
             ),
         )
         register_policy(
+            "hr.request_document",
+            FileAccessPolicy(
+                module="hr",
+                feature="hr.documents",
+                attach_permission=None,
+                can_read=policies.can_read_document,
+                can_attach_to=policies.can_attach_requested_document,
+                can_upload=policies.can_upload_requested,
+            ),
+        )
+        register_policy(
             "hr.field_file",
             FileAccessPolicy(
                 module="hr",

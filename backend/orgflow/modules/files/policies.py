@@ -16,12 +16,16 @@ from orgflow.modules.modules.interface import current
 class FileAccessPolicy:
     module: str
     feature: str | None
-    # Permission a user needs to upload a file for this purpose.
-    attach_permission: str
+    # Permission a user needs to upload a file for this purpose. ``None``: any signed-in user, but
+    # then ``can_upload`` must say who (self-service uploads, for example a document HR asked an
+    # employee for).
+    attach_permission: str | None
     # (user, owner_type, owner_id) -> may this user read the file of that record?
     can_read: Callable[[Any, str, str], bool]
     # (user, owner_type, owner_id) -> may this user attach files to that record?
     can_attach_to: Callable[[Any, str, str], bool]
+    # (user) -> may this user upload a file for this purpose at all? Checked besides the permission.
+    can_upload: Callable[[Any], bool] | None = None
 
 
 _policies: dict[str, FileAccessPolicy] = {}

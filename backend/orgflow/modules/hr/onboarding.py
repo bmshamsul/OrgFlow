@@ -35,10 +35,12 @@ from orgflow.modules.accounts.interface import (
     user_exists,
 )
 from orgflow.modules.audit.interface import SYSTEM_ACTOR, Actor, record
+from orgflow.modules.hr.completion import completion_of
 from orgflow.modules.hr.config import MODULE, error
 from orgflow.modules.hr.history import today
 from orgflow.modules.hr.models import (
     ASSIGNEE_RULES,
+    TASK_KINDS,
     OnboardingChecklist,
     OnboardingTask,
     OnboardingTaskTemplate,
@@ -67,6 +69,7 @@ def template_snapshot(t: OnboardingTemplate) -> dict[str, Any]:
                 task.assignee_rule,
                 str(task.assignee_user_id) if task.assignee_user_id else None,
                 task.due_offset_days,
+                task.kind,
             ]
             for task in t.tasks.all()
         ],
@@ -107,6 +110,17 @@ def _clean_tasks(raw: Any) -> list[dict[str, Any]]:
         rule = item.get("assignee_rule")
         if rule not in ASSIGNEE_RULES:
             errors.append(error(f"{where}.assignee_rule", "INVALID", "Choose who does the task."))
+        kind = item.get("kind", "manual")
+        if kind not in TASK_KINDS:
+            errors.append(error(f"{where}.kind", "INVALID", "Choose manual or profile."))
+        elif kind == "profile" and rule != "employee":
+            errors.append(
+                error(
+                    f"{where}.kind",
+                    "INVALID",
+                    'A profile task belongs to the employee: choose "employee" as the assignee.',
+                )
+            )
         user_id = item.get("assignee_user_id")
         if rule == "specific_user":
             if not user_id or not user_exists(user_id):
@@ -125,6 +139,7 @@ def _clean_tasks(raw: Any) -> list[dict[str, Any]]:
                 "assignee_rule": rule,
                 "assignee_user_id": user_id,
                 "due_offset_days": offset,
+                "kind": kind,
             }
         )
     if errors:
@@ -326,6 +341,7 @@ def _start(
                 title=item.title,
                 description=item.description,
                 assignee_rule=item.assignee_rule,
+                kind=item.kind,
                 assignee_user=assignee,
                 due_on=start + dt.timedelta(days=item.due_offset_days),
             )
@@ -496,6 +512,16 @@ def update_task(
     task = _get_task(task_id)
     if not may_act_on(task, user, manages=manages):
         raise NotFound("Task not found.")
+    if "done" in data and task.kind == "profile":
+        raise ValidationFailed(
+            details=[
+                error(
+                    "done",
+                    "PROFILE_TASK",
+                    "This task is done automatically when the profile is complete.",
+                )
+            ]
+        )
     checklist = task.checklist
     if checklist.status == OnboardingChecklist.Status.CANCELLED:
         raise StateInvalid("This checklist was cancelled.")
@@ -606,3 +632,52 @@ def cancel_checklist(checklist_id: Any, *, actor: Actor = SYSTEM_ACTOR) -> Onboa
         context={"employee": str(checklist.employee_id)},
     )
     return checklist
+
+
+def sync_profile_tasks(employee_id: Any, *, actor: Actor = SYSTEM_ACTOR) -> int:
+    """Mark the ``profile`` tasks of the employee's running checklists done while the profile is
+    complete, and open them again when it is not (a field made required, a salary not yet set).
+    Checklists that are finished or cancelled are left alone. Returns how many tasks changed."""
+    if not current().state.is_feature_enabled(ONBOARDING):
+        return 0
+    if not OnboardingTask.objects.filter(
+        kind="profile", checklist__employee_id=employee_id, checklist__status="in_progress"
+    ).exists():
+        return 0
+    try:
+        employee = Employee.objects.get(pk=employee_id)
+    except Employee.DoesNotExist:
+        return 0
+    complete = completion_of(employee)["complete"]
+    changed = 0
+    with transaction.atomic():
+        # The same lock order as ``_get_task``: the checklist, then its tasks.
+        checklists = list(
+            OnboardingChecklist.objects.select_for_update().filter(
+                employee_id=employee_id, status="in_progress"
+            )
+        )
+        for checklist in checklists:
+            for task in checklist.tasks.select_for_update().filter(kind="profile"):
+                if complete == (task.done_at is not None):
+                    continue
+                before = {"done": task.done_at is not None}
+                task.done_at, task.done_by = (clock.now() if complete else None), None
+                task.save(update_fields=["done_at", "done_by", "updated_at"])
+                changed += 1
+                record(
+                    module=MODULE,
+                    action="onboarding_task.update",
+                    entity_type="hr.onboarding_task",
+                    entity_id=task.pk,
+                    actor=actor,
+                    before=before,
+                    after={"done": complete},
+                    context={"employee": str(employee_id), "task": task.title, "automatic": True},
+                )
+            try:
+                _refresh_status(checklist, actor)
+            except Conflict:
+                # Another checklist from the template is running: leave the status as it is.
+                pass
+    return changed

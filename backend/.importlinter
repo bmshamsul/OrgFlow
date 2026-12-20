@@ -99,3 +99,9 @@ forbidden_modules =
     orgflow.modules.calendar
     orgflow.modules.forms
 allow_indirect_imports = true
+
+[importlinter:contract:hr-never-imports-payroll]
+name = HR never imports Payroll (Payroll registers its completion check with HR)
+type = forbidden
+source_modules = orgflow.modules.hr
+forbidden_modules = orgflow.modules.payroll

@@ -683,6 +683,7 @@ function DocTypeDialog({ type, onClose }: { type: HrDocType | null; onClose: () 
   const [name, setName] = useState(type?.name ?? "");
   const [isPrivate, setPrivate] = useState(type?.private ?? false);
   const [expiry, setExpiry] = useState(type?.requires_expiry ?? false);
+  const [required, setRequired] = useState(type?.required ?? false);
   const [active, setActive] = useState(type?.is_active ?? true);
   const [problem, setProblem] = useState<string>();
   const save = useMutation({
@@ -691,6 +692,7 @@ function DocTypeDialog({ type, onClose }: { type: HrDocType | null; onClose: () 
         name: name.trim(),
         private: isPrivate,
         requires_expiry: expiry,
+        required,
         ...(type ? { is_active: active } : {}),
       };
       return type
@@ -740,6 +742,14 @@ function DocTypeDialog({ type, onClose }: { type: HrDocType | null; onClose: () 
             checked={expiry}
             onChange={(event) => setExpiry(event.target.checked)}
           />
+        </div>
+        <div className="hr-flag">
+          <Switch
+            label={t("hrReqDocumentTypeRequired")}
+            checked={required}
+            onChange={(event) => setRequired(event.target.checked)}
+          />
+          <small className="field-hint">{t("hrReqDocumentTypeRequiredHelp")}</small>
         </div>
         {type ? (
           <div className="hr-flag">
@@ -794,6 +804,7 @@ function DocumentTypesTab() {
                 <th scope="col">{t("name")}</th>
                 <th scope="col">{t("hrPrivateChip")}</th>
                 <th scope="col">{t("hrDocumentTypeRequiresExpiry")}</th>
+                <th scope="col">{t("hrReqRequiredColumn")}</th>
                 <th scope="col">{t("status")}</th>
                 <th scope="col">
                   <span className="sr-only">{t("actions")}</span>
@@ -806,6 +817,7 @@ function DocumentTypesTab() {
                   <td>{type.name}</td>
                   <td>{type.private ? t("yes") : t("no")}</td>
                   <td>{type.requires_expiry ? t("yes") : t("no")}</td>
+                  <td>{type.required ? t("yes") : t("no")}</td>
                   <td>
                     <ActivePill active={type.is_active} />
                   </td>
@@ -835,6 +847,10 @@ type TaskDraft = {
   rule: string;
   userId: string;
   days: string;
+  /** "profile": done by itself while the employee's profile is complete. */
+  kind: "manual" | "profile";
+  /** Was a profile task when loaded: switching it back must send "manual". */
+  wasProfile: boolean;
 };
 
 const RULES = [
@@ -866,6 +882,8 @@ function TemplateDialog({
       rule: task.assignee_rule,
       userId: task.assignee_user?.id ?? "",
       days: String(task.due_offset_days),
+      kind: task.kind === "profile" ? "profile" : "manual",
+      wasProfile: task.kind === "profile",
     })),
   );
   const [problem, setProblem] = useState<Record<string, string>>({});
@@ -881,6 +899,11 @@ function TemplateDialog({
           assignee_rule: task.rule,
           ...(task.rule === "specific_user" ? { assignee_user_id: task.userId } : {}),
           due_offset_days: Number(task.days || 0),
+          ...(task.rule === "employee" && task.kind === "profile"
+            ? { kind: "profile" }
+            : task.wasProfile
+              ? { kind: "manual" }
+              : {}),
         })),
       };
       return template
@@ -985,6 +1008,18 @@ function TemplateDialog({
                     <span />
                   )}
                 </div>
+                {task.rule === "employee" ? (
+                  <div className="hr-flag">
+                    <Switch
+                      label={t("hrReqTaskAuto")}
+                      checked={task.kind === "profile"}
+                      onChange={(event) =>
+                        setTask(task.key, { kind: event.target.checked ? "profile" : "manual" })
+                      }
+                    />
+                    <small className="field-hint">{t("hrReqTaskAutoHelp")}</small>
+                  </div>
+                ) : null}
                 <TextArea
                   label={t("hrTaskDescription", { number: n })}
                   value={task.description}
@@ -1019,7 +1054,16 @@ function TemplateDialog({
               onClick={() => {
                 setTasks((rows) => [
                   ...rows,
-                  { key: counter, title: "", description: "", rule: "hr", userId: "", days: "0" },
+                  {
+                    key: counter,
+                    title: "",
+                    description: "",
+                    rule: "hr",
+                    userId: "",
+                    days: "0",
+                    kind: "manual",
+                    wasProfile: false,
+                  },
                 ]);
                 setCounter(counter + 1);
               }}

@@ -77,7 +77,12 @@ def upload(*, user: Any, purpose: str, filename: str, content: bytes) -> FileObj
     (consumer gate) and the user must hold the purpose's attach permission."""
     policy = _policy(purpose)
     check_consumer("files", Consumer(policy.module, policy.feature, purpose))
-    if not current().permissions.has_permission(user, policy.attach_permission):
+    if policy.attach_permission is None:
+        if policy.can_upload is None:
+            raise PermissionDenied()
+    elif not current().permissions.has_permission(user, policy.attach_permission):
+        raise PermissionDenied()
+    if policy.can_upload is not None and not policy.can_upload(user):
         raise PermissionDenied()
     if len(content) > settings.ORGFLOW_FILES_MAX_BYTES:
         limit = _megabytes(settings.ORGFLOW_FILES_MAX_BYTES)

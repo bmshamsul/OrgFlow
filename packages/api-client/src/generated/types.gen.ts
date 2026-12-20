@@ -1645,6 +1645,7 @@ export type HrDocumentType = {
     name: string;
     private: boolean;
     requires_expiry: boolean;
+    required: boolean;
     is_active: boolean;
 };
 
@@ -1652,6 +1653,7 @@ export type HrDocumentTypeWrite = {
     name?: string;
     private?: boolean;
     requires_expiry?: boolean;
+    required?: boolean;
     is_active?: boolean;
 };
 
@@ -1793,6 +1795,7 @@ export type HrOnboardingTask = {
     title: string;
     description: string;
     assignee_rule: string;
+    kind: string;
     assignee: {
         [key: string]: unknown;
     } | null;
@@ -1825,7 +1828,10 @@ export type HrOnboardingTemplateWrite = {
 };
 
 export type HrProfile = {
-    completeness: {
+    /**
+     * Completeness
+     */
+    completion: {
         [key: string]: unknown;
     };
     sections: Array<{
@@ -1838,6 +1844,40 @@ export type HrProfile = {
 };
 
 export type HrProfileOrChanged = HrProfile | HrValuesChanged;
+
+export type HrProfileRequest = {
+    id: string;
+    employee_id: string;
+    status: string;
+    note: string;
+    requested_by: {
+        [key: string]: unknown;
+    } | null;
+    created_at: string;
+    closed_at: string | null;
+    items: Array<HrProfileRequestItem>;
+};
+
+export type HrProfileRequestItem = {
+    id: string;
+    kind: string;
+    key: string;
+    label: string;
+    satisfied: boolean;
+    satisfied_at: string | null;
+    field?: {
+        [key: string]: unknown;
+    };
+    document_type?: {
+        [key: string]: unknown;
+    };
+};
+
+export type HrProfileRequestWrite = {
+    fields?: Array<string>;
+    document_types?: Array<string>;
+    note?: string;
+};
 
 export type HrReorder = {
     section_id?: string;
@@ -2537,6 +2577,7 @@ export type PatchedHrDocumentTypeWrite = {
     name?: string;
     private?: boolean;
     requires_expiry?: boolean;
+    required?: boolean;
     is_active?: boolean;
 };
 
@@ -9625,6 +9666,87 @@ export type HrEmployeeProfileGetResponses = {
 
 export type HrEmployeeProfileGetResponse = HrEmployeeProfileGetResponses[keyof HrEmployeeProfileGetResponses];
 
+export type HrEmployeeRequestsListData = {
+    body?: never;
+    path: {
+        employee_id: string;
+    };
+    query?: never;
+    url: '/api/v1/hr/employees/{employee_id}/requests';
+};
+
+export type HrEmployeeRequestsListErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type HrEmployeeRequestsListError = HrEmployeeRequestsListErrors[keyof HrEmployeeRequestsListErrors];
+
+export type HrEmployeeRequestsListResponses = {
+    200: Array<HrProfileRequest>;
+};
+
+export type HrEmployeeRequestsListResponse = HrEmployeeRequestsListResponses[keyof HrEmployeeRequestsListResponses];
+
+export type HrEmployeeRequestsCreateData = {
+    body?: HrProfileRequestWrite;
+    path: {
+        employee_id: string;
+    };
+    query?: never;
+    url: '/api/v1/hr/employees/{employee_id}/requests';
+};
+
+export type HrEmployeeRequestsCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type HrEmployeeRequestsCreateError = HrEmployeeRequestsCreateErrors[keyof HrEmployeeRequestsCreateErrors];
+
+export type HrEmployeeRequestsCreateResponses = {
+    201: HrProfileRequest;
+};
+
+export type HrEmployeeRequestsCreateResponse = HrEmployeeRequestsCreateResponses[keyof HrEmployeeRequestsCreateResponses];
+
+export type HrEmployeeRequestsCancelData = {
+    body?: never;
+    path: {
+        employee_id: string;
+        request_id: string;
+    };
+    query?: never;
+    url: '/api/v1/hr/employees/{employee_id}/requests/{request_id}/cancel';
+};
+
+export type HrEmployeeRequestsCancelErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type HrEmployeeRequestsCancelError = HrEmployeeRequestsCancelErrors[keyof HrEmployeeRequestsCancelErrors];
+
+export type HrEmployeeRequestsCancelResponses = {
+    200: HrProfileRequest;
+};
+
+export type HrEmployeeRequestsCancelResponse = HrEmployeeRequestsCancelResponses[keyof HrEmployeeRequestsCancelResponses];
+
 export type HrEmployeeValuesUpdateData = {
     body: HrValuesWrite;
     path: {
@@ -9845,6 +9967,32 @@ export type HrMyDocumentsListResponses = {
 
 export type HrMyDocumentsListResponse = HrMyDocumentsListResponses[keyof HrMyDocumentsListResponses];
 
+export type HrMyDocumentsCreateData = {
+    body?: HrDocumentWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/hr/me/documents';
+};
+
+export type HrMyDocumentsCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+};
+
+export type HrMyDocumentsCreateError = HrMyDocumentsCreateErrors[keyof HrMyDocumentsCreateErrors];
+
+export type HrMyDocumentsCreateResponses = {
+    201: HrDocument;
+};
+
+export type HrMyDocumentsCreateResponse = HrMyDocumentsCreateResponses[keyof HrMyDocumentsCreateResponses];
+
 export type HrMyHistoryListData = {
     body?: never;
     path?: never;
@@ -9897,6 +10045,19 @@ export type HrMyProfileGetResponses = {
 };
 
 export type HrMyProfileGetResponse = HrMyProfileGetResponses[keyof HrMyProfileGetResponses];
+
+export type HrMyRequestsListData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/hr/me/requests';
+};
+
+export type HrMyRequestsListResponses = {
+    200: Array<HrProfileRequest>;
+};
+
+export type HrMyRequestsListResponse = HrMyRequestsListResponses[keyof HrMyRequestsListResponses];
 
 export type HrMyValuesUpdateData = {
     body: HrValuesWrite;

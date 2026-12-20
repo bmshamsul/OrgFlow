@@ -52,7 +52,19 @@ import { AttendanceTab } from "../components/AttendanceTab";
 import { PayTab } from "../components/PayTab";
 import { payrollOn } from "../payrollData";
 import { DocumentsPanel, HistoryPanel, MyTasksPanel, OnboardingPanel } from "../components/HrTabs";
-import { HrCompletenessChip, HrFieldsBlock, HrProfileSections } from "../components/HrSections";
+import {
+  HrCompletenessChip,
+  HrFieldsBlock,
+  HrProfileSections,
+  useHrProfile,
+} from "../components/HrSections";
+import {
+  CompletionCard,
+  CompletionSummary,
+  MissingDocuments,
+  RequestsBanner,
+  RequestsTab,
+} from "../components/HrRequests";
 import { Tabs } from "../components/Tabs";
 import { useToast } from "../components/Toast";
 import {
@@ -90,6 +102,9 @@ import { formatDate } from "../format";
 import {
   bySection,
   hrAllowed,
+  hrOn,
+  openItemCount,
+  useMyRequests,
   isBlank,
   payloadValue,
   useOnboardingFields,
@@ -934,6 +949,15 @@ export function EmployeeDetail() {
   const reference = useReferenceData();
   const countries = callingCountries(reference.data);
   const [params, setParams] = useSearchParams();
+  // The computed completion of this profile (HR's view, or your own) and what HR asked of you.
+  // Called before the early returns below, so it works from the route's id.
+  const ownProfile = me?.employee?.id === id;
+  const hrView = hrAllowed(me, "profiles") && canFor(me, "hr.profile.view", id);
+  const completionProfile = useHrProfile(
+    hrView ? id : "me",
+    hrAllowed(me, "profiles") && (hrView || ownProfile),
+  );
+  const myRequests = useMyRequests(ownProfile && hrAllowed(me, "profiles"));
   const query = useQuery({
     queryKey: ["employee", id],
     queryFn: () => call(employeesGet({ path: { employee_id: id } })),
@@ -1072,8 +1096,22 @@ export function EmployeeDetail() {
     move.reset();
   };
 
+  const completionData = completionProfile.data;
   const personal = (
     <div className="tab-stack">
+      {completionData?.completion && hrProfiles ? (
+        <CompletionCard
+          employeeId={e.id}
+          name={e.full_name}
+          profile={completionData}
+          canRequest={active && canFor(me, "hr.profile.update", e.id)}
+          documentsOn={hrOn(me, "documents")}
+        />
+      ) : completionData?.completion && isSelf && completionData.completion.total > 0 ? (
+        <SectionCard title={t("hrReqCompletionTitle")}>
+          <CompletionSummary completion={completionData.completion} />
+        </SectionCard>
+      ) : null}
       <ProfileSection
         title={t("personalDetails")}
         canEdit={canEdit}
@@ -1434,10 +1472,15 @@ export function EmployeeDetail() {
           {
             key: "documents",
             label: t("hrTabDocuments"),
-            panel: canFor(me, "hr.document.view", e.id) ? (
-              <DocumentsPanel who={e.id} canManage={can(me, "hr.document.manage") && active} />
-            ) : (
-              <DocumentsPanel who="me" canManage={false} />
+            panel: (
+              <div className="tab-stack">
+                <MissingDocuments completion={completionData?.completion} />
+                {canFor(me, "hr.document.view", e.id) ? (
+                  <DocumentsPanel who={e.id} canManage={can(me, "hr.document.manage") && active} />
+                ) : (
+                  <DocumentsPanel who="me" canManage={false} />
+                )}
+              </div>
             ),
           },
         ]
@@ -1461,6 +1504,19 @@ export function EmployeeDetail() {
             key: "onboarding",
             label: t("hrTabOnboarding"),
             panel: <OnboardingPanel employeeId={e.id} active={active} />,
+          },
+        ]
+      : []),
+    // What HR asked you to fill in or upload (your own profile only).
+    ...(isSelf && hrAllowed(me, "profiles")
+      ? [
+          {
+            key: "requests",
+            label:
+              openItemCount(myRequests.data) > 0
+                ? t("hrReqTabCount", { count: openItemCount(myRequests.data) })
+                : t("hrReqTab"),
+            panel: <RequestsTab />,
           },
         ]
       : []),
@@ -1559,6 +1615,9 @@ export function EmployeeDetail() {
         </div>
       </div>
       <ErrorBanner error={askReplacement ? null : status.error} />
+      {isSelf && hrAllowed(me, "profiles") ? (
+        <RequestsBanner profile={completionData} tabHref={`/employees/${e.id}?tab=requests`} />
+      ) : null}
       <Tabs
         label={t("profileTabs")}
         tabs={tabs}

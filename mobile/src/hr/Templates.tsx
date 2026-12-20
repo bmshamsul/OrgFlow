@@ -118,9 +118,18 @@ type TaskDraft = {
   rule: AssigneeRule;
   user: { id: string; name: string } | null;
   due: string;
+  /** "profile": done by itself while the employee's profile is complete. */
+  kind: "manual" | "profile";
 };
 
-const EMPTY_TASK: TaskDraft = { title: "", description: "", rule: "hr", user: null, due: "0" };
+const EMPTY_TASK: TaskDraft = {
+  title: "",
+  description: "",
+  rule: "hr",
+  user: null,
+  due: "0",
+  kind: "manual",
+};
 
 export function templateBody(
   name: string,
@@ -138,6 +147,8 @@ export function templateBody(
       assignee_rule: x.rule,
       assignee_user_id: x.rule === "specific_user" ? (x.user?.id ?? null) : null,
       due_offset_days: Number(x.due.trim() || "0"),
+      // Always sent: a task written without a kind would become an ordinary task again.
+      kind: x.rule === "employee" ? x.kind : "manual",
     })),
   };
 }
@@ -179,6 +190,7 @@ function Form({ template }: { template: Template | null }) {
             ? { id: x.assignee_user.id, name: x.assignee_user.display_name }
             : null,
           due: String(x.due_offset_days),
+          kind: x.kind === "profile" ? "profile" : "manual",
         }))
       : [{ ...EMPTY_TASK }],
   );
@@ -307,6 +319,15 @@ function Form({ template }: { template: Template | null }) {
                 error={msg(`tasks.${index}.assignee_user_id`)}
                 onChange={(user) => update(index, { user })}
                 testID={`hr-task-person-${index + 1}`}
+              />
+            ) : null}
+            {x.rule === "employee" ? (
+              <SwitchRow
+                label={t("hrReqTaskAuto")}
+                help={t("hrReqTaskAutoHelp")}
+                value={x.kind === "profile"}
+                onChange={(on) => update(index, { kind: on ? "profile" : "manual" })}
+                testID={`hr-task-auto-${index + 1}`}
               />
             ) : null}
             <TextField

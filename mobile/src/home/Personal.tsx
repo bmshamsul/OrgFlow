@@ -9,6 +9,8 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { call, useLoad } from "../admin/api";
 import { useCommSummary } from "../comm/Summary";
 import { approvalsOn } from "../features";
+import { hrAccess } from "../hr/access";
+import { useMyRequests } from "../hr/Requests";
 import { useSession } from "../SessionContext";
 import { t } from "../strings";
 import { space, touch, useTheme } from "../theme";
@@ -143,12 +145,14 @@ export function MyTodos() {
   );
   const today = useLoad(() => loadMyTasks("today", 1, null, ""), "todo-today", tasks);
   const overdue = useLoad(() => loadMyTasks("overdue", 1, null, ""), "todo-overdue", tasks);
+  const profileTodos = useMyRequests(hrAccess(me).selfProfile);
   const seen = useRef(false);
   const reload = useCallback(() => {
     inbox.reload();
     today.reload();
     overdue.reload();
-  }, [inbox, today, overdue]);
+    profileTodos.reload();
+  }, [inbox, today, overdue, profileTodos]);
   useFocusEffect(
     useCallback(() => {
       if (seen.current) reload();
@@ -177,6 +181,12 @@ export function MyTodos() {
       href: "/announcements",
     },
     { key: "messages", label: t("hmTodoMessages"), count: summary.messages, href: "/messages" },
+    {
+      key: "profile",
+      label: t("hrReqTodo", { count: profileTodos.open }),
+      count: profileTodos.open,
+      href: "/hr/me?tab=requests",
+    },
   ].filter((x) => x.count > 0);
   return (
     <SectionCard title={t("hmTodos")} padded={false} testID="home-todos">

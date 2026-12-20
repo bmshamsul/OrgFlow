@@ -56,3 +56,14 @@ class PayrollConfig(AppConfig):
             permission="payroll.report.view",
             order=90,
         )
+
+        from orgflow.modules.hr.interface import register_completion_check
+        from orgflow.modules.payroll import completion_check
+
+        register_completion_check(
+            "salary",
+            "Salary",
+            completion_check.salary_check,
+            module="payroll",
+            feature="payroll.structures",
+        )

@@ -14,6 +14,7 @@ import {
   useAnnouncementsSummary,
   useMessagingSummary,
 } from "../commData";
+import { hrOn, openItemCount, useMyRequests } from "../hrData";
 import { formatDays, useApprovalsAvailable, useLeaveOn, usePendingApprovals } from "../leaveData";
 import { can } from "../permissions";
 import { useSession } from "../session";
@@ -154,6 +155,9 @@ export function MyTodos() {
   const tasksOn = useOn("tasks", "tasks") && can(me, "tasks.task.create");
   const dueToday = useTaskCount("today", tasksOn);
   const overdue = useTaskCount("overdue", tasksOn);
+  const profileItems = openItemCount(
+    useMyRequests(Boolean(me?.employee) && hrOn(me, "profiles")).data,
+  );
   const todos: Todo[] = [
     { key: "approvals", label: t("hmTodoApprovals"), count: approvals, to: "/approvals" },
     { key: "overdue", label: t("hmTodoTasksOverdue"), count: overdue, to: "/tasks" },
@@ -165,6 +169,12 @@ export function MyTodos() {
       to: "/announcements",
     },
     { key: "messages", label: t("hmTodoMessages"), count: messages, to: "/messaging" },
+    {
+      key: "profile",
+      label: t("hrReqTodo", { count: profileItems }),
+      count: profileItems,
+      to: me?.employee ? `/employees/${me.employee.id}?tab=requests` : "/",
+    },
   ].filter((x) => x.count > 0);
   return (
     <SectionCard title={t("hmTodos")} className="home-todos">

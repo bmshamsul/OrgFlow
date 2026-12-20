@@ -20,6 +20,7 @@ import {
   EmptyState,
   ErrorText,
   ListGroup,
+  ListRow,
   Picker,
   SectionCard,
   SkeletonRows,
@@ -62,6 +63,19 @@ function TaskRow({
   onFail: (message: string) => void;
 }) {
   const [busy, setBusy] = useState(false);
+  if (task.kind === "profile")
+    return (
+      <ListRow
+        title={task.title}
+        subtitle={[taskSubtitle(task, withEmployee), t("hrReqTaskAutoNote")]
+          .filter(Boolean)
+          .join(" · ")}
+        trailing={
+          task.done_at ? <StatusPill label={t("hrReqItemDone")} tone="success" /> : undefined
+        }
+        testID={`hr-task-${task.id}`}
+      />
+    );
   async function toggle(done: boolean) {
     setBusy(true);
     const result = await hrCall<OnboardingTask>(

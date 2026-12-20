@@ -72,7 +72,14 @@ export function DocumentTypeSettings() {
                 key={x.id}
                 icon={FileText}
                 title={x.name}
-                subtitle={x.requires_expiry ? t("hrRequiresExpiry") : undefined}
+                subtitle={
+                  [
+                    x.requires_expiry ? t("hrRequiresExpiry") : "",
+                    x.required ? t("hrReqTypeRequired") : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ") || undefined
+                }
                 trailing={
                   <View style={styles.chips}>
                     {x.private ? <Chip icon={Lock} label={t("hrPrivate")} /> : null}
@@ -115,6 +122,7 @@ function TypeSheet({
   const [name, setName] = useState(type?.name ?? "");
   const [isPrivate, setPrivate] = useState(type?.private ?? false);
   const [expiry, setExpiry] = useState(type?.requires_expiry ?? false);
+  const [required, setRequired] = useState(type?.required ?? false);
   const [active, setActive] = useState(type?.is_active ?? true);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
@@ -135,6 +143,7 @@ function TypeSheet({
       name: name.trim(),
       private: isPrivate,
       requires_expiry: expiry,
+      required,
       ...(type ? { is_active: active } : {}),
     };
     const result = type
@@ -189,6 +198,13 @@ function TypeSheet({
         value={expiry}
         onChange={setExpiry}
         testID="hr-type-expiry"
+      />
+      <SwitchRow
+        label={t("hrReqTypeRequired")}
+        help={t("hrReqTypeRequiredHelp")}
+        value={required}
+        onChange={setRequired}
+        testID="hr-type-required"
       />
       {type ? (
         <SwitchRow

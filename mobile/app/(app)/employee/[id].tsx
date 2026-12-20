@@ -487,7 +487,13 @@ function EmployeeView({ id, requestedTab }: { id: string; requestedTab?: string 
           ) : null}
         </>
       ) : tab === "hr" && shown.hr ? (
-        <HrProfile employeeId={id} canSeePrivate={hr.viewPrivate} notify={setMessage} />
+        <HrProfile
+          employeeId={id}
+          canSeePrivate={hr.viewPrivate}
+          notify={setMessage}
+          canRequest={hr.updateProfile && canFor(me, "hr.profile.update", id) && active}
+          documentsOn={hr.documents}
+        />
       ) : tab === "documents" && shown.documents ? (
         <HrDocuments employeeId={id} canManage={hr.manageDocuments} notify={setMessage} />
       ) : tab === "history" && shown.history ? (

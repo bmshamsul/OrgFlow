@@ -92,6 +92,9 @@ class HrDocumentType(BaseModel):
     name = models.CharField(max_length=100)
     private = models.BooleanField(default=False)
     requires_expiry = models.BooleanField(default=False)
+    # Every active employee is expected to have a document of this type; the profile is not
+    # complete without it (computed, see completion.py).
+    required = models.BooleanField(default=False, db_default=False)
     is_active = models.BooleanField(default=True)
 
     class Meta:
@@ -183,6 +186,8 @@ class OnboardingTemplate(BaseModel):
 
 
 ASSIGNEE_RULES = ("hr", "line_manager", "employee", "specific_user")
+# ``profile``: no manual done button; done automatically while the employee's profile is complete.
+TASK_KINDS = ("manual", "profile")
 
 
 class OnboardingTaskTemplate(BaseModel):
@@ -191,6 +196,7 @@ class OnboardingTaskTemplate(BaseModel):
     title = models.CharField(max_length=150)
     description = models.CharField(max_length=500, blank=True, default="")
     assignee_rule = models.CharField(max_length=15)
+    kind = models.CharField(max_length=10, default="manual", db_default="manual")
     assignee_user = models.ForeignKey(
         "accounts.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
     )
@@ -202,7 +208,10 @@ class OnboardingTaskTemplate(BaseModel):
             models.CheckConstraint(
                 condition=models.Q(assignee_rule__in=list(ASSIGNEE_RULES)),
                 name="chk_onbtasktemplate_rule",
-            )
+            ),
+            models.CheckConstraint(
+                condition=models.Q(kind__in=list(TASK_KINDS)), name="chk_onbtasktemplate_kind"
+            ),
         ]
 
 
@@ -249,6 +258,7 @@ class OnboardingTask(BaseModel):
     title = models.CharField(max_length=150)
     description = models.CharField(max_length=500, blank=True, default="")
     assignee_rule = models.CharField(max_length=15)
+    kind = models.CharField(max_length=10, default="manual", db_default="manual")
     # Resolved when the checklist starts (line manager, specific user, the employee's account).
     # Empty means "the people who manage onboarding for this employee".
     assignee_user = models.ForeignKey(
@@ -268,6 +278,11 @@ class OnboardingTask(BaseModel):
     class Meta:
         ordering = ("order", "id")
         indexes = [models.Index(fields=["assignee_user", "done_at"], name="idx_onbtask_assignee")]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(kind__in=list(TASK_KINDS)), name="chk_onbtask_kind"
+            )
+        ]
 
 
 class DocumentExpiryReminder(BaseModel):
@@ -286,4 +301,68 @@ class DocumentExpiryReminder(BaseModel):
             models.UniqueConstraint(
                 fields=["document", "expires_on", "bucket"], name="uniq_docexpiry_reminder"
             )
+        ]
+
+
+class ProfileRequest(BaseModel):
+    """HR asks an employee to fill profile fields and upload documents. It closes by itself when
+    every item is satisfied (a value exists, a document of the type exists)."""
+
+    employee = models.ForeignKey(
+        "people.Employee", on_delete=models.PROTECT, related_name="profile_requests"
+    )
+    requested_by = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    note = models.CharField(max_length=500, blank=True, default="")
+    closed_at = models.DateTimeField(null=True, blank=True)
+    # "completed" (every item satisfied) or "cancelled"; empty while open.
+    closed_reason = models.CharField(max_length=10, blank=True, default="")
+
+    class Meta:
+        ordering = ("-created_at", "-id")
+        indexes = [models.Index(fields=["employee", "closed_at"], name="idx_profreq_employee")]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(closed_reason__in=["", "completed", "cancelled"]),
+                name="chk_profreq_reason",
+            )
+        ]
+
+
+class ProfileRequestItem(BaseModel):
+    class Kind(models.TextChoices):
+        FIELD = "field", "Field"
+        DOCUMENT = "document", "Document"
+
+    request = models.ForeignKey(ProfileRequest, on_delete=models.CASCADE, related_name="items")
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    field = models.ForeignKey(
+        HrField, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    document_type = models.ForeignKey(
+        HrDocumentType, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    satisfied_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ("kind", "created_at", "id")
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(kind="field", field__isnull=False, document_type__isnull=True)
+                    | models.Q(kind="document", field__isnull=True, document_type__isnull=False)
+                ),
+                name="chk_profreqitem_target",
+            ),
+            models.UniqueConstraint(
+                fields=["request", "field"],
+                condition=models.Q(field__isnull=False),
+                name="uniq_profreqitem_field",
+            ),
+            models.UniqueConstraint(
+                fields=["request", "document_type"],
+                condition=models.Q(document_type__isnull=False),
+                name="uniq_profreqitem_doctype",
+            ),
         ]

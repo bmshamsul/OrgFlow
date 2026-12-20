@@ -1464,6 +1464,79 @@ test("HR uploads a document with an expiry date, and HR and the employee can dow
   await employee.context().close();
 });
 
+test("HR requests a field and a document; the employee fills and uploads them and the profile becomes complete", async ({
+  browser,
+  problems,
+}) => {
+  const employee = await signedInPage(browser, EMPLOYEE, problems);
+  const employeeName = await whoAmI(employee);
+  const hr = await signedInPage(browser, RECORDS, problems);
+  const found = (await (
+    await hr.request.get(`/api/v1/employees?q=${encodeURIComponent(employeeName)}`)
+  ).json()) as { results: { id: string }[] };
+  const profile = `/employees/${found.results[0]?.id}`;
+
+  // The required Blood group is filled and the Certificate was removed: nothing is missing.
+  await hr.goto(profile);
+  const bar = hr.getByTestId("hr-completion");
+  await expect(bar.getByText("Complete", { exact: true })).toBeVisible();
+  await expectAccessible(hr);
+
+  // HR asks for the permanent address and a certificate, with a note.
+  await hr.getByRole("button", { name: "Request from employee" }).click();
+  const ask = hr.getByRole("dialog", { name: /^Request from / });
+  await ask.getByRole("checkbox", { name: /^Permanent address/ }).check();
+  await ask.getByRole("checkbox", { name: "Certificate", exact: true }).check();
+  await ask.getByLabel("Note to the employee (optional)").fill("Needed for the pension form");
+  await expectAccessible(hr);
+  await ask.getByRole("button", { name: "Send request" }).click();
+  await expect(hr.getByText("Request sent.")).toBeVisible();
+  await expect(bar.getByText("2 items missing")).toBeVisible();
+  const open = hr.getByRole("region", { name: "Open requests" });
+  await expect(open.getByText("Permanent address")).toBeVisible();
+  await expect(open.getByText("Certificate")).toBeVisible();
+
+  // The employee sees the banner and the count, fills the field in place and uploads the file.
+  await employee.goto("/");
+  await expect(employee.getByRole("link", { name: /Complete your profile \(2\)/ })).toBeVisible();
+  await employee.goto("/my-hr?tab=requests");
+  await expect(employee.getByTestId("requests-banner")).toContainText(
+    "HR asked you to complete 2 items",
+  );
+  await expect(employee.getByRole("tab", { name: "Requests (2)" })).toBeVisible();
+  await expect(employee.getByText("Needed for the pension form")).toBeVisible();
+  await expectAccessible(employee);
+  await employee.getByLabel("Permanent address").fill("House 4, Road 2, Dhaka");
+  await employee.getByRole("button", { name: "Save Permanent address" }).click();
+  await expect(employee.getByText("Saved.")).toBeVisible();
+  await expect(employee.getByRole("tab", { name: "Requests (1)" })).toBeVisible();
+  await employee.getByRole("button", { name: "Upload Certificate" }).click();
+  const upload = employee.getByRole("dialog", { name: "Upload Certificate" });
+  await upload.getByLabel("File", { exact: true }).setInputFiles(PDF);
+  await expect(upload.getByText("safety.pdf").first()).toBeVisible();
+  await upload.getByRole("button", { name: "Save" }).click();
+  await expect(employee.getByText("Document uploaded.")).toBeVisible();
+
+  // The request closed by itself and the profile is complete, for both.
+  await expect(employee.getByTestId("requests-banner")).toContainText("Your profile is complete");
+  await expect(employee.getByRole("tab", { name: "Requests", exact: true })).toBeVisible();
+  await expectAccessible(employee);
+  await hr.goto(profile);
+  await expect(
+    hr.getByTestId("hr-completion").getByText("Complete", { exact: true }),
+  ).toBeVisible();
+  await expect(hr.getByRole("region", { name: "Open requests" })).toHaveCount(0);
+  await expect(
+    hr.getByRole("region", { name: "Earlier requests" }).getByText("Completed"),
+  ).toBeVisible();
+  await hr.getByRole("tab", { name: "Documents" }).click();
+  await expect(
+    hr.getByRole("list", { name: "Documents", exact: true }).getByRole("listitem"),
+  ).toHaveCount(1);
+  await hr.context().close();
+  await employee.context().close();
+});
+
 test("HR pages fit a phone-sized screen and keep their contrast in dark mode", async ({
   browser,
   problems,

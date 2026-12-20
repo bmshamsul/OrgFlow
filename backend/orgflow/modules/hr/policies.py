@@ -10,7 +10,7 @@
 from typing import Any
 
 from orgflow.modules.accounts.interface import resolve
-from orgflow.modules.hr import documents
+from orgflow.modules.hr import documents, profile_requests
 from orgflow.modules.hr.models import HrFieldValue
 
 DOCUMENT_VIEW = "hr.document.view"
@@ -57,6 +57,18 @@ def can_attach_document(user: Any, owner_type: str, owner_id: str) -> bool:
     return not document.document_type.private or resolve(user, DOCUMENT_PRIVATE).contains_employee(
         employee
     )
+
+
+def can_attach_requested_document(user: Any, owner_type: str, owner_id: str) -> bool:
+    """The employee attaching the file of a document HR asked for (their own record only)."""
+    document = _document(owner_type, owner_id)
+    if document is None or not _own(user, document.employee_id):
+        return False
+    return document.document_type_id in profile_requests.requested_type_ids(document.employee_id)
+
+
+def can_upload_requested(user: Any) -> bool:
+    return profile_requests.has_open_document_request(user)
 
 
 def _value(owner_type: str, owner_id: str) -> HrFieldValue | None:

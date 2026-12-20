@@ -7,12 +7,14 @@ import {
   hrEmployeeHistoryList,
   hrEmployeeOnboardingList,
   hrEmployeeProfileGet,
+  hrEmployeeRequestsList,
   hrFieldTypesList,
   hrFieldsList,
   hrMyDocumentsList,
   hrMyHistoryList,
   hrMyOnboardingTasks,
   hrMyProfileGet,
+  hrMyRequestsList,
   hrOnboardingTemplatesList,
 } from "@orgflow/api-client";
 
@@ -26,6 +28,7 @@ import type {
   HrDocument,
   OnboardingTask,
   Profile,
+  ProfileRequest,
   Template,
 } from "./model";
 
@@ -85,3 +88,8 @@ export const loadMyTasks = (includeDone: boolean) =>
   hrCall<OnboardingTask[]>(hrMyOnboardingTasks({ query: { include_done: includeDone } }));
 
 export const loadTemplates = () => hrCall<Template[]>(hrOnboardingTemplatesList());
+
+export const loadMyRequests = () => hrCall<ProfileRequest[]>(hrMyRequestsList());
+
+export const loadEmployeeRequests = (employeeId: string) =>
+  hrCall<ProfileRequest[]>(hrEmployeeRequestsList({ path: { employee_id: employeeId } }));

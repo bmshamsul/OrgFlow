@@ -29,6 +29,17 @@ urlpatterns = [
         api.EmployeeValuesView.as_view(),
         name="hr-employee-values",
     ),
+    path(
+        "hr/employees/<str:employee_id>/requests",
+        api.EmployeeRequestsView.as_view(),
+        name="hr-employee-requests",
+    ),
+    path(
+        "hr/employees/<str:employee_id>/requests/<str:request_id>/cancel",
+        api.EmployeeRequestCancelView.as_view(),
+        name="hr-employee-request-cancel",
+    ),
+    path("hr/me/requests", api.MyRequestsView.as_view(), name="hr-my-requests"),
     path("hr/me/profile", api.MyProfileView.as_view(), name="hr-my-profile"),
     path("hr/me/values", api.MyValuesView.as_view(), name="hr-my-values"),
     # documents

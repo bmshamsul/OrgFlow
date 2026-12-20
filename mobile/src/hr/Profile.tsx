@@ -26,6 +26,7 @@ import {
   SkeletonRows,
 } from "../ui";
 import { DynamicField } from "./DynamicField";
+import { CompletionCard, EmployeeRequests, RequestSheet } from "./Requests";
 import { hrCall, loadProfile } from "./api";
 import { valueText } from "./display";
 import {
@@ -43,12 +44,18 @@ export function HrProfile({
   employeeId,
   canSeePrivate,
   notify,
+  canRequest = false,
+  documentsOn = false,
 }: {
   /** The employee, or null for the signed-in person's own record. */
   employeeId: string | null;
   /** The caller holds hr.private.view (for another employee). Own data is always complete. */
   canSeePrivate: boolean;
   notify: (message: string) => void;
+  /** HR may ask this employee for fields and documents (hr.profile.update for them). */
+  canRequest?: boolean;
+  /** The documents feature is on, so document types can be requested. */
+  documentsOn?: boolean;
 }) {
   const theme = useTheme();
   const loaded = useLoad(() => loadProfile(employeeId), employeeId ?? "me");
@@ -59,6 +66,8 @@ export function HrProfile({
   const [failure, setFailure] = useState<Outcome<unknown> | null>(null);
   const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [requestsKey, setRequestsKey] = useState(0);
 
   const profile = loaded.data;
   const labels = useMemo(() => {
@@ -124,7 +133,23 @@ export function HrProfile({
 
   return (
     <View style={styles.stack} testID="hr-profile">
-      {profile.completeness.required > 0 ? (
+      {profile.completion && (profile.completion.total > 0 || canRequest) ? (
+        <CompletionCard
+          completion={profile.completion}
+          canRequest={Boolean(employeeId) && canRequest}
+          onRequest={() => setAsking(true)}
+        />
+      ) : null}
+      {employeeId && canRequest ? (
+        <EmployeeRequests
+          employeeId={employeeId}
+          canCancel
+          reloadKey={requestsKey}
+          notify={notify}
+          onChanged={loaded.reload}
+        />
+      ) : null}
+      {!profile.completion && profile.completeness.required > 0 ? (
         <SectionCard testID="hr-completeness">
           <View style={styles.row}>
             {profile.completeness.complete ? (
@@ -226,6 +251,22 @@ export function HrProfile({
           </SectionCard>
         );
       })}
+      {employeeId && canRequest && profile.employee ? (
+        <RequestSheet
+          visible={asking}
+          employeeId={employeeId}
+          name={profile.employee.full_name}
+          profile={profile}
+          documentsOn={documentsOn}
+          onClose={() => setAsking(false)}
+          onSent={(message) => {
+            setAsking(false);
+            notify(message);
+            setRequestsKey((n) => n + 1);
+            loaded.reload();
+          }}
+        />
+      ) : null}
     </View>
   );
 }

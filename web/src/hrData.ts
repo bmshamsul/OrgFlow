@@ -1,8 +1,10 @@
 /** Shapes, loaders and value helpers shared by the HR screens (settings, profile, add employee). */
 import {
   hrDocumentTypesList,
+  hrEmployeeRequestsList,
   hrFieldsList,
   hrFieldTypesList,
+  hrMyRequestsList,
   hrOnboardingTemplatesList,
   type Me,
 } from "@orgflow/api-client";
@@ -47,11 +49,52 @@ export type ProfileItem = HrFieldDef & {
   file?: StoredFile | null;
 };
 export type ProfileSectionData = { id: string; key: string; name: string; fields: ProfileItem[] };
+/** One gap in a profile: a field, a document type or a check of another module (the salary). */
+export type CompletionItem = {
+  kind: "field" | "document" | "check";
+  key: string;
+  label: string;
+  /** Who can close the gap: HR, or the employee (requested items and fields they may edit). */
+  who: "hr" | "employee";
+  requested: boolean;
+};
+/** Computed by the server; there is no button for it. */
+export type Completion = {
+  complete: boolean;
+  missing: CompletionItem[];
+  /** Gaps the viewer may not see by name (private fields and documents). */
+  hidden: number;
+  filled: number;
+  total: number;
+  percent: number;
+};
 export type HrProfileData = {
   employee: { id: string; employee_code: string; full_name: string } | null;
   sections: ProfileSectionData[];
   completeness: { required: number; filled: number; missing: string[]; complete: boolean };
+  completion: Completion;
   can_edit: boolean;
+};
+export type RequestItem = {
+  id: string;
+  kind: "field" | "document";
+  key: string;
+  label: string;
+  satisfied: boolean;
+  satisfied_at: string | null;
+  /** The field definition (only in the employee's own list). */
+  field?: HrFieldDef;
+  document_type?: { id: string; name: string; private: boolean; requires_expiry: boolean };
+};
+export type ProfileRequestRow = {
+  id: string;
+  employee_id: string;
+  status: "open" | "completed" | "cancelled";
+  note: string;
+  requested_by: PersonLabel | null;
+  created_at: string;
+  closed_at: string | null;
+  items: RequestItem[];
 };
 export type PersonLabel = { id: string; display_name: string };
 export type HrDocumentRow = {
@@ -78,6 +121,8 @@ export type HrTaskRow = {
   title: string;
   description: string;
   assignee_rule: string;
+  /** "profile": no done button, done by itself while the profile is complete. */
+  kind?: "manual" | "profile";
   assignee: PersonLabel | null;
   due_on: string | null;
   overdue: boolean;
@@ -101,6 +146,7 @@ export type HrTemplateTask = {
   assignee_rule: string;
   assignee_user: PersonLabel | null;
   due_offset_days: number;
+  kind?: "manual" | "profile";
 };
 export type HrTemplate = {
   id: string;
@@ -114,6 +160,7 @@ export type HrDocType = {
   name: string;
   private: boolean;
   requires_expiry: boolean;
+  required?: boolean;
   is_active: boolean;
 };
 export type HrFieldTypeInfo = {
@@ -156,6 +203,38 @@ export function useFieldTypes(enabled = true) {
     staleTime: 300_000,
     queryFn: (): Promise<HrFieldTypeInfo[]> => call(hrFieldTypesList()),
   });
+}
+
+/** Open requests HR made to the signed-in person. */
+export function useMyRequests(enabled: boolean) {
+  return useQuery({
+    enabled,
+    queryKey: ["hr", "requests", "me"],
+    retry: false,
+    refetchOnWindowFocus: true,
+    queryFn: async (): Promise<ProfileRequestRow[]> =>
+      as<ProfileRequestRow[]>(await call(hrMyRequestsList())),
+  });
+}
+
+/** Requests made to one employee (HR's view, newest first). */
+export function useEmployeeRequests(employeeId: string, enabled: boolean) {
+  return useQuery({
+    enabled,
+    queryKey: ["hr", "requests", employeeId],
+    retry: false,
+    queryFn: async (): Promise<ProfileRequestRow[]> =>
+      as<ProfileRequestRow[]>(
+        await call(hrEmployeeRequestsList({ path: { employee_id: employeeId } })),
+      ),
+  });
+}
+
+/** How many items of the open requests are still to do. */
+export function openItemCount(requests: ProfileRequestRow[] | undefined): number {
+  return (requests ?? [])
+    .filter((r) => r.status === "open")
+    .reduce((sum, r) => sum + r.items.filter((i) => !i.satisfied).length, 0);
 }
 
 export function useHrDefinitions(enabled = true, includeInactive = false) {

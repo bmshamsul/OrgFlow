@@ -654,7 +654,38 @@ describe("document types and onboarding templates", () => {
     fireEvent.click(within(dialog).getByRole("switch", { name: "Needs an expiry date" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(calls).toHaveLength(1));
-    expect(calls[0]).toEqual({ name: "Contract", private: true, requires_expiry: true });
+    expect(calls[0]).toEqual({
+      name: "Contract",
+      private: true,
+      requires_expiry: true,
+      required: false,
+    });
+  });
+
+  it("marks a document type as required of every employee", async () => {
+    const calls: unknown[] = [];
+    settingsHandlers([]);
+    server.use(
+      meHandler(admin),
+      http.get("*/api/v1/hr/document-types", () => HttpResponse.json([])),
+      http.post("*/api/v1/hr/document-types", async ({ request }) => {
+        calls.push(await request.json());
+        return HttpResponse.json({ id: "t2" }, { status: 201 });
+      }),
+    );
+    await openTab("Document types");
+    fireEvent.click(await screen.findByRole("button", { name: "Add document type" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add document type" });
+    fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: "Education" } });
+    fireEvent.click(within(dialog).getByRole("switch", { name: "Required of every employee" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]).toEqual({
+      name: "Education",
+      private: false,
+      requires_expiry: false,
+      required: true,
+    });
   });
 
   it("builds an onboarding template with an assignee rule and a due offset", async () => {

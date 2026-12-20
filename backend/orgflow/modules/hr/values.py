@@ -22,7 +22,7 @@ from orgflow.modules.audit.interface import SYSTEM_ACTOR, Actor, record
 from orgflow.modules.files.interface import is_attachable, links_of_many
 from orgflow.modules.files.interface import link as link_file
 from orgflow.modules.files.interface import retire as retire_file
-from orgflow.modules.hr import fieldtypes
+from orgflow.modules.hr import completion, fieldtypes, profile_requests
 from orgflow.modules.hr.config import MODULE, PROFILES, error
 from orgflow.modules.hr.models import HrField, HrFieldSection, HrFieldValue
 from orgflow.modules.modules.interface import ensure_enabled, requires_module
@@ -40,13 +40,20 @@ class Rights:
     update: bool = False
     update_private: bool = False
     self_service: bool = False  # own profile: only fields marked employee_can_edit
+    # Own profile: ids of the fields HR asked for (open request items); the employee may fill
+    # these even when they are not marked employee_can_edit.
+    requested: frozenset[Any] = frozenset()
+    # Whether the caller may see that private document types are missing (hr.document_private.view).
+    see_private_documents: bool = False
 
     def may_see(self, field: HrField) -> bool:
         return self.see_private or not field.private or self.self_service
 
     def may_edit(self, field: HrField) -> bool:
         if self.self_service:
-            return field.employee_can_edit
+            return field.employee_can_edit or (
+                field.pk in self.requested and field.field_type != "file"
+            )
         if not self.update:
             return False
         return self.update_private or not field.private
@@ -147,6 +154,11 @@ def build_profile(employee: Employee, rights: Rights) -> dict[str, Any]:
         },
         "sections": list(sections.values()),
         "completeness": completeness(fields, values),
+        "completion": completion.completion_of(
+            employee,
+            see_private_fields=rights.see_private or rights.self_service,
+            see_private_documents=rights.see_private_documents or rights.self_service,
+        ),
         "can_edit": any(item["editable"] for s in sections.values() for item in s["fields"]),
     }
 
@@ -325,4 +337,5 @@ def set_values(
             # audit log (which the Administrator can read) records which fields changed only.
             sensitive_fields=list(after),
         )
+        profile_requests.after_change(employee.pk, actor=actor)
     return len(after)

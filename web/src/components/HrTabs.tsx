@@ -559,7 +559,9 @@ function TaskRow({
         ) : task.overdue ? (
           <StatusPill tone="danger">{t("hrTaskOverdue")}</StatusPill>
         ) : null}
-        {mayAct ? (
+        {task.kind === "profile" ? (
+          <span className="muted hr-task-auto">{t("hrReqTaskAutoNote")}</span>
+        ) : mayAct ? (
           done ? (
             <Button kind="ghost" icon={RotateCcw} busy={busy} onClick={() => onToggle(false)}>
               {t("hrReopenTask", { task: task.title })}

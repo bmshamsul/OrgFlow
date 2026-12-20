@@ -12182,6 +12182,203 @@
                 "x-orgflow-access": "permission:hr.profile.view"
             }
         },
+        "/api/v1/hr/employees/{employee_id}/requests": {
+            "get": {
+                "operationId": "hrEmployeeRequestsList",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Requests for fields and documents made to an employee (newest first)",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "employee_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "hr"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/HrProfileRequest"
+                                    }
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "hr",
+                "x-orgflow-feature": "hr.profiles",
+                "x-orgflow-access": "permission:hr.profile.view"
+            },
+            "post": {
+                "operationId": "hrEmployeeRequestsCreate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Ask the employee to fill fields and upload documents",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "employee_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "hr"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/HrProfileRequestWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HrProfileRequest"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "hr",
+                "x-orgflow-feature": "hr.profiles",
+                "x-orgflow-access": "permission:hr.profile.update"
+            }
+        },
+        "/api/v1/hr/employees/{employee_id}/requests/{request_id}/cancel": {
+            "post": {
+                "operationId": "hrEmployeeRequestsCancel",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Withdraw an open request",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "employee_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "request_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "hr"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HrProfileRequest"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "STATE_INVALID"
+                    }
+                },
+                "x-orgflow-module": "hr",
+                "x-orgflow-feature": "hr.profiles",
+                "x-orgflow-access": "permission:hr.profile.update"
+            }
+        },
         "/api/v1/hr/employees/{employee_id}/values": {
             "put": {
                 "operationId": "hrEmployeeValuesUpdate",
@@ -12695,6 +12892,66 @@
                 "x-orgflow-module": "hr",
                 "x-orgflow-feature": "hr.documents",
                 "x-orgflow-access": "authenticated"
+            },
+            "post": {
+                "operationId": "hrMyDocumentsCreate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Add a document HR asked you for (upload the file first with purpose hr.request_document)",
+                "tags": [
+                    "hr"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/HrDocumentWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HrDocument"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "PERMISSION_DENIED"
+                    }
+                },
+                "x-orgflow-module": "hr",
+                "x-orgflow-feature": "hr.documents",
+                "x-orgflow-access": "authenticated"
             }
         },
         "/api/v1/hr/me/history": {
@@ -12816,6 +13073,42 @@
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/HrProfile"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "hr",
+                "x-orgflow-feature": "hr.profiles",
+                "x-orgflow-access": "authenticated"
+            }
+        },
+        "/api/v1/hr/me/requests": {
+            "get": {
+                "operationId": "hrMyRequestsList",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "What HR has asked you to fill in or upload (open requests)",
+                "tags": [
+                    "hr"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/HrProfileRequest"
+                                    }
                                 }
                             }
                         },
@@ -35483,6 +35776,9 @@
                     "requires_expiry": {
                         "type": "boolean"
                     },
+                    "required": {
+                        "type": "boolean"
+                    },
                     "is_active": {
                         "type": "boolean"
                     }
@@ -35492,6 +35788,7 @@
                     "is_active",
                     "name",
                     "private",
+                    "required",
                     "requires_expiry"
                 ]
             },
@@ -35505,6 +35802,9 @@
                         "type": "boolean"
                     },
                     "requires_expiry": {
+                        "type": "boolean"
+                    },
+                    "required": {
                         "type": "boolean"
                     },
                     "is_active": {
@@ -35927,6 +36227,9 @@
                     "assignee_rule": {
                         "type": "string"
                     },
+                    "kind": {
+                        "type": "string"
+                    },
                     "assignee": {
                         "type": "object",
                         "additionalProperties": {},
@@ -35964,6 +36267,7 @@
                     "due_on",
                     "employee",
                     "id",
+                    "kind",
                     "note",
                     "overdue",
                     "title"
@@ -36028,9 +36332,10 @@
             "HrProfile": {
                 "type": "object",
                 "properties": {
-                    "completeness": {
+                    "completion": {
                         "type": "object",
-                        "additionalProperties": {}
+                        "additionalProperties": {},
+                        "title": "Completeness"
                     },
                     "sections": {
                         "type": "array",
@@ -36050,7 +36355,7 @@
                 },
                 "required": [
                     "can_edit",
-                    "completeness",
+                    "completion",
                     "employee",
                     "sections"
                 ]
@@ -36064,6 +36369,118 @@
                         "$ref": "#/components/schemas/HrValuesChanged"
                     }
                 ]
+            },
+            "HrProfileRequest": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "employee_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "note": {
+                        "type": "string"
+                    },
+                    "requested_by": {
+                        "type": "object",
+                        "additionalProperties": {},
+                        "nullable": true
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "closed_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/HrProfileRequestItem"
+                        }
+                    }
+                },
+                "required": [
+                    "closed_at",
+                    "created_at",
+                    "employee_id",
+                    "id",
+                    "items",
+                    "note",
+                    "requested_by",
+                    "status"
+                ]
+            },
+            "HrProfileRequestItem": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "kind": {
+                        "type": "string"
+                    },
+                    "key": {
+                        "type": "string"
+                    },
+                    "label": {
+                        "type": "string"
+                    },
+                    "satisfied": {
+                        "type": "boolean"
+                    },
+                    "satisfied_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "field": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "document_type": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    }
+                },
+                "required": [
+                    "id",
+                    "key",
+                    "kind",
+                    "label",
+                    "satisfied",
+                    "satisfied_at"
+                ]
+            },
+            "HrProfileRequestWrite": {
+                "type": "object",
+                "properties": {
+                    "fields": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "document_types": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    },
+                    "note": {
+                        "type": "string"
+                    }
+                }
             },
             "HrReorder": {
                 "type": "object",
@@ -38327,6 +38744,9 @@
                         "type": "boolean"
                     },
                     "requires_expiry": {
+                        "type": "boolean"
+                    },
+                    "required": {
                         "type": "boolean"
                     },
                     "is_active": {

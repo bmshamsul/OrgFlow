@@ -32,7 +32,15 @@ from orgflow.common.errors import NotFound, ValidationFailed
 from orgflow.common.schema import error_response
 from orgflow.modules.accounts.interface import actor, in_scope_or_404, scope, user_labels
 from orgflow.modules.files.interface import links_of_many
-from orgflow.modules.hr import config, documents, fieldtypes, history, onboarding, values
+from orgflow.modules.hr import (
+    config,
+    documents,
+    fieldtypes,
+    history,
+    onboarding,
+    profile_requests,
+    values,
+)
 from orgflow.modules.hr.models import (
     EmployeeDocument,
     EmploymentEvent,
@@ -70,7 +78,42 @@ _Profile = inline_serializer(
         "employee": serializers.DictField(allow_null=True),
         "sections": _Objs,
         "completeness": _Obj,
+        "completion": _Obj,
         "can_edit": serializers.BooleanField(),
+    },
+)
+_RequestItem = inline_serializer(
+    "HrProfileRequestItem",
+    {
+        "id": serializers.UUIDField(),
+        "kind": serializers.CharField(),
+        "key": serializers.CharField(),
+        "label": serializers.CharField(),
+        "satisfied": serializers.BooleanField(),
+        "satisfied_at": serializers.DateTimeField(allow_null=True),
+        "field": serializers.DictField(required=False),
+        "document_type": serializers.DictField(required=False),
+    },
+)
+_ProfileRequest = inline_serializer(
+    "HrProfileRequest",
+    {
+        "id": serializers.UUIDField(),
+        "employee_id": serializers.UUIDField(),
+        "status": serializers.CharField(),
+        "note": serializers.CharField(),
+        "requested_by": serializers.DictField(allow_null=True),
+        "created_at": serializers.DateTimeField(),
+        "closed_at": serializers.DateTimeField(allow_null=True),
+        "items": _RequestItem.__class__(many=True),
+    },
+)
+_ProfileRequestWrite = inline_serializer(
+    "HrProfileRequestWrite",
+    {
+        "fields": serializers.ListField(child=serializers.CharField(), required=False),
+        "document_types": serializers.ListField(child=serializers.UUIDField(), required=False),
+        "note": serializers.CharField(required=False),
     },
 )
 _Changed = inline_serializer("HrValuesChanged", {"changed": serializers.IntegerField()})
@@ -161,6 +204,7 @@ _DocType = inline_serializer(
         "name": serializers.CharField(),
         "private": serializers.BooleanField(),
         "requires_expiry": serializers.BooleanField(),
+        "required": serializers.BooleanField(),
         "is_active": serializers.BooleanField(),
     },
 )
@@ -170,6 +214,7 @@ _DocTypeWrite = inline_serializer(
         "name": serializers.CharField(required=False),
         "private": serializers.BooleanField(required=False),
         "requires_expiry": serializers.BooleanField(required=False),
+        "required": serializers.BooleanField(required=False),
         "is_active": serializers.BooleanField(required=False),
     },
 )
@@ -264,6 +309,7 @@ _Task = inline_serializer(
         "title": serializers.CharField(),
         "description": serializers.CharField(),
         "assignee_rule": serializers.CharField(),
+        "kind": serializers.CharField(),
         "assignee": serializers.DictField(allow_null=True),
         "due_on": serializers.DateField(allow_null=True),
         "overdue": serializers.BooleanField(),
@@ -329,7 +375,19 @@ def _rights(request: Request, target: Employee) -> Rights:
         and scope(request, PRIVATE_UPDATE).contains_employee(target)
         and scope(request, PRIVATE_VIEW).contains_employee(target)
     )
-    return Rights(see_private=see_private, update=update, update_private=update_private)
+    return Rights(
+        see_private=see_private,
+        update=update,
+        update_private=update_private,
+        see_private_documents=_own_id(request) == target.pk
+        or scope(request, DOCUMENT_PRIVATE).contains_employee(target),
+    )
+
+
+def _own_rights(me: Employee) -> Rights:
+    """Your own profile: every field is yours to see; you may edit the fields marked for it and
+    the ones HR asked you for."""
+    return Rights(self_service=True, requested=profile_requests.requested_field_ids(me.pk))
 
 
 def _any_rights(request: Request) -> Rights:
@@ -384,6 +442,7 @@ def doctype_body(t: HrDocumentType) -> dict[str, Any]:
         "name": t.name,
         "private": t.private,
         "requires_expiry": t.requires_expiry,
+        "required": t.required,
         "is_active": t.is_active,
     }
 
@@ -735,10 +794,18 @@ class MyProfileView(_Profiles):
                     "employee": None,
                     "sections": [],
                     "completeness": {"required": 0, "filled": 0, "missing": [], "complete": True},
+                    "completion": {
+                        "complete": True,
+                        "missing": [],
+                        "hidden": 0,
+                        "filled": 0,
+                        "total": 0,
+                        "percent": 100,
+                    },
                     "can_edit": False,
                 }
             )
-        return Response(values.build_profile(me, Rights(self_service=True)))
+        return Response(values.build_profile(me, _own_rights(me)))
 
 
 class MyValuesView(_Profiles):
@@ -760,7 +827,7 @@ class MyValuesView(_Profiles):
                     )
                 ]
             )
-        rights = Rights(self_service=True)
+        rights = _own_rights(me)
         values.set_values(
             me.pk,
             _values_of(request),
@@ -769,6 +836,108 @@ class MyValuesView(_Profiles):
             actor=actor(request),
         )
         return Response(values.build_profile(me, rights))
+
+
+# --- requests for fields and documents ----------------------------------------------------------
+
+
+def _request_view(
+    request: Request, target: Employee, found: Any, *, own: bool = False
+) -> dict[str, Any]:
+    return profile_requests.request_body(
+        found,
+        hide_private_fields=not own and not scope(request, PRIVATE_VIEW).contains_employee(target),
+        hide_private_documents=not own and not _may_private_documents(request, target),
+        with_definitions=own,
+    )
+
+
+class EmployeeRequestsView(_Profiles):
+    access = {
+        "GET": RequiresPermission(PROFILE_VIEW),
+        "POST": RequiresPermission(PROFILE_UPDATE),
+    }
+
+    @extend_schema(
+        operation_id="hrEmployeeRequestsList",
+        summary="Requests for fields and documents made to an employee (newest first)",
+        responses={200: _ProfileRequest.__class__(many=True), 404: error_response("NOT_FOUND")},
+    )
+    def get(self, request: Request, employee_id: str) -> Response:
+        target = _employee(request, PROFILE_VIEW, employee_id)
+        profile_requests.sync(target.pk, actor=actor(request))
+        return Response(
+            [
+                _request_view(request, target, found)
+                for found in profile_requests.requests_of(target.pk)
+            ]
+        )
+
+    @extend_schema(
+        operation_id="hrEmployeeRequestsCreate",
+        summary="Ask the employee to fill fields and upload documents",
+        request=_ProfileRequestWrite,
+        responses={
+            201: _ProfileRequest,
+            400: error_response("VALIDATION_ERROR"),
+            404: error_response("NOT_FOUND"),
+        },
+    )
+    def post(self, request: Request, employee_id: str) -> Response:
+        target = _employee(request, PROFILE_UPDATE, employee_id)
+        rights = _rights(request, target)
+        created = profile_requests.create_request(
+            target.pk,
+            body(request),
+            user=request.user,
+            may_edit_field=rights.may_edit,
+            may_use_private_documents=_may_private_documents(request, target),
+            actor=actor(request),
+        )
+        fresh = profile_requests.requests_of(target.pk)
+        shown = next(r for r in fresh if r.pk == created.pk)
+        return Response(_request_view(request, target, shown), status=201)
+
+
+class EmployeeRequestCancelView(_Profiles):
+    access = RequiresPermission(PROFILE_UPDATE)
+
+    @extend_schema(
+        operation_id="hrEmployeeRequestsCancel",
+        summary="Withdraw an open request",
+        request=None,
+        responses={
+            200: _ProfileRequest,
+            404: error_response("NOT_FOUND"),
+            409: error_response("STATE_INVALID"),
+        },
+    )
+    def post(self, request: Request, employee_id: str, request_id: str) -> Response:
+        target = _employee(request, PROFILE_UPDATE, employee_id)
+        cancelled = profile_requests.cancel_request(target.pk, request_id, actor=actor(request))
+        shown = next(r for r in profile_requests.requests_of(target.pk) if r.pk == cancelled.pk)
+        return Response(_request_view(request, target, shown))
+
+
+class MyRequestsView(_Profiles):
+    access = AUTHENTICATED
+
+    @extend_schema(
+        operation_id="hrMyRequestsList",
+        summary="What HR has asked you to fill in or upload (open requests)",
+        responses={200: _ProfileRequest.__class__(many=True)},
+    )
+    def get(self, request: Request) -> Response:
+        me = _own_employee(request)
+        if me is None:
+            return Response([])
+        profile_requests.sync(me.pk, actor=actor(request))
+        return Response(
+            [
+                _request_view(request, me, found, own=True)
+                for found in profile_requests.requests_of(me.pk, open_only=True)
+            ]
+        )
 
 
 # --- documents ----------------------------------------------------------------------------------
@@ -952,7 +1121,7 @@ class ExpiringDocumentsView(_Documents):
 
 
 class MyDocumentsView(_Documents):
-    access = AUTHENTICATED
+    access = {"GET": AUTHENTICATED, "POST": AUTHENTICATED}
 
     @extend_schema(
         operation_id="hrMyDocumentsList",
@@ -969,6 +1138,44 @@ class MyDocumentsView(_Documents):
             else EmployeeDocument.objects.none()
         )
         return _document_page(request, self, queryset, with_employee=False)
+
+    @extend_schema(
+        operation_id="hrMyDocumentsCreate",
+        summary="Add a document HR asked you for (upload the file first with purpose "
+        "hr.request_document)",
+        request=_DocumentWrite,
+        responses={
+            201: _Document,
+            400: error_response("VALIDATION_ERROR"),
+            403: error_response("PERMISSION_DENIED"),
+        },
+    )
+    def post(self, request: Request) -> Response:
+        me = _own_employee(request)
+        if me is None:
+            raise ValidationFailed(
+                details=[
+                    config.error(
+                        "document_type_id",
+                        "NO_EMPLOYEE",
+                        "Your account is not linked to an employee.",
+                    )
+                ]
+            )
+        created = documents.add_document(
+            me.pk,
+            body(request),
+            user=request.user,
+            may_use_private=True,
+            actor=actor(request),
+            purpose=documents.REQUEST_PURPOSE,
+            requested_only=True,
+        )
+        fresh = documents.get_document(created.pk)
+        if fresh is None:
+            raise NotFound("Document not found.")
+        files = links_of_many(documents.OWNER_TYPE, [fresh.pk])
+        return Response(document_body(fresh, files, with_employee=False), status=201)
 
 
 # --- history ------------------------------------------------------------------------------------
@@ -1088,6 +1295,7 @@ def template_body(t: OnboardingTemplate, labels: Mapping[Any, str]) -> dict[str,
                     else None
                 ),
                 "due_offset_days": task.due_offset_days,
+                "kind": task.kind,
             }
             for task in t.tasks.all()
         ],
@@ -1110,6 +1318,7 @@ def task_body(task: OnboardingTask, labels: Mapping[Any, str], today: dt.date) -
         "title": task.title,
         "description": task.description,
         "assignee_rule": task.assignee_rule,
+        "kind": task.kind,
         "assignee": person(task.assignee_user_id),
         "due_on": task.due_on,
         "overdue": bool(task.done_at is None and task.due_on and task.due_on < today),
@@ -1238,6 +1447,8 @@ class EmployeeOnboardingView(_Onboarding):
     )
     def get(self, request: Request, employee_id: str) -> Response:
         target = _employee(request, ONBOARDING_VIEW, employee_id)
+        # A profile task follows the profile (also a salary set meanwhile), so settle it on read.
+        onboarding.sync_profile_tasks(target.pk, actor=actor(request))
         rows = list(onboarding.checklists_of(target.pk).select_related("employee"))
         labels = _checklist_labels(rows)
         today = history.today()
@@ -1351,6 +1562,8 @@ class MyTasksView(_Onboarding):
     )
     def get(self, request: Request) -> Response:
         found = query(request, {"include_done"})
+        if _own_id(request):
+            onboarding.sync_profile_tasks(_own_id(request), actor=actor(request))
         rows = onboarding.my_tasks(request.user, include_done=bool_param(found, "include_done"))
         labels = user_labels({i for t in rows for i in (t.assignee_user_id, t.done_by_id) if i})
         today = history.today()
