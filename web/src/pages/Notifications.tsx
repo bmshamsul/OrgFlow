@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import { call } from "../api";
 import { useSession } from "../session";
-import { NotificationItem, useNotificationActions } from "../components/Notifications";
+import { panelOrder, NotificationItem, useNotificationActions } from "../components/Notifications";
 import {
   Button,
   EmptyState,
@@ -55,7 +55,7 @@ export function NotificationsPage() {
         }),
       ),
   });
-  const rows = list.data?.results ?? [];
+  const rows = panelOrder(list.data?.results ?? []);
   return (
     <Page
       title={t("notifications")}

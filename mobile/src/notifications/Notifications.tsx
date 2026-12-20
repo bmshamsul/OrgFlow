@@ -17,7 +17,7 @@ import { commAccess } from "../comm/access";
 import { useSession } from "../SessionContext";
 import { routeForLink } from "../features";
 import { relativeTime } from "../format";
-import { notificationKind, type NotificationKind } from "../menuByNeed";
+import { notificationKind, panelOrder, type NotificationKind } from "../menuByNeed";
 import { t, type MessageKey } from "../strings";
 import { fonts, space, useTheme } from "../theme";
 import {
@@ -99,7 +99,10 @@ export function NotificationsScreen() {
     );
     if (!result.ok) return result;
     const next = number * PAGE_SIZE < result.data.count ? number + 1 : null;
-    return { ok: true, data: { rows: result.data.results, next, count: result.data.count } };
+    return {
+      ok: true,
+      data: { rows: panelOrder(result.data.results), next, count: result.data.count },
+    };
   }, filter);
 
   async function open(item: Notification) {

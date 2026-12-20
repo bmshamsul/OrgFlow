@@ -28,6 +28,19 @@ export function notificationKind(kind: string): NotificationKind {
   return kind.startsWith("announcements.") ? "announcement" : "other";
 }
 
+/** Panel order: unread first, read below; within each, announcements first, then the rest
+ * (newest first as the server sends them). */
+export function panelOrder<T extends { kind: string; read_at: string | null }>(
+  rows: readonly T[],
+): T[] {
+  const rank = (n: T) =>
+    (n.read_at === null ? 0 : 2) + (n.kind.startsWith("announcements.") ? 0 : 1);
+  return rows
+    .map((n, i) => ({ n, i }))
+    .sort((a, b) => rank(a.n) - rank(b.n) || a.i - b.i)
+    .map(({ n }) => n);
+}
+
 const KINDS: Record<NotificationKind, { icon: LucideIcon; label: MessageKey }> = {
   announcement: { icon: Megaphone, label: "kindAnnouncement" },
   other: { icon: Bell, label: "kindOther" },
@@ -150,7 +163,7 @@ export function NotificationBell() {
   }, [open]);
 
   const label = count > 0 ? t("notificationsUnread", { count }) : t("notifications");
-  const rows = latest.data?.results ?? [];
+  const rows = panelOrder(latest.data?.results ?? []);
   return (
     <div className="bell" ref={box}>
       <button
