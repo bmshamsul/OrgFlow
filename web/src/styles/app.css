@@ -2626,12 +2626,17 @@ h2.profile-name {
   transform: translate(-50%, -50%);
   opacity: 0;
 }
+.shell[data-collapsed] .sidebar-mark {
+  transition: opacity 150ms var(--ease);
+}
+/* The logo shows by default; the pointer on it, or keyboard focus on the button (not the focus
+   left behind by a mouse click), shows the open button in its place. */
 .shell[data-collapsed] .sidebar-brand:hover .sidebar-toggle,
-.shell[data-collapsed] .sidebar-brand:focus-within .sidebar-toggle {
+.shell[data-collapsed] .sidebar-toggle:focus-visible {
   opacity: 1;
 }
 .shell[data-collapsed] .sidebar-brand:hover .sidebar-mark,
-.shell[data-collapsed] .sidebar-brand:focus-within .sidebar-mark {
+.shell[data-collapsed] .sidebar-brand:has(.sidebar-toggle:focus-visible) .sidebar-mark {
   opacity: 0;
 }
 .shell[data-collapsed] .sidebar-nav {
