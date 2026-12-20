@@ -84,6 +84,7 @@ PUSH = "covered by test_push.py (own devices only; registering needs notificatio
 NOTES = "covered by test_notifications.py (own notifications only; others get 404)"
 FILES = "covered by test_files.py (multipart upload; download follows the owner's policy)"
 APPROVALS = "covered by test_approvals_api.py (participants only; everyone else gets 404)"
+SELF_EDIT = "own record only, 400 NO_EMPLOYEE without one; test_people_self_edit.py"
 HR = "covered by test_hr_values.py, test_hr_documents.py and test_hr_onboarding.py"
 V = "/api/v1/"
 
@@ -344,6 +345,8 @@ MATRIX: dict[tuple[str, str], Spec] = {
         writes=True,
     ),
     # people
+    ("GET", "api/v1/me/contact"): Spec("skip", reason=SELF_EDIT),
+    ("PATCH", "api/v1/me/contact"): Spec("skip", reason="covered by test_people_self_edit.py"),
     ("GET", "api/v1/employees"): Spec(
         "list", "people.employee.view", path=lambda c, i: V + "employees"
     ),

@@ -2347,6 +2347,11 @@ export type OutstandingAdvancePage = {
     results: Array<OutstandingAdvance>;
 };
 
+export type OwnContact = {
+    personal_email: string;
+    personal_phone: string;
+};
+
 export type PasswordChange = {
     current_password: string;
     new_password: string;
@@ -2610,6 +2615,11 @@ export type PatchedOrganizationUpdate = {
     timezone?: string;
     language?: string;
     weekly_off_days?: Array<string>;
+};
+
+export type PatchedOwnContact = {
+    personal_email?: string;
+    personal_phone?: string;
 };
 
 export type PatchedPayrollComponentWrite = {
@@ -11119,6 +11129,50 @@ export type MeResponses = {
 };
 
 export type MeResponse = MeResponses[keyof MeResponses];
+
+export type MeContactGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/me/contact';
+};
+
+export type MeContactGetErrors = {
+    /**
+     * NO_EMPLOYEE
+     */
+    400: ErrorResponse;
+};
+
+export type MeContactGetError = MeContactGetErrors[keyof MeContactGetErrors];
+
+export type MeContactGetResponses = {
+    200: OwnContact;
+};
+
+export type MeContactGetResponse = MeContactGetResponses[keyof MeContactGetResponses];
+
+export type MeContactUpdateData = {
+    body?: PatchedOwnContact;
+    path?: never;
+    query?: never;
+    url: '/api/v1/me/contact';
+};
+
+export type MeContactUpdateErrors = {
+    /**
+     * VALIDATION_ERROR or NO_EMPLOYEE
+     */
+    400: ErrorResponse;
+};
+
+export type MeContactUpdateError = MeContactUpdateErrors[keyof MeContactUpdateErrors];
+
+export type MeContactUpdateResponses = {
+    200: OwnContact;
+};
+
+export type MeContactUpdateResponse = MeContactUpdateResponses[keyof MeContactUpdateResponses];
 
 export type MessagingConversationsListData = {
     body?: never;

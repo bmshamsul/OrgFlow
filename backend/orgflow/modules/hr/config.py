@@ -613,3 +613,24 @@ def delete_document_type(type_id: Any, *, actor: Actor = SYSTEM_ACTOR) -> None:
         actor=actor,
         before=before,
     )
+
+
+SELF_EDIT_DEFAULTS = (
+    "emergency_contact_name",
+    "emergency_contact_phone",
+    "emergency_contact_relation",
+    "present_address",
+)
+
+
+def default_self_edit() -> list[str]:
+    """Let employees change their emergency contact and address themselves. A data-only step (no
+    audit, works while HR is off, as the seeds need): it only turns the flag on, only for fields
+    that exist, and returns the keys it changed."""
+    keys = list(
+        HrField.objects.filter(key__in=SELF_EDIT_DEFAULTS, employee_can_edit=False)
+        .exclude(field_type="file")
+        .values_list("key", flat=True)
+    )
+    HrField.objects.filter(key__in=keys).update(employee_can_edit=True)
+    return sorted(keys, key=SELF_EDIT_DEFAULTS.index)

@@ -15590,6 +15590,99 @@
                 "x-orgflow-access": "authenticated"
             }
         },
+        "/api/v1/me/contact": {
+            "get": {
+                "operationId": "meContactGet",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Your own personal email and phone",
+                "tags": [
+                    "me"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OwnContact"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NO_EMPLOYEE"
+                    }
+                },
+                "x-orgflow-module": "people",
+                "x-orgflow-feature": "people.directory",
+                "x-orgflow-access": "authenticated"
+            },
+            "patch": {
+                "operationId": "meContactUpdate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Change your own personal email and phone",
+                "tags": [
+                    "me"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedOwnContact"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OwnContact"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR or NO_EMPLOYEE"
+                    }
+                },
+                "x-orgflow-module": "people",
+                "x-orgflow-feature": "people.directory",
+                "x-orgflow-access": "authenticated"
+            }
+        },
         "/api/v1/messaging/conversations": {
             "get": {
                 "operationId": "messagingConversationsList",
@@ -37707,6 +37800,21 @@
                     "results"
                 ]
             },
+            "OwnContact": {
+                "type": "object",
+                "properties": {
+                    "personal_email": {
+                        "type": "string"
+                    },
+                    "personal_phone": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "personal_email",
+                    "personal_phone"
+                ]
+            },
             "PasswordChange": {
                 "type": "object",
                 "properties": {
@@ -38427,6 +38535,17 @@
                         "items": {
                             "type": "string"
                         }
+                    }
+                }
+            },
+            "PatchedOwnContact": {
+                "type": "object",
+                "properties": {
+                    "personal_email": {
+                        "type": "string"
+                    },
+                    "personal_phone": {
+                        "type": "string"
                     }
                 }
             },

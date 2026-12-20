@@ -6,7 +6,7 @@ import { http, HttpResponse } from "msw";
 import { useState } from "react";
 import { MemoryRouter } from "react-router";
 import type { Me } from "@orgflow/api-client";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { DynamicField } from "./components/DynamicField";
 import type { DraftValue, HrFieldDef } from "./hrData";
@@ -507,7 +507,9 @@ describe("HR field settings", () => {
     expect(within(preview).getByRole("radio", { name: "B+" })).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("switch", { name: "Required" }));
     fireEvent.click(within(dialog).getByRole("switch", { name: "Show when adding an employee" }));
-    fireEvent.click(within(dialog).getByRole("switch", { name: "Employee can edit" }));
+    fireEvent.click(
+      within(dialog).getByRole("switch", { name: "The employee can change this at any time" }),
+    );
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(calls).toHaveLength(1));
     expect(calls[0]?.body).toMatchObject({
@@ -1505,6 +1507,34 @@ describe("onboarding tab", () => {
 
 describe("My HR record", () => {
   const me = hrMe([]);
+  const ownContact = http.get("*/api/v1/me/contact", () =>
+    HttpResponse.json({ personal_email: "a@home.test", personal_phone: "" }),
+  );
+  beforeEach(() => server.use(ownContact));
+
+  it("lets the person change their own personal email and phone", async () => {
+    const bodies: unknown[] = [];
+    server.use(
+      meHandler(me),
+      csrf,
+      http.get("*/api/v1/employees", () => page([])),
+      http.get("*/api/v1/hr/me/profile", () => HttpResponse.json(profile([]))),
+      http.patch("*/api/v1/me/contact", async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json({ personal_email: "b@home.test", personal_phone: "" });
+      }),
+    );
+    renderApp("/my-hr");
+    await screen.findByText("a@home.test");
+    fireEvent.click(await screen.findByRole("button", { name: /Edit\s*Personal contact/ }));
+    const email = screen.getByLabelText("Personal email");
+    fireEvent.change(email, { target: { value: "b@home.test" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).toEqual({ personal_email: "b@home.test", personal_phone: "" });
+    await screen.findByText("Saved.");
+  });
+
   const mine = (fields: ReturnType<typeof item>[]) => profile([{ section: SECTION, fields }]);
 
   it("shows the person's own private values and lets them edit only what is allowed", async () => {

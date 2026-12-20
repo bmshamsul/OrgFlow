@@ -81,8 +81,9 @@ export const hrStrings = {
   hrFlagOnboardingHelp: "Asked in the add-employee steps. Required fields must be filled there.",
   hrFlagPrivate: "Private",
   hrFlagPrivateHelp: "Only people with private HR access, and the employee, can see it.",
-  hrFlagEmployeeEdit: "Employee can edit",
-  hrFlagEmployeeEditHelp: "The employee can change it on My HR record.",
+  hrFlagEmployeeEdit: "The employee can change this at any time",
+  hrFlagEmployeeEditHelp:
+    "They edit it on their own profile and on My HR record. Others still need your HR permissions.",
   hrFlagActive: "Active",
   hrFlagActiveHelp: "Inactive fields are hidden. Their values are kept.",
   hrBuiltIn: "Built in",

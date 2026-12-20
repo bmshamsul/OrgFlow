@@ -12,6 +12,7 @@ import { hrAccess } from "./access";
 import { HrDocuments } from "./Documents";
 import { HrHistory } from "./History";
 import { MyTasks } from "./Onboarding";
+import { OwnContact } from "./OwnContact";
 import { HrProfile } from "./Profile";
 
 type Tab = "details" | "documents" | "history" | "tasks";
@@ -46,7 +47,10 @@ export function MyHr() {
       >
         <TabsBar value={tab ?? ""} onChange={(key) => setTab(key as Tab)} tabs={tabs} />
         {tab === "details" ? (
-          <HrProfile employeeId={null} canSeePrivate notify={setMessage} />
+          <>
+            <OwnContact notify={setMessage} />
+            <HrProfile employeeId={null} canSeePrivate notify={setMessage} />
+          </>
         ) : tab === "documents" ? (
           <HrDocuments employeeId={null} canManage={false} notify={setMessage} />
         ) : tab === "history" ? (

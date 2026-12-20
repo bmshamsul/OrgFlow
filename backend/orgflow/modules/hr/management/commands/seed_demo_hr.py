@@ -12,6 +12,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
+from orgflow.modules.hr import config
 from orgflow.modules.hr.models import (
     HrDocumentType,
     HrField,
@@ -54,6 +55,7 @@ class Command(BaseCommand):
         with transaction.atomic():
             for name, private, expiry in DOCUMENT_TYPES:
                 HrDocumentType.objects.create(name=name, private=private, requires_expiry=expiry)
+            config.default_self_edit()
             template = OnboardingTemplate.objects.create(name="New employee", is_default=True)
             OnboardingTaskTemplate.objects.bulk_create(
                 [

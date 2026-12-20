@@ -354,6 +354,36 @@ def update_employee(
     return employee
 
 
+SELF_EDIT_FIELDS = ("personal_email", "personal_phone")
+
+
+@transaction.atomic
+def update_own_contact(
+    employee_id: uuid.UUID | str, data: Mapping[str, Any], *, actor: Actor
+) -> Employee:
+    """The employee changes their own personal email and phone (nothing else)."""
+    _reject_unknown(data, SELF_EDIT_FIELDS)
+    employee = _get(employee_id, lock=True)
+    if employee.status != Employee.Status.ACTIVE:
+        raise StateInvalid("Inactive employees cannot be changed.")
+    values = _profile(data, creating=False)
+    before = _snapshot(employee)
+    for name, value in values.items():
+        setattr(employee, name, value)
+    _save(employee)
+    record(
+        module=MODULE,
+        action="employee.update_own_contact",
+        entity_type=ENTITY,
+        entity_id=employee.pk,
+        actor=actor,
+        before=before,
+        after=_snapshot(employee),
+        sensitive_fields=PRIVATE_FIELDS,
+    )
+    return employee
+
+
 @transaction.atomic
 def transfer_employee(
     employee_id: uuid.UUID | str,

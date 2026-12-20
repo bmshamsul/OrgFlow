@@ -5,6 +5,7 @@ import { useSearchParams } from "react-router";
 
 import { DocumentsPanel, HistoryPanel, MyTasksPanel } from "../components/HrTabs";
 import { HrProfileSections, useHrProfile } from "../components/HrSections";
+import { OwnContactCard } from "../components/OwnContact";
 import { Tabs } from "../components/Tabs";
 import { EmptyState, ErrorBanner, Loading, Page, SectionCard } from "../components/ui";
 import { hrOn } from "../hrData";
@@ -18,12 +19,16 @@ function Details() {
   if (profile.error) return <ErrorBanner error={profile.error} />;
   if (profile.data.sections.length === 0)
     return (
-      <SectionCard>
-        <EmptyState icon={UserRound} title={t("hrNoHrSections")} />
-      </SectionCard>
+      <div className="tab-stack">
+        <OwnContactCard />
+        <SectionCard>
+          <EmptyState icon={UserRound} title={t("hrNoHrSections")} />
+        </SectionCard>
+      </div>
     );
   return (
     <div className="tab-stack">
+      <OwnContactCard />
       <HrProfileSections who="me" place="personal" enabled />
       <HrProfileSections who="me" place="job" enabled />
     </div>

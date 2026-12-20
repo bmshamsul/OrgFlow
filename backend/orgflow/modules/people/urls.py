@@ -3,6 +3,7 @@ from django.urls import path
 from orgflow.modules.people import api
 
 urlpatterns = [
+    path("me/contact", api.MyContactView.as_view(), name="me-contact"),
     path("employees", api.EmployeeListView.as_view(), name="employees"),
     path("employees/summary", api.EmployeeSummaryView.as_view(), name="employees-summary"),
     path("employees/next-code", api.NextEmployeeCodeView.as_view(), name="employees-next-code"),

@@ -33,7 +33,11 @@ from orgflow.common.errors import NotFound, PermissionDenied, ValidationFailed
 from orgflow.common.schema import error_response
 from orgflow.modules.accounts.interface import User, actor, in_scope_or_404, scope
 from orgflow.modules.audit.interface import record
-from orgflow.modules.modules.interface import DeclaredAPIView, RequiresPermission
+from orgflow.modules.modules.interface import (
+    AUTHENTICATED,
+    DeclaredAPIView,
+    RequiresPermission,
+)
 from orgflow.modules.organization.interface import branch as find_branch
 from orgflow.modules.organization.interface import department as find_department
 from orgflow.modules.organization.interface import organization_today
@@ -719,6 +723,60 @@ class EmployeeDetailView(_PeopleView):
             )
         services.update_employee(target.pk, data, actor=actor(request))
         return Response(_detail(request, target.pk))
+
+
+_OwnContact = inline_serializer(
+    "OwnContact",
+    fields={
+        "personal_email": serializers.CharField(allow_blank=True),
+        "personal_phone": serializers.CharField(allow_blank=True),
+    },
+)
+
+
+class MyContactView(_PeopleView):
+    access = AUTHENTICATED
+
+    @staticmethod
+    def _me(request: Request) -> Employee:
+        employee_id = getattr(request.user, "employee_id", None)
+        target = (
+            employees(include_inactive=True).filter(pk=employee_id).first() if employee_id else None
+        )
+        if target is None:
+            raise ValidationFailed(
+                details=[
+                    {
+                        "field": "",
+                        "code": "NO_EMPLOYEE",
+                        "message": "Your account is not linked to an employee.",
+                    }
+                ]
+            )
+        return target
+
+    @staticmethod
+    def _body(e: Employee) -> Response:
+        return Response({"personal_email": e.personal_email, "personal_phone": e.personal_phone})
+
+    @extend_schema(
+        operation_id="meContactGet",
+        summary="Your own personal email and phone",
+        responses={200: _OwnContact, 400: error_response("NO_EMPLOYEE")},
+    )
+    def get(self, request: Request) -> Response:
+        return self._body(self._me(request))
+
+    @extend_schema(
+        operation_id="meContactUpdate",
+        summary="Change your own personal email and phone",
+        request=_OwnContact,
+        responses={200: _OwnContact, 400: error_response("VALIDATION_ERROR or NO_EMPLOYEE")},
+    )
+    def patch(self, request: Request) -> Response:
+        me = self._me(request)
+        services.update_own_contact(me.pk, body(request), actor=actor(request))
+        return self._body(self._me(request))
 
 
 class EmployeeTransferView(_PeopleView):

@@ -1772,6 +1772,23 @@ describe("Me tab self-service", () => {
     expect(screen.getByTestId("open-my-tasks")).toBeTruthy(); // but tasks may be assigned
   });
 
+  it("lets the employee change their own personal email and phone", async () => {
+    await openMine();
+    expect(await screen.findByText("ana@home.test")).toBeTruthy();
+    await fireEvent.press(await screen.findByTestId("own-contact-edit"));
+    await fireEvent.changeText(screen.getByTestId("own-contact-email"), "bad");
+    await fireEvent.press(screen.getByTestId("own-contact-save"));
+    expect(await screen.findByText("Enter a valid email address.")).toBeTruthy();
+    await fireEvent.changeText(screen.getByTestId("own-contact-email"), "ana@new.test");
+    await fireEvent.press(screen.getByTestId("own-contact-save"));
+    await waitFor(() => expect(fake.calls("PATCH", /me\/contact$/)).toHaveLength(2));
+    expect(fake.calls("PATCH", /me\/contact$/)[1]?.body).toEqual({
+      personal_email: "ana@new.test",
+      personal_phone: "",
+    });
+    expect(await screen.findByText("Details saved.")).toBeTruthy();
+  });
+
   it("edits only the fields the employee may change", async () => {
     await openMine();
     await fireEvent.press(await screen.findByTestId("hr-edit-personal"));

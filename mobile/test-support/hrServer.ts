@@ -50,6 +50,7 @@ export type HrFake = {
   checklists: Json[];
   templates: Json[];
   myTasks: Json[];
+  contact: { personal_email: string; personal_phone: string };
   files: Record<string, { name: string; size: number }>;
   /** Nothing is editable for the caller (a reader without hr.profile.update). */
   readOnly: boolean;
@@ -98,6 +99,7 @@ export function installHr(server: FakeServer): HrFake {
     checklists: [],
     templates: [],
     myTasks: [],
+    contact: { personal_email: "ana@home.test", personal_phone: "" },
     files: {},
     readOnly: false,
     countOnly: false,
@@ -192,6 +194,14 @@ export function installHr(server: FakeServer): HrFake {
     const query = new URLSearchParams(r.path.split("?")[1]);
     const body = (r.body ?? {}) as Json;
     const url = /^\/api\/v1\/hr\/(.*)$/.exec(path)?.[1];
+    if (path === "/api/v1/me/contact") {
+      if (r.method === "PATCH") fake.contact = { ...fake.contact, ...body } as typeof fake.contact;
+      if (r.method === "PATCH" && fake.contact.personal_email === "bad")
+        return failure(400, "VALIDATION_ERROR", "Check the values.", [
+          { field: "personal_email", code: "INVALID", message: "Enter a valid email address." },
+        ]);
+      return { status: 200, body: fake.contact };
+    }
     if (url === undefined) {
       const stored = /^\/api\/v1\/files\/([^/]+)$/.exec(path)?.[1];
       if (r.method === "GET" && stored) {

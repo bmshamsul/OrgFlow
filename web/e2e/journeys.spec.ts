@@ -1260,7 +1260,7 @@ test("an administrator turns HR on and adds a required onboarding field, a docum
   await expect(preview.getByRole("radio", { name: "A+" })).toBeVisible();
   await dialog.getByRole("switch", { name: "Required", exact: true }).check();
   await dialog.getByRole("switch", { name: "Show when adding an employee" }).check();
-  await dialog.getByRole("switch", { name: "Employee can edit" }).check();
+  await dialog.getByRole("switch", { name: "The employee can change this at any time" }).check();
   await expectAccessible(page);
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Field added")).toBeVisible();
@@ -1390,7 +1390,7 @@ test("an employee edits an allowed field on My HR record and sees the rest read-
   await expect(employee.getByRole("heading", { name: "My HR record", exact: true })).toBeVisible();
   await expectAccessible(employee);
   await employee.getByRole("button", { name: "Edit Personal" }).click();
-  // Only the field marked "Employee can edit" is in the form.
+  // Only the field marked "The employee can change this at any time" is in the form.
   await expect(employee.getByRole("group", { name: "Blood group" })).toBeVisible();
   await expect(employee.getByLabel("Date of birth")).toHaveCount(0);
   await employee.getByRole("radio", { name: "B+" }).check();

@@ -42,6 +42,7 @@ import {
   useManagerSuggestions,
 } from "../components/ManagerPicker";
 import { BranchSelect, DepartmentSelect } from "../components/OrgChoice";
+import { OwnContactCard } from "../components/OwnContact";
 import { PhoneField } from "../components/PhoneField";
 import { Stepper } from "../components/Stepper";
 import { Menu, MenuItem } from "../components/Menu";
@@ -1031,6 +1032,9 @@ export function EmployeeDetail() {
   const showAccess = can(me, "accounts.user.view");
   const hrProfiles = hrAllowed(me, "profiles") && canFor(me, "hr.profile.view", e.id);
   const hrCanUpdate = can(me, "hr.profile.update");
+  const isOwn = me?.employee?.id === e.id;
+  // Your own profile is edited through the self-service route unless you may edit it as HR.
+  const hrWho = isOwn && !hrCanUpdate ? "me" : e.id;
   const tab = params.get("tab") ?? "personal";
   const begin = (key: SectionKey, values: Record<string, string>) => {
     update.reset();
@@ -1130,7 +1134,8 @@ export function EmployeeDetail() {
           </div>
         }
       />
-      {hasPersonal ? (
+      {isOwn && !canEdit ? <OwnContactCard /> : null}
+      {hasPersonal && !(isOwn && !canEdit) ? (
         <ProfileSection
           title={t("personalContact")}
           canEdit={canEdit}
@@ -1179,10 +1184,10 @@ export function EmployeeDetail() {
         />
       ) : null}
       <HrProfileSections
-        who={e.id}
+        who={hrWho}
         place="personal"
-        enabled={hrProfiles}
-        canEdit={active && hrCanUpdate}
+        enabled={hrProfiles || isOwn}
+        canEdit={active && (hrCanUpdate || isOwn)}
       />
     </div>
   );
@@ -1382,10 +1387,10 @@ export function EmployeeDetail() {
         }
       />
       <HrProfileSections
-        who={e.id}
+        who={hrWho}
         place="job"
-        enabled={hrProfiles}
-        canEdit={active && hrCanUpdate}
+        enabled={hrProfiles || isOwn}
+        canEdit={active && (hrCanUpdate || isOwn)}
       />
       <DirectReports id={e.id} />
     </div>
