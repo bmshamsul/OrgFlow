@@ -28,8 +28,6 @@ import {
   History,
   IdCard,
   LayoutDashboard,
-  PanelLeft,
-  PanelLeftClose,
   LogOut,
   MapPin,
   ChevronDown,
@@ -649,6 +647,26 @@ const COLLAPSED_KEY = "orgflow.nav.collapsed.";
 const PHONE = "(max-width: 767px)";
 const MIDDLE = "(min-width: 768px) and (max-width: 1023px)";
 
+/** The sidebar toggle icon: a thin rounded panel with a divider, the same in both states. */
+function SidebarIcon() {
+  return (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      aria-hidden="true"
+      className="sidebar-toggle-icon"
+    >
+      <rect x="2.75" y="3.25" width="14.5" height="13.5" rx="3.25" />
+      <path d="M7.75 3.5v13" />
+    </svg>
+  );
+}
+
 function isMac(): boolean {
   return typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 }
@@ -831,11 +849,7 @@ export function Layout() {
             title={collapsed ? t("sbOpenTitle", { shortcut }) : t("sbCloseTitle", { shortcut })}
             onClick={toggleCollapsed}
           >
-            {collapsed ? (
-              <PanelLeft size={20} aria-hidden="true" />
-            ) : (
-              <PanelLeftClose size={20} aria-hidden="true" />
-            )}
+            <SidebarIcon />
           </button>
           <button
             type="button"

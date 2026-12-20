@@ -178,10 +178,22 @@ code {
   background: transparent;
   color: var(--text-secondary);
   cursor: pointer;
+  transition:
+    background-color 150ms var(--ease),
+    color 150ms var(--ease),
+    opacity 150ms var(--ease);
 }
 .sidebar-toggle:hover {
   background: var(--sidebar-hover);
   color: var(--text);
+}
+.sidebar-toggle:active {
+  background: var(--border);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-toggle {
+    transition: none;
+  }
 }
 .sidebar-toggle:focus-visible {
   outline: 2px solid transparent;
