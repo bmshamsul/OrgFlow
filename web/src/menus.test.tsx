@@ -322,7 +322,7 @@ describe("collapsible groups", () => {
 describe("collapsed menu", () => {
   async function collapse() {
     const nav = await mainNav();
-    fireEvent.click(screen.getByRole("button", { name: "Collapse menu" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close sidebar" }));
     return nav;
   }
 
@@ -339,19 +339,86 @@ describe("collapsed menu", () => {
     server.use(meHandler(person(STAFF)), ...background(), ...summaries());
     const view = renderApp("/account");
     const nav = await collapse();
-    const expand = screen.getByRole("button", { name: "Expand menu" });
+    const expand = screen.getByRole("button", { name: "Open sidebar" });
     expect(expand.getAttribute("aria-expanded")).toBe("false");
     expect(within(nav).getByRole("button", { name: "Time off" })).toBeTruthy();
     expect(localStorage.getItem("orgflow.nav.collapsed.u-test")).toBe("true");
     view.unmount();
 
     renderApp("/account");
-    await screen.findByRole("button", { name: "Expand menu" });
-    fireEvent.click(screen.getByRole("button", { name: "Expand menu" }));
+    await screen.findByRole("button", { name: "Open sidebar" });
+    fireEvent.click(screen.getByRole("button", { name: "Open sidebar" }));
     expect(localStorage.getItem("orgflow.nav.collapsed.u-test")).toBe("false");
     expect(
-      screen.getByRole("button", { name: "Collapse menu" }).getAttribute("aria-expanded"),
+      screen.getByRole("button", { name: "Close sidebar" }).getAttribute("aria-expanded"),
     ).toBe("true");
+  });
+
+  it("puts the toggle in the sidebar header, next to the logo, with the shortcut in its title", async () => {
+    server.use(meHandler(person(STAFF)), ...background(), ...summaries());
+    renderApp("/account");
+    await mainNav();
+    const toggle = screen.getByRole("button", { name: "Close sidebar" });
+    const header = document.querySelector(".sidebar-brand") as HTMLElement;
+    expect(header.contains(toggle)).toBe(true);
+    expect(toggle.getAttribute("title")).toMatch(/Close sidebar \(.*S\)/);
+    // No second toggle at the bottom of the menu.
+    expect(screen.getAllByRole("button", { name: /(Close|Open) sidebar/ })).toHaveLength(1);
+    fireEvent.click(toggle);
+    const open = screen.getByRole("button", { name: "Open sidebar" });
+    expect(header.contains(open)).toBe(true);
+    expect(open.getAttribute("title")).toMatch(/Open sidebar \(/);
+  });
+
+  it("keeps the logo in the closed rail and the open button beside it for hover and focus", async () => {
+    server.use(meHandler(person(STAFF)), ...background(), ...summaries());
+    renderApp("/account");
+    await collapse();
+    const header = document.querySelector(".sidebar-brand") as HTMLElement;
+    expect(header.querySelector(".sidebar-mark")).toBeTruthy();
+    expect(header.querySelector(".sidebar-wordmark")).toBeTruthy();
+    const open = screen.getByRole("button", { name: "Open sidebar" });
+    open.focus();
+    expect(header.matches(":focus-within")).toBe(true);
+  });
+
+  it("names a single entry in a tooltip after a short delay, and at once on focus", async () => {
+    server.use(meHandler(person(STAFF)), ...background(), ...summaries());
+    renderApp("/account");
+    const nav = await collapse();
+    const home = within(nav).getByRole("link", { name: "Home" });
+    const item = home.closest("li") as HTMLElement;
+    const tip = item.querySelector(".rail-tip") as HTMLElement;
+    expect(tip.hidden).toBe(true);
+    fireEvent.mouseEnter(item);
+    expect(tip.hidden).toBe(true);
+    await waitFor(() => expect(tip.hidden).toBe(false));
+    expect(tip.textContent).toBe("Home");
+    fireEvent.mouseLeave(item);
+    await waitFor(() => expect(tip.hidden).toBe(true));
+    fireEvent.focusIn(home);
+    expect(tip.hidden).toBe(false);
+  });
+
+  it("toggles with Ctrl+Shift+S, but not while typing in a field", async () => {
+    server.use(meHandler(person(STAFF)), ...background(), ...summaries());
+    renderApp("/account");
+    await mainNav();
+    const sidebar = () => document.querySelector(".shell") as HTMLElement;
+    expect(sidebar().hasAttribute("data-collapsed")).toBe(false);
+    fireEvent.keyDown(document.body, { key: "S", ctrlKey: true, shiftKey: true });
+    expect(sidebar().hasAttribute("data-collapsed")).toBe(true);
+    fireEvent.keyDown(document.body, { key: "s", metaKey: true, shiftKey: true });
+    expect(sidebar().hasAttribute("data-collapsed")).toBe(false);
+    const field = document.createElement("input");
+    document.body.appendChild(field);
+    field.focus();
+    fireEvent.keyDown(field, { key: "S", ctrlKey: true, shiftKey: true });
+    expect(sidebar().hasAttribute("data-collapsed")).toBe(false);
+    field.remove();
+    // Ctrl+S without Shift does nothing.
+    fireEvent.keyDown(document.body, { key: "s", ctrlKey: true });
+    expect(sidebar().hasAttribute("data-collapsed")).toBe(false);
   });
 
   it("shows an icon with an accessible name for each entry and group", async () => {
@@ -412,6 +479,66 @@ describe("collapsed menu", () => {
     expect(button.getAttribute("aria-expanded")).toBe("true");
     fireEvent.pointerDown(document.body);
     await waitFor(() => expect(button.getAttribute("aria-expanded")).toBe("false"));
+  });
+});
+
+describe("phone drawer", () => {
+  function phone() {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes("max-width: 767px"),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    return () => {
+      window.matchMedia = original;
+    };
+  }
+
+  it("opens over a backdrop, locks the page and closes with Escape, the backdrop or a page", async () => {
+    const restore = phone();
+    try {
+      server.use(meHandler(person(STAFF)), ...background(), ...summaries());
+      renderApp("/account");
+      await mainNav();
+      const shell = document.querySelector(".shell") as HTMLElement;
+      expect(shell.hasAttribute("data-collapsed")).toBe(false);
+      const menu = screen.getByRole("button", { name: "Open menu" });
+      fireEvent.click(menu);
+      expect(shell.hasAttribute("data-nav-open")).toBe(true);
+      expect(document.body.classList.contains("nav-locked")).toBe(true);
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Close menu" }));
+      fireEvent.keyDown(document, { key: "Escape" });
+      await waitFor(() => expect(shell.hasAttribute("data-nav-open")).toBe(false));
+      expect(document.body.classList.contains("nav-locked")).toBe(false);
+
+      fireEvent.click(menu);
+      fireEvent.click(document.querySelector(".scrim") as HTMLElement);
+      expect(shell.hasAttribute("data-nav-open")).toBe(false);
+
+      fireEvent.click(menu);
+      fireEvent.click(within(await mainNav()).getByRole("link", { name: "Home" }));
+      expect(shell.hasAttribute("data-nav-open")).toBe(false);
+    } finally {
+      restore();
+    }
+  });
+
+  it("keeps Tab inside the open drawer", async () => {
+    const restore = phone();
+    try {
+      server.use(meHandler(person(STAFF)), ...background(), ...summaries());
+      renderApp("/account");
+      await mainNav();
+      fireEvent.click(screen.getByRole("button", { name: "Open menu" }));
+      const close = screen.getByRole("button", { name: "Close menu" });
+      expect(document.activeElement).toBe(close);
+      fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
+      expect(document.querySelector(".sidebar")?.contains(document.activeElement)).toBe(true);
+    } finally {
+      restore();
+    }
   });
 });
 

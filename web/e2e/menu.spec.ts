@@ -311,26 +311,33 @@ test.describe("the menu by need", () => {
     await page.context().close();
   });
 
-  test("the sidebar collapses to icons, opens a flyout on hover and stays collapsed", async ({
+  test("the sidebar closes from the top button, opens a flyout on hover, stays closed and opens with the shortcut", async ({
     browser,
   }) => {
     const { page } = await menu(browser, "role-linemanager");
-    await page.getByRole("button", { name: "Collapse menu" }).click();
+    await page.setViewportSize({ width: 1366, height: 800 });
+    await page.getByRole("button", { name: "Close sidebar" }).click();
     const rail = page.getByRole("button", { name: "Time off", exact: true });
-    await expect(page.getByRole("button", { name: "Expand menu" })).toHaveAttribute(
+    await expect(page.getByRole("button", { name: "Open sidebar" })).toHaveAttribute(
       "aria-expanded",
       "false",
     );
     await expect(rail).toBeVisible();
-    await expect(page.locator(".sidebar")).toHaveCSS("width", "72px");
+    await expect(page.locator(".sidebar")).toHaveCSS("width", "60px");
     await rail.hover();
     await expect(rail).toHaveAttribute("aria-expanded", "true");
     await page.getByRole("link", { name: "My leave", exact: true }).click();
     await expect(page).toHaveURL(/\/leave$/);
     await expect(page.locator("#main h1").first()).toBeVisible();
     await page.reload();
-    await expect(page.getByRole("button", { name: "Expand menu" })).toBeVisible();
-    await expect(page.locator(".sidebar")).toHaveCSS("width", "72px");
+    await expect(page.getByRole("button", { name: "Open sidebar" })).toBeVisible();
+    await expect(page.locator(".sidebar")).toHaveCSS("width", "60px");
+    await page.keyboard.press("ControlOrMeta+Shift+S");
+    await expect(page.getByRole("button", { name: "Close sidebar" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    await expect(page.locator(".sidebar")).toHaveCSS("width", "240px");
     await page.context().close();
   });
 });

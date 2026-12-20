@@ -28,11 +28,11 @@ import {
   History,
   IdCard,
   LayoutDashboard,
+  PanelLeft,
+  PanelLeftClose,
   LogOut,
   MapPin,
   ChevronDown,
-  ChevronsLeft,
-  ChevronsRight,
   Megaphone,
   MessageSquare,
   FolderOpen,
@@ -649,6 +649,10 @@ const COLLAPSED_KEY = "orgflow.nav.collapsed.";
 const PHONE = "(max-width: 767px)";
 const MIDDLE = "(min-width: 768px) and (max-width: 1023px)";
 
+function isMac(): boolean {
+  return typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
+}
+
 function useMedia(query: string): boolean {
   return useSyncExternalStore(
     (notify) => {
@@ -715,6 +719,24 @@ export function Layout() {
       }
     }
   }
+  const shortcut = isMac() ? "\u2318\u21E7S" : "Ctrl+Shift+S";
+  // Ctrl+Shift+S (Cmd+Shift+S on a Mac) toggles the sidebar, except while typing in a field.
+  useEffect(() => {
+    if (phone) return;
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || !event.shiftKey || event.altKey) return;
+      if (event.key.toLowerCase() !== "s") return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target?.closest("input, textarea, select, [contenteditable]:not([contenteditable=false])")
+      )
+        return;
+      event.preventDefault();
+      toggleCollapsed();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  });
   // Only a choice made by hand is stored (signing in alone leaves the storage empty).
   useEffect(() => {
     if (touched) writeNavState(userId, chosen);
@@ -741,17 +763,45 @@ export function Layout() {
       });
     }
   }
+  const sidebarRef = useRef<HTMLElement>(null);
+  const drawer = open && phone;
+  // The phone drawer: Escape closes it, Tab stays inside it, the page behind does not scroll.
   useEffect(() => {
     if (!open) return;
     const onKey = (event: globalThis.KeyboardEvent) => {
       if (event.key === "Escape") {
         setOpen(false);
         menuButton.current?.focus();
+        return;
+      }
+      if (event.key !== "Tab" || !sidebarRef.current) return;
+      const stops = Array.from(
+        sidebarRef.current.querySelectorAll<HTMLElement>("a[href], button:not([disabled])"),
+      ).filter((el) => !el.closest("[hidden]") && el.offsetParent !== null);
+      if (stops.length === 0) return;
+      const first = stops[0]!;
+      const last = stops[stops.length - 1]!;
+      const active = document.activeElement;
+      if (!sidebarRef.current.contains(active)) {
+        event.preventDefault();
+        first.focus();
+      } else if (event.shiftKey && active === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
       }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [open]);
+  useEffect(() => {
+    if (!drawer) return;
+    document.body.classList.add("nav-locked");
+    sidebarRef.current?.querySelector<HTMLElement>(".sidebar-close")?.focus();
+    return () => document.body.classList.remove("nav-locked");
+  }, [drawer]);
 
   return (
     <div
@@ -762,7 +812,7 @@ export function Layout() {
       <a href="#main" className="skip-link">
         {t("skipToContent")}
       </a>
-      <aside className="sidebar" id="sidebar">
+      <aside className="sidebar" id="sidebar" ref={sidebarRef}>
         <div className="sidebar-brand">
           <img src={markImage} alt="" width={32} height={32} className="sidebar-mark" />
           <img src={wordmark} alt={t("appName")} className="sidebar-wordmark wordmark-light" />
@@ -772,6 +822,21 @@ export function Layout() {
             aria-hidden="true"
             className="sidebar-wordmark wordmark-dark"
           />
+          <button
+            type="button"
+            className="sidebar-toggle"
+            aria-expanded={!collapsed}
+            aria-controls="sidebar"
+            aria-label={collapsed ? t("sbOpen") : t("sbClose")}
+            title={collapsed ? t("sbOpenTitle", { shortcut }) : t("sbCloseTitle", { shortcut })}
+            onClick={toggleCollapsed}
+          >
+            {collapsed ? (
+              <PanelLeft size={20} aria-hidden="true" />
+            ) : (
+              <PanelLeftClose size={20} aria-hidden="true" />
+            )}
+          </button>
           <button
             type="button"
             className="sidebar-close"
@@ -868,21 +933,6 @@ export function Layout() {
             );
           })}
         </nav>
-        <button
-          type="button"
-          className="sidebar-collapse"
-          aria-expanded={!collapsed}
-          aria-controls="sidebar"
-          aria-label={collapsed ? t("hmExpandMenu") : t("hmCollapseMenu")}
-          onClick={toggleCollapsed}
-        >
-          {collapsed ? (
-            <ChevronsRight size={20} aria-hidden="true" />
-          ) : (
-            <ChevronsLeft size={20} aria-hidden="true" />
-          )}
-          {collapsed ? null : <span>{t("hmCollapseMenu")}</span>}
-        </button>
         {me?.organization ? (
           <div className="sidebar-org">
             <Building2 size={16} aria-hidden="true" />

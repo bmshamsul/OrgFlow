@@ -63,6 +63,8 @@ const EXACT = new Set([
 ]);
 
 const CLOSE_DELAY_MS = 200;
+/** A name tooltip waits a moment under the pointer; keyboard focus shows it at once. */
+const TIP_DELAY_MS = 300;
 
 function count(n: number): string {
   return n > 99 ? "99+" : String(n);
@@ -106,9 +108,10 @@ function RailEntry({
   }
 
   const cancel = () => window.clearTimeout(timer.current);
-  const show = () => {
+  const show = (delay = 0) => {
     cancel();
-    setOpen(true);
+    if (delay > 0) timer.current = window.setTimeout(() => setOpen(true), delay);
+    else setOpen(true);
   };
   const hideSoon = () => {
     cancel();
@@ -124,8 +127,10 @@ function RailEntry({
     const edge = anchor.closest(".sidebar")?.getBoundingClientRect().right ?? 0;
     const top = anchor.getBoundingClientRect().top;
     const room = window.innerHeight - box.offsetHeight - 8;
-    box.style.left = `${Math.round(edge)}px`;
-    box.style.top = `${Math.max(8, Math.min(top, room))}px`;
+    box.style.left = `${Math.round(edge) + 8}px`;
+    const tip = box.classList.contains("rail-tip");
+    const lift = tip ? (anchor.getBoundingClientRect().height - box.offsetHeight) / 2 : 0;
+    box.style.top = `${Math.max(8, Math.min(top + lift, room))}px`;
   }, [open]);
 
   // A click outside closes it (focus leaving is handled by onBlur).
@@ -176,9 +181,9 @@ function RailEntry({
     <li
       ref={root}
       className="rail-entry"
-      onMouseEnter={show}
+      onMouseEnter={() => show(single ? TIP_DELAY_MS : 0)}
       onMouseLeave={hideSoon}
-      onFocus={show}
+      onFocus={() => show()}
       onBlur={(event) => {
         if (!root.current?.contains(event.relatedTarget as Node | null)) setOpen(false);
       }}
@@ -208,7 +213,7 @@ function RailEntry({
           data-active={active || undefined}
           aria-expanded={open}
           aria-controls={panelId}
-          onClick={show}
+          onClick={() => show()}
         >
           <Icon size={22} aria-hidden="true" />
           <span className="sr-only">{name}</span>

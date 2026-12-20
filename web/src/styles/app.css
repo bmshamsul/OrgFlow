@@ -138,18 +138,22 @@ code {
   display: flex;
   flex-direction: column;
   width: var(--sidebar-width);
-  background: var(--surface);
+  overflow: hidden;
+  background: var(--sidebar-bg);
   border-right: 1px solid var(--border);
   color: var(--text-secondary);
+  transition: width 200ms var(--ease);
 }
 
 .sidebar-brand {
   display: flex;
   align-items: center;
   gap: 10px;
+  position: relative;
   height: var(--topbar-height);
-  padding: 0 20px;
+  padding: 0 12px 0 20px;
   flex: none;
+  white-space: nowrap;
 }
 .sidebar-mark {
   flex: none;
@@ -160,6 +164,28 @@ code {
 }
 .wordmark-dark {
   display: none;
+}
+.sidebar-toggle {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.sidebar-toggle:hover {
+  background: var(--sidebar-hover);
+  color: var(--text);
+}
+.sidebar-toggle:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: var(--focus-ring);
 }
 .sidebar-close {
   display: none;
@@ -175,12 +201,23 @@ code {
 .sidebar-nav {
   flex: 1;
   overflow-y: auto;
+  overflow-x: hidden;
   padding: 8px 12px 16px;
+  white-space: nowrap;
+}
+.sidebar-nav > .nav-group {
+  animation: nav-fade 200ms var(--ease) both;
+}
+@keyframes nav-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 .nav-group + .nav-group {
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--border);
+  margin-top: 12px;
 }
 .nav-group-label {
   margin: 0;
@@ -201,9 +238,9 @@ code {
   min-height: 32px;
   padding: 0 12px 0 12px;
   border: 0;
-  border-radius: var(--radius-control);
+  border-radius: 8px;
   background: transparent;
-  color: var(--text-muted);
+  color: var(--text-secondary);
   font: inherit;
   font-size: var(--text-caption);
   font-weight: 600;
@@ -211,7 +248,7 @@ code {
   cursor: pointer;
 }
 .nav-group-toggle:hover {
-  background: var(--surface-muted);
+  background: var(--sidebar-hover);
   color: var(--text);
 }
 .nav-group-toggle:focus-visible {
@@ -240,7 +277,7 @@ code {
   gap: 12px;
   height: 40px;
   padding: 0 12px;
-  border-radius: var(--radius-control);
+  border-radius: 8px;
   color: var(--text-secondary);
   font-weight: 500;
   text-decoration: none;
@@ -252,7 +289,7 @@ code {
   color: var(--text-muted);
 }
 .sidebar-nav a:hover {
-  background: var(--surface-muted);
+  background: var(--sidebar-hover);
   color: var(--text);
 }
 .sidebar-nav a.active {
@@ -269,7 +306,6 @@ code {
   align-items: center;
   gap: 8px;
   padding: 14px 20px;
-  border-top: 1px solid var(--border);
   color: var(--text-secondary);
   font-size: var(--text-small);
   font-weight: 500;
@@ -291,6 +327,7 @@ code {
 .workspace {
   margin-left: var(--sidebar-width);
   min-width: 0;
+  transition: margin-left 200ms var(--ease);
 }
 
 .topbar {
@@ -2556,34 +2593,13 @@ h2.profile-name {
 
 /* ---------------------------------------------------------------- collapsed menu (icon rail) */
 
-.sidebar-collapse {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex: none;
-  min-height: 44px;
-  margin: 0 12px 8px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--text-secondary);
-  font: inherit;
-  font-weight: 500;
-  cursor: pointer;
-}
-.sidebar-collapse:hover {
-  background: var(--surface-muted);
-  color: var(--text);
-}
-.sidebar-collapse:focus-visible,
-.rail-button:focus-visible {
+.sidebar-nav .rail-button:focus-visible {
   outline: 2px solid transparent;
   box-shadow: var(--focus-ring);
 }
 
 .shell[data-collapsed] {
-  --sidebar-width: 72px;
+  --sidebar-width: var(--sidebar-rail-width);
 }
 .shell[data-collapsed] .sidebar-brand {
   justify-content: center;
@@ -2592,15 +2608,24 @@ h2.profile-name {
 .shell[data-collapsed] .sidebar-wordmark {
   display: none;
 }
+/* Closed: the logo shows; under the pointer or with focus it gives way to the open button. */
+.shell[data-collapsed] .sidebar-toggle {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  margin: 0;
+  transform: translate(-50%, -50%);
+  opacity: 0;
+}
+.shell[data-collapsed] .sidebar-brand:hover .sidebar-toggle,
+.shell[data-collapsed] .sidebar-brand:focus-within .sidebar-toggle {
+  opacity: 1;
+}
+.shell[data-collapsed] .sidebar-brand:hover .sidebar-mark,
+.shell[data-collapsed] .sidebar-brand:focus-within .sidebar-mark {
+  opacity: 0;
+}
 .shell[data-collapsed] .sidebar-nav {
   padding: 8px 0 16px;
-  overflow-x: hidden;
-}
-.shell[data-collapsed] .sidebar-collapse {
-  justify-content: center;
-  margin: 0 auto 8px;
-  width: 48px;
-  padding: 0;
 }
 .shell[data-collapsed] .sidebar-org {
   display: none;
@@ -2621,18 +2646,18 @@ h2.profile-name {
   position: relative;
   display: inline-grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-control);
+  border-radius: 8px;
   background: transparent;
-  color: var(--text-muted);
+  color: var(--text-secondary);
   cursor: pointer;
 }
 .sidebar-nav .rail-button:hover,
 .sidebar-nav .rail-button[aria-expanded="true"] {
-  background: var(--surface-muted);
+  background: var(--sidebar-hover);
   color: var(--text);
 }
 .sidebar-nav .rail-button[data-active],
@@ -2645,8 +2670,8 @@ h2.profile-name {
 }
 .rail-badge {
   position: absolute;
-  top: 4px;
-  right: 2px;
+  top: 2px;
+  right: 0;
   min-width: 18px;
   height: 18px;
   padding: 0 4px;
@@ -2654,6 +2679,7 @@ h2.profile-name {
   line-height: 18px;
 }
 
+/* A group's pages: a clean popover beside the rail. */
 .rail-flyout {
   position: fixed;
   z-index: 60;
@@ -2662,10 +2688,11 @@ h2.profile-name {
   overflow-y: auto;
   padding: 8px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-card);
+  border-radius: 12px;
   background: var(--surface);
-  box-shadow: var(--shadow-raised);
+  box-shadow: 0 8px 24px rgba(15, 27, 51, 0.12);
   color: var(--text);
+  white-space: nowrap;
 }
 .rail-flyout[hidden] {
   display: none;
@@ -2685,17 +2712,38 @@ h2.profile-name {
   font-weight: 600;
 }
 .rail-flyout a {
-  min-height: 44px;
+  min-height: 40px;
+  height: 40px;
 }
-.rail-tip {
+/* A single entry shows only its name, as a small dark tooltip. */
+.rail-flyout.rail-tip {
   min-width: 0;
-  padding: 10px 14px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--tooltip-bg);
+  box-shadow: 0 4px 12px rgba(15, 27, 51, 0.25);
+  color: var(--tooltip-text);
+  font-size: var(--text-small);
   font-weight: 600;
-  white-space: nowrap;
+  pointer-events: none;
+}
+
+body.nav-locked {
+  overflow: hidden;
 }
 
 @media (max-width: 767px) {
-  .sidebar-collapse {
+  .sidebar-toggle {
     display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar,
+  .workspace,
+  .sidebar-nav > .nav-group {
+    transition: none;
+    animation: none;
   }
 }

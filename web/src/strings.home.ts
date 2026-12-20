@@ -3,8 +3,10 @@
 export const homeStrings = {
   hmMyProfile: "My profile",
   hmAccountPassword: "Account and password",
-  hmCollapseMenu: "Collapse menu",
-  hmExpandMenu: "Expand menu",
+  sbClose: "Close sidebar",
+  sbOpen: "Open sidebar",
+  sbCloseTitle: "Close sidebar ({shortcut})",
+  sbOpenTitle: "Open sidebar ({shortcut})",
   hmAboutMe: "About me",
   hmReportsTo: "Reports to",
   hmEmployeeCode: "Employee code",
