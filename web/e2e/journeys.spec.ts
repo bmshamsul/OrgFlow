@@ -1391,7 +1391,7 @@ test("an employee edits an allowed field on My HR record and sees the rest read-
   await employee.getByRole("menuitem", { name: "My profile" }).click();
   await expect(employee).toHaveURL(/\/employees\/[^/?]+/);
   await expectAccessible(employee);
-  await employee.getByRole("button", { name: "Edit Personal" }).click();
+  await employee.getByRole("button", { name: "Edit Personal", exact: true }).click();
   // Only the field marked "The employee can change this at any time" is in the form.
   await expect(employee.getByRole("group", { name: "Blood group" })).toBeVisible();
   await expect(employee.getByLabel("Date of birth")).toHaveCount(0);

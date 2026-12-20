@@ -275,8 +275,10 @@ test.describe("the menu by need", () => {
   test("an ordinary employee has the short menu", async ({ browser }) => {
     const { links, page } = await menu(browser, "role-staff");
     for (const href of HIDDEN_FROM_STAFF) expect(links, href).not.toContain(href);
-    for (const href of ["/", "/my-hr", "/leave", "/attendance", "/messaging", "/announcements"])
+    for (const href of ["/", "/leave", "/attendance", "/messaging", "/announcements"])
       expect(links, href).toContain(href);
+    // The own HR record is in My profile (account menu), not in the sidebar.
+    expect(links, "/my-hr").not.toContain("/my-hr");
     await expect(page.getByRole("button", { name: "Settings" })).toHaveCount(0);
     // The top bar shortcuts and the bell stand beside the account menu.
     await expect(page.locator('.topbar a[href="/messaging"]')).toBeVisible();

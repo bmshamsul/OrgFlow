@@ -1030,6 +1030,7 @@ export function EmployeeDetail() {
   const canStatus = can(me, "people.employee.deactivate");
   const hasPersonal = e.personal_email !== undefined || e.personal_phone !== undefined;
   const showAccess = can(me, "accounts.user.view");
+  const isSelf = me?.employee?.id === e.id;
   const hrProfiles = hrAllowed(me, "profiles") && canFor(me, "hr.profile.view", e.id);
   const hrCanUpdate = can(me, "hr.profile.update");
   const isOwn = me?.employee?.id === e.id;
@@ -1426,23 +1427,31 @@ export function EmployeeDetail() {
           },
         ]
       : []),
-    ...(hrAllowed(me, "documents") && canFor(me, "hr.document.view", e.id)
+    // Your own documents and history are always yours to see (the server's "me" routes), also
+    // without an HR view right; HR sees them through its rights.
+    ...(hrAllowed(me, "documents") && (canFor(me, "hr.document.view", e.id) || isSelf)
       ? [
           {
             key: "documents",
             label: t("hrTabDocuments"),
-            panel: (
+            panel: canFor(me, "hr.document.view", e.id) ? (
               <DocumentsPanel who={e.id} canManage={can(me, "hr.document.manage") && active} />
+            ) : (
+              <DocumentsPanel who="me" canManage={false} />
             ),
           },
         ]
       : []),
-    ...(hrAllowed(me, "history") && canFor(me, "hr.history.view", e.id)
+    ...(hrAllowed(me, "history") && (canFor(me, "hr.history.view", e.id) || isSelf)
       ? [
           {
             key: "history",
             label: t("hrTabHistory"),
-            panel: <HistoryPanel who={e.id} canManage={can(me, "hr.history.manage")} />,
+            panel: canFor(me, "hr.history.view", e.id) ? (
+              <HistoryPanel who={e.id} canManage={can(me, "hr.history.manage")} />
+            ) : (
+              <HistoryPanel who="me" canManage={false} />
+            ),
           },
         ]
       : []),
@@ -1456,7 +1465,7 @@ export function EmployeeDetail() {
         ]
       : []),
     // Your own profile also lists the onboarding tasks given to you for other people.
-    ...(me?.employee?.id === e.id && hrAllowed(me, "onboarding")
+    ...(isSelf && hrAllowed(me, "onboarding")
       ? [{ key: "mytasks", label: t("hrTabMyTasks"), panel: <MyTasksPanel /> }]
       : []),
     ...(showAccess
