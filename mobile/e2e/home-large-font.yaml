@@ -1,5 +1,5 @@
 # Home app bar on a 360dp-wide screen with the largest system font (UI plan part 1): the greeting
-# wraps to at most two lines and the Messages, Announcements and Notifications buttons stay on screen.
+# wraps to at most two lines and the Messages and Notifications buttons stay on screen.
 # Run by scripts/e2e-mobile.sh after home-large-font-sign-in.yaml, once it sets the emulator's density and font scale (reset afterwards).
 # Env: SERVER, HOST, EMAIL, PASSWORD (a person with messaging and announcements).
 appId: dev.orgflow.mobile
@@ -14,8 +14,6 @@ appId: dev.orgflow.mobile
     timeout: 20000
 - assertVisible:
     id: "shortcut-messages"
-- assertVisible:
-    id: "shortcut-announcements"
 - assertVisible:
     id: "notification-bell"
 - takeScreenshot: home-360dp-largest-font

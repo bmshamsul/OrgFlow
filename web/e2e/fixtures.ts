@@ -111,12 +111,26 @@ export async function chooseAction(page: Page, item: string): Promise<void> {
   await page.getByRole("menuitem", { name: item }).click();
 }
 
+/** The three pages one "Organization" menu entry gathers (it opens the first the person may). */
+const ORGANIZATION_TABS: Record<string, string> = {
+  "Org chart": "/org-chart",
+  Departments: "/departments",
+  Branches: "/branches",
+};
+
+/** The menu link of an entry; "Organization" alone is the settings page under Settings. */
+function navLink(page: Page, name: string): Locator {
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  if (name in ORGANIZATION_TABS)
+    return nav.locator('a[href="/org-chart"], a[href="/departments"], a[href="/branches"]').first();
+  if (name === "Organization") return nav.locator('a[href="/organization"]');
+  return nav.getByRole("link", { name, exact: true });
+}
+
 /** Opens the menu group of an entry when the group is collapsed (groups start closed). */
 export async function revealNav(page: Page, name: string): Promise<void> {
   await openNavigation(page);
-  const link = page
-    .getByRole("navigation", { name: "Main navigation" })
-    .getByRole("link", { name, exact: true });
+  const link = navLink(page, name);
   const toggle = page
     .locator('nav[aria-label="Main navigation"] .nav-group')
     .filter({
@@ -133,11 +147,20 @@ export async function revealNav(page: Page, name: string): Promise<void> {
 }
 
 export async function goTo(page: Page, name: string): Promise<void> {
+  const tab = ORGANIZATION_TABS[name];
+  if (tab && new URL(page.url()).pathname === tab) return;
   await revealNav(page, name);
-  await page
-    .getByRole("navigation", { name: "Main navigation" })
-    .getByRole("link", { name, exact: true })
-    .click();
+  await navLink(page, name).click();
+  if (tab) {
+    // The merged entry opens one of the three pages; its tab bar leads to the one asked for.
+    const bar = page.getByRole("navigation", { name: "Organization", exact: true });
+    await expect(bar).toBeVisible();
+    if (new URL(page.url()).pathname !== tab)
+      await bar.getByRole("link", { name, exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`${tab}$`));
+    await expect(page.getByText("Loading…")).toHaveCount(0);
+    await page.waitForLoadState("networkidle");
+  }
 }
 
 /** Chooses an option of a searchable list: open it, optionally type to filter, click the option. */

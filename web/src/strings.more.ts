@@ -11,6 +11,7 @@ export const more = {
   // shell
   navHome: "Home",
   orgChart: "Org chart",
+  navOrganization: "Organization",
   navSettings: "Settings",
   clearSelection: "Clear {name}",
   noOptions: "No matches",

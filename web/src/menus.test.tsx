@@ -239,9 +239,18 @@ describe("the menu by need", () => {
     const nav = await mainNav();
     await openAll(nav);
     const shown = names(nav);
-    for (const label of ["People", "Org chart", "Departments", "Branches", "Team leave"]) {
+    for (const label of ["People", "Organization", "Team leave"]) {
       expect(shown, label).toContain(label);
     }
+    // One entry gathers the three pages; it opens the first one this person may open.
+    for (const gone of ["Org chart", "Departments", "Branches"]) {
+      expect(shown, gone).not.toContain(gone);
+    }
+    expect(
+      within(nav)
+        .getAllByRole("link", { name: "Organization" })
+        .map((a) => a.getAttribute("href")),
+    ).toContain("/org-chart");
   });
 
   it("is the full menu, with Settings, for an administrator", async () => {
@@ -250,9 +259,11 @@ describe("the menu by need", () => {
     const nav = await mainNav();
     await openAll(nav);
     const shown = names(nav);
-    for (const label of ["Departments", "Branches", "Users", "Access levels"]) {
+    for (const label of ["Users", "Access levels"]) {
       expect(shown, label).toContain(label);
     }
+    expect(shown).toContain("Organization");
+    for (const gone of ["Departments", "Branches"]) expect(shown, gone).not.toContain(gone);
     expect(within(nav).getByRole("button", { name: "Settings" })).toBeTruthy();
   });
 
@@ -543,47 +554,44 @@ describe("phone drawer", () => {
 });
 
 describe("top bar shortcuts", () => {
-  it("shows Messages and Announcements with their unread counts", async () => {
+  it("shows Messages with its unread count and no separate Announcements link", async () => {
     server.use(meHandler(person(STAFF)), ...background(), ...summaries(3, 7));
     renderApp("/account");
     const messages = await screen.findByRole("link", { name: "Messages, 7 unread" });
     expect(messages.getAttribute("href")).toBe("/messaging");
-    const announcements = await screen.findByRole("link", { name: "Announcements, 3 unread" });
-    expect(announcements.getAttribute("href")).toBe("/announcements");
     expect(within(messages).getByText("7")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /^Announcements,/ })).toBeNull();
+    for (const top of screen.getAllByRole("banner"))
+      expect(within(top).queryByRole("link", { name: /Announcements/ })).toBeNull();
+    // The sidebar entry under Communication stays.
+    const nav = await mainNav();
+    await openAll(nav);
+    expect(within(nav).getByRole("link", { name: /Announcements/ })).toBeTruthy();
   });
 
   it("shows no count while nothing is unread", async () => {
     server.use(meHandler(person(STAFF)), ...background(), ...summaries(0, 0));
     renderApp("/account");
     expect(await screen.findByRole("link", { name: "Messages" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Announcements" })).toBeTruthy();
   });
 
-  it("leaves them out when the module or the right is missing", async () => {
+  it("leaves Messages out when the module or the right is missing", async () => {
     const me = person(STAFF);
     const { "messaging.message.send": _drop, ...rest } = me.permissions;
     void _drop;
     me.permissions = rest;
-    me.modules = me.modules.filter((m) => m.key !== "announcements");
     server.use(meHandler(me), ...background(), ...summaries(1, 1));
     renderApp("/account");
     await screen.findByRole("button", { name: "Notifications" });
     expect(screen.queryByRole("link", { name: /^Messages/ })).toBeNull();
-    expect(screen.queryByRole("link", { name: /^Announcements/ })).toBeNull();
   });
 });
 
 describe("notification kinds", () => {
-  it("groups the server's kinds", () => {
-    expect(notificationKind("approval.requested")).toBe("approval");
-    expect(notificationKind("leave.notice")).toBe("leave");
-    expect(notificationKind("messaging.message")).toBe("message");
+  it("tells announcements from every other notification", () => {
     expect(notificationKind("announcements.published")).toBe("announcement");
-    expect(notificationKind("tasks.assigned")).toBe("task");
-    expect(notificationKind("requisitions.fulfilled")).toBe("task");
-    expect(notificationKind("payroll.payslip_published")).toBe("payslip");
-    expect(notificationKind("calendar.invited")).toBe("other");
+    for (const kind of ["approval.requested", "leave.notice", "payroll.payslip_published"])
+      expect(notificationKind(kind), kind).toBe("other");
   });
 
   it("labels each item in the bell, marks it read on opening and follows its link", async () => {
@@ -630,7 +638,14 @@ describe("notification kinds", () => {
     const labels = (await within(panel).findAllByTestId("notification-kind")).map(
       (n) => n.textContent,
     );
-    expect(labels).toEqual(["Announcement", "Payslip"]);
+    expect(labels).toEqual(["Announcement", "Notification"]);
+    const rows = within(panel).getAllByRole("listitem");
+    expect(rows[0]!.querySelector("svg.lucide-megaphone")).toBeTruthy();
+    expect(rows[1]!.querySelector("svg.lucide-bell")).toBeTruthy();
+    expect(
+      within(panel).getByRole("link", { name: "All announcements" }).getAttribute("href"),
+    ).toBe("/announcements");
+    expect(within(panel).getByRole("link", { name: "See all notifications" })).toBeTruthy();
     fireEvent.click(within(panel).getAllByRole("button", { name: /Office closed on Friday/ })[0]!);
     await waitFor(() => expect(read).toEqual(["n1"]));
     await waitFor(() => expect(opened).toEqual(["a1"]));
@@ -667,5 +682,46 @@ describe("the management list", () => {
       /MANAGEMENT_PERMISSIONS: readonly string\[\] = \[([\s\S]*?)\];/.exec(phone)?.[1] ?? "";
     const onPhone = [...phoneBlock.matchAll(/"([a-z_.]+)"/g)].map((m) => m[1]!);
     expect(onPhone.sort()).toEqual([...server].sort());
+  });
+});
+
+describe("the Organization pages", () => {
+  const stubs = [
+    http.get("*/api/v1/departments", () => page([])),
+    http.get("*/api/v1/branches", () => page([])),
+    http.get("*/api/v1/employees", () => page([])),
+  ];
+
+  it("show a tab bar with the three pages for a manager, the current one marked", async () => {
+    server.use(meHandler(person(MANAGER)), ...background(), ...summaries(), ...stubs);
+    renderApp("/departments");
+    const bar = await screen.findByRole("navigation", { name: "Organization" });
+    const links = within(bar).getAllByRole("link");
+    expect(links.map((a) => a.textContent)).toEqual(["Org chart", "Departments", "Branches"]);
+    expect(
+      within(bar).getByRole("link", { name: "Departments" }).getAttribute("aria-current"),
+    ).toBe("page");
+    expect(within(bar).getByRole("link", { name: "Org chart" }).getAttribute("aria-current")).toBe(
+      null,
+    );
+    // The sidebar entry is marked on every one of the pages.
+    const nav = await mainNav();
+    const entry = within(nav)
+      .getAllByRole("link", { name: "Organization" })
+      .find((a) => a.getAttribute("href") === "/org-chart");
+    expect(entry?.className).toContain("active");
+  });
+
+  it("list only the tabs the person may open", async () => {
+    const me = person({ ...STAFF, "organization.department.manage": ["organization"] });
+    me.modules = me.modules.filter((m) => m.key !== "people");
+    server.use(meHandler(me), ...background(), ...summaries(), ...stubs);
+    renderApp("/branches");
+    const bar = await screen.findByRole("navigation", { name: "Organization" });
+    expect(
+      within(bar)
+        .getAllByRole("link")
+        .map((a) => a.textContent),
+    ).toEqual(["Departments", "Branches"]);
   });
 });

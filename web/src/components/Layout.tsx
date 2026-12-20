@@ -29,7 +29,6 @@ import {
   IdCard,
   LayoutDashboard,
   LogOut,
-  MapPin,
   ChevronDown,
   Megaphone,
   MessageSquare,
@@ -42,7 +41,6 @@ import {
   Upload,
   WalletCards,
   Settings2,
-  Share2,
   ScrollText,
   ShieldCheck,
   UserCheck,
@@ -94,7 +92,8 @@ import { t, type MessageKey } from "../strings";
 import { Avatar, PersonCell } from "./Avatar";
 import { NotificationBell } from "./Notifications";
 import { Menu, MenuItem, MenuLink, MenuSeparator } from "./Menu";
-import { SidebarRail } from "./SidebarRail";
+import { SidebarRail, belongsTo } from "./SidebarRail";
+import { ORGANIZATION_ROUTES, organizationTabs } from "./SectionTabs";
 import { SearchField } from "./ui";
 
 type Item = {
@@ -110,6 +109,8 @@ type Item = {
   wide?: boolean;
   /** Permissions that keep a wide entry in the short menu when held beyond the own scope. */
   via?: readonly string[];
+  /** Other pages that belong to this entry: it stays marked while one of them is open. */
+  also?: readonly string[];
 };
 type Group = { label: MessageKey | null; items: Item[] };
 
@@ -134,25 +135,12 @@ export function navigation(
           visible: moduleOn(me, "people") && can(me, "people.employee.view"),
         },
         {
-          to: "/org-chart",
+          to: organizationTabs(me)[0]?.to ?? "/departments",
+          also: ORGANIZATION_ROUTES,
           wide: true,
-          label: "orgChart",
-          icon: Share2,
-          visible: moduleOn(me, "people") && can(me, "people.employee.view"),
-        },
-        {
-          to: "/departments",
-          wide: true,
-          label: "departments",
+          label: "navOrganization",
           icon: Network,
-          visible: moduleOn(me, "organization"),
-        },
-        {
-          to: "/branches",
-          wide: true,
-          label: "branches",
-          icon: MapPin,
-          visible: moduleOn(me, "organization"),
+          visible: organizationTabs(me).length > 0,
         },
         {
           to: "/reports",
@@ -712,7 +700,11 @@ export function Layout() {
     .filter((group) => group.items.length > 0);
   const current = groups
     .flatMap((group) => group.items)
-    .filter((item) => (item.to === "/" ? pathname === "/" : pathname.startsWith(item.to)))
+    .filter((item) =>
+      item.to === "/"
+        ? pathname === "/"
+        : [item.to, ...(item.also ?? [])].some((to) => pathname.startsWith(to)),
+    )
     .sort((a, b) => b.to.length - a.to.length)[0];
   const currentGroup = groups.find((group) => current && group.items.includes(current))?.label;
   const userId = me?.user.id;
@@ -913,6 +905,9 @@ export function Layout() {
                       <NavLink
                         to={item.to}
                         onClick={() => setOpen(false)}
+                        className={({ isActive }) =>
+                          isActive || belongsTo(item, pathname) ? "active" : undefined
+                        }
                         end={
                           item.to === "/" ||
                           item.to === "/leave" ||
@@ -985,15 +980,6 @@ export function Layout() {
               count={unreadMessages}
               label={t("cmShortcutMessages")}
               unreadLabel={t("cmShortcutMessagesUnread", { count: unreadMessages })}
-            />
-          ) : null}
-          {announcementsOn(me) ? (
-            <TopShortcut
-              to="/announcements"
-              icon={Megaphone}
-              count={unreadAnnouncements}
-              label={t("cmShortcutAnnouncements")}
-              unreadLabel={t("cmShortcutAnnouncementsUnread", { count: unreadAnnouncements })}
             />
           ) : null}
           {me?.modules.some(

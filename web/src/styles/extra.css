@@ -828,3 +828,29 @@
 .level-card-owner {
   border-color: var(--primary);
 }
+
+/* Links used as tabs (Organization pages). */
+.section-tabs .tablist {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+}
+.section-tabs li {
+  display: flex;
+}
+.section-tabs .tab {
+  text-decoration: none;
+  display: block;
+}
+.section-tabs .tab[aria-current="page"] {
+  color: var(--primary-hover);
+}
+.section-tabs .tab[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: -1px;
+  height: 2px;
+  background: var(--primary);
+}

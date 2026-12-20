@@ -25,6 +25,7 @@ import { ApiError, call } from "../api";
 import { ChipList, FileList, PersonPicker, TextBlocks, type Choice } from "../components/CommBits";
 import { Combobox } from "../components/Combobox";
 import { ConfirmDialog, Modal } from "../components/Dialog";
+import { markNotificationsReadForLink } from "../components/Notifications";
 import { TextArea } from "../components/LeaveBits";
 import { useToast } from "../components/Toast";
 import {
@@ -520,6 +521,25 @@ export function AnnouncementPage() {
     marked.current = readId;
     markRead();
   }, [needsRead, readId, markRead]);
+  // Its notification in the bell counts as read too, whichever way the page was opened.
+  const { me } = useSession();
+  const bellOn = Boolean(
+    me?.modules.some(
+      (m) => m.key === "notifications" && m.features.includes("notifications.in-app"),
+    ),
+  );
+  const queryClient = useQueryClient();
+  const bellDone = useRef<string | null>(null);
+  const isPublished = a?.status === "published";
+  useEffect(() => {
+    if (!bellOn || !readId || !isPublished || bellDone.current === readId) return;
+    bellDone.current = readId;
+    markNotificationsReadForLink(`/announcements/${readId}`)
+      .then((changed) =>
+        changed ? queryClient.invalidateQueries({ queryKey: ["notifications"] }) : undefined,
+      )
+      .catch(() => undefined);
+  }, [bellOn, readId, isPublished, queryClient]);
   const acknowledge = useMutation({
     mutationFn: () => call(announcementsAcknowledge({ path: { announcement_id: id } })),
     onSuccess: async () => {

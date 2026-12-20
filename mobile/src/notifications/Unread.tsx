@@ -1,7 +1,11 @@
 /** The unread notification count, shared by the bell and the notifications screen. It is read
  * when the app opens, every 60 seconds while the app is in the foreground and when the app comes
  * back to the foreground. No push: this is polling only. */
-import { notificationsUnreadCount } from "@orgflow/api-client";
+import {
+  notificationsList,
+  notificationsRead,
+  notificationsUnreadCount,
+} from "@orgflow/api-client";
 import {
   createContext,
   useCallback,
@@ -75,3 +79,15 @@ export function UnreadProvider({ children }: { children: ReactNode }) {
 }
 
 export const useUnread = (): Unread => useContext(Context);
+
+/**
+ * Marks the person's unread notifications that point at `link` as read (opening an announcement
+ * from the menu would otherwise leave its notification counting in the bell). True when any changed.
+ */
+export async function markNotificationsReadForLink(link: string): Promise<boolean> {
+  const unread = await call(notificationsList({ query: { unread: true, page_size: 100 } }));
+  if (!unread.ok) return false;
+  const ids = unread.data.results.filter((n) => n.link === link).map((n) => n.id);
+  await Promise.all(ids.map((id) => call(notificationsRead({ path: { notification_id: id } }))));
+  return ids.length > 0;
+}

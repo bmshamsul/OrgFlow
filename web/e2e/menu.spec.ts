@@ -208,6 +208,12 @@ async function walk(browser: Browser, role: string, width: number): Promise<void
   await context.close();
 }
 
+/** The Org chart, Departments and Branches pages share one "Organization" menu entry. */
+function expectOneOrganizationEntry(links: string[]) {
+  const entries = links.filter((h) => ["/org-chart", "/departments", "/branches"].includes(h));
+  expect(entries, "one Organization entry").toHaveLength(1);
+}
+
 test.describe("every menu entry opens a page", () => {
   test.setTimeout(300_000);
   for (const role of ROLES) {
@@ -274,7 +280,8 @@ test.describe("the menu by need", () => {
     await expect(page.getByRole("button", { name: "Settings" })).toHaveCount(0);
     // The top bar shortcuts and the bell stand beside the account menu.
     await expect(page.locator('.topbar a[href="/messaging"]')).toBeVisible();
-    await expect(page.locator('.topbar a[href="/announcements"]')).toBeVisible();
+    // Announcements are in the bell now, not a separate top-bar link.
+    await expect(page.locator('.topbar a[href="/announcements"]')).toHaveCount(0);
     // A hidden page still opens when the server allows it (the menu only hides).
     await page.goto("/departments");
     await expect(page.locator("#main h1").first()).toBeVisible();
@@ -285,12 +292,13 @@ test.describe("the menu by need", () => {
     test(`${role} keeps the full menu`, async ({ browser }) => {
       const { links, page } = await menu(browser, role);
       if (role === "role-admin") {
-        for (const href of ["/departments", "/branches", "/users", "/roles", "/modules", "/audit"])
+        for (const href of ["/users", "/roles", "/modules", "/audit"])
           expect(links, href).toContain(href);
+        expectOneOrganizationEntry(links);
         await expect(page.getByRole("button", { name: "Settings" })).toBeVisible();
       } else {
-        for (const href of ["/employees", "/org-chart", "/departments", "/branches", "/leave/team"])
-          expect(links, href).toContain(href);
+        for (const href of ["/employees", "/leave/team"]) expect(links, href).toContain(href);
+        expectOneOrganizationEntry(links);
       }
       await page.context().close();
     });

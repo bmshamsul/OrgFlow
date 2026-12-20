@@ -213,7 +213,7 @@ describe("the Me tab", () => {
 });
 
 describe("top bar shortcuts and the short menu", () => {
-  it("shows Messages and Announcements with unread counts beside the bell", async () => {
+  it("shows Messages with its unread count beside the bell, and no separate Announcements button", async () => {
     asUser(everything);
     fake.msgSummary = { unread_messages: 4, unread_conversations: 1 };
     fake.summary = { unread: 2, to_acknowledge: 0 };
@@ -225,9 +225,7 @@ describe("top bar shortcuts and the short menu", () => {
       ),
     );
     expect(await screen.findByTestId("shortcut-messages-badge")).toHaveTextContent("4");
-    expect(screen.getByTestId("shortcut-announcements").props.accessibilityLabel).toBe(
-      "Announcements, 2 unread",
-    );
+    expect(screen.queryByTestId("shortcut-announcements")).toBeNull();
     await fireEvent.press(messages);
     expect(await screen.findByTestId("messages")).toBeTruthy();
   });
@@ -237,7 +235,7 @@ describe("top bar shortcuts and the short menu", () => {
     await app();
     await screen.findByTestId("home");
     expect(screen.queryByTestId("shortcut-messages")).toBeNull();
-    expect(screen.getByTestId("shortcut-announcements")).toBeTruthy();
+    expect(screen.queryByTestId("shortcut-announcements")).toBeNull();
   });
 
   it("shows only Home and Me, and no People shortcut, to someone who sees only their own record", async () => {
@@ -322,6 +320,63 @@ describe("announcements", () => {
     expect(await screen.findByText("Back on Saturday")).toBeTruthy();
     expect(screen.getByText("Mail goes unanswered")).toBeTruthy();
     await waitFor(() => expect(fake.calls("POST", /\/read$/)).toHaveLength(1));
+  });
+
+  describe("with the bell on", () => {
+    const BELL_MODULES = [
+      ...COMM_MODULES,
+      { key: "notifications", features: ["notifications.in-app"] },
+    ];
+    const note = (id: string, link: string) => ({
+      id,
+      kind: "announcements.published",
+      title: "Back on Saturday",
+      body: "",
+      link,
+      source_module: "announcements",
+      subject_type: "announcement",
+      subject_id: ANN_ID,
+      read_at: null,
+      created_at: new Date().toISOString(),
+    });
+    function bell(rows: unknown[]) {
+      const base = server.override;
+      server.override = (r) => {
+        const path = r.path.split("?")[0] ?? "";
+        if (r.method === "GET" && path === "/api/v1/notifications/unread-count")
+          return { status: 200, body: { count: rows.length } };
+        if (r.method === "GET" && path === "/api/v1/notifications")
+          return {
+            status: 200,
+            body: { count: rows.length, page: 1, page_size: 25, results: rows },
+          };
+        if (r.method === "POST" && /^\/api\/v1\/notifications\/[^/]+\/read$/.test(path))
+          return { status: 200, body: {} };
+        return base?.(r);
+      };
+    }
+
+    it("marks the announcement's notification read when it is opened", async () => {
+      asUser({}, BELL_MODULES);
+      bell([note("n1", `/announcements/${ANN_ID}`), note("n2", "/announcements/other")]);
+      fake.annDetail = announcement({ read: false });
+      await app();
+      await go(`/announcement/${ANN_ID}`);
+      expect(await screen.findByText("Back on Saturday")).toBeTruthy();
+      await waitFor(() => expect(fake.calls("POST", /notifications\/n1\/read$/)).toHaveLength(1));
+      expect(fake.calls("POST", /notifications\/n2\/read$/)).toHaveLength(0);
+    });
+
+    it("lists announcements and notifications together, with a link to all announcements", async () => {
+      asUser({}, BELL_MODULES);
+      bell([note("n1", `/announcements/${ANN_ID}`)]);
+      await app();
+      await go("/notifications");
+      expect(await screen.findByTestId("notification-icon-announcement-n1")).toBeTruthy();
+      expect(screen.getByTestId("notification-kind-n1")).toHaveTextContent("Announcement");
+      await fireEvent.press(screen.getByTestId("notifications-all-announcements"));
+      expect(await screen.findByTestId("announcements")).toBeTruthy();
+    });
   });
 
   it("acknowledges an announcement that asks for it", async () => {

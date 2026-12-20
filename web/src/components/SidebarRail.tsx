@@ -21,7 +21,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import { NavLink } from "react-router";
+import { NavLink, useLocation } from "react-router";
 
 import { t, type MessageKey } from "../strings";
 
@@ -31,6 +31,8 @@ export type RailItem = {
   icon: LucideIcon;
   badge?: number;
   badgeLabel?: MessageKey;
+  /** Other pages that belong to this entry. */
+  also?: readonly string[];
 };
 export type RailGroupData = { label: MessageKey | null; items: RailItem[] };
 
@@ -61,6 +63,11 @@ const EXACT = new Set([
   "/finance/expenses",
   "/finance/advances",
 ]);
+
+/** An entry that gathers several pages is marked while any of them is open. */
+export function belongsTo(item: { to: string; also?: readonly string[] }, pathname: string) {
+  return (item.also ?? []).some((to) => pathname === to || pathname.startsWith(`${to}/`));
+}
 
 const CLOSE_DELAY_MS = 200;
 /** A name tooltip waits a moment under the pointer; keyboard focus shows it at once. */
@@ -93,6 +100,7 @@ function RailEntry({
   closeSignal: string;
   onNavigate: () => void;
 }) {
+  const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
   const [seen, setSeen] = useState(closeSignal);
   const timer = useRef<number | undefined>(undefined);
@@ -196,7 +204,9 @@ function RailEntry({
           }}
           to={single.to}
           end={EXACT.has(single.to)}
-          className="rail-button"
+          className={({ isActive }) =>
+            `rail-button${isActive || (single && belongsTo(single, pathname)) ? " active" : ""}`
+          }
           onClick={onNavigate}
         >
           <Icon size={22} aria-hidden="true" />

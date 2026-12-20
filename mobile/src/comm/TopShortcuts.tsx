@@ -1,7 +1,7 @@
-/** The shortcuts at the end of the top app bar of the tab screens: Messages and Announcements with
- * their unread counts (shown only where the module, feature and right allow), then the bell. */
+/** The shortcuts at the end of the top app bar of the tab screens: Messages with
+ * its unread count (shown only where the module, feature and right allow), then the bell. */
 import { router } from "expo-router";
-import { Megaphone, MessageSquare, type LucideIcon } from "lucide-react-native";
+import { MessageSquare, type LucideIcon } from "lucide-react-native";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { NotificationBell } from "../notifications/NotificationBell";
@@ -52,7 +52,7 @@ function Shortcut({
   );
 }
 
-/** Messages, Announcements and the bell. */
+/** Messages and the bell (announcements arrive in the bell). */
 export function TabActions() {
   const { me } = useSession();
   const access = commAccess(me);
@@ -67,16 +67,6 @@ export function TabActions() {
           count={summary.messages}
           href="/messages"
           testID="shortcut-messages"
-        />
-      ) : null}
-      {access.announcements ? (
-        <Shortcut
-          icon={Megaphone}
-          label={t("cmShortcutAnnouncements")}
-          unreadLabel={t("cmShortcutAnnouncementsUnread", { count: summary.announcements })}
-          count={summary.announcements}
-          href="/announcements"
-          testID="shortcut-announcements"
         />
       ) : null}
       <NotificationBell />

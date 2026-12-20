@@ -202,7 +202,10 @@ describe("notifications", () => {
     await app();
     await fireEvent.press(await screen.findByTestId("notification-bell"));
     expect(await screen.findByTestId("notification-kind-n1")).toHaveTextContent("Announcement");
-    expect(screen.getByTestId("notification-kind-n2")).toHaveTextContent("Payslip");
+    expect(screen.getByTestId("notification-kind-n2")).toHaveTextContent("Notification");
+    expect(screen.getByTestId("notification-icon-announcement-n1")).toBeTruthy();
+    expect(screen.getByTestId("notification-icon-other-n2")).toBeTruthy();
+    expect(screen.queryByTestId("notification-icon-announcement-n2")).toBeNull();
     await fireEvent.press(screen.getByTestId("notification-n1"));
     await waitFor(() => expect(fake.calls("POST", /notifications\/n1\/read$/)).toHaveLength(1));
   });

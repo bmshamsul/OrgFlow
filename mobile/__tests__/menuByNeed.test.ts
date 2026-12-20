@@ -163,12 +163,8 @@ describe("an officer with no people view", () => {
 
 describe("notificationKind", () => {
   it("groups the server's kinds", () => {
-    expect(notificationKind("approval.requested")).toBe("approval");
-    expect(notificationKind("leave.notice")).toBe("leave");
-    expect(notificationKind("messaging.message")).toBe("message");
     expect(notificationKind("announcements.published")).toBe("announcement");
-    expect(notificationKind("tasks.assigned")).toBe("task");
-    expect(notificationKind("payroll.payslip_published")).toBe("payslip");
-    expect(notificationKind("calendar.invited")).toBe("other");
+    for (const kind of ["approval.requested", "leave.notice", "payroll.payslip_published"])
+      expect(notificationKind(kind)).toBe("other");
   });
 });

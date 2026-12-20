@@ -142,7 +142,6 @@ code {
   background: var(--sidebar-bg);
   border-right: 1px solid var(--border);
   color: var(--text-secondary);
-  transition: width 200ms var(--ease);
 }
 
 .sidebar-brand {
@@ -339,7 +338,6 @@ code {
 .workspace {
   margin-left: var(--sidebar-width);
   min-width: 0;
-  transition: margin-left 200ms var(--ease);
 }
 
 .topbar {
@@ -2757,5 +2755,16 @@ body.nav-locked {
   .sidebar-nav > .nav-group {
     transition: none;
     animation: none;
+  }
+}
+
+/* The open and close animation is for the sidebar toggle on wider screens only:
+   on a phone the layout changes at once (no sliding while the window shrinks). */
+@media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
+  .sidebar {
+    transition: width 200ms var(--ease);
+  }
+  .workspace {
+    transition: margin-left 200ms var(--ease);
   }
 }

@@ -327,6 +327,43 @@ describe("announcements", () => {
     expect(screen.queryByRole("button", { name: "Publish" })).toBeNull();
   });
 
+  it("marks the announcement's notification in the bell read when it is opened", async () => {
+    const read: string[] = [];
+    const note = (id: string, link: string) => ({
+      id,
+      kind: "announcements.published",
+      title: "Office closed on Friday",
+      body: "",
+      link,
+      source_module: "announcements",
+      subject_type: "announcement",
+      subject_id: "a1",
+      read_at: null,
+      created_at: "2026-12-10T08:00:00Z",
+    });
+    server.use(
+      meHandler(withComm([])),
+      ...quiet(1),
+      csrf,
+      http.get("*/api/v1/announcements/a1", () =>
+        HttpResponse.json({ ...ANN_DETAIL, read: false }),
+      ),
+      http.post("*/api/v1/announcements/a1/read", () =>
+        HttpResponse.json({ read_at: "2026-12-17T09:00:00Z", acknowledged_at: null }),
+      ),
+      http.get("*/api/v1/notifications", () =>
+        page([note("n1", "/announcements/a1"), note("n2", "/announcements/other")]),
+      ),
+      http.post("*/api/v1/notifications/:id/read", ({ params }) => {
+        read.push(String(params.id));
+        return HttpResponse.json({});
+      }),
+    );
+    renderApp("/announcements/a1");
+    await screen.findByRole("heading", { name: "Office closed on Friday", level: 1 });
+    await waitFor(() => expect(read).toEqual(["n1"]));
+  });
+
   it("does not offer an acknowledgement the author did not ask for", async () => {
     server.use(
       meHandler(withComm([])),

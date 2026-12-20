@@ -308,6 +308,11 @@ test("create, rename and deactivate a department and a branch", async ({ page })
   const branchRow = page.getByRole("row").filter({ hasText: branch });
   await expect(branchRow).toBeVisible();
   await expectAccessible(page);
+  // A toast from the step before may still cover the row's menu button (the tab bar moved the
+  // table down); wait for it to go so the menu opens and stays open.
+  await expect(
+    page.getByRole("region", { name: "Notifications" }).getByText(/created/),
+  ).toHaveCount(0, { timeout: 15_000 });
   await branchRow.getByRole("button", { name: /^Actions for/ }).click();
   await page.getByRole("menuitem", { name: "Deactivate" }).click();
   await expect(branchRow).toHaveCount(0);
@@ -620,10 +625,7 @@ test("audit log and login history show the journeys, and key pages are accessibl
     ["Departments", "Departments"],
     ["Organization", "Organization"],
   ] as const) {
-    await page
-      .getByRole("navigation", { name: "Main navigation" })
-      .getByRole("link", { name: link, exact: true })
-      .click();
+    await goTo(page, link);
     await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
     await expect(page.getByText("Loading…")).toHaveCount(0);
     await expectAccessible(page);
@@ -3285,8 +3287,12 @@ test("HR publishes an announcement to the North branch; a North person acknowled
   await expect(nav.getByRole("link", { name: /Announcements/ })).toContainText("1");
   // The top bar carries the same real counts, and the bell has the announcement.
   const bar = north.locator(".topbar");
-  await expect(bar.getByRole("link", { name: "Announcements, 1 unread" })).toBeVisible();
-  await expect(bar.getByRole("button", { name: "Notifications, 1 unread" })).toBeVisible();
+  await expect(bar.getByRole("link", { name: /Announcements/ })).toHaveCount(0);
+  await bar.getByRole("button", { name: "Notifications, 1 unread" }).click();
+  const bellPanel = north.getByRole("region", { name: "Latest notifications" });
+  await expect(bellPanel.getByText("Announcement", { exact: true }).first()).toBeVisible();
+  await expect(bellPanel.getByRole("link", { name: "All announcements" })).toBeVisible();
+  await north.keyboard.press("Escape");
   await goTo(north, "Announcements");
   const item = north.getByRole("link", { name: new RegExp(noticeTitle) });
   await expect(item).toContainText("Needs acknowledgement");

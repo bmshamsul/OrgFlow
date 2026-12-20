@@ -162,16 +162,9 @@ export function narrowHr(a: HrAccess, me: Me | null): HrAccess {
   };
 }
 
-export type NotificationKind =
-  "approval" | "leave" | "message" | "announcement" | "task" | "payslip" | "other";
+export type NotificationKind = "announcement" | "other";
 
-/** The group a notification belongs to, from the server's kind ("announcements.published"). */
+/** Announcements and every other notification share one list; only the icon and label differ. */
 export function notificationKind(kind: string): NotificationKind {
-  if (kind.startsWith("approval.")) return "approval";
-  if (kind.startsWith("leave.")) return "leave";
-  if (kind.startsWith("messaging.")) return "message";
-  if (kind.startsWith("announcements.")) return "announcement";
-  if (/^(tasks|projects|requisitions)\./.test(kind)) return "task";
-  if (kind.startsWith("payroll.")) return "payslip";
-  return "other";
+  return kind.startsWith("announcements.") ? "announcement" : "other";
 }

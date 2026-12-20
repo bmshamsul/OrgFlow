@@ -32,6 +32,8 @@ import { can } from "../admin/permissions";
 import { relativeTime } from "../format";
 import { FileInput } from "../hr/FileInput";
 import { AttachmentRow } from "../leave/Attachments";
+import { notificationsOn } from "../features";
+import { markNotificationsReadForLink, useUnread } from "../notifications/Unread";
 import { useSession } from "../SessionContext";
 import { t, type MessageKey } from "../strings";
 import { space } from "../theme";
@@ -373,6 +375,20 @@ export function AnnouncementDetailScreen() {
     });
   }, [needsRead, key, refresh, reload]);
   useRefreshOnFocus(loaded.reload);
+  // Its notification in the bell counts as read too, whichever way the screen was opened.
+  const { me } = useSession();
+  const unread = useUnread();
+  const bellDone = useRef<string | null>(null);
+  const bellOn = notificationsOn(me);
+  const published = a?.status === "published";
+  const refreshUnread = unread.refresh;
+  useEffect(() => {
+    if (!bellOn || !published || bellDone.current === key) return;
+    bellDone.current = key;
+    void markNotificationsReadForLink(`/announcements/${key}`).then((changed) => {
+      if (changed) refreshUnread();
+    });
+  }, [bellOn, published, key, refreshUnread]);
 
   const [dialog, setDialog] = useState<"publish" | "archive" | "delete" | null>(null);
   const [scheduling, setScheduling] = useState(false);

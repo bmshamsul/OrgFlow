@@ -6,21 +6,13 @@ import {
   type Notification,
 } from "@orgflow/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  Bell,
-  CalendarCheck,
-  CheckCheck,
-  CheckSquare,
-  ListChecks,
-  Megaphone,
-  MessageSquare,
-  Receipt,
-  type LucideIcon,
-} from "lucide-react";
+import { Bell, CheckCheck, Megaphone, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 
 import { call } from "../api";
+import { announcementsOn } from "../commData";
+import { useSession } from "../session";
 import { t, type MessageKey } from "../strings";
 import { RelativeTime } from "./ui";
 
@@ -29,27 +21,15 @@ export function internalPath(link: string): string | null {
   return link.startsWith("/") && !link.startsWith("//") && !link.includes("\\") ? link : null;
 }
 
-export type NotificationKind =
-  "approval" | "leave" | "message" | "announcement" | "task" | "payslip" | "other";
+export type NotificationKind = "announcement" | "other";
 
-/** The group a notification belongs to, from the server's kind ("announcements.published"). */
+/** Announcements and every other notification share one list; only the icon and label differ. */
 export function notificationKind(kind: string): NotificationKind {
-  if (kind.startsWith("approval.")) return "approval";
-  if (kind.startsWith("leave.")) return "leave";
-  if (kind.startsWith("messaging.")) return "message";
-  if (kind.startsWith("announcements.")) return "announcement";
-  if (/^(tasks|projects|requisitions)\./.test(kind)) return "task";
-  if (kind.startsWith("payroll.")) return "payslip";
-  return "other";
+  return kind.startsWith("announcements.") ? "announcement" : "other";
 }
 
 const KINDS: Record<NotificationKind, { icon: LucideIcon; label: MessageKey }> = {
-  approval: { icon: CheckSquare, label: "kindApproval" },
-  leave: { icon: CalendarCheck, label: "kindLeave" },
-  message: { icon: MessageSquare, label: "kindMessage" },
   announcement: { icon: Megaphone, label: "kindAnnouncement" },
-  task: { icon: ListChecks, label: "kindTask" },
-  payslip: { icon: Receipt, label: "kindPayslip" },
   other: { icon: Bell, label: "kindOther" },
 };
 
@@ -76,6 +56,17 @@ export function useNotificationActions() {
     onSuccess: refresh,
   });
   return { read, readAll };
+}
+
+/**
+ * Marks the person's unread notifications that point at `link` as read. Opening an announcement
+ * from the menu would otherwise leave its notification counting in the bell.
+ */
+export async function markNotificationsReadForLink(link: string): Promise<boolean> {
+  const unread = await call(notificationsList({ query: { unread: true, page_size: 100 } }));
+  const ids = unread.results.filter((n) => n.link === link).map((n) => n.id);
+  await Promise.all(ids.map((id) => call(notificationsRead({ path: { notification_id: id } }))));
+  return ids.length > 0;
 }
 
 /** One notification: opening it marks it read and follows its link. */
@@ -125,6 +116,8 @@ export function NotificationItem({ item, onOpen }: { item: Notification; onOpen?
 
 /** Bell in the top bar: unread count, the latest notifications, mark all read. */
 export function NotificationBell() {
+  const { me } = useSession();
+  const announcements = announcementsOn(me);
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -215,6 +208,11 @@ export function NotificationBell() {
             <Link to="/notifications" onClick={() => setOpen(false)}>
               {t("seeAllNotifications")}
             </Link>
+            {announcements ? (
+              <Link to="/announcements" onClick={() => setOpen(false)}>
+                {t("cmAllAnnouncements")}
+              </Link>
+            ) : null}
           </footer>
         </section>
       ) : null}
