@@ -105,6 +105,24 @@ Use the new joiner's **Onboarding** tab.
 | M4 | `hr.head` | Change the template after a checklist started | The running checklist keeps its own copy of the tasks. |
 | M5 | `hr.head` | Choose "profile" for a task done by HR | Refused: a profile task belongs to the employee. |
 
+## X. "Not needed for this employee" (PO decision 2026-12-21 08:52)
+
+HR can close an **equipment** or **account** task when the person does not need it, so onboarding can finish for someone without a laptop or without a sign-in account. A reason is required. Plain, document and profile tasks have no such button.
+
+| # | As | Steps | Expected |
+|---|---|---|---|
+| X1 | `hr.head` | New joiner > Onboarding > "Prepare a laptop" > **Not needed** (button "Not needed for this employee: Prepare a laptop") | A dialog asks "Why is it not needed?". The other task kinds (document, profile, plain) show no such button. |
+| X2 | `hr.head` | Confirm with the reason empty or only spaces | "Say why it is not needed." Nothing is sent. |
+| X3 | `hr.head` | Write "Works from the shared kiosk", confirm **Close as not needed** | "Task updated". The task shows the pill **Not needed**, "Not needed for this employee", "Reason: Works from the shared kiosk" and "Closed by <name> on <date>". It does **not** say "Done automatically". The progress counts it as done. |
+| X4 | `hr.head` | Do the same for "Create the sign-in account" and finish every other task | The checklist becomes **Complete** although there is no laptop and no account. |
+| X5 | `hr.head` | On a closed task, record a laptop (Equipment tab) | The task keeps showing **Not needed** with its reason: evidence does not override HR's decision. |
+| X6 | `hr.head` | Press **Needed after all** ("Needed after all: Prepare a laptop") | The task is open again, or **Done** at once if a laptop is recorded (X5). A checklist that was Complete goes back to In progress unless another checklist from the same template is running (then: "Another checklist from this template is in progress..."). |
+| X7 | `hr.head` | Audit log | Entries `onboarding_task.not_needed` (with the reason) and `onboarding_task.needed_again`, with the employee and the task title. |
+| X8 | `sales.head` | Open the account task assigned to him as line manager (My HR record > My tasks); call `PATCH /api/v1/hr/onboarding/tasks/<id>` with `{"not_needed": true, "reason": "x"}` | 403 (only a manager of onboarding may say a task is not needed). |
+| X9 | `hr.head` | `PATCH` `{"not_needed": true, "reason": "x"}` on a plain or document task | 400 with code `NOT_WAIVABLE`. |
+| X10 | `hr.head` | `PATCH` `{"not_needed": true}` without a reason; and with `"done": true` in the same body | 400 `REASON_REQUIRED`; 400 (send this change on its own). |
+| X11 | `hr.head` | On the phone: onboarding tab > an open laptop task > **Not needed**, sheet with the reason, then **Needed after all** | Same rules as X2, X3 and X6. |
+
 ## P. Phone (Android)
 
 | # | As | Steps | Expected |

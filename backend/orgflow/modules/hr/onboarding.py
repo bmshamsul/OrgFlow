@@ -25,6 +25,7 @@ from orgflow.common.errors import (
     FeatureDisabled,
     ModuleDisabled,
     NotFound,
+    PermissionDenied,
     StateInvalid,
     ValidationFailed,
 )
@@ -63,6 +64,7 @@ MAX_TASKS = 50
 EVIDENCE_PURPOSE = "hr.onboarding_evidence"
 EVIDENCE_OWNER = "hr.onboarding_task"
 MAX_NOTE = 500
+WAIVABLE_KINDS = ("equipment", "account")
 
 
 # --- templates ----------------------------------------------------------------------------------
@@ -546,7 +548,7 @@ def update_task(
 ) -> OnboardingTask:
     """Mark a task done or not done, or change its note. ``manages``: the caller holds
     ``hr.onboarding.manage`` for the employee. Anyone else who is not the assignee gets 404."""
-    unknown = sorted(set(data) - {"done", "note", "file_id"})
+    unknown = sorted(set(data) - {"done", "note", "file_id", "not_needed", "reason"})
     if unknown:
         raise ValidationFailed(
             details=[error(n, "UNKNOWN_FIELD", "Unknown field.") for n in unknown]
@@ -554,6 +556,12 @@ def update_task(
     task = _get_task(task_id)
     if not may_act_on(task, user, manages=manages):
         raise NotFound("Task not found.")
+    if "not_needed" in data or "reason" in data:
+        if set(data) - {"not_needed", "reason"}:
+            raise ValidationFailed(
+                details=[error("not_needed", "INVALID", "Send this change on its own.")]
+            )
+        return _set_not_needed(task, data, user=user, manages=manages, actor=actor)
     if "done" in data and task.kind in AUTOMATIC_KINDS:
         raise ValidationFailed(details=[error("done", "AUTOMATIC_TASK", _automatic_message(task))])
     checklist = task.checklist
@@ -624,6 +632,96 @@ def update_task(
         context={"employee": str(checklist.employee_id), "task": task.title},
     )
     _refresh_status(checklist, actor)
+    return task
+
+
+def _set_not_needed(
+    task: OnboardingTask,
+    data: Mapping[str, Any],
+    *,
+    user: Any,
+    manages: bool,
+    actor: Actor,
+) -> OnboardingTask:
+    """HR closes an equipment or account task as not needed for this employee (a reason is
+    required), or takes that back. Only a manager of the onboarding may do either."""
+    if not manages:
+        raise PermissionDenied("Only HR can say a task is not needed.")
+    checklist = task.checklist
+    if checklist.status == OnboardingChecklist.Status.CANCELLED:
+        raise StateInvalid("This checklist was cancelled.")
+    flag = data.get("not_needed")
+    if not isinstance(flag, bool):
+        raise ValidationFailed(details=[error("not_needed", "INVALID", "Must be true or false.")])
+    if task.kind not in WAIVABLE_KINDS:
+        raise ValidationFailed(
+            details=[
+                error(
+                    "not_needed", "NOT_WAIVABLE", "Only equipment and account tasks can be closed."
+                )
+            ]
+        )
+    context = {"employee": str(checklist.employee_id), "task": task.title}
+    if flag:
+        reason = data.get("reason")
+        if not isinstance(reason, str) or not reason.strip() or len(reason.strip()) > MAX_NOTE:
+            raise ValidationFailed(
+                details=[
+                    error(
+                        "reason",
+                        "REASON_REQUIRED",
+                        f"Say why it is not needed (up to {MAX_NOTE} characters).",
+                    )
+                ]
+            )
+        if task.waived_at is not None:
+            raise StateInvalid("This task is already closed as not needed.")
+        if task.done_at is not None:
+            raise StateInvalid("This task is already done.")
+        now = clock.now()
+        task.done_at, task.done_by = now, user
+        task.waived_at, task.waived_by, task.waive_reason = now, user, reason.strip()
+        task.save()
+        record(
+            module=MODULE,
+            action="onboarding_task.not_needed",
+            entity_type="hr.onboarding_task",
+            entity_id=task.pk,
+            actor=actor,
+            before={"done": False},
+            after={"done": True, "not_needed": True, "reason": task.waive_reason},
+            context=context,
+        )
+        _refresh_status(checklist, actor)
+        return task
+    if task.waived_at is None:
+        raise StateInvalid("This task was not closed as not needed.")
+    if (
+        checklist.status == OnboardingChecklist.Status.COMPLETE
+        and OnboardingChecklist.objects.filter(
+            employee_id=checklist.employee_id,
+            template_id=checklist.template_id,
+            status=OnboardingChecklist.Status.IN_PROGRESS,
+        ).exists()
+    ):
+        raise Conflict(_REOPEN_CONFLICT)
+    before = {"done": True, "not_needed": True, "reason": task.waive_reason}
+    task.done_at = task.done_by = task.waived_at = task.waived_by = None
+    task.waive_reason = ""
+    task.save()
+    record(
+        module=MODULE,
+        action="onboarding_task.needed_again",
+        entity_type="hr.onboarding_task",
+        entity_id=task.pk,
+        actor=actor,
+        before=before,
+        after={"done": False, "not_needed": False},
+        context=context,
+    )
+    _refresh_status(checklist, actor)
+    sync_automatic_tasks(checklist.employee_id, actor=actor)
+    task.refresh_from_db()
     return task
 
 
@@ -721,6 +819,7 @@ def sync_automatic_tasks(employee_id: Any, *, actor: Actor = SYSTEM_ACTOR) -> in
         kind__in=AUTOMATIC_KINDS,
         checklist__employee_id=employee_id,
         checklist__status="in_progress",
+        waived_at__isnull=True,
     ).exists():
         return 0
     try:
@@ -737,7 +836,9 @@ def sync_automatic_tasks(employee_id: Any, *, actor: Actor = SYSTEM_ACTOR) -> in
         )
         evidence = _Evidence(employee)
         for checklist in checklists:
-            for task in checklist.tasks.select_for_update().filter(kind__in=AUTOMATIC_KINDS):
+            for task in checklist.tasks.select_for_update().filter(
+                kind__in=AUTOMATIC_KINDS, waived_at__isnull=True
+            ):
                 satisfied = evidence.satisfies(task)
                 if satisfied == (task.done_at is not None):
                     continue
@@ -822,7 +923,7 @@ def evidence_for(tasks: list[OnboardingTask]) -> dict[Any, dict[str, Any]]:
     """The records that finished each done task, read in bulk: ``equipment`` (the item),
     ``account_email``, ``document`` (the document). Whether the viewer may see them is for the
     API to decide. Tasks that are open or manual have no entry."""
-    done = [t for t in tasks if t.done_at is not None]
+    done = [t for t in tasks if t.done_at is not None and t.waived_at is None]
     result: dict[Any, dict[str, Any]] = {}
     employee_ids = {t.checklist.employee_id for t in done if t.kind in AUTOMATIC_KINDS}
     if not employee_ids:

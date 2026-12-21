@@ -170,6 +170,8 @@ export type HrTaskRow = {
   done_at: string | null;
   done_by: PersonLabel | null;
   note: string;
+  /** HR closed the task as not needed for this employee (equipment and account tasks). */
+  not_needed?: { at: string; by: PersonLabel | null; reason: string } | null;
   employee?: { id: string; employee_code?: string; full_name?: string };
 };
 export type HrChecklist = {

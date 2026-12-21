@@ -1873,6 +1873,9 @@ export type HrOnboardingTask = {
     evidence: {
         [key: string]: unknown;
     } | null;
+    not_needed: {
+        [key: string]: unknown;
+    } | null;
 };
 
 export type HrOnboardingTemplate = {
@@ -2693,6 +2696,8 @@ export type PatchedHrOnboardingTaskWrite = {
     done?: boolean;
     note?: string;
     file_id?: string | null;
+    not_needed?: boolean;
+    reason?: string;
 };
 
 export type PatchedHrOnboardingTemplateWrite = {

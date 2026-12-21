@@ -290,6 +290,13 @@ class OnboardingTask(BaseModel):
         "accounts.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
     )
     note = models.CharField(max_length=500, blank=True, default="")
+    # An equipment or account task HR closed as "not needed for this employee": done_at is set
+    # too, so the checklist can finish; the automatic settling leaves such a task alone.
+    waived_at = models.DateTimeField(null=True, blank=True)
+    waived_by = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    waive_reason = models.CharField(max_length=500, blank=True, default="", db_default="")
     # Reminders already sent (the due-soon notice once; the overdue notice once a day, at most 3).
     due_reminded_on = models.DateField(null=True, blank=True)
     overdue_reminders = models.PositiveSmallIntegerField(default=0, db_default=0)

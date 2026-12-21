@@ -312,6 +312,8 @@ _TaskWrite = inline_serializer(
         "done": serializers.BooleanField(required=False),
         "note": serializers.CharField(required=False),
         "file_id": serializers.UUIDField(required=False, allow_null=True),
+        "not_needed": serializers.BooleanField(required=False),
+        "reason": serializers.CharField(required=False),
     },
 )
 _Equipment = inline_serializer(
@@ -363,6 +365,7 @@ _Task = inline_serializer(
         "document_type": serializers.DictField(allow_null=True),
         "equipment_kind": serializers.CharField(),
         "evidence": serializers.DictField(allow_null=True),
+        "not_needed": serializers.DictField(allow_null=True),
     },
 )
 
@@ -1392,6 +1395,15 @@ def task_body(
         ),
         "equipment_kind": task.equipment_kind,
         "evidence": (evidence or {}).get(task.pk),
+        "not_needed": (
+            {
+                "at": task.waived_at,
+                "by": person(task.waived_by_id),
+                "reason": task.waive_reason,
+            }
+            if task.waived_at
+            else None
+        ),
     }
 
 
@@ -1463,7 +1475,7 @@ def _checklist_labels(rows: list[OnboardingChecklist]) -> dict[Any, str]:
     ids: set[Any] = set()
     for c in rows:
         for t in c.tasks.all():
-            ids.update(i for i in (t.assignee_user_id, t.done_by_id) if i)
+            ids.update(i for i in (t.assignee_user_id, t.done_by_id, t.waived_by_id) if i)
     return user_labels(ids)
 
 
@@ -1647,7 +1659,9 @@ class TaskView(_Onboarding):
             manages=_manages(request, task_id),
             actor=actor(request),
         )
-        labels = user_labels({i for i in (task.assignee_user_id, task.done_by_id) if i})
+        labels = user_labels(
+            {i for i in (task.assignee_user_id, task.done_by_id, task.waived_by_id) if i}
+        )
         proofs = _evidence_bodies(request, [task])
         result = task_body(task, labels, history.today(), proofs)
         result["employee"] = _employee_ref(task.checklist.employee)
@@ -1684,7 +1698,9 @@ class MyTasksView(_Onboarding):
         rows = onboarding.my_tasks(request.user, include_done=bool_param(found, "include_done"))
         if onboarding.settle_account_tasks(rows, actor=actor(request)):
             rows = onboarding.my_tasks(request.user, include_done=bool_param(found, "include_done"))
-        labels = user_labels({i for t in rows for i in (t.assignee_user_id, t.done_by_id) if i})
+        labels = user_labels(
+            {i for t in rows for i in (t.assignee_user_id, t.done_by_id, t.waived_by_id) if i}
+        )
         today = history.today()
         out = []
         proofs = _evidence_bodies(request, rows)

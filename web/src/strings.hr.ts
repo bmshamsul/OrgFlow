@@ -432,4 +432,20 @@ export const hrStrings = {
   hrTaskDoneNote: "Note: {note}",
   hrTaskDoneAuto: "Done automatically",
   hrMarkDoneShort: "Mark done",
+
+  // closing a task as not needed for this employee
+  hrNotNeeded: "Not needed",
+  hrNotNeededNamed: "Not needed for this employee: {task}",
+  hrNotNeededTitle: "{task}: not needed for this employee",
+  hrNotNeededHelp:
+    "HR can close this task when the person does not need it. It is recorded with your name.",
+  hrNotNeededReason: "Why is it not needed?",
+  hrNotNeededReasonHelp: "A short reason for the record, up to 500 characters.",
+  hrNotNeededReasonRequired: "Say why it is not needed.",
+  hrNotNeededConfirm: "Close as not needed",
+  hrTaskNotNeeded: "Not needed for this employee",
+  hrTaskNotNeededReason: "Reason: {reason}",
+  hrTaskNotNeededBy: "Closed by {name} on {date}",
+  hrNeededAgain: "Needed after all",
+  hrNeededAgainNamed: "Needed after all: {task}",
 } as const;

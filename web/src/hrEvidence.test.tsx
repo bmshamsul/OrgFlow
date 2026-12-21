@@ -349,6 +349,80 @@ describe("tasks that finish by evidence", () => {
   });
 });
 
+describe("closing a task as not needed", () => {
+  it("needs a reason, then sends it", async () => {
+    const calls = arrange(meOf(HR), [
+      task({ id: "k5", title: "Prepare a laptop", equipment_kind: "" }),
+    ]);
+    server.use(
+      http.patch("*/api/v1/hr/onboarding/tasks/:id", async ({ request, params }) => {
+        calls.push({ method: "PATCH", path: String(params.id), body: await request.json() });
+        return HttpResponse.json(task({ id: "k5" }));
+      }),
+    );
+    renderApp("/employees/e1?tab=onboarding");
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Not needed for this employee: Prepare a laptop" }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Prepare a laptop: not needed for this employee",
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close as not needed" }));
+    expect(await within(dialog).findByText("Say why it is not needed.")).toBeTruthy();
+    expect(calls).toHaveLength(0);
+    fireEvent.change(within(dialog).getByLabelText("Why is it not needed?"), {
+      target: { value: "Uses a shared kiosk" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close as not needed" }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]?.body).toEqual({ not_needed: true, reason: "Uses a shared kiosk" });
+  });
+
+  it("shows the reason and who closed it, and HR can reverse it", async () => {
+    const calls = arrange(meOf(HR), [
+      task({
+        id: "k5",
+        title: "Prepare a laptop",
+        done_at: "2026-12-02T08:00:00Z",
+        done_by: { id: "u1", display_name: "Hana HR" },
+        not_needed: {
+          at: "2026-12-02T08:00:00Z",
+          by: { id: "u1", display_name: "Hana HR" },
+          reason: "Uses a shared kiosk",
+        },
+      }),
+    ]);
+    server.use(
+      http.patch("*/api/v1/hr/onboarding/tasks/:id", async ({ request, params }) => {
+        calls.push({ method: "PATCH", path: String(params.id), body: await request.json() });
+        return HttpResponse.json(task({ id: "k5" }));
+      }),
+    );
+    renderApp("/employees/e1?tab=onboarding");
+    expect(await screen.findByText("Reason: Uses a shared kiosk")).toBeTruthy();
+    expect(screen.getByText(/Closed by Hana HR/)).toBeTruthy();
+    expect(screen.queryByText("Done automatically")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Needed after all: Prepare a laptop" }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]?.body).toEqual({ not_needed: false });
+  });
+
+  it("is not offered on a document task", async () => {
+    arrange(meOf(HR), [
+      task({
+        id: "k6",
+        title: "Collect the contract",
+        kind: "document",
+        equipment_kind: "",
+        document_type: { id: "t1", name: "Signed employment contract" },
+      }),
+    ]);
+    renderApp("/employees/e1?tab=onboarding");
+    await screen.findAllByText("Collect the contract");
+    expect(screen.queryByRole("button", { name: /Not needed for this employee/ })).toBeNull();
+  });
+});
+
 describe("template editor", () => {
   it("chooses what finishes a task and the document type or equipment kind", async () => {
     const posted: unknown[] = [];

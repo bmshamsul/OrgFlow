@@ -506,3 +506,93 @@ def test_a_converted_running_task_finishes_by_evidence(hw: HrWorld) -> None:
     hw.client("bob").post(equipment_url(hw, "dina"), LAPTOP, format="json")
     assert done_by_title(hw, "dina")["Prepare a laptop"]["done_at"] is not None
     assert EmployeeEquipment.objects.count() == 1
+
+
+# --- "not needed for this employee" (PO decision 2026-12-21 08:52) -------------------------------
+
+
+def _waive(hw: HrWorld, task: OnboardingTask, body: dict[str, Any], who: str = "bob") -> Any:
+    return hw.client(who).patch(f"{V}hr/onboarding/tasks/{task.pk}", body, format="json")
+
+
+@pytest.mark.parametrize("kind", ["equipment", "account"])
+def test_hr_closes_a_task_as_not_needed_with_a_reason_and_can_undo_it(
+    hw: HrWorld, kind: str
+) -> None:
+    staff(hw)
+    checklist_for(
+        hw,
+        "fin",
+        [{"title": "Thing", "assignee_rule": "hr", "kind": kind, "equipment_kind": ""}],
+    )
+    task = OnboardingTask.objects.get()
+    assert _waive(hw, task, {"not_needed": True}).status_code == 400
+    blank = _waive(hw, task, {"not_needed": True, "reason": "   "})
+    assert blank.status_code == 400
+    assert blank.json()["error"]["details"][0]["code"] == "REASON_REQUIRED"
+    ok = _waive(hw, task, {"not_needed": True, "reason": "Works from a shared kiosk"})
+    assert ok.status_code == 200, ok.content
+    shown = ok.json()["not_needed"]
+    assert shown["reason"] == "Works from a shared kiosk" and shown["by"] is not None
+    assert ok.json()["done_at"] is not None
+    # the checklist can finish without the laptop / account
+    assert OnboardingChecklist.objects.get().status == "complete"
+    assert AuditEntry.objects.filter(action="onboarding_task.not_needed").count() == 1
+    # evidence appearing later does not touch a waived task, and reads leave it alone
+    assert done_by_title(hw, "fin")["Thing"]["not_needed"]["reason"]
+    again = _waive(hw, task, {"not_needed": True, "reason": "x"})
+    assert again.status_code == 409
+    back = _waive(hw, task, {"not_needed": False})
+    assert back.status_code == 200, back.content
+    assert back.json()["not_needed"] is None and back.json()["done_at"] is None
+    assert OnboardingChecklist.objects.get().status == "in_progress"
+    assert AuditEntry.objects.filter(action="onboarding_task.needed_again").count() == 1
+    assert _waive(hw, task, {"not_needed": False}).status_code == 409
+
+
+def test_not_needed_is_for_hr_and_for_equipment_and_account_tasks_only(hw: HrWorld) -> None:
+    staff(hw)
+    checklist_for(
+        hw,
+        "dina",
+        [
+            {"title": "Laptop", "assignee_rule": "line_manager", "kind": "equipment"},
+            {"title": "Manual", "assignee_rule": "hr"},
+        ],
+    )
+    laptop = OnboardingTask.objects.get(title="Laptop")
+    manual = OnboardingTask.objects.get(title="Manual")
+    refused = _waive(hw, manual, {"not_needed": True, "reason": "No"})
+    assert refused.status_code == 400
+    assert refused.json()["error"]["details"][0]["code"] == "NOT_WAIVABLE"
+    mixed = _waive(hw, laptop, {"not_needed": True, "reason": "No", "note": "x"})
+    assert mixed.status_code == 400
+    # a person who may act on the task but does not manage onboarding is refused (403)
+    laptop.assignee_user = hw.user("carol")
+    laptop.save()
+    assert _waive(hw, laptop, {"not_needed": True, "reason": "No"}, who="carol").status_code == 403
+    # a person outside the task is told nothing (404)
+    assert _waive(hw, laptop, {"not_needed": True, "reason": "No"}, who="dina").status_code == 404
+
+
+def test_a_waived_task_is_not_settled_by_evidence_and_is_not_marked_done_again(
+    hw: HrWorld,
+) -> None:
+    staff(hw)
+    checklist_for(
+        hw,
+        "dina",
+        [
+            {"title": "Laptop", "assignee_rule": "hr", "kind": "equipment"},
+            {"title": "Other", "assignee_rule": "hr"},
+        ],
+    )
+    task = OnboardingTask.objects.get(title="Laptop")
+    assert _waive(hw, task, {"not_needed": True, "reason": "Uses own device"}).status_code == 200
+    hw.client("bob").post(equipment_url(hw, "dina"), LAPTOP, format="json")
+    shown = done_by_title(hw, "dina")["Laptop"]
+    assert shown["not_needed"]["reason"] == "Uses own device"
+    assert shown["evidence"] is None  # the waiver stands; the record is on the Equipment tab
+    # undoing the waiver lets the evidence settle the task
+    assert _waive(hw, task, {"not_needed": False}).status_code == 200
+    assert done_by_title(hw, "dina")["Laptop"]["done_at"] is not None

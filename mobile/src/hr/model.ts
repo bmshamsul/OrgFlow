@@ -230,6 +230,8 @@ export type OnboardingTask = {
   done_at: string | null;
   done_by: Person | null;
   note: string;
+  /** HR closed the task as not needed for this employee (equipment and account tasks). */
+  not_needed?: { at: string; by: Person | null; reason: string } | null;
 };
 
 export type Checklist = {

@@ -1878,6 +1878,42 @@ describe("tasks that finish by evidence", () => {
     expect(fake.calls("POST", /equipment$/)[0]?.body).toMatchObject({ kind: "laptop" });
   });
 
+  it("closes an equipment task as not needed with a reason, and takes it back", async () => {
+    arrange([
+      task("n1", "Prepare a laptop", { kind: "equipment", equipment_kind: "laptop" }),
+      task("n2", "Create the sign-in account", {
+        kind: "account",
+        done_at: "2026-12-02T08:00:00Z",
+        done_by: { id: "u1", display_name: "Hana HR" },
+        not_needed: {
+          at: "2026-12-02T08:00:00Z",
+          by: { id: "u1", display_name: "Hana HR" },
+          reason: "Works from a kiosk",
+        },
+      }),
+    ]);
+    await open();
+    expect(await screen.findByText(/Reason: Works from a kiosk/)).toBeTruthy();
+    expect(screen.queryByTestId("hr-task-notneeded-n2")).toBeNull();
+    await fireEvent.press(screen.getByTestId("hr-task-notneeded-n1"));
+    // the reason is required: the sheet refuses to send without it
+    await fireEvent.press(await screen.findByTestId("hr-notneeded-save"));
+    expect(await screen.findByText("Say why it is not needed.")).toBeTruthy();
+    expect(fake.calls("PATCH", /onboarding\/tasks\/n1$/)).toHaveLength(0);
+    await fireEvent.changeText(screen.getByTestId("hr-notneeded-reason"), "Uses own device");
+    await fireEvent.press(screen.getByTestId("hr-notneeded-save"));
+    await waitFor(() => expect(fake.calls("PATCH", /onboarding\/tasks\/n1$/)).toHaveLength(1));
+    expect(fake.calls("PATCH", /onboarding\/tasks\/n1$/)[0]?.body).toEqual({
+      not_needed: true,
+      reason: "Uses own device",
+    });
+    await fireEvent.press(screen.getByTestId("hr-task-neededagain-n2"));
+    await waitFor(() => expect(fake.calls("PATCH", /onboarding\/tasks\/n2$/)).toHaveLength(1));
+    expect(fake.calls("PATCH", /onboarding\/tasks\/n2$/)[0]?.body).toEqual({
+      not_needed: false,
+    });
+  });
+
   it("links an account task to the Access tab and shows the e-mail when done", async () => {
     arrange([
       task("b1", "Create the sign-in account", { kind: "account" }),

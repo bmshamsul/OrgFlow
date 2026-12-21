@@ -1311,6 +1311,11 @@ test("an administrator turns HR on and adds a required onboarding field, a docum
     .getByLabel("What finishes task 3", { exact: true })
     .selectOption({ label: "A document is uploaded" });
   await pick(dialog, "Document type (task 3)", "Certificate");
+  await dialog.getByRole("button", { name: "Add task" }).click();
+  await dialog.getByLabel("Task 4 title", { exact: true }).fill("Create the sign-in account");
+  await dialog
+    .getByLabel("What finishes task 4", { exact: true })
+    .selectOption({ label: "The employee has a sign-in account" });
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Template added")).toBeVisible();
   await expect(
@@ -1358,7 +1363,7 @@ test("HR adds an employee, must fill the new field, and the profile shows it wit
   await hr.getByRole("tab", { name: "Onboarding" }).click();
   const checklist = hr.getByRole("region", { name: "Standard onboarding" });
   await expect(checklist.locator("strong", { hasText: "Prepare a laptop" })).toBeVisible();
-  await expect(checklist.getByText(/0 of 3 done/)).toBeVisible();
+  await expect(checklist.getByText(/0 of 4 done/)).toBeVisible();
   // No done button for a task that finishes by evidence.
   await expect(checklist.getByRole("button", { name: /Mark Prepare a laptop done/ })).toHaveCount(
     0,
@@ -1375,7 +1380,7 @@ test("HR adds an employee, must fill the new field, and the profile shows it wit
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(hr.getByText("Equipment recorded")).toBeVisible();
   await expect(checklist.getByText(`Dell Latitude 5440 · DL-${run}`)).toBeVisible();
-  await expect(checklist.getByText(/1 of 3 done/)).toBeVisible();
+  await expect(checklist.getByText(/1 of 4 done/)).toBeVisible();
 
   // The same serial cannot go to a second person while it is out.
   await hr.getByRole("tab", { name: "Equipment" }).click();
@@ -1401,7 +1406,7 @@ test("HR adds an employee, must fill the new field, and the profile shows it wit
   await dialog.getByRole("button", { name: "Mark done" }).click();
   await expect(hr.getByText("Task updated")).toBeVisible();
   await expect(checklist.getByText("Note: Coffee with the team lead")).toBeVisible();
-  await expect(checklist.getByText(/2 of 3 done/)).toBeVisible();
+  await expect(checklist.getByText(/2 of 4 done/)).toBeVisible();
 
   // The signed contract is uploaded from its task, with the type already chosen.
   await checklist.getByRole("button", { name: /Upload.*Collect the signed contract/ }).click();
@@ -1412,8 +1417,26 @@ test("HR adds an employee, must fill the new field, and the profile shows it wit
   await expect(dialog.getByText("safety.pdf").first()).toBeVisible();
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(hr.getByText("Document added")).toBeVisible();
-  await expect(checklist.getByText(/3 of 3 done/)).toBeVisible();
+  await expect(checklist.getByText(/3 of 4 done/)).toBeVisible();
   await expect(checklist.getByRole("button", { name: /safety\.pdf/ }).first()).toBeVisible();
+  await expectAccessible(hr);
+
+  // A person who will not sign in: HR closes the account task as not needed, with a reason.
+  await checklist
+    .getByRole("button", { name: "Not needed for this employee: Create the sign-in account" })
+    .click();
+  dialog = hr.getByRole("dialog", {
+    name: "Create the sign-in account: not needed for this employee",
+  });
+  await dialog.getByRole("button", { name: "Close as not needed" }).click();
+  await expect(dialog.getByText("Say why it is not needed.")).toBeVisible();
+  await expectAccessible(hr);
+  await dialog
+    .getByLabel("Why is it not needed?", { exact: true })
+    .fill("Works from the shared kiosk");
+  await dialog.getByRole("button", { name: "Close as not needed" }).click();
+  await expect(checklist.getByText("Reason: Works from the shared kiosk")).toBeVisible();
+  await expect(checklist.getByText(/4 of 4 done/)).toBeVisible();
   await expectAccessible(hr);
   await hr.context().close();
 });

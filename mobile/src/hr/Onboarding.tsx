@@ -65,7 +65,14 @@ export function taskSubtitle(task: OnboardingTask, withEmployee = false): string
     task.due_on ? t("hrTaskDue", { date: longDay(task.due_on) ?? "" }) : "",
     task.overdue ? t("hrTaskOverdue") : "",
     task.done_at && task.done_by ? t("hrTaskDoneBy", { name: task.done_by.display_name }) : "",
-    task.done_at && automatic ? t("hrEvDoneAuto") : "",
+    task.done_at && automatic && !task.not_needed ? t("hrEvDoneAuto") : "",
+    task.not_needed
+      ? [
+          t("hrEvTaskNotNeeded"),
+          t("hrEvTaskNotNeededReason", { reason: task.not_needed.reason }),
+          t("hrEvTaskNotNeededBy", { name: task.not_needed.by?.display_name ?? "" }),
+        ].join(" · ")
+      : "",
     // A plain task keeps the note it was marked done with.
     task.note && !automatic ? t("hrEvNoteLine", { note: task.note }) : "",
   ];
@@ -150,6 +157,80 @@ function DoneSheet({
           disabled={uploading}
           onPress={() => void save()}
           testID="hr-done-save"
+        />
+      </View>
+    </FormSheet>
+  );
+}
+
+/** HR closes an equipment or account task as not needed; the reason is required. */
+function NotNeededSheet({
+  task,
+  onClose,
+  onDone,
+}: {
+  task: OnboardingTask;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  const [failure, setFailure] = useState<Outcome<unknown> | null>(null);
+  const fields = fieldErrors(failure);
+
+  async function save() {
+    if (!reason.trim()) {
+      setProblem(t("hrEvNotNeededReasonRequired"));
+      return;
+    }
+    setProblem("");
+    setBusy(true);
+    setFailure(null);
+    const result = await hrCall<OnboardingTask>(
+      hrOnboardingTaskUpdate({
+        path: { task_id: task.id },
+        body: { not_needed: true, reason: reason.trim() },
+      }),
+    );
+    setBusy(false);
+    if (!result.ok) {
+      setFailure(result);
+      return;
+    }
+    onDone();
+  }
+
+  return (
+    <FormSheet
+      visible
+      title={t("hrEvNotNeededTitle", { task: task.title })}
+      onClose={onClose}
+      testID="hr-notneeded-sheet"
+    >
+      <Txt variant="secondary" tone="secondary">
+        {t("hrEvNotNeededHelp")}
+      </Txt>
+      <TextField
+        label={t("hrEvNotNeededReason")}
+        helper={t("hrEvNotNeededReasonHelp")}
+        value={reason}
+        onChangeText={setReason}
+        maxLength={500}
+        error={problem || fields.reason}
+        testID="hr-notneeded-reason"
+      />
+      {failure && !failure.ok && Object.keys(fields).length === 0 ? (
+        <ErrorText testID="hr-notneeded-error">{errorText(failure)}</ErrorText>
+      ) : null}
+      <View style={styles.sheetActions}>
+        <Button label={t("cancel")} kind="text" fullWidth={false} onPress={onClose} />
+        <Button
+          label={t("hrEvNotNeededConfirm")}
+          fullWidth={false}
+          busy={busy}
+          onPress={() => void save()}
+          testID="hr-notneeded-save"
         />
       </View>
     </FormSheet>
@@ -378,6 +459,23 @@ function TaskRow({
 }) {
   const [busy, setBusy] = useState(false);
   const [marking, setMarking] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const { me } = useSession();
+  const waived = Boolean(task.not_needed);
+  const mayWaive =
+    hrAccess(me).manageOnboarding && (task.kind === "equipment" || task.kind === "account");
+  async function needAgain() {
+    setBusy(true);
+    const result = await hrCall<OnboardingTask>(
+      hrOnboardingTaskUpdate({ path: { task_id: task.id }, body: { not_needed: false } }),
+    );
+    setBusy(false);
+    if (!result.ok) {
+      onFail(errorText(result));
+      return;
+    }
+    onChanged();
+  }
   if (task.kind && task.kind !== "manual")
     return (
       <View testID={`hr-task-${task.id}`}>
@@ -390,11 +488,51 @@ function TaskRow({
             .filter(Boolean)
             .join(" · ")}
           trailing={
-            task.done_at ? <StatusPill label={t("hrReqItemDone")} tone="success" /> : undefined
+            task.done_at ? (
+              <StatusPill
+                label={waived ? t("hrEvNotNeeded") : t("hrReqItemDone")}
+                tone={waived ? "neutral" : "success"}
+              />
+            ) : undefined
           }
           chevron={false}
         />
-        <Evidence task={task} employeeId={employeeId} onChanged={onChanged} onFail={onFail} />
+        {waived ? null : (
+          <Evidence task={task} employeeId={employeeId} onChanged={onChanged} onFail={onFail} />
+        )}
+        {mayWaive && !task.done_at ? (
+          <View style={styles.evidence}>
+            <Button
+              label={t("hrEvNotNeeded")}
+              kind="outlined"
+              fullWidth={false}
+              onPress={() => setClosing(true)}
+              testID={`hr-task-notneeded-${task.id}`}
+            />
+          </View>
+        ) : null}
+        {mayWaive && waived ? (
+          <View style={styles.evidence}>
+            <Button
+              label={t("hrEvNeededAgain")}
+              kind="outlined"
+              fullWidth={false}
+              busy={busy}
+              onPress={() => void needAgain()}
+              testID={`hr-task-neededagain-${task.id}`}
+            />
+          </View>
+        ) : null}
+        {closing ? (
+          <NotNeededSheet
+            task={task}
+            onClose={() => setClosing(false)}
+            onDone={() => {
+              setClosing(false);
+              onChanged();
+            }}
+          />
+        ) : null}
       </View>
     );
   async function reopen() {

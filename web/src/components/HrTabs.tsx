@@ -16,6 +16,7 @@ import {
 } from "@orgflow/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  Ban,
   CalendarClock,
   CircleCheck,
   FilePlus,
@@ -566,6 +567,80 @@ function useTaskToggle() {
   });
 }
 
+function useNotNeeded() {
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: string; not_needed: boolean; reason?: string }) =>
+      call(
+        hrOnboardingTaskUpdate({
+          path: { task_id: v.id },
+          body: {
+            not_needed: v.not_needed,
+            ...(v.reason !== undefined ? { reason: v.reason } : {}),
+          },
+        }),
+      ),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["hr", "onboarding"] });
+      await queryClient.invalidateQueries({ queryKey: ["hr", "my-tasks"] });
+      toast(t("hrTaskUpdated"));
+    },
+  });
+}
+
+/** HR closes an equipment or account task as not needed; the reason is required. */
+function NotNeededDialog({
+  task,
+  busy,
+  error,
+  onConfirm,
+  onClose,
+}: {
+  task: HrTaskRow;
+  busy: boolean;
+  error: unknown;
+  onConfirm: (reason: string) => void;
+  onClose: () => void;
+}) {
+  const [reason, setReason] = useState("");
+  const [problem, setProblem] = useState<string>();
+  return (
+    <Modal open title={t("hrNotNeededTitle", { task: task.title })} onClose={onClose}>
+      <form
+        noValidate
+        className="form-stack"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!reason.trim()) {
+            setProblem(t("hrNotNeededReasonRequired"));
+            return;
+          }
+          setProblem(undefined);
+          onConfirm(reason.trim());
+        }}
+      >
+        <p className="muted">{t("hrNotNeededHelp")}</p>
+        <ErrorBanner error={error instanceof ApiError && error.details.length ? null : error} />
+        <TextArea
+          label={t("hrNotNeededReason")}
+          hint={t("hrNotNeededReasonHelp")}
+          value={reason}
+          maxLength={500}
+          onChange={(event) => setReason(event.target.value)}
+          error={problem ?? fieldError(error, "reason")}
+        />
+        <div className="dialog-actions">
+          <Button onClick={onClose}>{t("cancel")}</Button>
+          <Button kind="primary" type="submit" icon={Ban} busy={busy}>
+            {t("hrNotNeededConfirm")}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
 /** Marking a plain task done needs a short note and may carry a file as evidence. */
 function DoneDialog({
   task,
@@ -790,6 +865,12 @@ function TaskRow({
   const [marking, setMarking] = useState(false);
   const [markError, setMarkError] = useState<unknown>(null);
   const [sending, setSending] = useState(false);
+  const { me } = useSession();
+  const notNeeded = useNotNeeded();
+  const [closing, setClosing] = useState(false);
+  const waived = task.not_needed ?? null;
+  const mayWaive =
+    can(me, "hr.onboarding.manage") && (task.kind === "equipment" || task.kind === "account");
   async function confirm(note: string, fileId?: string) {
     setSending(true);
     setMarkError(null);
@@ -816,9 +897,22 @@ function TaskRow({
           {done && task.done_by ? (
             <span>{t("hrTaskDoneBy", { name: task.done_by.display_name })}</span>
           ) : null}
-          {done && automatic ? <span>{t("hrTaskDoneAuto")}</span> : null}
+          {done && automatic && !waived ? <span>{t("hrTaskDoneAuto")}</span> : null}
         </span>
-        {automatic ? <TaskEvidence task={task} employeeId={employeeId} done={done} /> : null}
+        {waived ? (
+          <span className="hr-task-evidence">
+            <span>{t("hrTaskNotNeeded")}</span>
+            <span>{t("hrTaskNotNeededReason", { reason: waived.reason })}</span>
+            <span className="muted">
+              {t("hrTaskNotNeededBy", {
+                name: waived.by?.display_name ?? "",
+                date: formatDate(waived.at),
+              })}
+            </span>
+          </span>
+        ) : automatic ? (
+          <TaskEvidence task={task} employeeId={employeeId} done={done} />
+        ) : null}
         {!automatic && done ? (
           <span className="hr-task-evidence">
             {task.note ? <span>{t("hrTaskDoneNote", { note: task.note })}</span> : null}
@@ -828,9 +922,26 @@ function TaskRow({
       </div>
       <div className="hr-task-state">
         {done ? (
-          <StatusPill tone="success">{t("hrTaskDone")}</StatusPill>
+          <StatusPill tone={waived ? "neutral" : "success"}>
+            {waived ? t("hrNotNeeded") : t("hrTaskDone")}
+          </StatusPill>
         ) : task.overdue ? (
           <StatusPill tone="danger">{t("hrTaskOverdue")}</StatusPill>
+        ) : null}
+        {mayWaive && !done ? (
+          <Button kind="ghost" icon={Ban} onClick={() => setClosing(true)}>
+            {t("hrNotNeededNamed", { task: task.title })}
+          </Button>
+        ) : null}
+        {mayWaive && waived ? (
+          <Button
+            kind="ghost"
+            icon={RotateCcw}
+            busy={notNeeded.isPending}
+            onClick={() => notNeeded.mutate({ id: task.id, not_needed: false })}
+          >
+            {t("hrNeededAgainNamed", { task: task.title })}
+          </Button>
         ) : null}
         {!automatic && mayAct ? (
           done ? (
@@ -849,6 +960,20 @@ function TaskRow({
           )
         ) : null}
       </div>
+      {closing ? (
+        <NotNeededDialog
+          task={task}
+          busy={notNeeded.isPending}
+          error={notNeeded.error}
+          onConfirm={(reason) =>
+            notNeeded.mutate(
+              { id: task.id, not_needed: true, reason },
+              { onSuccess: () => setClosing(false) },
+            )
+          }
+          onClose={() => setClosing(false)}
+        />
+      ) : null}
       {marking ? (
         <DoneDialog
           task={task}

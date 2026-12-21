@@ -369,4 +369,16 @@ export const hrEn = {
   hrEvDoneFile: "Attach a file (optional)",
   hrEvNoteLine: "Note: {note}",
   hrEvReopen: "Reopen",
+  hrEvNotNeeded: "Not needed",
+  hrEvNotNeededTitle: "{task}: not needed for this employee",
+  hrEvNotNeededHelp:
+    "HR can close this task when the person does not need it. It is recorded with your name.",
+  hrEvNotNeededReason: "Why is it not needed?",
+  hrEvNotNeededReasonHelp: "A short reason for the record, up to 500 characters.",
+  hrEvNotNeededReasonRequired: "Say why it is not needed.",
+  hrEvNotNeededConfirm: "Close as not needed",
+  hrEvTaskNotNeeded: "Not needed for this employee",
+  hrEvTaskNotNeededReason: "Reason: {reason}",
+  hrEvTaskNotNeededBy: "Closed by {name}",
+  hrEvNeededAgain: "Needed after all",
 } as const;

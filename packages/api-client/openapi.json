@@ -37077,6 +37077,11 @@
                         "type": "object",
                         "additionalProperties": {},
                         "nullable": true
+                    },
+                    "not_needed": {
+                        "type": "object",
+                        "additionalProperties": {},
+                        "nullable": true
                     }
                 },
                 "required": [
@@ -37093,6 +37098,7 @@
                     "evidence",
                     "id",
                     "kind",
+                    "not_needed",
                     "note",
                     "overdue",
                     "title"
@@ -39705,6 +39711,12 @@
                         "type": "string",
                         "format": "uuid",
                         "nullable": true
+                    },
+                    "not_needed": {
+                        "type": "boolean"
+                    },
+                    "reason": {
+                        "type": "string"
                     }
                 }
             },
