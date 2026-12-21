@@ -567,19 +567,16 @@ def _requester_users(found: Requisition) -> list[Any]:
 
 
 def _tell_fulfillers(found: Requisition) -> None:
-    from orgflow.modules.accounts.interface import active_users_holding, resolve
+    from orgflow.modules.accounts.interface import responsible_holders
 
     employee = find_employee(found.requester_id, include_inactive=True)
     if employee is None:
         return
-    # The link opens the requisition, which needs the view permission too (the screens and the
-    # detail route require it); someone who could only fulfil is not sent to a page that is closed.
-    holders = [
-        u.pk
-        for u in active_users_holding("requisitions.request.fulfil")
-        if resolve(u, "requisitions.request.fulfil").contains_employee(employee)
-        and resolve(u, "requisitions.request.view").contains_employee(employee)
-    ]
+    # Only the responsible fulfiller is told (the narrowest scope that holds the right, PO
+    # 2026-12-21 21:09). The link opens the requisition, which needs the view permission too.
+    holders = responsible_holders(
+        "requisitions.request.fulfil", employee, view_code="requisitions.request.view"
+    )
     notify(
         holders,
         source_module=MODULE,

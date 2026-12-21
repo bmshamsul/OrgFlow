@@ -32,8 +32,8 @@ from orgflow.common.errors import (
 from orgflow.modules.accounts.interface import (
     active_user_for_employee,
     active_users_for_employees,
-    active_users_holding,
     resolve,
+    responsible_holders,
     user_exists,
 )
 from orgflow.modules.audit.interface import SYSTEM_ACTOR, Actor, record
@@ -336,10 +336,9 @@ def _notify(recipients: list[Any], *, title: str, body: str, link: str, subject_
 
 
 def managers_of(employee: Employee) -> list[Any]:
-    """Active accounts whose ``hr.onboarding.manage`` scope reaches the employee."""
-    return [
-        u for u in active_users_holding(MANAGE) if resolve(u, MANAGE).contains_employee(employee)
-    ]
+    """Ids of the accounts responsible for the employee's onboarding: the narrowest scope that
+    holds ``hr.onboarding.manage`` and reaches them (never the employee)."""
+    return responsible_holders(MANAGE, employee)
 
 
 def _start(
@@ -429,7 +428,7 @@ def _tell_assignees(
         )
     if unassigned:
         _notify(
-            [u for u in managers_of(employee) if u.pk not in by_user],
+            [u for u in managers_of(employee) if u not in by_user],
             title="Onboarding to arrange",
             body=f"{body} ({unassigned} task{'s' if unassigned != 1 else ''} for HR)",
             link=f"/employees/{employee.pk}?tab=onboarding",

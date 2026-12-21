@@ -219,8 +219,7 @@ def _retry_after(value: str | None) -> float | None:
 def message(
     token: str, *, notification_id: str, link: str, title: str, body: str
 ) -> dict[str, Any]:
-    """The FCM message. It holds only the fixed text, the notification id and the in-app link
-    (BR-99): the app reads the real item after the person is signed in."""
+    """The FCM message: the text chosen by ``push.push_text``, the notification id and the link."""
     return {
         "message": {
             "token": token,

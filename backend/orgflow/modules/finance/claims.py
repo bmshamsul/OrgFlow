@@ -583,17 +583,12 @@ def adjust_levels(subject_id: str, levels: list[dict[str, Any]]) -> list[dict[st
 
 
 def _users_who_may_pay(claim: ExpenseClaim) -> list[Any]:
-    from orgflow.modules.accounts.interface import active_users_holding, resolve
+    from orgflow.modules.accounts.interface import responsible_holders
 
     employee = find_employee(claim.employee_id, include_inactive=True)
     if employee is None:
         return []
-    return [
-        u.pk
-        for u in active_users_holding("finance.reimbursement.manage")
-        if resolve(u, "finance.reimbursement.manage").contains_employee(employee)
-        and u.employee_id != claim.employee_id
-    ]
+    return responsible_holders("finance.reimbursement.manage", employee)
 
 
 def _claimant_users(claim: ExpenseClaim) -> list[Any]:

@@ -9,7 +9,12 @@ from orgflow.modules.accounts.access import (
     require_scope,
     scope,
 )
-from orgflow.modules.accounts.authorization import ScopeSet, holders_reaching, resolve
+from orgflow.modules.accounts.authorization import (
+    ScopeSet,
+    holders_reaching,
+    resolve,
+    responsible_holders,
+)
 from orgflow.modules.accounts.models import LoginEvent, User
 from orgflow.modules.accounts.roles import holds_owner
 from orgflow.modules.accounts.selectors import (
@@ -57,6 +62,7 @@ __all__ = [
     "active_users_with_role",
     "holders_reaching",
     "holds_owner",
+    "responsible_holders",
     "role_grants_permission",
     "role_is_administrator",
     "role_labels",

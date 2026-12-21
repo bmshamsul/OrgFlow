@@ -591,7 +591,7 @@ def test_a_muted_conversation_sends_no_notification(cw: CommWorld) -> None:
 
 
 def test_push_for_a_message_carries_no_text(cw: CommWorld) -> None:
-    """The push built from a messaging notification holds only ids (BR-99)."""
+    """The push built from a messaging notification holds no message text."""
     from orgflow.modules.notifications import push
 
     chat(cw, "alice", "carol")
@@ -601,7 +601,9 @@ def test_push_for_a_message_carries_no_text(cw: CommWorld) -> None:
     payload = push._message(
         notification, type("D", (), {"token": "t" * 30, "kind": "fcm", "platform": "android"})()
     )  # noqa: SLF001
-    assert "do not leak" not in repr(payload) and notification.title not in repr(payload)
+    assert "do not leak" not in repr(payload)
+    assert payload["title"] == notification.title  # who or where, never what
+    assert payload["body"] == push.MESSAGING_BODY
 
 
 # --- reports and moderation ---------------------------------------------------------------------

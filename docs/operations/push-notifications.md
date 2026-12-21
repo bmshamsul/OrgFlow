@@ -8,14 +8,16 @@ Expo account is needed.**
 ## What you get
 
 - The OrgFlow Android app can show a phone notification when something needs a person: an approval
-  waiting, a request decided, a reminder. The message always says only "You have a new notification".
-  It never carries the title or text of the notification, because titles can name people and a
-  message can appear on a locked screen. The text stays in the app (BR-99). Showing titles would need
-  your written acceptance (BR-99 says "unless the PO accepts richer content") and a code change; it is
-  not available.
+  waiting, a request decided, a reminder. Since 2026-12-21 (PO decision, decision register Part H,
+  row 21:09; supersedes the "fixed text" rule of DR-07 and BR-99) the phone shows the **same title and
+  body as the in-app notification**, cut at 100 characters (title) and 240 (body) with an ellipsis.
+  **Chat is the exception**: a push for a message shows only who or where ("New message from ...")
+  and the fixed text "Open OrgFlow to read it", never the message text. Only the person responsible
+  for the next step is notified (see `docs/testing/test-cases-notifications.md`), so the text on a
+  locked screen concerns that person.
 - The OrgFlow **server** sends each message to Google's FCM (HTTP v1 API) with a Google
   service-account key that lives on the server. The phone registers its native FCM token with the
-  server. Only the fixed text, the notification ID and an in-app link travel through Google.
+  server. The notification title and body (chat: no message text), the notification ID and an in-app link travel through Google.
 - The web app has no push. Its Notifications page shows whether push is on for the organization.
 - Check-in and check-out also read the phone's location (once, after an explanation), to flag a
   check-in away from the branch. This needs no credentials.
@@ -124,7 +126,7 @@ switches push off for the whole installation.
 1. On the server: `deploy/bin/orgflow-manage orgflow_verify_install` shows `PASS  push: through Firebase Cloud Messaging`. `WARN  push: off: no Firebase key file` means the key is missing or unusable (production would have refused to start on a bad key).
 2. Sign in on the phone with the new build. On the second app start OrgFlow explains push and asks; choose **Allow**, then accept the Android question. You can also use Me > Notifications on this phone > Push notifications.
 3. Cause a notification for that person, for example submit a leave request that names them as approver.
-4. The phone shows "OrgFlow: You have a new notification". Tapping it opens the request.
+4. The phone shows the notification's title and body (for example "Approval needed"). Tapping it opens the request.
 5. If nothing arrives: Settings > Background jobs lists failed jobs with the reason.
    - `Google refused the FCM service-account key` or `FCM refused the service-account credentials (401)`: the key is wrong or revoked.
    - `The Google token service is unavailable`: a short Google outage; the job retries by itself.

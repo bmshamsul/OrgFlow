@@ -115,4 +115,4 @@ Rules not listed here have not been decided. Do not infer them.
 | ID | Rule | Tag |
 |---|---|---|
 | BR-98 | Notifications for a disabled module are not created or delivered. | SPEC (derived from BR-12) |
-| BR-99 | A notification never exposes data the recipient could not read through the API (push payloads are minimal: type and id, with text fetched after authentication, unless the PO accepts richer content). | ASSUMPTION |
+| BR-99 | A notification never exposes data the recipient could not read through the API (a push carries the notification's own title and body, PO 2026-12-21 21:09; chat pushes never carry message text; only the person responsible is notified). | DECIDED |

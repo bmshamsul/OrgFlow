@@ -35,10 +35,10 @@ from orgflow.common.errors import (
 from orgflow.modules.accounts.interface import (
     active_user_for_employee,
     active_users_by_ids,
-    active_users_holding,
     active_users_with_role,
     holders_reaching,
     resolve,
+    responsible_holders,
     role_grants_permission,
     role_is_administrator,
     role_labels,
@@ -803,6 +803,20 @@ def _notify(
         return
 
 
+def _workflow_managers(request: ApprovalRequest) -> list[Any]:
+    """Who is told that a request has no approver: the responsible holders of the workflow
+    management right (the requester never; the Owner only when no one narrower holds it)."""
+    requester = request.requested_by
+    employee = (
+        find_employee(requester.employee_id, include_inactive=True)
+        if requester is not None and requester.employee_id
+        else None
+    )
+    return responsible_holders(
+        MANAGE, employee, exclude=[request.requested_by_id] if request.requested_by_id else []
+    )
+
+
 def _open_level(
     request: ApprovalRequest, order: int, *, actor: Actor, reason: str = "", quiet: bool = False
 ) -> None:
@@ -828,7 +842,7 @@ def _open_level(
         # BR-64: nobody can approve; the people who manage workflows are told. The text names no
         # person (administrators are not data viewers).
         _notify(
-            active_users_holding(MANAGE),
+            _workflow_managers(request),
             request,
             "approval.blocked",
             "A request has no approver",

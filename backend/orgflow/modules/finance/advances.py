@@ -194,19 +194,16 @@ def _money(advance: Advance) -> str:
 
 
 def _tell_payers(advance: Advance) -> None:
-    from orgflow.modules.accounts.interface import active_users_holding, resolve
+    from orgflow.modules.accounts.interface import responsible_holders
 
     employee = find_employee(advance.employee_id, include_inactive=True)
     if employee is None:
         return
-    # The link opens the advance, which needs the view permission too.
-    holders = [
-        u.pk
-        for u in active_users_holding("finance.advance.manage")
-        if resolve(u, "finance.advance.manage").contains_employee(employee)
-        and resolve(u, "finance.advance.view").contains_employee(employee)
-        and u.employee_id != advance.employee_id
-    ]
+    # Only the responsible payer is told. The link opens the advance, which needs the view
+    # permission too.
+    holders = responsible_holders(
+        "finance.advance.manage", employee, view_code="finance.advance.view"
+    )
     notify(
         holders,
         source_module=base.MODULE,

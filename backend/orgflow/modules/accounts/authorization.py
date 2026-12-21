@@ -288,6 +288,68 @@ def holders_reaching(role_id: Any, code: str | None, employee: Any) -> list[User
     return list(found.values())
 
 
+SCOPE_LEVEL = {"own": 0, "reports": 1, "department": 2, "branch": 3, "organization": 4}
+
+
+def responsible_holders(
+    code: str,
+    employee: Any,
+    *,
+    view_code: str | None = None,
+    exclude: Iterable[Any] = (),
+) -> list[uuid.UUID]:
+    """The accounts that are *responsible* for ``employee`` under permission ``code``: among the
+    active holders whose scope contains the employee, only those whose narrowest granting scope is
+    the narrowest level present (own < reports < department < branch < organization). A department
+    head is told before the branch manager, and the Owner or any organization-wide holder only when
+    nobody narrower holds the permission. The employee themself is never returned.
+
+    ``view_code`` adds a filter: the holder must also reach the employee with that permission (so
+    the notification link opens). It is applied before choosing the level. ``exclude`` lists user
+    ids never returned (the requester's account). Without an employee only organization-wide
+    holders count (permissions that belong to no person, such as managing workflows)."""
+    skip = {str(x) for x in exclude}
+    runtime = current()
+    if not runtime.registry.has_permission(code) or not runtime.state.is_module_enabled(
+        runtime.registry.permission(code)[0].key
+    ):
+        return []
+    candidates = list(
+        User.objects.filter(
+            is_active=True,
+            role_assignments__role__is_active=True,
+            role_assignments__role__grants__permission__code=code,
+        )
+        .distinct()
+        .select_related("employee")
+        .order_by("email")
+    )
+    levels: dict[uuid.UUID, int] = {}
+    for user in candidates:
+        if str(user.pk) in skip:
+            continue
+        if employee is not None and getattr(user, "employee_id", None) == employee.pk:
+            continue
+        if (
+            view_code is not None
+            and employee is not None
+            and not resolve(user, view_code).contains_employee(employee)
+        ):
+            continue
+        best: int | None = None
+        for grant in _grants_by_code(user).get(code, []):
+            scope = _scope_of(user, [grant])
+            if scope.all if employee is None else scope.contains_employee(employee):
+                level = SCOPE_LEVEL.get(grant.scope, 4)
+                best = level if best is None else min(best, level)
+        if best is not None:
+            levels[user.pk] = best
+    if not levels:
+        return []
+    narrowest = min(levels.values())
+    return [pk for pk, level in levels.items() if level == narrowest]
+
+
 def forget(user: User) -> None:
     """Drop the per-request cache (after a change made within the same request)."""
     for name in (_CACHE, _ASSIGNMENTS):
