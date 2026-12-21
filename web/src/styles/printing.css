@@ -83,3 +83,13 @@
   border-radius: var(--radius-control);
   background: #fff;
 }
+.prn-layout > *,
+.prn-form > *,
+.prn-preview > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.prn-logo-row,
+.prn-logo-actions {
+  position: relative;
+}

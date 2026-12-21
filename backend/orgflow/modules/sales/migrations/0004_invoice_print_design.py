@@ -11,7 +11,8 @@ GUARD = _previous.FORWARD.split("CREATE OR REPLACE FUNCTION sales_guard_invoice_
     "OR NEW.created_by_id IS DISTINCT FROM OLD.created_by_id\n"
     "    OR NEW.print_design_version IS DISTINCT FROM OLD.print_design_version)",
 )
-assert "print_design_version" in GUARD  # noqa: S101
+if "print_design_version" not in GUARD:
+    raise RuntimeError("the invoice guard of 0003 changed; update this migration")
 
 
 class Migration(migrations.Migration):

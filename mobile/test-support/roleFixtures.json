@@ -18,6 +18,10 @@
     },
     {
       "features": [],
+      "key": "printing"
+    },
+    {
+      "features": [],
       "key": "approvals"
     },
     {
@@ -176,7 +180,8 @@
         "people.employee.deactivate": ["organization"],
         "people.employee.transfer": ["organization"],
         "people.employee.update": ["organization"],
-        "people.employee.view": ["organization"]
+        "people.employee.view": ["organization"],
+        "printing.design.manage": ["organization"]
       }
     },
     "chairman": {
@@ -531,9 +536,12 @@
         "hr.document.manage": ["organization"],
         "hr.document.view": ["own", "organization"],
         "hr.document_private.view": ["organization"],
+        "hr.equipment.manage": ["organization"],
+        "hr.equipment.view": ["organization"],
         "hr.field.manage": ["organization"],
         "hr.history.manage": ["organization"],
         "hr.history.view": ["own", "department", "organization"],
+        "hr.note.manage": ["organization"],
         "hr.onboarding.manage": ["organization"],
         "hr.onboarding.view": ["own", "organization"],
         "hr.private.update": ["organization"],
@@ -599,7 +607,10 @@
         "forms.submission.create": ["own"],
         "hr.document.manage": ["organization"],
         "hr.document.view": ["own", "organization"],
+        "hr.equipment.manage": ["organization"],
+        "hr.equipment.view": ["organization"],
         "hr.history.view": ["own", "organization"],
+        "hr.note.manage": ["organization"],
         "hr.onboarding.manage": ["organization"],
         "hr.onboarding.view": ["own", "organization"],
         "hr.profile.update": ["organization"],
@@ -969,9 +980,12 @@
         "hr.document.manage": ["organization"],
         "hr.document.view": ["organization"],
         "hr.document_private.view": ["organization"],
+        "hr.equipment.manage": ["organization"],
+        "hr.equipment.view": ["organization"],
         "hr.field.manage": ["organization"],
         "hr.history.manage": ["organization"],
         "hr.history.view": ["organization"],
+        "hr.note.manage": ["organization"],
         "hr.onboarding.manage": ["organization"],
         "hr.onboarding.view": ["organization"],
         "hr.private.update": ["organization"],
@@ -1016,6 +1030,7 @@
         "people.employee.view": ["organization"],
         "people.employee.view_personal": ["organization"],
         "people.report.view": ["organization"],
+        "printing.design.manage": ["organization"],
         "projects.project.create": ["organization"],
         "projects.project.manage": ["organization"],
         "projects.project.view": ["organization"],

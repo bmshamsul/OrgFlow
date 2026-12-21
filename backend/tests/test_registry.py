@@ -129,7 +129,7 @@ def test_all_problems_are_reported_at_once() -> None:
 def test_production_registry() -> None:
     registry = current().registry
     kinds = {m.key: m.kind for m in registry}
-    platform = {"modules", "audit", "files", "notifications", "approvals", "jobs"}
+    platform = {"modules", "audit", "files", "notifications", "approvals", "jobs", "printing"}
     core = {"organization", "accounts", "people"}
     optional = {
         "hr",

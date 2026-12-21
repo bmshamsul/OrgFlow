@@ -525,8 +525,34 @@ PURPOSES = sorted(
 SELF_SERVICE_PURPOSES = frozenset({"hr.request_document", "hr.onboarding_evidence"})
 
 
+# The company logo belongs to installation-style configuration (``printing.design.manage`` is in the
+# Administrator baseline, ADR-012); it holds no business data, so the Administrator may upload it.
+MANAGEMENT_PURPOSES = frozenset({"printing.logo"})
+
+
 def test_the_list_of_purposes_is_complete() -> None:
-    assert set(PURPOSES) | SELF_SERVICE_PURPOSES == set(registered_purposes())
+    assert set(PURPOSES) | SELF_SERVICE_PURPOSES | MANAGEMENT_PURPOSES == set(registered_purposes())
+
+
+@pytest.mark.parametrize("purpose", sorted(MANAGEMENT_PURPOSES))
+def test_a_management_purpose_is_closed_without_the_management_right(purpose: str) -> None:
+    from orgflow.modules.files.policies import policy_for
+
+    c = _ctx()
+    policy = policy_for(purpose)
+    assert policy is not None and policy.attach_permission in ADMINISTRATOR_BASELINE
+    stranger = User.objects.create(email="stranger@example.invalid")
+    employee = User.objects.get(pk=c.w.users["bob"].pk)  # an ordinary employee
+    for who in (stranger, employee):
+        response = _client(who).post(
+            f"{V}files",
+            {"file": SimpleUploadedFile("a.pdf", PDF, "application/pdf"), "purpose": purpose},
+            format="multipart",
+        )
+        assert response.status_code == 403, (who.email, response.status_code)
+    for owner_type in ("x", "printing.design"):
+        assert not policy.can_read(stranger, owner_type, str(uuid.uuid4()))
+        assert not policy.can_read(employee, owner_type, str(uuid.uuid4()))
 
 
 @pytest.mark.parametrize("purpose", sorted(SELF_SERVICE_PURPOSES))

@@ -4050,6 +4050,7 @@ test("an administrator changes the print design and a new invoice carries it", a
 
   // The preview shows a sample of the chosen document and follows the unsaved form.
   const frame = admin.getByTestId("preview-frame");
+  await admin.getByLabel("Document", { exact: true }).selectOption({ label: "Invoice" });
   await expect(frame).toHaveAttribute("src", /\/api\/v1\/printing\/preview\?kind=sales\.invoice/);
   await admin.getByLabel("Accent colour, hex code").fill("#0F766E");
   await admin.getByLabel("Footer text").fill(PRINT_FOOTER);
