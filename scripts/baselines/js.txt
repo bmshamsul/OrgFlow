@@ -6,6 +6,7 @@
 @orgflow/mobile: @react-native/jest-preset@0.88.1
 @orgflow/mobile: @testing-library/react-native@14.1.1
 @orgflow/mobile: @types/react@19.3.3
+@orgflow/mobile: expo-audio@58.0.12
 @orgflow/mobile: expo-constants@58.0.16
 @orgflow/mobile: expo-document-picker@58.0.5
 @orgflow/mobile: expo-file-system@58.0.18
@@ -16,10 +17,13 @@
 @orgflow/mobile: expo-router@58.0.35
 @orgflow/mobile: expo-secure-store@58.0.4
 @orgflow/mobile: expo-sharing@58.0.24
+@orgflow/mobile: expo-video@58.0.14
 @orgflow/mobile: expo@58.1.2
 @orgflow/mobile: jest-expo@58.0.16
 @orgflow/mobile: jest@30.5.2
 @orgflow/mobile: lucide-react-native@1.91.0
+@orgflow/mobile: react-native-blob-util@1.2.0
+@orgflow/mobile: react-native-pdf@7.0.5
 @orgflow/mobile: react-native-safe-area-context@5.11.1
 @orgflow/mobile: react-native-screens@4.31.0
 @orgflow/mobile: react-native-svg@15.16.0

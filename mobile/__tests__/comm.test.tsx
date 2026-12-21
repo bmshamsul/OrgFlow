@@ -880,7 +880,7 @@ describe("documents", () => {
     await fireEvent.press(await screen.findByTestId("document-open"));
     await waitFor(() => expect(Sharing.shareAsync).toHaveBeenCalledTimes(1));
     expect((Sharing.shareAsync as unknown as jest.Mock).mock.calls[0]?.[0]).toContain(
-      `attachments/${DOC_ID}/leave-policy.pdf`,
+      `attachments/${DOC_ID}/leave-policy.docx`,
     );
     expect(fake.calls("GET", /documents\/documents\/[^/]+\/download\?version=2/)).toHaveLength(1);
   });
@@ -924,7 +924,40 @@ describe("documents", () => {
     expect(screen.queryByTestId("file-viewer")).toBeNull();
   });
 
-  it("offers neither a viewer nor a download for an open-only PDF the phone cannot show", async () => {
+  it("shows an open-only PDF inside the app with a watermark and no copy", async () => {
+    asUser(DOCS);
+    const pdf = {
+      name: "price-list.pdf",
+      content_type: "application/pdf",
+      previewable: true,
+      can_download: false,
+    };
+    fake.docDetail = documentDetail({
+      ...pdf,
+      versions: [
+        {
+          number: 2,
+          note: "",
+          uploaded_by: person(),
+          created_at: "2026-12-16T09:00:00Z",
+          size: 2048,
+          available: true,
+          ...pdf,
+        },
+      ],
+      can_edit: false,
+      can_delete: false,
+    });
+    await app();
+    await go(`/documents/document/${DOC_ID}`);
+    await fireEvent.press(await screen.findByTestId("document-open"));
+    expect(await screen.findByTestId("file-viewer-pdf")).toBeTruthy();
+    expect(await screen.findByTestId("file-viewer-watermark")).toBeTruthy();
+    expect(screen.queryByTestId("file-viewer-share")).toBeNull();
+    expect(fake.calls("GET", /\/download/)).toHaveLength(0);
+  });
+
+  it("offers neither a viewer nor a download for an open-only Word file", async () => {
     asUser(DOCS);
     const versions = (documentDetail().versions as { number: number }[]).map((v) => ({
       ...v,

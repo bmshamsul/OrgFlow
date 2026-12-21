@@ -98,9 +98,24 @@ export type FileInfo = {
   can_download?: boolean;
 };
 
-/** Only images can be shown inside the app today (no PDF, video or audio renderer is installed). */
+/** What the in-app viewer can show: images, PDF (react-native-pdf), video and audio (expo-video, expo-audio). */
+export type ViewKind = "image" | "pdf" | "video" | "audio";
+
+const VIEW_KINDS: [RegExp, ViewKind][] = [
+  [/^image\/(png|jpeg|gif|webp)$/i, "image"],
+  [/^application\/pdf$/i, "pdf"],
+  [/^video\/(mp4|webm)$/i, "video"],
+  [/^audio\/(mpeg|mp4|ogg|wav|x-wav|wave)$/i, "audio"],
+];
+
+export function viewKind(contentType: string | null | undefined): ViewKind | null {
+  const type = (contentType ?? "").split(";")[0].trim();
+  return VIEW_KINDS.find(([pattern]) => pattern.test(type))?.[1] ?? null;
+}
+
+/** The server marks the type as one it can show and the phone has a viewer for it. */
 export function canShowHere(file: Pick<FileInfo, "content_type" | "previewable">): boolean {
-  return file.previewable === true && /^image\/(png|jpeg|gif|webp)$/i.test(file.content_type ?? "");
+  return file.previewable === true && viewKind(file.content_type) !== null;
 }
 
 export function mimeOf(name: string, declared?: string | null): string {

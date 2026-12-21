@@ -23,8 +23,10 @@ PO decision 2026-12-20 (decision-register Part H, row 19:04, items 1 and 3). Acc
 | File type | Document or attachment the person may download | Open only (no download) |
 |---|---|---|
 | Image (PNG, JPEG, WebP) | opens in the app (tap to switch between fit and real size; no pinch zoom); "Share a copy" button | opens in the app **with the watermark**; no share button |
-| PDF, video, audio | downloaded and handed to the system sheet, as before (no PDF, video or audio viewer is installed; adding one needs a new library, which needs the PO's approval) | **cannot be shown on the phone yet**: the row says "You may open this file only in the app. This type cannot be shown on the phone yet; use the web." |
-| Word, Excel, text | downloaded and handed to the system sheet | the row says "You may open this file only in the app; this type cannot be shown." |
+| PDF | opens in the app (pages scroll, pinch or double tap to zoom, "Page n of m"); "Share a copy" button | opens in the app **with the watermark** over the pages; no share button |
+| Video (mp4, webm) | opens in the app with the native controls; "Share a copy" button | opens in the app with the watermark; no share button |
+| Audio (mp3, m4a, ogg, wav) | opens in the app with play/pause, a seek bar and the time; "Share a copy" button | same with the watermark; no share button |
+| Word, Excel, PowerPoint, text | downloaded and handed to the system sheet | the row says "You may open this file only in the app. This type cannot be shown on the phone; use the web." |
 
 ## Setup
 
@@ -76,12 +78,13 @@ Use the test build on the phone. Sign in as `store`, then `hr.officer`, then `hr
 | # | Account | Steps | Expected |
 |---|---|---|---|
 | D1 | `store` | Me > Communication > Documents > Open only trial > Scan > Open | The image opens in the app with the watermark text over it; no "Share a copy" button; Close returns to the document |
-| D2 | `store` | Open "Price list" (the PDF) | The Open button shows the message that it cannot be shown on the phone and offers no download; no request for the file is made |
-| D3 | `store` | Version rows of Price list | Pressing a version shows the same message |
+| D2 | `store` | Open "Price list" (the PDF) | The PDF opens in the app, pages scroll, double tap zooms in and out, pinch zooms, "Page 1 of n" changes while scrolling; the watermark stays over the pages; no "Share a copy"; only `/view` is requested, never `/download` |
+| D3 | `store` | Open "Plan" (the `.docx`) and a version row of Price list | Plan: the message that it cannot be shown on the phone, no download, no request for the file. A version row of the PDF opens in the viewer like D2 |
 | D4 | `hr.officer` | Open "Scan" | Image opens in the app without a watermark and with "Share a copy" |
-| D5 | `hr.officer` | Open "Price list" | The system share/open sheet appears, as before |
-| D6 | `dhaka.sales` | A leave application with an image attachment (approval screen or application detail) | The image opens in the app; a PDF attachment goes to the system sheet |
-| D7 | `store` | Close the viewer, then Me > Sign out | The cached copy of the image is gone (the viewer deletes it on close; sign-out deletes the rest) |
+| D5 | `hr.officer` | Open "Price list" | The PDF opens in the app without a watermark and with "Share a copy", which opens the system sheet |
+| D5a | `store`, `hr.officer` | Upload an `.mp4` and an `.mp3` into Open only trial (as `hr.head`), then open each | Video plays with the native controls (play, seek, full screen); audio plays and pauses, tapping the bar moves the position, the time reads `m:ss / m:ss`. `store` sees the watermark over both and no share button; `hr.officer` sees none and has the share button. Leaving the screen stops the sound |
+| D6 | `dhaka.sales` | A leave application with an image attachment (approval screen or application detail) | The image opens in the app; a PDF attachment opens in the app too |
+| D7 | `store` | Close the viewer, then Me > Sign out | The cached copy of the file (image, PDF, video or audio) is gone (the viewer deletes it on close; sign-out deletes the rest) |
 
 ## E. Server checks (for the person running the API)
 
@@ -128,4 +131,4 @@ Attachments and Documents now also accept GIF, MP4, WebM, MP3, M4A, OGG and WAV 
 | G4 | `accounts` | Payroll > Imports: choose an `.mp4` | Refused: only CSV or Excel |
 | G5 | any | Rename a `.exe` to `.mp4` and upload; upload an `.svg`; upload an `.mp4` renamed to `.pdf` | All refused ("type not allowed" or "file name does not match its content"); nothing is stored |
 | G6 | `hr.officer` | Upload a file over 10 MB (a long video) | Refused with the size message, as before |
-| G7 | Android, `store` | Attach a video or a sound file from the phone to a message | It uploads. Opening a video or sound on the phone offers the system sheet (no player is installed) |
+| G7 | Android, `store` | Attach a video or a sound file from the phone to a message | It uploads. (Opening it inside messages is not changed by this step) |

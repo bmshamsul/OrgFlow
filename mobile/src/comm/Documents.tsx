@@ -846,6 +846,7 @@ export function DocumentScreen() {
   const [viewing, setViewing] = useState<{
     number: number;
     name: string;
+    contentType: string;
     canDownload: boolean;
   } | null>(null);
   const { me } = useSession();
@@ -882,7 +883,7 @@ export function DocumentScreen() {
     const { number, name } = v;
     setProblem("");
     if (canShowHere(v)) {
-      setViewing({ number, name, canDownload: v.can_download });
+      setViewing({ number, name, contentType: v.content_type, canDownload: v.can_download });
       return;
     }
     if (!v.can_download) {
@@ -1065,7 +1066,7 @@ export function DocumentScreen() {
       </SectionCard>
       {viewing ? (
         <FileViewerModal
-          file={{ id: key, name: viewing.name }}
+          file={{ id: key, name: viewing.name, content_type: viewing.contentType }}
           source={{ kind: "document", version: viewing.number }}
           watermark={
             viewing.canDownload || !me

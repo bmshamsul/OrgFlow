@@ -437,7 +437,7 @@ describe("approvals", () => {
     expect(screen.queryByTestId("attachment-f1")).toBeNull();
   });
 
-  it("shows an image attachment inside the app and keeps a PDF that cannot be downloaded closed", async () => {
+  it("shows an image attachment inside the app and keeps a Word file that cannot be downloaded closed", async () => {
     const IMG = "00000000-0000-4000-8000-0000000000a1";
     const PDF = "00000000-0000-4000-8000-0000000000a2";
     fake.details.ar8 = approvalDetail("ar8", {
@@ -454,10 +454,10 @@ describe("approvals", () => {
           },
           {
             id: PDF,
-            name: "secret.pdf",
+            name: "secret.docx",
             size: 4096,
-            content_type: "application/pdf",
-            previewable: true,
+            content_type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            previewable: false,
             can_download: false,
           },
         ],
