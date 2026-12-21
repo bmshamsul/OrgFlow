@@ -5,6 +5,9 @@ folder itself when it has its own access, otherwise the nearest folder above tha
 folder always has its own). On the governing folder the level is the highest of:
 
 - its owner: manage;
+- a holder of the built-in Owner level: manage, on every folder, confidential ones included;
+- somebody whose reporting line the folder's owner is below (the owner's manager, and that
+  manager's manager, and so on): view;
 - an access entry that names the person, one of their departments (their own department or one
   above it, so a department entry reaches its sub-departments), their branch, an access level they
   hold, or everyone;
@@ -27,9 +30,10 @@ from typing import Any
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 
-from orgflow.modules.accounts.interface import resolve
+from orgflow.modules.accounts.interface import active_users_for_employees, holds_owner, resolve
 from orgflow.modules.documents.models import Document, DocumentVersion, Folder, FolderAccess
 from orgflow.modules.organization.interface import ancestor_ids
+from orgflow.modules.people.interface import reports_of
 
 MODULE = "documents"
 FOLDERS = "documents.folders"
@@ -72,6 +76,8 @@ class Access:
     _entries: dict[uuid.UUID, list[FolderAccess]] | None = None
     _who: dict[str, Any] | None = None
     _levels: dict[uuid.UUID, int] = field(default_factory=dict)
+    _owner: bool | None = None
+    _below: set[uuid.UUID] | None = None
 
     @property
     def tree(self) -> dict[uuid.UUID, Folder]:
@@ -108,6 +114,26 @@ class Access:
             }
         return self._who
 
+    @property
+    def is_owner(self) -> bool:
+        if self._owner is None:
+            self._owner = holds_owner(self.user)
+        return self._owner
+
+    @property
+    def below(self) -> set[uuid.UUID]:
+        """Ids of the accounts of everybody below this person in the reporting line (two queries,
+        once per ``Access``). Somebody who left, or has no account, owns nothing that counts."""
+        if self._below is None:
+            found: set[uuid.UUID] = set()
+            employee = getattr(self.user, "employee", None)
+            if employee is not None and employee.status == "active":
+                ids = reports_of(employee.pk)
+                if ids:
+                    found = {u.pk for u in active_users_for_employees(ids)}
+            self._below = found
+        return self._below
+
     def governing(self, folder_id: uuid.UUID) -> Folder | None:
         """The folder whose access applies to ``folder_id``."""
         seen: set[uuid.UUID] = set()
@@ -131,11 +157,11 @@ class Access:
 
     def _level_on(self, folder: Folder) -> int:
         user, who = self.user, self.who
-        if folder.owner_id == user.pk:
+        if folder.owner_id == user.pk or self.is_owner:
             return MANAGE
-        best = NONE
+        best = VIEW if folder.owner_id in self.below else NONE
         if folder.department_id is not None and folder.department_id in who["departments"]:
-            best = VIEW
+            best = max(best, VIEW)
         for row in self.entries.get(folder.pk, []):
             match = (
                 row.subject_kind == FolderAccess.Kind.EVERYONE

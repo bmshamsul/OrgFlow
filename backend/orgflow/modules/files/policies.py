@@ -30,6 +30,9 @@ class FileAccessPolicy:
     # whoever may read it may also download it (every module except Documents' "open only"
     # level). It is asked only after ``can_read`` said yes, so it can only narrow.
     can_download: Callable[[Any, str, str], bool] | None = None
+    # May GIF, video and audio files be uploaded for this purpose? Deliberately narrow purposes
+    # (payroll imports, payslips) say no.
+    allow_media: bool = True
 
 
 _policies: dict[str, FileAccessPolicy] = {}

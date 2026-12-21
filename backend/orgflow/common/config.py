@@ -30,7 +30,22 @@ _HOST = re.compile(
 )
 _IDENTIFIER = re.compile(r"[a-z_][a-z0-9_]{0,62}")
 _DEV_DEFAULT_HOSTS = ("localhost", "127.0.0.1")
-FILE_TYPES = ("pdf", "png", "jpeg", "webp", "docx", "xlsx", "txt")
+FILE_TYPES = (
+    "pdf",
+    "png",
+    "jpeg",
+    "webp",
+    "gif",
+    "docx",
+    "xlsx",
+    "txt",
+    "mp4",
+    "webm",
+    "mp3",
+    "m4a",
+    "ogg",
+    "wav",
+)
 DEFAULT_FILES_MAX_BYTES = 10 * 1024 * 1024
 MAX_FILES_MAX_BYTES = 100 * 1024 * 1024
 DEFAULT_UNATTACHED_COUNT = 20

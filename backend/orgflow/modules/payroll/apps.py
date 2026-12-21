@@ -18,6 +18,7 @@ class PayrollConfig(AppConfig):
                 attach_permission="payroll.run.finalize",
                 can_read=policies.can_read_payslip,
                 can_attach_to=policies.can_attach_payslip,
+                allow_media=False,
             ),
         )
         register_policy(
@@ -28,6 +29,7 @@ class PayrollConfig(AppConfig):
                 attach_permission="payroll.import.manage",
                 can_read=policies.can_read_import,
                 can_attach_to=policies.can_attach_import,
+                allow_media=False,
             ),
         )
 

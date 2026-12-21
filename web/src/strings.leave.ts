@@ -199,7 +199,7 @@ export const leaveStrings = {
   previewBalance: "Balance after, {year}: {after} days (now {before})",
   attachmentRequired: "Attachment (required)",
   attachmentOptional: "Attachment (optional)",
-  attachmentHint: "PDF, image, Word, Excel or text file, up to 10 MB.",
+  attachmentHint: "PDF, image, Word, Excel, text, video or audio file, up to 10 MB.",
   uploading: "Uploading…",
   removeAttachment: "Remove {name}",
   submitRequest: "Send request",

@@ -47,15 +47,23 @@ export async function purgeFileCache(): Promise<void> {
   }
 }
 
-/** What the server accepts for leave attachments: PDF, images, Word, Excel and text, 10 MB. */
+/** What the server accepts for attachments: PDF, images, Word, Excel, text, video and audio, 10 MB. */
 export const ATTACHMENT_TYPES = [
   "application/pdf",
   "image/png",
   "image/jpeg",
   "image/webp",
+  "image/gif",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   "text/plain",
+  "video/mp4",
+  "video/webm",
+  "audio/mpeg",
+  "audio/mp4",
+  "audio/ogg",
+  "audio/wav",
+  "audio/x-wav",
 ];
 
 const MIME_BY_EXTENSION: Record<string, string> = {
@@ -64,6 +72,14 @@ const MIME_BY_EXTENSION: Record<string, string> = {
   jpg: "image/jpeg",
   jpeg: "image/jpeg",
   webp: "image/webp",
+  gif: "image/gif",
+  mp4: "video/mp4",
+  webm: "video/webm",
+  mp3: "audio/mpeg",
+  m4a: "audio/mp4",
+  ogg: "audio/ogg",
+  oga: "audio/ogg",
+  wav: "audio/wav",
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   txt: "text/plain",

@@ -92,13 +92,14 @@ def upload(*, user: Any, purpose: str, filename: str, content: bytes) -> FileObj
     if not content:
         raise ValidationFailed(details=[_error("file", "EMPTY", "The file is empty.")])
     kind = sniff(content)
-    if kind is None or kind not in allowed_kinds():
+    accepted = tuple(k for k in allowed_kinds() if policy.allow_media or not k.media)
+    if kind is None or kind not in accepted:
         raise ValidationFailed(
             details=[
                 _error(
                     "file",
                     "TYPE_NOT_ALLOWED",
-                    "Allowed files: " + ", ".join(k.key.upper() for k in allowed_kinds()) + ".",
+                    "Allowed files: " + ", ".join(k.key.upper() for k in accepted) + ".",
                 )
             ]
         )

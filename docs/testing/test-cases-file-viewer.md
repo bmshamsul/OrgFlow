@@ -92,3 +92,40 @@ Use the test build on the phone. Sign in as `store`, then `hr.officer`, then `hr
 | E3 | `GET .../view` of a `.docx`, `.xlsx`, `.txt` or an SVG | 415 `NOT_PREVIEWABLE` |
 | E4 | Anyone refused by the download route | the view route refuses them the same way (404) |
 | E5 | The page's Content-Security-Policy | unchanged: `default-src 'self'` already lets the page frame and play its own files; nothing outside `'self'` is allowed |
+
+## F. Folders: the Owner and superiors (PO decision 2026-12-21)
+
+Rules: a holder of the built-in **Owner** level has Manage on every folder, confidential ones included. A person has at least **View** on every folder whose owner (the person who created it) is below them in the reporting line, transitively; subfolders follow the folder above as before. The Administrator gains nothing. View means open and download; no upload, edit or delete.
+
+Reporting line in the ZOJE seed: `ctg.manager` (Mahbub Alam) reports to `country.manager` (Iftekhar Rahman), who reports to `md` (Mingyu Chen), who reports to `chairman` (Jianguo Zhou). `dhaka.sales` (Mitu Das) reports to `sales.head`, so she is not in that line. Setup: Documents module on; as `ctg.manager` (Branch Manager level holds folder create and upload), Documents > New folder "Showroom plans" (own access, nobody added), upload a PDF "Layout" into it, then a second folder "Staff matters" marked confidential with a PDF "Review notes".
+
+| # | Account | Steps | Expected |
+|---|---|---|---|
+| F1 | `country.manager` | Documents | "Showroom plans" and "Staff matters" are listed; open "Layout": it opens and Download works |
+| F2 | `md` | Same | Both folders listed (two levels above); open and download work |
+| F3 | `chairman` | Same | Both folders listed (three levels above) |
+| F4 | `country.manager`, `md`, `chairman` | In "Showroom plans" look for Upload document, New subfolder, Rename, Access, Delete | None offered; trying the same through a direct request is refused. In the folder list the level reads View |
+| F5 | `country.manager` | Search for "Layout" and "Review notes" | Both found; "Review notes" (confidential) downloads through the audited route, and Settings > Audit log (as `shamsul`) shows the `document.download` entry |
+| F6 | `dhaka.sales` | Documents; search "Layout" | Neither folder is listed, search finds nothing; a link to the folder says not found |
+| F7 | `sales.head` (a peer line, not above Mahbub) | Same | Not listed, not found |
+| F8 | `ctg.sales` (below Mahbub) | Same | Not listed, not found: reach goes upward only |
+| F9 | The Administrator account (any account that holds the Administrator level and not the Owner level) | Documents | Nothing new is listed; the Administrator sees only what an Administrator saw before |
+| F10 | `shamsul` (Owner) | Documents | Every folder in the organization is listed, including "Staff matters" |
+| F11 | `shamsul` | Open "Review notes" in the confidential folder; download it | Opens and downloads; an audit entry is written |
+| F12 | `shamsul` | Rename "Showroom plans" to "Showroom plans 2027"; change its access; add a subfolder; delete an empty subfolder | All allowed (Manage). The Owner's level reads Manage |
+| F13 | `ctg.manager` | Moves up: sign in as `country.manager` and make a folder "Dhaka notes" | `ctg.manager` does NOT see it (people above do not give reach downward) |
+| F14 | `shamsul` | Reporting line change: Edit Mahbub's manager to `md`, then sign in as `country.manager` | "Showroom plans" is no longer listed for `country.manager`; `md` still sees it. Change it back afterwards |
+
+## G. Upload types (PO decision 2026-12-21)
+
+Attachments and Documents now also accept GIF, MP4, WebM, MP3, M4A, OGG and WAV (10 MB at most). Payroll import files and payslips keep their narrow lists. Use small sample files.
+
+| # | Account | Steps | Expected |
+|---|---|---|---|
+| G1 | `hr.officer` | Documents > upload a `.gif`, `.mp4`, `.webm`, `.mp3`, `.m4a`, `.ogg` and `.wav` file | Each upload succeeds; each opens in the viewer (picture or player) and Download works |
+| G2 | `dhaka.sales` | Messages: attach an `.mp4` and an `.mp3` to a message | Both are accepted and open in the viewer for the receiver |
+| G3 | `dhaka.sales` | Leave application: choose a `.wav` or `.gif` as attachment | Accepted (the file chooser lists them) |
+| G4 | `accounts` | Payroll > Imports: choose an `.mp4` | Refused: only CSV or Excel |
+| G5 | any | Rename a `.exe` to `.mp4` and upload; upload an `.svg`; upload an `.mp4` renamed to `.pdf` | All refused ("type not allowed" or "file name does not match its content"); nothing is stored |
+| G6 | `hr.officer` | Upload a file over 10 MB (a long video) | Refused with the size message, as before |
+| G7 | Android, `store` | Attach a video or a sound file from the phone to a message | It uploads. Opening a video or sound on the phone offers the system sheet (no player is installed) |

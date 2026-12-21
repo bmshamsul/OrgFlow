@@ -323,7 +323,7 @@ export function MyLeave() {
 
 // --- request leave ------------------------------------------------------------------------------
 
-const ALLOWED = ".pdf,.png,.jpg,.jpeg,.webp,.docx,.xlsx,.txt";
+const ALLOWED = ".pdf,.png,.jpg,.jpeg,.webp,.gif,.docx,.xlsx,.txt,.mp4,.webm,.mp3,.m4a,.ogg,.wav";
 
 export function LeaveRequest() {
   const on = useLeaveOn("applications");

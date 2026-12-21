@@ -24,6 +24,24 @@ pytestmark = pytest.mark.django_db
 PDF = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
 PURPOSE = "leave.attachment"
+# (content, kind key, file name, content type)
+MEDIA = [
+    (b"GIF89a\x01\x00\x01\x00" + b"\x00" * 20, "gif", "a.gif", "image/gif"),
+    (b"\x00\x00\x00\x18ftypisom\x00\x00\x02\x00" + b"\x00" * 20, "mp4", "a.mp4", "video/mp4"),
+    (b"\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00" + b"\x00" * 20, "mp4", "a.mp4", "video/mp4"),
+    (
+        b"\x1a\x45\xdf\xa3\x9f\x42\x86\x81\x01B\x82\x84webm" + b"\x00" * 20,
+        "webm",
+        "a.webm",
+        "video/webm",
+    ),
+    (b"ID3\x04\x00\x00\x00\x00\x00\x00" + b"\x00" * 20, "mp3", "a.mp3", "audio/mpeg"),
+    (b"\xff\xfb\x90\x64" + b"\x00" * 20, "mp3", "a.mp3", "audio/mpeg"),
+    (b"\x00\x00\x00\x18ftypM4A \x00\x00\x00\x00" + b"\x00" * 20, "m4a", "a.m4a", "audio/mp4"),
+    (b"OggS\x00\x02" + b"\x00" * 20, "ogg", "a.ogg", "audio/ogg"),
+    (b"RIFF\x24\x00\x00\x00WAVEfmt " + b"\x00" * 20, "wav", "a.wav", "audio/wav"),
+]
+SVG = b'<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'
 
 
 def office(kind: str) -> bytes:
@@ -63,6 +81,7 @@ def upload(
         (office("docx"), "docx"),
         (office("xlsx"), "xlsx"),
         (b"plain text, with accents: \xc3\xa9", "txt"),
+        *[(content, key) for content, key, *_ in MEDIA],
     ],
 )
 def test_allowed_types_are_recognized_by_content(content: bytes, key: str) -> None:
@@ -83,6 +102,11 @@ def test_allowed_types_are_recognized_by_content(content: bytes, key: str) -> No
 )
 def test_other_content_is_not_recognized(content: bytes) -> None:
     assert sniff(content) is None
+
+
+def test_matroska_and_unframed_bytes_are_not_taken_for_media() -> None:
+    assert sniff(b"\x1a\x45\xdf\xa3\x9f\x42\x86\x81\x01B\x82\x88matroska" + b"\x00" * 20) is None
+    assert sniff(b"\xff\xfe\x00\x01 not utf-8 \x80\x81") is None
 
 
 def test_a_zip_that_is_not_an_office_document_is_rejected() -> None:
@@ -418,3 +442,51 @@ def test_an_unlinked_file_follows_its_purpose_module_too(lw: LeaveWorld) -> None
     assert lw.client("bob").get(f"{V}files/{file_id}").status_code == 404  # still no oracle
     module_services.set_module("leave", True, actor=SYSTEM_ACTOR)
     assert lw.client("dina").get(f"{V}files/{file_id}").status_code == 200
+
+
+@pytest.mark.parametrize(("content", "key", "name", "content_type"), MEDIA)
+def test_gif_video_and_audio_uploads_are_accepted(
+    lw: LeaveWorld, content: bytes, key: str, name: str, content_type: str
+) -> None:
+    response = upload(lw, content=content, name=name, content_type="application/octet-stream")
+    assert response.status_code == 201, response.content
+    assert response.json()["content_type"] == content_type
+    assert response.json()["previewable"] is True
+
+
+def test_media_needs_a_matching_name_and_svg_and_programs_stay_refused(lw: LeaveWorld) -> None:
+    gif = MEDIA[0][0]
+    assert upload(lw, content=gif, name="a.pdf").json()["error"]["details"][0]["code"] == (
+        "TYPE_MISMATCH"
+    )
+    for content, name in [
+        (SVG, "a.svg"),
+        (SVG, "a.png"),
+        (b"MZ\x90\x00" + b"\x00" * 30, "a.mp4"),
+        (b"\x7fELF" + b"\x00" * 30, "a.wav"),
+    ]:
+        response = upload(lw, content=content, name=name)
+        assert response.status_code == 400, name
+        # SVG is plain text to the sniffer: refused by name, and never shown inline as a picture.
+        assert response.json()["error"]["details"][0]["code"] in (
+            "TYPE_NOT_ALLOWED",
+            "TYPE_MISMATCH",
+        )
+    assert upload(lw, content=SVG, name="a.txt").json()["previewable"] is False
+
+
+def test_an_installation_can_leave_media_out(lw: LeaveWorld, settings: Any) -> None:
+    settings.ORGFLOW_FILES_ALLOWED_TYPES = ("pdf", "png")
+    assert upload(lw, content=MEDIA[0][0], name="a.gif").status_code == 400
+
+
+def test_narrow_purposes_take_no_media() -> None:
+    from orgflow.modules.files.policies import policy_for
+
+    def media_allowed(purpose: str) -> bool:
+        found = policy_for(purpose)
+        assert found is not None
+        return found.allow_media
+
+    assert not media_allowed("payroll.import") and not media_allowed("payroll.payslip")
+    assert media_allowed("documents.file") and media_allowed("leave.attachment")

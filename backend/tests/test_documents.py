@@ -568,3 +568,95 @@ def test_the_gates_apply(cw: CommWorld) -> None:
         share(cw, "bob", root, "own")
     module_services.set_module("documents", False, actor=SYSTEM_ACTOR)
     assert cw.client("bob").get(f"{V}documents/folders").status_code == 403
+
+
+# --- the Owner and superiors (PO decision 2026-12-21) -------------------------------------------
+# The reporting line of the test world: dina reports to carol, carol to alice; bob and fin are
+# peers of nobody in that line. dan is the system administrator.
+
+
+def make_owner(cw: CommWorld, who: str) -> None:
+    from orgflow.modules.accounts.authorization import forget
+    from orgflow.modules.accounts.authorization import owner_role as built_in_owner
+
+    UserRole.objects.create(user=cw.w.users[who], role=built_in_owner())
+    forget(cw.w.users[who])
+
+
+def test_an_owner_manages_every_folder_even_a_confidential_one(cw: CommWorld) -> None:
+    root = top(cw, "dina", "Secret", is_confidential=True)
+    doc = add(cw, "dina", root)
+    make_owner(cw, "bob")
+    assert level(cw, "bob", root) == "manage"
+    owner = cw.client("bob")
+    assert [f["id"] for f in owner.get(f"{V}documents/folders").json()] == [str(root.pk)]
+    assert owner.get(f"{V}documents/folders/{root.pk}").status_code == 200
+    assert owner.get(f"{V}documents/folders/{root.pk}/documents").status_code == 200
+    assert owner.get(f"{V}documents/documents/{doc.pk}").status_code == 200
+    assert owner.get(f"{V}documents/documents/{doc.pk}/view").status_code == 200
+    assert owner.get(f"{V}documents/documents/{doc.pk}/download").status_code == 200
+    assert owner.get(f"{V}documents/search?q=hand").json()["count"] == 1
+    renamed = owner.patch(f"{V}documents/folders/{root.pk}", {"name": "Renamed"}, format="json")
+    assert renamed.status_code == 200 and renamed.json()["name"] == "Renamed"
+
+
+def test_superiors_see_the_folders_of_people_below_them(cw: CommWorld) -> None:
+    root = top(cw, "dina", "Mobile team")
+    child = sub(cw, "dina", root, "Plans")
+    doc = add(cw, "dina", child)
+    assert level(cw, "carol", root) == level(cw, "alice", root) == "view"
+    assert level(cw, "alice", child) == "view"  # a subfolder follows the folder above
+    for who in ("carol", "alice"):
+        client = cw.client(who)
+        assert str(root.pk) in [f["id"] for f in client.get(f"{V}documents/folders").json()]
+        assert client.get(f"{V}documents/folders/{root.pk}").status_code == 200
+        assert client.get(f"{V}documents/folders?parent={root.pk}").status_code == 200
+        assert client.get(f"{V}documents/folders/{child.pk}/documents").status_code == 200
+        assert client.get(f"{V}documents/documents/{doc.pk}").status_code == 200
+        assert client.get(f"{V}documents/documents/{doc.pk}/view").status_code == 200
+        assert client.get(f"{V}documents/documents/{doc.pk}/download").status_code == 200
+        assert client.get(f"{V}documents/search?q=hand").json()["count"] == 1
+        # view only: no changes
+        assert client.patch(
+            f"{V}documents/folders/{root.pk}", {"name": "x"}, format="json"
+        ).status_code in (403, 404)
+        assert client.delete(f"{V}documents/documents/{doc.pk}").status_code in (403, 404)
+    able(cw, "carol", "alice")
+    with pytest.raises(PermissionDenied):
+        add(cw, "carol", child, "Mine")
+    with pytest.raises(PermissionDenied):
+        sub(cw, "alice", root, "Mine")
+
+
+def test_a_peer_or_someone_below_does_not_see_the_folder(cw: CommWorld) -> None:
+    root = top(cw, "carol", "Backend team", is_confidential=True)
+    doc = add(cw, "carol", root)
+    assert level(cw, "alice", root) == "view"  # confidential folders are included
+    for who in ("dina", "bob", "fin"):
+        assert level(cw, who, root) == ""
+        client = cw.client(who)
+        assert client.get(f"{V}documents/folders/{root.pk}").status_code == 404
+        assert client.get(f"{V}documents/documents/{doc.pk}/download").status_code == 404
+        assert client.get(f"{V}documents/search?q=hand").json()["count"] == 0
+    assert cw.client("alice").get(f"{V}documents/documents/{doc.pk}/download").status_code == 200
+
+
+def test_the_administrator_gains_nothing_from_the_reach_rules(cw: CommWorld) -> None:
+    root = top(cw, "dina", "Mobile team")
+    doc = add(cw, "dina", root)
+    admin = cw.client("dan")
+    assert level(cw, "dan", root) == ""
+    assert admin.get(f"{V}documents/folders").json() == []
+    assert admin.get(f"{V}documents/folders/{root.pk}").status_code == 404
+    assert admin.get(f"{V}documents/documents/{doc.pk}/download").status_code == 404
+    assert admin.get(f"{V}documents/search?q=hand").json()["count"] == 0
+
+
+def test_the_reach_is_read_once_per_access(cw: CommWorld) -> None:
+    roots = [top(cw, "dina", f"Team {i}") for i in range(5)]
+    access = policies.Access(cw.user("alice"))
+    with CaptureQueriesContext(connection) as queries:
+        assert all(access.level(r.pk) == policies.VIEW for r in roots)
+        first = len(queries)
+        assert all(access.level(r.pk) == policies.VIEW for r in roots)
+    assert len(queries) == first and first < 12

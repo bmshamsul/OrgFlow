@@ -176,7 +176,7 @@ export const leaveEn = {
   leaveSubmitted: "Leave requested.",
   attachmentRequired: "Attachment (required)",
   attachmentOptional: "Attachment (optional)",
-  attachmentHint: "PDF, image, Word, Excel or text file, up to 10 MB.",
+  attachmentHint: "PDF, image, Word, Excel, text, video or audio file, up to 10 MB.",
   attachmentChoose: "Choose a file",
   attachmentUploading: "Uploading…",
   attachmentRemove: "Remove",
