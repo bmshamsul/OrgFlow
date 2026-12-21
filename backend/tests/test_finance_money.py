@@ -36,8 +36,9 @@ def kinds(user: str, fw: FinWorld) -> list[str]:
 def test_approving_tells_the_payers_and_paying_tells_the_claimant(fw: FinWorld) -> None:
     fw.grant("bob", *PAY)
     made = fw.approved("dina", "500")
-    assert "finance.claim_to_pay" in kinds("bob", fw)
-    assert Notification.objects.get(kind="finance.claim_to_pay").link == "/finance/reimbursements"
+    # Only the claimant is told about the approval (PO 2026-12-21 22:26); the payer finds the
+    # claim in the payable list.
+    assert "finance.claim_to_pay" not in kinds("bob", fw)
     bob = fw.client("bob")
     payable = bob.get(f"{V}finance/reimbursements/payable").json()
     assert payable["count"] == 1 and payable["results"][0]["can_pay"] is True
@@ -159,7 +160,7 @@ def test_payers_reach_only_claims_in_their_scope(fw: FinWorld) -> None:
     assert denied.status_code == 404
     assert alice.get(f"{V}finance/reimbursements/payable").json()["count"] == 1
     assert kinds("bob", fw).count("finance.claim_to_pay") == 0
-    assert "finance.claim_to_pay" in kinds("alice", fw)
+    assert "finance.claim_to_pay" not in kinds("alice", fw)
     paid = alice.post(
         f"{V}finance/reimbursements", {"claim_ids": [str(made.pk)], "method": "cash"}, format="json"
     )
@@ -224,7 +225,7 @@ def test_an_advance_is_asked_for_approved_and_paid(fw: FinWorld) -> None:
     engine.decide(inbox["results"][0]["id"], fw.user("carol"), "approved")
     advance = Advance.objects.get(pk=body["id"])
     assert advance.status == "approved"
-    assert "finance.advance_to_pay" in kinds("bob", fw)
+    assert "finance.advance_to_pay" not in kinds("bob", fw)  # only the requester is told
     paid = fw.client("bob").post(
         f"{V}finance/advances/{advance.pk}/pay",
         {"method": "bank", "reference": "TRX 9", "paid_on": day(0)},

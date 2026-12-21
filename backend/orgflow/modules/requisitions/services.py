@@ -566,29 +566,6 @@ def _requester_users(found: Requisition) -> list[Any]:
     return [user.pk] if user else []
 
 
-def _tell_fulfillers(found: Requisition) -> None:
-    from orgflow.modules.accounts.interface import responsible_holders
-
-    employee = find_employee(found.requester_id, include_inactive=True)
-    if employee is None:
-        return
-    # Only the responsible fulfiller is told (the narrowest scope that holds the right, PO
-    # 2026-12-21 21:09). The link opens the requisition, which needs the view permission too.
-    holders = responsible_holders(
-        "requisitions.request.fulfil", employee, view_code="requisitions.request.view"
-    )
-    notify(
-        holders,
-        source_module=MODULE,
-        kind="requisitions.to_fulfil",
-        title="A requisition is approved and waits to be fulfilled",
-        body=f"{found.number}: {found.title}"[:500],
-        link=f"/requisitions/{found.pk}",
-        subject_type=SUBJECT,
-        subject_id=found.pk,
-    )
-
-
 def mark_approved(requisition_id: str, request_id: str, *, by: Any = None) -> None:
     found = Requisition.objects.select_for_update().get(pk=requisition_id)
     if found.status != Requisition.Status.SUBMITTED:
@@ -606,7 +583,8 @@ def mark_approved(requisition_id: str, request_id: str, *, by: Any = None) -> No
         after={"status": "approved"},
         context={"approval_request": request_id},
     )
-    _tell_fulfillers(found)
+    # PO 2026-12-21 22:26: after a decision only the requester is told; the people who act next
+    # see the record in their own lists.
 
 
 def mark_rejected(requisition_id: str, request_id: str, comment: str, *, by: Any = None) -> None:

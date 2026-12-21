@@ -90,3 +90,8 @@ Read each person's notifications in the bell (web) or Notifications (phone).
 
 1. Sign in as `sales.head` (Tanvir). Expected: he still sees what his role allows, and he gets
    none of the notifications above. Changing who is told did not change who may open anything.
+
+
+## Escalation stays
+
+- If the responsible approver is on leave on the day or has no sign-in account, the approval request goes to the next person up the reporting line (for example the branch manager when the department head is away). After the decision, again only the requester is told.

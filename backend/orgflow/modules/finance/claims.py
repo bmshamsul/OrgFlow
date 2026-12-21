@@ -582,15 +582,6 @@ def adjust_levels(subject_id: str, levels: list[dict[str, Any]]) -> list[dict[st
     ]
 
 
-def _users_who_may_pay(claim: ExpenseClaim) -> list[Any]:
-    from orgflow.modules.accounts.interface import responsible_holders
-
-    employee = find_employee(claim.employee_id, include_inactive=True)
-    if employee is None:
-        return []
-    return responsible_holders("finance.reimbursement.manage", employee)
-
-
 def _claimant_users(claim: ExpenseClaim) -> list[Any]:
     from orgflow.modules.accounts.interface import active_user_for_employee
 
@@ -620,16 +611,8 @@ def mark_approved(claim_id: str, request_id: str, *, by: Any = None) -> None:
         after={"status": "approved", "over_budget": found.over_budget},
         context={"approval_request": request_id},
     )
-    notify(
-        _users_who_may_pay(found),
-        source_module=base.MODULE,
-        kind="finance.claim_to_pay",
-        title="An expense claim is approved and waits to be paid",
-        body=f"{found.number}: {found.title} ({money_text(found)})"[:500],
-        link="/finance/reimbursements",
-        subject_type=base.CLAIM,
-        subject_id=found.pk,
-    )
+    # PO 2026-12-21 22:26: after a decision only the requester is told; the people who act next
+    # see the record in their own lists.
 
 
 def mark_rejected(claim_id: str, request_id: str, comment: str, *, by: Any = None) -> None:

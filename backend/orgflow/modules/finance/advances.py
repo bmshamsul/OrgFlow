@@ -27,7 +27,6 @@ from orgflow.modules.finance import base, payments
 from orgflow.modules.finance.models import Advance, AdvanceRepayment, ExpenseClaim
 from orgflow.modules.modules.interface import requires_module
 from orgflow.modules.notifications.interface import notify
-from orgflow.modules.people.interface import employee as find_employee
 
 Status = Advance.Status
 OUTSTANDING = (Status.PAID, Status.PARTLY_REPAID)
@@ -193,29 +192,6 @@ def _money(advance: Advance) -> str:
     return f"{advance.amount:,.2f} {advance.currency}".strip()
 
 
-def _tell_payers(advance: Advance) -> None:
-    from orgflow.modules.accounts.interface import responsible_holders
-
-    employee = find_employee(advance.employee_id, include_inactive=True)
-    if employee is None:
-        return
-    # Only the responsible payer is told. The link opens the advance, which needs the view
-    # permission too.
-    holders = responsible_holders(
-        "finance.advance.manage", employee, view_code="finance.advance.view"
-    )
-    notify(
-        holders,
-        source_module=base.MODULE,
-        kind="finance.advance_to_pay",
-        title="An advance is approved and waits to be paid",
-        body=f"{advance.number}: {advance.purpose} ({_money(advance)})"[:500],
-        link=f"/finance/advances/{advance.pk}",
-        subject_type=base.ADVANCE,
-        subject_id=advance.pk,
-    )
-
-
 def mark_approved(advance_id: str, request_id: str, *, by: Any = None) -> None:
     found = Advance.objects.select_for_update().get(pk=advance_id)
     if found.status != Status.REQUESTED:
@@ -234,7 +210,8 @@ def mark_approved(advance_id: str, request_id: str, *, by: Any = None) -> None:
         after={"status": "approved"},
         context={"approval_request": request_id},
     )
-    _tell_payers(found)
+    # PO 2026-12-21 22:26: after a decision only the requester is told; the people who act next
+    # see the record in their own lists.
 
 
 def mark_rejected(advance_id: str, request_id: str, comment: str, *, by: Any = None) -> None:

@@ -184,7 +184,10 @@ def test_approval_flow_then_fulfilment(p4: P4World) -> None:
     request.refresh_from_db()
     assert request.status == "approved"
     bob = p4.client("bob")
-    assert bob.get(f"{V}notifications").json()["results"][0]["kind"] == "requisitions.to_fulfil"
+    # Only the requester is told about the decision; the fulfiller finds it in the list.
+    assert not [
+        n for n in bob.get(f"{V}notifications").json()["results"] if n["kind"].startswith("requis")
+    ]
     done = bob.post(f"{V}requisitions/{request.pk}/fulfil", {"note": "Ordered"}, format="json")
     assert done.status_code == 200 and done.json()["status"] == "fulfilled"
     assert done.json()["note"] == "Ordered"
@@ -394,6 +397,7 @@ def test_only_those_who_can_open_it_hear_it_is_approved(p4: P4World) -> None:
         found = p4.client(who).get(f"{V}notifications").json()["results"]
         return {n["kind"] for n in found}
 
-    assert "requisitions.to_fulfil" in kinds("fin")
+    # PO 2026-12-21 22:26: nobody but the requester is told after the decision.
+    assert "requisitions.to_fulfil" not in kinds("fin")
     assert "requisitions.to_fulfil" not in kinds("bob")
     assert request.pk

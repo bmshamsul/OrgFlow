@@ -11,7 +11,6 @@ In ZOJE terms: Dina is the sales executive, Carol the line manager, Alice the de
 Bob the branch manager and fay the Owner.
 """
 
-import uuid
 from types import SimpleNamespace
 from typing import Any
 
@@ -151,16 +150,12 @@ def test_a_requisition_tells_each_person_only_what_is_theirs(chain: P4World) -> 
     for name in ("alice", "bob", "fay", "dina"):
         assert kinds_for(chain, name) == [], name
     decide(chain, "approve")
-    # Approved: the requester hears the decision; the department head alone is asked to fulfil.
+    # Approved: the requester alone hears the decision (PO 2026-12-21 22:26); nobody is told to
+    # fulfil it.
     assert kinds_for(chain, "dina") == ["approval.approved"]
     assert Notification.objects.get(recipient=chain.w.users["dina"]).title == "Request approved"
-    assert kinds_for(chain, "alice") == ["requisitions.to_fulfil"]
-    assert (
-        Notification.objects.get(recipient=chain.w.users["alice"]).title
-        == "A requisition is approved and waits to be fulfilled"
-    )
     assert kinds_for(chain, "carol") == ["approval.requested"]
-    for name in ("bob", "fay"):
+    for name in ("alice", "bob", "fay"):
         assert kinds_for(chain, name) == [], name
 
 
@@ -211,28 +206,12 @@ def told(kind: str) -> set[str]:
     return set(Notification.objects.filter(kind=kind).values_list("recipient__email", flat=True))
 
 
-def test_finance_payers_are_the_responsible_ones(chain: P4World) -> None:
+def test_an_approved_claim_or_advance_tells_only_the_requester(chain: P4World) -> None:
+    """No "waits to be paid" notice goes to finance after an approval (PO 2026-12-21 22:26)."""
     from orgflow.modules.finance import advances, claims
 
-    for name, scope in (("alice", "department"), ("bob", "branch")):
-        chain.grant(
-            name,
-            ("finance.reimbursement.manage", scope),
-            ("finance.advance.manage", scope),
-            ("finance.advance.view", scope),
-        )
-    claim: Any = SimpleNamespace(employee_id=chain.emp("dina"))
-    assert emails(claims._users_who_may_pay(claim)) == who("alice")  # noqa: SLF001
-    advance: Any = SimpleNamespace(
-        pk=uuid.uuid4(),
-        employee_id=chain.emp("dina"),
-        number="ADV-1",
-        purpose="Travel",
-        amount=100,
-        currency="BDT",
-    )
-    advances._tell_payers(advance)  # noqa: SLF001
-    assert told("finance.advance_to_pay") == who("alice")
+    assert not hasattr(claims, "_users_who_may_pay")
+    assert not hasattr(advances, "_tell_payers")
 
 
 def test_leave_notice_goes_to_the_line_manager_and_the_responsible_manager_only(
