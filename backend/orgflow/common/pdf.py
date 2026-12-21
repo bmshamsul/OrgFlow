@@ -928,6 +928,12 @@ class Flow:
         style: str | None = None,
     ) -> None:
         style = style or self.table_style
+        # The columns fill the printable width whatever paper and margins the design chooses:
+        # their widths are proportions of it.
+        total = sum(col.width for col in columns)
+        if total > 0 and abs(total - self.width) > 0.01:
+            factor = self.width / total
+            columns = [dataclasses.replace(col, width=col.width * factor) for col in columns]
         size = size * self.scale
         pad = 3.0
         leading = size * 1.3

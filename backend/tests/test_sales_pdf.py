@@ -54,7 +54,7 @@ def test_numbers_are_right_aligned_in_their_column() -> None:
         [["a", "5.00"], ["b", "1,234.00"]],
     )
     ops = document.pages[0].content().decode("latin-1")
-    right_edge = flow.margin + 300 - 3  # column right edge minus the padding
+    right_edge = flow.right - 3  # the columns fill the printable width; minus the padding
     for text in ("5.00", "1,234.00"):
         match = re.search(rf"BT /F1 9.00 Tf ([\d.]+) [\d.]+ Td \({re.escape(text)}\)", ops)
         assert match is not None

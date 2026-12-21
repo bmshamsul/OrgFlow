@@ -435,3 +435,26 @@ def test_heading_key_values_totals_and_notes_draw_text() -> None:
         "Pay on time",
     ]
     assert flow.width_of("abc", 10) == pytest.approx(pdf.text_width("abc", 12))
+
+
+def test_a_table_fits_the_printable_width_whatever_the_margins() -> None:
+    """Fixed column widths wider than the page are scaled to the space between the margins."""
+    import re
+
+    from orgflow.common import pdf
+
+    columns = [pdf.Column("Name", 300), pdf.Column("Amount", 300, "right")]
+    for margin in (28.0, 56.7, 85.0):
+        doc = pdf.Pdf("t")
+        flow = pdf.Flow(doc, margin=margin)
+        flow.table(columns, [["Widget", "1,940,000.00"]])
+        flow.finish()
+        content = doc.pages[0].content().decode("latin-1")
+        right_edge = doc.pages[0].width - margin
+        found = [
+            float(x)
+            for x, text in re.findall(r"([\d.]+) [\d.]+ Td \((.*?)\) Tj", content)
+            if text == "1,940,000.00"
+        ]
+        assert found, content[:400]
+        assert found[0] + pdf.text_width("1,940,000.00", 9) <= right_edge + 0.5, (margin, found)
