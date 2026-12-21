@@ -21,6 +21,7 @@ import { call } from "../api";
 import { ConfirmDialog } from "../components/Dialog";
 import { FileChooser } from "../components/DynamicField";
 import { TextArea } from "../components/LeaveBits";
+import { RichTextEditor } from "../components/RichTextEditor";
 import {
   PersonSearch,
   TaskRow,
@@ -502,12 +503,12 @@ export function TaskPage() {
             onChange={(e) => set({ title: e.target.value })}
             error={fieldError(save.error, "title")}
           />
-          <TextArea
+          <RichTextEditor
             label={t("tskDescription")}
             value={form.description}
             disabled={!editable}
             maxLength={4000}
-            onChange={(e) => set({ description: e.target.value })}
+            onChange={(description) => set({ description })}
           />
           <div className="field-row">
             <SelectField

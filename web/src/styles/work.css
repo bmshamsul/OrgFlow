@@ -396,3 +396,76 @@
     display: block;
   }
 }
+
+/* Formatted task text and its editor */
+.rich-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+.rich-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.rich-tool:hover:not(:disabled) {
+  background: var(--surface-muted);
+}
+.rich-tool:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.rich-tool[aria-pressed="true"] {
+  background: var(--surface-muted);
+  border-color: var(--primary);
+  color: var(--link, var(--primary));
+}
+.rich-preview-toggle {
+  margin-left: auto;
+}
+@media (max-width: 767px) {
+  .rich-tool {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+.rich-preview {
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  min-height: 72px;
+  overflow-wrap: anywhere;
+}
+.rich-text > :first-child {
+  margin-top: 0;
+}
+.rich-text > :last-child {
+  margin-bottom: 0;
+}
+.rich-text p {
+  margin: 0 0 8px;
+  white-space: pre-wrap;
+}
+.rich-text h4,
+.rich-text h5 {
+  margin: 12px 0 4px;
+}
+.rich-text ul,
+.rich-text ol {
+  margin: 0 0 8px;
+  padding-left: 24px;
+}
+.rich-text a {
+  color: var(--link, var(--primary));
+}

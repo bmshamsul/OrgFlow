@@ -162,6 +162,24 @@ Use the requisition of A3 (sent again if you withdrew it).
 | F12 | `hr.head` | Look for Form submissions | Not offered. Managing a form does not show the answers; only a separate right does, and only the Owner (`shamsul`) holds it |
 | F13 | `admin` | Look for Forms | No entry; the fill and manage addresses refuse |
 
+## D2. Formatted task descriptions (web and phone; `ctg.sales` or any account that can create tasks)
+
+Descriptions are stored as plain text in a small Markdown subset; nothing is stored or shown as HTML.
+
+| # | Steps | Expected |
+|---|---|---|
+| D2.1 | Open one of your own tasks. Type `Bold line`, `first`, `second` on three lines. Select `Bold line`, press Bold | The text becomes `**Bold line**` |
+| D2.2 | Select `first` and `second`, press Bulleted list, then Numbered list, then Bulleted list again | `- first / - second`, then `1. first / 2. second`, then bullets; pressing the same list button on bulleted lines removes the dashes |
+| D2.3 | Select a word, press Italic; press Heading on a line; on the web press Ctrl+B and Ctrl+I (Cmd on Mac) | `*word*`, `## line`; the shortcuts wrap or unwrap the selection like the buttons |
+| D2.4 | Select a word, press Link, enter `javascript:alert(1)`, press Add link | "Enter an address that starts with https://, http:// or mailto:."; nothing is inserted |
+| D2.5 | Same, with `https://example.com` | The word becomes `[word](https://example.com)` |
+| D2.6 | Turn Preview on | Bold text is bold, the list is a list, the link is a link, the heading is larger; the format buttons are disabled; turning Preview off returns to the text with nothing lost |
+| D2.7 | Save, then open the task as the assignee (read-only) and on the other client | The description is shown formatted on web and phone; the assignee has no toolbar |
+| D2.8 | Click the link on the web / tap it on the phone | The web opens a new tab (no opener); the phone opens the browser or mail app |
+| D2.9 | Type `<img src=x onerror=alert(1)>` and `[x](javascript:alert(1))` in the description, Save, Preview | Both are shown exactly as typed; no image, no alert, no link |
+| D2.10 | Open an older task whose description is plain text with line breaks | It looks as before (line breaks kept) |
+| D2.11 | Type 4,000 characters of text with bold markers | The field stops at 4,000 characters; Save works |
+
 ## G. Access checks (any account)
 
 | # | Account | Steps | Expected |

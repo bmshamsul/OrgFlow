@@ -57,6 +57,7 @@ import {
   loadTeamTasks,
 } from "./api";
 import { WorkStatus, statusLabel, usePageFeed, useSettled } from "./Bits";
+import { RichTextEditor } from "./RichTextEditor";
 import { LayoutToggle, TaskBoard, loadAllTasks, type LayoutMode } from "./TaskBoard";
 import {
   PRIORITIES,
@@ -628,13 +629,11 @@ export function TaskDetail() {
         error={errors.title}
         testID="task-title"
       />
-      <TextField
+      <RichTextEditor
         label={t("tskDescription")}
         value={form.description}
         editable={task.can_edit}
-        multiline
-        textAlignVertical="top"
-        onChangeText={(description) => set({ description })}
+        onChange={(description) => set({ description })}
         testID="task-description"
       />
       <PickerField

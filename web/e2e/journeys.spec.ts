@@ -2513,6 +2513,29 @@ test("a manager gives a task to an employee, who comments and completes it", asy
   await manager.getByLabel("Priority").selectOption({ label: "High" });
   await manager.getByLabel("New checklist item").fill("Collect receipts");
   await manager.getByRole("button", { name: "Add item" }).click();
+
+  // The description is formatted with the toolbar and shown formatted.
+  const description = manager.getByRole("textbox", { name: "Description" });
+  await description.fill("Bold line\nfirst\nsecond");
+  await description.evaluate((el: HTMLTextAreaElement) => {
+    el.focus();
+    el.setSelectionRange(0, 9);
+  });
+  await manager.getByRole("button", { name: "Bold" }).click();
+  await expect(description).toHaveValue("**Bold line**\nfirst\nsecond");
+  await expect
+    .poll(() => description.evaluate((el: HTMLTextAreaElement) => el.selectionStart))
+    .toBe(2);
+  await description.evaluate((el: HTMLTextAreaElement) => {
+    el.focus();
+    el.setSelectionRange(el.value.indexOf("first"), el.value.length);
+  });
+  await manager.getByRole("button", { name: "Bulleted list" }).click();
+  await expect(description).toHaveValue("**Bold line**\n- first\n- second");
+  await manager.getByRole("button", { name: "Preview" }).click();
+  await expect(manager.getByTestId("rich-preview").locator("strong")).toHaveText("Bold line");
+  await expect(manager.getByTestId("rich-preview").locator("li")).toHaveCount(2);
+  await manager.getByRole("button", { name: "Preview" }).click();
   await manager.getByRole("button", { name: "Save", exact: true }).click();
   await expect(manager.getByText("Task saved.")).toBeVisible();
   await expectAccessible(manager);
@@ -2524,6 +2547,8 @@ test("a manager gives a task to an employee, who comments and completes it", asy
   await goTo(employee, "My tasks");
   await employee.getByRole("radio", { name: "All my tasks" }).check();
   await employee.getByRole("link", { name: title }).click();
+  await expect(employee.getByTestId("rich-readonly").locator("strong")).toHaveText("Bold line");
+  await expect(employee.getByTestId("rich-readonly").locator("li")).toHaveCount(2);
   await employee.getByLabel("Add a comment").fill("Started, receipts are in");
   await employee.getByRole("button", { name: "Post comment" }).click();
   await expect(employee.getByText("Started, receipts are in")).toBeVisible();
