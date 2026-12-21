@@ -34,7 +34,8 @@ def _identity(
     given = company or {}
     branch = organization.branch(branch_id, include_inactive=True) if branch_id else None
     return {
-        "name": s["company_name"] or given.get("name") or org.name,
+        # The full legal name is the one a letterhead carries; the short name is the fallback.
+        "name": s["company_name"] or given.get("name") or org.legal_name or org.name,
         "address": (branch.address if branch else "") or given.get("address") or org.address,
         "phone": (branch.phone if branch else "") or given.get("phone") or org.phone,
         "email": given.get("email") or org.email,

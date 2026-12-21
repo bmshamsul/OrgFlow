@@ -561,6 +561,10 @@ class Command(BaseCommand):
                 {
                     "name": "ZOJE",
                     "legal_name": "ZOJE Sewing Machine Co., Ltd.",
+                    # Fictional contact details for the printed letterhead.
+                    "address": "Plot 14, Tejgaon Industrial Area, Dhaka 1208",
+                    "phone": "+880 2 5500 0100",
+                    "email": "info@zoje.test",
                     "country": "BD",
                     "base_currency": "BDT",
                     "timezone": "Asia/Dhaka",
@@ -586,10 +590,18 @@ class Command(BaseCommand):
                     "code": "CN",
                     "city": "Taizhou",
                     "country": "CN",
+                    "address": "Head office, Taizhou, Zhejiang (demo address)",
                 }
             ),
             "DHK": create_branch(
-                {"name": "Dhaka Office", "code": "DHK", "city": "Dhaka", "country": "BD"}
+                {
+                    "name": "Dhaka Office",
+                    "code": "DHK",
+                    "city": "Dhaka",
+                    "country": "BD",
+                    "address": "Plot 14, Tejgaon Industrial Area, Dhaka 1208",
+                    "phone": "+880 2 5500 0100",
+                }
             ),
             "CTG": create_branch(
                 {
@@ -597,6 +609,8 @@ class Command(BaseCommand):
                     "code": "CTG",
                     "city": "Chattogram",
                     "country": "BD",
+                    "address": "House 22, Road 3, Agrabad C/A, Chattogram 4100",
+                    "phone": "+880 31 250 0200",
                 }
             ),
         }

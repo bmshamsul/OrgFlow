@@ -748,3 +748,36 @@ def test_pdf_module_has_no_trace_of_business_modules() -> None:
                     path,
                     name,
                 )
+
+
+def test_the_letterhead_carries_the_legal_name_and_the_branch_address() -> None:
+    """Without a name in the design the letterhead uses the organization's legal name, and the
+    document's office address and phone before the organization's."""
+    from orgflow.modules.organization.models import Branch, Organization
+    from orgflow.modules.printing import render as printing_render
+
+    org = Organization.objects.first() or Organization.objects.create(
+        name="ZOJE", country="BD", base_currency="BDT", timezone="Asia/Dhaka", language="en"
+    )
+    Organization.objects.filter(pk=org.pk).update(
+        name="ZOJE", legal_name="ZOJE Sewing Machine Co., Ltd.", address="Head office road"
+    )
+    branch = Branch.objects.create(
+        name="Chittagong Sales Office",
+        code="CTGX",
+        country="BD",
+        address="Agrabad C/A, Chattogram",
+        phone="+880 31 250 0200",
+    )
+    settings = printing_render.defaults() if hasattr(printing_render, "defaults") else None
+    s = settings or {
+        "company_name": "",
+        "tax_id": "",
+        "footer_text": "",
+        "show_printed_date": False,
+    }
+    who = printing_render._identity(s, branch.pk, None)
+    assert who["name"] == "ZOJE Sewing Machine Co., Ltd."
+    assert who["address"] == "Agrabad C/A, Chattogram"
+    assert who["phone"] == "+880 31 250 0200"
+    assert printing_render._identity(s, None, None)["address"] == "Head office road"
