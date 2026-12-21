@@ -43,6 +43,8 @@ import { useAccountDirectory } from "../data";
 import {
   optionValue,
   useDocumentTypes,
+  EQUIPMENT_KINDS,
+  type HrTaskKind,
   useFieldTypes,
   useHrDefinitions,
   useTemplates,
@@ -55,7 +57,7 @@ import {
   type HrTemplate,
 } from "../hrData";
 import { useSession } from "../session";
-import { t } from "../strings";
+import { t, type MessageKey } from "../strings";
 import { can } from "../permissions";
 import { NotFound } from "./Status";
 import { useHrOn } from "../hrData";
@@ -847,11 +849,13 @@ type TaskDraft = {
   rule: string;
   userId: string;
   days: string;
-  /** "profile": done by itself while the employee's profile is complete. */
-  kind: "manual" | "profile";
-  /** Was a profile task when loaded: switching it back must send "manual". */
-  wasProfile: boolean;
+  /** What finishes the task; every kind but "manual" finishes by itself from evidence. */
+  kind: HrTaskKind;
+  documentTypeId: string;
+  equipmentKind: string;
 };
+
+const TASK_KINDS: HrTaskKind[] = ["manual", "equipment", "account", "document", "profile"];
 
 const RULES = [
   { value: "hr", label: "hrTaskRuleHr" },
@@ -870,6 +874,10 @@ function TemplateDialog({
   const toast = useToast();
   const invalidate = useInvalidateHr();
   const accounts = useAccountDirectory(true);
+  const types = useDocumentTypes(true);
+  const docTypes = (types.data ?? [])
+    .filter((x) => x.is_active)
+    .map((x) => ({ value: x.id, label: x.name }));
   const [counter, setCounter] = useState(100);
   const [name, setName] = useState(template?.name ?? "");
   const [isDefault, setDefault] = useState(template?.is_default ?? false);
@@ -882,8 +890,9 @@ function TemplateDialog({
       rule: task.assignee_rule,
       userId: task.assignee_user?.id ?? "",
       days: String(task.due_offset_days),
-      kind: task.kind === "profile" ? "profile" : "manual",
-      wasProfile: task.kind === "profile",
+      kind: task.kind ?? "manual",
+      documentTypeId: task.document_type?.id ?? "",
+      equipmentKind: task.equipment_kind ?? "",
     })),
   );
   const [problem, setProblem] = useState<Record<string, string>>({});
@@ -899,11 +908,9 @@ function TemplateDialog({
           assignee_rule: task.rule,
           ...(task.rule === "specific_user" ? { assignee_user_id: task.userId } : {}),
           due_offset_days: Number(task.days || 0),
-          ...(task.rule === "employee" && task.kind === "profile"
-            ? { kind: "profile" }
-            : task.wasProfile
-              ? { kind: "manual" }
-              : {}),
+          kind: task.kind,
+          ...(task.kind === "document" ? { document_type_id: task.documentTypeId } : {}),
+          ...(task.kind === "equipment" ? { equipment_kind: task.equipmentKind } : {}),
         })),
       };
       return template
@@ -934,6 +941,10 @@ function TemplateDialog({
       if (!task.title.trim()) issues[`title${index}`] = t("hrTaskTitleRequired");
       if (task.rule === "specific_user" && !task.userId)
         issues[`user${index}`] = t("hrTaskPersonRequired");
+      if (task.kind === "document" && !task.documentTypeId)
+        issues[`doctype${index}`] = t("hrTaskDocumentTypeRequired");
+      if (task.kind === "profile" && task.rule !== "employee")
+        issues[`kind${index}`] = t("hrReqTaskAutoHelp");
     });
     setProblem(issues);
     if (Object.keys(issues).length === 0) save.mutate();
@@ -1008,18 +1019,47 @@ function TemplateDialog({
                     <span />
                   )}
                 </div>
-                {task.rule === "employee" ? (
-                  <div className="hr-flag">
-                    <Switch
-                      label={t("hrReqTaskAuto")}
-                      checked={task.kind === "profile"}
-                      onChange={(event) =>
-                        setTask(task.key, { kind: event.target.checked ? "profile" : "manual" })
+                <div className="form-grid">
+                  <SelectField
+                    label={t("hrTaskKindNamed", { number: n })}
+                    value={task.kind}
+                    onChange={(event) =>
+                      setTask(task.key, { kind: event.target.value as HrTaskKind })
+                    }
+                    options={TASK_KINDS.map((k) => ({
+                      value: k,
+                      label: t(`hrTaskKind_${k}` as MessageKey),
+                    }))}
+                    error={problem[`kind${index}`] ?? errors[`tasks.${index}.kind`]}
+                  />
+                  {task.kind === "document" ? (
+                    <Combobox
+                      label={t("hrTaskDocumentType", { number: n })}
+                      value={task.documentTypeId}
+                      onChange={(value) => setTask(task.key, { documentTypeId: value })}
+                      options={docTypes}
+                      placeholder={t("choose")}
+                      error={
+                        problem[`doctype${index}`] ?? errors[`tasks.${index}.document_type_id`]
                       }
                     />
-                    <small className="field-hint">{t("hrReqTaskAutoHelp")}</small>
-                  </div>
-                ) : null}
+                  ) : task.kind === "equipment" ? (
+                    <SelectField
+                      label={t("hrTaskEquipmentKind", { number: n })}
+                      value={task.equipmentKind}
+                      onChange={(event) => setTask(task.key, { equipmentKind: event.target.value })}
+                      options={[
+                        { value: "", label: t("hrTaskEquipmentAny") },
+                        ...EQUIPMENT_KINDS.map((k) => ({
+                          value: k,
+                          label: t(`hrEquipmentKind_${k}` as MessageKey),
+                        })),
+                      ]}
+                    />
+                  ) : (
+                    <span />
+                  )}
+                </div>
                 <TextArea
                   label={t("hrTaskDescription", { number: n })}
                   value={task.description}
@@ -1062,7 +1102,8 @@ function TemplateDialog({
                     userId: "",
                     days: "0",
                     kind: "manual",
-                    wasProfile: false,
+                    documentTypeId: "",
+                    equipmentKind: "",
                   },
                 ]);
                 setCounter(counter + 1);

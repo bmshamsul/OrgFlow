@@ -136,12 +136,14 @@ def test_a_task_is_marked_done_by_its_assignee_and_the_checklist_completes(hw: H
 
     # Not the assignee, no manage right: the task does not exist for them.
     assert (
-        hw.client("dina").patch(url("Prepare laptop"), {"done": True}, format="json").status_code
+        hw.client("dina")
+        .patch(url("Prepare laptop"), {"done": True, "note": "Done"}, format="json")
+        .status_code
         == 404
     )
     assert (
         hw.client("carol")
-        .patch(url("Read the handbook"), {"done": True}, format="json")
+        .patch(url("Read the handbook"), {"done": True, "note": "Done"}, format="json")
         .status_code
         == 404
     )
@@ -155,7 +157,12 @@ def test_a_task_is_marked_done_by_its_assignee_and_the_checklist_completes(hw: H
         ("dina", "Read the handbook"),
         ("alice", "Open payroll record"),
     ):
-        assert hw.client(who).patch(url(title), {"done": True}, format="json").status_code == 200
+        assert (
+            hw.client(who)
+            .patch(url(title), {"done": True, "note": "Done"}, format="json")
+            .status_code
+            == 200
+        )
     checklist.refresh_from_db()
     assert checklist.status == "complete"
     from orgflow.modules.audit.models import AuditEntry
@@ -182,7 +189,9 @@ def test_an_onboarding_manager_may_finish_any_task_of_employees_in_scope(hw: HrW
     handbook = tasks_of(checklist)["Read the handbook"]
     assert (
         hw.client("bob")
-        .patch(f"{V}hr/onboarding/tasks/{handbook.pk}", {"done": True}, format="json")
+        .patch(
+            f"{V}hr/onboarding/tasks/{handbook.pk}", {"done": True, "note": "Done"}, format="json"
+        )
         .status_code
         == 200
     )
@@ -194,7 +203,7 @@ def test_an_onboarding_manager_may_finish_any_task_of_employees_in_scope(hw: HrW
     ]  # Fin works at the Plant, in Finance: out of Bob's scope
     assert (
         hw.client("bob")
-        .patch(f"{V}hr/onboarding/tasks/{other.pk}", {"done": True}, format="json")
+        .patch(f"{V}hr/onboarding/tasks/{other.pk}", {"done": True, "note": "Done"}, format="json")
         .status_code
         == 404
     )
@@ -238,7 +247,7 @@ def test_a_cancelled_checklist_cannot_be_changed(hw: HrWorld) -> None:
     task = checklist.tasks.get(order=10)
     assert (
         hw.client("bob")
-        .patch(f"{V}hr/onboarding/tasks/{task.pk}", {"done": True}, format="json")
+        .patch(f"{V}hr/onboarding/tasks/{task.pk}", {"done": True, "note": "Done"}, format="json")
         .status_code
         == 409
     )

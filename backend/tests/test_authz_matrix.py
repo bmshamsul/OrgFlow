@@ -855,6 +855,47 @@ MATRIX: dict[tuple[str, str], Spec] = {
     ("GET", "api/v1/hr/me/documents"): Spec(
         "authenticated", path=lambda c, i: V + "hr/me/documents"
     ),
+    ("GET", "api/v1/hr/employees/<str:employee_id>/equipment"): Spec(
+        "record",
+        "hr.equipment.view",
+        path=lambda c, i: f"{V}hr/employees/{emp(c, i).pk}/equipment",
+    ),
+    ("POST", "api/v1/hr/employees/<str:employee_id>/equipment"): Spec(
+        "record",
+        "hr.equipment.manage",
+        path=lambda c, i: f"{V}hr/employees/{emp(c, i).pk}/equipment",
+        data=lambda c, i: {
+            "kind": "phone",
+            "make_model": "Pixel",
+            "serial_or_tag": f"PX-{'IN' if i else 'OUT'}",
+            "issued_on": "2031-01-02",
+        },
+        ok=201,
+        writes=True,
+    ),
+    ("PATCH", "api/v1/hr/employees/<str:employee_id>/equipment/<str:equipment_id>"): Spec(
+        "record",
+        "hr.equipment.manage",
+        path=lambda c, i: (
+            f"{V}hr/employees/{emp(c, i).pk}/equipment/"
+            f"{c.target['hana_equipment' if i else 'carol_equipment'].pk}"
+        ),
+        data=lambda c, i: {"note": "Checked"},
+        writes=True,
+    ),
+    ("GET", "api/v1/hr/employees/<str:employee_id>/notes"): Spec(
+        "skip",
+        reason="read by hr.note.manage in scope OR the people above the employee: test_hr_notes.py",
+    ),
+    ("POST", "api/v1/hr/employees/<str:employee_id>/notes"): Spec(
+        "skip", reason="same rule as the list: test_hr_notes.py"
+    ),
+    ("GET", "api/v1/hr/employees/<str:employee_id>/notes/rights"): Spec(
+        "skip", reason="test_hr_notes.py"
+    ),
+    ("GET", "api/v1/hr/me/equipment"): Spec(
+        "authenticated", path=lambda c, i: V + "hr/me/equipment"
+    ),
     ("GET", "api/v1/hr/employees/<str:employee_id>/history"): Spec(
         "record",
         "hr.history.view",
@@ -3287,6 +3328,7 @@ def _hr_setup(c: Ctx) -> None:
     from orgflow.modules.hr import onboarding as hr_onboarding
     from orgflow.modules.hr.models import (
         EmployeeDocument,
+        EmployeeEquipment,
         HrFieldSection,
         ProfileRequest,
         ProfileRequestItem,
@@ -3321,6 +3363,17 @@ def _hr_setup(c: Ctx) -> None:
             document_type=c.target["hr_doctype"],
             title="Certificate",
             file_id=uuid.uuid4(),
+        )
+    for who, key in (
+        (c.target["hana"], "hana_equipment"),
+        (c.w.employees["carol"], "carol_equipment"),
+    ):
+        c.target[key] = EmployeeEquipment.objects.create(
+            employee=who,
+            kind="laptop",
+            make_model="Laptop",
+            serial_or_tag=f"SN-{key}",
+            issued_on="2031-01-01",
         )
     for who, key in ((c.target["hana"], "hana_request"), (c.w.employees["carol"], "carol_request")):
         c.target[key] = ProfileRequest.objects.create(employee=who)

@@ -1674,6 +1674,31 @@ export type HrDocumentWrite = {
     expires_on?: string | null;
 };
 
+export type HrEmployeeNote = {
+    author: {
+        [key: string]: unknown;
+    };
+    id: string;
+    body: string;
+    created_at: string;
+};
+
+export type HrEmployeeNotePage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<HrEmployeeNote>;
+};
+
+export type HrEmployeeNoteRights = {
+    can_read: boolean;
+    can_add: boolean;
+};
+
+export type HrEmployeeNoteWrite = {
+    body: string;
+};
+
 export type HrEmploymentEvent = {
     details: {
         [key: string]: unknown;
@@ -1698,6 +1723,32 @@ export type HrEmploymentEventWrite = {
  * * `confirmation` - confirmation
  */
 export type HrEmploymentEventWriteKindEnum = 'note' | 'confirmation';
+
+export type HrEquipment = {
+    id: string;
+    employee_id: string;
+    kind: string;
+    make_model: string;
+    serial_or_tag: string;
+    issued_on: string;
+    condition: string;
+    note: string;
+    returned_on: string | null;
+    return_note: string;
+    status: string;
+    created_at: string;
+};
+
+export type HrEquipmentWrite = {
+    kind?: string;
+    make_model?: string;
+    serial_or_tag?: string;
+    issued_on?: string;
+    condition?: string;
+    note?: string;
+    returned_on?: string | null;
+    return_note?: string;
+};
 
 export type HrExpiringDocumentPage = {
     count: number;
@@ -1815,6 +1866,13 @@ export type HrOnboardingTask = {
         [key: string]: unknown;
     } | null;
     note: string;
+    document_type: {
+        [key: string]: unknown;
+    } | null;
+    equipment_kind: string;
+    evidence: {
+        [key: string]: unknown;
+    } | null;
 };
 
 export type HrOnboardingTemplate = {
@@ -1850,6 +1908,7 @@ export type HrProfile = {
         [key: string]: unknown;
     } | null;
     can_edit: boolean;
+    can_sign_in?: boolean;
 };
 
 export type HrProfileOrChanged = HrProfile | HrValuesChanged;
@@ -2600,6 +2659,17 @@ export type PatchedHrDocumentWrite = {
     expires_on?: string | null;
 };
 
+export type PatchedHrEquipmentWrite = {
+    kind?: string;
+    make_model?: string;
+    serial_or_tag?: string;
+    issued_on?: string;
+    condition?: string;
+    note?: string;
+    returned_on?: string | null;
+    return_note?: string;
+};
+
 export type PatchedHrFieldWrite = {
     validation?: {
         [key: string]: unknown;
@@ -2622,6 +2692,7 @@ export type PatchedHrFieldWrite = {
 export type PatchedHrOnboardingTaskWrite = {
     done?: boolean;
     note?: string;
+    file_id?: string | null;
 };
 
 export type PatchedHrOnboardingTemplateWrite = {
@@ -9609,6 +9680,87 @@ export type HrEmployeeDocumentsCreateResponses = {
 
 export type HrEmployeeDocumentsCreateResponse = HrEmployeeDocumentsCreateResponses[keyof HrEmployeeDocumentsCreateResponses];
 
+export type HrEmployeeEquipmentListData = {
+    body?: never;
+    path: {
+        employee_id: string;
+    };
+    query?: never;
+    url: '/api/v1/hr/employees/{employee_id}/equipment';
+};
+
+export type HrEmployeeEquipmentListErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type HrEmployeeEquipmentListError = HrEmployeeEquipmentListErrors[keyof HrEmployeeEquipmentListErrors];
+
+export type HrEmployeeEquipmentListResponses = {
+    200: Array<HrEquipment>;
+};
+
+export type HrEmployeeEquipmentListResponse = HrEmployeeEquipmentListResponses[keyof HrEmployeeEquipmentListResponses];
+
+export type HrEmployeeEquipmentCreateData = {
+    body?: HrEquipmentWrite;
+    path: {
+        employee_id: string;
+    };
+    query?: never;
+    url: '/api/v1/hr/employees/{employee_id}/equipment';
+};
+
+export type HrEmployeeEquipmentCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type HrEmployeeEquipmentCreateError = HrEmployeeEquipmentCreateErrors[keyof HrEmployeeEquipmentCreateErrors];
+
+export type HrEmployeeEquipmentCreateResponses = {
+    201: HrEquipment;
+};
+
+export type HrEmployeeEquipmentCreateResponse = HrEmployeeEquipmentCreateResponses[keyof HrEmployeeEquipmentCreateResponses];
+
+export type HrEmployeeEquipmentUpdateData = {
+    body?: PatchedHrEquipmentWrite;
+    path: {
+        employee_id: string;
+        equipment_id: string;
+    };
+    query?: never;
+    url: '/api/v1/hr/employees/{employee_id}/equipment/{equipment_id}';
+};
+
+export type HrEmployeeEquipmentUpdateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type HrEmployeeEquipmentUpdateError = HrEmployeeEquipmentUpdateErrors[keyof HrEmployeeEquipmentUpdateErrors];
+
+export type HrEmployeeEquipmentUpdateResponses = {
+    200: HrEquipment;
+};
+
+export type HrEmployeeEquipmentUpdateResponse = HrEmployeeEquipmentUpdateResponses[keyof HrEmployeeEquipmentUpdateResponses];
+
 export type HrEmployeeHistoryListData = {
     body?: never;
     path: {
@@ -9669,6 +9821,91 @@ export type HrEmployeeHistoryCreateResponses = {
 };
 
 export type HrEmployeeHistoryCreateResponse = HrEmployeeHistoryCreateResponses[keyof HrEmployeeHistoryCreateResponses];
+
+export type HrEmployeeNotesListData = {
+    body?: never;
+    path: {
+        employee_id: string;
+    };
+    query?: {
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+    };
+    url: '/api/v1/hr/employees/{employee_id}/notes';
+};
+
+export type HrEmployeeNotesListErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type HrEmployeeNotesListError = HrEmployeeNotesListErrors[keyof HrEmployeeNotesListErrors];
+
+export type HrEmployeeNotesListResponses = {
+    200: HrEmployeeNotePage;
+};
+
+export type HrEmployeeNotesListResponse = HrEmployeeNotesListResponses[keyof HrEmployeeNotesListResponses];
+
+export type HrEmployeeNotesCreateData = {
+    body: HrEmployeeNoteWrite;
+    path: {
+        employee_id: string;
+    };
+    query?: never;
+    url: '/api/v1/hr/employees/{employee_id}/notes';
+};
+
+export type HrEmployeeNotesCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type HrEmployeeNotesCreateError = HrEmployeeNotesCreateErrors[keyof HrEmployeeNotesCreateErrors];
+
+export type HrEmployeeNotesCreateResponses = {
+    201: HrEmployeeNote;
+};
+
+export type HrEmployeeNotesCreateResponse = HrEmployeeNotesCreateResponses[keyof HrEmployeeNotesCreateResponses];
+
+export type HrEmployeeNoteRightsData = {
+    body?: never;
+    path: {
+        employee_id: string;
+    };
+    query?: never;
+    url: '/api/v1/hr/employees/{employee_id}/notes/rights';
+};
+
+export type HrEmployeeNoteRightsErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type HrEmployeeNoteRightsError = HrEmployeeNoteRightsErrors[keyof HrEmployeeNoteRightsErrors];
+
+export type HrEmployeeNoteRightsResponses = {
+    200: HrEmployeeNoteRights;
+};
+
+export type HrEmployeeNoteRightsResponse = HrEmployeeNoteRightsResponses[keyof HrEmployeeNoteRightsResponses];
 
 export type HrEmployeeOnboardingListData = {
     body?: never;
@@ -10072,6 +10309,19 @@ export type HrMyDocumentsCreateResponses = {
 };
 
 export type HrMyDocumentsCreateResponse = HrMyDocumentsCreateResponses[keyof HrMyDocumentsCreateResponses];
+
+export type HrMyEquipmentListData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/hr/me/equipment';
+};
+
+export type HrMyEquipmentListResponses = {
+    200: Array<HrEquipment>;
+};
+
+export type HrMyEquipmentListResponse = HrMyEquipmentListResponses[keyof HrMyEquipmentListResponses];
 
 export type HrMyHistoryListData = {
     body?: never;

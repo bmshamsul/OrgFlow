@@ -136,11 +136,16 @@ export function HrProfile({
       {profile.completion && (profile.completion.total > 0 || canRequest) ? (
         <CompletionCard
           completion={profile.completion}
-          canRequest={Boolean(employeeId) && canRequest}
+          canRequest={Boolean(employeeId) && canRequest && profile.can_sign_in !== false}
           onRequest={() => setAsking(true)}
         />
       ) : null}
-      {employeeId && canRequest ? (
+      {employeeId && canRequest && profile.can_sign_in === false ? (
+        <Notice tone="info" testID="hr-no-account">
+          {t("hrNoAccountNote")}
+        </Notice>
+      ) : null}
+      {employeeId && canRequest && profile.can_sign_in !== false ? (
         <EmployeeRequests
           employeeId={employeeId}
           canCancel

@@ -224,23 +224,26 @@ export function HrDocuments({
   );
 }
 
-function DocumentSheet({
+export function DocumentSheet({
   employeeId,
   visible,
   document,
   types,
+  initialTypeId = "",
   onClose,
   onSaved,
 }: {
   employeeId: string;
   visible: boolean;
+  /** The type to start with (an onboarding task names it). */
+  initialTypeId?: string;
   /** The document being changed; null adds a new one. */
   document: HrDocument | null;
   types: DocumentType[];
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const [typeId, setTypeId] = useState(document?.document_type.id ?? "");
+  const [typeId, setTypeId] = useState(document?.document_type.id ?? initialTypeId);
   const [title, setTitle] = useState(document?.title ?? "");
   const [file, setFile] = useState<{ id: string; name: string; size: number } | null>(null);
   const [issued, setIssued] = useState(document?.issued_on ?? "");

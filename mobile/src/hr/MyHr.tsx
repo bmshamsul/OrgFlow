@@ -10,6 +10,7 @@ import { t } from "../strings";
 import { Screen, Snackbar, TabsBar } from "../ui";
 import { hrAccess } from "./access";
 import { HrDocuments } from "./Documents";
+import { EmployeeEquipment } from "./Equipment";
 import { HrHistory } from "./History";
 import { MyTasks } from "./Onboarding";
 import { OwnContact } from "./OwnContact";
@@ -18,7 +19,7 @@ import { MyRequests, RequestsBanner, useMyRequests } from "./Requests";
 import { loadProfile } from "./api";
 import { useLoad } from "../admin/api";
 
-type Tab = "details" | "requests" | "documents" | "history" | "tasks";
+type Tab = "details" | "requests" | "documents" | "equipment" | "history" | "tasks";
 
 export function MyHr() {
   const { me } = useSession();
@@ -41,6 +42,9 @@ export function MyHr() {
       : []),
     ...(access.selfDocuments
       ? [{ key: "documents", label: t("hrTabDocuments"), testID: "hr-tab-documents" }]
+      : []),
+    ...(access.selfEquipment
+      ? [{ key: "equipment", label: t("hrEvTabEquipment"), testID: "hr-tab-equipment" }]
       : []),
     ...(access.selfHistory
       ? [{ key: "history", label: t("hrTabHistory"), testID: "hr-tab-history" }]
@@ -83,6 +87,8 @@ export function MyHr() {
           />
         ) : tab === "documents" ? (
           <HrDocuments employeeId={null} canManage={false} notify={setMessage} />
+        ) : tab === "equipment" ? (
+          <EmployeeEquipment employeeId={null} canManage={false} notify={setMessage} />
         ) : tab === "history" ? (
           <HrHistory employeeId={null} canManage={false} notify={setMessage} />
         ) : tab === "tasks" ? (

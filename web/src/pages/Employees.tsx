@@ -51,6 +51,8 @@ import { LeaveTab } from "../components/LeaveTab";
 import { AttendanceTab } from "../components/AttendanceTab";
 import { PayTab } from "../components/PayTab";
 import { payrollOn } from "../payrollData";
+import { EquipmentPanel } from "../components/HrEquipment";
+import { NotesPanel, useNoteRights } from "../components/HrNotes";
 import { DocumentsPanel, HistoryPanel, MyTasksPanel, OnboardingPanel } from "../components/HrTabs";
 import {
   HrCompletenessChip,
@@ -957,6 +959,8 @@ export function EmployeeDetail() {
     hrView ? id : "me",
     hrAllowed(me, "profiles") && (hrView || ownProfile),
   );
+  // Notes about this person: HR with the right or somebody above them; never the person.
+  const noteRights = useNoteRights(id, hrAllowed(me, "profiles") && !ownProfile);
   const myRequests = useMyRequests(ownProfile && hrAllowed(me, "profiles"));
   const query = useQuery({
     queryKey: ["employee", id],
@@ -1482,6 +1486,32 @@ export function EmployeeDetail() {
                 )}
               </div>
             ),
+          },
+        ]
+      : []),
+    // Equipment: HR with the right for this person; your own list is read only.
+    ...(hrAllowed(me, "profiles") && (canFor(me, "hr.equipment.view", e.id) || isSelf)
+      ? [
+          {
+            key: "equipment",
+            label: t("hrTabEquipment"),
+            panel: canFor(me, "hr.equipment.view", e.id) ? (
+              <EquipmentPanel
+                who={e.id}
+                canManage={canFor(me, "hr.equipment.manage", e.id) && active}
+              />
+            ) : (
+              <EquipmentPanel who="me" canManage={false} />
+            ),
+          },
+        ]
+      : []),
+    ...(noteRights.data?.can_read
+      ? [
+          {
+            key: "notes",
+            label: t("hrTabNotes"),
+            panel: <NotesPanel employeeId={e.id} canAdd={noteRights.data.can_add} />,
           },
         ]
       : []),

@@ -156,6 +156,16 @@ def create_request(
         raise NotFound("Employee not found.") from None
     if employee.status != Employee.Status.ACTIVE:
         raise StateInvalid("Inactive employees cannot be asked for anything.")
+    if active_user_for_employee(employee.pk) is None:
+        raise ValidationFailed(
+            details=[
+                error(
+                    "",
+                    "NO_ACCOUNT",
+                    "This person cannot sign in. Fill in or upload the items yourself.",
+                )
+            ]
+        )
 
     errors: list[dict[str, str]] = []
     found_fields = {
@@ -378,7 +388,7 @@ def after_change(employee_id: Any, *, actor: Actor = SYSTEM_ACTOR) -> None:
     if not state.is_feature_enabled(PROFILES):
         return
     sync(employee_id, actor=actor)
-    onboarding.sync_profile_tasks(employee_id, actor=actor)
+    onboarding.sync_automatic_tasks(employee_id, actor=actor)
 
 
 # --- API shape ----------------------------------------------------------------------------------

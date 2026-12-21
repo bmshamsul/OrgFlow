@@ -23,7 +23,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Linking, Pressable, StyleSheet, View } from "react-native";
 
 import { AccessTab } from "../../../src/admin/EmployeeAccess";
-import { call, errorText, type Outcome } from "../../../src/admin/api";
+import { call, errorText, useLoad, type Outcome } from "../../../src/admin/api";
 import { takeFlash } from "../../../src/admin/flash";
 import { adminAccess, canFor } from "../../../src/admin/permissions";
 import { PersonPicker, type PersonRef } from "../../../src/admin/PersonPicker";
@@ -33,7 +33,10 @@ import { capitalize, longDay } from "../../../src/format";
 import { attendanceAccess, leaveAccess } from "../../../src/features";
 import { hrAccess } from "../../../src/hr/access";
 import { HrDocuments } from "../../../src/hr/Documents";
+import { EmployeeEquipment } from "../../../src/hr/Equipment";
 import { HrHistory } from "../../../src/hr/History";
+import { HrNotes } from "../../../src/hr/Notes";
+import { loadNoteRights } from "../../../src/hr/api";
 import { EmployeeOnboarding } from "../../../src/hr/Onboarding";
 import { HrProfile } from "../../../src/hr/Profile";
 import { EmployeeAttendance } from "../../../src/attendance/EmployeeAttendance";
@@ -70,7 +73,9 @@ type Tab =
   | "contact"
   | "hr"
   | "documents"
+  | "equipment"
   | "history"
+  | "notes"
   | "onboarding"
   | "access"
   | "leave"
@@ -98,11 +103,22 @@ function EmployeeView({ id, requestedTab }: { id: string; requestedTab?: string 
   const [missing, setMissing] = useState(false);
   const [reports, setReports] = useState<Employee[] | null>(null);
   const [message, setMessage] = useState("");
+  // Notes about this person: HR with the right or somebody above them (the server decides);
+  // never your own record.
+  const noteRights = useLoad(
+    () => loadNoteRights(id),
+    `note-rights-${id}`,
+    hr.profiles && me?.employee?.id !== id,
+  );
   // Which profile tabs this person may open for this record (the tab bar and the panels use the same map).
   const shown = {
     hr: hr.viewProfile && canFor(me, "hr.profile.view", id),
     documents: hr.viewDocuments && canFor(me, "hr.document.view", id),
+    equipment: hr.viewEquipment && canFor(me, "hr.equipment.view", id),
+    // Your own equipment list is always yours to see.
+    ownEquipment: hr.selfEquipment && me?.employee?.id === id,
     history: hr.viewHistory && canFor(me, "hr.history.view", id),
+    notes: Boolean(noteRights.data?.can_read),
     onboarding: hr.viewOnboarding && canFor(me, "hr.onboarding.view", id),
     access: admin.viewAccess,
     leave: leave.viewBalances && canFor(me, "leave.balance.view", id),
@@ -301,12 +317,16 @@ function EmployeeView({ id, requestedTab }: { id: string; requestedTab?: string 
           ...(shown.documents
             ? [{ key: "documents", label: t("hrTabDocuments"), testID: "tab-documents" }]
             : []),
+          ...(shown.equipment || shown.ownEquipment
+            ? [{ key: "equipment", label: t("hrEvTabEquipment"), testID: "tab-equipment" }]
+            : []),
           ...(shown.history
             ? [{ key: "history", label: t("hrTabHistory"), testID: "tab-history" }]
             : []),
           ...(shown.onboarding
             ? [{ key: "onboarding", label: t("hrTabOnboarding"), testID: "tab-onboarding" }]
             : []),
+          ...(shown.notes ? [{ key: "notes", label: t("hrTabNotes"), testID: "tab-notes" }] : []),
           ...(shown.access ? [{ key: "access", label: t("tabAccess"), testID: "tab-access" }] : []),
           ...(shown.leave ? [{ key: "leave", label: t("tabLeave"), testID: "tab-leave" }] : []),
           ...(shown.pay ? [{ key: "pay", label: t("payTabPay"), testID: "tab-pay" }] : []),
@@ -496,8 +516,20 @@ function EmployeeView({ id, requestedTab }: { id: string; requestedTab?: string 
         />
       ) : tab === "documents" && shown.documents ? (
         <HrDocuments employeeId={id} canManage={hr.manageDocuments} notify={setMessage} />
+      ) : tab === "equipment" && (shown.equipment || shown.ownEquipment) ? (
+        <EmployeeEquipment
+          employeeId={shown.equipment ? id : null}
+          canManage={hr.manageEquipment && canFor(me, "hr.equipment.manage", id) && active}
+          notify={setMessage}
+        />
       ) : tab === "history" && shown.history ? (
         <HrHistory employeeId={id} canManage={hr.manageHistory} notify={setMessage} />
+      ) : tab === "notes" && shown.notes ? (
+        <HrNotes
+          employeeId={id}
+          canAdd={Boolean(noteRights.data?.can_add) && active}
+          notify={setMessage}
+        />
       ) : tab === "onboarding" && shown.onboarding ? (
         <EmployeeOnboarding employeeId={id} canManage={hr.manageOnboarding} notify={setMessage} />
       ) : tab === "leave" && shown.leave ? (

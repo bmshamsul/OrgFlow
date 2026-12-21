@@ -314,7 +314,7 @@ def test_two_people_finishing_the_last_two_tasks_complete_the_checklist(hw: HrWo
         try:
             barrier.wait(timeout=10)
             onboarding.update_task(
-                task_id, {"done": True}, user=bob, manages=True, actor=SYSTEM_ACTOR
+                task_id, {"done": True, "note": "Done"}, user=bob, manages=True, actor=SYSTEM_ACTOR
             )
         except BaseException as exc:  # noqa: BLE001 - reported below
             failures.append(exc)
@@ -382,7 +382,9 @@ def test_unticking_a_task_of_a_finished_checklist_is_refused_while_another_run_i
     )
     first = onboarding.start_checklist(hw.emp("dina").pk, kind.pk, actor=SYSTEM_ACTOR)
     task = first.tasks.get()
-    onboarding.update_task(task.pk, {"done": True}, user=bob, manages=True, actor=SYSTEM_ACTOR)
+    onboarding.update_task(
+        task.pk, {"done": True, "note": "Done"}, user=bob, manages=True, actor=SYSTEM_ACTOR
+    )
     first.refresh_from_db()
     assert first.status == "complete"
     onboarding.start_checklist(hw.emp("dina").pk, kind.pk, actor=SYSTEM_ACTOR)
@@ -404,7 +406,9 @@ def test_a_finished_checklist_still_reopens_when_nothing_else_is_open(hw: HrWorl
     )
     first = onboarding.start_checklist(hw.emp("dina").pk, kind.pk, actor=SYSTEM_ACTOR)
     task = first.tasks.get()
-    onboarding.update_task(task.pk, {"done": True}, user=bob, manages=True, actor=SYSTEM_ACTOR)
+    onboarding.update_task(
+        task.pk, {"done": True, "note": "Done"}, user=bob, manages=True, actor=SYSTEM_ACTOR
+    )
     onboarding.update_task(task.pk, {"done": False}, user=bob, manages=True, actor=SYSTEM_ACTOR)
     first.refresh_from_db()
     assert first.status == "in_progress"

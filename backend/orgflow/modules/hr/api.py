@@ -31,19 +31,28 @@ from orgflow.common.api import (
 from orgflow.common.errors import NotFound, ValidationFailed
 from orgflow.common.schema import error_response
 from orgflow.common.shapes import file_brief
-from orgflow.modules.accounts.interface import actor, in_scope_or_404, scope, user_labels
+from orgflow.modules.accounts.interface import (
+    active_user_for_employee,
+    actor,
+    in_scope_or_404,
+    scope,
+    user_labels,
+)
 from orgflow.modules.files.interface import links_of_many
 from orgflow.modules.hr import (
     config,
     documents,
+    equipment,
     fieldtypes,
     history,
+    notes,
     onboarding,
     profile_requests,
     values,
 )
 from orgflow.modules.hr.models import (
     EmployeeDocument,
+    EmployeeNote,
     EmploymentEvent,
     HrDocumentType,
     HrField,
@@ -65,6 +74,8 @@ FIELD_MANAGE = "hr.field.manage"
 DOCUMENT_VIEW = "hr.document.view"
 DOCUMENT_MANAGE = "hr.document.manage"
 DOCUMENT_PRIVATE = "hr.document_private.view"
+EQUIPMENT_VIEW = "hr.equipment.view"
+EQUIPMENT_MANAGE = "hr.equipment.manage"
 HISTORY_VIEW = "hr.history.view"
 HISTORY_MANAGE = "hr.history.manage"
 ONBOARDING_VIEW = "hr.onboarding.view"
@@ -81,6 +92,7 @@ _Profile = inline_serializer(
         "completeness": _Obj,
         "completion": _Obj,
         "can_edit": serializers.BooleanField(),
+        "can_sign_in": serializers.BooleanField(required=False),
     },
 )
 _RequestItem = inline_serializer(
@@ -299,6 +311,37 @@ _TaskWrite = inline_serializer(
     {
         "done": serializers.BooleanField(required=False),
         "note": serializers.CharField(required=False),
+        "file_id": serializers.UUIDField(required=False, allow_null=True),
+    },
+)
+_Equipment = inline_serializer(
+    "HrEquipment",
+    {
+        "id": serializers.UUIDField(),
+        "employee_id": serializers.UUIDField(),
+        "kind": serializers.CharField(),
+        "make_model": serializers.CharField(),
+        "serial_or_tag": serializers.CharField(),
+        "issued_on": serializers.DateField(),
+        "condition": serializers.CharField(),
+        "note": serializers.CharField(),
+        "returned_on": serializers.DateField(allow_null=True),
+        "return_note": serializers.CharField(),
+        "status": serializers.CharField(),
+        "created_at": serializers.DateTimeField(),
+    },
+)
+_EquipmentWrite = inline_serializer(
+    "HrEquipmentWrite",
+    {
+        "kind": serializers.CharField(required=False),
+        "make_model": serializers.CharField(required=False),
+        "serial_or_tag": serializers.CharField(required=False),
+        "issued_on": serializers.DateField(required=False),
+        "condition": serializers.CharField(required=False),
+        "note": serializers.CharField(required=False, allow_blank=True),
+        "returned_on": serializers.DateField(required=False, allow_null=True),
+        "return_note": serializers.CharField(required=False, allow_blank=True),
     },
 )
 _Task = inline_serializer(
@@ -317,6 +360,9 @@ _Task = inline_serializer(
         "done_at": serializers.DateTimeField(allow_null=True),
         "done_by": serializers.DictField(allow_null=True),
         "note": serializers.CharField(),
+        "document_type": serializers.DictField(allow_null=True),
+        "equipment_kind": serializers.CharField(),
+        "evidence": serializers.DictField(allow_null=True),
     },
 )
 
@@ -745,7 +791,13 @@ class EmployeeProfileView(_Profiles):
     )
     def get(self, request: Request, employee_id: str) -> Response:
         target = _employee(request, PROFILE_VIEW, employee_id)
-        return Response(values.build_profile(target, _rights(request, target)))
+        return Response(
+            {
+                **values.build_profile(target, _rights(request, target)),
+                # False: the person has no active account, so HR fills in and uploads for them.
+                "can_sign_in": active_user_for_employee(target.pk) is not None,
+            }
+        )
 
 
 class EmployeeValuesView(_Profiles):
@@ -1293,6 +1345,12 @@ def template_body(t: OnboardingTemplate, labels: Mapping[Any, str]) -> dict[str,
                 ),
                 "due_offset_days": task.due_offset_days,
                 "kind": task.kind,
+                "document_type": (
+                    {"id": task.document_type_id, "name": task.document_type.name}
+                    if task.document_type is not None
+                    else None
+                ),
+                "equipment_kind": task.equipment_kind,
             }
             for task in t.tasks.all()
         ],
@@ -1305,7 +1363,12 @@ def _template_labels(rows: list[OnboardingTemplate]) -> dict[Any, str]:
     )
 
 
-def task_body(task: OnboardingTask, labels: Mapping[Any, str], today: dt.date) -> dict[str, Any]:
+def task_body(
+    task: OnboardingTask,
+    labels: Mapping[Any, str],
+    today: dt.date,
+    evidence: Mapping[Any, Any] | None = None,
+) -> dict[str, Any]:
     def person(user_id: Any) -> dict[str, Any] | None:
         return {"id": user_id, "display_name": labels.get(user_id, "")} if user_id else None
 
@@ -1322,11 +1385,66 @@ def task_body(task: OnboardingTask, labels: Mapping[Any, str], today: dt.date) -
         "done_at": task.done_at,
         "done_by": person(task.done_by_id),
         "note": task.note,
+        "document_type": (
+            {"id": task.document_type_id, "name": task.document_type.name}
+            if task.document_type is not None
+            else None
+        ),
+        "equipment_kind": task.equipment_kind,
+        "evidence": (evidence or {}).get(task.pk),
     }
 
 
+def _evidence_bodies(request: Request, tasks: list[OnboardingTask]) -> dict[Any, Any]:
+    """What finished each done task, as the caller may see it: the equipment record and the
+    account e-mail to anyone who sees the task, a document and an evidence file only when the
+    caller could open them anyway (the record's own rules)."""
+    from orgflow.modules.hr import policies
+
+    found = onboarding.evidence_for(tasks)
+    manual = [t.pk for t in tasks if t.kind == "manual" and t.done_file_id]
+    files = links_of_many(onboarding.EVIDENCE_OWNER, manual) if manual else {}
+    doc_ids = [v["document"].pk for v in found.values() if v.get("document") is not None]
+    doc_files = links_of_many(documents.OWNER_TYPE, doc_ids) if doc_ids else {}
+    out: dict[Any, Any] = {}
+    for task in tasks:
+        entry = found.get(task.pk)
+        if task.kind == "manual" and task.done_file_id:
+            linked = files.get(str(task.pk), [])
+            visible = linked and policies.can_read_evidence(
+                request.user, onboarding.EVIDENCE_OWNER, str(task.pk)
+            )
+            out[task.pk] = {"file": file_brief(linked[0]) if visible else None}
+        elif entry is not None and task.kind == "equipment":
+            item = entry["equipment"]
+            out[task.pk] = {"equipment": equipment.body(item) if item else None}
+        elif entry is not None and task.kind == "account":
+            out[task.pk] = {"account_email": entry["account_email"]}
+        elif entry is not None and task.kind == "document":
+            doc = entry["document"]
+            shown = doc is not None and policies.can_read_document(
+                request.user, documents.OWNER_TYPE, str(doc.pk)
+            )
+            linked = doc_files.get(str(doc.pk), []) if shown else []
+            out[task.pk] = {
+                "document": (
+                    {
+                        "id": doc.pk,
+                        "title": doc.title,
+                        "file": file_brief(linked[0]) if linked else None,
+                    }
+                    if shown
+                    else None
+                )
+            }
+    return out
+
+
 def checklist_body(
-    c: OnboardingChecklist, labels: Mapping[Any, str], today: dt.date
+    c: OnboardingChecklist,
+    labels: Mapping[Any, str],
+    today: dt.date,
+    evidence: Mapping[Any, Any] | None = None,
 ) -> dict[str, Any]:
     tasks = list(c.tasks.all())
     done = sum(1 for t in tasks if t.done_at)
@@ -1337,7 +1455,7 @@ def checklist_body(
         "status": c.status,
         "started_on": c.started_on,
         "progress": {"done": done, "total": len(tasks)},
-        "tasks": [task_body(t, labels, today) for t in tasks],
+        "tasks": [task_body(t, labels, today, evidence) for t in tasks],
     }
 
 
@@ -1445,11 +1563,12 @@ class EmployeeOnboardingView(_Onboarding):
     def get(self, request: Request, employee_id: str) -> Response:
         target = _employee(request, ONBOARDING_VIEW, employee_id)
         # A profile task follows the profile (also a salary set meanwhile), so settle it on read.
-        onboarding.sync_profile_tasks(target.pk, actor=actor(request))
+        onboarding.sync_automatic_tasks(target.pk, actor=actor(request))
         rows = list(onboarding.checklists_of(target.pk).select_related("employee"))
         labels = _checklist_labels(rows)
         today = history.today()
-        return Response([checklist_body(c, labels, today) for c in rows])
+        proofs = _evidence_bodies(request, [t for c in rows for t in c.tasks.all()])
+        return Response([checklist_body(c, labels, today, proofs) for c in rows])
 
     @extend_schema(
         operation_id="hrEmployeeOnboardingStart",
@@ -1529,7 +1648,8 @@ class TaskView(_Onboarding):
             actor=actor(request),
         )
         labels = user_labels({i for i in (task.assignee_user_id, task.done_by_id) if i})
-        result = task_body(task, labels, history.today())
+        proofs = _evidence_bodies(request, [task])
+        result = task_body(task, labels, history.today(), proofs)
         result["employee"] = _employee_ref(task.checklist.employee)
         return Response(result)
 
@@ -1560,13 +1680,209 @@ class MyTasksView(_Onboarding):
     def get(self, request: Request) -> Response:
         found = query(request, {"include_done"})
         if _own_id(request):
-            onboarding.sync_profile_tasks(_own_id(request), actor=actor(request))
+            onboarding.sync_automatic_tasks(_own_id(request), actor=actor(request))
         rows = onboarding.my_tasks(request.user, include_done=bool_param(found, "include_done"))
+        if onboarding.settle_account_tasks(rows, actor=actor(request)):
+            rows = onboarding.my_tasks(request.user, include_done=bool_param(found, "include_done"))
         labels = user_labels({i for t in rows for i in (t.assignee_user_id, t.done_by_id) if i})
         today = history.today()
         out = []
+        proofs = _evidence_bodies(request, rows)
         for task in rows:
-            item = task_body(task, labels, today)
+            item = task_body(task, labels, today, proofs)
             item["employee"] = _employee_ref(task.checklist.employee)
             out.append(item)
         return Response(out)
+
+
+# --- equipment ----------------------------------------------------------------------------------
+
+
+class _EquipmentView(_View):
+    feature = "hr.profiles"
+
+
+class EmployeeEquipmentView(_EquipmentView):
+    access = {
+        "GET": RequiresPermission(EQUIPMENT_VIEW),
+        "POST": RequiresPermission(EQUIPMENT_MANAGE),
+    }
+
+    @extend_schema(
+        operation_id="hrEmployeeEquipmentList",
+        summary="Equipment issued to an employee (issued first, then returned)",
+        responses={200: _Equipment.__class__(many=True), 404: error_response("NOT_FOUND")},
+    )
+    def get(self, request: Request, employee_id: str) -> Response:
+        query(request, set())
+        target = _employee(request, EQUIPMENT_VIEW, employee_id)
+        return Response([equipment.body(e) for e in equipment.equipment_of(target.pk)])
+
+    @extend_schema(
+        operation_id="hrEmployeeEquipmentCreate",
+        summary="Record equipment issued to an employee",
+        request=_EquipmentWrite,
+        responses={
+            201: _Equipment,
+            400: error_response("VALIDATION_ERROR"),
+            404: error_response("NOT_FOUND"),
+        },
+    )
+    def post(self, request: Request, employee_id: str) -> Response:
+        target = _employee(request, EQUIPMENT_MANAGE, employee_id)
+        created = equipment.add_equipment(
+            target.pk, body(request), user=request.user, actor=actor(request)
+        )
+        return Response(equipment.body(created), status=201)
+
+
+class EmployeeEquipmentDetailView(_EquipmentView):
+    access = {"PATCH": RequiresPermission(EQUIPMENT_MANAGE)}
+
+    @extend_schema(
+        operation_id="hrEmployeeEquipmentUpdate",
+        summary="Change an equipment record, or return it (returned_on and return_note)",
+        request=_EquipmentWrite,
+        responses={
+            200: _Equipment,
+            400: error_response("VALIDATION_ERROR"),
+            404: error_response("NOT_FOUND"),
+        },
+    )
+    def patch(self, request: Request, employee_id: str, equipment_id: str) -> Response:
+        target = _employee(request, EQUIPMENT_MANAGE, employee_id)
+        found = equipment.get_equipment(target.pk, equipment_id)
+        if found is None:
+            raise NotFound("Equipment not found.")
+        updated = equipment.update_equipment(
+            target.pk, found.pk, body(request), actor=actor(request)
+        )
+        return Response(equipment.body(updated))
+
+
+class MyEquipmentView(_EquipmentView):
+    access = AUTHENTICATED
+
+    @extend_schema(
+        operation_id="hrMyEquipmentList",
+        summary="Equipment issued to you",
+        responses={200: _Equipment.__class__(many=True)},
+    )
+    def get(self, request: Request) -> Response:
+        query(request, set())
+        employee_id = _own_id(request)
+        if not employee_id:
+            return Response([])
+        return Response([equipment.body(e) for e in equipment.equipment_of(employee_id)])
+
+
+# --- notes about employees (PO decision 2026-12-21 08:52) -----------------------------------------
+
+_Note = inline_serializer(
+    "HrEmployeeNote",
+    {
+        "id": serializers.UUIDField(),
+        "body": serializers.CharField(),
+        "author": _Obj,
+        "created_at": serializers.DateTimeField(),
+    },
+)
+_NoteWrite = inline_serializer("HrEmployeeNoteWrite", {"body": serializers.CharField()})
+_NoteRights = inline_serializer(
+    "HrEmployeeNoteRights",
+    {"can_read": serializers.BooleanField(), "can_add": serializers.BooleanField()},
+)
+
+
+def _note_target(request: Request, employee_id: Any) -> Employee:
+    """The employee, if the caller may read and add notes about them: ``hr.note.manage`` reaches
+    them, or the caller is above them in the reporting line. Never your own record. Anything else
+    is a 404."""
+    target = find_employee(employee_id, include_inactive=True)
+    in_scope_or_404(
+        target is not None
+        and notes.may_use(
+            request.user,
+            target,
+            hr_reaches=scope(request, notes.NOTE_MANAGE).contains_employee(target),
+        ),
+        "Employee not found.",
+    )
+    if target is None:
+        raise NotFound("Employee not found.")
+    return target
+
+
+class EmployeeNotesView(_Profiles):
+    # Superiors need no permission, so the gate only asks for a signed-in user; the rule above
+    # decides (404 for everybody else, the Administrator included).
+    access = AUTHENTICATED
+
+    @extend_schema(
+        operation_id="hrEmployeeNotesList",
+        summary="Notes about an employee, newest first",
+        parameters=PAGE_DOC,
+        responses={200: paged("HrEmployeeNotePage", _Note), 404: error_response("NOT_FOUND")},
+    )
+    def get(self, request: Request, employee_id: str) -> Response:
+        query(request, PAGE_PARAMS)
+        target = _note_target(request, employee_id)
+        return page(
+            request,
+            self,
+            EmployeeNote.objects.filter(employee_id=target.pk),
+            _note_body,
+        )
+
+    @extend_schema(
+        operation_id="hrEmployeeNotesCreate",
+        summary="Add a note about an employee (it cannot be edited or deleted)",
+        request=_NoteWrite,
+        responses={
+            201: _Note,
+            400: error_response("VALIDATION_ERROR"),
+            404: error_response("NOT_FOUND"),
+        },
+    )
+    def post(self, request: Request, employee_id: str) -> Response:
+        target = _note_target(request, employee_id)
+        note = notes.add_note(target, body(request), user=request.user, actor=actor(request))
+        return Response(_note_body(note), status=201)
+
+
+def _note_body(n: EmployeeNote) -> dict[str, Any]:
+    return {
+        "id": n.pk,
+        "body": n.body,
+        "author": {
+            "id": n.author_id,
+            "display_name": n.author_name,
+            "job_title": n.author_job_title,
+        },
+        "created_at": n.created_at,
+    }
+
+
+class EmployeeNoteRightsView(_Profiles):
+    access = AUTHENTICATED
+
+    @extend_schema(
+        operation_id="hrEmployeeNoteRights",
+        summary="Whether you may read and add notes about this employee",
+        responses={200: _NoteRights, 404: error_response("NOT_FOUND")},
+    )
+    def get(self, request: Request, employee_id: str) -> Response:
+        target = find_employee(employee_id, include_inactive=True)
+        allowed = target is not None and notes.may_use(
+            request.user,
+            target,
+            hr_reaches=scope(request, notes.NOTE_MANAGE).contains_employee(target),
+        )
+        # Somebody who may open the person's page is told "no" (so the page shows no tab);
+        # anyone else gets the same 404 as everywhere.
+        visible = target is not None and (
+            _own_id(request) == target.pk
+            or scope(request, "people.employee.view").contains_employee(target)
+        )
+        in_scope_or_404(allowed or visible, "Employee not found.")
+        return Response({"can_read": allowed, "can_add": allowed})

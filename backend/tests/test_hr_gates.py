@@ -97,6 +97,9 @@ def test_the_permission_metadata_is_as_designed(hw: HrWorld) -> None:
         "hr.document.view",
         "hr.document.manage",
         "hr.document_private.view",
+        "hr.equipment.view",
+        "hr.equipment.manage",
+        "hr.note.manage",
         "hr.history.view",
         "hr.history.manage",
         "hr.onboarding.view",
@@ -112,6 +115,7 @@ def test_hr_depends_on_people_and_consumes_the_platform_services() -> None:
         "hr.document",
         "hr.request_document",
         "hr.field_file",
+        "hr.onboarding_evidence",
     }
     assert [f.key for f in manifest.features] == ["profiles", "documents", "history", "onboarding"]
 
@@ -130,12 +134,13 @@ def test_the_demo_company_gets_hr_access_levels_and_data(tmp_path: Path) -> None
         "Educational certificate",
         "Certificate",
         "Contract",
+        "Signed employment contract",
     }
     assert {t.name for t in HrDocumentType.objects.filter(required=True)} == {
         "National ID copy",
         "Educational certificate",
     }
-    from orgflow.modules.hr.models import OnboardingTaskTemplate, ProfileRequest
+    from orgflow.modules.hr.models import EmployeeEquipment, OnboardingTaskTemplate, ProfileRequest
 
     asked = ProfileRequest.objects.get()  # the demo request: HR Manager to the service engineer
     assert asked.employee_id == User.objects.get(email="service.engineer@zoje.test").employee_id
@@ -145,7 +150,7 @@ def test_the_demo_company_gets_hr_access_levels_and_data(tmp_path: Path) -> None
     private = {t.name: (t.private, t.requires_expiry) for t in HrDocumentType.objects.all()}
     assert private["Contract"] == (True, True) and private["Certificate"] == (False, False)
     template = OnboardingTemplate.objects.get(is_default=True)
-    assert template.tasks.count() == 5 and HrFieldValue.objects.exists()
+    assert template.tasks.count() == 7 and HrFieldValue.objects.exists()
     roles = {
         r.name: {g.permission.code: g.scope for g in r.grants.all()} for r in Role.objects.all()
     }
@@ -153,6 +158,20 @@ def test_the_demo_company_gets_hr_access_levels_and_data(tmp_path: Path) -> None
     assert "hr.private.view" not in roles["HR Officer"]
     assert "hr.document_private.view" not in roles["HR Officer"]
     assert {"hr.document.manage", "hr.onboarding.manage"} <= set(roles["HR Officer"])
+    assert {"hr.equipment.view", "hr.equipment.manage"} <= set(roles["HR Officer"])
+    assert {"hr.equipment.view", "hr.equipment.manage"} <= set(roles["HR Manager"])
+    assert "hr.note.manage" in roles["HR Officer"] and "hr.note.manage" in roles["HR Manager"]
+    assert "hr.note.manage" not in roles["Employee"]
+    assert "hr.equipment.view" not in roles["Employee"]
+    assert not can("admin@zoje.test", "hr.equipment.view")
+    laptop = EmployeeEquipment.objects.get()  # the demo laptop of the head of sales
+    assert laptop.serial_or_tag == "DL5440-ZJ-0091" and laptop.returned_on is None
+    kinds = dict(template.tasks.values_list("title", "kind"))
+    assert (
+        kinds["Prepare a laptop"] == "equipment"
+        and kinds["Create the sign-in account"] == "account"
+    )
+    assert kinds["Collect the signed contract"] == "document"
     for level, scope in (("Department Head", "department"), ("Branch Manager", "branch")):
         assert roles[level]["hr.profile.view"] == scope and roles[level]["hr.history.view"] == scope
         assert "hr.profile.update" not in roles[level]

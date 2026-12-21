@@ -11,7 +11,12 @@ MANIFEST = ModuleManifest(
     requires=("people",),
     optional=(),
     consumes={
-        "files": ("hr.document", "hr.request_document", "hr.field_file"),
+        "files": (
+            "hr.document",
+            "hr.request_document",
+            "hr.field_file",
+            "hr.onboarding_evidence",
+        ),
         "notifications": (),
         "audit": (),
         "jobs": (),
@@ -44,6 +49,17 @@ MANIFEST = ModuleManifest(
             "hr.document_private.view",
             "View and manage employee documents of private types (contracts, ID copies).",
             sensitive=True,
+        ),
+        PermissionSpec(
+            "hr.equipment.view", "View the equipment issued to employees (laptops, phones, cards)."
+        ),
+        PermissionSpec(
+            "hr.equipment.manage", "Record equipment issued to employees and its return."
+        ),
+        PermissionSpec(
+            "hr.note.manage",
+            "Read and add notes about employees in scope (the people above an employee in the"
+            " reporting line can do so without it).",
         ),
         PermissionSpec("hr.history.view", "View employment history."),
         PermissionSpec("hr.history.manage", "Add notes and confirmations to employment history."),

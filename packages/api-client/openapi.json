@@ -12030,6 +12030,212 @@
                 "x-orgflow-access": "permission:hr.document.manage"
             }
         },
+        "/api/v1/hr/employees/{employee_id}/equipment": {
+            "get": {
+                "operationId": "hrEmployeeEquipmentList",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Equipment issued to an employee (issued first, then returned)",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "employee_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "hr"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/HrEquipment"
+                                    }
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "hr",
+                "x-orgflow-feature": "hr.profiles",
+                "x-orgflow-access": "permission:hr.equipment.view"
+            },
+            "post": {
+                "operationId": "hrEmployeeEquipmentCreate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Record equipment issued to an employee",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "employee_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "hr"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/HrEquipmentWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HrEquipment"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "hr",
+                "x-orgflow-feature": "hr.profiles",
+                "x-orgflow-access": "permission:hr.equipment.manage"
+            }
+        },
+        "/api/v1/hr/employees/{employee_id}/equipment/{equipment_id}": {
+            "patch": {
+                "operationId": "hrEmployeeEquipmentUpdate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Change an equipment record, or return it (returned_on and return_note)",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "employee_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "equipment_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "hr"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedHrEquipmentWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HrEquipment"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "hr",
+                "x-orgflow-feature": "hr.profiles",
+                "x-orgflow-access": "permission:hr.equipment.manage"
+            }
+        },
         "/api/v1/hr/employees/{employee_id}/history": {
             "get": {
                 "operationId": "hrEmployeeHistoryList",
@@ -12167,6 +12373,199 @@
                 "x-orgflow-module": "hr",
                 "x-orgflow-feature": "hr.history",
                 "x-orgflow-access": "permission:hr.history.manage"
+            }
+        },
+        "/api/v1/hr/employees/{employee_id}/notes": {
+            "get": {
+                "operationId": "hrEmployeeNotesList",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Notes about an employee, newest first",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "employee_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page number"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page_size",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page size (max 100)"
+                    }
+                ],
+                "tags": [
+                    "hr"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HrEmployeeNotePage"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "hr",
+                "x-orgflow-feature": "hr.profiles",
+                "x-orgflow-access": "authenticated"
+            },
+            "post": {
+                "operationId": "hrEmployeeNotesCreate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Add a note about an employee (it cannot be edited or deleted)",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "employee_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "hr"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/HrEmployeeNoteWrite"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HrEmployeeNote"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "hr",
+                "x-orgflow-feature": "hr.profiles",
+                "x-orgflow-access": "authenticated"
+            }
+        },
+        "/api/v1/hr/employees/{employee_id}/notes/rights": {
+            "get": {
+                "operationId": "hrEmployeeNoteRights",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Whether you may read and add notes about this employee",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "employee_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "hr"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HrEmployeeNoteRights"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "hr",
+                "x-orgflow-feature": "hr.profiles",
+                "x-orgflow-access": "authenticated"
             }
         },
         "/api/v1/hr/employees/{employee_id}/onboarding": {
@@ -13118,6 +13517,42 @@
                 },
                 "x-orgflow-module": "hr",
                 "x-orgflow-feature": "hr.documents",
+                "x-orgflow-access": "authenticated"
+            }
+        },
+        "/api/v1/hr/me/equipment": {
+            "get": {
+                "operationId": "hrMyEquipmentList",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Equipment issued to you",
+                "tags": [
+                    "hr"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/HrEquipment"
+                                    }
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "hr",
+                "x-orgflow-feature": "hr.profiles",
                 "x-orgflow-access": "authenticated"
             }
         },
@@ -36041,6 +36476,84 @@
                     }
                 }
             },
+            "HrEmployeeNote": {
+                "type": "object",
+                "properties": {
+                    "author": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "body": {
+                        "type": "string"
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "author",
+                    "body",
+                    "created_at",
+                    "id"
+                ]
+            },
+            "HrEmployeeNotePage": {
+                "type": "object",
+                "properties": {
+                    "count": {
+                        "type": "integer"
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "page_size": {
+                        "type": "integer"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/HrEmployeeNote"
+                        }
+                    }
+                },
+                "required": [
+                    "count",
+                    "page",
+                    "page_size",
+                    "results"
+                ]
+            },
+            "HrEmployeeNoteRights": {
+                "type": "object",
+                "properties": {
+                    "can_read": {
+                        "type": "boolean"
+                    },
+                    "can_add": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "can_add",
+                    "can_read"
+                ]
+            },
+            "HrEmployeeNoteWrite": {
+                "type": "object",
+                "properties": {
+                    "body": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "body"
+                ]
+            },
             "HrEmploymentEvent": {
                 "type": "object",
                 "properties": {
@@ -36100,6 +36613,99 @@
                 ],
                 "type": "string",
                 "description": "* `note` - note\n* `confirmation` - confirmation"
+            },
+            "HrEquipment": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "employee_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "kind": {
+                        "type": "string"
+                    },
+                    "make_model": {
+                        "type": "string"
+                    },
+                    "serial_or_tag": {
+                        "type": "string"
+                    },
+                    "issued_on": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "condition": {
+                        "type": "string"
+                    },
+                    "note": {
+                        "type": "string"
+                    },
+                    "returned_on": {
+                        "type": "string",
+                        "format": "date",
+                        "nullable": true
+                    },
+                    "return_note": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "condition",
+                    "created_at",
+                    "employee_id",
+                    "id",
+                    "issued_on",
+                    "kind",
+                    "make_model",
+                    "note",
+                    "return_note",
+                    "returned_on",
+                    "serial_or_tag",
+                    "status"
+                ]
+            },
+            "HrEquipmentWrite": {
+                "type": "object",
+                "properties": {
+                    "kind": {
+                        "type": "string"
+                    },
+                    "make_model": {
+                        "type": "string"
+                    },
+                    "serial_or_tag": {
+                        "type": "string"
+                    },
+                    "issued_on": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "condition": {
+                        "type": "string"
+                    },
+                    "note": {
+                        "type": "string"
+                    },
+                    "returned_on": {
+                        "type": "string",
+                        "format": "date",
+                        "nullable": true
+                    },
+                    "return_note": {
+                        "type": "string"
+                    }
+                }
             },
             "HrExpiringDocumentPage": {
                 "type": "object",
@@ -36458,6 +37064,19 @@
                     },
                     "note": {
                         "type": "string"
+                    },
+                    "document_type": {
+                        "type": "object",
+                        "additionalProperties": {},
+                        "nullable": true
+                    },
+                    "equipment_kind": {
+                        "type": "string"
+                    },
+                    "evidence": {
+                        "type": "object",
+                        "additionalProperties": {},
+                        "nullable": true
                     }
                 },
                 "required": [
@@ -36465,10 +37084,13 @@
                     "assignee_rule",
                     "checklist_id",
                     "description",
+                    "document_type",
                     "done_at",
                     "done_by",
                     "due_on",
                     "employee",
+                    "equipment_kind",
+                    "evidence",
                     "id",
                     "kind",
                     "note",
@@ -36553,6 +37175,9 @@
                         "nullable": true
                     },
                     "can_edit": {
+                        "type": "boolean"
+                    },
+                    "can_sign_in": {
                         "type": "boolean"
                     }
                 },
@@ -38988,6 +39613,38 @@
                     }
                 }
             },
+            "PatchedHrEquipmentWrite": {
+                "type": "object",
+                "properties": {
+                    "kind": {
+                        "type": "string"
+                    },
+                    "make_model": {
+                        "type": "string"
+                    },
+                    "serial_or_tag": {
+                        "type": "string"
+                    },
+                    "issued_on": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "condition": {
+                        "type": "string"
+                    },
+                    "note": {
+                        "type": "string"
+                    },
+                    "returned_on": {
+                        "type": "string",
+                        "format": "date",
+                        "nullable": true
+                    },
+                    "return_note": {
+                        "type": "string"
+                    }
+                }
+            },
             "PatchedHrFieldWrite": {
                 "type": "object",
                 "properties": {
@@ -39043,6 +39700,11 @@
                     },
                     "note": {
                         "type": "string"
+                    },
+                    "file_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
                     }
                 }
             },

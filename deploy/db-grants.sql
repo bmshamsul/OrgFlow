@@ -67,6 +67,10 @@ GRANT SELECT, INSERT ON messaging_messageedit TO :"app_role";
 REVOKE UPDATE, DELETE, TRUNCATE ON documents_documentversion FROM :"app_role";
 GRANT SELECT, INSERT ON documents_documentversion TO :"app_role";
 
+-- Phase 2 (HR): notes about employees are never edited or deleted.
+REVOKE UPDATE, DELETE, TRUNCATE ON hr_employeenote FROM :"app_role";
+GRANT SELECT, INSERT ON hr_employeenote TO :"app_role";
+
 -- Attendance records and corrections are facts (BR-41): never deleted. A record is closed by its
 -- check-out or automatically, so updates stay allowed.
 REVOKE DELETE, TRUNCATE ON attendance_attendancerecord FROM :"app_role";

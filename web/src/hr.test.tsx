@@ -756,6 +756,7 @@ describe("document types and onboarding templates", () => {
           description: "",
           assignee_rule: "line_manager",
           due_offset_days: 14,
+          kind: "manual",
         },
       ],
     });
@@ -1493,8 +1494,21 @@ describe("onboarding tab", () => {
     const calls = arrange([checklist([task({})])]);
     renderApp("/employees/e1?tab=onboarding");
     fireEvent.click(await screen.findByRole("button", { name: "Mark Order laptop done" }));
+    const dialog = await screen.findByRole("dialog", { name: "Mark Order laptop done" });
+    // A plain task needs a short note: nothing is sent without one.
+    fireEvent.click(within(dialog).getByRole("button", { name: "Mark done" }));
+    expect(await within(dialog).findByText("Say briefly what was done.")).toBeTruthy();
+    expect(calls).toHaveLength(0);
+    fireEvent.change(within(dialog).getByLabelText("What was done"), {
+      target: { value: "Laptop handed over" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Mark done" }));
     await waitFor(() => expect(calls).toHaveLength(1));
-    expect(calls[0]).toEqual({ method: "PATCH", path: "k1", body: { done: true } });
+    expect(calls[0]).toEqual({
+      method: "PATCH",
+      path: "k1",
+      body: { done: true, note: "Laptop handed over" },
+    });
     expect(await screen.findByText("Task updated")).toBeTruthy();
   });
 

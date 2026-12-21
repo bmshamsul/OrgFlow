@@ -74,6 +74,8 @@ export type HrProfileData = {
   completeness: { required: number; filled: number; missing: string[]; complete: boolean };
   completion: Completion;
   can_edit: boolean;
+  /** False when the person has no active account: HR fills in and uploads for them. */
+  can_sign_in?: boolean;
 };
 export type RequestItem = {
   id: string;
@@ -115,14 +117,53 @@ export type HrEventRow = {
   created_by: PersonLabel | null;
   created_at: string;
 };
+export type HrTaskKind = "manual" | "profile" | "equipment" | "account" | "document";
+export const EQUIPMENT_KINDS = [
+  "laptop",
+  "desktop",
+  "phone",
+  "sim",
+  "id_card",
+  "access_card",
+  "other",
+] as const;
+export const EQUIPMENT_CONDITIONS = ["new", "good", "used"] as const;
+export type HrEquipment = {
+  id: string;
+  employee_id: string;
+  kind: string;
+  make_model: string;
+  serial_or_tag: string;
+  issued_on: string;
+  condition: string;
+  note: string;
+  returned_on: string | null;
+  return_note: string;
+  status: "issued" | "returned";
+  created_at: string;
+};
+export type HrTaskEvidence = {
+  equipment?: HrEquipment | null;
+  account_email?: string | null;
+  document?: {
+    id: string;
+    title: string;
+    file: (StoredFile & { previewable?: boolean }) | null;
+  } | null;
+  file?: StoredFile | null;
+};
 export type HrTaskRow = {
   id: string;
   checklist_id: string;
   title: string;
   description: string;
   assignee_rule: string;
-  /** "profile": no done button, done by itself while the profile is complete. */
-  kind?: "manual" | "profile";
+  /** Anything but "manual" has no done button: it finishes by itself from evidence. */
+  kind?: HrTaskKind;
+  document_type?: { id: string; name: string } | null;
+  equipment_kind?: string;
+  /** What finished the task, as far as the viewer may see it. */
+  evidence?: HrTaskEvidence | null;
   assignee: PersonLabel | null;
   due_on: string | null;
   overdue: boolean;
@@ -146,7 +187,9 @@ export type HrTemplateTask = {
   assignee_rule: string;
   assignee_user: PersonLabel | null;
   due_offset_days: number;
-  kind?: "manual" | "profile";
+  kind?: HrTaskKind;
+  document_type?: { id: string; name: string } | null;
+  equipment_kind?: string;
 };
 export type HrTemplate = {
   id: string;

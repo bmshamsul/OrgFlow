@@ -39,6 +39,16 @@ urlpatterns = [
         api.EmployeeRequestCancelView.as_view(),
         name="hr-employee-request-cancel",
     ),
+    path(
+        "hr/employees/<str:employee_id>/notes",
+        api.EmployeeNotesView.as_view(),
+        name="hr-employee-notes",
+    ),
+    path(
+        "hr/employees/<str:employee_id>/notes/rights",
+        api.EmployeeNoteRightsView.as_view(),
+        name="hr-employee-note-rights",
+    ),
     path("hr/me/requests", api.MyRequestsView.as_view(), name="hr-my-requests"),
     path("hr/me/profile", api.MyProfileView.as_view(), name="hr-my-profile"),
     path("hr/me/values", api.MyValuesView.as_view(), name="hr-my-values"),
@@ -53,6 +63,18 @@ urlpatterns = [
     ),
     path("hr/documents/<str:document_id>", api.DocumentDetailView.as_view(), name="hr-document"),
     path("hr/me/documents", api.MyDocumentsView.as_view(), name="hr-my-documents"),
+    # equipment
+    path(
+        "hr/employees/<str:employee_id>/equipment",
+        api.EmployeeEquipmentView.as_view(),
+        name="hr-employee-equipment",
+    ),
+    path(
+        "hr/employees/<str:employee_id>/equipment/<str:equipment_id>",
+        api.EmployeeEquipmentDetailView.as_view(),
+        name="hr-employee-equipment-item",
+    ),
+    path("hr/me/equipment", api.MyEquipmentView.as_view(), name="hr-my-equipment"),
     # history
     path(
         "hr/employees/<str:employee_id>/history",

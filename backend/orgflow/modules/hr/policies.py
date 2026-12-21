@@ -10,8 +10,8 @@
 from typing import Any
 
 from orgflow.modules.accounts.interface import resolve
-from orgflow.modules.hr import documents, profile_requests
-from orgflow.modules.hr.models import HrFieldValue
+from orgflow.modules.hr import documents, onboarding, profile_requests
+from orgflow.modules.hr.models import HrFieldValue, OnboardingTask
 
 DOCUMENT_VIEW = "hr.document.view"
 DOCUMENT_MANAGE = "hr.document.manage"
@@ -102,3 +102,45 @@ def can_attach_field_file(user: Any, owner_type: str, owner_id: str) -> bool:
         resolve(user, PRIVATE_UPDATE).contains_employee(employee)
         and resolve(user, PRIVATE_VIEW).contains_employee(employee)
     )
+
+
+ONBOARDING_VIEW = "hr.onboarding.view"
+ONBOARDING_MANAGE = "hr.onboarding.manage"
+
+
+def _task(owner_type: str, owner_id: str) -> Any:
+    if owner_type != onboarding.EVIDENCE_OWNER:
+        return None
+    try:
+        return (
+            OnboardingTask.objects.select_related("checklist__employee").filter(pk=owner_id).first()
+        )
+    except (ValueError, TypeError):
+        return None
+
+
+def can_read_evidence(user: Any, owner_type: str, owner_id: str) -> bool:
+    """The evidence file of a manual onboarding task: the task's assignee and the people whose
+    onboarding scope reaches the employee."""
+    task = _task(owner_type, owner_id)
+    if task is None:
+        return False
+    if task.assignee_user_id == user.pk:
+        return True
+    employee = task.checklist.employee
+    return resolve(user, ONBOARDING_VIEW).contains_employee(employee) or resolve(
+        user, ONBOARDING_MANAGE
+    ).contains_employee(employee)
+
+
+def can_attach_evidence(user: Any, owner_type: str, owner_id: str) -> bool:
+    task = _task(owner_type, owner_id)
+    if task is None or task.kind != "manual" or task.checklist.status != "in_progress":
+        return False
+    manages = resolve(user, ONBOARDING_MANAGE).contains_employee(task.checklist.employee)
+    return onboarding.may_act_on(task, user, manages=manages)
+
+
+def can_upload_evidence(user: Any) -> bool:
+    """Anyone who has onboarding tasks to do, or manages onboarding for somebody."""
+    return not resolve(user, ONBOARDING_MANAGE).empty or bool(onboarding.my_tasks(user))

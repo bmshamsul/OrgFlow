@@ -86,6 +86,10 @@ export const server = setupServer(
   http.get("*/api/v1/employees/manager-suggestions", () =>
     HttpResponse.json({ line: [], dotted_line: [], recommended: null }),
   ),
+  // Notes about a person: nobody may read them unless a test says so.
+  http.get("*/api/v1/hr/employees/:id/notes/rights", () =>
+    HttpResponse.json({ can_read: false, can_add: false }),
+  ),
   systemInfo,
   emptyPage("audit-entries"),
   emptyPage("departments"),

@@ -1291,17 +1291,30 @@ test("an administrator turns HR on and adds a required onboarding field, a docum
   await dialog.getByLabel("Template name", { exact: true }).fill("Standard onboarding");
   await dialog.getByRole("switch", { name: "Start automatically for every new employee" }).check();
   await dialog.getByRole("button", { name: "Add task" }).click();
-  await dialog.getByLabel("Task 1 title", { exact: true }).fill("Order laptop");
+  // Tasks finish by evidence: a recorded laptop, a note, an uploaded document.
+  await dialog.getByLabel("Task 1 title", { exact: true }).fill("Prepare a laptop");
+  await dialog
+    .getByLabel("What finishes task 1", { exact: true })
+    .selectOption({ label: "Equipment is recorded" });
+  await dialog
+    .getByLabel("Kind of equipment (task 1)", { exact: true })
+    .selectOption({ label: "Laptop" });
   await dialog.getByRole("button", { name: "Add task" }).click();
   await dialog.getByLabel("Task 2 title", { exact: true }).fill("Welcome chat");
   await dialog
     .getByLabel("Who does task 2", { exact: true })
     .selectOption({ label: "The line manager" });
   await dialog.getByLabel("Days after the start for task 2", { exact: true }).fill("3");
+  await dialog.getByRole("button", { name: "Add task" }).click();
+  await dialog.getByLabel("Task 3 title", { exact: true }).fill("Collect the signed contract");
+  await dialog
+    .getByLabel("What finishes task 3", { exact: true })
+    .selectOption({ label: "A document is uploaded" });
+  await pick(dialog, "Document type (task 3)", "Certificate");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Template added")).toBeVisible();
   await expect(
-    page.getByRole("list", { name: "Standard onboarding" }).getByText("Order laptop"),
+    page.getByRole("list", { name: "Standard onboarding" }).getByText("Prepare a laptop"),
   ).toBeVisible();
   await expectAccessible(page);
 });
@@ -1344,15 +1357,64 @@ test("HR adds an employee, must fill the new field, and the profile shows it wit
   await expectAccessible(hr);
   await hr.getByRole("tab", { name: "Onboarding" }).click();
   const checklist = hr.getByRole("region", { name: "Standard onboarding" });
-  await expect(checklist.locator("strong", { hasText: "Order laptop" })).toBeVisible();
-  await expect(checklist.getByText(/0 of 2 done/)).toBeVisible();
+  await expect(checklist.locator("strong", { hasText: "Prepare a laptop" })).toBeVisible();
+  await expect(checklist.getByText(/0 of 3 done/)).toBeVisible();
+  // No done button for a task that finishes by evidence.
+  await expect(checklist.getByRole("button", { name: /Mark Prepare a laptop done/ })).toHaveCount(
+    0,
+  );
   await expectAccessible(hr);
 
-  // Marking a task done.
-  await checklist.getByRole("button", { name: "Mark Order laptop done" }).click();
+  // Recording the laptop from the task finishes it, and the task shows what was recorded.
+  await checklist.getByRole("button", { name: /Record the laptop/ }).click();
+  let dialog = hr.getByRole("dialog", { name: "Add equipment" });
+  await expect(dialog.getByLabel("Kind", { exact: true })).toHaveValue("laptop");
+  await dialog.getByLabel("Make and model", { exact: true }).fill("Dell Latitude 5440");
+  await dialog.getByLabel("Serial number or asset tag", { exact: true }).fill(`DL-${run}`);
+  await expectAccessible(hr);
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(hr.getByText("Equipment recorded")).toBeVisible();
+  await expect(checklist.getByText(`Dell Latitude 5440 · DL-${run}`)).toBeVisible();
+  await expect(checklist.getByText(/1 of 3 done/)).toBeVisible();
+
+  // The same serial cannot go to a second person while it is out.
+  await hr.getByRole("tab", { name: "Equipment" }).click();
+  await expect(hr.getByRole("table", { name: "Equipment of this person" })).toContainText(
+    `DL-${run}`,
+  );
+  await hr.getByRole("button", { name: "Add equipment" }).click();
+  dialog = hr.getByRole("dialog", { name: "Add equipment" });
+  await dialog.getByLabel("Make and model", { exact: true }).fill("Other laptop");
+  await dialog.getByLabel("Serial number or asset tag", { exact: true }).fill(`dl-${run}`);
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.getByText(/already issued to someone/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await hr.getByRole("tab", { name: "Onboarding" }).click();
+
+  // A plain task needs a note before it is done.
+  await checklist.getByRole("button", { name: "Mark Welcome chat done" }).click();
+  dialog = hr.getByRole("dialog", { name: "Mark Welcome chat done" });
+  await dialog.getByRole("button", { name: "Mark done" }).click();
+  await expect(dialog.getByText("Say briefly what was done.")).toBeVisible();
+  await expectAccessible(hr);
+  await dialog.getByLabel("What was done", { exact: true }).fill("Coffee with the team lead");
+  await dialog.getByRole("button", { name: "Mark done" }).click();
   await expect(hr.getByText("Task updated")).toBeVisible();
-  await expect(checklist.getByText(/1 of 2 done/)).toBeVisible();
-  await expect(checklist.getByRole("button", { name: "Reopen Order laptop" })).toBeVisible();
+  await expect(checklist.getByText("Note: Coffee with the team lead")).toBeVisible();
+  await expect(checklist.getByText(/2 of 3 done/)).toBeVisible();
+
+  // The signed contract is uploaded from its task, with the type already chosen.
+  await checklist.getByRole("button", { name: /Upload.*Collect the signed contract/ }).click();
+  dialog = hr.getByRole("dialog", { name: "Add document" });
+  await expect(dialog.getByRole("combobox", { name: "Document type" })).toHaveValue(/Certificate/);
+  await dialog.getByLabel("Title", { exact: true }).fill(`Contract ${run}`);
+  await dialog.getByLabel("File", { exact: true }).setInputFiles(PDF);
+  await expect(dialog.getByText("safety.pdf").first()).toBeVisible();
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(hr.getByText("Document added")).toBeVisible();
+  await expect(checklist.getByText(/3 of 3 done/)).toBeVisible();
+  await expect(checklist.getByRole("button", { name: /safety\.pdf/ }).first()).toBeVisible();
+  await expectAccessible(hr);
   await hr.context().close();
 });
 

@@ -4,13 +4,18 @@ import {
   hrDocumentTypesList,
   hrDocumentsExpiring,
   hrEmployeeDocumentsList,
+  hrEmployeeEquipmentList,
   hrEmployeeHistoryList,
+  hrEmployeeNoteRights,
+  hrEmployeeNotesCreate,
+  hrEmployeeNotesList,
   hrEmployeeOnboardingList,
   hrEmployeeProfileGet,
   hrEmployeeRequestsList,
   hrFieldTypesList,
   hrFieldsList,
   hrMyDocumentsList,
+  hrMyEquipmentList,
   hrMyHistoryList,
   hrMyOnboardingTasks,
   hrMyProfileGet,
@@ -23,9 +28,12 @@ import type {
   Checklist,
   Definitions,
   DocumentType,
+  Equipment,
   FieldType,
   HistoryEvent,
+  EmployeeNote,
   HrDocument,
+  NoteRights,
   OnboardingTask,
   Profile,
   ProfileRequest,
@@ -93,3 +101,24 @@ export const loadMyRequests = () => hrCall<ProfileRequest[]>(hrMyRequestsList())
 
 export const loadEmployeeRequests = (employeeId: string) =>
   hrCall<ProfileRequest[]>(hrEmployeeRequestsList({ path: { employee_id: employeeId } }));
+
+export const loadEquipment = (employeeId: string | null) =>
+  employeeId
+    ? hrCall<Equipment[]>(hrEmployeeEquipmentList({ path: { employee_id: employeeId } }))
+    : hrCall<Equipment[]>(hrMyEquipmentList());
+
+export const loadNoteRights = (employeeId: string) =>
+  hrCall<NoteRights>(hrEmployeeNoteRights({ path: { employee_id: employeeId } }));
+
+export const loadNotes = (employeeId: string, page: number) =>
+  hrCall<Page<EmployeeNote>>(
+    hrEmployeeNotesList({
+      path: { employee_id: employeeId },
+      query: { page, page_size: PAGE_SIZE },
+    }),
+  );
+
+export const addNote = (employeeId: string, body: string) =>
+  hrCall<EmployeeNote>(
+    hrEmployeeNotesCreate({ path: { employee_id: employeeId }, body: { body } }),
+  );

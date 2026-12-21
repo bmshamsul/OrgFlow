@@ -463,10 +463,10 @@ def test_a_profile_task_follows_the_profile_and_has_no_done_button(hw: HrWorld) 
     assert task.done_at is None
     # Marking it by hand is refused.
     refused = hw.client("dina").patch(
-        f"{V}hr/onboarding/tasks/{task.pk}", {"done": True}, format="json"
+        f"{V}hr/onboarding/tasks/{task.pk}", {"done": True, "note": "Done"}, format="json"
     )
     assert refused.status_code == 400
-    assert refused.json()["error"]["details"][0]["code"] == "PROFILE_TASK"
+    assert refused.json()["error"]["details"][0]["code"] == "AUTOMATIC_TASK"
     assert (
         hw.client("dina")
         .patch(f"{V}hr/onboarding/tasks/{task.pk}", {"note": "working on it"}, format="json")

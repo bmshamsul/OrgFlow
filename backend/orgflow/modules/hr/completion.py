@@ -19,6 +19,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
+from orgflow.modules.accounts.interface import active_user_for_employee
 from orgflow.modules.hr import fieldtypes
 from orgflow.modules.hr.models import (
     EmployeeDocument,
@@ -84,6 +85,8 @@ def completion_of(
     ``complete``, the counts and the percentage cover everything. ``missing`` lists what the
     caller may see: a gap in a private field or a private document type the caller may not see is
     counted in ``hidden`` instead of being named."""
+    # Somebody who cannot sign in fills in nothing: HR does it all (PO decision 2026-12-21).
+    can_sign_in = active_user_for_employee(employee.pk) is not None
     fields = list(
         HrField.objects.filter(is_active=True, section__is_active=True).order_by(
             "section__order", "order", "label"
@@ -121,7 +124,7 @@ def completion_of(
                     "field",
                     f.key,
                     f.label,
-                    "employee" if requested or f.employee_can_edit else "hr",
+                    "employee" if can_sign_in and (requested or f.employee_can_edit) else "hr",
                     requested=requested,
                 ),
                 not fieldtypes.is_empty(stored.get(f.pk)),
@@ -139,7 +142,7 @@ def completion_of(
                         "document",
                         str(t.pk),
                         t.name,
-                        "employee" if requested else "hr",
+                        "employee" if requested and can_sign_in else "hr",
                         requested=requested,
                     ),
                     t.pk in held_types,

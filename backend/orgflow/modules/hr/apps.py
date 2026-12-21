@@ -34,6 +34,17 @@ class HrConfig(AppConfig):
             ),
         )
         register_policy(
+            "hr.onboarding_evidence",
+            FileAccessPolicy(
+                module="hr",
+                feature="hr.onboarding",
+                attach_permission=None,
+                can_read=policies.can_read_evidence,
+                can_attach_to=policies.can_attach_evidence,
+                can_upload=policies.can_upload_evidence,
+            ),
+        )
+        register_policy(
             "hr.field_file",
             FileAccessPolicy(
                 module="hr",

@@ -321,7 +321,7 @@ export function CompletionCard({
   employeeId,
   name,
   profile,
-  canRequest,
+  canRequest: canAsk,
   documentsOn,
 }: {
   employeeId: string;
@@ -332,6 +332,9 @@ export function CompletionCard({
 }) {
   const toast = useToast();
   const queryClient = useQueryClient();
+  // Somebody who cannot sign in cannot be asked: HR fills in and uploads everything.
+  const cannotSignIn = profile.can_sign_in === false;
+  const canRequest = canAsk && !cannotSignIn;
   const requests = useEmployeeRequests(employeeId, true);
   const [asking, setAsking] = useState(false);
   const [cancelling, setCancelling] = useState<ProfileRequestRow | null>(null);
@@ -360,6 +363,7 @@ export function CompletionCard({
       }
     >
       <CompletionSummary completion={profile.completion} />
+      {cannotSignIn && canAsk ? <p className="muted">{t("hrNoAccountNote")}</p> : null}
       {requests.isPending ? null : requests.error ? null : (
         <>
           {open.length > 0 ? (

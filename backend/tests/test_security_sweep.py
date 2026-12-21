@@ -519,9 +519,10 @@ PURPOSES = sorted(
 )
 
 
-# Purposes any signed-in person may use while a request from HR is open for them (no permission to
-# hold); each has its own test below.
-SELF_SERVICE_PURPOSES = frozenset({"hr.request_document"})
+# Purposes with no permission to hold: ``hr.request_document`` is open to a person while a request
+# from HR is open for them; ``hr.onboarding_evidence`` to a person who has onboarding tasks to do or
+# manages onboarding. Each is refused to everybody else (tests below).
+SELF_SERVICE_PURPOSES = frozenset({"hr.request_document", "hr.onboarding_evidence"})
 
 
 def test_the_list_of_purposes_is_complete() -> None:

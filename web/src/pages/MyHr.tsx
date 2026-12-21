@@ -3,6 +3,7 @@
 import { UserRound } from "lucide-react";
 import { Navigate, useSearchParams } from "react-router";
 
+import { EquipmentPanel } from "../components/HrEquipment";
 import { DocumentsPanel, HistoryPanel, MyTasksPanel } from "../components/HrTabs";
 import { HrProfileSections, useHrProfile } from "../components/HrSections";
 import { OwnContactCard } from "../components/OwnContact";
@@ -52,6 +53,15 @@ export function MyHr() {
             key: "documents",
             label: t("hrTabDocuments"),
             panel: <DocumentsPanel who="me" canManage={false} />,
+          },
+        ]
+      : []),
+    ...(own && hrOn(me, "profiles")
+      ? [
+          {
+            key: "equipment",
+            label: t("hrTabEquipment"),
+            panel: <EquipmentPanel who="me" canManage={false} />,
           },
         ]
       : []),

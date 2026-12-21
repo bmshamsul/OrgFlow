@@ -100,6 +100,8 @@ export type Profile = {
   completeness: Completeness;
   completion?: Completion;
   can_edit: boolean;
+  /** False when the person has no active account: HR fills in and uploads for them. */
+  can_sign_in?: boolean;
 };
 
 export type RequestItem = {
@@ -174,6 +176,42 @@ export type HistoryEvent = {
 export type AssigneeRule = "hr" | "line_manager" | "employee" | "specific_user";
 export const ASSIGNEE_RULES: AssigneeRule[] = ["hr", "line_manager", "employee", "specific_user"];
 
+export type TaskKind = "manual" | "profile" | "equipment" | "account" | "document";
+export const TASK_KINDS: TaskKind[] = ["manual", "equipment", "account", "document", "profile"];
+export const EQUIPMENT_KINDS = [
+  "laptop",
+  "desktop",
+  "phone",
+  "sim",
+  "id_card",
+  "access_card",
+  "other",
+] as const;
+export const EQUIPMENT_CONDITIONS = ["new", "good", "used"] as const;
+
+export type Equipment = {
+  id: string;
+  employee_id: string;
+  kind: string;
+  make_model: string;
+  serial_or_tag: string;
+  issued_on: string;
+  condition: string;
+  note: string;
+  returned_on: string | null;
+  return_note: string;
+  status: "issued" | "returned";
+  created_at: string;
+};
+
+/** What finished a task, as far as the viewer may see it. */
+export type TaskEvidence = {
+  equipment?: Equipment | null;
+  account_email?: string | null;
+  document?: { id: string; title: string; file: FileRef | null } | null;
+  file?: FileRef | null;
+};
+
 export type OnboardingTask = {
   id: string;
   checklist_id: string;
@@ -181,8 +219,11 @@ export type OnboardingTask = {
   title: string;
   description: string;
   assignee_rule: AssigneeRule;
-  /** "profile": no done button, done by itself while the profile is complete. */
-  kind?: "manual" | "profile";
+  /** Anything but "manual" has no done button: it finishes by itself from evidence. */
+  kind?: TaskKind;
+  document_type?: { id: string; name: string } | null;
+  equipment_kind?: string;
+  evidence?: TaskEvidence | null;
   assignee: Person | null;
   due_on: string | null;
   overdue: boolean;
@@ -207,7 +248,9 @@ export type TemplateTask = {
   assignee_rule: AssigneeRule;
   assignee_user: Person | null;
   due_offset_days: number;
-  kind?: "manual" | "profile";
+  kind?: TaskKind;
+  document_type?: { id: string; name: string } | null;
+  equipment_kind?: string;
 };
 
 export type Template = {
@@ -316,3 +359,13 @@ export function valueErrors(errors: Record<string, string>): Record<string, stri
 export function sectionOfKey(fields: FieldDef[], key: string): string | null {
   return fields.find((f) => f.key === key)?.section_id ?? null;
 }
+
+/** A note about an employee (append-only). */
+export type EmployeeNote = {
+  id: string;
+  body: string;
+  author: { id: string | null; display_name: string; job_title: string };
+  created_at: string;
+};
+
+export type NoteRights = { can_read: boolean; can_add: boolean };

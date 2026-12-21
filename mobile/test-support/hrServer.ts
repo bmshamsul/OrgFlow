@@ -47,7 +47,15 @@ export type HrFake = {
   documents: Json[];
   documentTypes: Json[];
   events: Json[];
+  /** Notes about employees (the fake does not filter by person). */
+  notes: Json[];
+  /** What the caller may do with notes about an employee. */
+  noteRights: { can_read: boolean; can_add: boolean };
+  /** The employee has an active account (false: HR fills in and uploads everything). */
+  canSignIn: boolean;
   checklists: Json[];
+  /** Equipment issued to employees (all of them; the fake does not filter by person). */
+  equipment: Json[];
   templates: Json[];
   myTasks: Json[];
   /** Requests HR made, as the API sends them (open ones are the employee's own list). */
@@ -100,7 +108,11 @@ export function installHr(server: FakeServer): HrFake {
       { id: "dt2", name: "Contract", private: true, requires_expiry: true, is_active: true },
     ],
     events: [],
+    notes: [],
+    noteRights: { can_read: false, can_add: false },
+    canSignIn: true,
     checklists: [],
+    equipment: [],
     templates: [],
     myTasks: [],
     requests: [],
@@ -186,6 +198,7 @@ export function installHr(server: FakeServer): HrFake {
         complete: missing.length === 0,
       },
       ...(fake.completion ? { completion: fake.completion } : {}),
+      ...(own ? {} : { can_sign_in: fake.canSignIn }),
       can_edit: sections.some((s) => s.fields.some((f) => f.editable)),
     };
   };
@@ -280,10 +293,16 @@ export function installHr(server: FakeServer): HrFake {
         };
       if (url === "me/documents" || (parts[0] === "employees" && parts[2] === "documents"))
         return { status: 200, body: page(fake.documents) };
+      if (parts[0] === "employees" && parts[2] === "notes" && parts[3] === "rights")
+        return { status: 200, body: fake.noteRights };
+      if (parts[0] === "employees" && parts[2] === "notes")
+        return { status: 200, body: page(fake.notes) };
       if (url === "me/history" || (parts[0] === "employees" && parts[2] === "history"))
         return { status: 200, body: page(fake.events) };
       if (parts[0] === "employees" && parts[2] === "onboarding")
         return { status: 200, body: fake.checklists };
+      if (url === "me/equipment" || (parts[0] === "employees" && parts[2] === "equipment"))
+        return { status: 200, body: fake.equipment };
       if (url === "me/onboarding/tasks")
         return {
           status: 200,
@@ -310,6 +329,21 @@ export function installHr(server: FakeServer): HrFake {
         if (!found) return failure(404, "NOT_FOUND", "Request not found.");
         found.status = "cancelled";
         return { status: 200, body: found };
+      }
+      if (parts[0] === "employees" && parts[2] === "equipment") {
+        counter += 1;
+        const created = {
+          id: `q${counter}`,
+          employee_id: parts[1],
+          note: "",
+          returned_on: null,
+          return_note: "",
+          status: "issued",
+          created_at: "2026-12-20T10:00:00Z",
+          ...body,
+        };
+        fake.equipment.push(created);
+        return { status: 201, body: created };
       }
       if (parts[0] === "employees" && parts[2] === "requests") {
         counter += 1;
@@ -432,6 +466,17 @@ export function installHr(server: FakeServer): HrFake {
         fake.documents.unshift(created);
         return { status: 201, body: created };
       }
+      if (parts[0] === "employees" && parts[2] === "notes") {
+        counter += 1;
+        const created = {
+          id: `nt${counter}`,
+          body: body.body,
+          author: { id: "u1", display_name: "Ana", job_title: "HR Manager" },
+          created_at: "2026-12-21T09:30:00Z",
+        };
+        fake.notes.unshift(created);
+        return { status: 201, body: created };
+      }
       if (parts[0] === "employees" && parts[2] === "history") {
         counter += 1;
         const created = {
@@ -528,11 +573,19 @@ export function installHr(server: FakeServer): HrFake {
         if (parts[0] === "fields" && "section_id" in patch) patch.section_id = body.section_id;
         return { status: 200, body: Object.assign(target, patch) };
       }
+      if (parts[0] === "employees" && parts[2] === "equipment" && parts[3]) {
+        const found = find(fake.equipment, parts[3]);
+        if (!found) return failure(404, "NOT_FOUND", "Equipment not found.");
+        Object.assign(found, body);
+        if (body.returned_on) found.status = "returned";
+        return { status: 200, body: found };
+      }
       if (parts[0] === "onboarding" && parts[1] === "tasks") {
         const task = [...fake.myTasks, ...fake.checklists.flatMap((c) => c.tasks as Json[])].find(
           (x) => x.id === parts[2],
         );
         if (!task) return failure(404, "NOT_FOUND", "Task not found.");
+        if (typeof body.note === "string") task.note = body.note;
         if (body.done === true) {
           task.done_at = "2026-12-14T09:00:00Z";
           task.done_by = { id: "u1", display_name: "Ana" };
