@@ -64,7 +64,9 @@ export function MyTasks() {
   const { me } = useSession();
   const toast = useToast();
   const queryClient = useQueryClient();
-  const [view, setView] = useState<string>("today");
+  const [mode, setMode] = useLayoutMode();
+  // The board shows all your tasks; the list starts on today.
+  const [view, setView] = useState<string>(() => (mode === "board" ? "all" : "today"));
   const [listId, setListId] = useState("");
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
@@ -75,7 +77,6 @@ export function MyTasks() {
   const [removeList, setRemoveList] = useState(false);
   const myLists = useTaskLists(on && lists);
   const effective = listId ? "list" : view;
-  const [mode, setMode] = useLayoutMode();
   const fetchMine = (pageNo: number, size: number) =>
     call(
       tasksMyList({
@@ -237,7 +238,14 @@ export function MyTasks() {
           >
             {t("tskClearFilters")}
           </Button>
-          <LayoutSwitch mode={mode} onChange={setMode} />
+          <LayoutSwitch
+            mode={mode}
+            onChange={(next) => {
+              setMode(next);
+              // Switching to the board shows everything unless a narrower view was chosen.
+              if (next === "board" && view === "today" && !listId) setView("all");
+            }}
+          />
         </div>
         {lists ? (
           <div className="task-filters-lists">
@@ -295,12 +303,11 @@ export function MyTasks() {
       >
         <ErrorBanner error={mode === "board" ? board.error : tasks.error} />
         {mode === "board" ? (
-          board.isPending ? (
+          board.isPending || !board.data ? (
             <Loading />
-          ) : (board.data?.tasks.length ?? 0) === 0 ? (
-            <EmptyState icon={ListChecks} title={t("tskNone")} body={t("tskNoneBody")} />
           ) : (
-            <TaskBoard queryKey={boardKey} data={board.data!} showCancelled={false} />
+            // The board always shows its columns, also when they are empty.
+            <TaskBoard queryKey={boardKey} data={board.data} showCancelled={false} />
           )
         ) : tasks.isPending ? (
           <Loading />
