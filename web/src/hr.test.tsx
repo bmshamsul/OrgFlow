@@ -736,6 +736,8 @@ describe("document types and onboarding templates", () => {
       target: { value: "Managers" },
     });
     fireEvent.click(within(dialog).getByRole("button", { name: "Add task" }));
+    expect(within(dialog).getByRole("button", { name: "Bold" })).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Bulleted list" })).toBeTruthy();
     fireEvent.change(within(dialog).getByLabelText("Task 1 title"), {
       target: { value: "Set goals" },
     });
@@ -1488,6 +1490,26 @@ describe("onboarding tab", () => {
     expect(within(section).getByText("Overdue")).toBeTruthy();
     expect(within(section).getByText("Done by Hana HR")).toBeTruthy();
     expect(within(section).getByText("HR team")).toBeTruthy();
+  });
+
+  it("shows a formatted task description and keeps HTML-looking text literal", async () => {
+    arrange([
+      checklist([
+        task({ description: "Collect the **signed** form\n\n- ID copy\n- Photo" }),
+        task({ id: "k2", title: "Second", description: "<b>not bold</b>" }),
+      ]),
+    ]);
+    renderApp("/employees/e1?tab=onboarding");
+    const section = await screen.findByRole("region", { name: "Standard onboarding" });
+    expect(section.querySelector("strong")?.textContent).toBe("Order laptop");
+    expect(within(section).getByText("signed").tagName).toBe("STRONG");
+    expect(
+      within(section)
+        .getAllByRole("listitem")
+        .some((li) => li.textContent === "Photo"),
+    ).toBe(true);
+    expect(within(section).getByText("<b>not bold</b>")).toBeTruthy();
+    expect(section.querySelector("b")).toBeNull();
   });
 
   it("marks a task done", async () => {

@@ -19,6 +19,7 @@ import { longDay } from "../format";
 import { useSession } from "../SessionContext";
 import { t, type MessageKey } from "../strings";
 import { space } from "../theme";
+import { RichText } from "../work/RichText";
 import {
   Button,
   CheckRow,
@@ -60,7 +61,6 @@ export function taskSubtitle(task: OnboardingTask, withEmployee = false): string
   const automatic = Boolean(task.kind && task.kind !== "manual");
   const parts = [
     withEmployee ? (task.employee?.full_name ?? "") : "",
-    task.description,
     t("hrTaskBy", { who: assigneeText(task) }),
     task.due_on ? t("hrTaskDue", { date: longDay(task.due_on) ?? "" }) : "",
     task.overdue ? t("hrTaskOverdue") : "",
@@ -497,6 +497,11 @@ function TaskRow({
           }
           chevron={false}
         />
+        {task.description ? (
+          <View style={styles.description}>
+            <RichText value={task.description} testID={`hr-task-description-${task.id}`} />
+          </View>
+        ) : null}
         {waived ? null : (
           <Evidence task={task} employeeId={employeeId} onChanged={onChanged} onFail={onFail} />
         )}
@@ -557,6 +562,11 @@ function TaskRow({
         onChange={(done) => (done ? setMarking(true) : void reopen())}
         testID={`hr-task-${task.id}`}
       />
+      {task.description ? (
+        <View style={styles.description}>
+          <RichText value={task.description} testID={`hr-task-description-${task.id}`} />
+        </View>
+      ) : null}
       {task.done_at && task.evidence?.file ? (
         <View style={styles.evidence}>
           <EvidenceFile file={task.evidence.file} testID={`hr-task-file-${task.id}`} />
@@ -791,6 +801,7 @@ export function MyTasks({ notify }: { notify: (message: string) => void }) {
 }
 
 const styles = StyleSheet.create({
+  description: { paddingHorizontal: space.lg, paddingBottom: space.sm },
   stack: { gap: space.lg },
   pad: { padding: space.lg, gap: space.md },
   summary: {

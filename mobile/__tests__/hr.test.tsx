@@ -1503,6 +1503,17 @@ describe("onboarding", () => {
     expect(screen.getByText(/By The employee · Due 4 Dec 2026 · Overdue/)).toBeTruthy();
   });
 
+  it("shows a formatted task description", async () => {
+    const first = fake.checklists[0] as { tasks: unknown[] };
+    first.tasks[0] = task("t1", "Issue laptop", {
+      description: "Use the **blue** bag\n\n- Charger\n- Mouse",
+    });
+    await open();
+    expect(await screen.findByTestId("hr-task-description-t1")).toHaveTextContent(/blue/);
+    expect(screen.getByTestId("hr-task-description-t1")).toHaveTextContent(/Charger/);
+    expect(screen.getByTestId("hr-task-description-t1")).not.toHaveTextContent(/\*\*/);
+  });
+
   it("marks a task done, updates the progress, and unmarks it", async () => {
     await open();
     await fireEvent.press(await screen.findByTestId("hr-task-t1"));
@@ -1640,6 +1651,7 @@ describe("document types and onboarding templates", () => {
     expect(screen.getByText("Enter the task.")).toBeTruthy();
     await fireEvent.changeText(screen.getByTestId("hr-template-name"), "Interns");
     await fireEvent.changeText(screen.getByTestId("hr-task-title-1"), "Meet your mentor");
+    expect(screen.getByTestId("hr-task-description-1-bold")).toBeTruthy();
     await fireEvent.changeText(screen.getByTestId("hr-task-due-1"), "2");
     await fireEvent.press(screen.getByTestId("hr-add-task"));
     await fireEvent.changeText(screen.getByTestId("hr-task-title-2"), "Sign the policy");

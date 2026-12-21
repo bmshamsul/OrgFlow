@@ -1,4 +1,5 @@
 /** Documents, History and Onboarding panels of an employee profile and of "My HR record". */
+import { RichText } from "./RichText";
 import {
   hrDocumentsDelete,
   hrEmployeeDocumentsCreate,
@@ -887,7 +888,7 @@ function TaskRow({
     <li className={`hr-task${done ? " hr-task-done" : ""}`}>
       <div className="hr-task-main">
         <strong>{task.title}</strong>
-        {task.description ? <span className="muted">{task.description}</span> : null}
+        {task.description ? <RichText value={task.description} /> : null}
         <span className="hr-task-meta muted">
           {showEmployee && task.employee?.full_name ? (
             <span>{t("hrTaskFor", { name: task.employee.full_name })}</span>

@@ -1,4 +1,5 @@
 /** Settings > HR: the fields kept in an HR record, document types and onboarding templates. */
+import { RichTextEditor } from "../components/RichTextEditor";
 import {
   hrDocumentTypesCreate,
   hrDocumentTypesUpdate,
@@ -20,7 +21,6 @@ import { ApiError, call } from "../api";
 import { Combobox } from "../components/Combobox";
 import { ConfirmDialog, Modal } from "../components/Dialog";
 import { DynamicField } from "../components/DynamicField";
-import { TextArea } from "../components/LeaveBits";
 import { Tabs } from "../components/Tabs";
 import { useToast } from "../components/Toast";
 import {
@@ -1060,11 +1060,11 @@ function TemplateDialog({
                     <span />
                   )}
                 </div>
-                <TextArea
+                <RichTextEditor
                   label={t("hrTaskDescription", { number: n })}
                   value={task.description}
                   maxLength={500}
-                  onChange={(event) => setTask(task.key, { description: event.target.value })}
+                  onChange={(description) => setTask(task.key, { description })}
                 />
                 <div className="hr-card-actions">
                   <IconButton

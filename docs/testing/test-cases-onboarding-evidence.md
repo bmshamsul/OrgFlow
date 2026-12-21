@@ -104,6 +104,7 @@ Use the new joiner's **Onboarding** tab.
 | M3 | `hr.head` | Choose **Equipment is recorded**; the extra field "Kind of equipment" offers Any equipment, Laptop, Desktop computer, Phone, SIM card, ID card, Access card, Other | Saved; a new checklist copies the setting (the laptop task offers "Record the laptop"). |
 | M4 | `hr.head` | Change the template after a checklist started | The running checklist keeps its own copy of the tasks. |
 | M5 | `hr.head` | Choose "profile" for a task done by HR | Refused: a profile task belongs to the employee. |
+| M6 | `hr.head` | In a template task description type `Collect the **signed** form`, a blank line, `- ID copy`, `- Photo` (use the toolbar for bold and the list), save, start a checklist, open it on the web and on the phone | The toolbar (Bold, Italic, Heading, lists, Link, Preview) is on the field; the task shows "signed" in bold and a list with two items; text such as `<b>x</b>` is shown as typed. Limit stays 500 characters. |
 
 ## X. "Not needed for this employee" (PO decision 2026-12-21 08:52)
 

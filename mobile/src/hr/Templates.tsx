@@ -15,6 +15,7 @@ import { StyleSheet, View } from "react-native";
 import { errorText, fieldErrors, useLoad, type Outcome } from "../admin/api";
 import { flash, takeFlash } from "../admin/flash";
 import { UserChoice } from "../approvals/Workflows";
+import { RichTextEditor } from "../work/RichTextEditor";
 import { t, type MessageKey } from "../strings";
 import { space } from "../theme";
 import {
@@ -323,11 +324,11 @@ function Form({ template }: { template: Template | null }) {
               error={msg(`tasks.${index}.title`)}
               testID={`hr-task-title-${index + 1}`}
             />
-            <TextField
+            <RichTextEditor
               label={t("hrTaskDescription")}
               value={x.description}
-              onChangeText={(v) => update(index, { description: v })}
-              error={msg(`tasks.${index}.description`)}
+              maxLength={500}
+              onChange={(v) => update(index, { description: v })}
               testID={`hr-task-description-${index + 1}`}
             />
             <PickerField
