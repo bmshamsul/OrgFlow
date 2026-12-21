@@ -36490,6 +36490,9 @@
                     "body": {
                         "type": "string"
                     },
+                    "visibility": {
+                        "$ref": "#/components/schemas/VisibilityEnum"
+                    },
                     "created_at": {
                         "type": "string",
                         "format": "date-time"
@@ -36499,7 +36502,8 @@
                     "author",
                     "body",
                     "created_at",
-                    "id"
+                    "id",
+                    "visibility"
                 ]
             },
             "HrEmployeeNotePage": {
@@ -36548,6 +36552,9 @@
                 "properties": {
                     "body": {
                         "type": "string"
+                    },
+                    "visibility": {
+                        "$ref": "#/components/schemas/VisibilityEnum"
                     }
                 },
                 "required": [
@@ -44827,6 +44834,14 @@
                     "temporary_password",
                     "user"
                 ]
+            },
+            "VisibilityEnum": {
+                "enum": [
+                    "shared",
+                    "private"
+                ],
+                "type": "string",
+                "description": "* `shared` - shared\n* `private` - private"
             },
             "WhenUnavailableEnum": {
                 "enum": [

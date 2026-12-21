@@ -118,7 +118,11 @@ export const loadNotes = (employeeId: string, page: number) =>
     }),
   );
 
-export const addNote = (employeeId: string, body: string) =>
+export const addNote = (
+  employeeId: string,
+  body: string,
+  visibility: "shared" | "private" = "shared",
+) =>
   hrCall<EmployeeNote>(
-    hrEmployeeNotesCreate({ path: { employee_id: employeeId }, body: { body } }),
+    hrEmployeeNotesCreate({ path: { employee_id: employeeId }, body: { body, visibility } }),
   );

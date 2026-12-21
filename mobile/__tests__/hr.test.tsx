@@ -2402,8 +2402,25 @@ describe("notes about an employee", () => {
     await waitFor(() => expect(fake.calls("POST", /hr\/employees\/e5\/notes$/)).toHaveLength(1));
     expect(fake.calls("POST", /hr\/employees\/e5\/notes$/)[0]?.body).toEqual({
       body: "Needs a laptop.",
+      visibility: "shared",
     });
     expect(await screen.findByText("Note added")).toBeTruthy();
+  });
+
+  it("can keep a note for the writer only and labels private notes", async () => {
+    fake.noteRights = { can_read: true, can_add: true };
+    fake.notes = [{ ...note, id: "nt2", visibility: "private" }, note];
+    await open();
+    expect(await screen.findByTestId("hr-note-nt2")).toHaveTextContent(/^.*Only me · Rina/s);
+    expect(screen.getByTestId("hr-note-nt1")).not.toHaveTextContent(/Only me/);
+    await fireEvent.changeText(screen.getByTestId("hr-notes-text"), "Mine");
+    await fireEvent.press(screen.getByTestId("hr-notes-private"));
+    await fireEvent.press(screen.getByTestId("hr-notes-save"));
+    await waitFor(() => expect(fake.calls("POST", /hr\/employees\/e5\/notes$/)).toHaveLength(1));
+    expect(fake.calls("POST", /hr\/employees\/e5\/notes$/)[0]?.body).toEqual({
+      body: "Mine",
+      visibility: "private",
+    });
   });
 
   it("shows a plain empty state", async () => {

@@ -1511,7 +1511,13 @@ export function EmployeeDetail() {
           {
             key: "notes",
             label: t("hrTabNotes"),
-            panel: <NotesPanel employeeId={e.id} canAdd={noteRights.data.can_add} />,
+            panel: (
+              <NotesPanel
+                employeeId={e.id}
+                personName={e.full_name}
+                canAdd={noteRights.data.can_add}
+              />
+            ),
           },
         ]
       : []),

@@ -439,6 +439,10 @@ class EmployeeNote(BaseModel):
     database role may only read and add rows (migration hr.0008). The author's name is kept as
     written so the record stays readable if the account changes."""
 
+    class Visibility(models.TextChoices):
+        SHARED = "shared", "Shared"
+        PRIVATE = "private", "Only me"
+
     employee = models.ForeignKey(
         "people.Employee", on_delete=models.PROTECT, related_name="hr_notes"
     )
@@ -448,6 +452,10 @@ class EmployeeNote(BaseModel):
     author_name = models.CharField(max_length=200)
     author_job_title = models.CharField(max_length=200, blank=True, default="")
     body = models.TextField()
+    # "shared": HR with the right and the people above the employee. "private": only the author.
+    visibility = models.CharField(
+        max_length=10, choices=Visibility.choices, default=Visibility.SHARED
+    )
 
     class Meta:
         ordering = ("-created_at", "-id")

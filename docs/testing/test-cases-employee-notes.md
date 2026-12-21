@@ -62,6 +62,23 @@ Habibur Rahman (Senior Service Engineer) has **no account** on purpose; use him 
 
 | B14 | `shamsul` (Owner) | Open Sohel Rana, tab **Notes** | The Owner holds every permission, so the notes are there and can be added. |
 
+## B2. Who can see a note: shared or only me
+
+Each note is **Shared** (default: "Shared with HR and the people above <name>") or **Only me**.
+A private note is listed for its author alone: not for HR, not for a superior, not for the Owner.
+Existing notes are shared.
+
+| # | As | Steps | Expected |
+|---|---|---|---|
+| V1 | `hr.head` | Sohel's **Notes** tab: the box shows two choices, "Shared..." selected. Save a note | It is listed with no label. |
+| V2 | `hr.head` | Write another note, choose **Only me**, save | It is listed with a small **Only me** label. The choice is back on Shared for the next note. |
+| V3 | `service.manager`, then `md`, then `shamsul` (Owner) | Open Sohel's **Notes** | Each sees V1's note and **not** V2's. |
+| V4 | `service.manager` | Add a note with **Only me** | Listed for them with the label. `hr.head` and `md` do not see it. |
+| V5 | `hr.head` | Phone (Android): Sohel, **Notes**; add one note shared and one **Only me** | Same as V1 and V2; the private one reads "Only me · <author> ..." under the text. |
+| V6 | `service.engineer` (Sohel) | Open own profile | Still no Notes tab; `GET .../notes` answers 404 whatever the visibility. |
+| V7 | API as `hr.head` | `POST .../notes` with `{"body": "x", "visibility": "public"}` | **400**. Without `visibility` the note is shared. |
+| V8 | `md` (Audit log) | Look at the entry of V2 | "employee_note.create" records visibility "private"; the text is not in it. |
+
 ## C. Not changed
 
 Requests still work for people who can sign in (see test-cases-hr-requests.md). A deactivated

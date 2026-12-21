@@ -1680,6 +1680,7 @@ export type HrEmployeeNote = {
     };
     id: string;
     body: string;
+    visibility: VisibilityEnum;
     created_at: string;
 };
 
@@ -1697,6 +1698,7 @@ export type HrEmployeeNoteRights = {
 
 export type HrEmployeeNoteWrite = {
     body: string;
+    visibility?: VisibilityEnum;
 };
 
 export type HrEmploymentEvent = {
@@ -4350,6 +4352,12 @@ export type UserWithTemporaryPassword = {
      */
     temporary_password: string;
 };
+
+/**
+ * * `shared` - shared
+ * * `private` - private
+ */
+export type VisibilityEnum = 'shared' | 'private';
 
 /**
  * * `pass_up` - pass_up

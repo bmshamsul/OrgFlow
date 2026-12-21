@@ -3,14 +3,15 @@
 Who may read and add: people whose ``hr.note.manage`` scope reaches the employee (HR; the Owner
 holds every permission) and anyone above the employee in the reporting line. The employee never
 sees notes about themselves, and nobody reads or writes notes about their own record. A note is
-never edited or deleted. The table is append-only for the runtime role, so it is never locked
-with ``select_for_update``.
+shared (default) or private (only its author reads it). A note is never edited or deleted. The
+table is append-only for the runtime role, so it is never locked with ``select_for_update``.
 """
 
 from collections.abc import Mapping
 from typing import Any
 
 from django.db import transaction
+from django.db.models import Q
 
 from orgflow.common.errors import ValidationFailed
 from orgflow.modules.audit.interface import SYSTEM_ACTOR, Actor, record
@@ -37,11 +38,19 @@ def may_use(user: Any, employee: Employee, *, hr_reaches: bool) -> bool:
     return hr_reaches or is_above(user, employee.pk)
 
 
+def visible_notes(employee_id: Any, user: Any) -> Any:
+    """Shared notes, plus the caller's own private ones. A private note is never returned to
+    anyone else (HR, superiors and the Owner included)."""
+    return EmployeeNote.objects.filter(employee_id=employee_id).filter(
+        Q(visibility=EmployeeNote.Visibility.SHARED) | Q(author_id=user.pk)
+    )
+
+
 @transaction.atomic
 def add_note(
     employee: Employee, data: Mapping[str, Any], *, user: Any, actor: Actor = SYSTEM_ACTOR
 ) -> EmployeeNote:
-    unknown = sorted(set(data) - {"body"})
+    unknown = sorted(set(data) - {"body", "visibility"})
     if unknown:
         raise ValidationFailed(
             details=[error(n, "UNKNOWN_FIELD", "Unknown field.") for n in unknown]
@@ -50,6 +59,11 @@ def add_note(
     if not isinstance(text, str) or not text.strip() or len(text.strip()) > MAX_NOTE:
         raise ValidationFailed(
             details=[error("body", "INVALID", f"Write a note of 1 to {MAX_NOTE} characters.")]
+        )
+    visibility = data.get("visibility", EmployeeNote.Visibility.SHARED)
+    if visibility not in EmployeeNote.Visibility.values:
+        raise ValidationFailed(
+            details=[error("visibility", "INVALID", "Choose shared or only me.")]
         )
     mine = getattr(user, "employee", None)
     name = (
@@ -63,6 +77,7 @@ def add_note(
         author_name=name[:200],
         author_job_title=(mine.job_title if mine is not None else "")[:200],
         body=text.strip(),
+        visibility=visibility,
     )
     record(
         module=MODULE,
@@ -70,7 +85,7 @@ def add_note(
         entity_type="hr.employee_note",
         entity_id=note.pk,
         actor=actor,
-        after={"employee": str(employee.pk)},
+        after={"employee": str(employee.pk), "visibility": visibility},
         context={"body_length": len(note.body)},
     )
     return note

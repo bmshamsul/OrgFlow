@@ -366,6 +366,7 @@ export function sectionOfKey(fields: FieldDef[], key: string): string | null {
 export type EmployeeNote = {
   id: string;
   body: string;
+  visibility?: "shared" | "private";
   author: { id: string | null; display_name: string; job_title: string };
   created_at: string;
 };

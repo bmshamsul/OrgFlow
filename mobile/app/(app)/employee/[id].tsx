@@ -527,6 +527,7 @@ function EmployeeView({ id, requestedTab }: { id: string; requestedTab?: string 
       ) : tab === "notes" && shown.notes ? (
         <HrNotes
           employeeId={id}
+          personName={employee.full_name}
           canAdd={Boolean(noteRights.data?.can_add) && active}
           notify={setMessage}
         />

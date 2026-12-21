@@ -268,3 +268,77 @@ def test_the_profile_says_whether_the_person_can_sign_in(hw: HrWorld) -> None:
     mine = hw.client("bob")
     assert mine.get(f"{V}hr/employees/{hw.emp('dina').pk}/profile").json()["can_sign_in"] is True
     assert mine.get(f"{V}hr/employees/{hw.emp('fin').pk}/profile").json()["can_sign_in"] is False
+
+
+# --- visibility: shared (default) or only the author --------------------------------------------
+
+
+def _bodies(hw: HrWorld, who: str, about: str = "dina") -> list[str]:
+    return [n["body"] for n in hw.client(who).get(notes_url(hw, about)).json()["results"]]
+
+
+def _private(hw: HrWorld, by: str, text: str) -> Any:
+    return hw.client(by).post(
+        notes_url(hw, "dina"), {"body": text, "visibility": "private"}, format="json"
+    )
+
+
+def test_a_note_is_shared_by_default(hw: HrWorld) -> None:
+    response = add(hw, "carol", "dina", "Default")
+    assert response.status_code == 201 and response.json()["visibility"] == "shared"
+    assert EmployeeNote.objects.get().visibility == "shared"
+
+
+def test_a_shared_note_is_seen_by_hr_the_manager_the_managers_manager_and_the_owner(
+    hw: HrWorld,
+) -> None:
+    from orgflow.modules.accounts.roles import assign_owner_as_system
+
+    hw.grant("bob", *NOTES)
+    assign_owner_as_system("fay@example.invalid")
+    assert (
+        hw.client("carol")
+        .post(notes_url(hw, "dina"), {"body": "Shared", "visibility": "shared"}, format="json")
+        .status_code
+        == 201
+    )
+    owner = _client_for(hw, "fay@example.invalid")
+    assert _bodies(hw, "bob") == ["Shared"]
+    assert _bodies(hw, "carol") == ["Shared"]
+    assert _bodies(hw, "alice") == ["Shared"]
+    assert [n["body"] for n in owner.get(notes_url(hw, "dina")).json()["results"]] == ["Shared"]
+
+
+def test_a_private_note_is_seen_only_by_its_author(hw: HrWorld) -> None:
+    from orgflow.modules.accounts.roles import assign_owner_as_system
+
+    hw.grant("bob", *NOTES)
+    assign_owner_as_system("fay@example.invalid")
+    created = _private(hw, "carol", "Only me")
+    assert created.status_code == 201 and created.json()["visibility"] == "private"
+    add(hw, "carol", "dina", "Shared too")
+    assert sorted(_bodies(hw, "carol")) == ["Only me", "Shared too"]
+    for who in ("bob", "alice"):
+        assert _bodies(hw, who) == ["Shared too"], who
+    owner = _client_for(hw, "fay@example.invalid").get(notes_url(hw, "dina")).json()
+    assert [n["body"] for n in owner["results"]] == ["Shared too"] and owner["count"] == 1
+    # The employee still sees nothing, and another superior's own private note is theirs alone.
+    assert hw.client("dina").get(notes_url(hw, "dina")).status_code == 404
+    assert _private(hw, "alice", "Alice only").status_code == 201
+    assert "Alice only" not in _bodies(hw, "carol")
+
+
+def test_an_invalid_visibility_is_refused(hw: HrWorld) -> None:
+    for bad in ("public", "", None, 3, ["private"]):
+        response = hw.client("carol").post(
+            notes_url(hw, "dina"), {"body": "x", "visibility": bad}, format="json"
+        )
+        assert response.status_code == 400, bad
+    assert EmployeeNote.objects.count() == 0
+
+
+def test_the_audit_entry_records_the_visibility_but_not_the_text(hw: HrWorld) -> None:
+    _private(hw, "carol", "SECRET-PRIVATE-TEXT")
+    entry = AuditEntry.objects.get(action="employee_note.create")
+    assert "private" in str(entry.changes)
+    assert "SECRET-PRIVATE-TEXT" not in str(entry.__dict__)

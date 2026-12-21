@@ -13,7 +13,7 @@ import { formatDateTime } from "../format";
 import { t } from "../strings";
 import { TextArea } from "./LeaveBits";
 import { useToast } from "./Toast";
-import { Button, EmptyState, ErrorBanner, Loading, Pager, SectionCard } from "./ui";
+import { Button, EmptyState, ErrorBanner, Loading, Pager, SectionCard, StatusPill } from "./ui";
 
 const PAGE_SIZE = 10;
 const MAX_NOTE = 2000;
@@ -21,6 +21,7 @@ const MAX_NOTE = 2000;
 type NoteRow = {
   id: string;
   body: string;
+  visibility?: "shared" | "private";
   author: { id: string | null; display_name: string; job_title: string };
   created_at: string;
 };
@@ -35,11 +36,20 @@ export function useNoteRights(employeeId: string, enabled: boolean) {
   });
 }
 
-export function NotesPanel({ employeeId, canAdd }: { employeeId: string; canAdd: boolean }) {
+export function NotesPanel({
+  employeeId,
+  personName,
+  canAdd,
+}: {
+  employeeId: string;
+  personName: string;
+  canAdd: boolean;
+}) {
   const toast = useToast();
   const queryClient = useQueryClient();
   const [pageNumber, setPageNumber] = useState(1);
   const [text, setText] = useState("");
+  const [visibility, setVisibility] = useState<"shared" | "private">("shared");
   const [problem, setProblem] = useState("");
   const list = useQuery({
     queryKey: ["hr", "notes", employeeId, pageNumber],
@@ -57,10 +67,14 @@ export function NotesPanel({ employeeId, canAdd }: { employeeId: string; canAdd:
   const create = useMutation({
     mutationFn: () =>
       call(
-        hrEmployeeNotesCreate({ path: { employee_id: employeeId }, body: { body: text.trim() } }),
+        hrEmployeeNotesCreate({
+          path: { employee_id: employeeId },
+          body: { body: text.trim(), visibility },
+        }),
       ),
     onSuccess: async () => {
       setText("");
+      setVisibility("shared");
       setPageNumber(1);
       await queryClient.invalidateQueries({ queryKey: ["hr", "notes", employeeId] });
       toast(t("hrNoteAdded"));
@@ -90,6 +104,25 @@ export function NotesPanel({ employeeId, canAdd }: { employeeId: string; canAdd:
             onChange={(event) => setText(event.target.value)}
             error={problem || undefined}
           />
+          <fieldset className="form-stack">
+            <legend>{t("hrNoteVisibility")}</legend>
+            {(["shared", "private"] as const).map((choice) => (
+              <label key={choice} className="choice-row">
+                <input
+                  type="radio"
+                  name="note-visibility"
+                  value={choice}
+                  checked={visibility === choice}
+                  onChange={() => setVisibility(choice)}
+                />
+                <span>
+                  {choice === "shared"
+                    ? t("hrNoteVisibilityShared", { name: personName })
+                    : t("hrNoteVisibilityPrivate")}
+                </span>
+              </label>
+            ))}
+          </fieldset>
           <div className="form-actions">
             <Button type="submit" busy={create.isPending}>
               {t("hrNoteSave")}
@@ -117,6 +150,12 @@ export function NotesPanel({ employeeId, canAdd }: { employeeId: string; canAdd:
                     {" · "}
                     {formatDateTime(note.created_at)}
                   </time>
+                  {note.visibility === "private" ? (
+                    <span className="muted">
+                      {" · "}
+                      <StatusPill tone="neutral">{t("hrNoteOnlyMe")}</StatusPill>
+                    </span>
+                  ) : null}
                 </p>
                 <p className="hr-multiline">{note.body}</p>
               </li>

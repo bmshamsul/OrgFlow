@@ -16,6 +16,7 @@ import {
   ErrorText,
   ListGroup,
   ListRow,
+  RadioRow,
   SectionCard,
   SkeletonRows,
   TextField,
@@ -35,10 +36,12 @@ function when(iso: string): string {
 
 export function HrNotes({
   employeeId,
+  personName,
   canAdd,
   notify,
 }: {
   employeeId: string;
+  personName: string;
   canAdd: boolean;
   notify: (message: string) => void;
 }) {
@@ -50,6 +53,7 @@ export function HrNotes({
     return { ok: true, data: { rows: result.data.results, next, count: result.data.count } };
   }, employeeId);
   const [text, setText] = useState("");
+  const [visibility, setVisibility] = useState<"shared" | "private">("shared");
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<Outcome<unknown> | null>(null);
@@ -62,13 +66,14 @@ export function HrNotes({
     setProblem("");
     setBusy(true);
     setFailure(null);
-    const result = await addNote(employeeId, text.trim());
+    const result = await addNote(employeeId, text.trim(), visibility);
     setBusy(false);
     if (!result.ok) {
       setFailure(result);
       return;
     }
     setText("");
+    setVisibility("shared");
     notify(t("hrNotesAdded"));
     feed.reload();
   }
@@ -89,6 +94,20 @@ export function HrNotes({
             error={problem}
             testID="hr-notes-text"
           />
+          <View accessibilityRole="radiogroup" accessibilityLabel={t("hrNotesVisibility")}>
+            <RadioRow
+              label={t("hrNotesShared", { name: personName })}
+              checked={visibility === "shared"}
+              onChange={() => setVisibility("shared")}
+              testID="hr-notes-shared"
+            />
+            <RadioRow
+              label={t("hrNotesPrivate")}
+              checked={visibility === "private"}
+              onChange={() => setVisibility("private")}
+              testID="hr-notes-private"
+            />
+          </View>
           {failure && !failure.ok ? (
             <ErrorText testID="hr-notes-error">{errorText(failure)}</ErrorText>
           ) : null}
@@ -116,7 +135,12 @@ export function HrNotes({
               <ListRow
                 key={note.id}
                 title={note.body}
-                subtitle={[note.author.display_name, note.author.job_title, when(note.created_at)]
+                subtitle={[
+                  note.visibility === "private" ? t("hrNotesPrivate") : "",
+                  note.author.display_name,
+                  note.author.job_title,
+                  when(note.created_at),
+                ]
                   .filter(Boolean)
                   .join(" · ")}
                 testID={`hr-note-${note.id}`}

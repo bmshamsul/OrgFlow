@@ -92,14 +92,41 @@ describe("notes tab", () => {
     expect(within(list).getByText(/2026/)).toBeTruthy();
   });
 
-  it("adds a note from the box", async () => {
+  it("adds a note from the box, shared by default", async () => {
     const posted = arrange(meOf(["people.employee.view"]), { can_read: true, can_add: true });
     renderApp("/employees/e1?tab=notes");
     fireEvent.change(await screen.findByLabelText("Add note"), {
       target: { value: "  Needs a laptop next month.  " },
     });
+    const shared = screen.getByRole("radio", {
+      name: "Shared with HR and the people above Asha Rahman",
+    }) as HTMLInputElement;
+    expect(shared.checked).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Save note" }));
-    await waitFor(() => expect(posted).toEqual([{ body: "Needs a laptop next month." }]));
+    await waitFor(() =>
+      expect(posted).toEqual([{ body: "Needs a laptop next month.", visibility: "shared" }]),
+    );
+  });
+
+  it("can keep a note for the writer only", async () => {
+    const posted = arrange(meOf(["people.employee.view"]), { can_read: true, can_add: true });
+    renderApp("/employees/e1?tab=notes");
+    fireEvent.change(await screen.findByLabelText("Add note"), { target: { value: "Mine" } });
+    fireEvent.click(screen.getByRole("radio", { name: "Only me" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save note" }));
+    await waitFor(() => expect(posted).toEqual([{ body: "Mine", visibility: "private" }]));
+  });
+
+  it("labels a private note", async () => {
+    arrange(meOf(["people.employee.view"]), { can_read: true, can_add: true }, [
+      note({ id: "n3", body: "Only for me", visibility: "private" }),
+      note({ id: "n4", body: "For everyone", visibility: "shared" }),
+    ]);
+    renderApp("/employees/e1?tab=notes");
+    const list = await screen.findByRole("list", { name: "Notes" });
+    const items = within(list).getAllByRole("listitem");
+    expect(within(items[0]!).getByText("Only me")).toBeTruthy();
+    expect(within(items[1]!).queryByText("Only me")).toBeNull();
   });
 
   it("asks for text before saving", async () => {

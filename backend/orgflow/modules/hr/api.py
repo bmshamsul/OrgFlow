@@ -1799,11 +1799,18 @@ _Note = inline_serializer(
     {
         "id": serializers.UUIDField(),
         "body": serializers.CharField(),
+        "visibility": serializers.ChoiceField(choices=["shared", "private"]),
         "author": _Obj,
         "created_at": serializers.DateTimeField(),
     },
 )
-_NoteWrite = inline_serializer("HrEmployeeNoteWrite", {"body": serializers.CharField()})
+_NoteWrite = inline_serializer(
+    "HrEmployeeNoteWrite",
+    {
+        "body": serializers.CharField(),
+        "visibility": serializers.ChoiceField(choices=["shared", "private"], required=False),
+    },
+)
 _NoteRights = inline_serializer(
     "HrEmployeeNoteRights",
     {"can_read": serializers.BooleanField(), "can_add": serializers.BooleanField()},
@@ -1846,7 +1853,7 @@ class EmployeeNotesView(_Profiles):
         return page(
             request,
             self,
-            EmployeeNote.objects.filter(employee_id=target.pk),
+            notes.visible_notes(target.pk, request.user),
             _note_body,
         )
 
@@ -1870,6 +1877,7 @@ def _note_body(n: EmployeeNote) -> dict[str, Any]:
     return {
         "id": n.pk,
         "body": n.body,
+        "visibility": n.visibility,
         "author": {
             "id": n.author_id,
             "display_name": n.author_name,
