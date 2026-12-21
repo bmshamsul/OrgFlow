@@ -13,6 +13,7 @@ urlpatterns = [
     path("api/v1/", include("orgflow.modules.modules.urls")),
     path("api/v1/", include("orgflow.modules.files.urls")),
     path("api/v1/", include("orgflow.modules.notifications.urls")),
+    path("api/v1/", include("orgflow.modules.printing.urls")),
     path("api/v1/", include("orgflow.modules.approvals.urls")),
     path("api/v1/", include("orgflow.modules.leave.urls")),
     path("api/v1/", include("orgflow.modules.hr.urls")),

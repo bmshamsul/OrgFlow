@@ -49,6 +49,8 @@ REVOKE UPDATE, DELETE, TRUNCATE ON finance_advancerepayment FROM :"app_role";
 GRANT SELECT, INSERT ON finance_advancerepayment TO :"app_role";
 REVOKE UPDATE, DELETE, TRUNCATE ON finance_budgetrevision FROM :"app_role";
 GRANT SELECT, INSERT ON finance_budgetrevision TO :"app_role";
+REVOKE UPDATE, DELETE, TRUNCATE ON printing_printdesignversion FROM :"app_role";
+GRANT SELECT, INSERT ON printing_printdesignversion TO :"app_role";
 
 -- Sales: invoice payments (a mistake is a reversing entry) and party notes are append-only.
 REVOKE UPDATE, DELETE, TRUNCATE ON sales_invoicepayment FROM :"app_role";

@@ -22,6 +22,24 @@ class SalesConfig(AppConfig):
                 ),
             )
 
+        from orgflow.modules.printing.interface import register_kind
+        from orgflow.modules.sales import pdfdocs
+
+        register_kind(
+            "sales.quotation",
+            "Quotation",
+            pdfdocs.sample(False),
+            module="sales",
+            feature="sales.quotations",
+        )
+        register_kind(
+            "sales.invoice",
+            "Invoice",
+            pdfdocs.sample(True),
+            module="sales",
+            feature="sales.invoices",
+        )
+
         from orgflow.modules.modules.interface import ReportDescriptor, register_report
 
         register_report(

@@ -377,6 +377,19 @@ def open_for_view(file_id: str, user: Any) -> Download:
     return Download(file)
 
 
+def read_trusted(file_id: uuid.UUID | str, *, purpose: str) -> bytes | None:
+    """The bytes of an active file of ``purpose`` for a service that renders it on behalf of
+    everybody (a logo printed on a quotation): no user is asked, so the caller must have decided
+    that the content may be shown. ``None`` when the file is missing or of another purpose."""
+    try:
+        file = FileObject.objects.get(pk=file_id, status="active", purpose=purpose)
+    except (FileObject.DoesNotExist, ValueError, TypeError, DjangoValidationError):
+        return None
+    if not storage().exists(file.storage_key):
+        return None
+    return storage().read(file.storage_key)
+
+
 def purge_unlinked(*, older_than_hours: int = PURGE_AFTER_HOURS) -> int:
     """Delete uploads that were never attached to a record. Safe to run any time."""
     cutoff = clock.now() - dt.timedelta(hours=older_than_hours)

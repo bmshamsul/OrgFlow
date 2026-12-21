@@ -37,6 +37,7 @@ import {
   Menu as MenuIcon,
   Network,
   Cog,
+  Printer,
   Receipt,
   Upload,
   WalletCards,
@@ -576,6 +577,12 @@ export function navigation(
           visible: approvals && can(me, "approvals.workflow.manage"),
         },
         { to: "/audit", label: "auditLog", icon: ScrollText, visible: can(me, "audit.log.view") },
+        {
+          to: "/settings/print",
+          label: "prnNav",
+          icon: Printer,
+          visible: can(me, "printing.design.manage"),
+        },
         {
           to: "/settings/jobs",
           label: "jobsNav",

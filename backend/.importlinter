@@ -105,3 +105,25 @@ name = HR never imports Payroll (Payroll registers its completion check with HR)
 type = forbidden
 source_modules = orgflow.modules.hr
 forbidden_modules = orgflow.modules.payroll
+
+[importlinter:contract:printing-imports-no-business-module]
+name = Printing imports no business module (consumers register kinds and draw their own bodies)
+type = forbidden
+source_modules = orgflow.modules.printing
+forbidden_modules =
+    orgflow.modules.hr
+    orgflow.modules.attendance
+    orgflow.modules.leave
+    orgflow.modules.payroll
+    orgflow.modules.requisitions
+    orgflow.modules.tasks
+    orgflow.modules.projects
+    orgflow.modules.finance
+    orgflow.modules.sales
+    orgflow.modules.announcements
+    orgflow.modules.messaging
+    orgflow.modules.documents
+    orgflow.modules.calendar
+    orgflow.modules.forms
+    orgflow.modules.people
+allow_indirect_imports = true

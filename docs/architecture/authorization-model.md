@@ -116,9 +116,12 @@ The `Administrator` system role holds **only** the permissions below, all at `or
 | Users and sessions | `accounts.user.view`, `accounts.user.create`, `accounts.user.update`, `accounts.user.activate`, `accounts.user.reset_password`, `accounts.user.link_employee`, `accounts.session.revoke` |
 | Roles | `accounts.role.view`, `accounts.role.manage`, `accounts.user.assign_role`, `accounts.admin_role.assign`, `accounts.role.grant_sensitive` (see DR-10f f2), `accounts.sensitive_access.view` |
 | Module configuration | `modules.config.manage` |
+| Print design | `printing.design.manage` (the company print design: logo, header, footer, colours, fonts, paper, watermark; see below) |
 | Audit and operations | `audit.log.view`, `audit.login_history.view`, `jobs.failed.view` (Phase 2) |
 Explicitly **not** in the baseline: every `payroll.*`, every `hr.*` permission (`hr.profile.*`, `hr.private.view`, `hr.private.update`, `hr.document.*`, `hr.document_private.view`, `hr.history.*`, `hr.onboarding.*`, and `hr.field.manage`, which is sensitive and organization-only because it decides which HR fields and document types are private), finance, sales, leave and attendance business data, and permissions of any module not yet built.
 Audit entries never contain unmasked sensitive values (BR-97), so audit viewing does not expose payroll or private HR data.
+
+**Why `printing.design.manage` is in the baseline (PO decision 2026-12-21 13:13; ADR-012).** It is installation-style configuration, like the organization profile: it decides how the company's letterhead and footer look and holds no business data. The design page shows only a *sample* document with invented data (the preview never reads a quotation, invoice or payslip), and a saved design is a list of settings (colours, fonts, texts the administrator typed, a logo). It is `category=management` and organization-only. The Administrator therefore still sees no business data; a person who prints an invoice needs the invoice rights of the owning module, not this one. The Owner level holds it like every registered permission.
 
 ### 6a.3 Rules
 | # | Rule |

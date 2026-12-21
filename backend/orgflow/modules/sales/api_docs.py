@@ -7,7 +7,7 @@ from typing import Any
 from django.db.models import Q
 from django.http import HttpResponse
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.request import Request
 from rest_framework.response import Response
 
@@ -536,12 +536,17 @@ class InvoicePdfView(_Invoices):
 
     @extend_schema(
         operation_id="salesInvoicesPdf",
-        summary="The invoice as a PDF",
+        summary="The invoice as a PDF (copy=true marks it COPY)",
+        parameters=[OpenApiParameter("copy", str, required=False, enum=["true", "false"])],
         responses={(200, "application/pdf"): OpenApiTypes.BINARY, **schemas.READ},
     )
     def get(self, request: Request, invoice_id: str) -> HttpResponse:
+        params = query(request, {"copy"})
         found = _invoice(request, invoice_id)
-        return _pdf(pdfdocs.render(found), pdfdocs.filename(found, "invoice"))
+        return _pdf(
+            pdfdocs.render(found, copy=params.get("copy") == "true"),
+            pdfdocs.filename(found, "invoice"),
+        )
 
 
 class InvoiceDocumentListView(_Invoices):

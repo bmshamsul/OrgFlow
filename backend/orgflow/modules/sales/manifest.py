@@ -13,6 +13,7 @@ MANIFEST = ModuleManifest(
     optional=(),
     consumes={
         "files": ("sales.party_document", "sales.quotation_document", "sales.invoice_document"),
+        "printing": ("sales.quotation", "sales.invoice"),
         "jobs": (),
         "notifications": (),
         "audit": (),

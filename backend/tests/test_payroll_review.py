@@ -64,8 +64,8 @@ def test_a_filter_by_department_uses_the_placement_of_the_month(pw: PayWorld) ->
 # --- S9: a long name cannot run into the right-hand labels --------------------------------------
 
 
-def test_long_values_are_shortened_to_the_column_width(pw: PayWorld) -> None:
-    from orgflow.common.pdf import text_width
+def test_long_values_wrap_inside_the_value_column(pw: PayWorld) -> None:
+    from orgflow.common import pdf
     from orgflow.modules.people.models import Employee
 
     Employee.objects.filter(pk=pw.emp("dina").pk).update(
@@ -74,9 +74,10 @@ def test_long_values_are_shortened_to_the_column_width(pw: PayWorld) -> None:
     run = pw.new_run()
     line = RunLine.objects.select_related("run__period", "employee").get(pk=pw.line(run, "dina").pk)
     shown = [t for t in strings(payslips.render_pdf(line)) if t.startswith("WW")]
-    assert shown and shown[0].endswith("...")
-    assert text_width(shown[0], 10, bold=True) <= payslips.DETAIL_WIDTH
-    assert payslips.LEFT + 100 + payslips.DETAIL_WIDTH < 395
+    assert len(shown) > 1 and "".join(shown) == "W" * 100
+    # A4 less two 15 mm margins, two columns, a 95 pt label and an 8 pt gap.
+    column = (pdf.A4[0] - 2 * 15 * pdf.MM) / 2 - 95 - 8
+    assert all(pdf.text_width(t, 9, bold=True) <= column for t in shown)
 
 
 # --- S5: a run never stays "calculating" for good ------------------------------------------------

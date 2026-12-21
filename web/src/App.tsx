@@ -7,6 +7,7 @@ import { Loading } from "./components/ui";
 import { can } from "./permissions";
 import { AuditLog, LoginHistory } from "./pages/Audit";
 import { JobsPage } from "./pages/Jobs";
+import { PrintDesignsPage } from "./pages/PrintDesigns";
 import { ForcedPasswordChange, ForgotPassword, Login, ResetPassword } from "./pages/Auth";
 import { EmployeeCreate, EmployeeDetail, EmployeeList } from "./pages/Employees";
 import { ApprovalDetail, ApprovalsPage } from "./pages/Approvals";
@@ -312,6 +313,14 @@ function AppRoutes() {
           element={
             <Guard permission="audit.log.view">
               <AuditLog />
+            </Guard>
+          }
+        />
+        <Route
+          path="settings/print"
+          element={
+            <Guard permission="printing.design.manage">
+              <PrintDesignsPage />
             </Guard>
           }
         />

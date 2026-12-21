@@ -7,7 +7,7 @@ employee sees their own; others need ``payroll.payslip.view`` reaching the emplo
 """
 
 import calendar
-from collections.abc import Iterable
+from collections.abc import Callable
 from decimal import Decimal
 from typing import Any
 
@@ -15,21 +15,19 @@ from django.db import transaction
 
 from orgflow.common import clock
 from orgflow.common.errors import FeatureDisabled, ModuleDisabled
-from orgflow.common.pdf import Pdf, text_width
+from orgflow.common.pdf import Column, Flow
 from orgflow.modules.accounts.interface import active_users_for_employees
 from orgflow.modules.files import interface as files
 from orgflow.modules.notifications.interface import notify
 from orgflow.modules.organization.interface import get_organization
 from orgflow.modules.payroll.models import PayrollRun, Payslip, RunLine
+from orgflow.modules.printing import interface as printing
 
 MODULE = "payroll"
 PURPOSE = "payroll.payslip"
 OWNER_TYPE = "payroll.payslip"
 LINK = "/payroll/payslips"
-LEFT, RIGHT, TOP, BOTTOM = 50.0, 545.0, 790.0, 60.0
-# The values start 100pt in and the day labels on the right start near x=395, so a value (drawn
-# bold) gets at most this width and is shortened with an ellipsis beyond it.
-DETAIL_WIDTH = 230.0
+PRINT_KIND = "payroll.payslip_pdf"
 
 
 def month_name(year: int, month: int) -> str:
@@ -40,109 +38,130 @@ def _amount(value: Decimal, currency: str) -> str:
     return f"{currency} {value:,.2f}".strip()
 
 
-def _fit(text: str, size: float, width: float, *, bold: bool = False) -> str:
-    """``text`` shortened with an ellipsis when it would not fit in ``width`` points."""
-    if text_width(text, size, bold=bold) <= width:
-        return text
-    while text and text_width(text + "...", size, bold=bold) > width:
-        text = text[:-1]
-    return text + "..."
+ITEM_COLUMNS = (
+    Column("Description", 215),
+    Column("Basis", 190),
+    Column("Amount", 90, "right"),
+)
+
+
+def draw(
+    flow: Flow,
+    *,
+    month: str,
+    details: list[tuple[str, str]],
+    days: list[tuple[str, str]],
+    earnings: list[tuple[str, str, str]],
+    deductions: list[tuple[str, str, str]],
+    totals: list[tuple[str, str, bool]],
+) -> None:
+    """The body of a payslip below the letterhead (shared by real payslips and the preview)."""
+    flow.running_title = f"Payslip {month}"
+    flow.paragraph(f"Payslip for {month}", size=12, bold=True)
+    flow.space(6)
+    paired: list[tuple[str, str]] = []
+    for n in range(max(len(details), len(days))):
+        paired.append(details[n] if n < len(details) else ("", ""))
+        paired.append(days[n] if n < len(days) else ("", ""))
+    flow.key_values(paired, columns=2, label_width=95)
+    flow.space(10)
+    for title, rows in (("Earnings", earnings), ("Deductions", deductions)):
+        flow.ensure(60)
+        flow.heading(title, size=11)
+        if rows:
+            flow.table(ITEM_COLUMNS, [list(row) for row in rows])
+        else:
+            flow.paragraph("None", size=9)
+        flow.space(8)
+    flow.ensure(80)
+    flow.totals(totals, width=260, size=10)
+    flow.space(14)
+    flow.paragraph("This is a computer generated payslip and needs no signature.", size=8)
+
+
+def _body(line: RunLine, currency: str, month: str) -> Callable[[Flow], None]:
+    items = list(line.items.all())
+
+    def rows(kind: str) -> list[tuple[str, str, str]]:
+        return [(i.name, i.basis, _amount(i.amount, currency)) for i in items if i.kind == kind]
+
+    def build(flow: Flow) -> None:
+        draw(
+            flow,
+            month=month,
+            details=[
+                ("Employee", line.employee_name),
+                ("Employee code", line.employee_code),
+                ("Department", line.department_name or "-"),
+                ("Branch", line.branch_name or "-"),
+                ("Job title", line.job_title or "-"),
+            ],
+            days=[
+                ("Calendar days", f"{line.calendar_days}"),
+                ("Days employed", f"{line.employed_days}"),
+                ("Working days", f"{line.working_days.normalize():f}"),
+                ("Unpaid leave days", f"{line.unpaid_days.normalize():f}"),
+                ("Absent days", f"{line.absent_days.normalize():f}"),
+            ],
+            earnings=rows("earning"),
+            deductions=rows("deduction"),
+            totals=[
+                ("Gross pay", _amount(line.gross, currency), False),
+                ("Total deductions", _amount(line.deductions, currency), False),
+                ("Net pay", _amount(line.net, currency), True),
+            ],
+        )
+
+    return build
+
+
+def sample(flow: Flow) -> None:
+    """A payslip with invented people and amounts, for the design preview."""
+    draw(
+        flow,
+        month="January 2030",
+        details=[
+            ("Employee", "Sample Employee"),
+            ("Employee code", "E00001"),
+            ("Department", "Sales"),
+            ("Branch", "Head Office"),
+            ("Job title", "Sales Executive"),
+        ],
+        days=[
+            ("Calendar days", "31"),
+            ("Days employed", "31"),
+            ("Working days", "22"),
+            ("Unpaid leave days", "0"),
+            ("Absent days", "0"),
+        ],
+        earnings=[
+            ("Basic salary", "Monthly basic", "USD 1,000.00"),
+            ("House rent", "40% of basic 1000.00", "USD 400.00"),
+        ],
+        deductions=[("Provident fund", "5% of basic 1000.00", "USD 50.00")],
+        totals=[
+            ("Gross pay", "USD 1,400.00", False),
+            ("Total deductions", "USD 50.00", False),
+            ("Net pay", "USD 1,350.00", True),
+        ],
+    )
 
 
 def render_pdf(line: RunLine) -> bytes:
-    """The payslip of one run line as PDF bytes."""
+    """The payslip of one run line as PDF bytes, drawn with the company print design and the
+    branch the person worked in."""
     run = line.run
-    organization = get_organization()
-    currency = run.currency or organization.base_currency
+    currency = run.currency or get_organization().base_currency
     period = run.period
-    pdf = Pdf(
-        f"Payslip {month_name(period.year, period.month)} {line.employee_code}",
+    month = month_name(period.year, period.month)
+    content, _ = printing.render(
+        PRINT_KIND,
+        _body(line, currency, month),
+        branch_id=line.branch_id,
+        title=f"Payslip {month} {line.employee_code}",
         created=run.finalized_at or clock.now(),
     )
-    page = pdf.new_page()
-    page.text(LEFT, TOP, organization.name, size=16, bold=True)
-    page.text(LEFT, TOP - 20, f"Payslip for {month_name(period.year, period.month)}", size=12)
-    page.line(LEFT, TOP - 30, RIGHT, TOP - 30, width=1)
-    y = TOP - 52
-    details = (
-        ("Employee", line.employee_name),
-        ("Employee code", line.employee_code),
-        ("Department", line.department_name or "-"),
-        ("Branch", line.branch_name or "-"),
-        ("Job title", line.job_title or "-"),
-    )
-    for label, value in details:
-        page.text(LEFT, y, label, size=9)
-        page.text(LEFT + 100, y, _fit(value, 10, DETAIL_WIDTH, bold=True), size=10, bold=True)
-        y -= 15
-    right = (
-        ("Calendar days", f"{line.calendar_days}"),
-        ("Days employed", f"{line.employed_days}"),
-        ("Working days", f"{line.working_days.normalize():f}"),
-        ("Unpaid leave days", f"{line.unpaid_days.normalize():f}"),
-        ("Absent days", f"{line.absent_days.normalize():f}"),
-    )
-    ry = TOP - 52
-    for label, value in right:
-        page.text(RIGHT - 70, ry, label, size=9, align="right")
-        page.text(RIGHT, ry, value, size=9, align="right")
-        ry -= 15
-    y -= 12
-    items = list(line.items.all())
-    y = _table(pdf, page, y, "Earnings", [i for i in items if i.kind == "earning"], currency)
-    page = pdf.pages[-1]
-    y = _table(
-        pdf, page, y - 8, "Deductions", [i for i in items if i.kind == "deduction"], currency
-    )
-    page = pdf.pages[-1]
-    if y < BOTTOM + 90:
-        page = pdf.new_page()
-        y = TOP
-    page.line(LEFT, y + 6, RIGHT, y + 6, width=0.5)
-    for caption, total, strong in (
-        ("Gross pay", line.gross, False),
-        ("Total deductions", line.deductions, False),
-        ("Net pay", line.net, True),
-    ):
-        y -= 16
-        page.text(RIGHT - 130, y, caption, size=11 if strong else 10, bold=strong, align="right")
-        page.text(
-            RIGHT,
-            y,
-            _amount(total, currency),
-            size=11 if strong else 10,
-            bold=strong,
-            align="right",
-        )
-    page.text(
-        LEFT,
-        BOTTOM - 20,
-        "This is a computer generated payslip and needs no signature.",
-        size=8,
-    )
-    return pdf.render()
-
-
-def _table(pdf: Pdf, page: Any, y: float, title: str, items: Iterable[Any], currency: str) -> float:
-    rows = list(items)
-    if y < BOTTOM + 60:
-        page = pdf.new_page()
-        y = TOP
-    page.text(LEFT, y, title, size=11, bold=True)
-    page.line(LEFT, y - 4, RIGHT, y - 4, width=0.5)
-    y -= 18
-    if not rows:
-        page.text(LEFT + 4, y, "None", size=9)
-        return y - 14
-    for item in rows:
-        if y < BOTTOM + 40:
-            page = pdf.new_page()
-            y = TOP
-        page.text(LEFT + 4, y, _fit(item.name, 10, 250), size=10)
-        page.text(LEFT + 260, y, _fit(item.basis, 7, 170), size=7)
-        page.text(RIGHT, y, _amount(item.amount, currency), size=10, align="right")
-        y -= 14
-    return y
+    return content
 
 
 def publish_pending(run: PayrollRun, user: Any) -> int:

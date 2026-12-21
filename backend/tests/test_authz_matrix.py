@@ -470,6 +470,47 @@ MATRIX: dict[tuple[str, str], Spec] = {
         path=lambda c, i: f"{V}jobs/failed/{c.target['failed_job'].pk}/retry",
         writes=True,
     ),
+    # printing (the company print design; samples only)
+    ("GET", "api/v1/printing/design"): Spec(
+        "org", "printing.design.manage", path=lambda c, i: V + "printing/design"
+    ),
+    ("PUT", "api/v1/printing/design"): Spec(
+        "org",
+        "printing.design.manage",
+        path=lambda c, i: V + "printing/design",
+        data=lambda c, i: {"settings": {"accent_color": "#0F766E"}},
+        writes=True,
+    ),
+    ("POST", "api/v1/printing/design/reset"): Spec(
+        "org",
+        "printing.design.manage",
+        path=lambda c, i: V + "printing/design/reset",
+        data=lambda c, i: {},
+        writes=False,
+    ),
+    ("POST", "api/v1/printing/design/logo"): Spec(
+        "skip", reason="multipart upload: tests/test_printing.py covers the logo routes"
+    ),
+    ("DELETE", "api/v1/printing/design/logo"): Spec(
+        "org", "printing.design.manage", path=lambda c, i: V + "printing/design/logo"
+    ),
+    ("GET", "api/v1/printing/design/versions"): Spec(
+        "org", "printing.design.manage", path=lambda c, i: V + "printing/design/versions"
+    ),
+    ("GET", "api/v1/printing/kinds"): Spec(
+        "org", "printing.design.manage", path=lambda c, i: V + "printing/kinds"
+    ),
+    ("GET", "api/v1/printing/preview"): Spec(
+        "org",
+        "printing.design.manage",
+        path=lambda c, i: V + "printing/preview?kind=sales.invoice",
+    ),
+    ("POST", "api/v1/printing/preview"): Spec(
+        "org",
+        "printing.design.manage",
+        path=lambda c, i: V + "printing/preview",
+        data=lambda c, i: {"kind": "sales.invoice", "settings": {"accent_color": "#0F766E"}},
+    ),
     ("GET", "api/v1/audit-entries"): Spec(
         "org", "audit.log.view", path=lambda c, i: V + "audit-entries"
     ),

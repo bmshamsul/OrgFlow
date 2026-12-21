@@ -14,6 +14,7 @@ from orgflow.modules.files.services import (
     open_for_download,
     open_for_view,
     purge_unlinked,
+    read_trusted,
     retire,
     upload,
 )
@@ -37,6 +38,7 @@ __all__ = [
     "open_for_download",
     "open_for_view",
     "purge_unlinked",
+    "read_trusted",
     "register_policy",
     "retire",
     "storage",

@@ -14,6 +14,7 @@ import "./styles/leave.css";
 import "./styles/hr.css";
 import "./styles/attendance.css";
 import "./styles/payroll.css";
+import "./styles/printing.css";
 import "./styles/work.css";
 import "./styles/finance.css";
 import "./styles/sales.css";

@@ -1,0 +1,85 @@
+/* Print designs (Settings). Tokens and shared components come from tokens.css and app.css. */
+
+.prn-layout {
+  display: grid;
+  gap: 24px;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+@media (min-width: 1100px) {
+  .prn-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .prn-preview {
+    position: sticky;
+    top: 16px;
+  }
+}
+.prn-form,
+.prn-preview {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.prn-switches {
+  display: grid;
+  gap: 8px;
+}
+.prn-color {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.prn-color input[type="color"] {
+  width: 44px;
+  height: 40px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  cursor: pointer;
+}
+.prn-color input[type="text"] {
+  max-width: 9rem;
+  font-variant-numeric: tabular-nums;
+}
+.prn-logo-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+}
+.prn-logo-image {
+  max-width: 200px;
+  max-height: 80px;
+  object-fit: contain;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: #fff;
+  padding: 4px;
+}
+.prn-logo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.prn-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: flex-end;
+}
+.prn-preview-controls {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+.prn-frame {
+  width: 100%;
+  height: min(70vh, 720px);
+  min-height: 360px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: #fff;
+}

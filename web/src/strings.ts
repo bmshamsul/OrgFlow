@@ -5,6 +5,7 @@
 import { attendanceStrings } from "./strings.attendance";
 import { hrStrings } from "./strings.hr";
 import { jobStrings } from "./strings.jobs";
+import { printingStrings } from "./strings.printing";
 import { leaveStrings } from "./strings.leave";
 import { viewerStrings } from "./strings.viewer";
 import { payrollStrings } from "./strings.payroll";
@@ -505,6 +506,7 @@ const en = {
   ...hrStrings,
   ...attendanceStrings,
   ...jobStrings,
+  ...printingStrings,
   ...payrollStrings,
   ...workStrings,
   ...financeStrings,

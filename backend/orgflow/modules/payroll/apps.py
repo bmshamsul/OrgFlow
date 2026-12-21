@@ -33,6 +33,17 @@ class PayrollConfig(AppConfig):
             ),
         )
 
+        from orgflow.modules.payroll import payslips
+        from orgflow.modules.printing.interface import register_kind
+
+        register_kind(
+            payslips.PRINT_KIND,
+            "Payslip",
+            payslips.sample,
+            module="payroll",
+            feature="payroll.payslips",
+        )
+
         from orgflow.modules.modules.interface import ReportDescriptor, register_report
 
         register_report(

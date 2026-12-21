@@ -4033,3 +4033,81 @@ test("account menu, personal Home panel and profile tabs in the URL", async ({
   await expectAccessible(me);
   await me.context().close();
 });
+
+// --- Print designs (D1) ---------------------------------------------------------------------------
+
+const PRINT_FOOTER = `Thank you for choosing us, print design journey ${run}`;
+
+test("an administrator changes the print design and a new invoice carries it", async ({
+  browser,
+  problems,
+}) => {
+  const admin = await signedInPage(browser, OPERATOR, problems);
+  await goTo(admin, "Print designs");
+  await expect(admin.getByRole("heading", { name: "Print designs", level: 1 })).toBeVisible();
+  await expect(admin.getByTestId("preview-frame")).toBeVisible();
+  await expectAccessible(admin);
+
+  // The preview shows a sample of the chosen document and follows the unsaved form.
+  const frame = admin.getByTestId("preview-frame");
+  await expect(frame).toHaveAttribute("src", /\/api\/v1\/printing\/preview\?kind=sales\.invoice/);
+  await admin.getByLabel("Accent colour, hex code").fill("#0F766E");
+  await admin.getByLabel("Footer text").fill(PRINT_FOOTER);
+  await expect(frame).toHaveAttribute("src", /accent_color=%230F766E/);
+  await expect(frame).toHaveAttribute("src", /footer_text=/);
+  const address = (await frame.getAttribute("src")) ?? "";
+  const preview = await admin.request.get(address);
+  expect(preview.ok()).toBe(true);
+  expect(preview.headers()["content-type"]).toBe("application/pdf");
+  expect((await preview.body()).toString("latin1")).toContain(`(${PRINT_FOOTER})`);
+
+  await admin.getByRole("button", { name: "Save design" }).click();
+  await expect(admin.getByText(/^Saved as version \d+\.$/)).toBeVisible();
+  await expect(admin.getByText("You have changes that are not saved.")).toHaveCount(0);
+  await expect(admin.getByRole("row").filter({ hasText: "Current" })).toHaveCount(1);
+  await expectAccessible(admin);
+
+  // It fits a phone-sized screen in dark mode too.
+  await admin.setViewportSize({ width: 375, height: 800 });
+  await admin.emulateMedia({ colorScheme: "dark" });
+  await admin.reload();
+  await expect(admin.getByRole("heading", { name: "Print designs", level: 1 })).toBeVisible();
+  await expect(admin.getByTestId("preview-frame")).toBeVisible();
+  expect(await overflowsPage(admin), "the print design page overflows").toBe(false);
+  await expectAccessible(admin);
+  await admin.context().close();
+
+  // The invoice issued before the change keeps the design it was issued with ...
+  const rep = await signedInPage(browser, EMPLOYEE, problems);
+  await rep.goto(invoiceUrl);
+  const old = rep.waitForEvent("download");
+  await rep.getByRole("button", { name: "Download PDF" }).click();
+  const oldFile = readFileSync(await (await old).path(), "latin1");
+  expect(oldFile.startsWith("%PDF-1.4")).toBe(true);
+  expect(oldFile).not.toContain(PRINT_FOOTER);
+
+  // ... and a new one is drawn with the new footer.
+  await rep.getByRole("button", { name: "Copy as new draft" }).click();
+  await expect(rep.getByRole("heading", { name: "Edit invoice", level: 1 })).toBeVisible();
+  await rep.getByRole("button", { name: "Save draft" }).click();
+  await expect(rep.getByRole("heading", { name: "Draft invoice", level: 1 })).toBeVisible();
+  await rep.getByRole("button", { name: "Issue", exact: true }).click();
+  await rep.getByRole("dialog").getByRole("button", { name: "Issue", exact: true }).click();
+  await expect(rep.getByRole("heading", { level: 1 })).toHaveText(/^INV-\d{4}-\d{5}$/);
+  const fresh = rep.waitForEvent("download");
+  await rep.getByRole("button", { name: "Download PDF" }).click();
+  const freshFile = readFileSync(await (await fresh).path(), "latin1");
+  expect(freshFile).toContain(`(${PRINT_FOOTER})`);
+  await rep.context().close();
+});
+
+test("a person without the print design right does not see the page", async ({
+  browser,
+  problems,
+}) => {
+  const hr = await signedInPage(browser, HR, problems);
+  await hr.goto("/settings/print");
+  await expect(hr.getByRole("heading", { name: "Print designs", level: 1 })).toHaveCount(0);
+  await expect(hr.getByRole("link", { name: "Print designs" })).toHaveCount(0);
+  await hr.context().close();
+});

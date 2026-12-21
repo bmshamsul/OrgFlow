@@ -13,6 +13,7 @@ MANIFEST = ModuleManifest(
     optional=("attendance", "leave"),
     consumes={
         "files": ("payroll.payslip", "payroll.import"),
+        "printing": ("payroll.payslip_pdf",),
         "notifications": (),
         "jobs": (),
         "audit": (),

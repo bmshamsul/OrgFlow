@@ -293,6 +293,10 @@ class Invoice(Document):
         "accounts.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
     )
     void_reason = models.CharField(max_length=500, blank=True, default="")
+    # The print design the invoice was issued with: every later print uses it, so a change of the
+    # design never alters an issued invoice. Blank for an invoice issued before designs existed
+    # (it then uses the first design) and for a draft.
+    print_design_version = models.UUIDField(null=True, blank=True)
 
     class Meta:
         ordering = ("-created_at", "-id")

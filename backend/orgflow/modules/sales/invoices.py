@@ -15,6 +15,7 @@ from orgflow.common import clock
 from orgflow.common.errors import NotFound, StateInvalid, ValidationFailed
 from orgflow.modules.audit.interface import record
 from orgflow.modules.modules.interface import requires_module
+from orgflow.modules.printing import interface as printing
 from orgflow.modules.sales import (
     attachments,
     base,
@@ -335,6 +336,7 @@ def issue(invoice_id: Any, *, user: Any) -> Invoice:
     i.due_date = today + dt.timedelta(days=i.payment_terms_days)
     i.status = Status.ISSUED
     i.issued_at, i.issued_by = clock.now(), user
+    i.print_design_version = printing.current_version()
     i.save()
     _history(i, Status.ISSUED, user, was=Status.DRAFT, note=i.number)
     record(

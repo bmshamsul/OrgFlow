@@ -1,14 +1,18 @@
-"""Quotation and invoice PDFs (SAL-04, SAL-08), made with the in-house writer (``common.pdf``): A4,
-Helvetica, WinAnsi text. Characters outside WinAnsi (for example Bengali script) print as ``?``
-(DR-17). The text of a document is only drawn, never interpreted, so a party name cannot break the
-file; the writer escapes every string."""
+"""Quotation and invoice PDFs (SAL-04, SAL-08), made with the in-house writer (``common.pdf``)
+and the company print design (the ``printing`` service: letterhead, footer, fonts, watermark).
+Characters outside WinAnsi (for example Bengali script) print as ``?`` (DR-17). The text of a
+document is only drawn, never interpreted, so a party name cannot break the file; the writer
+escapes every string."""
 
 import datetime as dt
 from collections import defaultdict
+from collections.abc import Callable
+from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
 
 from orgflow.common import pdf
+from orgflow.modules.printing import interface as printing
 from orgflow.modules.sales import config
 from orgflow.modules.sales.models import Invoice, Quotation
 
@@ -49,67 +53,112 @@ def _tax(line: Any) -> str:
     return f"{percent(line.tax_percent)}%" if line.tax_percent else ""
 
 
-def render(doc: Quotation | Invoice) -> bytes:
-    """The PDF of a quotation or an invoice."""
-    settings = config.get_settings()
-    invoice = isinstance(doc, Invoice)
-    number = doc.number or "DRAFT"
-    status = doc.status
-    created = doc.created_at
-    title = "INVOICE" if invoice else "QUOTATION"
-    document = pdf.Pdf(
-        f"{title.capitalize()} {number}", author=settings.company_name or "OrgFlow", created=created
-    )
+@dataclass
+class Sheet:
+    """What a quotation or an invoice shows, separated from where it comes from, so that the real
+    documents and the design preview's sample draw exactly the same layout."""
 
-    def repeat(flow: pdf.Flow) -> None:
-        flow.page.text(flow.margin, flow.y, f"{title} {number}", size=9, bold=True)
-        flow.page.text(flow.right, flow.y, settings.company_name, size=9, align="right")
-        flow.space(18)
+    title: str
+    number: str
+    stamp: str
+    dates: list[tuple[str, dt.date | None]]
+    party_heading: str
+    party_name: str
+    party_legal_name: str
+    party_address: str
+    party_tax_id: str
+    attention: str
+    rows: list[list[str]]
+    totals: list[tuple[str, str, bool]]
+    notes: str = ""
+    terms: str = ""
+    void_reason: str = ""
 
-    flow = pdf.Flow(document, on_new_page=repeat)
+
+def draw(flow: pdf.Flow, sheet: Sheet) -> None:
+    """The body of a quotation or an invoice below the letterhead."""
     page = flow.page
+    flow.running_title = f"{sheet.title} {sheet.number}"
     top = flow.y
-    # Company details on the left, the document on the right.
-    flow.paragraph(settings.company_name or "OrgFlow", size=16, bold=True, width=300)
-    for text in (settings.company_address, settings.company_phone, settings.company_email):
-        if text:
-            flow.paragraph(text, size=9, width=300)
-    if settings.company_tax_id:
-        flow.paragraph(f"Tax ID: {settings.company_tax_id}", size=9, width=300)
+    # The party on the left, the document on the right.
+    flow.paragraph(sheet.party_heading, size=8, bold=True)
+    flow.paragraph(sheet.party_name, size=11, bold=True, width=300)
+    if sheet.party_legal_name and sheet.party_legal_name != sheet.party_name:
+        flow.paragraph(sheet.party_legal_name, size=9, width=300)
+    if sheet.party_address:
+        flow.paragraph(sheet.party_address, size=9, width=300)
+    if sheet.party_tax_id:
+        flow.paragraph(f"Tax ID: {sheet.party_tax_id}", size=9, width=300)
+    if sheet.attention:
+        flow.paragraph(f"Attention: {sheet.attention}", size=9, width=300)
     left_end = flow.y
-    page.text(flow.right, top - 16, title, size=18, bold=True, align="right")
-    page.text(flow.right, top - 32, number, size=11, bold=True, align="right")
-    row = top - 46
-    stamp = "VOID" if status == "void" else ("DRAFT" if status == "draft" else "")
-    if stamp:
-        page.text(flow.right, row, stamp, size=12, bold=True, align="right")
-        row -= 14
+    s = flow.scale
+    page.text(
+        flow.right,
+        top - 14 * s,
+        sheet.title,
+        size=18 * s,
+        bold=True,
+        align="right",
+        color=flow.accent,
+    )
+    page.text(
+        flow.right,
+        top - 30 * s,
+        sheet.number,
+        size=11 * s,
+        bold=True,
+        align="right",
+        color=flow.color,
+    )
+    row = top - 44 * s
+    if sheet.stamp:
+        page.text(
+            flow.right, row, sheet.stamp, size=12 * s, bold=True, align="right", color=flow.color
+        )
+        row -= 14 * s
+    for label, value in sheet.dates:
+        if value is not None:
+            page.text(
+                flow.right,
+                row,
+                f"{label}: {value.isoformat()}",
+                size=9 * s,
+                align="right",
+                color=flow.color,
+            )
+            row -= 12 * s
+    flow.y = min(left_end, row) - 10
+    flow.table(COLUMNS, sheet.rows)
+    flow.space(8)
+    flow.totals(sheet.totals)
+    flow.notes("Notes", sheet.notes)
+    flow.notes("Terms", sheet.terms)
+    if sheet.void_reason:
+        flow.space(10)
+        flow.paragraph(f"Void: {sheet.void_reason}", size=9, bold=True)
+
+
+def _sheet(doc: Quotation | Invoice) -> Sheet:
+    invoice = isinstance(doc, Invoice)
+    lines = list(doc.lines.all())
     dates: list[tuple[str, dt.date | None]] = (
         [("Issue date", doc.issue_date), ("Due date", doc.due_date)]
         if isinstance(doc, Invoice)
         else [("Date", doc.issue_date), ("Valid until", doc.valid_until)]
     )
-    for label, value in dates:
-        if value is not None:
-            page.text(flow.right, row, f"{label}: {value.isoformat()}", size=9, align="right")
-            row -= 12
-    flow.y = min(left_end, row) - 12
-    flow.paragraph("Bill to" if invoice else "Prepared for", size=8, bold=True)
-    flow.paragraph(doc.party.name, size=11, bold=True, width=300)
-    if doc.party.legal_name and doc.party.legal_name != doc.party.name:
-        flow.paragraph(doc.party.legal_name, size=9, width=300)
-    if doc.party.billing_address:
-        flow.paragraph(doc.party.billing_address, size=9, width=300)
-    if doc.party.tax_id:
-        flow.paragraph(f"Tax ID: {doc.party.tax_id}", size=9, width=300)
-    if doc.contact is not None:
-        flow.paragraph(f"Attention: {doc.contact.name}", size=9, width=300)
-    flow.space(10)
-
-    lines = list(doc.lines.all())
-    flow.table(
-        COLUMNS,
-        [
+    return Sheet(
+        title="INVOICE" if invoice else "QUOTATION",
+        number=doc.number or "DRAFT",
+        stamp="VOID" if doc.status == "void" else ("DRAFT" if doc.status == "draft" else ""),
+        dates=dates,
+        party_heading="Bill to" if invoice else "Prepared for",
+        party_name=doc.party.name,
+        party_legal_name=doc.party.legal_name,
+        party_address=doc.party.billing_address,
+        party_tax_id=doc.party.tax_id,
+        attention=doc.contact.name if doc.contact is not None else "",
+        rows=[
             [
                 str(n),
                 line.description,
@@ -122,23 +171,110 @@ def render(doc: Quotation | Invoice) -> bytes:
             ]
             for n, line in enumerate(lines, 1)
         ],
+        totals=_totals(doc, lines, invoice=invoice),
+        notes=doc.notes,
+        terms=doc.terms,
+        void_reason=doc.void_reason if isinstance(doc, Invoice) and doc.status == "void" else "",
     )
-    flow.space(8)
-    _totals(flow, doc, lines, invoice=invoice)
-    for heading, body in (("Notes", doc.notes), ("Terms", doc.terms)):
-        if body:
-            flow.space(10)
-            flow.ensure(40)
-            flow.paragraph(heading, size=9, bold=True)
-            flow.paragraph(body, size=9)
-    if isinstance(doc, Invoice) and status == "void" and doc.void_reason:
-        flow.space(10)
-        flow.paragraph(f"Void: {doc.void_reason}", size=9, bold=True)
-    flow.finish(settings.footer)
-    return document.render()
 
 
-def _totals(flow: pdf.Flow, doc: Any, lines: list[Any], *, invoice: bool) -> None:
+def status_label(doc: Quotation | Invoice, *, copy: bool = False) -> str | None:
+    """Which automatic watermark applies: void and paid invoices say so, a draft says DRAFT, a
+    cancelled quotation says CANCELLED, and a reprint of an issued invoice says COPY."""
+    if isinstance(doc, Invoice):
+        if doc.status == "void":
+            return "VOID"
+        if doc.status == "paid":
+            return "PAID"
+        if doc.status == "draft":
+            return "DRAFT"
+        return "COPY" if copy else None
+    if doc.status == "cancelled":
+        return "CANCELLED"
+    return "DRAFT" if doc.status == "draft" else None
+
+
+def _company() -> dict[str, str]:
+    settings = config.get_settings()
+    return {
+        "name": settings.company_name,
+        "address": settings.company_address,
+        "phone": settings.company_phone,
+        "email": settings.company_email,
+        "tax_id": settings.company_tax_id,
+        "footer": settings.footer,
+    }
+
+
+def _branch_of(doc: Quotation | Invoice) -> Any:
+    """The branch the document is printed for: its own, else where its salesperson works now; no
+    branch at all means the head office (the organization's own address)."""
+    return doc.branch_id or doc.owner.branch_id
+
+
+def render(doc: Quotation | Invoice, *, copy: bool = False) -> bytes:
+    """The PDF of a quotation or an invoice, drawn with the company print design. An issued
+    invoice always uses the design version it was issued with."""
+    invoice = isinstance(doc, Invoice)
+    sheet = _sheet(doc)
+    version = None
+    if isinstance(doc, Invoice) and doc.status != "draft":
+        version = doc.print_design_version or printing.first_version()
+    content, _ = printing.render(
+        "sales.invoice" if invoice else "sales.quotation",
+        lambda flow: draw(flow, sheet),
+        branch_id=_branch_of(doc),
+        status_label=status_label(doc, copy=copy),
+        design_version=version,
+        company=_company(),
+        title=f"{sheet.title.capitalize()} {sheet.number}",
+        created=doc.created_at,
+        author=config.get_settings().company_name or None,
+    )
+    return content
+
+
+def sample(invoice: bool) -> Callable[[pdf.Flow], None]:
+    def build(flow: pdf.Flow) -> None:
+        rows = [
+            ["1", "Industrial sewing machine", "2", "pcs", "1,250.00", "", "15%", "2,500.00"],
+            ["2", "Installation and training", "1", "job", "300.00", "30.00 (10%)", "", "270.00"],
+            ["3", "Spare needle set", "10", "box", "12.50", "", "15%", "125.00"],
+        ]
+        today = dt.date(2030, 1, 15)
+        draw(
+            flow,
+            Sheet(
+                title="INVOICE" if invoice else "QUOTATION",
+                number="INV-2030-00042" if invoice else "QUO-2030-00017",
+                stamp="",
+                dates=(
+                    [("Issue date", today), ("Due date", dt.date(2030, 2, 14))]
+                    if invoice
+                    else [("Date", today), ("Valid until", dt.date(2030, 2, 14))]
+                ),
+                party_heading="Bill to" if invoice else "Prepared for",
+                party_name="Example Garments Ltd",
+                party_legal_name="",
+                party_address="12 Sample Road\nSample City",
+                party_tax_id="BIN 0000000000",
+                attention="A. Customer",
+                rows=rows,
+                totals=[
+                    ("Subtotal (USD)", "2,925.00", False),
+                    ("Discount", "-30.00", False),
+                    ("VAT (15%)", "393.75", False),
+                    ("Total (USD)", "3,288.75", True),
+                ],
+                notes="Payment by bank transfer. Sample text for the preview.",
+                terms="Goods remain the property of the seller until paid in full.",
+            ),
+        )
+
+    return build
+
+
+def _totals(doc: Any, lines: list[Any], *, invoice: bool) -> list[tuple[str, str, bool]]:
     taxes: dict[tuple[str, Decimal], Decimal] = defaultdict(lambda: Decimal("0.00"))
     for line in lines:
         if line.tax_amount or line.tax_percent:
@@ -152,14 +288,7 @@ def _totals(flow: pdf.Flow, doc: Any, lines: list[Any], *, invoice: bool) -> Non
     if invoice and doc.status not in ("draft", "void"):
         rows.append(("Paid", money(doc.paid_total), False))
         rows.append(("Balance due", money(doc.total - doc.paid_total), True))
-    box = 230.0
-    flow.ensure(16 * len(rows) + 6)
-    left = flow.right - box
-    for label, value, strong in rows:
-        flow.space(15)
-        flow.page.text(left, flow.y, label, size=10, bold=strong)
-        flow.page.text(flow.right, flow.y, value, size=10, bold=strong, align="right")
-    flow.space(4)
+    return rows
 
 
 def filename(doc: Any, kind: str) -> str:

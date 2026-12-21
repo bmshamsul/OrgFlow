@@ -3308,6 +3308,47 @@ export type PersonRef = {
     job_title: string;
 };
 
+export type PrintDesign = {
+    settings: {
+        [key: string]: unknown;
+    };
+    version: string;
+    number: number;
+    created_at: string;
+    note: string;
+};
+
+export type PrintDesignUpdate = {
+    settings: {
+        [key: string]: unknown;
+    };
+};
+
+export type PrintDesignVersion = {
+    version: string;
+    number: number;
+    created_at: string;
+    created_by: string | null;
+    note: string;
+};
+
+export type PrintKind = {
+    key: string;
+    label: string;
+};
+
+export type PrintLogoUpload = {
+    file: string;
+};
+
+export type PrintPreviewRequest = {
+    kind: string;
+    settings?: {
+        [key: string]: unknown;
+    };
+    status_label?: string;
+};
+
 export type Project = {
     /**
      * Owner
@@ -13985,6 +14026,175 @@ export type PermissionsListResponses = {
 
 export type PermissionsListResponse = PermissionsListResponses[keyof PermissionsListResponses];
 
+export type PrintingDesignGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/printing/design';
+};
+
+export type PrintingDesignGetResponses = {
+    200: PrintDesign;
+};
+
+export type PrintingDesignGetResponse = PrintingDesignGetResponses[keyof PrintingDesignGetResponses];
+
+export type PrintingDesignUpdateData = {
+    body: PrintDesignUpdate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/printing/design';
+};
+
+export type PrintingDesignUpdateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+};
+
+export type PrintingDesignUpdateError = PrintingDesignUpdateErrors[keyof PrintingDesignUpdateErrors];
+
+export type PrintingDesignUpdateResponses = {
+    200: PrintDesign;
+};
+
+export type PrintingDesignUpdateResponse = PrintingDesignUpdateResponses[keyof PrintingDesignUpdateResponses];
+
+export type PrintingLogoRemoveData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/printing/design/logo';
+};
+
+export type PrintingLogoRemoveResponses = {
+    200: PrintDesign;
+};
+
+export type PrintingLogoRemoveResponse = PrintingLogoRemoveResponses[keyof PrintingLogoRemoveResponses];
+
+export type PrintingLogoUploadData = {
+    body: PrintLogoUpload;
+    path?: never;
+    query?: never;
+    url: '/api/v1/printing/design/logo';
+};
+
+export type PrintingLogoUploadErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+};
+
+export type PrintingLogoUploadError = PrintingLogoUploadErrors[keyof PrintingLogoUploadErrors];
+
+export type PrintingLogoUploadResponses = {
+    200: PrintDesign;
+};
+
+export type PrintingLogoUploadResponse = PrintingLogoUploadResponses[keyof PrintingLogoUploadResponses];
+
+export type PrintingDesignResetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/printing/design/reset';
+};
+
+export type PrintingDesignResetResponses = {
+    200: PrintDesign;
+};
+
+export type PrintingDesignResetResponse = PrintingDesignResetResponses[keyof PrintingDesignResetResponses];
+
+export type PrintingDesignVersionsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/printing/design/versions';
+};
+
+export type PrintingDesignVersionsResponses = {
+    200: Array<PrintDesignVersion>;
+};
+
+export type PrintingDesignVersionsResponse = PrintingDesignVersionsResponses[keyof PrintingDesignVersionsResponses];
+
+export type PrintingKindsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/printing/kinds';
+};
+
+export type PrintingKindsResponses = {
+    200: Array<PrintKind>;
+};
+
+export type PrintingKindsResponse = PrintingKindsResponses[keyof PrintingKindsResponses];
+
+export type PrintingPreviewGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/printing/preview';
+};
+
+export type PrintingPreviewGetErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type PrintingPreviewGetError = PrintingPreviewGetErrors[keyof PrintingPreviewGetErrors];
+
+export type PrintingPreviewGetResponses = {
+    200: Blob | File;
+};
+
+export type PrintingPreviewGetResponse = PrintingPreviewGetResponses[keyof PrintingPreviewGetResponses];
+
+export type PrintingPreviewData = {
+    body: PrintPreviewRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/printing/preview';
+};
+
+export type PrintingPreviewErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type PrintingPreviewError = PrintingPreviewErrors[keyof PrintingPreviewErrors];
+
+export type PrintingPreviewResponses = {
+    200: Blob | File;
+};
+
+export type PrintingPreviewResponse = PrintingPreviewResponses[keyof PrintingPreviewResponses];
+
 export type ProjectsListData = {
     body?: never;
     path?: never;
@@ -15969,7 +16179,9 @@ export type SalesInvoicesPdfData = {
     path: {
         invoice_id: string;
     };
-    query?: never;
+    query?: {
+        copy?: 'false' | 'true';
+    };
     url: '/api/v1/sales/invoices/{invoice_id}/pdf';
 };
 
