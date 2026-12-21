@@ -890,6 +890,7 @@ describe("documents", () => {
     fake.docDetail = documentDetail({
       name: "scan.png",
       content_type: "image/png",
+      previewable: true,
       can_download: false,
       versions: [
         {
