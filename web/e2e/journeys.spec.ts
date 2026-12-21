@@ -4120,6 +4120,79 @@ test("an administrator changes the print design and a new invoice carries it", a
   await rep.context().close();
 });
 
+test("an administrator gives the invoice a modern layout, its own words and a text block", async ({
+  browser,
+  problems,
+}) => {
+  const admin = await signedInPage(browser, OPERATOR, problems);
+  await goTo(admin, "Print designs");
+  await admin.getByLabel("Document type to edit").selectOption({ label: "Invoice" });
+  const editor = admin.getByTestId("print-documents");
+  await expect(editor.getByRole("radio", { name: /Classic/ })).toBeChecked();
+  await expectAccessible(admin);
+
+  await editor.getByRole("radio", { name: /Modern/ }).check({ force: true });
+  await editor.getByLabel("Heading of Customer or supplier").fill("Customer");
+  const discount = editor.getByTestId("column-discount");
+  await discount.getByRole("switch", { name: "Show the column Discount" }).uncheck();
+  await expect(
+    editor.getByTestId("column-amount").getByRole("switch", { name: "Show the column Amount" }),
+  ).toBeDisabled();
+  await editor.getByRole("button", { name: "Move Terms up" }).click();
+  await editor.getByRole("button", { name: "Add a text block" }).click();
+  await editor.getByLabel("Title of the text block 1").fill("Bank details");
+  await editor.getByLabel("Text of the text block 1").fill("Pay to {company}, account 0123 4567.");
+  await editor.getByLabel("Place text block 1").selectOption("end");
+  await expectAccessible(admin);
+
+  // The preview is the server's PDF with the unsaved choices, shown in the page's own frame.
+  const frame = admin.getByTestId("preview-frame");
+  await expect(frame).toHaveAttribute("src", /doc=/);
+  const preview = await admin.request.get((await frame.getAttribute("src")) ?? "");
+  expect(preview.ok()).toBe(true);
+  const sample = (await preview.body()).toString("latin1");
+  expect(sample).toContain("(Customer)");
+  expect(sample).toContain("(Bank details)");
+  expect(sample).not.toContain("(Bill to)");
+  expect(preview.headers()["content-security-policy"]).toContain("frame-ancestors 'self'");
+  expect(preview.headers()["content-security-policy"]).not.toContain("sandbox");
+
+  await admin.getByRole("button", { name: "Save design" }).click();
+  await expect(admin.getByText(/^Saved as version \d+\.$/)).toBeVisible();
+  await expect(admin.getByText("You have changes that are not saved.")).toHaveCount(0);
+
+  // It fits a phone-sized screen in dark mode too.
+  await admin.setViewportSize({ width: 375, height: 800 });
+  await admin.emulateMedia({ colorScheme: "dark" });
+  await admin.reload();
+  await admin.getByLabel("Document type to edit").selectOption({ label: "Invoice" });
+  await expect(admin.getByRole("radio", { name: /Modern/ })).toBeChecked();
+  expect(await overflowsPage(admin), "the document choices overflow the page").toBe(false);
+  await expectAccessible(admin);
+  await admin.context().close();
+
+  // A sales user's new invoice carries the choices; the quotation (another kind) does not.
+  const rep = await signedInPage(browser, EMPLOYEE, problems);
+  await rep.goto(invoiceUrl);
+  await rep.getByRole("button", { name: "Copy as new draft" }).click();
+  await expect(rep.getByRole("heading", { name: "Edit invoice", level: 1 })).toBeVisible();
+  await rep.getByRole("button", { name: "Save draft" }).click();
+  await expect(rep.getByRole("heading", { name: "Draft invoice", level: 1 })).toBeVisible();
+  await rep.getByRole("button", { name: "Issue", exact: true }).click();
+  await rep.getByRole("dialog").getByRole("button", { name: "Issue", exact: true }).click();
+  await expect(rep.getByRole("heading", { level: 1 })).toHaveText(/^INV-\d{4}-\d{5}$/);
+  const fresh = rep.waitForEvent("download");
+  await rep.getByRole("button", { name: "Download PDF" }).click();
+  const text = readFileSync(await (await fresh).path(), "latin1");
+  expect(text).toContain("(Customer)");
+  expect(text).toContain("(Bank details)");
+  expect(text).not.toContain("(Bill to)");
+  // The Discount column heading is gone; only the totals line still says Discount.
+  expect(text.split("(Discount)").length - 1).toBe(1);
+  expect(text).toContain("(Amount)");
+  await rep.context().close();
+});
+
 test("a person without the print design right does not see the page", async ({
   browser,
   problems,

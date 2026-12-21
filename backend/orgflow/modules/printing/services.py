@@ -70,6 +70,28 @@ def body(version: PrintDesignVersion) -> dict[str, Any]:
     }
 
 
+def _audit_documents(documents: Any) -> dict[str, Any]:
+    """Per kind: layout, hidden parts and the shape of the text blocks (never their text)."""
+    out: dict[str, Any] = {}
+    for key, cfg in (documents or {}).items():
+        out[key] = {
+            "layout": cfg.get("layout"),
+            "hidden_sections": sorted(
+                k for k, v in cfg.get("sections", {}).items() if not v["visible"]
+            ),
+            "renamed_sections": sorted(k for k, v in cfg.get("sections", {}).items() if v["label"]),
+            "hidden_columns": sorted(
+                k for k, v in cfg.get("columns", {}).items() if not v["visible"]
+            ),
+            "renamed_columns": sorted(k for k, v in cfg.get("columns", {}).items() if v["label"]),
+            "text_blocks": [
+                {"title": t["title"], "position": t["position"], "length": len(t["body"])}
+                for t in cfg.get("texts", [])
+            ],
+        }
+    return out
+
+
 def _save(
     settings_new: Mapping[str, Any], *, user: Any, note: str, action: str
 ) -> PrintDesignVersion:
@@ -86,14 +108,21 @@ def _save(
         row.version = made
         row.save(update_fields=["version"])
         changed = sorted(k for k in settings_new if settings_new[k] != before.get(k))
+        shown_before = {k: before.get(k) for k in changed}
+        shown_after = {k: settings_new[k] for k in changed}
+        if "documents" in changed:
+            # The wording of a text block (terms, bank details) is company text that can hold
+            # account numbers: the audit log keeps the kinds and what was chosen, not the words.
+            shown_before["documents"] = _audit_documents(before.get("documents"))
+            shown_after["documents"] = _audit_documents(settings_new["documents"])
         record(
             module=MODULE,
             action=action,
             entity_type=ENTITY,
             entity_id=row.pk,
             actor=Actor(user.pk),
-            before={k: before.get(k) for k in changed},
-            after={k: settings_new[k] for k in changed},
+            before=shown_before,
+            after=shown_after,
             context={"version": number},
         )
         return made

@@ -32,6 +32,7 @@ class RequisitionsConfig(AppConfig):
             pdfdocs.sample,
             module="requisitions",
             feature="requisitions.requests",
+            sections=pdfdocs.SECTIONS,
         )
 
         from orgflow.modules.modules.interface import ReportDescriptor, register_report

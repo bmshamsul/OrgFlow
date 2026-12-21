@@ -13,6 +13,14 @@ from orgflow.modules.printing import interface as printing
 
 blocks = printing.blocks
 KIND = "leave.application_pdf"
+SECTIONS = blocks.sheet_sections(
+    person="Employee",
+    details="Leave",
+    notes=(("reason", "Reason"),),
+    table=False,
+    totals=False,
+    words=False,
+)
 
 
 def label_of(a: LeaveApplication) -> str | None:
@@ -61,7 +69,7 @@ def sheet_of(a: LeaveApplication) -> blocks.Sheet:
         person=blocks.person_pairs(a.employee),
         details_heading="Leave",
         details=details,
-        sections=[("Reason", a.reason)],
+        sections=[("reason", "Reason", a.reason)],
         trail=blocks.trail_lines(trail),
         attachments=[f.original_name for f in files],
         prepared_by=a.employee.full_name,
@@ -114,7 +122,7 @@ def sample(flow: pdf.Flow) -> None:
                 ("Balance before (2030)", "14"),
                 ("Balance after (2030)", "11"),
             ],
-            sections=[("Reason", "Family event.")],
+            sections=[("reason", "Reason", "Family event.")],
             trail=[
                 blocks.TrailLine(
                     "1. Line manager",

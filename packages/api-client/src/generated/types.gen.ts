@@ -3308,6 +3308,13 @@ export type PersonRef = {
     job_title: string;
 };
 
+export type PrintColumnSchema = {
+    key: string;
+    label: string;
+    weight: number;
+    can_hide: boolean;
+};
+
 export type PrintDesign = {
     settings: {
         [key: string]: unknown;
@@ -3335,6 +3342,16 @@ export type PrintDesignVersion = {
 export type PrintKind = {
     key: string;
     label: string;
+    sections: Array<PrintSectionSchema>;
+    columns: Array<PrintColumnSchema>;
+    defaults: {
+        [key: string]: unknown;
+    };
+    layouts: Array<string>;
+    positions: Array<string>;
+    limits: {
+        [key: string]: number;
+    };
 };
 
 export type PrintLogoUpload = {
@@ -3347,6 +3364,14 @@ export type PrintPreviewRequest = {
         [key: string]: unknown;
     };
     status_label?: string;
+};
+
+export type PrintSectionSchema = {
+    key: string;
+    label: string;
+    can_hide: boolean;
+    movable: boolean;
+    labelled: boolean;
 };
 
 export type Project = {

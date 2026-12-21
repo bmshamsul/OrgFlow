@@ -45,6 +45,7 @@ const SETTINGS: Settings = {
   watermark_angle: 30,
   watermark_opacity: 0.1,
   status_watermarks: true,
+  documents: {},
 };
 const DESIGN = {
   version: "v1",
@@ -53,10 +54,58 @@ const DESIGN = {
   created_at: "2026-12-21T08:00:00Z",
   note: "Default",
 };
+const INVOICE_DEFAULTS = {
+  layout: "classic",
+  sections: {
+    title_block: { visible: true, label: "", order: 0 },
+    party: { visible: true, label: "", order: 1 },
+    items_table: { visible: true, label: "", order: 2 },
+    totals: { visible: true, label: "", order: 3 },
+    notes: { visible: true, label: "", order: 4 },
+    terms: { visible: true, label: "", order: 5 },
+  },
+  columns: {
+    number: { visible: true, label: "" },
+    description: { visible: true, label: "" },
+    discount: { visible: true, label: "" },
+    amount: { visible: true, label: "" },
+  },
+  texts: [],
+};
+const INVOICE = {
+  key: "sales.invoice",
+  label: "Invoice",
+  sections: [
+    { key: "title_block", label: "", can_hide: false, movable: false, labelled: false },
+    { key: "party", label: "Bill to", can_hide: true, movable: false, labelled: true },
+    { key: "items_table", label: "", can_hide: false, movable: false, labelled: false },
+    { key: "totals", label: "", can_hide: false, movable: false, labelled: false },
+    { key: "notes", label: "Notes", can_hide: true, movable: true, labelled: true },
+    { key: "terms", label: "Terms", can_hide: true, movable: true, labelled: true },
+  ],
+  columns: [
+    { key: "number", label: "#", weight: 22, can_hide: true },
+    { key: "description", label: "Description", weight: 200, can_hide: false },
+    { key: "discount", label: "Discount", weight: 58, can_hide: true },
+    { key: "amount", label: "Amount", weight: 75, can_hide: false },
+  ],
+  defaults: INVOICE_DEFAULTS,
+  layouts: ["classic", "modern", "compact"],
+  positions: ["after_details", "before_signatures", "end"],
+  limits: { text_blocks: 5, title: 60, body: 1000, label: 60 },
+};
+const bare = (key: string, label: string) => ({
+  ...INVOICE,
+  key,
+  label,
+  sections: [],
+  columns: [],
+  defaults: { layout: "classic", sections: {}, columns: {}, texts: [] },
+});
 const KINDS = [
-  { key: "sales.invoice", label: "Invoice" },
-  { key: "sales.quotation", label: "Quotation" },
-  { key: "payroll.payslip_pdf", label: "Payslip" },
+  INVOICE,
+  bare("sales.quotation", "Quotation"),
+  bare("payroll.payslip_pdf", "Payslip"),
 ];
 const VERSIONS = [
   {
@@ -383,8 +432,9 @@ describe("print designs page", () => {
   it("warns when a text is too long for the preview address", async () => {
     serve();
     renderApp("/settings/print");
-    fireEvent.change(await screen.findByLabelText("Footer text"), {
-      target: { value: "ক".repeat(450) },
+    fireEvent.click(await screen.findByRole("button", { name: "Add a text block" }));
+    fireEvent.change(screen.getByLabelText("Text of the text block 1"), {
+      target: { value: "ক".repeat(1000) },
     });
     expect(
       await screen.findByText(/cannot show texts this long/, {}, { timeout: 3000 }),
@@ -393,5 +443,218 @@ describe("print designs page", () => {
 
   it("is a page of its own", () => {
     expect(typeof PrintDesignsPage).toBe("function");
+  });
+});
+
+describe("documents: layout, parts, columns and text blocks", () => {
+  const docParams = () =>
+    new URL(frame().getAttribute("src") ?? "", "http://x").searchParams.get("doc");
+  const docOf = () => JSON.parse(docParams() ?? "null");
+
+  it("builds the preview address from the unsaved choices of the document", () => {
+    const draft = {
+      ...SETTINGS,
+      documents: { "sales.invoice": { ...INVOICE_DEFAULTS, layout: "modern" } },
+    };
+    const params = new URL(previewAddress("sales.invoice", draft, SETTINGS, ""), "http://x")
+      .searchParams;
+    expect(JSON.parse(params.get("doc") ?? "{}").layout).toBe("modern");
+    // another document of the same design has no choices of its own
+    expect(previewAddress("sales.quotation", draft, SETTINGS, "")).not.toContain("doc=");
+    // a document taken back to its defaults says so (an empty object)
+    const saved = { ...SETTINGS, documents: draft.documents };
+    expect(
+      new URL(previewAddress("sales.invoice", SETTINGS, saved, ""), "http://x").searchParams.get(
+        "doc",
+      ),
+    ).toBe("{}");
+  });
+
+  it("chooses the layout style with radio semantics and previews it", async () => {
+    serve();
+    renderApp("/settings/print");
+    const modern = await screen.findByRole("radio", { name: /Modern/ });
+    expect(screen.getByRole("radio", { name: /Classic/ })).toHaveProperty("checked", true);
+    fireEvent.click(modern);
+    expect(screen.getByRole("radio", { name: /Modern/ })).toHaveProperty("checked", true);
+    await waitFor(() => expect(docOf().layout).toBe("modern"), { timeout: 3000 });
+    expect(screen.getByText("You have changes that are not saved.")).toBeTruthy();
+    // choosing the default again is no change at all
+    fireEvent.click(screen.getByRole("radio", { name: /Classic/ }));
+    await waitFor(() => expect(frame().getAttribute("src")).not.toContain("doc="), {
+      timeout: 3000,
+    });
+    expect(screen.queryByText("You have changes that are not saved.")).toBeNull();
+  });
+
+  it("hides and renames a part, and a required part cannot be hidden", async () => {
+    serve();
+    renderApp("/settings/print");
+    const terms = await screen.findByTestId("section-terms");
+    fireEvent.click(within(terms).getByRole("switch", { name: "Show Terms" }));
+    fireEvent.change(
+      within(screen.getByTestId("section-party")).getByLabelText("Heading of Customer or supplier"),
+      {
+        target: { value: "Customer" },
+      },
+    );
+    const totals = screen.getByTestId("section-totals");
+    expect(within(totals).getByRole("switch", { name: "Show Totals" })).toHaveProperty(
+      "disabled",
+      true,
+    );
+    await waitFor(
+      () => {
+        const doc = docOf();
+        expect(doc.sections.terms.visible).toBe(false);
+        expect(doc.sections.party.label).toBe("Customer");
+      },
+      { timeout: 3000 },
+    );
+  });
+
+  it("moves a part up and down with buttons and announces it", async () => {
+    serve();
+    renderApp("/settings/print");
+    const terms = await screen.findByTestId("section-terms");
+    expect(within(terms).getByRole("button", { name: "Move Terms down" })).toHaveProperty(
+      "disabled",
+      true,
+    );
+    fireEvent.click(within(terms).getByRole("button", { name: "Move Terms up" }));
+    expect(
+      (await screen.findAllByRole("status")).some((s) =>
+        /Terms moved to position 1 of 2\./.test(s.textContent ?? ""),
+      ),
+    ).toBe(true);
+    const names = screen.getAllByTestId(/^section-/).map((row) => row.getAttribute("data-testid"));
+    expect(names.indexOf("section-terms")).toBeLessThan(names.indexOf("section-notes"));
+    // parts with a fixed place have no move buttons
+    expect(
+      within(screen.getByTestId("section-totals")).queryByRole("button", { name: /Move/ }),
+    ).toBeNull();
+    await waitFor(
+      () => {
+        const sections = docOf().sections;
+        expect(sections.terms.order).toBeLessThan(sections.notes.order);
+      },
+      { timeout: 3000 },
+    );
+  });
+
+  it("hides and renames table columns; required columns stay", async () => {
+    serve();
+    renderApp("/settings/print");
+    const discount = await screen.findByTestId("column-discount");
+    fireEvent.click(within(discount).getByRole("switch", { name: "Show the column Discount" }));
+    fireEvent.change(within(discount).getByLabelText("Heading of the column Discount"), {
+      target: { value: "Rebate" },
+    });
+    expect(
+      within(screen.getByTestId("column-amount")).getByRole("switch", {
+        name: "Show the column Amount",
+      }),
+    ).toHaveProperty("disabled", true);
+    await waitFor(
+      () => expect(docOf().columns.discount).toEqual({ visible: false, label: "Rebate" }),
+      { timeout: 3000 },
+    );
+  });
+
+  it("adds, edits and removes text blocks, at most five", async () => {
+    serve();
+    renderApp("/settings/print");
+    const add = await screen.findByRole("button", { name: "Add a text block" });
+    fireEvent.click(add);
+    fireEvent.change(screen.getByLabelText("Title of the text block 1"), {
+      target: { value: "Bank details" },
+    });
+    fireEvent.change(screen.getByLabelText("Text of the text block 1"), {
+      target: { value: "Pay to {company}" },
+    });
+    fireEvent.change(screen.getByLabelText("Place text block 1"), {
+      target: { value: "after_details" },
+    });
+    await waitFor(
+      () =>
+        expect(docOf().texts).toEqual([
+          { title: "Bank details", body: "Pay to {company}", position: "after_details" },
+        ]),
+      { timeout: 3000 },
+    );
+    for (let n = 0; n < 4; n += 1)
+      fireEvent.click(screen.getByRole("button", { name: "Add a text block" }));
+    expect(screen.getByRole("button", { name: "Add a text block" })).toHaveProperty(
+      "disabled",
+      true,
+    );
+    expect(screen.getByText("A document can have at most 5 text blocks.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Remove text block 5" }));
+    expect(screen.getByRole("button", { name: "Add a text block" })).toHaveProperty(
+      "disabled",
+      false,
+    );
+  });
+
+  it("resets one document to its default", async () => {
+    serve();
+    renderApp("/settings/print");
+    const reset = await screen.findByRole("button", { name: "Reset this document to default" });
+    expect(reset).toHaveProperty("disabled", true);
+    fireEvent.click(await screen.findByRole("radio", { name: /Compact/ }));
+    expect(reset).toHaveProperty("disabled", false);
+    fireEvent.click(reset);
+    expect(screen.getByRole("radio", { name: /Classic/ })).toHaveProperty("checked", true);
+    expect(screen.queryByText("You have changes that are not saved.")).toBeNull();
+  });
+
+  it("sends a document that went back to its default as null", async () => {
+    const puts: unknown[] = [];
+    const saved = {
+      ...DESIGN,
+      settings: {
+        ...SETTINGS,
+        documents: { "sales.invoice": { ...INVOICE_DEFAULTS, layout: "compact" } },
+      },
+    };
+    serve({ puts, design: saved });
+    renderApp("/settings/print");
+    fireEvent.click(await screen.findByRole("button", { name: "Reset this document to default" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save design" }));
+    expect(await screen.findByText("Saved as version 2.")).toBeTruthy();
+    const body = puts[0] as { settings: { documents: Record<string, unknown> } };
+    expect(body.settings.documents["sales.invoice"]).toBeNull();
+  });
+
+  it("shows the server's message next to a text block that is not valid", async () => {
+    serve();
+    server.use(
+      http.put("*/api/v1/printing/design", () =>
+        HttpResponse.json(
+          {
+            error: {
+              code: "VALIDATION_ERROR",
+              message: "x",
+              details: [
+                {
+                  field: "documents.sales.invoice.texts.0.body",
+                  code: "INVALID_PLACEHOLDER",
+                  message: "Only {company} and {date} can be used between braces.",
+                },
+              ],
+              request_id: "r",
+            },
+          },
+          { status: 400 },
+        ),
+      ),
+    );
+    renderApp("/settings/print");
+    fireEvent.click(await screen.findByRole("button", { name: "Add a text block" }));
+    fireEvent.change(screen.getByLabelText("Text of the text block 1"), {
+      target: { value: "{x}" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save design" }));
+    expect(await screen.findByText(/Only \{company\} and \{date\}/)).toBeTruthy();
   });
 });

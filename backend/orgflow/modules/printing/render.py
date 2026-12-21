@@ -1,6 +1,7 @@
 """Drawing a document with the print design: the letterhead, the body (drawn by the consuming
 module through ``build(flow)``), the footer, page numbers and the watermark."""
 
+import dataclasses
 import datetime as dt
 import uuid
 from collections.abc import Callable, Mapping
@@ -9,7 +10,7 @@ from typing import Any
 from orgflow.common import pdf
 from orgflow.modules.modules.interface import Consumer, check_consumer
 from orgflow.modules.organization import interface as organization
-from orgflow.modules.printing import kinds, services
+from orgflow.modules.printing import blocks, documents, kinds, services
 from orgflow.modules.printing.models import PrintDesignVersion
 
 Build = Callable[[pdf.Flow], None]
@@ -148,6 +149,7 @@ def compose(
     company: Mapping[str, str] | None = None,
     created: dt.datetime | None = None,
     author: str | None = None,
+    kind: str | None = None,
 ) -> bytes:
     who = _identity(s, branch_id, company)
     doc = pdf.Pdf(
@@ -184,6 +186,20 @@ def compose(
         scale=float(s["base_font_size"]) / 10,
         footer_y=footer_y,
     )
+    doc_settings = documents.resolve(kind or "", (s.get("documents") or {}).get(kind or ""))
+    today = organization.organization_today().isoformat()
+    doc_settings = dataclasses.replace(
+        doc_settings,
+        texts=tuple(
+            documents.TextBlock(
+                t.title,
+                t.body.replace("{company}", who["name"]).replace("{date}", today),
+                t.position,
+            )
+            for t in doc_settings.texts
+        ),
+    )
+    blocks.apply_style(flow, doc_settings)
     logo_bytes = services.logo_bytes(s)
     logo_name = ""
     if logo_bytes:
@@ -229,6 +245,7 @@ def render(
         company=company,
         created=created,
         author=author,
+        kind=kind,
     )
     return pdf_bytes, version.pk
 
@@ -254,4 +271,5 @@ def preview(
         title=f"{registered.label} (sample)",
         status_label=status_label if status_label in STATUS_LABELS else None,
         created=dt.datetime(2030, 1, 1, tzinfo=dt.UTC),
+        kind=kind,
     )

@@ -52,3 +52,26 @@ another, and without letting a design change alter an invoice that was already i
 - A PNG is decoded in pure Python only when it has alpha (limit: 4 million pixels, 2 MB); the result is cached.
 - Documents drawn by modules that do not exist yet (D2 and later) register a kind and draw their body; no change to the engine.
 - Open for the PO: a Bengali-capable font (DR-17) is still out of scope; embedding TrueType fonts would need a subsetting writer.
+
+## Revision note 2026-12-21 (D3: per-document layouts and content, PO decision 19:23)
+- **Per-kind choices live inside the company design** (`settings.documents`, by kind key), so they are versioned with it and
+  an issued invoice keeps them with its version. No new table, no migration. An absent kind prints as before (the defaults
+  reproduce the earlier output byte for byte; a test compares the complete default choices with no choices).
+- **Schema**: a consumer registers, with its kind, its sections (stable key, default heading, `can_hide`, `movable`,
+  `labelled`) and table columns (key, heading, width weight, `can_hide`). Parts that make the document what it is (title,
+  items table, totals, an invoice's Amount, Description, Quantity and Unit price) cannot be hidden; validation refuses it.
+- **Choices**: layout style `classic | modern | compact`; per part: shown, heading (at most 60 characters, plain), position;
+  per column: shown, heading; up to five text blocks (title 60, body 1000, `{company}` and `{date}`, position
+  `after_details | before_signatures | end`). Unknown keys are refused; duplicate positions are normalised to 0..n-1
+  (parts that cannot move keep their place, ties keep the declared order).
+- **Drawing**: `blocks.run` draws a list of keyed `Part`s through the design's choices; Sales and Payroll use it too, so every
+  kind gets styles, hiding, renaming, reordering and text blocks the same way. Layout styles only change numbers on the
+  `Flow` (spacing, rule width, cell padding, table header tint, a font-size floor of 8 pt for compact) and the title block
+  (modern: an accent band, text colour chosen for contrast). Consumers still import only `printing.interface`.
+- **Audit**: a save records per kind the layout, hidden and renamed parts and columns, and for text blocks only the title,
+  position and length, never the wording (it can hold account numbers).
+- **Preview**: the GET preview takes the document's draft as one JSON query parameter `doc` (the address limit is 7,000
+  characters; the page says so when a text is longer). `POST` takes `settings.documents`.
+- **PDF in a frame**: the PDF responses of the design (preview and printable documents) now allow `object-src 'self'` and
+  `img-src 'self' data:` next to `frame-ancestors 'self'`, with no sandbox. `default-src 'none'` alone forbids the object
+  Chrome's built-in viewer runs in, so the frame showed "This content is blocked".

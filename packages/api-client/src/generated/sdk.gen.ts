@@ -6579,7 +6579,7 @@ export const printingDesignVersions = <ThrowOnError extends boolean = false>(opt
 });
 
 /**
- * The kinds of document that can be previewed
+ * The kinds of document that can be previewed, with their sections and columns
  *
  * Subclasses set ``module``, ``access`` and optionally ``feature``.
  *

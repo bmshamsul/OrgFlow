@@ -1,5 +1,6 @@
 """The print design: read, save, logo, versions, kinds and the sample preview."""
 
+import json
 from typing import Any
 
 from django.http import HttpResponse
@@ -18,7 +19,7 @@ from orgflow.modules.modules.interface import (
     RequiresPermission,
     current,
 )
-from orgflow.modules.printing import design, kinds, policies, render, services
+from orgflow.modules.printing import blocks, design, documents, kinds, policies, render, services
 from orgflow.modules.printing.models import PrintDesignVersion
 
 MODULE = "printing"
@@ -44,8 +45,37 @@ _Version = inline_serializer(
         "note": serializers.CharField(),
     },
 )
+_SectionSchema = inline_serializer(
+    "PrintSectionSchema",
+    {
+        "key": serializers.CharField(),
+        "label": serializers.CharField(),
+        "can_hide": serializers.BooleanField(),
+        "movable": serializers.BooleanField(),
+        "labelled": serializers.BooleanField(),
+    },
+)
+_ColumnSchema = inline_serializer(
+    "PrintColumnSchema",
+    {
+        "key": serializers.CharField(),
+        "label": serializers.CharField(),
+        "weight": serializers.FloatField(),
+        "can_hide": serializers.BooleanField(),
+    },
+)
 _Kind = inline_serializer(
-    "PrintKind", {"key": serializers.CharField(), "label": serializers.CharField()}
+    "PrintKind",
+    {
+        "key": serializers.CharField(),
+        "label": serializers.CharField(),
+        "sections": _SectionSchema.__class__(many=True),
+        "columns": _ColumnSchema.__class__(many=True),
+        "defaults": serializers.DictField(),
+        "layouts": serializers.ListField(child=serializers.CharField()),
+        "positions": serializers.ListField(child=serializers.CharField()),
+        "limits": serializers.DictField(child=serializers.IntegerField()),
+    },
 )
 _DesignUpdate = inline_serializer("PrintDesignUpdate", {"settings": _Settings})
 _PreviewRequest = inline_serializer(
@@ -177,14 +207,14 @@ class KindListView(_Printing):
 
     @extend_schema(
         operation_id="printingKinds",
-        summary="The kinds of document that can be previewed",
+        summary="The kinds of document that can be previewed, with their sections and columns",
         responses={200: _Kind.__class__(many=True)},
     )
     def get(self, request: Request) -> Response:
         state = current().state
         return Response(
             [
-                {"key": k.key, "label": k.label}
+                documents.schema(k)
                 for k in kinds.all_kinds()
                 if state.is_module_enabled(k.module)
                 and (k.feature is None or state.is_feature_enabled(k.feature))
@@ -196,9 +226,7 @@ def _inline_pdf(content: bytes) -> HttpResponse:
     response = HttpResponse(content, content_type="application/pdf")
     response["Content-Disposition"] = 'inline; filename="print-design-preview.pdf"'
     response["X-Content-Type-Options"] = "nosniff"
-    response["Content-Security-Policy"] = (
-        "default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'self'"
-    )
+    response["Content-Security-Policy"] = blocks.PDF_FRAME_POLICY
     response["X-Frame-Options"] = "SAMEORIGIN"
     response["Cache-Control"] = "private, no-store"
     return response
@@ -213,13 +241,23 @@ _QUERY_NUMBERS = {
 }
 
 
-def _from_query(params: dict[str, str]) -> dict[str, Any]:
+def _from_query(params: dict[str, str], kind: str = "") -> dict[str, Any]:
     """The draft settings of a GET preview: every setting is a scalar, so it travels as a query
     parameter (an inline frame cannot POST, and the page's policy allows frames only from the same
     origin, so a blob address is not an option)."""
     out: dict[str, Any] = {}
     for name, raw in params.items():
         if name in ("kind", "status_label"):
+            continue
+        if name == "doc":
+            # The choices for the kind being previewed, as JSON (nested, so not a scalar).
+            try:
+                parsed = json.loads(raw)
+            except ValueError:
+                raise ValidationFailed(
+                    details=[{"field": "doc", "code": "INVALID", "message": "Send valid JSON."}]
+                ) from None
+            out["documents"] = {kind: parsed}
             continue
         default = design.DEFAULTS.get(name)
         if isinstance(default, bool):
@@ -270,12 +308,13 @@ class PreviewView(_Printing):
         },
     )
     def get(self, request: Request) -> HttpResponse:
-        params = dict(query(request, {"kind", "status_label", *design.DEFAULTS}))
+        allowed = {"kind", "status_label", "doc", *design.DEFAULTS} - {"documents"}
+        params = dict(query(request, allowed))
         kind = params.get("kind", "")
         if not kind:
             raise ValidationFailed(
                 details=[{"field": "kind", "code": "REQUIRED", "message": "Choose a document."}]
             )
         return _inline_pdf(
-            render.preview(kind, _from_query(params), status_label=params.get("status_label"))
+            render.preview(kind, _from_query(params, kind), status_label=params.get("status_label"))
         )

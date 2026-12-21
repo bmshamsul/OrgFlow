@@ -159,3 +159,32 @@ down their numbers.
 
 **Amount in words (BDT).** 0 reads "Taka Zero Only", 1 "Taka One Only", 105 "Taka One Hundred Five Only", 1,250,000.50 "Taka Twelve Lakh
 Fifty Thousand and Fifty Paisa Only". Another currency reads in millions with its code ("USD One Million ...").
+
+
+## D3. Layout styles and content choices per document (Settings > Print designs > Documents)
+
+Account for all cases: `admin` (Print designs right) unless a row says otherwise. The preview on the right always shows the
+document chosen under **Document type to edit**, with the unsaved choices. Nothing is saved until **Save design**.
+
+| # | Account | Steps | Expected |
+|---|---|---|---|
+| D3-1 | `admin` | Open Print designs, scroll to **Documents**. Pick **Invoice**. | Three cards: Classic (selected), Modern, Compact, each with a small drawing. Lists of the parts (Title and dates, Customer or supplier, Items table, Totals, Notes, Terms, Void notice) and of the columns (#, Description, Qty, Unit, Unit price, Discount, Tax, Amount). Required ones say **Required** and their Show switch is off-limits. The preview is the classic invoice. |
+| D3-2 | `admin` | Choose **Modern**. | The preview shows a coloured title band across the page with INVOICE and the number in white, a tinted table header, more space. "You have changes that are not saved" appears. |
+| D3-3 | `admin` | Choose **Compact**. | Smaller gaps and type (never below 8 pt), thinner rules. The invoice takes less height. Choose **Classic** again: the changes message goes away. |
+| D3-4 | `admin` | Type **Customer** in the heading box of "Customer or supplier"; switch **Show the column Discount** off; type **Rate** as the heading of Unit price. | The preview says Customer instead of Bill to, has no Discount column (the totals line "Discount" stays), and Rate instead of Unit price. |
+| D3-5 | `admin` | Try to switch off Totals, the Items table, or the Amount column. | Not possible: the switches are disabled and say Required. (Sending it to the server anyway answers 400 REQUIRED_SECTION / REQUIRED_COLUMN.) |
+| D3-6 | `admin` | Press **Move Terms up**. | Terms now comes before Notes in the preview; a spoken message "Terms moved to position 1 of 2." is announced. Totals, the table and the title have no move buttons (**Fixed place**). The first and last movable parts have one button off. |
+| D3-7 | `admin` | **Add a text block**: title **Bank details**, text `Pay to {company}, account 0123 4567 on {date}.`, position **At the end**. Add a second, **Terms of sale**, position **After the details**. | Both appear in the preview at their places, with the company name and today's date filled in. After five blocks the add button is disabled and says so. **Remove text block 2** removes it. |
+| D3-8 | `admin` | Type `{secret}` in a text block and press **Save design**. | The page does not save; the message "Only {company} and {date} can be used between braces." stands beside that block. |
+| D3-9 | `admin` | Save with the choices of D3-2 to D3-7. Open the version list. | A new version is current. Reload: the choices are still there. |
+| D3-10 | `sales.manager` (any user who may issue invoices) | Open an invoice issued **before** D3-9 and press Download PDF. Then copy it as a new draft, issue it and download. | The old invoice still says Bill to, shows the Discount column and has no Bank details (it keeps its design). The new one is modern, says Customer, has Rate, no Discount column and ends with Bank details. |
+| D3-11 | `sales.manager` | Download a **quotation** PDF. | Unchanged (Prepared for, classic): the choices are for the Invoice only. |
+| D3-12 | `admin` | Pick **Expense claim**, choose Modern, hide **Approval trail**, **Attachments** and **Amount in words**, rename the notes heading, move **Attachments** above **Approval trail** (show them again first). | The preview follows each step. A claim printed by `service.engineer` after saving uses them. |
+| D3-13 | `admin` | Pick **Payslip**, choose Compact, hide the **Basis** column, rename the footnote to "Computer generated, no signature needed". | The preview shows no Basis column and the new footnote. A payslip printed later (new run) follows; payslips already published do not change. |
+| D3-14 | `admin` | For each of the other kinds (quotation, cash advance, payment voucher, requisition, leave application) choose each of the three styles. | Every style draws every kind without overlapping, clipped or cut text; amounts and totals are the same in all three. |
+| D3-15 | `admin` | Press **Reset this document to default**, then **Save design**. | The document is classic again with all parts and columns; other documents keep their choices. The button is off while a document is at its default. |
+| D3-16 | `admin` | Open the Audit log. | The save is listed: layout, hidden and renamed parts, the title and length of each text block, never its wording. |
+| D3-17 | `hr.head` | Open /settings/print. | Not found; no menu entry. |
+| D3-18 | `admin` (phone width, dark mode) | Open the page at 375 px and in dark mode. | No sideways scrolling; every row can be used (the heading box takes the full width, the move buttons sit below). |
+| D3-19 | `admin` (Chrome, Safari) | Look at the preview. | The browser's own PDF viewer shows the document inside the page (not "This content is blocked"). |
+| D3-20 | `admin` | Enter a text of 1,000 characters six times over in long Bengali text. | The preview says it cannot show texts this long; saving still works. Bengali letters print as `?` in the PDF (DR-17). |

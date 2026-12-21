@@ -27,12 +27,38 @@ class FinanceConfig(AppConfig):
         from orgflow.modules.finance import pdfdocs
         from orgflow.modules.printing.interface import register_kind
 
-        for key, label, feature in (
-            (pdfdocs.CLAIM_KIND, "Expense claim", "finance.expenses"),
-            (pdfdocs.ADVANCE_KIND, "Cash advance", "finance.advances"),
-            (pdfdocs.PAYMENT_KIND, "Payment voucher", "finance.reimbursements"),
+        for key, label, feature, sections, columns in (
+            (
+                pdfdocs.CLAIM_KIND,
+                "Expense claim",
+                "finance.expenses",
+                pdfdocs.CLAIM_SECTIONS,
+                pdfdocs.CLAIM_DEFS,
+            ),
+            (
+                pdfdocs.ADVANCE_KIND,
+                "Cash advance",
+                "finance.advances",
+                pdfdocs.ADVANCE_SECTIONS,
+                pdfdocs.REPAYMENT_DEFS,
+            ),
+            (
+                pdfdocs.PAYMENT_KIND,
+                "Payment voucher",
+                "finance.reimbursements",
+                pdfdocs.VOUCHER_SECTIONS,
+                pdfdocs.VOUCHER_DEFS,
+            ),
         ):
-            register_kind(key, label, pdfdocs.SAMPLES[key], module="finance", feature=feature)
+            register_kind(
+                key,
+                label,
+                pdfdocs.SAMPLES[key],
+                module="finance",
+                feature=feature,
+                sections=sections,
+                columns=columns,
+            )
 
         from orgflow.modules.modules.interface import ReportDescriptor, register_report
 

@@ -745,6 +745,7 @@ class Column:
     title: str
     width: float
     align: str = "left"  # left | right | center
+    key: str = ""  # a stable name the print design refers to (empty: not configurable)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -795,6 +796,17 @@ class Flow:
         self.footer_y = footer_y
         self.running_title = ""
         self.running_right = ""
+        # The layout style (print designs D3). The defaults are the classic look; a style changes
+        # these numbers, never the drawing code. ``doc`` is the per-document choice (what is
+        # hidden, renamed, reordered); it is opaque to this module.
+        self.layout = "classic"
+        self.spacing = 1.0  # multiplies the gaps drawn through ``gap``
+        self.min_size = 0.0  # the smallest font size in points (0: no floor)
+        self.rule = 0.8  # the width of heading rules
+        self.pad = 3.0  # the padding inside table cells
+        self.head_tint: float | None = None  # a tint of the accent for table headers
+        self.doc: Any = None
+        self.drawn: list[str] = []
         self.page = pdf.new_page()
         self.y = self.page.height - top
 
@@ -819,6 +831,14 @@ class Flow:
     def space(self, points: float) -> None:
         self.y -= points
 
+    def gap(self, points: float) -> None:
+        """A gap that grows or shrinks with the layout style."""
+        self.y -= points * self.spacing
+
+    def fs(self, size: float) -> float:
+        """A font size in points: ``size`` scaled to the document, never below the style's floor."""
+        return max(self.min_size, size * self.scale)
+
     def width_of(self, text: str, size: float, *, bold: bool = False) -> float:
         return text_width(text, size * self.scale, bold=bold, family=self.family)
 
@@ -835,7 +855,7 @@ class Flow:
     ) -> None:
         left = self.margin if x is None else x
         box = self.width if width is None else width
-        size = size * self.scale
+        size = self.fs(size)
         leading = size * 1.3
         paint = color if color is not None else self.color
         for line in wrap_text(text, box, size, bold=bold, family=self.family):
@@ -848,7 +868,7 @@ class Flow:
 
     def heading(self, text: str, *, size: float = 13, rule: bool = True) -> None:
         """A bold heading in the accent colour with an optional rule under it."""
-        self.ensure(size * self.scale * 2.2)
+        self.ensure(self.fs(size) * 2.2)
         self.paragraph(text, size=size, bold=True, color=self.accent)
         if rule:
             self.y -= 2
@@ -857,7 +877,7 @@ class Flow:
                 self.y,
                 self.right,
                 self.y,
-                width=0.8,
+                width=self.rule,
                 color=self.accent if self.accent is not None else 0.6,
             )
             self.y -= 3
@@ -875,7 +895,7 @@ class Flow:
         per_column = self.width / columns
         value_width = per_column - label_width - 8
         rows = [pairs[i : i + columns] for i in range(0, len(pairs), columns)]
-        s = size * self.scale
+        s = self.fs(size)
         leading = s * 1.3
         for row in rows:
             wrapped = [wrap_text(v, value_width, s, bold=True, family=self.family) for _, v in row]
@@ -900,7 +920,7 @@ class Flow:
         self, rows: Sequence[tuple[str, str, bool]], *, width: float = 230, size: float = 10
     ) -> None:
         """A block of ``(label, value, strong)`` lines against the right margin."""
-        s = size * self.scale
+        s = self.fs(size)
         self.ensure(1.5 * s * len(rows) + 6)
         left = self.right - width
         for label, value, strong in rows:
@@ -914,7 +934,7 @@ class Flow:
     def notes(self, title: str, body: str, *, size: float = 9) -> None:
         if not body:
             return
-        self.space(10)
+        self.gap(10)
         self.ensure(40)
         self.paragraph(title, size=size, bold=True)
         self.paragraph(body, size=size)
@@ -934,12 +954,14 @@ class Flow:
         if total > 0 and abs(total - self.width) > 0.01:
             factor = self.width / total
             columns = [dataclasses.replace(col, width=col.width * factor) for col in columns]
-        size = size * self.scale
-        pad = 3.0
+        size = self.fs(size)
+        pad = self.pad
         leading = size * 1.3
         accent = self.accent
-        if style == "shaded" and accent is not None:
-            head_fill: Color = tint(accent, 0.85)
+        if self.head_tint is not None and accent is not None and style != "plain":
+            head_fill: Color = tint(accent, self.head_tint)
+        elif style == "shaded" and accent is not None:
+            head_fill = tint(accent, 0.85)
         else:
             head_fill = 0.92 if style != "plain" else 1.0
 
@@ -1002,7 +1024,7 @@ class Flow:
         bold: bool,
         lines: list[str] | None,
     ) -> None:
-        pad = 3.0
+        pad = self.pad
         leading = size * 1.3
         for n, line in enumerate(lines if lines is not None else [title]):
             baseline = top - (n + 1) * leading + size * 0.3

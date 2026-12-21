@@ -22376,7 +22376,7 @@
             "get": {
                 "operationId": "printingKinds",
                 "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
-                "summary": "The kinds of document that can be previewed",
+                "summary": "The kinds of document that can be previewed, with their sections and columns",
                 "tags": [
                     "printing"
                 ],
@@ -42397,6 +42397,30 @@
                     "name"
                 ]
             },
+            "PrintColumnSchema": {
+                "type": "object",
+                "properties": {
+                    "key": {
+                        "type": "string"
+                    },
+                    "label": {
+                        "type": "string"
+                    },
+                    "weight": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "can_hide": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "can_hide",
+                    "key",
+                    "label",
+                    "weight"
+                ]
+            },
             "PrintDesign": {
                 "type": "object",
                 "properties": {
@@ -42477,11 +42501,51 @@
                     },
                     "label": {
                         "type": "string"
+                    },
+                    "sections": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PrintSectionSchema"
+                        }
+                    },
+                    "columns": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PrintColumnSchema"
+                        }
+                    },
+                    "defaults": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "layouts": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "positions": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "limits": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "integer"
+                        }
                     }
                 },
                 "required": [
+                    "columns",
+                    "defaults",
                     "key",
-                    "label"
+                    "label",
+                    "layouts",
+                    "limits",
+                    "positions",
+                    "sections"
                 ]
             },
             "PrintLogoUpload": {
@@ -42512,6 +42576,33 @@
                 },
                 "required": [
                     "kind"
+                ]
+            },
+            "PrintSectionSchema": {
+                "type": "object",
+                "properties": {
+                    "key": {
+                        "type": "string"
+                    },
+                    "label": {
+                        "type": "string"
+                    },
+                    "can_hide": {
+                        "type": "boolean"
+                    },
+                    "movable": {
+                        "type": "boolean"
+                    },
+                    "labelled": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "can_hide",
+                    "key",
+                    "label",
+                    "labelled",
+                    "movable"
                 ]
             },
             "Project": {

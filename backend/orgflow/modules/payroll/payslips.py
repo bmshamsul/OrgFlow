@@ -15,7 +15,7 @@ from django.db import transaction
 
 from orgflow.common import clock
 from orgflow.common.errors import FeatureDisabled, ModuleDisabled
-from orgflow.common.pdf import Column, Flow
+from orgflow.common.pdf import Flow
 from orgflow.modules.accounts.interface import active_users_for_employees
 from orgflow.modules.files import interface as files
 from orgflow.modules.notifications.interface import notify
@@ -38,10 +38,20 @@ def _amount(value: Decimal, currency: str) -> str:
     return f"{currency} {value:,.2f}".strip()
 
 
-ITEM_COLUMNS = (
-    Column("Description", 215),
-    Column("Basis", 190),
-    Column("Amount", 90, "right"),
+ITEM_DEFS = (
+    printing.ColumnDef("description", "Description", 215, can_hide=False),
+    printing.ColumnDef("basis", "Basis", 190),
+    printing.ColumnDef("amount", "Amount", 90, can_hide=False, align="right"),
+)
+ITEM_COLUMNS = tuple(printing.pdf_columns(ITEM_DEFS))
+NOTICE = "This is a computer generated payslip and needs no signature."
+SECTIONS = (
+    printing.SectionDef("title_block", "", can_hide=False, movable=False, labelled=False),
+    printing.SectionDef("details", "", movable=False, labelled=False),
+    printing.SectionDef("earnings", "Earnings", can_hide=False, movable=False),
+    printing.SectionDef("deductions", "Deductions", can_hide=False, movable=False),
+    printing.SectionDef("totals", "", can_hide=False, movable=False, labelled=False),
+    printing.SectionDef("notice", NOTICE, movable=False),
 )
 
 
@@ -56,27 +66,58 @@ def draw(
     totals: list[tuple[str, str, bool]],
 ) -> None:
     """The body of a payslip below the letterhead (shared by real payslips and the preview)."""
+    blocks = printing.blocks
     flow.running_title = f"Payslip {month}"
-    flow.paragraph(f"Payslip for {month}", size=12, bold=True)
-    flow.space(6)
-    paired: list[tuple[str, str]] = []
-    for n in range(max(len(details), len(days))):
-        paired.append(details[n] if n < len(details) else ("", ""))
-        paired.append(days[n] if n < len(days) else ("", ""))
-    flow.key_values(paired, columns=2, label_width=95)
-    flow.space(10)
-    for title, rows in (("Earnings", earnings), ("Deductions", deductions)):
-        flow.ensure(60)
-        flow.heading(title, size=11)
-        if rows:
-            flow.table(ITEM_COLUMNS, [list(row) for row in rows])
+
+    def title(f: Flow, _label: str) -> None:
+        if f.layout == "classic":
+            f.paragraph(f"Payslip for {month}", size=12, bold=True)
+            f.space(6)
         else:
-            flow.paragraph("None", size=9)
-        flow.space(8)
-    flow.ensure(80)
-    flow.totals(totals, width=260, size=10)
-    flow.space(14)
-    flow.paragraph("This is a computer generated payslip and needs no signature.", size=8)
+            blocks.title_band(f, f"Payslip for {month}")
+
+    def employee(f: Flow, _label: str) -> None:
+        paired: list[tuple[str, str]] = []
+        for n in range(max(len(details), len(days))):
+            paired.append(details[n] if n < len(details) else ("", ""))
+            paired.append(days[n] if n < len(days) else ("", ""))
+        f.key_values(paired, columns=2, label_width=95)
+        f.gap(10)
+
+    def items(rows: list[tuple[str, str, str]]) -> Callable[[Flow, str], None]:
+        def draw_items(f: Flow, label: str) -> None:
+            f.ensure(60)
+            if label:
+                blocks.heading(f, label)
+            if rows:
+                columns, cells = blocks.visible_columns(f, ITEM_COLUMNS, [list(r) for r in rows])
+                f.table(columns, cells)
+            else:
+                f.paragraph("None", size=9)
+            f.gap(8)
+
+        return draw_items
+
+    def totals_part(f: Flow, _label: str) -> None:
+        f.ensure(80)
+        f.totals(totals, width=260, size=10)
+
+    def notice(f: Flow, label: str) -> None:
+        f.gap(14)
+        f.paragraph(label, size=8)
+
+    Part = blocks.Part
+    blocks.run(
+        flow,
+        [
+            Part("title_block", title),
+            Part("details", employee),
+            Part("earnings", items(earnings), "Earnings"),
+            Part("deductions", items(deductions), "Deductions"),
+            Part("totals", totals_part),
+            Part("notice", notice, NOTICE),
+        ],
+    )
 
 
 def _body(line: RunLine, currency: str, month: str) -> Callable[[Flow], None]:

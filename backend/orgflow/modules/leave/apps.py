@@ -65,6 +65,7 @@ class LeaveConfig(AppConfig):
             pdfdocs.sample,
             module="leave",
             feature="leave.applications",
+            sections=pdfdocs.SECTIONS,
         )
 
         from orgflow.modules.modules.interface import ReportDescriptor, register_report

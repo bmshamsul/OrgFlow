@@ -560,3 +560,6 @@ Single-client self-hosted; no multi-tenancy; no Docker; no microservices; Web+An
 - Fixed on the way: `GET finance/reimbursements/<bad id>` answered 500 (a malformed id raised a Django ValidationError); the leave export in `test_security_sweep` no longer depends on the date (it used the current year's approved applications while the matrix world's are pending and a week ahead).
 - Web: `components/PrintPdf.tsx` (`PrintButton`, opens `FileViewer`); Android: `src/print/PrintPdf.tsx` and a `load` source in `FileViewerModal`.
 
+
+## 2026-12-21: Print designs D3, per-document layouts and content (feature/orgflow-print-layouts; ADR-012 revision note)
+- Each printable kind declares its sections and table columns with `register_kind(..., sections=, columns=)`; the company design carries `settings.documents[kind]` (layout classic|modern|compact, per part shown/heading/position, per column shown/heading, up to 5 text blocks), versioned with the design (no migration). Drawing goes through `blocks.Part` / `blocks.run` (Sales and Payroll too); styles only set numbers on `pdf.Flow`. Defaults print byte-identically (tested). Audit keeps text-block title/length, never the words. Preview GET takes `doc` JSON. PDF responses now allow `object-src 'self'` so Chrome's viewer shows them in the frame.

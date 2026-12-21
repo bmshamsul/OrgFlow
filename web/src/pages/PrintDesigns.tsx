@@ -34,6 +34,7 @@ import {
   TableWrap,
   TextField,
 } from "../components/ui";
+import { PrintDocuments, type Documents, type KindSchema } from "../components/PrintDocuments";
 import { formatDateTime } from "../format";
 import { t } from "../strings";
 
@@ -65,6 +66,7 @@ export type Settings = {
   watermark_angle: number;
   watermark_opacity: number;
   status_watermarks: boolean;
+  documents: Documents;
 };
 type Design = { version: string; number: number; settings: Settings; note: string };
 type Version = {
@@ -76,7 +78,7 @@ type Version = {
 };
 
 const PREVIEW_DELAY_MS = 600;
-const URL_LIMIT = 3600;
+const URL_LIMIT = 7000;
 const STATUS_MARKS = ["", "DRAFT", "COPY", "PAID", "VOID", "CANCELLED", "DECLINED"];
 
 /** The settings that differ from the saved design, as query parameters of the preview address. */
@@ -89,8 +91,14 @@ export function previewAddress(
   const params = new URLSearchParams({ kind });
   if (status) params.set("status_label", status);
   for (const key of Object.keys(draft) as (keyof Settings)[]) {
-    if (key === "logo_file_id" || draft[key] === saved[key]) continue;
+    if (key === "logo_file_id" || key === "documents" || draft[key] === saved[key]) continue;
     params.set(key, String(draft[key]));
+  }
+  // The choices for this document (layout, parts, columns, text blocks) travel as JSON.
+  const mine = draft.documents?.[kind];
+  const before = saved.documents?.[kind];
+  if (JSON.stringify(mine ?? null) !== JSON.stringify(before ?? null)) {
+    params.set("doc", JSON.stringify(mine ?? {}));
   }
   return `/api/v1/printing/preview?${params.toString()}`;
 }
@@ -272,7 +280,7 @@ function VersionList({ rows, current }: { rows: Version[]; current: string }) {
   );
 }
 
-function Editor({ saved, kinds }: { saved: Design; kinds: { key: string; label: string }[] }) {
+function Editor({ saved, kinds }: { saved: Design; kinds: KindSchema[] }) {
   const queryClient = useQueryClient();
   const toast = useToast();
   const [base, setBase] = useState<Design>(saved);
@@ -288,7 +296,11 @@ function Editor({ saved, kinds }: { saved: Design; kinds: { key: string; label: 
     setDraft((old) => ({ ...old, [key]: value }));
   const dirty = useMemo(
     () =>
-      (Object.keys(draft) as (keyof Settings)[]).some((key) => draft[key] !== base.settings[key]),
+      (Object.keys(draft) as (keyof Settings)[]).some((key) =>
+        key === "documents"
+          ? JSON.stringify(draft.documents ?? {}) !== JSON.stringify(base.settings.documents ?? {})
+          : draft[key] !== base.settings[key],
+      ),
     [draft, base],
   );
   const apply = (next: Design, keepDraft: boolean) => {
@@ -300,8 +312,18 @@ function Editor({ saved, kinds }: { saved: Design; kinds: { key: string; label: 
     void queryClient.invalidateQueries({ queryKey: ["printing", "versions"] });
   };
   const save = useMutation({
-    mutationFn: () =>
-      call(printingDesignUpdate({ body: { settings: { ...draft, logo_file_id: undefined } } })),
+    mutationFn: () => {
+      // A kind that went back to its defaults is sent as null (the server keeps the others).
+      const documents: Record<string, unknown> = { ...(draft.documents ?? {}) };
+      for (const key of Object.keys(base.settings.documents ?? {})) {
+        if (!(key in documents)) documents[key] = null;
+      }
+      return call(
+        printingDesignUpdate({
+          body: { settings: { ...draft, logo_file_id: undefined, documents } },
+        }),
+      );
+    },
     onSuccess: (result) => {
       const next = result as unknown as Design;
       toast(
@@ -585,6 +607,15 @@ function Editor({ saved, kinds }: { saved: Design; kinds: { key: string; label: 
           </div>
         </SectionCard>
 
+        <PrintDocuments
+          kinds={kinds}
+          kind={kind}
+          onKind={setKind}
+          documents={draft.documents ?? {}}
+          onChange={(documents) => set("documents", documents)}
+          errors={errors}
+        />
+
         <div className="prn-actions">
           {dirty ? <span className="muted">{t("prnUnsaved")}</span> : null}
           <Button icon={RotateCcw} onClick={() => setAsking(true)}>
@@ -658,8 +689,7 @@ export function PrintDesignsPage() {
   });
   const kinds = useQuery({
     queryKey: ["printing", "kinds"],
-    queryFn: () =>
-      call(printingKinds()).then((r) => r as unknown as { key: string; label: string }[]),
+    queryFn: () => call(printingKinds()).then((r) => r as unknown as KindSchema[]),
   });
   return (
     <Page title={t("prnTitle")} description={t("prnDescription")}>

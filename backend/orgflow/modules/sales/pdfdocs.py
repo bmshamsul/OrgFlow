@@ -16,16 +16,31 @@ from orgflow.modules.printing import interface as printing
 from orgflow.modules.sales import config
 from orgflow.modules.sales.models import Invoice, Quotation
 
-COLUMNS = (
-    pdf.Column("#", 22, "right"),
-    pdf.Column("Description", 200),
-    pdf.Column("Qty", 42, "right"),
-    pdf.Column("Unit", 34),
-    pdf.Column("Unit price", 66, "right"),
-    pdf.Column("Discount", 58, "right"),
-    pdf.Column("Tax", 38, "right"),
-    pdf.Column("Amount", 75, "right"),
+DEFS = (
+    printing.ColumnDef("number", "#", 22, align="right"),
+    printing.ColumnDef("description", "Description", 200, can_hide=False),
+    printing.ColumnDef("quantity", "Qty", 42, can_hide=False, align="right"),
+    printing.ColumnDef("unit", "Unit", 34),
+    printing.ColumnDef("unit_price", "Unit price", 66, can_hide=False, align="right"),
+    printing.ColumnDef("discount", "Discount", 58, align="right"),
+    printing.ColumnDef("tax", "Tax", 38, align="right"),
+    printing.ColumnDef("amount", "Amount", 75, can_hide=False, align="right"),
 )
+COLUMNS = printing.pdf_columns(DEFS)
+
+
+def sections(party_label: str) -> tuple[printing.SectionDef, ...]:
+    """The schema of a quotation or an invoice. The party sits beside the title, so it keeps its
+    place; the totals and the table are what the document is, so they cannot be hidden."""
+    return (
+        printing.SectionDef("title_block", "", can_hide=False, movable=False, labelled=False),
+        printing.SectionDef("party", party_label, movable=False),
+        printing.SectionDef("items_table", "", can_hide=False, movable=False, labelled=False),
+        printing.SectionDef("totals", "", can_hide=False, movable=False, labelled=False),
+        printing.SectionDef("notes", "Notes"),
+        printing.SectionDef("terms", "Terms"),
+        printing.SectionDef("void_notice", "", can_hide=False, movable=False, labelled=False),
+    )
 
 
 def money(value: Decimal) -> str:
@@ -75,13 +90,8 @@ class Sheet:
     void_reason: str = ""
 
 
-def draw(flow: pdf.Flow, sheet: Sheet) -> None:
-    """The body of a quotation or an invoice below the letterhead."""
-    page = flow.page
-    flow.running_title = f"{sheet.title} {sheet.number}"
-    top = flow.y
-    # The party on the left, the document on the right.
-    flow.paragraph(sheet.party_heading, size=8, bold=True)
+def _party(flow: pdf.Flow, sheet: Sheet, heading: str) -> None:
+    flow.paragraph(heading, size=8, bold=True)
     flow.paragraph(sheet.party_name, size=11, bold=True, width=300)
     if sheet.party_legal_name and sheet.party_legal_name != sheet.party_name:
         flow.paragraph(sheet.party_legal_name, size=9, width=300)
@@ -91,8 +101,41 @@ def draw(flow: pdf.Flow, sheet: Sheet) -> None:
         flow.paragraph(f"Tax ID: {sheet.party_tax_id}", size=9, width=300)
     if sheet.attention:
         flow.paragraph(f"Attention: {sheet.attention}", size=9, width=300)
-    left_end = flow.y
+
+
+def _header(flow: pdf.Flow, sheet: Sheet) -> None:
+    """The party on the left and the document on the right (classic), or the title band with the
+    party and the dates under it (modern and compact)."""
+    page = flow.page
+    doc = flow.doc
+    show_party = doc is None or doc.visible("party")
+    heading = doc.label("party", sheet.party_heading) if doc is not None else sheet.party_heading
     s = flow.scale
+    if flow.layout != "classic":
+        printing.blocks.title_band(flow, sheet.title, sheet.number, sheet.stamp)
+        top = flow.y
+        if show_party:
+            _party(flow, sheet, heading)
+        left_end = flow.y
+        row = top - flow.fs(9)
+        for label, value in sheet.dates:
+            if value is not None:
+                page.text(
+                    flow.right,
+                    row,
+                    f"{label}: {value.isoformat()}",
+                    size=flow.fs(9),
+                    align="right",
+                    color=flow.color,
+                )
+                row -= flow.fs(9) * 1.35
+        flow.y = min(left_end, row) - 10 * flow.spacing
+        return
+    top = flow.y
+    # The party on the left, the document on the right.
+    if show_party:
+        _party(flow, sheet, heading)
+    left_end = flow.y
     page.text(
         flow.right,
         top - 14 * s,
@@ -129,14 +172,35 @@ def draw(flow: pdf.Flow, sheet: Sheet) -> None:
             )
             row -= 12 * s
     flow.y = min(left_end, row) - 10
-    flow.table(COLUMNS, sheet.rows)
-    flow.space(8)
-    flow.totals(sheet.totals)
-    flow.notes("Notes", sheet.notes)
-    flow.notes("Terms", sheet.terms)
+
+
+def _items(flow: pdf.Flow, sheet: Sheet) -> None:
+    columns, rows = printing.blocks.visible_columns(flow, COLUMNS, sheet.rows)
+    flow.table(columns, rows)
+    flow.gap(8)
+
+
+def _void(flow: pdf.Flow, sheet: Sheet) -> None:
+    flow.gap(10)
+    flow.paragraph(f"Void: {sheet.void_reason}", size=9, bold=True)
+
+
+def draw(flow: pdf.Flow, sheet: Sheet) -> None:
+    """The body of a quotation or an invoice below the letterhead."""
+    Part = printing.blocks.Part
+    flow.running_title = f"{sheet.title} {sheet.number}"
+    parts = [
+        Part("title_block", lambda f, _l: _header(f, sheet)),
+        Part("items_table", lambda f, _l: _items(f, sheet)),
+        Part("totals", lambda f, _l: f.totals(sheet.totals)),
+    ]
+    if sheet.notes:
+        parts.append(Part("notes", lambda f, label: f.notes(label, sheet.notes), "Notes"))
+    if sheet.terms:
+        parts.append(Part("terms", lambda f, label: f.notes(label, sheet.terms), "Terms"))
     if sheet.void_reason:
-        flow.space(10)
-        flow.paragraph(f"Void: {sheet.void_reason}", size=9, bold=True)
+        parts.append(Part("void_notice", lambda f, _l: _void(f, sheet)))
+    printing.blocks.run(flow, parts)
 
 
 def _sheet(doc: Quotation | Invoice) -> Sheet:

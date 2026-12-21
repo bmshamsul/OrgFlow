@@ -42,6 +42,8 @@ class PayrollConfig(AppConfig):
             payslips.sample,
             module="payroll",
             feature="payroll.payslips",
+            sections=payslips.SECTIONS,
+            columns=payslips.ITEM_DEFS,
         )
 
         from orgflow.modules.modules.interface import ReportDescriptor, register_report

@@ -10,6 +10,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from orgflow.common.errors import ValidationFailed
+from orgflow.modules.printing import documents
 
 FONTS = ("helvetica", "times", "courier")
 PAPERS = ("a4", "letter")
@@ -46,6 +47,9 @@ DEFAULTS: dict[str, Any] = {
     "watermark_angle": 30,
     "watermark_opacity": 0.1,
     "status_watermarks": True,
+    # Per-document choices (layout style, sections, columns, text blocks), by kind key. Empty:
+    # every document prints as it always did. See ``documents``.
+    "documents": {},
 }
 
 _BOOLS = (
@@ -112,6 +116,12 @@ def validate(data: Mapping[str, Any], *, base: Mapping[str, Any] | None = None) 
             continue
         if name not in DEFAULTS:
             problems.append(_problem(name, "UNKNOWN", "This setting does not exist."))
+            continue
+        if name == "documents":
+            try:
+                result[name] = documents.validate(value, base=result.get(name))
+            except ValidationFailed as failed:
+                problems.extend(failed.details)
             continue
         if name in _BOOLS:
             if isinstance(value, bool):

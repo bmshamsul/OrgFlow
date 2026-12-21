@@ -31,6 +31,8 @@ class SalesConfig(AppConfig):
             pdfdocs.sample(False),
             module="sales",
             feature="sales.quotations",
+            sections=pdfdocs.sections("Prepared for"),
+            columns=pdfdocs.DEFS,
         )
         register_kind(
             "sales.invoice",
@@ -38,6 +40,8 @@ class SalesConfig(AppConfig):
             pdfdocs.sample(True),
             module="sales",
             feature="sales.invoices",
+            sections=pdfdocs.sections("Bill to"),
+            columns=pdfdocs.DEFS,
         )
 
         from orgflow.modules.modules.interface import ReportDescriptor, register_report

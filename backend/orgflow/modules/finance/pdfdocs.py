@@ -19,25 +19,39 @@ CLAIM_KIND = "finance.expense_claim_pdf"
 ADVANCE_KIND = "finance.advance_pdf"
 PAYMENT_KIND = "finance.payment_voucher_pdf"
 
-CLAIM_COLUMNS = (
-    pdf.Column("#", 22, "right"),
-    pdf.Column("Date", 62),
-    pdf.Column("Category", 90),
-    pdf.Column("Description", 200),
-    pdf.Column("Receipt", 48),
-    pdf.Column("Amount", 80, "right"),
+CLAIM_DEFS = (
+    printing.ColumnDef("number", "#", 22, align="right"),
+    printing.ColumnDef("date", "Date", 62),
+    printing.ColumnDef("category", "Category", 90),
+    printing.ColumnDef("description", "Description", 200, can_hide=False),
+    printing.ColumnDef("receipt", "Receipt", 48),
+    printing.ColumnDef("amount", "Amount", 80, can_hide=False, align="right"),
 )
-REPAYMENT_COLUMNS = (
-    pdf.Column("Date", 70),
-    pdf.Column("How", 70),
-    pdf.Column("Note", 260),
-    pdf.Column("Amount", 90, "right"),
+REPAYMENT_DEFS = (
+    printing.ColumnDef("date", "Date", 70),
+    printing.ColumnDef("how", "How", 70),
+    printing.ColumnDef("note", "Note", 260),
+    printing.ColumnDef("amount", "Amount", 90, can_hide=False, align="right"),
 )
-VOUCHER_COLUMNS = (
-    pdf.Column("Claim", 80),
-    pdf.Column("Employee", 130),
-    pdf.Column("What it pays", 200),
-    pdf.Column("Amount", 90, "right"),
+VOUCHER_DEFS = (
+    printing.ColumnDef("claim", "Claim", 80),
+    printing.ColumnDef("employee", "Employee", 130),
+    printing.ColumnDef("what", "What it pays", 200),
+    printing.ColumnDef("amount", "Amount", 90, can_hide=False, align="right"),
+)
+CLAIM_COLUMNS = printing.pdf_columns(CLAIM_DEFS)
+REPAYMENT_COLUMNS = printing.pdf_columns(REPAYMENT_DEFS)
+VOUCHER_COLUMNS = printing.pdf_columns(VOUCHER_DEFS)
+
+# The schema of each document: what the print design may hide, rename and reorder.
+CLAIM_SECTIONS = blocks.sheet_sections(
+    person="Employee", details="Claim", notes=(("notes", "Notes"),)
+)
+ADVANCE_SECTIONS = blocks.sheet_sections(
+    person="Employee", details="Advance", table_required=False, totals=False
+)
+VOUCHER_SECTIONS = blocks.sheet_sections(
+    person="Payee", details="Payment", notes=(("note", "Note"),), trail=False, attachments=False
 )
 METHODS = {
     "cash": "Cash",
@@ -127,7 +141,7 @@ def claim_sheet(claim: ExpenseClaim) -> blocks.Sheet:
         rows=rows,
         totals=totals,
         words=blocks.amount_in_words(payments.due(claim) or claim.total, currency),
-        sections=[("Notes", claim.notes)],
+        sections=[("notes", "Notes", claim.notes)],
         trail=blocks.trail_lines(trail),
         attachments=sorted({f.original_name for fs in receipts.values() for f in fs}),
         prepared_by=claim.employee.full_name,
@@ -266,7 +280,7 @@ def voucher_sheet(payment: Reimbursement, lines: list[Any], paid_by: str) -> blo
         ],
         totals=[(f"Total paid ({currency})".strip(), f"{total:,.2f}", True)],
         words=blocks.amount_in_words(total, currency),
-        sections=[("Note", payment.note)],
+        sections=[("note", "Note", payment.note)],
         prepared_by=paid_by,
     )
 

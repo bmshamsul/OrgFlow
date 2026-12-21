@@ -12,6 +12,13 @@ from orgflow.modules.requisitions.models import Requisition
 
 blocks = printing.blocks
 KIND = "requisitions.requisition_pdf"
+SECTIONS = blocks.sheet_sections(
+    person="Requested by",
+    details="Request",
+    notes=(("description", "Description"), ("fulfilled", "Fulfilled")),
+    table=False,
+    totals=False,
+)
 
 
 def label_of(requisition: Requisition) -> str | None:
@@ -40,9 +47,9 @@ def sheet_of(r: Requisition) -> blocks.Sheet:
     if r.amount is not None:
         details.append(("Estimated amount", blocks.money(r.amount, currency)))
     details += [(row["label"], row["value"] or "-") for row in policies.value_rows(r)]
-    sections = [("Description", r.description)]
+    sections = [("description", "Description", r.description)]
     if r.status == Requisition.Status.FULFILLED:
-        sections.append(("Fulfilled", f"{_date(r.fulfilled_at)}. {r.note}".strip()))
+        sections.append(("fulfilled", "Fulfilled", f"{_date(r.fulfilled_at)}. {r.note}".strip()))
     return blocks.Sheet(
         title="REQUISITION",
         number=r.number or "DRAFT",
@@ -102,7 +109,7 @@ def sample(flow: pdf.Flow) -> None:
                 ("Quantity", "200 boxes"),
             ],
             words=blocks.amount_in_words(Decimal("45000"), "BDT"),
-            sections=[("Description", "Stock for the demonstration machines.")],
+            sections=[("description", "Description", "Stock for the demonstration machines.")],
             trail=[
                 blocks.TrailLine(
                     "1. Line manager",
