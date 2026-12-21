@@ -7,7 +7,7 @@ import * as DocumentPicker from "expo-document-picker";
 import { router } from "expo-router";
 import * as Sharing from "expo-sharing";
 import { renderRouter } from "expo-router/testing-library";
-import { AppState, Share } from "react-native";
+import { AppState, Image, Share } from "react-native";
 
 import { SessionManager } from "../src/session";
 import { installAdmin, type AdminFake } from "../test-support/adminServer";
@@ -184,6 +184,30 @@ describe("notifications", () => {
     expect(await screen.findByTestId("notifications")).toBeTruthy();
     expect(screen.getAllByTestId("notification-unread")).toHaveLength(2);
     expect(screen.getByText("Old news")).toBeTruthy();
+  });
+
+  it("labels each notification by kind and opens an announcement", async () => {
+    fake.notifications = [
+      notification("n1", {
+        kind: "announcements.published",
+        title: "Office closed on Friday",
+        link: "/announcements/a1",
+      }),
+      notification("n2", {
+        kind: "payroll.payslip_published",
+        title: "Your payslip is ready",
+        link: "",
+      }),
+    ];
+    await app();
+    await fireEvent.press(await screen.findByTestId("notification-bell"));
+    expect(await screen.findByTestId("notification-kind-n1")).toHaveTextContent("Announcement");
+    expect(screen.getByTestId("notification-kind-n2")).toHaveTextContent("Notification");
+    expect(screen.getByTestId("notification-icon-announcement-n1")).toBeTruthy();
+    expect(screen.getByTestId("notification-icon-other-n2")).toBeTruthy();
+    expect(screen.queryByTestId("notification-icon-announcement-n2")).toBeNull();
+    await fireEvent.press(screen.getByTestId("notification-n1"));
+    await waitFor(() => expect(fake.calls("POST", /notifications\/n1\/read$/)).toHaveLength(1));
   });
 
   it("marks a notification read and opens the screen it links to", async () => {
@@ -411,6 +435,54 @@ describe("approvals", () => {
     await go("/approval/ar1");
     await waitFor(() => expect(screen.queryByText("note.pdf")).toBeNull());
     expect(screen.queryByTestId("attachment-f1")).toBeNull();
+  });
+
+  it("shows an image attachment inside the app and keeps a Word file that cannot be downloaded closed", async () => {
+    const IMG = "00000000-0000-4000-8000-0000000000a1";
+    const PDF = "00000000-0000-4000-8000-0000000000a2";
+    fake.details.ar8 = approvalDetail("ar8", {
+      subject: {
+        fields: [{ key: "days", label: "Days", value: "2" }],
+        attachments: [
+          {
+            id: IMG,
+            name: "scan.png",
+            size: 2048,
+            content_type: "image/png",
+            previewable: true,
+            can_download: true,
+          },
+          {
+            id: PDF,
+            name: "secret.docx",
+            size: 4096,
+            content_type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            previewable: false,
+            can_download: false,
+          },
+        ],
+      },
+    });
+    jest
+      .spyOn(Image, "getSize")
+      .mockImplementation(((_uri: string, ok: (w: number, h: number) => void) =>
+        ok(10, 10)) as never);
+    const before = server.override;
+    server.override = (r) =>
+      r.path.includes(`/files/${IMG}/view`) ? { status: 200, body: "PNG" } : before?.(r);
+    await app();
+    await go("/approval/ar8");
+    expect(await screen.findByText("scan.png")).toBeTruthy();
+    expect(screen.getByText(/only in the app/)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId(`attachment-${PDF}`));
+    expect(screen.queryByTestId("file-viewer")).toBeNull();
+    await fireEvent.press(screen.getByTestId(`attachment-${IMG}`));
+    expect(await screen.findByTestId("file-viewer-fit")).toBeTruthy();
+    expect(screen.getByTestId("file-viewer-share")).toBeTruthy();
+    expect(screen.queryByTestId("file-viewer-watermark")).toBeNull();
+    await fireEvent.press(screen.getByTestId("file-viewer-close"));
+    expect(screen.queryByTestId("file-viewer")).toBeNull();
+    expect(server.requests.some((r) => r.path.includes(`/files/${PDF}`))).toBe(false);
   });
 
   it("shows My requests", async () => {
@@ -1342,6 +1414,21 @@ describe("attachments", () => {
     });
   });
 
+  it("takes the size limit from the server, in the hint and before uploading", async () => {
+    server.me = { ...server.me, files_max_bytes: 50 * 1024 * 1024 };
+    pick.mockResolvedValue({
+      ...PICKED,
+      assets: [{ ...PICKED.assets[0], size: 51 * 1024 * 1024 }],
+    });
+    await fillMedicalRequest();
+    expect(screen.getByText(/video or audio file, up to 50 MB\./)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("leave-attachment-choose"));
+    expect(await screen.findByTestId("leave-attachment-error")).toHaveTextContent(
+      "This file is larger than 50 MB. Choose a smaller one.",
+    );
+    expect(fake.calls("POST", /\/files$/)).toHaveLength(0);
+  });
+
   it("removes the chosen file, which makes the form incomplete again", async () => {
     pick.mockResolvedValue(PICKED);
     await fillMedicalRequest();
@@ -1460,5 +1547,18 @@ describe("attachments", () => {
       "The file could not be downloaded or opened.",
     );
     expect(Sharing.shareAsync).not.toHaveBeenCalled();
+  });
+});
+
+describe("print / PDF", () => {
+  it("opens my leave application as a PDF in the viewer", async () => {
+    asUser({ "leave.application.apply": own });
+    fake.types = [leaveType("t1", "Annual", { code: "ANN", allows_half_day: true })];
+    fake.myApplications = [application("a1")];
+    await app();
+    await go("/leave/application/a1");
+    await fireEvent.press(await screen.findByTestId("application-print"));
+    expect(await screen.findByTestId("file-viewer-pdf")).toBeTruthy();
+    expect(fake.calls("GET", /me\/applications\/a1\/pdf$/)).toHaveLength(1);
   });
 });

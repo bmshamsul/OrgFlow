@@ -19,7 +19,12 @@ export const notificationsOn = (me: Me | null): boolean => featureOn(me, "notifi
  * corrections) has its feature on. */
 export const approvalsOn = (me: Me | null): boolean =>
   Boolean(me?.modules.some((m) => m.key === "approvals")) &&
-  (featureOn(me, "leave.applications") || featureOn(me, "attendance.corrections"));
+  (featureOn(me, "leave.applications") ||
+    featureOn(me, "attendance.corrections") ||
+    featureOn(me, "requisitions.requests") ||
+    featureOn(me, "forms.submissions") ||
+    featureOn(me, "finance.expenses") ||
+    featureOn(me, "finance.advances"));
 
 export type LeaveAccess = {
   /** My leave: balances and applications (leave.application.apply). */
@@ -76,6 +81,42 @@ export function routeForLink(link: string): string | null {
   if (myHr) return myHr[1] ? `/hr/me?tab=${myHr[1]}` : "/hr/me";
   const onboarding = /^\/employees\/([^/?#]+)\?tab=(onboarding|documents)$/.exec(link);
   if (onboarding) return `/employee/${onboarding[1]}?tab=${onboarding[2]}`;
+  // Payroll: "your payslip is ready" opens the payslip.
+  const payslip = /^\/payroll\/payslips\/([^/?#]+)$/.exec(link);
+  if (payslip) return `/payroll/payslip/${payslip[1]}`;
+  // Phase 4: a requisition, a task, a project (links the server puts in notifications).
+  const requisition = /^\/requisitions\/([^/?#]+)$/.exec(link);
+  if (requisition) return `/requisition/${requisition[1]}`;
+  const task = /^\/tasks\/([^/?#]+)$/.exec(link);
+  if (task) return `/task/${task[1]}`;
+  const project = /^\/projects\/([^/?#]+)$/.exec(link);
+  if (project) return `/project/${project[1]}`;
+  // Finance: a claim, an advance, a budget, the claims waiting for payment.
+  const claim = /^\/finance\/expenses\/([^/?#]+)$/.exec(link);
+  if (claim) return `/finance/expense/${claim[1]}`;
+  const advance = /^\/finance\/advances\/([^/?#]+)$/.exec(link);
+  if (advance) return `/finance/advance/${advance[1]}`;
+  const budget = /^\/finance\/budgets\/([^/?#]+)$/.exec(link);
+  if (budget) return `/finance/budget/${budget[1]}`;
+  if (link === "/finance/reimbursements") return "/finance/payable";
+  // Sales: a quotation, an invoice, a customer.
+  const quotation = /^\/sales\/quotations\/([^/?#]+)$/.exec(link);
+  if (quotation) return `/sales/quotation/${quotation[1]}`;
+  const invoice = /^\/sales\/invoices\/([^/?#]+)$/.exec(link);
+  if (invoice) return `/sales/invoice/${invoice[1]}`;
+  const customer = /^\/sales\/customers\/([^/?#]+)$/.exec(link);
+  if (customer) return `/sales/customer/${customer[1]}`;
+  // Phase 7: an announcement, a conversation, a document or folder, an event.
+  const announcement = /^\/announcements\/([^/?#]+)$/.exec(link);
+  if (announcement) return `/announcement/${announcement[1]}`;
+  const conversation = /^\/messaging\/([^/?#]+)$/.exec(link);
+  if (conversation) return `/messages/${conversation[1]}`;
+  const event = /^\/calendar\/events\/([^/?#]+)$/.exec(link);
+  if (event) return `/calendar/event/${event[1]}`;
+  const document = /^\/documents\/documents\/([^/?#]+)$/.exec(link);
+  if (document) return `/documents/document/${document[1]}`;
+  const folder = /^\/documents\/folders\/([^/?#]+)$/.exec(link);
+  if (folder) return `/documents/folder/${folder[1]}`;
   return null;
 }
 

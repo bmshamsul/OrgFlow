@@ -34,10 +34,11 @@ from orgflow.common.api import (
 )
 from orgflow.common.errors import FeatureDisabled, InvalidFilter, NotFound, ValidationFailed
 from orgflow.common.schema import error_response
+from orgflow.common.shapes import file_brief
 from orgflow.modules.accounts.interface import actor, in_scope_or_404, scope
 from orgflow.modules.approvals.interface import notice_request_ids
 from orgflow.modules.files.interface import links_of_many
-from orgflow.modules.leave import reports, selectors, services
+from orgflow.modules.leave import pdfdocs, reports, selectors, services
 from orgflow.modules.leave.models import Holiday, LeaveApplication, LeaveType
 from orgflow.modules.modules.interface import (
     AUTHENTICATED,
@@ -271,10 +272,7 @@ def application_body(
         "days": a.days,
         "reason": a.reason,
         "status": a.status,
-        "attachments": [
-            {"id": f.pk, "name": f.original_name, "size": f.size}
-            for f in ctx.files.get(str(a.pk), [])
-        ],
+        "attachments": [file_brief(f) for f in ctx.files.get(str(a.pk), [])],
         "approval_request_id": a.approval_request_id,
         "is_notice": a.approval_request_id in ctx.notices,
         "resubmission_of": a.resubmission_of_id,
@@ -1016,3 +1014,28 @@ class ReportExportView(_ReportView):
         )
         response["X-Content-Type-Options"] = "nosniff"
         return response
+
+
+class MyApplicationPdfView(_MeApplications):
+    @extend_schema(
+        operation_id="leaveMyApplicationsPdf",
+        summary="One of my leave applications as a printable PDF",
+        responses={(200, "application/pdf"): OpenApiTypes.BINARY, 404: error_response("NOT_FOUND")},
+    )
+    def get(self, request: Request, application_id: str) -> HttpResponse:
+        found = _own_application_or_404(request, application_id)
+        return pdfdocs.blocks.pdf_response(pdfdocs.render(found), pdfdocs.filename(found))
+
+
+class ApplicationPdfView(_ScopedApplications):
+    access = RequiresPermission(VIEW)
+
+    @extend_schema(
+        operation_id="leaveApplicationsPdf",
+        summary="A leave application of someone I may see as a printable PDF",
+        responses={(200, "application/pdf"): OpenApiTypes.BINARY, 404: error_response("NOT_FOUND")},
+    )
+    def get(self, request: Request, application_id: str) -> HttpResponse:
+        found = _application_or_404(application_id)
+        in_scope_or_404(scope(request, VIEW).contains_employee(found.employee))
+        return pdfdocs.blocks.pdf_response(pdfdocs.render(found), pdfdocs.filename(found))

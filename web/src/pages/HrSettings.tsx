@@ -1,4 +1,5 @@
 /** Settings > HR: the fields kept in an HR record, document types and onboarding templates. */
+import { RichTextEditor } from "../components/RichTextEditor";
 import {
   hrDocumentTypesCreate,
   hrDocumentTypesUpdate,
@@ -20,7 +21,6 @@ import { ApiError, call } from "../api";
 import { Combobox } from "../components/Combobox";
 import { ConfirmDialog, Modal } from "../components/Dialog";
 import { DynamicField } from "../components/DynamicField";
-import { TextArea } from "../components/LeaveBits";
 import { Tabs } from "../components/Tabs";
 import { useToast } from "../components/Toast";
 import {
@@ -43,6 +43,8 @@ import { useAccountDirectory } from "../data";
 import {
   optionValue,
   useDocumentTypes,
+  EQUIPMENT_KINDS,
+  type HrTaskKind,
   useFieldTypes,
   useHrDefinitions,
   useTemplates,
@@ -55,7 +57,7 @@ import {
   type HrTemplate,
 } from "../hrData";
 import { useSession } from "../session";
-import { t } from "../strings";
+import { t, type MessageKey } from "../strings";
 import { can } from "../permissions";
 import { NotFound } from "./Status";
 import { useHrOn } from "../hrData";
@@ -683,6 +685,7 @@ function DocTypeDialog({ type, onClose }: { type: HrDocType | null; onClose: () 
   const [name, setName] = useState(type?.name ?? "");
   const [isPrivate, setPrivate] = useState(type?.private ?? false);
   const [expiry, setExpiry] = useState(type?.requires_expiry ?? false);
+  const [required, setRequired] = useState(type?.required ?? false);
   const [active, setActive] = useState(type?.is_active ?? true);
   const [problem, setProblem] = useState<string>();
   const save = useMutation({
@@ -691,6 +694,7 @@ function DocTypeDialog({ type, onClose }: { type: HrDocType | null; onClose: () 
         name: name.trim(),
         private: isPrivate,
         requires_expiry: expiry,
+        required,
         ...(type ? { is_active: active } : {}),
       };
       return type
@@ -740,6 +744,14 @@ function DocTypeDialog({ type, onClose }: { type: HrDocType | null; onClose: () 
             checked={expiry}
             onChange={(event) => setExpiry(event.target.checked)}
           />
+        </div>
+        <div className="hr-flag">
+          <Switch
+            label={t("hrReqDocumentTypeRequired")}
+            checked={required}
+            onChange={(event) => setRequired(event.target.checked)}
+          />
+          <small className="field-hint">{t("hrReqDocumentTypeRequiredHelp")}</small>
         </div>
         {type ? (
           <div className="hr-flag">
@@ -794,6 +806,7 @@ function DocumentTypesTab() {
                 <th scope="col">{t("name")}</th>
                 <th scope="col">{t("hrPrivateChip")}</th>
                 <th scope="col">{t("hrDocumentTypeRequiresExpiry")}</th>
+                <th scope="col">{t("hrReqRequiredColumn")}</th>
                 <th scope="col">{t("status")}</th>
                 <th scope="col">
                   <span className="sr-only">{t("actions")}</span>
@@ -806,6 +819,7 @@ function DocumentTypesTab() {
                   <td>{type.name}</td>
                   <td>{type.private ? t("yes") : t("no")}</td>
                   <td>{type.requires_expiry ? t("yes") : t("no")}</td>
+                  <td>{type.required ? t("yes") : t("no")}</td>
                   <td>
                     <ActivePill active={type.is_active} />
                   </td>
@@ -835,7 +849,13 @@ type TaskDraft = {
   rule: string;
   userId: string;
   days: string;
+  /** What finishes the task; every kind but "manual" finishes by itself from evidence. */
+  kind: HrTaskKind;
+  documentTypeId: string;
+  equipmentKind: string;
 };
+
+const TASK_KINDS: HrTaskKind[] = ["manual", "equipment", "account", "document", "profile"];
 
 const RULES = [
   { value: "hr", label: "hrTaskRuleHr" },
@@ -854,6 +874,10 @@ function TemplateDialog({
   const toast = useToast();
   const invalidate = useInvalidateHr();
   const accounts = useAccountDirectory(true);
+  const types = useDocumentTypes(true);
+  const docTypes = (types.data ?? [])
+    .filter((x) => x.is_active)
+    .map((x) => ({ value: x.id, label: x.name }));
   const [counter, setCounter] = useState(100);
   const [name, setName] = useState(template?.name ?? "");
   const [isDefault, setDefault] = useState(template?.is_default ?? false);
@@ -866,6 +890,9 @@ function TemplateDialog({
       rule: task.assignee_rule,
       userId: task.assignee_user?.id ?? "",
       days: String(task.due_offset_days),
+      kind: task.kind ?? "manual",
+      documentTypeId: task.document_type?.id ?? "",
+      equipmentKind: task.equipment_kind ?? "",
     })),
   );
   const [problem, setProblem] = useState<Record<string, string>>({});
@@ -881,6 +908,9 @@ function TemplateDialog({
           assignee_rule: task.rule,
           ...(task.rule === "specific_user" ? { assignee_user_id: task.userId } : {}),
           due_offset_days: Number(task.days || 0),
+          kind: task.kind,
+          ...(task.kind === "document" ? { document_type_id: task.documentTypeId } : {}),
+          ...(task.kind === "equipment" ? { equipment_kind: task.equipmentKind } : {}),
         })),
       };
       return template
@@ -911,6 +941,10 @@ function TemplateDialog({
       if (!task.title.trim()) issues[`title${index}`] = t("hrTaskTitleRequired");
       if (task.rule === "specific_user" && !task.userId)
         issues[`user${index}`] = t("hrTaskPersonRequired");
+      if (task.kind === "document" && !task.documentTypeId)
+        issues[`doctype${index}`] = t("hrTaskDocumentTypeRequired");
+      if (task.kind === "profile" && task.rule !== "employee")
+        issues[`kind${index}`] = t("hrReqTaskAutoHelp");
     });
     setProblem(issues);
     if (Object.keys(issues).length === 0) save.mutate();
@@ -985,11 +1019,52 @@ function TemplateDialog({
                     <span />
                   )}
                 </div>
-                <TextArea
+                <div className="form-grid">
+                  <SelectField
+                    label={t("hrTaskKindNamed", { number: n })}
+                    value={task.kind}
+                    onChange={(event) =>
+                      setTask(task.key, { kind: event.target.value as HrTaskKind })
+                    }
+                    options={TASK_KINDS.map((k) => ({
+                      value: k,
+                      label: t(`hrTaskKind_${k}` as MessageKey),
+                    }))}
+                    error={problem[`kind${index}`] ?? errors[`tasks.${index}.kind`]}
+                  />
+                  {task.kind === "document" ? (
+                    <Combobox
+                      label={t("hrTaskDocumentType", { number: n })}
+                      value={task.documentTypeId}
+                      onChange={(value) => setTask(task.key, { documentTypeId: value })}
+                      options={docTypes}
+                      placeholder={t("choose")}
+                      error={
+                        problem[`doctype${index}`] ?? errors[`tasks.${index}.document_type_id`]
+                      }
+                    />
+                  ) : task.kind === "equipment" ? (
+                    <SelectField
+                      label={t("hrTaskEquipmentKind", { number: n })}
+                      value={task.equipmentKind}
+                      onChange={(event) => setTask(task.key, { equipmentKind: event.target.value })}
+                      options={[
+                        { value: "", label: t("hrTaskEquipmentAny") },
+                        ...EQUIPMENT_KINDS.map((k) => ({
+                          value: k,
+                          label: t(`hrEquipmentKind_${k}` as MessageKey),
+                        })),
+                      ]}
+                    />
+                  ) : (
+                    <span />
+                  )}
+                </div>
+                <RichTextEditor
                   label={t("hrTaskDescription", { number: n })}
                   value={task.description}
                   maxLength={500}
-                  onChange={(event) => setTask(task.key, { description: event.target.value })}
+                  onChange={(description) => setTask(task.key, { description })}
                 />
                 <div className="hr-card-actions">
                   <IconButton
@@ -1019,7 +1094,17 @@ function TemplateDialog({
               onClick={() => {
                 setTasks((rows) => [
                   ...rows,
-                  { key: counter, title: "", description: "", rule: "hr", userId: "", days: "0" },
+                  {
+                    key: counter,
+                    title: "",
+                    description: "",
+                    rule: "hr",
+                    userId: "",
+                    days: "0",
+                    kind: "manual",
+                    documentTypeId: "",
+                    equipmentKind: "",
+                  },
                 ]);
                 setCounter(counter + 1);
               }}

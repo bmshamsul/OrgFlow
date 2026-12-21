@@ -6,16 +6,19 @@ import {
   notificationsReadAll,
   type Notification,
 } from "@orgflow/api-client";
-import { Bell, CheckCheck } from "lucide-react-native";
+import { Bell, CheckCheck, Megaphone, type LucideIcon } from "lucide-react-native";
 import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { call, errorText } from "../admin/api";
 import { useFeed } from "../admin/paging";
+import { commAccess } from "../comm/access";
+import { useSession } from "../SessionContext";
 import { routeForLink } from "../features";
 import { relativeTime } from "../format";
-import { t } from "../strings";
+import { notificationKind, panelOrder, type NotificationKind } from "../menuByNeed";
+import { t, type MessageKey } from "../strings";
 import { fonts, space, useTheme } from "../theme";
 import {
   Button,
@@ -33,13 +36,20 @@ import { useUnread } from "./Unread";
 
 const PAGE_SIZE = 25;
 
+const KINDS: Record<NotificationKind, { icon: LucideIcon; label: MessageKey }> = {
+  announcement: { icon: Megaphone, label: "kindAnnouncement" },
+  other: { icon: Bell, label: "kindOther" },
+};
+
 function Row({ item, onPress }: { item: Notification; onPress: () => void }) {
   const theme = useTheme();
   const unread = item.read_at === null;
+  const kind = KINDS[notificationKind(item.kind)];
+  const KindIcon = kind.icon;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${unread ? `${t("notificationUnread")}. ` : ""}${item.title}. ${item.body}`}
+      accessibilityLabel={`${unread ? `${t("notificationUnread")}. ` : ""}${t(kind.label)}. ${item.title}. ${item.body}`}
       onPress={onPress}
       android_ripple={{ color: theme.ripple }}
       style={[styles.row, unread && { backgroundColor: theme.primarySubtle }]}
@@ -49,6 +59,9 @@ function Row({ item, onPress }: { item: Notification; onPress: () => void }) {
         style={[styles.dot, { backgroundColor: unread ? theme.primary : "transparent" }]}
         testID={unread ? "notification-unread" : undefined}
       />
+      <View testID={`notification-icon-${notificationKind(item.kind)}-${item.id}`}>
+        <KindIcon size={20} strokeWidth={1.75} color={theme.textSecondary} />
+      </View>
       <View style={styles.flex}>
         <Txt variant="body" style={unread ? { fontFamily: fonts.semibold } : undefined}>
           {item.title}
@@ -59,6 +72,10 @@ function Row({ item, onPress }: { item: Notification; onPress: () => void }) {
           </Txt>
         ) : null}
         <Txt variant="caption" tone="muted">
+          <Txt variant="caption" tone="muted" testID={`notification-kind-${item.id}`}>
+            {t(kind.label)}
+          </Txt>
+          {" · "}
           {relativeTime(item.created_at)}
         </Txt>
       </View>
@@ -71,6 +88,8 @@ export function NotificationsScreen() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const unread = useUnread();
+  const { me } = useSession();
+  const announcements = commAccess(me).announcements;
   const feed = useFeed<Notification, number>(async (page) => {
     const number = page ?? 1;
     const result = await call(
@@ -80,7 +99,10 @@ export function NotificationsScreen() {
     );
     if (!result.ok) return result;
     const next = number * PAGE_SIZE < result.data.count ? number + 1 : null;
-    return { ok: true, data: { rows: result.data.results, next, count: result.data.count } };
+    return {
+      ok: true,
+      data: { rows: panelOrder(result.data.results), next, count: result.data.count },
+    };
   }, filter);
 
   async function open(item: Notification) {
@@ -166,6 +188,15 @@ export function NotificationsScreen() {
           </View>
         ) : null}
       </SectionCard>
+      {announcements ? (
+        <Button
+          label={t("cmAllAnnouncements")}
+          kind="outlined"
+          icon={Megaphone}
+          onPress={() => router.push("/announcements")}
+          testID="notifications-all-announcements"
+        />
+      ) : null}
     </Screen>
   );
 }

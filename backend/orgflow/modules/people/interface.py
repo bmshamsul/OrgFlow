@@ -1,5 +1,6 @@
 """Public interface of the ``people`` core capability."""
 
+from orgflow.modules.people.employee_report import register_dimension
 from orgflow.modules.people.models import Employee
 from orgflow.modules.people.selectors import (
     direct_reports,
@@ -25,6 +26,7 @@ __all__ = [
     "employees",
     "manager_chain",
     "reactivate_employee",
+    "register_dimension",
     "reports_of",
     "transfer_employee",
     "update_employee",

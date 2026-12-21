@@ -42,14 +42,31 @@ import {
   useManagerSuggestions,
 } from "../components/ManagerPicker";
 import { BranchSelect, DepartmentSelect } from "../components/OrgChoice";
+import { OwnContactCard } from "../components/OwnContact";
 import { PhoneField } from "../components/PhoneField";
 import { Stepper } from "../components/Stepper";
 import { Menu, MenuItem } from "../components/Menu";
 import { OneTimePassword } from "../components/OneTimePassword";
 import { LeaveTab } from "../components/LeaveTab";
 import { AttendanceTab } from "../components/AttendanceTab";
-import { DocumentsPanel, HistoryPanel, OnboardingPanel } from "../components/HrTabs";
-import { HrCompletenessChip, HrFieldsBlock, HrProfileSections } from "../components/HrSections";
+import { PayTab } from "../components/PayTab";
+import { payrollOn } from "../payrollData";
+import { EquipmentPanel } from "../components/HrEquipment";
+import { NotesPanel, useNoteRights } from "../components/HrNotes";
+import { DocumentsPanel, HistoryPanel, MyTasksPanel, OnboardingPanel } from "../components/HrTabs";
+import {
+  HrCompletenessChip,
+  HrFieldsBlock,
+  HrProfileSections,
+  useHrProfile,
+} from "../components/HrSections";
+import {
+  CompletionCard,
+  CompletionSummary,
+  MissingDocuments,
+  RequestsBanner,
+  RequestsTab,
+} from "../components/HrRequests";
 import { Tabs } from "../components/Tabs";
 import { useToast } from "../components/Toast";
 import {
@@ -87,6 +104,9 @@ import { formatDate } from "../format";
 import {
   bySection,
   hrAllowed,
+  hrOn,
+  openItemCount,
+  useMyRequests,
   isBlank,
   payloadValue,
   useOnboardingFields,
@@ -96,7 +116,7 @@ import {
 } from "../hrData";
 import { callingCountries, formatPhone } from "../phone";
 import { attendanceOn } from "../attendanceData";
-import { can, featureOn, moduleOn } from "../permissions";
+import { can, canFor, featureOn, isOwner, moduleOn } from "../permissions";
 import { useSession } from "../session";
 import { t } from "../strings";
 import { AccessTab } from "./EmployeeAccess";
@@ -789,7 +809,7 @@ function CreateFlow({ onAnother }: { onAnother: () => void }) {
                     label={t("accessLevelPick")}
                     value={chosenRole}
                     onChange={setRoleId}
-                    options={roleOptions(roleList)}
+                    options={roleOptions(roleList, isOwner(me))}
                     placeholder={t("choose")}
                     hint={t("accessLevelPickHelp")}
                     error={problem.access_role}
@@ -931,6 +951,17 @@ export function EmployeeDetail() {
   const reference = useReferenceData();
   const countries = callingCountries(reference.data);
   const [params, setParams] = useSearchParams();
+  // The computed completion of this profile (HR's view, or your own) and what HR asked of you.
+  // Called before the early returns below, so it works from the route's id.
+  const ownProfile = me?.employee?.id === id;
+  const hrView = hrAllowed(me, "profiles") && canFor(me, "hr.profile.view", id);
+  const completionProfile = useHrProfile(
+    hrView ? id : "me",
+    hrAllowed(me, "profiles") && (hrView || ownProfile),
+  );
+  // Notes about this person: HR with the right or somebody above them; never the person.
+  const noteRights = useNoteRights(id, hrAllowed(me, "profiles") && !ownProfile);
+  const myRequests = useMyRequests(ownProfile && hrAllowed(me, "profiles"));
   const query = useQuery({
     queryKey: ["employee", id],
     queryFn: () => call(employeesGet({ path: { employee_id: id } })),
@@ -1027,8 +1058,12 @@ export function EmployeeDetail() {
   const canStatus = can(me, "people.employee.deactivate");
   const hasPersonal = e.personal_email !== undefined || e.personal_phone !== undefined;
   const showAccess = can(me, "accounts.user.view");
-  const hrProfiles = hrAllowed(me, "profiles", "hr.profile.view");
+  const isSelf = me?.employee?.id === e.id;
+  const hrProfiles = hrAllowed(me, "profiles") && canFor(me, "hr.profile.view", e.id);
   const hrCanUpdate = can(me, "hr.profile.update");
+  const isOwn = me?.employee?.id === e.id;
+  // Your own profile is edited through the self-service route unless you may edit it as HR.
+  const hrWho = isOwn && !hrCanUpdate ? "me" : e.id;
   const tab = params.get("tab") ?? "personal";
   const begin = (key: SectionKey, values: Record<string, string>) => {
     update.reset();
@@ -1065,8 +1100,22 @@ export function EmployeeDetail() {
     move.reset();
   };
 
+  const completionData = completionProfile.data;
   const personal = (
     <div className="tab-stack">
+      {completionData?.completion && hrProfiles ? (
+        <CompletionCard
+          employeeId={e.id}
+          name={e.full_name}
+          profile={completionData}
+          canRequest={active && canFor(me, "hr.profile.update", e.id)}
+          documentsOn={hrOn(me, "documents")}
+        />
+      ) : completionData?.completion && isSelf && completionData.completion.total > 0 ? (
+        <SectionCard title={t("hrReqCompletionTitle")}>
+          <CompletionSummary completion={completionData.completion} />
+        </SectionCard>
+      ) : null}
       <ProfileSection
         title={t("personalDetails")}
         canEdit={canEdit}
@@ -1128,7 +1177,8 @@ export function EmployeeDetail() {
           </div>
         }
       />
-      {hasPersonal ? (
+      {isOwn && !canEdit ? <OwnContactCard /> : null}
+      {hasPersonal && !(isOwn && !canEdit) ? (
         <ProfileSection
           title={t("personalContact")}
           canEdit={canEdit}
@@ -1177,10 +1227,10 @@ export function EmployeeDetail() {
         />
       ) : null}
       <HrProfileSections
-        who={e.id}
+        who={hrWho}
         place="personal"
-        enabled={hrProfiles}
-        canEdit={active && hrCanUpdate}
+        enabled={hrProfiles || isOwn}
+        canEdit={active && (hrCanUpdate || isOwn)}
       />
     </div>
   );
@@ -1380,24 +1430,26 @@ export function EmployeeDetail() {
         }
       />
       <HrProfileSections
-        who={e.id}
+        who={hrWho}
         place="job"
-        enabled={hrProfiles}
-        canEdit={active && hrCanUpdate}
+        enabled={hrProfiles || isOwn}
+        canEdit={active && (hrCanUpdate || isOwn)}
       />
       <DirectReports id={e.id} />
     </div>
   );
 
   const showLeave =
-    moduleOn(me, "leave") && featureOn(me, "leave", "balances") && can(me, "leave.balance.view");
+    moduleOn(me, "leave") &&
+    featureOn(me, "leave", "balances") &&
+    canFor(me, "leave.balance.view", e.id);
   const tabs = [
     { key: "personal", label: t("tabPersonal"), panel: personal },
     { key: "job", label: t("tabJob"), panel: job },
     ...(showLeave
       ? [{ key: "leave", label: t("tabLeave"), panel: <LeaveTab employee={e} /> }]
       : []),
-    ...(attendanceOn(me, "checkin") && can(me, "attendance.record.view")
+    ...(attendanceOn(me, "checkin") && canFor(me, "attendance.record.view", e.id)
       ? [
           {
             key: "attendance",
@@ -1406,27 +1458,83 @@ export function EmployeeDetail() {
           },
         ]
       : []),
-    ...(hrAllowed(me, "documents", "hr.document.view")
+    // The same rule on Android: the salary (salary.view) or the payslips (payslip.view) of the person.
+    ...((payrollOn(me, "structures") && canFor(me, "payroll.salary.view", e.id)) ||
+    (payrollOn(me, "payslips") && canFor(me, "payroll.payslip.view", e.id))
+      ? [
+          {
+            key: "pay",
+            label: t("tabPay"),
+            panel: <PayTab employee={e} active={tab === "pay"} />,
+          },
+        ]
+      : []),
+    // Your own documents and history are always yours to see (the server's "me" routes), also
+    // without an HR view right; HR sees them through its rights.
+    ...(hrAllowed(me, "documents") && (canFor(me, "hr.document.view", e.id) || isSelf)
       ? [
           {
             key: "documents",
             label: t("hrTabDocuments"),
             panel: (
-              <DocumentsPanel who={e.id} canManage={can(me, "hr.document.manage") && active} />
+              <div className="tab-stack">
+                <MissingDocuments completion={completionData?.completion} />
+                {canFor(me, "hr.document.view", e.id) ? (
+                  <DocumentsPanel who={e.id} canManage={can(me, "hr.document.manage") && active} />
+                ) : (
+                  <DocumentsPanel who="me" canManage={false} />
+                )}
+              </div>
             ),
           },
         ]
       : []),
-    ...(hrAllowed(me, "history", "hr.history.view")
+    // Equipment: HR with the right for this person; your own list is read only.
+    ...(hrAllowed(me, "profiles") && (canFor(me, "hr.equipment.view", e.id) || isSelf)
+      ? [
+          {
+            key: "equipment",
+            label: t("hrTabEquipment"),
+            panel: canFor(me, "hr.equipment.view", e.id) ? (
+              <EquipmentPanel
+                who={e.id}
+                canManage={canFor(me, "hr.equipment.manage", e.id) && active}
+              />
+            ) : (
+              <EquipmentPanel who="me" canManage={false} />
+            ),
+          },
+        ]
+      : []),
+    ...(noteRights.data?.can_read
+      ? [
+          {
+            key: "notes",
+            label: t("hrTabNotes"),
+            panel: (
+              <NotesPanel
+                employeeId={e.id}
+                personName={e.full_name}
+                canAdd={noteRights.data.can_add}
+              />
+            ),
+          },
+        ]
+      : []),
+    ...(hrAllowed(me, "history") && (canFor(me, "hr.history.view", e.id) || isSelf)
       ? [
           {
             key: "history",
             label: t("hrTabHistory"),
-            panel: <HistoryPanel who={e.id} canManage={can(me, "hr.history.manage")} />,
+            panel: canFor(me, "hr.history.view", e.id) ? (
+              <HistoryPanel who={e.id} canManage={can(me, "hr.history.manage")} />
+            ) : (
+              <HistoryPanel who="me" canManage={false} />
+            ),
           },
         ]
       : []),
-    ...(hrAllowed(me, "onboarding", "hr.onboarding.view")
+    ...(hrAllowed(me, "onboarding") && canFor(me, "hr.onboarding.view", e.id)
       ? [
           {
             key: "onboarding",
@@ -1434,6 +1542,23 @@ export function EmployeeDetail() {
             panel: <OnboardingPanel employeeId={e.id} active={active} />,
           },
         ]
+      : []),
+    // What HR asked you to fill in or upload (your own profile only).
+    ...(isSelf && hrAllowed(me, "profiles")
+      ? [
+          {
+            key: "requests",
+            label:
+              openItemCount(myRequests.data) > 0
+                ? t("hrReqTabCount", { count: openItemCount(myRequests.data) })
+                : t("hrReqTab"),
+            panel: <RequestsTab />,
+          },
+        ]
+      : []),
+    // Your own profile also lists the onboarding tasks given to you for other people.
+    ...(isSelf && hrAllowed(me, "onboarding")
+      ? [{ key: "mytasks", label: t("hrTabMyTasks"), panel: <MyTasksPanel /> }]
       : []),
     ...(showAccess
       ? [{ key: "access", label: t("tabAccess"), panel: <AccessTab employee={e} /> }]
@@ -1481,6 +1606,19 @@ export function EmployeeDetail() {
               <ActivePill active={active} />
               <HrCompletenessChip who={e.id} enabled={hrProfiles} />
             </div>
+            <p className="profile-contact" data-testid="profile-contact">
+              <span>{t("hmProfileCode", { code: e.employee_code })}</span>
+              {e.work_email ? (
+                <span>
+                  <a href={`mailto:${e.work_email}`}>{e.work_email}</a>
+                </span>
+              ) : null}
+              {e.work_phone ? (
+                <span>
+                  <a href={`tel:${e.work_phone.replace(/\s+/g, "")}`}>{e.work_phone}</a>
+                </span>
+              ) : null}
+            </p>
           </div>
           {canTransfer || canStatus ? (
             <div className="page-actions">
@@ -1513,6 +1651,9 @@ export function EmployeeDetail() {
         </div>
       </div>
       <ErrorBanner error={askReplacement ? null : status.error} />
+      {isSelf && hrAllowed(me, "profiles") ? (
+        <RequestsBanner profile={completionData} tabHref={`/employees/${e.id}?tab=requests`} />
+      ) : null}
       <Tabs
         label={t("profileTabs")}
         tabs={tabs}

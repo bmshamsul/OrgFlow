@@ -2,7 +2,6 @@
  * editor (templates, who they can see, what they can do, areas, a summary sentence). The editor
  * saves the same grants the web editor does (access.ts). */
 import {
-  permissionsList,
   rolesCreate,
   rolesDeactivate,
   rolesDelete,
@@ -53,8 +52,9 @@ import {
   type Reach,
 } from "./access";
 import { call, errorText, fieldErrors, useLoad, type Outcome } from "./api";
+import { loadAllPermissions } from "./data";
 import { flash, takeFlash } from "./flash";
-import { can } from "./permissions";
+import { OWNER_KEY, can } from "./permissions";
 
 // --- list ----------------------------------------------------------------------------------------
 
@@ -125,12 +125,17 @@ export function RoleList() {
               <Txt variant="cardTitle" style={styles.grow} numberOfLines={2}>
                 {r.name}
               </Txt>
-              {r.is_system ? <Chip icon={Lock} label={t("systemRoleShort")} /> : null}
+              {r.is_system ? (
+                <Chip
+                  icon={Lock}
+                  label={r.system_key === OWNER_KEY ? t("builtIn") : t("systemRoleShort")}
+                />
+              ) : null}
               {!r.is_active ? <StatusPill label={t("inactiveLabel")} tone="neutral" /> : null}
             </View>
-            {r.description ? (
+            {r.system_key === OWNER_KEY || r.description ? (
               <Txt variant="secondary" tone="secondary">
-                {r.description}
+                {r.system_key === OWNER_KEY ? t("ownerLevelTagline") : r.description}
               </Txt>
             ) : null}
             <View style={styles.cardHead}>
@@ -168,10 +173,7 @@ const REACH_LABEL: Record<Reach, [MessageKey, MessageKey]> = {
 export function RoleEditor({ creating = false }: { creating?: boolean }) {
   const params = useLocalSearchParams<{ id?: string }>();
   const id = creating ? "" : String(params.id ?? "");
-  const permissions = useLoad(async () => {
-    const result = await call(permissionsList({ query: { page_size: 100 } }));
-    return result.ok ? { ok: true as const, data: result.data.results } : result;
-  }, "permissions");
+  const permissions = useLoad(loadAllPermissions, "permissions");
   const role = useLoad(() => call(rolesGet({ path: { role_id: id } })), id, !creating);
   const waiting =
     (!creating && role.loading && !role.data) || (permissions.loading && !permissions.data);
@@ -281,6 +283,28 @@ function RoleForm({
       setMessage(done);
       reload();
     }
+  }
+
+  if (role?.system_key === OWNER_KEY) {
+    return (
+      <Screen testID="role">
+        <PageHeader icon={ShieldCheck} title={role.name} subtitle={t("ownerLevelTagline")} />
+        <Notice>{`${t("builtIn")}. ${t("ownerLevelExplain")}`}</Notice>
+        <SectionCard title={t("ownerLevelHolders")}>
+          <Txt variant="body" testID="owner-holders">
+            {holders(role)}
+          </Txt>
+          <Txt variant="secondary" tone="muted">
+            {t("ownerLevelOnlyOwners")}
+          </Txt>
+        </SectionCard>
+        <SectionCard title={t("summaryTitle")}>
+          <Txt variant="body" testID="role-summary">
+            {t("ownerLevelSummary")}
+          </Txt>
+        </SectionCard>
+      </Screen>
+    );
   }
 
   return (

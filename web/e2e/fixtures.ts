@@ -1,3 +1,6 @@
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test as base, type Browser, type Locator, type Page } from "@playwright/test";
 
@@ -35,12 +38,24 @@ export async function signIn(page: Page, email: string, password = PASSWORD): Pr
   await page.getByRole("button", { name: "Sign in" }).click();
 }
 
-export async function signInOk(page: Page, email: string): Promise<void> {
+/** Opens every collapsed menu group (they start closed; the menu tests cover the closing). */
+export async function expandNav(page: Page): Promise<void> {
+  await page.evaluate(() =>
+    document
+      .querySelectorAll<HTMLElement>(
+        'nav[aria-label="Main navigation"] button[aria-expanded="false"]',
+      )
+      .forEach((button) => button.click()),
+  );
+}
+
+export async function signInOk(page: Page, email: string, expand = true): Promise<void> {
   await signIn(page, email);
   // Below 960px the navigation is an off-canvas drawer: present in the page, not on screen.
   // (A closed drawer is hidden from assistive technology, so look for the element itself.)
   await expect(page.locator('nav[aria-label="Main navigation"]')).toBeAttached();
   await expect(page.locator("#main")).toBeVisible();
+  if (expand) await expandNav(page);
 }
 
 export async function signedInPage(
@@ -96,12 +111,56 @@ export async function chooseAction(page: Page, item: string): Promise<void> {
   await page.getByRole("menuitem", { name: item }).click();
 }
 
-export async function goTo(page: Page, name: string): Promise<void> {
+/** The three pages one "Organization" menu entry gathers (it opens the first the person may). */
+const ORGANIZATION_TABS: Record<string, string> = {
+  "Org chart": "/org-chart",
+  Departments: "/departments",
+  Branches: "/branches",
+};
+
+/** The menu link of an entry; "Organization" alone is the settings page under Settings. */
+function navLink(page: Page, name: string): Locator {
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  if (name in ORGANIZATION_TABS)
+    return nav.locator('a[href="/org-chart"], a[href="/departments"], a[href="/branches"]').first();
+  if (name === "Organization") return nav.locator('a[href="/organization"]');
+  return nav.getByRole("link", { name, exact: true });
+}
+
+/** Opens the menu group of an entry when the group is collapsed (groups start closed). */
+export async function revealNav(page: Page, name: string): Promise<void> {
   await openNavigation(page);
-  await page
-    .getByRole("navigation", { name: "Main navigation" })
-    .getByRole("link", { name, exact: true })
-    .click();
+  const link = navLink(page, name);
+  const toggle = page
+    .locator('nav[aria-label="Main navigation"] .nav-group')
+    .filter({
+      has: page.locator("a", {
+        hasText: new RegExp(`^\\s*${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\d*$`),
+      }),
+    })
+    .locator('button[aria-expanded="false"]')
+    .first();
+  // The entry shows in an open group, or its closed group shows a button (a module that has just
+  // been switched on appears only after the session reloads).
+  await expect(link.or(toggle)).toBeVisible();
+  if (!(await link.isVisible())) await toggle.click();
+}
+
+export async function goTo(page: Page, name: string): Promise<void> {
+  const tab = ORGANIZATION_TABS[name];
+  if (tab && new URL(page.url()).pathname === tab) return;
+  await revealNav(page, name);
+  await navLink(page, name).click();
+  if (tab) {
+    // The merged entry opens one of the three pages; its tab bar leads to the one asked for.
+    const bar = page.getByRole("navigation", { name: "Organization", exact: true });
+    await expect(bar).toBeVisible();
+    if (new URL(page.url()).pathname !== tab)
+      await bar.getByRole("link", { name, exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`${tab}$`));
+    await expect(page.getByText("Loading…")).toHaveCount(0);
+    await page.waitForLoadState("networkidle");
+  }
 }
 
 /** Chooses an option of a searchable list: open it, optionally type to filter, click the option. */
@@ -117,4 +176,81 @@ export async function pick(
   if (search !== undefined) await box.fill(search);
   const options = page.getByRole("listbox", { name: label, exact: true }).getByRole("option");
   await (option ? options.filter({ hasText: option }) : options).first().click();
+}
+
+/**
+ * Runs the queued background jobs once. The journeys start no worker (so a seeded failed job stays
+ * put); a journey that needs a job done (publishing payslips) calls this. The database role is the
+ * runtime one, like the production worker; the rest of the environment comes from scripts/e2e-web.sh.
+ */
+export function runQueuedJobs(): string {
+  return execFileSync("uv", ["run", "python", "manage.py", "jobs_worker", "--once"], {
+    cwd: path.resolve(process.cwd(), "../backend"),
+    env: { ...process.env, ORGFLOW_DB_USER: "orgflow_app" },
+    encoding: "utf8",
+  });
+}
+
+/**
+ * Issues a DRAFT invoice as if it had been issued ``daysAgo`` days ago (number, issue and due date in
+ * one UPDATE, the way the demo seed does). The screens cannot do this: they always issue today, and
+ * the database refuses any change to an invoice once it is issued. Returns the invoice number.
+ */
+export function issueInThePast(invoiceId: string, daysAgo: number): string {
+  const code = [
+    "import os, datetime as dt",
+    "from django.db import transaction",
+    "from orgflow.common import clock",
+    "from orgflow.modules.sales import base",
+    "from orgflow.modules.sales.models import Invoice, SalesSettings",
+    "with transaction.atomic():",
+    "    inv = Invoice.objects.select_for_update().get(pk=os.environ['E2E_INVOICE_ID'])",
+    "    assert inv.status == 'draft', inv.status",
+    "    issued = base.today() - dt.timedelta(days=int(os.environ['E2E_DAYS_AGO']))",
+    "    row = SalesSettings.objects.get(key='default')",
+    "    number = base.formatted(row.invoice_prefix, issued.year, base.next_sequence('INV', issued.year), row.number_width)",
+    "    Invoice.objects.filter(pk=inv.pk).update(number=number, status='issued', issue_date=issued, due_date=issued + dt.timedelta(days=inv.payment_terms_days), issued_at=clock.now(), issued_by=inv.created_by)",
+    "    print('NUMBER=' + number)",
+  ].join("\n");
+  const out = execFileSync("uv", ["run", "python", "manage.py", "shell", "-v0", "-c", code], {
+    cwd: path.resolve(process.cwd(), "../backend"),
+    env: {
+      ...process.env,
+      ORGFLOW_DB_USER: "orgflow_app",
+      E2E_INVOICE_ID: invoiceId,
+      E2E_DAYS_AGO: String(daysAgo),
+    },
+    encoding: "utf8",
+  });
+  const match = /NUMBER=(\S+)/.exec(out);
+  if (!match?.[1]) throw new Error(`no invoice number in: ${out}`);
+  return match[1];
+}
+
+/**
+ * Switches every available optional module on (the journeys that need a module do it through the
+ * screen; the menu journey needs all of them at once, so it runs after those and does this directly).
+ */
+export function enableAllModules(): string {
+  const code = [
+    "from orgflow.modules.audit.interface import SYSTEM_ACTOR",
+    "from orgflow.modules.modules import interface as registry",
+    "from orgflow.modules.modules import services",
+    "pending = [m.key for m in registry.current().registry if m.kind == 'optional' and m.available]",
+    "for _ in range(5):",
+    "    left = []",
+    "    for key in pending:",
+    "        try:",
+    "            services.set_module(key, True, actor=SYSTEM_ACTOR)",
+    "        except Exception as error:",
+    "            if 'already enabled' not in str(error):",
+    "                left.append(key)",
+    "    pending = left",
+    "print('LEFT=' + ','.join(pending))",
+  ].join("\n");
+  return execFileSync("uv", ["run", "python", "manage.py", "shell", "-v0", "-c", code], {
+    cwd: path.resolve(process.cwd(), "../backend"),
+    env: { ...process.env, ORGFLOW_DB_USER: "orgflow_app" },
+    encoding: "utf8",
+  });
 }

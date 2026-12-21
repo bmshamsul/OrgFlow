@@ -1,15 +1,17 @@
 """Commands for the organization profile, settings, departments and branches. Every write audits in
 the same transaction (BR-95)."""
 
+import datetime as dt
 import re
 import uuid
 from collections.abc import Callable, Mapping
 from typing import Any
-from zoneinfo import available_timezones
+from zoneinfo import ZoneInfo, available_timezones
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, connection, transaction
 
+from orgflow.common import clock
 from orgflow.common.errors import (
     Conflict,
     DependencyViolation,
@@ -571,3 +573,12 @@ def reactivate_branch(branch_id: uuid.UUID | str, *, actor: Actor = SYSTEM_ACTOR
         after={"is_active": True},
     )
     return branch
+
+
+def organization_today() -> dt.date:
+    """Today's date in the organization's time zone (UTC when none is set)."""
+    try:
+        zone = ZoneInfo(get_organization().timezone)
+    except Exception:
+        zone = ZoneInfo("UTC")
+    return clock.now().astimezone(zone).date()

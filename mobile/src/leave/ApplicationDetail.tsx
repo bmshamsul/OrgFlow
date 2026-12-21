@@ -4,8 +4,10 @@
 import {
   leaveApplicationsCancel,
   leaveApplicationsGet,
+  leaveApplicationsPdf,
   leaveMyApplicationsCancel,
   leaveMyApplicationsGet,
+  leaveMyApplicationsPdf,
 } from "@orgflow/api-client";
 import { CalendarDays, Undo2 } from "lucide-react-native";
 import { router, useLocalSearchParams } from "expo-router";
@@ -15,6 +17,7 @@ import { StyleSheet, View } from "react-native";
 import { call, errorText, useLoad } from "../admin/api";
 import { leaveAccess, approvalsOn } from "../features";
 import { relativeTime } from "../format";
+import { PrintPdfButton } from "../print/PrintPdf";
 import { useSession } from "../SessionContext";
 import { t } from "../strings";
 import { space } from "../theme";
@@ -108,6 +111,19 @@ export function ApplicationDetail() {
           testID="application-again"
         />
       ) : null}
+
+      <PrintPdfButton
+        id={a.id}
+        name={`leave-application-${a.id.slice(0, 8)}.pdf`}
+        load={() =>
+          own && access.mine
+            ? call(
+                leaveMyApplicationsPdf({ path: { application_id: a.id }, parseAs: "arrayBuffer" }),
+              )
+            : call(leaveApplicationsPdf({ path: { application_id: a.id }, parseAs: "arrayBuffer" }))
+        }
+        testID="application-print"
+      />
 
       {a.can_cancel && (own ? access.mine : access.team) ? (
         <Button

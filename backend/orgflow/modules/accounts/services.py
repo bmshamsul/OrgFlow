@@ -24,6 +24,7 @@ from orgflow.common.errors import (
 )
 from orgflow.common.request_context import current_client_ip
 from orgflow.modules.accounts import sessions
+from orgflow.modules.accounts.baseline import ADMINISTRATOR_KEY, OWNER_KEY
 from orgflow.modules.accounts.models import AuthSession, LoginEvent, PasswordResetToken, User
 from orgflow.modules.accounts.passwords import (
     dummy_check,
@@ -176,15 +177,25 @@ def link_employee(
 @transaction.atomic
 def deactivate_user(user_id: uuid.UUID | str, *, actor: Actor = SYSTEM_ACTOR) -> User:
     """Deactivate and revoke every session and token family in the same transaction (3a.3). The
-    last active administrator cannot be deactivated (BR-25); deactivating an administrator is a
-    security-severity audit entry."""
-    from orgflow.modules.accounts.roles import active_administrator_count, lock_administrators
+    last active administrator and the last active Owner cannot be deactivated (BR-25);
+    deactivating either is a security-severity audit entry."""
+    from orgflow.modules.accounts.roles import (
+        LAST_OWNER_MESSAGE,
+        active_administrator_count,
+        active_owner_count,
+        lock_administrators,
+        lock_owners,
+    )
 
+    lock_owners()
     lock_administrators()  # serializes concurrent deactivations of administrators (BR-25)
     user = _get(user_id, lock=True)
     if not user.is_active:
         raise StateInvalid("The user is already inactive.")
-    is_admin = user.role_assignments.filter(role__system_key="administrator").exists()
+    is_owner = user.role_assignments.filter(role__system_key=OWNER_KEY).exists()
+    if is_owner and active_owner_count(exclude_user=user.pk) == 0:
+        raise DependencyViolation(LAST_OWNER_MESSAGE)
+    is_admin = user.role_assignments.filter(role__system_key=ADMINISTRATOR_KEY).exists()
     if is_admin and active_administrator_count(exclude_user=user.pk) == 0:
         raise DependencyViolation("This is the last active administrator.")
     before = _snapshot(user)
@@ -200,7 +211,7 @@ def deactivate_user(user_id: uuid.UUID | str, *, actor: Actor = SYSTEM_ACTOR) ->
         before=before,
         after=_snapshot(user),
         context={"revoked_sessions": revoked},
-        security=is_admin,
+        security=is_admin or is_owner,
     )
     # Consumers (approvals re-routes the user's pending steps, BR-66) react after the commit.
     publish("accounts.user_deactivated", {"user_id": str(user.pk)}, module=MODULE)
@@ -216,6 +227,9 @@ def reactivate_user(user_id: uuid.UUID | str, *, actor: Actor = SYSTEM_ACTOR) ->
     before = _snapshot(user)
     user.is_active = True
     user.save()
+    privileged = user.role_assignments.filter(
+        role__system_key__in=(OWNER_KEY, ADMINISTRATOR_KEY)
+    ).exists()
     record(
         module=MODULE,
         action="user.activate",
@@ -224,6 +238,7 @@ def reactivate_user(user_id: uuid.UUID | str, *, actor: Actor = SYSTEM_ACTOR) ->
         actor=actor,
         before=before,
         after=_snapshot(user),
+        security=privileged,
     )
     return user
 

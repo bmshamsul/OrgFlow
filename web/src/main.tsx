@@ -13,6 +13,14 @@ import "./styles/extra.css";
 import "./styles/leave.css";
 import "./styles/hr.css";
 import "./styles/attendance.css";
+import "./styles/payroll.css";
+import "./styles/printing.css";
+import "./styles/work.css";
+import "./styles/finance.css";
+import "./styles/sales.css";
+import "./styles/comm.css";
+import "./styles/reports.css";
+import "./styles/redesign.css";
 
 // Same-origin API: nginx proxies /api to the backend in production, Vite proxies it in development.
 configureApi();

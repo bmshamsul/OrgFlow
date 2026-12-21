@@ -1,7 +1,7 @@
 /** Strings of Phase 2 P2-A: notifications, approvals and Leave. */
 export const leaveStrings = {
   // navigation
-  navLeave: "Leave",
+  navLeave: "Time off",
   approvals: "Approvals",
   myLeave: "My leave",
   teamLeave: "Team leave",
@@ -9,7 +9,7 @@ export const leaveStrings = {
   leaveSettings: "Leave settings",
   approvalWorkflows: "Approval workflows",
   waitingForYou: "{count} waiting for your decision",
-  tabLeave: "Leave",
+  tabLeave: "Time off",
   // shared words
   employee: "Employee",
   dates: "Dates",
@@ -46,6 +46,8 @@ export const leaveStrings = {
   "status.blocked": "Blocked",
   // notifications
   latestNotifications: "Latest notifications",
+  kindAnnouncement: "Announcement",
+  kindOther: "Notification",
   notificationsUnread: "Notifications, {count} unread",
   notificationsDescription: "What happened that needs your attention.",
   pushTitle: "Push notifications",
@@ -197,7 +199,8 @@ export const leaveStrings = {
   previewBalance: "Balance after, {year}: {after} days (now {before})",
   attachmentRequired: "Attachment (required)",
   attachmentOptional: "Attachment (optional)",
-  attachmentHint: "PDF, image, Word, Excel or text file, up to 10 MB.",
+  attachmentHint: "PDF, image, Word, Excel, text, video or audio file, up to {size}.",
+  attachmentTooLarge: "This file is larger than {size}. Choose a smaller one.",
   uploading: "Uploading…",
   removeAttachment: "Remove {name}",
   submitRequest: "Send request",

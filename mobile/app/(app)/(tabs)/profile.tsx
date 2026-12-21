@@ -1,5 +1,6 @@
 import {
   ArrowLeftRight,
+  Banknote,
   Blocks,
   Building2,
   CalendarClock,
@@ -9,11 +10,18 @@ import {
   ClipboardCheck,
   ClipboardList,
   FileClock,
+  FileSpreadsheet,
+  Calculator,
+  Pencil,
+  Receipt,
   FileText,
   LayoutList,
   UserRound,
   FileBarChart,
   GitBranch,
+  HandCoins,
+  PiggyBank,
+  Tag,
   Tags,
   History,
   IdCard,
@@ -35,17 +43,33 @@ import {
 import { router } from "expo-router";
 import { StyleSheet, View } from "react-native";
 
-import { adminAreas, hasAdminAreas } from "../../../src/admin/permissions";
+import { adminAreas, hasAdminAreas, reachesOthers } from "../../../src/admin/permissions";
 import {
   approvalsOn,
   attendanceAccess,
   canManageWorkflows,
   leaveAccess,
 } from "../../../src/features";
+import { CommunicationSection } from "../../../src/comm/MenuSection";
+import { financeAccess } from "../../../src/finance/access";
+import { salesAccess } from "../../../src/sales/access";
 import { hrAccess } from "../../../src/hr/access";
+import { mayOpenReportsHub } from "../../../src/reports/model";
+import { payrollAccess } from "../../../src/payroll/access";
+import { workAccess } from "../../../src/work/access";
 import { fullNameOf } from "../../../src/format";
 import { accessFor } from "../../../src/navigation";
-import { NotificationBell } from "../../../src/notifications/NotificationBell";
+import { TabActions } from "../../../src/comm/TopShortcuts";
+import {
+  narrowAttendance,
+  narrowFinance,
+  narrowHr,
+  narrowLeave,
+  narrowPayroll,
+  narrowSales,
+  narrowWork,
+  shortMenu,
+} from "../../../src/menuByNeed";
 import { PushSettings } from "../../../src/push/PushSettings";
 import { useSession, useSessionManager } from "../../../src/SessionContext";
 import { t } from "../../../src/strings";
@@ -67,16 +91,28 @@ export default function Profile() {
   const manager = useSessionManager();
   const { me, serverUrl, info } = useSession();
   const access = accessFor(me);
+  const short = shortMenu(me);
   const areas = adminAreas(me);
-  const leave = leaveAccess(me);
+  const leave = narrowLeave(leaveAccess(me), me);
   const approvals = approvalsOn(me);
-  const hr = hrAccess(me);
-  const attendance = attendanceAccess(me);
-  const workflows = canManageWorkflows(me);
+  const hr = narrowHr(hrAccess(me), me);
+  const attendance = narrowAttendance(attendanceAccess(me), me);
+  const payroll = narrowPayroll(payrollAccess(me), me);
+  const work = narrowWork(workAccess(me), me);
+  const finance = narrowFinance(financeAccess(me), me);
+  const sales = narrowSales(salesAccess(me), me);
+  const reports =
+    mayOpenReportsHub(me) &&
+    (!short ||
+      reachesOthers(
+        me,
+        ...Object.keys(me?.permissions ?? {}).filter((code) => code.endsWith(".report.view")),
+      ));
+  const workflows = !short && canManageWorkflows(me);
   const name = fullNameOf(me);
   const employee = me?.employee;
   return (
-    <Screen title={t("me")} trailing={<NotificationBell />} testID="me">
+    <Screen title={t("me")} trailing={<TabActions />} testID="me">
       <SectionCard>
         <View style={styles.header}>
           <Avatar name={name} id={employee?.id ?? me?.user.id ?? ""} size={56} />
@@ -114,6 +150,22 @@ export default function Profile() {
           <ListRow icon={Building2} title={t("organization")} value={me?.organization?.name} />
         </ListGroup>
       </SectionCard>
+
+      {reports ? (
+        <SectionCard title={t("rptMenuTitle")} padded={false} testID="section-reports">
+          <ListGroup>
+            <ListRow
+              icon={FileBarChart}
+              title={t("rptMenuTitle")}
+              subtitle={t("rptMenuHint")}
+              onPress={() => router.push("/reports")}
+              testID="open-reports"
+            />
+          </ListGroup>
+        </SectionCard>
+      ) : null}
+
+      <CommunicationSection />
 
       {hr.self || hr.selfTasks || hr.viewDocuments ? (
         <SectionCard title={t("hrSection")} padded={false} testID="section-hr">
@@ -243,6 +295,313 @@ export default function Profile() {
                 subtitle={t("attReportHint")}
                 onPress={() => router.push("/attendance/report")}
                 testID="admin-attendance-report"
+              />
+            ) : null}
+          </ListGroup>
+        </SectionCard>
+      ) : null}
+
+      {payroll.any ? (
+        <SectionCard title={t("paySection")} padded={false} testID="section-payroll">
+          <ListGroup>
+            {payroll.mine ? (
+              <ListRow
+                icon={Receipt}
+                title={t("payMyPayslips")}
+                subtitle={t("payMyPayslipsHint")}
+                onPress={() => router.push("/payroll/payslips")}
+                testID="open-payslips"
+              />
+            ) : null}
+            {payroll.runs ? (
+              <ListRow
+                icon={Calculator}
+                title={t("payRuns")}
+                subtitle={t("payRunsHint")}
+                onPress={() => router.push("/payroll/runs")}
+                testID="open-payroll-runs"
+              />
+            ) : null}
+            {payroll.inputs ? (
+              <ListRow
+                icon={Pencil}
+                title={t("payInputs")}
+                subtitle={t("payInputsHint")}
+                onPress={() => router.push("/payroll/inputs")}
+                testID="open-payroll-inputs"
+              />
+            ) : null}
+            {payroll.viewSetup ? (
+              <ListRow
+                icon={Layers}
+                title={t("payComponents")}
+                subtitle={t("payComponentsHint")}
+                onPress={() => router.push("/payroll/components")}
+                testID="open-payroll-components"
+              />
+            ) : null}
+            {payroll.viewSetup ? (
+              <ListRow
+                icon={Layers}
+                title={t("payStructures")}
+                subtitle={t("payStructuresHint")}
+                onPress={() => router.push("/payroll/structures")}
+                testID="open-payroll-structures"
+              />
+            ) : null}
+            {payroll.imports ? (
+              <ListRow
+                icon={FileSpreadsheet}
+                title={t("payImports")}
+                subtitle={t("payImportsHint")}
+                onPress={() => router.push("/payroll/imports")}
+                testID="open-payroll-imports"
+              />
+            ) : null}
+          </ListGroup>
+        </SectionCard>
+      ) : null}
+
+      {work.any ? (
+        <SectionCard title={t("workSection")} padded={false} testID="section-work">
+          <ListGroup>
+            {work.reqMine ? (
+              <ListRow
+                icon={ClipboardList}
+                title={t("reqMine")}
+                subtitle={t("reqMineHint")}
+                onPress={() => router.push("/requisitions")}
+                testID="open-requisitions"
+              />
+            ) : null}
+            {work.reqTeam ? (
+              <ListRow
+                icon={ClipboardList}
+                title={t("reqTeam")}
+                subtitle={t("reqTeamHint")}
+                onPress={() => router.push("/requisitions/team")}
+                testID="open-requisitions-team"
+              />
+            ) : null}
+            {work.reqReport ? (
+              <ListRow
+                icon={FileBarChart}
+                title={t("reqReport")}
+                subtitle={t("reqReportHint")}
+                onPress={() => router.push("/requisitions/report")}
+                testID="open-requisitions-report"
+              />
+            ) : null}
+            {work.tasksMine ? (
+              <ListRow
+                icon={ClipboardCheck}
+                title={t("tskMine")}
+                subtitle={t("tskMineHint")}
+                onPress={() => router.push("/tasks")}
+                testID="open-tasks"
+              />
+            ) : null}
+            {work.tasksTeam ? (
+              <ListRow
+                icon={Users}
+                title={t("tskTeam")}
+                subtitle={t("tskTeamHint")}
+                onPress={() => router.push("/tasks/team")}
+                testID="open-tasks-team"
+              />
+            ) : null}
+            {work.tasksReport ? (
+              <ListRow
+                icon={FileBarChart}
+                title={t("tskReport")}
+                subtitle={t("tskReportHint")}
+                onPress={() => router.push("/tasks/report")}
+                testID="open-tasks-report"
+              />
+            ) : null}
+            {work.projects ? (
+              <ListRow
+                icon={LayoutList}
+                title={t("prjTitle")}
+                subtitle={t("prjHint")}
+                onPress={() => router.push("/projects")}
+                testID="open-projects"
+              />
+            ) : null}
+            {work.projectsReport ? (
+              <ListRow
+                icon={FileBarChart}
+                title={t("prjReport")}
+                subtitle={t("prjReportHint")}
+                onPress={() => router.push("/projects/report")}
+                testID="open-projects-report"
+              />
+            ) : null}
+            {work.formsFill ? (
+              <ListRow
+                icon={FileText}
+                title={t("frmTitle")}
+                subtitle={t("frmHint")}
+                onPress={() => router.push("/forms")}
+                testID="open-forms"
+              />
+            ) : null}
+            {work.formsRead ? (
+              <ListRow
+                icon={FileText}
+                title={t("frmSubmissions")}
+                subtitle={t("frmSubmissionsHint")}
+                onPress={() => router.push("/forms/submissions")}
+                testID="open-form-submissions"
+              />
+            ) : null}
+            {work.reqTypes ? (
+              <ListRow
+                icon={Cog}
+                title={t("reqTypes")}
+                subtitle={t("reqTypesHint")}
+                onPress={() => router.push("/admin/requisition-types")}
+                testID="open-requisition-types"
+              />
+            ) : null}
+            {work.formsManage ? (
+              <ListRow
+                icon={Cog}
+                title={t("frmManage")}
+                subtitle={t("frmManageHint")}
+                onPress={() => router.push("/admin/forms")}
+                testID="open-forms-manage"
+              />
+            ) : null}
+          </ListGroup>
+        </SectionCard>
+      ) : null}
+
+      {finance.any ? (
+        <SectionCard title={t("finSection")} padded={false} testID="section-finance">
+          <ListGroup>
+            {finance.myClaims ? (
+              <ListRow
+                icon={Receipt}
+                title={t("finMenuMyClaims")}
+                subtitle={t("finMenuMyClaimsHint")}
+                onPress={() => router.push("/finance/expenses")}
+                testID="open-claims"
+              />
+            ) : null}
+            {finance.teamClaims ? (
+              <ListRow
+                icon={Users}
+                title={t("finMenuTeamClaims")}
+                subtitle={t("finMenuTeamClaimsHint")}
+                onPress={() => router.push("/finance/expenses/team")}
+                testID="open-claims-team"
+              />
+            ) : null}
+            {finance.pay ? (
+              <ListRow
+                icon={Banknote}
+                title={t("finMenuPayable")}
+                subtitle={t("finMenuPayableHint")}
+                onPress={() => router.push("/finance/payable")}
+                testID="open-payable"
+              />
+            ) : null}
+            {finance.myAdvances ? (
+              <ListRow
+                icon={HandCoins}
+                title={t("finMenuMyAdvances")}
+                subtitle={t("finMenuMyAdvancesHint")}
+                onPress={() => router.push("/finance/advances")}
+                testID="open-advances"
+              />
+            ) : null}
+            {finance.teamAdvances ? (
+              <ListRow
+                icon={HandCoins}
+                title={t("finMenuTeamAdvances")}
+                subtitle={t("finMenuTeamAdvancesHint")}
+                onPress={() => router.push("/finance/advances/team")}
+                testID="open-advances-team"
+              />
+            ) : null}
+            {finance.budgetsView ? (
+              <ListRow
+                icon={PiggyBank}
+                title={t("finMenuBudgets")}
+                subtitle={t("finMenuBudgetsHint")}
+                onPress={() => router.push("/finance/budgets")}
+                testID="open-budgets"
+              />
+            ) : null}
+            {finance.categories ? (
+              <ListRow
+                icon={Tag}
+                title={t("finMenuCategories")}
+                subtitle={t("finMenuCategoriesHint")}
+                onPress={() => router.push("/finance/categories")}
+                testID="open-categories"
+              />
+            ) : null}
+            {finance.reports ? (
+              <ListRow
+                icon={FileBarChart}
+                title={t("finMenuReports")}
+                subtitle={t("finMenuReportsHint")}
+                onPress={() => router.push("/finance/reports")}
+                testID="open-finance-reports"
+              />
+            ) : null}
+          </ListGroup>
+        </SectionCard>
+      ) : null}
+
+      {sales.any ? (
+        <SectionCard title={t("salSection")} padded={false} testID="section-sales">
+          <ListGroup>
+            {sales.parties ? (
+              <ListRow
+                icon={Building2}
+                title={t("salMenuParties")}
+                subtitle={t("salMenuPartiesHint")}
+                onPress={() => router.push("/sales/customers")}
+                testID="open-parties"
+              />
+            ) : null}
+            {sales.quotations ? (
+              <ListRow
+                icon={FileText}
+                title={t("salMenuQuotations")}
+                subtitle={t("salMenuQuotationsHint")}
+                onPress={() => router.push("/sales/quotations")}
+                testID="open-quotations"
+              />
+            ) : null}
+            {sales.invoices ? (
+              <ListRow
+                icon={Receipt}
+                title={t("salMenuInvoices")}
+                subtitle={t("salMenuInvoicesHint")}
+                onPress={() => router.push("/sales/invoices")}
+                testID="open-invoices"
+              />
+            ) : null}
+            {sales.reports ? (
+              <ListRow
+                icon={FileBarChart}
+                title={t("salMenuReports")}
+                subtitle={t("salMenuReportsHint")}
+                onPress={() => router.push("/sales/reports")}
+                testID="open-sales-reports"
+              />
+            ) : null}
+            {sales.settings ? (
+              <ListRow
+                icon={SlidersHorizontal}
+                title={t("salMenuSettings")}
+                subtitle={t("salMenuSettingsHint")}
+                onPress={() => router.push("/sales/settings")}
+                testID="open-sales-settings"
               />
             ) : null}
           </ListGroup>

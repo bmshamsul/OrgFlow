@@ -6,7 +6,8 @@ are audited and then refused.
 """
 
 import uuid
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
+from contextlib import contextmanager
 from typing import Any
 
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -25,6 +26,8 @@ from orgflow.modules.accounts.baseline import (
     ADMINISTRATOR_KEY,
     ADMINISTRATOR_NAME,
     ORGANIZATION_ONLY,
+    OWNER_KEY,
+    OWNER_NAME,
     PRIVILEGED_PERMISSIONS,
 )
 from orgflow.modules.accounts.models import (
@@ -36,11 +39,12 @@ from orgflow.modules.accounts.models import (
     User,
     UserRole,
 )
-from orgflow.modules.audit.interface import Actor, record
+from orgflow.modules.audit.interface import SYSTEM_ACTOR, Actor, record
 from orgflow.modules.organization.interface import branch as find_branch
 from orgflow.modules.organization.interface import department as find_department
 
 MODULE = "accounts"
+LAST_OWNER_MESSAGE = "This is the last active Owner. Give the Owner level to someone else first."
 
 
 def _error(field: str, code: str, message: str) -> dict[str, str]:
@@ -49,6 +53,18 @@ def _error(field: str, code: str, message: str) -> dict[str, str]:
 
 def _holds_org(actor: User, code: str) -> bool:
     return resolve(actor, code).all
+
+
+def holds_owner(user: User) -> bool:
+    """Whether the active account holds the active built-in Owner level."""
+    # The account's active flag is read from the database too: a request that waited
+    # for the Owner lock must see a deactivation committed in the meantime.
+    return UserRole.objects.filter(
+        user_id=user.pk,
+        user__is_active=True,
+        role__system_key=OWNER_KEY,
+        role__is_active=True,
+    ).exists()
 
 
 def require_org(actor: User, code: str) -> None:
@@ -150,7 +166,7 @@ def _clean_name(data: Mapping[str, Any], *, required: bool) -> str | None:
     name = str(data["name"] or "").strip()
     if not name or len(name) > 100:
         raise ValidationFailed(details=[_error("name", "INVALID", "1 to 100 characters.")])
-    if name.lower() == ADMINISTRATOR_NAME.lower():
+    if name.lower() in (ADMINISTRATOR_NAME.lower(), OWNER_NAME.lower()):
         raise ValidationFailed(
             details=[_error("name", "RESERVED", "This name belongs to a system role.")]
         )
@@ -346,24 +362,56 @@ def deny_self_link(actor: User, user: User) -> None:
         raise PermissionDenied("You cannot change which employee your own account is linked to.")
 
 
-def require_manageable_target(actor: User, target: User, action: str) -> None:
-    """Resetting the password of, deactivating or signing out a privileged account would let the
-    caller take over or lock out that privilege. It needs the same right as granting it: the
-    Administrator role needs ``accounts.admin_role.assign``, a role with sensitive permissions
-    needs ``accounts.role.grant_sensitive``. Acting on one's own account is not an escalation."""
+def _target_refusal(actor: User, target: User) -> tuple[str, str] | None:
+    """The reason code and message when ``actor`` may not act on ``target``'s account, else None.
+    Must run inside a transaction: an Owner target is locked with the other Owner changes and the
+    actor's own level is read again, so an Owner who lost it while waiting cannot act."""
     if actor.pk == target.pk:
-        return
+        return None
     held = UserRole.objects.filter(user=target, role__is_active=True)
+    if held.filter(role__system_key=OWNER_KEY).exists():
+        lock_owners()
+        if not holds_owner(actor):
+            return (
+                "owner_target",
+                "This account holds the Owner level; only an Owner can act on it.",
+            )
     needed: str | None = None
     if held.filter(role__system_key=ADMINISTRATOR_KEY).exists():
         needed = "accounts.admin_role.assign"
     elif held.filter(role__grants__permission__sensitive=True).exists():
         needed = "accounts.role.grant_sensitive"
     if needed is not None and not _holds_org(actor, needed):
-        _audit_denial(actor, action, "accounts.user", target.pk, "privileged_target")
-        raise PermissionDenied(
-            f"This account holds privileged access; acting on it needs {needed}."
+        return (
+            "privileged_target",
+            f"This account holds privileged access; acting on it needs {needed}.",
         )
+    return None
+
+
+@contextmanager
+def manageable_target(actor: User, target: User, action: str) -> Iterator[None]:
+    """Wrap an action on another account (reset password, deactivate, sign out). Resetting the
+    password of, deactivating or signing out a privileged account would let the caller take over
+    or lock out that privilege, so it needs the same right as granting it: the Administrator
+    role needs ``accounts.admin_role.assign``, a role with sensitive permissions needs
+    ``accounts.role.grant_sensitive``, the Owner level needs the Owner level. Acting on one's own
+    account is not an escalation. The check and the action share one transaction; a refusal is
+    audited after it ends, so the entry is kept."""
+    refusal = None
+    with transaction.atomic():
+        refusal = _target_refusal(actor, target)
+        if refusal is None:
+            yield
+    if refusal is not None:
+        _audit_denial(actor, action, "accounts.user", target.pk, refusal[0])
+        raise PermissionDenied(refusal[1])
+
+
+def require_manageable_target(actor: User, target: User, action: str) -> None:
+    """Check only (see ``manageable_target``)."""
+    with manageable_target(actor, target, action):
+        pass
 
 
 def _parse_targets(raw: Any) -> list[tuple[str, uuid.UUID, bool]]:
@@ -429,6 +477,12 @@ def _create_targets(assignment: UserRole, targets: list[tuple[str, uuid.UUID, bo
 def _assignment_rights(actor: User, role: Role) -> bool:
     """Who may assign or remove ``role`` (6 and 6a). Returns whether it is security-relevant."""
     require_org(actor, "accounts.user.assign_role")
+    if role.system_key == OWNER_KEY:
+        # The Owner level is given and taken away only by an Owner (PO decision 2026-12-19). An
+        # Owner holds every permission, so no further grant check applies.
+        if not holds_owner(actor):
+            raise PermissionDenied("Only an Owner can give or remove the Owner level.")
+        return True
     if role.is_system and not _holds_org(actor, "accounts.admin_role.assign"):
         raise PermissionDenied(
             "Assigning the Administrator role requires accounts.admin_role.assign."
@@ -443,6 +497,34 @@ def _assignment_rights(actor: User, role: Role) -> bool:
     return sensitive or role.is_system
 
 
+@transaction.atomic
+def assign_owner_as_system(email: str) -> tuple[UserRole, bool]:
+    """Bootstrap path of the Owner level (``manage.py assign_owner``): no acting user, audited as
+    the system actor at security level. Returns the assignment and whether it was new."""
+    user = User.objects.select_for_update().filter(email=email.strip().lower()).first()
+    if user is None:
+        raise NotFound("No account has this e-mail address.")
+    if not user.is_active:
+        raise StateInvalid("The account is inactive.")
+    role = _owner_role()
+    existing = UserRole.objects.filter(user=user, role=role).first()
+    if existing is not None:
+        return existing, False
+    assignment = UserRole.objects.create(user=user, role=role)
+    record(
+        module=MODULE,
+        action="role_assignment.add",
+        entity_type="accounts.userrole",
+        entity_id=assignment.pk,
+        actor=SYSTEM_ACTOR,
+        after={"user_id": user.pk, "role_id": role.pk, "role_name": role.name},
+        context={"reason": "assign_owner_command"},
+        security=True,
+    )
+    forget(user)
+    return assignment, True
+
+
 def assign_role(
     user_id: uuid.UUID | str, role_id: uuid.UUID | str, *, targets: Any = None, actor: User
 ) -> UserRole:
@@ -455,11 +537,16 @@ def assign_role(
 def _assign_role(user: User, role_id: uuid.UUID | str, targets: Any, actor: User) -> UserRole:
     role = _role(role_id)
     security = _assignment_rights(actor, role)
+    if role.system_key == OWNER_KEY:
+        lock_owners()
+        # The actor may have lost the Owner level while this call waited for the lock.
+        _assignment_rights(actor, role)
     if not role.is_active:
         raise StateInvalid("The role is inactive.")
     if not user.is_active:
         raise StateInvalid("The user is inactive.")
     parsed = _parse_targets(targets)
+    _refuse_targets_for_system_role(role, parsed)
     try:
         with transaction.atomic():
             assignment = UserRole.objects.create(user=user, role=role, assigned_by=actor)
@@ -496,6 +583,43 @@ def active_administrator_count(*, exclude_user: uuid.UUID | None = None) -> int:
     return queryset.count()
 
 
+def active_owner_count(*, exclude_user: uuid.UUID | None = None) -> int:
+    queryset = UserRole.objects.filter(role__system_key=OWNER_KEY, user__is_active=True)
+    if exclude_user is not None:
+        queryset = queryset.exclude(user_id=exclude_user)
+    return queryset.count()
+
+
+def _owner_role(*, lock: bool = False) -> Role:
+    queryset = Role.objects.select_for_update() if lock else Role.objects
+    try:
+        return queryset.get(system_key=OWNER_KEY)
+    except Role.DoesNotExist:
+        raise StateInvalid(
+            "The Owner level is missing. Run the database migrations so permissions are synced."
+        ) from None
+
+
+def lock_owners() -> None:
+    """Serialize changes that could remove the last Owner (row lock on the system role)."""
+    _owner_role(lock=True)
+
+
+def _refuse_targets_for_system_role(role: Role, parsed: list[tuple[str, uuid.UUID, bool]]) -> None:
+    """A built-in level reaches the whole organization; targets would only narrow it (also as a
+    role approver)."""
+    if parsed and role.is_system:
+        raise ValidationFailed(
+            details=[
+                _error(
+                    "targets",
+                    "NOT_ALLOWED",
+                    "A built-in access level cannot be limited to departments or branches.",
+                )
+            ]
+        )
+
+
 def lock_administrators() -> None:
     """Serialize changes that could remove the last administrator (row lock on the system role)."""
     Role.objects.select_for_update().get(pk=administrator_role().pk)
@@ -511,7 +635,13 @@ def remove_assignment(assignment_id: uuid.UUID | str, *, actor: User) -> None:
 def _remove_assignment(assignment_id: uuid.UUID | str, *, actor: User) -> None:
     assignment = _assignment(assignment_id)
     security = _assignment_rights(actor, assignment.role)
-    if assignment.role.is_system:
+    if assignment.role.system_key == OWNER_KEY:
+        lock_owners()
+        # The actor may have lost the Owner level while this call waited for the lock.
+        _assignment_rights(actor, assignment.role)
+        if assignment.user.is_active and active_owner_count(exclude_user=assignment.user_id) == 0:
+            raise DependencyViolation(LAST_OWNER_MESSAGE)
+    elif assignment.role.is_system:
         lock_administrators()
         if (
             assignment.user.is_active
@@ -549,6 +679,7 @@ def _add_targets(assignment_id: uuid.UUID | str, targets: Any, *, actor: User) -
     parsed = _parse_targets(targets)
     if not parsed:
         raise ValidationFailed(details=[_error("targets", "REQUIRED", "Give at least one target.")])
+    _refuse_targets_for_system_role(assignment.role, parsed)
     _create_targets(assignment, parsed)
     record(
         module=MODULE,

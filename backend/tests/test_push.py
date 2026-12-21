@@ -167,34 +167,58 @@ def test_registering_needs_a_signed_in_user(lw: LeaveWorld) -> None:
 # --- sending ------------------------------------------------------------------------------------
 
 
-def test_a_notification_queues_one_job_and_the_message_is_minimal(
+def test_a_notification_queues_one_job_and_the_message_carries_its_text(
     lw: LeaveWorld, expo: FakeExpo
 ) -> None:
     register(lw)
-    send(lw, title="Salary slip for Maria is ready")
+    notify(
+        [lw.w.users["dina"]],
+        source_module="leave",
+        kind="leave.test",
+        title="Leave request needs approval",
+        body="Maria Khan, 3 days",
+        link="/leave/applications/1",
+    )
     jobs = push_jobs()
     assert len(jobs) == 1 and jobs[0].module == "notifications"
     assert TOKEN not in str(jobs[0].args)  # job arguments hold IDs only
+    assert "Maria" not in str(jobs[0].args)
     run_jobs()
     (message,) = expo.messages
     notification = Notification.objects.get()
     assert message["to"] == TOKEN
-    assert message["title"] == "OrgFlow" and message["body"] == "You have a new notification"
+    assert message["title"] == "Leave request needs approval"
+    assert message["body"] == "Maria Khan, 3 days"
     assert message["data"] == {
         "notification_id": str(notification.pk),
         "link": "/leave/applications/1",
     }
-    assert "Salary" not in str(message)
     assert PushDelivery.objects.get().status == "sent"
 
 
-def test_the_message_never_carries_the_title_and_the_setting_is_gone(
+def test_expo_text_is_trimmed_and_messaging_keeps_a_content_free_body(
     lw: LeaveWorld, expo: FakeExpo
 ) -> None:
     register(lw)
-    send(lw, title="Leave approved for Maria Khan")
+    notify([lw.w.users["dina"]], source_module="leave", kind="k", title="T" * 150, body="B" * 400)
+    notify(
+        [lw.w.users["dina"]],
+        source_module="leave",  # messaging is not enabled in this world; the kind decides
+        kind="messaging.message",
+        title="New message in Sales",
+        body="secret message text",
+    )
+    send(lw, title="No body here")
     run_jobs()
-    assert "Maria" not in str(expo.messages) and "Leave approved" not in str(expo.messages)
+    by_title = {m["title"][:3]: m for m in expo.messages}
+    assert len(by_title["TTT"]["title"]) == push.TITLE_LIMIT
+    assert len(by_title["TTT"]["body"]) == push.BODY_LIMIT
+    assert by_title["New"]["body"] == push.MESSAGING_BODY
+    assert by_title["No "]["body"] == push.EMPTY_BODY
+    assert "secret" not in str(expo.messages)
+
+
+def test_the_setting_for_titles_is_gone(lw: LeaveWorld, expo: FakeExpo) -> None:
     admin = lw.client("alice")
     lw.grant(
         "alice",
@@ -580,3 +604,10 @@ def test_deactivating_the_account_switches_the_device_off_when_a_notification_is
     account_services.deactivate_user(lw.w.users["dina"].pk, actor=SYSTEM_ACTOR)
     run_jobs()
     assert expo.messages == [] and PushDevice.objects.get().is_active is False
+
+
+def test_push_text_for_messaging_source_is_content_free() -> None:
+    note = Notification(
+        source_module="messaging", kind="other", title="New message in Sales", body="secret"
+    )
+    assert push.push_text(note) == ("New message in Sales", push.MESSAGING_BODY)

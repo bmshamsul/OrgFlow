@@ -19,6 +19,8 @@ import { Button, ErrorText, Txt, useTheme } from "../ui";
 
 export const HR_DOCUMENT_PURPOSE = "hr.document";
 export const HR_FIELD_PURPOSE = "hr.field_file";
+/** A document the employee uploads because HR asked for it (no HR permission needed). */
+export const HR_REQUEST_PURPOSE = "hr.request_document";
 
 export function FileInput({
   label,

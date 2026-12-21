@@ -21,6 +21,21 @@ urlpatterns = [
         api.DepartmentReactivateView.as_view(),
         name="department-reactivate",
     ),
+    path(
+        "reports/departments",
+        api.DepartmentReportChoicesView.as_view(),
+        name="report-departments",
+    ),
+    path(
+        "reports/departments/<str:department_id>",
+        api.DepartmentReportView.as_view(),
+        name="report-department",
+    ),
+    path(
+        "reports/departments/<str:department_id>/export",
+        api.DepartmentReportExportView.as_view(),
+        name="report-department-export",
+    ),
     path("branches", api.BranchListView.as_view(), name="branches"),
     path("branches/<str:branch_id>", api.BranchDetailView.as_view(), name="branch-detail"),
     path(

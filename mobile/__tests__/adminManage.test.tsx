@@ -224,7 +224,10 @@ describe("organization settings", () => {
   });
 
   it("is read-only with only the view permission", async () => {
-    server.me = meBody({ modules, permissions: { "organization.profile.view": all } });
+    server.me = meBody({
+      modules,
+      permissions: { "organization.profile.view": all, "people.employee.view": ["reports"] },
+    });
     await openArea("admin-organization");
     await screen.findByText("Example Ltd");
     expect(screen.queryByTestId("org-save")).toBeNull();
@@ -401,6 +404,21 @@ describe("users", () => {
     expect(fake.calls("POST", /\/link-employee$/)[0]?.body).toEqual({ employee_id: null });
   });
 
+  it("reads every page: a permission after the first hundred can still be chosen", async () => {
+    fake.permissions = Array.from({ length: 126 }, (_, i) => ({
+      code: `m.thing${String(i).padStart(3, "0")}.view`,
+      description: `Thing ${i}`,
+      sensitive: false,
+    }));
+    await openArea("admin-users");
+    await fireEvent.press(await screen.findByTestId("user-omar@example.invalid"));
+    await fireEvent.press(await screen.findByTestId("effective-permission"));
+    await fireEvent.changeText(await screen.findByTestId("picker-effective-search"), "thing125");
+    await fireEvent.press(await screen.findByTestId("picker-effective-option-m.thing125.view"));
+    expect(await screen.findByTestId("effective-result")).toBeTruthy();
+    expect(fake.calls("GET", /\/permissions\?.*page=2/).length).toBeGreaterThan(0);
+  });
+
   it("gives an access level and checks what the account can reach", async () => {
     fake.permissions = [
       { code: "people.employee.view", description: "View employees", sensitive: false },
@@ -469,6 +487,30 @@ describe("access levels", () => {
     expect(screen.getByTestId("role-count-Administrator")).toHaveTextContent("1 person");
     expect(screen.getByTestId("role-count-Old level")).toHaveTextContent("Nobody yet");
     expect(screen.getByText("System")).toBeTruthy();
+  });
+
+  it("shows the Owner level as a built-in card and a read-only page", async () => {
+    fake.roles.push({
+      id: "r-owner",
+      name: "Owner",
+      description: "Everything, across the whole organization.",
+      is_system: true,
+      system_key: "owner",
+      is_active: true,
+      grants: [{ permission: "payroll.salary.view", scope: "organization" }],
+      active_holders: 2,
+    });
+    await openArea("admin-roles");
+    expect(await screen.findByTestId("role-count-Owner")).toHaveTextContent("2 people");
+    expect(screen.getByText("Built in")).toBeTruthy();
+    expect(screen.getByText("Everything, across the whole organization.")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("role-Owner"));
+    expect(await screen.findByTestId("role-summary")).toHaveTextContent(
+      /Everything, across the whole organization\. This level cannot be edited/,
+    );
+    expect(screen.getByTestId("owner-holders")).toHaveTextContent("2 people");
+    expect(screen.queryByTestId("role-save")).toBeNull();
+    expect(screen.queryByTestId("role-name")).toBeNull();
   });
 
   it("creates an access level from the HR template", async () => {

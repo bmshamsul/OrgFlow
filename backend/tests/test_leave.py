@@ -556,10 +556,21 @@ def test_seed_demo_leave_creates_types_and_holidays_once_and_enables_nothing(db:
     assert types["Sick"].annual_days == D("14") and types["Casual"].allows_half_day
     assert not types["Unpaid"].paid
     year = dt.date.today().year
-    assert Holiday.objects.count() == 4 and all(h.date.year == year for h in Holiday.objects.all())
+    # The Bangladesh public holidays of this and of next year.
+    assert {h.date.year for h in Holiday.objects.all()} == {year, year + 1}
+    names = set(Holiday.objects.values_list("name", flat=True))
+    assert {
+        "Independence Day",
+        "Victory Day",
+        "May Day",
+        "Pohela Boishakh (Bengali New Year)",
+    } <= names
+    assert Holiday.objects.filter(date=dt.date(year + 1, 3, 26)).exists()
+    holidays = Holiday.objects.count()
+    assert holidays >= 12
     assert not current().state.is_module_enabled("leave")
     call_command("seed_demo_leave", stdout=out)  # tables are not empty: nothing more is created
-    assert LeaveType.objects.count() == 4 and Holiday.objects.count() == 4
+    assert LeaveType.objects.count() == 4 and Holiday.objects.count() == holidays
     assert "Created 0 leave types and 0 holidays" in out.getvalue()
 
 

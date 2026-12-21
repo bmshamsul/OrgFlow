@@ -13,6 +13,7 @@ import {
   server,
   startMockServer,
   withLeave,
+  findNav,
 } from "./test-utils";
 
 startMockServer();
@@ -48,7 +49,7 @@ describe("navigation", () => {
   it("shows Leave and Approvals only while Leave is on and the person may use them", async () => {
     server.use(meHandler(withLeave(APPLY)), ...background(0, 2));
     renderApp("/");
-    const nav = await screen.findByRole("navigation", { name: "Main navigation" });
+    const nav = await findNav();
     expect(within(nav).getByRole("link", { name: "My leave" })).toBeTruthy();
     expect(within(nav).getByRole("link", { name: "Approvals" })).toBeTruthy();
     expect(within(nav).queryByRole("link", { name: "Team leave" })).toBeNull();
@@ -66,7 +67,7 @@ describe("navigation", () => {
     me.modules = me.modules.filter((m) => m.key !== "leave");
     server.use(meHandler(me), ...background());
     renderApp("/");
-    const nav = await screen.findByRole("navigation", { name: "Main navigation" });
+    const nav = await findNav();
     expect(within(nav).queryByRole("link", { name: "My leave" })).toBeNull();
     expect(within(nav).queryByRole("link", { name: "Approvals" })).toBeNull();
   });
@@ -80,7 +81,7 @@ describe("navigation", () => {
     );
     server.use(meHandler(me), ...background());
     renderApp("/");
-    const nav = await screen.findByRole("navigation", { name: "Main navigation" });
+    const nav = await findNav();
     expect(within(nav).queryByRole("link", { name: "Approvals" })).toBeNull();
   });
 
@@ -90,7 +91,7 @@ describe("navigation", () => {
       ...background(),
     );
     renderApp("/");
-    const nav = await screen.findByRole("navigation", { name: "Main navigation" });
+    const nav = await findNav();
     expect(within(nav).getByRole("link", { name: "Approval workflows" })).toBeTruthy();
   });
 });
@@ -1094,6 +1095,34 @@ describe("request leave", () => {
   });
 });
 
+describe("the attachment limit", () => {
+  it("shows the server's limit and refuses a larger file before uploading", async () => {
+    let posted = false;
+    server.use(
+      meHandler(withLeave(APPLY)),
+      ...background(),
+      http.get("*/api/v1/leave/types", () =>
+        HttpResponse.json([TYPE({ id: "t2", name: "Sick", requires_attachment: true })]),
+      ),
+      http.post("*/api/v1/files", () => {
+        posted = true;
+        return HttpResponse.json({}, { status: 201 });
+      }),
+    );
+    renderApp("/leave/request");
+    fireEvent.focus(await screen.findByRole("combobox", { name: "Leave type" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Sick" }));
+    expect(await screen.findByText(/video or audio file, up to 100 MB\./)).toBeTruthy();
+    const big = new File(["x"], "big.pdf", { type: "application/pdf" });
+    Object.defineProperty(big, "size", { value: 100 * 1024 * 1024 + 1 });
+    fireEvent.change(screen.getByLabelText("Attachment (required)"), { target: { files: [big] } });
+    expect(
+      await screen.findByText("This file is larger than 100 MB. Choose a smaller one."),
+    ).toBeTruthy();
+    expect(posted).toBe(false);
+  });
+});
+
 describe("one application", () => {
   it("shows the details of mine and links to its approval", async () => {
     server.use(
@@ -1995,5 +2024,20 @@ describe("superiors and notices", () => {
       expect(sent!.notice_only_role_ids).toEqual(["ro1"]);
       expect(await screen.findByText("Workflow saved")).toBeTruthy();
     });
+  });
+});
+
+describe("print / PDF", () => {
+  it("opens my leave application as a PDF in the viewer", async () => {
+    server.use(
+      meHandler(withLeave(APPLY)),
+      ...background(),
+      http.get("*/api/v1/leave/me/applications/a1", () => HttpResponse.json(APPLICATION())),
+    );
+    renderApp("/leave/applications/a1");
+    fireEvent.click(await screen.findByRole("button", { name: "Print / PDF" }));
+    expect((await screen.findByTitle(/^leave-application-.*\.pdf$/)).getAttribute("src")).toBe(
+      "/api/v1/leave/me/applications/a1/pdf",
+    );
   });
 });

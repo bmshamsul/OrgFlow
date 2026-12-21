@@ -7,20 +7,55 @@ import { Loading } from "./components/ui";
 import { can } from "./permissions";
 import { AuditLog, LoginHistory } from "./pages/Audit";
 import { JobsPage } from "./pages/Jobs";
+import { PrintDesignsPage } from "./pages/PrintDesigns";
 import { ForcedPasswordChange, ForgotPassword, Login, ResetPassword } from "./pages/Auth";
 import { EmployeeCreate, EmployeeDetail, EmployeeList } from "./pages/Employees";
 import { ApprovalDetail, ApprovalsPage } from "./pages/Approvals";
 import { ApprovalWorkflowsPage } from "./pages/ApprovalWorkflows";
 import { CorrectionPage, MyAttendance } from "./pages/Attendance";
 import { AttendanceSettings } from "./pages/AttendanceAdmin";
+import { DepartmentReport } from "./pages/DepartmentReport";
+import { EmployeeReport } from "./pages/EmployeeReport";
+import { ReportsHub } from "./pages/Reports";
 import { AttendanceReport } from "./pages/AttendanceReport";
 import { TeamAttendance } from "./pages/AttendanceTeam";
 import { LeaveApplicationPage, LeaveRequest, MyLeave } from "./pages/Leave";
 import { HrSettings } from "./pages/HrSettings";
-import { MyHr } from "./pages/MyHr";
+import { MyHrRoute } from "./pages/MyHr";
 import { LeaveSettings } from "./pages/LeaveAdmin";
 import { LeaveReport } from "./pages/LeaveReport";
 import { TeamLeave } from "./pages/LeaveTeam";
+import { FormEditor, FormsManage } from "./pages/FormsAdmin";
+import { FillForm, FormsPage, SubmissionPage, SubmissionsPage } from "./pages/Forms";
+import { MyPayslips, PayslipPage } from "./pages/MyPayslips";
+import { ProjectPage, ProjectReport, ProjectsPage } from "./pages/Projects";
+import { MyRequisitions, RequisitionEdit, RequisitionPage } from "./pages/Requisitions";
+import { RequisitionReport, TeamRequisitions } from "./pages/RequisitionsTeam";
+import { RequisitionTypes } from "./pages/RequisitionTypes";
+import { MyTasks, TaskPage } from "./pages/Tasks";
+import { TaskReport, TeamTasks } from "./pages/TasksTeam";
+import { ExpenseEdit, ExpensePage, MyExpenses } from "./pages/Expenses";
+import { Payments, TeamExpenses } from "./pages/ExpensesTeam";
+import { AdvancePage, MyAdvances, TeamAdvances } from "./pages/FinanceAdvances";
+import { BudgetPage, BudgetsPage } from "./pages/FinanceBudgets";
+import { FinanceReports } from "./pages/FinanceReports";
+import { FinanceSettings } from "./pages/FinanceSettings";
+import { PartiesPage, PartyPage } from "./pages/SalesParties";
+import { DocumentEditor } from "./pages/SalesEditor";
+import { InvoicePage, InvoicesPage } from "./pages/SalesInvoices";
+import { QuotationPage, QuotationsPage } from "./pages/SalesQuotations";
+import { SalesReports } from "./pages/SalesReports";
+import { SalesSettingsPage } from "./pages/SalesSettings";
+import { AnnouncementEditor, AnnouncementPage, AnnouncementsPage } from "./pages/Announcements";
+import { CalendarPage, EventEditor, EventPage } from "./pages/Calendar";
+import { DocumentPage, DocumentsPage } from "./pages/Documents";
+import { MessagesPage, ReportedMessagesPage } from "./pages/Messages";
+import { PayrollHome } from "./pages/PayrollHome";
+import { PayrollImports } from "./pages/PayrollImports";
+import { PayrollInputs } from "./pages/PayrollInputs";
+import { PayrollReports } from "./pages/PayrollReports";
+import { PayrollRunPage, PayrollRuns } from "./pages/PayrollRuns";
+import { PayrollSettings } from "./pages/PayrollSettings";
 import { ModulesPage } from "./pages/Modules";
 import { NotificationsPage } from "./pages/Notifications";
 import { OrganizationPage } from "./pages/Organization";
@@ -71,12 +106,85 @@ function AppRoutes() {
             </Guard>
           }
         />
+        <Route path="reports" element={<ReportsHub />} />
+        <Route path="reports/employees" element={<EmployeeReport />} />
+        <Route path="reports/departments" element={<DepartmentReport />} />
         <Route path="attendance" element={<MyAttendance />} />
         <Route path="attendance/team" element={<TeamAttendance />} />
         <Route path="attendance/report" element={<AttendanceReport />} />
         <Route path="attendance/settings" element={<AttendanceSettings />} />
         <Route path="attendance/corrections/:id" element={<CorrectionPage />} />
-        <Route path="my-hr" element={<MyHr />} />
+        <Route path="payroll" element={<PayrollHome />} />
+        <Route path="payroll/inputs" element={<PayrollInputs />} />
+        <Route path="payroll/imports" element={<PayrollImports />} />
+        <Route path="payroll/runs" element={<PayrollRuns />} />
+        <Route path="payroll/runs/:id" element={<PayrollRunPage />} />
+        <Route path="payroll/reports" element={<PayrollReports />} />
+        <Route path="payroll/settings" element={<PayrollSettings />} />
+        <Route path="payroll/payslips" element={<MyPayslips />} />
+        <Route path="payroll/payslips/:id" element={<PayslipPage />} />
+        <Route path="requisitions" element={<MyRequisitions />} />
+        <Route path="requisitions/new" element={<RequisitionEdit />} />
+        <Route path="requisitions/team" element={<TeamRequisitions />} />
+        <Route path="requisitions/report" element={<RequisitionReport />} />
+        <Route path="requisitions/settings" element={<RequisitionTypes />} />
+        <Route path="requisitions/:id" element={<RequisitionPage />} />
+        <Route path="requisitions/:id/edit" element={<RequisitionEdit />} />
+        <Route path="tasks" element={<MyTasks />} />
+        <Route path="tasks/team" element={<TeamTasks />} />
+        <Route path="tasks/report" element={<TaskReport />} />
+        <Route path="tasks/:id" element={<TaskPage />} />
+        <Route path="projects" element={<ProjectsPage />} />
+        <Route path="projects/report" element={<ProjectReport />} />
+        <Route path="projects/:id" element={<ProjectPage />} />
+        <Route path="forms" element={<FormsPage />} />
+        <Route path="forms/submissions" element={<SubmissionsPage />} />
+        <Route path="forms/submissions/:id" element={<SubmissionPage own={false} />} />
+        <Route path="forms/my/:id" element={<SubmissionPage own />} />
+        <Route path="forms/manage" element={<FormsManage />} />
+        <Route path="forms/manage/new" element={<FormEditor />} />
+        <Route path="forms/manage/:id" element={<FormEditor />} />
+        <Route path="forms/:id/fill" element={<FillForm />} />
+        <Route path="finance/expenses" element={<MyExpenses />} />
+        <Route path="finance/expenses/new" element={<ExpenseEdit />} />
+        <Route path="finance/expenses/team" element={<TeamExpenses />} />
+        <Route path="finance/expenses/:id" element={<ExpensePage />} />
+        <Route path="finance/expenses/:id/edit" element={<ExpenseEdit />} />
+        <Route path="finance/reimbursements" element={<Payments />} />
+        <Route path="finance/advances" element={<MyAdvances />} />
+        <Route path="finance/advances/team" element={<TeamAdvances />} />
+        <Route path="finance/advances/:id" element={<AdvancePage />} />
+        <Route path="finance/budgets" element={<BudgetsPage />} />
+        <Route path="finance/budgets/:id" element={<BudgetPage />} />
+        <Route path="finance/reports" element={<FinanceReports />} />
+        <Route path="finance/settings" element={<FinanceSettings />} />
+        <Route path="sales/customers" element={<PartiesPage />} />
+        <Route path="sales/customers/:id" element={<PartyPage />} />
+        <Route path="sales/quotations" element={<QuotationsPage />} />
+        <Route path="sales/quotations/new" element={<DocumentEditor kind="quotation" />} />
+        <Route path="sales/quotations/:id" element={<QuotationPage />} />
+        <Route path="sales/quotations/:id/edit" element={<DocumentEditor kind="quotation" />} />
+        <Route path="sales/invoices" element={<InvoicesPage />} />
+        <Route path="sales/invoices/new" element={<DocumentEditor kind="invoice" />} />
+        <Route path="sales/invoices/:id" element={<InvoicePage />} />
+        <Route path="sales/invoices/:id/edit" element={<DocumentEditor kind="invoice" />} />
+        <Route path="sales/reports" element={<SalesReports />} />
+        <Route path="sales/settings" element={<SalesSettingsPage />} />
+        <Route path="announcements" element={<AnnouncementsPage />} />
+        <Route path="announcements/new" element={<AnnouncementEditor />} />
+        <Route path="announcements/:id" element={<AnnouncementPage />} />
+        <Route path="announcements/:id/edit" element={<AnnouncementEditor />} />
+        <Route path="messaging" element={<MessagesPage />} />
+        <Route path="messaging/reports" element={<ReportedMessagesPage />} />
+        <Route path="messaging/:id" element={<MessagesPage />} />
+        <Route path="documents" element={<DocumentsPage />} />
+        <Route path="documents/folders/:id" element={<DocumentsPage />} />
+        <Route path="documents/documents/:id" element={<DocumentPage />} />
+        <Route path="calendar" element={<CalendarPage />} />
+        <Route path="calendar/events/new" element={<EventEditor />} />
+        <Route path="calendar/events/:id" element={<EventPage />} />
+        <Route path="calendar/events/:id/edit" element={<EventEditor />} />
+        <Route path="my-hr" element={<MyHrRoute />} />
         <Route path="settings/hr" element={<HrSettings />} />
         <Route path="leave" element={<MyLeave />} />
         <Route path="leave/request" element={<LeaveRequest />} />
@@ -205,6 +313,14 @@ function AppRoutes() {
           element={
             <Guard permission="audit.log.view">
               <AuditLog />
+            </Guard>
+          }
+        />
+        <Route
+          path="settings/print"
+          element={
+            <Guard permission="printing.design.manage">
+              <PrintDesignsPage />
             </Guard>
           }
         />

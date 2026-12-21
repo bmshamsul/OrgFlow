@@ -102,6 +102,14 @@ def enqueue(
 # --- claiming and running -----------------------------------------------------------------------
 
 
+def has_open_job(lock: str) -> bool:
+    """Whether a job with this lock is still queued or running (a finished, failed or skipped job
+    is not). Lets a module notice that the work it waits for will never complete."""
+    return Job.objects.filter(
+        lock=lock, status__in=[Job.Status.QUEUED, Job.Status.RUNNING]
+    ).exists()
+
+
 def claim(*, now: dt.datetime | None = None) -> Job | None:
     """Mark the oldest due job running and return it, or ``None`` when nothing is due.
 
@@ -313,6 +321,18 @@ DUE_TOO_LONG = dt.timedelta(minutes=10)
 HEARTBEAT_TOO_OLD = dt.timedelta(minutes=5)
 
 
+def _active_periodic() -> list[registry.TaskSpec]:
+    """Periodic tasks of modules and features that are on (the others are left inert)."""
+    found = []
+    for spec in registry.periodic_tasks():
+        try:
+            ensure_enabled(spec.module, spec.feature)
+        except (ModuleDisabled, FeatureDisabled):
+            continue
+        found.append(spec)
+    return found
+
+
 def health(*, now: dt.datetime | None = None) -> dict[str, Any]:
     """Counts for the health report (background-jobs.md section 3) and what looks wrong: a job
     that was due long ago and still waits (no worker is taking jobs), a running job whose
@@ -331,6 +351,15 @@ def health(*, now: dt.datetime | None = None) -> dict[str, Any]:
         status=Job.Status.FAILED, finished_at__gte=moment - dt.timedelta(hours=24)
     ).count()
     waiting_for = (moment - oldest_due) if oldest_due is not None else None
+    # The worker schedules every periodic task when it is due, so a recent scheduling time shows a
+    # live worker even when no job waits. ``scheduled_ago_seconds`` is None before the first run.
+    periodic = _active_periodic()
+    last = (
+        PeriodicRun.objects.order_by("-last_enqueued_at")
+        .values_list("last_enqueued_at", flat=True)
+        .first()
+    )
+    shortest = min((t.every for t in periodic if t.every), default=None)
     problems: list[str] = []
     if waiting_for is not None and waiting_for > DUE_TOO_LONG:
         problems.append(
@@ -341,7 +370,23 @@ def health(*, now: dt.datetime | None = None) -> dict[str, Any]:
         problems.append(f"{stale} running job(s) have not sent a heartbeat for 5 minutes")
     if failed:
         problems.append(f"{failed} job(s) failed in the last 24 hours (see Background jobs)")
+    scheduled_ago = int((moment - last).total_seconds()) if last else None
+    expected = max(shortest * 3, dt.timedelta(minutes=15)) if shortest else None
+    worker_problem = ""
+    if (
+        periodic
+        and expected
+        and (scheduled_ago is None or scheduled_ago > expected.total_seconds())
+    ):
+        worker_problem = (
+            "the worker has not scheduled its periodic tasks "
+            + ("yet" if scheduled_ago is None else f"for {scheduled_ago // 60} minutes")
+            + " (is orgflow-worker running?)"
+        )
     return {
+        "periodic_tasks": len(periodic),
+        "scheduled_ago_seconds": scheduled_ago,
+        "worker_problem": worker_problem,
         "queued": queued.count(),
         "running": running.count(),
         "failed_24h": failed,

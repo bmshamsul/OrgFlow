@@ -22,7 +22,8 @@ import {
 import { callingCountries, formatPhone } from "../phone";
 import { t } from "../strings";
 import { Combobox } from "./Combobox";
-import { downloadFrom, TextArea } from "./LeaveBits";
+import { FileItem } from "./FileViewer";
+import { TextArea } from "./LeaveBits";
 import { PhoneField } from "./PhoneField";
 import { Button, Checkbox, SearchField, TextField } from "./ui";
 
@@ -30,6 +31,8 @@ export const MANY_CHOICES = 7;
 export const FIELD_FILE_PURPOSE = "hr.field_file";
 
 type Props = {
+  /** Where an uploaded file of a ``file`` field is stored (default: HR field files). */
+  filePurpose?: string;
   field: HrFieldDef;
   value: DraftValue | undefined;
   onChange: (value: DraftValue) => void;
@@ -37,7 +40,14 @@ type Props = {
   disabled?: boolean;
 };
 
-export function DynamicField({ field, value, onChange, error, disabled = false }: Props) {
+export function DynamicField({
+  field,
+  value,
+  onChange,
+  error,
+  disabled = false,
+  filePurpose,
+}: Props) {
   const hint = field.help_text || undefined;
   const common = {
     label: field.label,
@@ -116,7 +126,9 @@ export function DynamicField({ field, value, onChange, error, disabled = false }
     case "country":
       return <CountryField {...props(field, value, onChange, error, disabled)} />;
     case "file":
-      return <FileField {...props(field, value, onChange, error, disabled)} />;
+      return (
+        <FileField {...props(field, value, onChange, error, disabled)} filePurpose={filePurpose} />
+      );
     default:
       return (
         <TextField
@@ -406,12 +418,12 @@ export function FileChooser({
   );
 }
 
-function FileField({ field, value, onChange, error, disabled }: Props) {
+function FileField({ field, value, onChange, error, disabled, filePurpose }: Props) {
   return (
     <FileChooser
       label={field.label}
       hint={field.help_text || undefined}
-      purpose={FIELD_FILE_PURPOSE}
+      purpose={filePurpose ?? FIELD_FILE_PURPOSE}
       value={value && typeof value === "object" && !Array.isArray(value) ? value : null}
       onChange={onChange}
       error={error}
@@ -468,28 +480,7 @@ export function FieldValue({ item }: { item: ProfileItem }) {
 }
 
 export function FileLink({ file }: { file: StoredFile }) {
-  const [failed, setFailed] = useState(false);
-  return (
-    <>
-      <button
-        type="button"
-        className="link-button"
-        onClick={() => {
-          setFailed(false);
-          downloadFrom(`/api/v1/files/${file.id}`, file.name).catch(() => setFailed(true));
-        }}
-      >
-        <Paperclip size={14} aria-hidden="true" />
-        {file.name}
-        <span className="muted"> ({sizeText(file.size)})</span>
-      </button>
-      {failed ? (
-        <small role="alert" className="field-error">
-          {t("downloadFailed")}
-        </small>
-      ) : null}
-    </>
-  );
+  return <FileItem file={file} />;
 }
 
 /** A label that marks a private field with a lock (the lock has a text for screen readers). */

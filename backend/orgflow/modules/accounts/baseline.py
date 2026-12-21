@@ -8,6 +8,12 @@ Administrator role equals ``ADMINISTRATOR_BASELINE`` exactly and that every perm
 
 ADMINISTRATOR_KEY = "administrator"
 ADMINISTRATOR_NAME = "Administrator"
+# The built-in Owner access level (PO decision 2026-12-19): holds every registered permission at
+# organization scope. It is the explicit way to give one person everything; the Administrator
+# baseline above is unchanged.
+OWNER_KEY = "owner"
+OWNER_NAME = "Owner"
+OWNER_DESCRIPTION = "Everything, across the whole organization."
 BASELINE_VERSION = 1
 
 ADMINISTRATOR_BASELINE: tuple[str, ...] = (
@@ -42,6 +48,8 @@ ADMINISTRATOR_BASELINE: tuple[str, ...] = (
     "modules.config.manage",
     # Approval workflows (levels and approvers; no business data, P2-A)
     "approvals.workflow.manage",
+    # The company print design (logo, header, footer, look; samples only, no business data)
+    "printing.design.manage",
     # Audit and operations
     "audit.log.view",
     "audit.login_history.view",
@@ -72,9 +80,26 @@ ORGANIZATION_ONLY: frozenset[str] = frozenset(
         "accounts.sensitive_access.view",
         "modules.config.manage",
         "approvals.workflow.manage",
+        "printing.design.manage",
         "hr.field.manage",
         "attendance.shift.manage",
         "attendance.settings.manage",
+        "payroll.component.manage",
+        "payroll.structure.manage",
+        "payroll.run.process",
+        "payroll.run.finalize",
+        "payroll.import.manage",
+        "requisitions.type.manage",
+        "finance.category.manage",
+        "sales.party.view",
+        "sales.party.manage",
+        "sales.item.manage",
+        "sales.tax.manage",
+        "sales.settings.manage",
+        "forms.form.manage",
+        "messaging.admin.moderate",
+        "documents.admin.manage",
+        "calendar.organization.manage",
         "audit.log.view",
         "audit.login_history.view",
         "jobs.failed.view",

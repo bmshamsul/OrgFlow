@@ -270,8 +270,8 @@ class UserDeactivateView(_UserAction):
     )
     def post(self, request: Request, user_id: str) -> Response:
         target = self.target(request, "accounts.user.activate", user_id)
-        roles.require_manageable_target(acting_user(request), target, "user.deactivate")
-        services.deactivate_user(target.pk, actor=actor(request))
+        with roles.manageable_target(acting_user(request), target, "user.deactivate"):
+            services.deactivate_user(target.pk, actor=actor(request))
         return Response(user_body(User.objects.select_related("employee").get(pk=target.pk)))
 
 
@@ -286,7 +286,8 @@ class UserActivateView(_UserAction):
     )
     def post(self, request: Request, user_id: str) -> Response:
         target = self.target(request, "accounts.user.activate", user_id)
-        services.reactivate_user(target.pk, actor=actor(request))
+        with roles.manageable_target(acting_user(request), target, "user.activate"):
+            services.reactivate_user(target.pk, actor=actor(request))
         return Response(user_body(User.objects.select_related("employee").get(pk=target.pk)))
 
 
@@ -301,8 +302,8 @@ class UserResetPasswordView(_UserAction):
     )
     def post(self, request: Request, user_id: str) -> Response:
         target = self.target(request, "accounts.user.reset_password", user_id)
-        roles.require_manageable_target(acting_user(request), target, "user.reset_password")
-        result = services.admin_reset_password(target.pk, actor=actor(request))
+        with roles.manageable_target(acting_user(request), target, "user.reset_password"):
+            result = services.admin_reset_password(target.pk, actor=actor(request))
         user = User.objects.select_related("employee").get(pk=target.pk)
         return Response(
             {"user": user_body(user), "temporary_password": result.temporary_password},
@@ -343,8 +344,7 @@ class UserRevokeSessionsView(_UserAction):
     )
     def post(self, request: Request, user_id: str) -> Response:
         target = self.target(request, "accounts.session.revoke", user_id)
-        roles.require_manageable_target(acting_user(request), target, "session.revoke_all")
-        with transaction.atomic():
+        with roles.manageable_target(acting_user(request), target, "session.revoke_all"):
             count = sessions.revoke_all(target, reason="revoked_by_administrator")
             record(
                 module="accounts",
@@ -426,6 +426,7 @@ _Role = inline_serializer(
         "name": serializers.CharField(),
         "description": serializers.CharField(),
         "is_system": serializers.BooleanField(),
+        "system_key": serializers.CharField(allow_null=True, required=False),
         "is_active": serializers.BooleanField(),
         "grants": _Grant.__class__(many=True),
         "active_holders": serializers.IntegerField(),
@@ -466,6 +467,7 @@ def role_body(r: Role) -> dict[str, Any]:
         "name": r.name,
         "description": r.description,
         "is_system": r.is_system,
+        "system_key": r.system_key,
         "is_active": r.is_active,
         "grants": [{"permission": c, "scope": s} for c, s in grants],
         "active_holders": holders,
@@ -630,6 +632,7 @@ _Assignment = inline_serializer(
                 "id": serializers.UUIDField(),
                 "name": serializers.CharField(),
                 "is_system": serializers.BooleanField(),
+                "system_key": serializers.CharField(allow_null=True, required=False),
             },
         ),
         "targets": _Target.__class__(many=True),
@@ -650,7 +653,12 @@ def assignment_body(a: UserRole) -> dict[str, Any]:
     return {
         "id": a.pk,
         "user_id": a.user_id,
-        "role": {"id": a.role.pk, "name": a.role.name, "is_system": a.role.is_system},
+        "role": {
+            "id": a.role.pk,
+            "name": a.role.name,
+            "is_system": a.role.is_system,
+            "system_key": a.role.system_key,
+        },
         "targets": [
             {
                 "id": t.pk,

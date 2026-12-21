@@ -1,0 +1,132 @@
+"""Optional input sources for payroll, asked of the modules that know.
+
+Payroll never imports Attendance or Leave (BR-40, BR-50). A module that can tell payroll something
+registers a provider through ``orgflow.modules.payroll.interface``; payroll asks every provider
+whose module and feature are enabled. With none enabled payroll still works, from manual entries
+and imports. This is the same pattern as the approvals availability providers.
+
+* attendance source: ``provider(employee_ids, start, end)`` -> ``{employee_id: {field: value}}``
+  with any of ``present_days``, ``absent_days``, ``overtime_hours``, ``late_count``.
+* unpaid leave source: ``provider(employee_ids, start, end)`` -> ``{employee_id: days}``.
+* holiday source: ``provider(start, end)`` -> the holiday dates between the two dates.
+"""
+
+import datetime as dt
+import logging
+import uuid
+from collections.abc import Callable, Collection, Mapping
+from dataclasses import dataclass
+from decimal import Decimal
+from typing import Any
+
+from orgflow.modules.modules.interface import current
+
+logger = logging.getLogger("orgflow.payroll")
+
+AttendanceSource = Callable[
+    [Collection[uuid.UUID], dt.date, dt.date], Mapping[uuid.UUID, Mapping[str, Any]]
+]
+UnpaidLeaveSource = Callable[[Collection[uuid.UUID], dt.date, dt.date], Mapping[uuid.UUID, Decimal]]
+HolidaySource = Callable[[dt.date, dt.date], set[dt.date]]
+
+
+@dataclass(frozen=True)
+class _Registered:
+    module: str
+    feature: str | None
+    provider: Callable[..., Any]
+
+
+_attendance: dict[str, _Registered] = {}
+_unpaid_leave: dict[str, _Registered] = {}
+_holidays: dict[str, _Registered] = {}
+
+
+def _register(
+    store: dict[str, _Registered], module: str, provider: Any, feature: str | None
+) -> None:
+    if module not in current().registry:
+        raise ValueError(f"module {module!r} is not registered")
+    store[module] = _Registered(module, feature, provider)
+
+
+def register_attendance_source(
+    module: str, provider: AttendanceSource, *, feature: str | None = None
+) -> None:
+    """One per module; a second call replaces the first."""
+    _register(_attendance, module, provider, feature)
+
+
+def register_unpaid_leave_source(
+    module: str, provider: UnpaidLeaveSource, *, feature: str | None = None
+) -> None:
+    _register(_unpaid_leave, module, provider, feature)
+
+
+def register_holiday_source(
+    module: str, provider: HolidaySource, *, feature: str | None = None
+) -> None:
+    _register(_holidays, module, provider, feature)
+
+
+def _enabled(entry: _Registered) -> bool:
+    state = current().state
+    if not state.is_module_enabled(entry.module):
+        return False
+    return entry.feature is None or state.is_feature_enabled(entry.feature)
+
+
+def _each(store: dict[str, _Registered]) -> list[_Registered]:
+    return [entry for entry in list(store.values()) if _enabled(entry)]
+
+
+def attendance_values(
+    employee_ids: Collection[uuid.UUID], start: dt.date, end: dt.date
+) -> tuple[dict[uuid.UUID, dict[str, Any]], list[str]]:
+    """Merged values from every enabled attendance source, and the modules that answered."""
+    merged: dict[uuid.UUID, dict[str, Any]] = {}
+    used: list[str] = []
+    ids = set(employee_ids)
+    for entry in _each(_attendance):
+        try:
+            found = entry.provider(ids, start, end)
+        except Exception:
+            # A failing source must not stop payroll: its values are simply absent.
+            logger.exception("payroll attendance source failed", extra={"module_key": entry.module})
+            continue
+        used.append(entry.module)
+        for employee_id, values in found.items():
+            if employee_id in ids:
+                merged.setdefault(employee_id, {}).update(values)
+    return merged, used
+
+
+def unpaid_leave_days(
+    employee_ids: Collection[uuid.UUID], start: dt.date, end: dt.date
+) -> tuple[dict[uuid.UUID, Decimal], list[str]]:
+    totals: dict[uuid.UUID, Decimal] = {}
+    used: list[str] = []
+    ids = set(employee_ids)
+    for entry in _each(_unpaid_leave):
+        try:
+            found = entry.provider(ids, start, end)
+        except Exception:
+            logger.exception(
+                "payroll unpaid-leave source failed", extra={"module_key": entry.module}
+            )
+            continue
+        used.append(entry.module)
+        for employee_id, days in found.items():
+            if employee_id in ids:
+                totals[employee_id] = totals.get(employee_id, Decimal(0)) + Decimal(days)
+    return totals, used
+
+
+def holidays_between(start: dt.date, end: dt.date) -> set[dt.date]:
+    found: set[dt.date] = set()
+    for entry in _each(_holidays):
+        try:
+            found |= set(entry.provider(start, end))
+        except Exception:
+            logger.exception("payroll holiday source failed", extra={"module_key": entry.module})
+    return found

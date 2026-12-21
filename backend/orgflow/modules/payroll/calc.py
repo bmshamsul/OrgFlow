@@ -1,0 +1,191 @@
+"""The payroll calculation: a pure function of one employee's snapshot (BR-54).
+
+``compute`` reads only the dictionary built by ``runs.build_snapshot`` (salary, structure lines,
+resolved inputs, days, adjustments), so a run can always be recomputed from what it stored and a
+change to a structure or salary after the run never reaches a past payslip.
+
+Rules (docs/planning/phase-3-implementation-plan.md section 3):
+
+* Monthly pay. ``basic`` is the monthly basic salary; every amount is rounded half up to 2
+  decimals, line by line (never rounded again when summed).
+* Pro rata: a person who joined or left inside the month is paid for the calendar days of
+  employment in it (``employed / calendar`` days); fixed amounts and percentages of basic are
+  scaled by that fraction, while per-day and per-hour amounts are not (they count real days).
+* Working days: the days of the month that are not weekly off days (and not holidays while Leave
+  provides them). The daily rate is ``basic / working days of the whole month``; for a person
+  employed part of the month it is the pro-rata basic over their working days, so no number of
+  unpaid days takes more than the pro-rata basic.
+* Unpaid leave reduces salary: through a ``per_unpaid_day`` component, or, when the employee's
+  lines have none, through the built-in "Unpaid leave" deduction at the daily rate.
+* No tax or statutory calculation (BR-57).
+"""
+
+from dataclasses import dataclass, field
+from decimal import ROUND_HALF_UP, Decimal
+from typing import Any
+
+ZERO = Decimal("0.00")
+BASIC_CODE = "BASIC"
+UNPAID_CODE = "UNPAID_LEAVE"
+EARNING = "earning"
+DEDUCTION = "deduction"
+
+
+def q2(value: Decimal) -> Decimal:
+    return value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+def D(value: Any) -> Decimal:  # noqa: N802
+    return Decimal(str(value))
+
+
+def money(value: Decimal) -> str:
+    return f"{value:.2f}"
+
+
+@dataclass
+class Item:
+    code: str
+    name: str
+    kind: str
+    amount: Decimal
+    basis: str = ""
+
+
+@dataclass
+class Result:
+    items: list[Item] = field(default_factory=list)
+    gross: Decimal = ZERO
+    deductions: Decimal = ZERO
+    net: Decimal = ZERO
+    working_days: Decimal = ZERO
+    days_payable: Decimal = ZERO
+    unpaid_days: Decimal = ZERO
+    absent_days: Decimal = ZERO
+    overtime_hours: Decimal = ZERO
+    warnings: list[str] = field(default_factory=list)
+
+
+def _span(employed: int, calendar: int) -> str:
+    return f" x {employed}/{calendar} days" if employed != calendar else ""
+
+
+def scaled_basic(basic: Decimal, employed: int, calendar: int) -> Decimal:
+    return basic * employed / calendar if calendar else Decimal(0)
+
+
+def compute(snap: dict[str, Any]) -> Result:
+    """The pay of one employee for one month from their snapshot."""
+    result = Result()
+    basic = D(snap["basic"])
+    days = snap["days"]
+    calendar, employed = int(days["calendar"]), int(days["employed"])
+    working_month, working_employed = int(days["working_month"]), int(days["working_employed"])
+    inputs = snap.get("inputs", {})
+    raw_unpaid = D(inputs.get("unpaid_leave_days") or 0)
+    raw_absent = D(inputs.get("absent_days") or 0)
+    overtime = D(inputs.get("overtime_hours") or 0)
+    unpaid = min(raw_unpaid, Decimal(working_employed))
+    absent = min(raw_absent, Decimal(working_employed) - unpaid)
+    if unpaid < raw_unpaid:
+        result.warnings.append("unpaid_days_capped")
+    if absent < raw_absent:
+        result.warnings.append("absent_days_capped")
+    payable = max(Decimal(working_employed) - unpaid - absent, Decimal(0))
+    sources = snap.get("sources", {})
+    if (
+        sources.get("absent_days") == "attendance"
+        and absent > 0
+        and D(inputs.get("present_days") or 0) == 0
+    ):
+        # The OrgFlow modules counted every day as absent and no day as present: the person may
+        # simply have no attendance records, which is not the same as being absent.
+        result.warnings.append("no_attendance_records")
+    if employed == calendar:
+        daily_rate = basic / Decimal(working_month) if working_month else Decimal(0)
+    else:
+        # A part-month person is paid pro rata, so a day without pay costs a share of what they
+        # earn in the month and never more than it (all days unpaid takes the whole pro-rata basic).
+        daily_rate = scaled_basic(basic, employed, calendar) / Decimal(working_employed or 1)
+
+    def scaled(value: Decimal) -> Decimal:
+        return value * employed / calendar if calendar else Decimal(0)
+
+    earnings: list[Item] = [
+        Item(
+            BASIC_CODE,
+            "Basic salary",
+            EARNING,
+            q2(scaled(basic)),
+            f"Basic {money(basic)}{_span(employed, calendar)}",
+        )
+    ]
+    deductions: list[Item] = []
+    has_unpaid_component = False
+    for line in sorted(snap.get("components", []), key=lambda c: (c["order"], c["code"])):
+        calc, kind = line["calculation"], line["kind"]
+        amount = D(line["amount"]) if line.get("amount") is not None else None
+        percent = D(line["percent"]) if line.get("percent") is not None else None
+        value: Decimal | None = None
+        basis = ""
+        if calc == "fixed" and amount is not None:
+            value, basis = q2(scaled(amount)), f"Fixed {money(amount)}{_span(employed, calendar)}"
+        elif calc == "percent_of_basic" and percent is not None:
+            value = q2(scaled(basic * percent / 100))
+            basis = f"{percent.normalize():f}% of basic {money(basic)}{_span(employed, calendar)}"
+        elif calc == "per_day" and amount is not None:
+            value, basis = (
+                q2(amount * payable),
+                f"{payable.normalize():f} payable days x {money(amount)}",
+            )
+        elif calc in ("per_unpaid_day", "per_absent_day"):
+            count = unpaid if calc == "per_unpaid_day" else absent
+            has_unpaid_component = has_unpaid_component or calc == "per_unpaid_day"
+            rate = amount if amount is not None else daily_rate
+            value = q2(rate * count)
+            what = "unpaid" if calc == "per_unpaid_day" else "absent"
+            where = "" if amount is not None else " (daily rate)"
+            basis = f"{count.normalize():f} {what} days x {money(q2(rate))}{where}"
+        elif calc == "per_overtime_hour" and amount is not None:
+            value, basis = (
+                q2(amount * overtime),
+                f"{overtime.normalize():f} hours x {money(amount)}",
+            )
+        if value is None:
+            result.warnings.append(f"no_amount:{line['code']}")
+            continue
+        if value == 0:
+            continue
+        item = Item(line["code"], line["name"], kind, value, basis)
+        (earnings if kind == EARNING else deductions).append(item)
+    if unpaid > 0 and not has_unpaid_component:
+        deductions.append(
+            Item(
+                UNPAID_CODE,
+                "Unpaid leave",
+                DEDUCTION,
+                q2(daily_rate * unpaid),
+                f"{unpaid.normalize():f} unpaid days x {money(q2(daily_rate))} (daily rate)",
+            )
+        )
+    for adjustment in snap.get("adjustments", []):
+        item = Item(
+            adjustment["code"] or "ADJUSTMENT",
+            adjustment["label"],
+            adjustment["kind"],
+            q2(D(adjustment["amount"])),
+            "Adjustment" + (f": {adjustment['note']}" if adjustment.get("note") else ""),
+        )
+        (earnings if item.kind == EARNING else deductions).append(item)
+    result.items = [*earnings, *deductions]
+    result.gross = sum((i.amount for i in earnings), ZERO)
+    result.deductions = sum((i.amount for i in deductions), ZERO)
+    result.net = result.gross - result.deductions
+    if result.net < 0:
+        result.warnings.append("negative_net")
+    result.working_days = Decimal(working_employed)
+    result.days_payable = payable
+    result.unpaid_days = unpaid
+    result.absent_days = absent
+    result.overtime_hours = overtime
+    return result

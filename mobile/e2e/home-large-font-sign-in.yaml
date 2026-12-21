@@ -1,0 +1,11 @@
+# Signs in at the normal font size before home-large-font.yaml (the sign-in form does not fit at the
+# largest font with the keyboard open). Env: SERVER, HOST, EMAIL, PASSWORD.
+appId: dev.orgflow.mobile
+---
+- launchApp:
+    clearState: true
+- runFlow: connect-and-sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: "home"
+    timeout: 20000

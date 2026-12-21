@@ -1,9 +1,8 @@
 /** Small pieces shared by the leave, approval and notification screens. */
-import { Download, Paperclip } from "lucide-react";
-import { useId, useState, type TextareaHTMLAttributes } from "react";
+import { useId, type TextareaHTMLAttributes } from "react";
 
-import { ApiError, apiFetch } from "../api";
 import { t, type MessageKey } from "../strings";
+import { FileItem, type FileRef } from "./FileViewer";
 import { StatusPill } from "./ui";
 
 const STATUS_TONE: Record<string, "success" | "neutral" | "warning" | "danger"> = {
@@ -81,60 +80,17 @@ export function TextArea({
   );
 }
 
-function sizeText(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-}
+export { downloadFrom, saveBlob } from "./download";
 
-/** Saves a blob under a name through a temporary link (the file never leaves the page). */
-export function saveBlob(blob: Blob, name: string): void {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-/** Downloads through the API client's transport so the session cookie and CSRF rules apply. */
-export async function downloadFrom(path: string, name: string): Promise<void> {
-  const response = await apiFetch(`${window.location.origin}${path}`);
-  if (!response.ok) throw new ApiError(response.status, `HTTP_${response.status}`, "");
-  saveBlob(await response.blob(), name);
-}
-
-export function AttachmentList({ files }: { files: { id: string; name: string; size: number }[] }) {
-  const [failed, setFailed] = useState(false);
+export function AttachmentList({ files }: { files: FileRef[] }) {
   if (files.length === 0) return null;
   return (
-    <div>
-      <ul className="attachment-list" aria-label={t("attachments")}>
-        {files.map((file) => (
-          <li key={file.id}>
-            <button
-              type="button"
-              className="link-button"
-              onClick={() => {
-                setFailed(false);
-                downloadFrom(`/api/v1/files/${file.id}`, file.name).catch(() => setFailed(true));
-              }}
-            >
-              <Paperclip size={14} aria-hidden="true" />
-              {file.name}
-              <span className="muted"> ({sizeText(file.size)})</span>
-              <Download size={14} aria-hidden="true" />
-            </button>
-          </li>
-        ))}
-      </ul>
-      {failed ? (
-        <p role="alert" className="field-error">
-          {t("downloadFailed")}
-        </p>
-      ) : null}
-    </div>
+    <ul className="attachment-list" aria-label={t("attachments")}>
+      {files.map((file) => (
+        <li key={file.id}>
+          <FileItem file={file} />
+        </li>
+      ))}
+    </ul>
   );
 }

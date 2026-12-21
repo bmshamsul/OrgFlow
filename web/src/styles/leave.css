@@ -141,7 +141,8 @@
   font-weight: 650;
 }
 .bell-foot {
-  justify-content: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
   border-top: 1px solid var(--border);
 }
 .bell-empty {
@@ -202,6 +203,11 @@
 }
 .notification-unread .notification-dot {
   background: var(--primary);
+}
+.notification-kind {
+  flex: none;
+  margin-top: 2px;
+  color: var(--text-muted);
 }
 .notification-text {
   display: grid;

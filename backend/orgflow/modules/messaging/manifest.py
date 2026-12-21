@@ -1,7 +1,10 @@
-from orgflow.modules.modules.interface import FeatureSpec, ModuleManifest
+from orgflow.modules.modules.interface import FeatureSpec, ModuleManifest, PermissionSpec
 
-# Metadata only: the module is built in Phase 7 (product-roadmap.md). Permissions are added
-# with the module, so registering it now grants and exposes nothing.
+# Messaging (Phase 7, MSG-01..05). One-to-one and group conversations between people of the
+# organization. Phase 7 delivers messages by polling plus push (DR-16 working assumption): the
+# clients ask for new messages, and a push (never carrying the text, BR-99) wakes the phone.
+# Nobody, the Administrator included, reads a conversation they are not part of; moderation
+# reaches only a message somebody reported.
 MANIFEST = ModuleManifest(
     key="messaging",
     kind="optional",
@@ -9,10 +12,27 @@ MANIFEST = ModuleManifest(
     description="One-to-one and group messages.",
     requires=("people",),
     optional=(),
-    consumes={"notifications": (), "files": ()},
+    consumes={
+        "files": ("messaging.attachment",),
+        "notifications": (),
+        "audit": (),
+    },
     features=(
         FeatureSpec("direct", "Direct messages"),
         FeatureSpec("groups", "Group messages"),
     ),
-    available=False,
+    permissions=(
+        PermissionSpec(
+            "messaging.message.send",
+            "Send and receive messages with people you can see in the directory or share a "
+            "group with.",
+        ),
+        PermissionSpec("messaging.group.create", "Start group conversations."),
+        PermissionSpec(
+            "messaging.admin.moderate",
+            "Read and remove messages that people have reported (nothing else in "
+            "conversations you are not part of).",
+            sensitive=True,
+        ),
+    ),
 )

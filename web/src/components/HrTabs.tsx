@@ -1,4 +1,5 @@
 /** Documents, History and Onboarding panels of an employee profile and of "My HR record". */
+import { RichText } from "./RichText";
 import {
   hrDocumentsDelete,
   hrEmployeeDocumentsCreate,
@@ -6,6 +7,7 @@ import {
   hrEmployeeHistoryCreate,
   hrEmployeeHistoryList,
   hrEmployeeOnboardingList,
+  hrEmployeeRequestsCreate,
   hrEmployeeOnboardingStart,
   hrMyDocumentsList,
   hrMyHistoryList,
@@ -15,6 +17,7 @@ import {
 } from "@orgflow/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  Ban,
   CalendarClock,
   CircleCheck,
   FilePlus,
@@ -22,6 +25,7 @@ import {
   Lock,
   Plus,
   RotateCcw,
+  Send,
   Trash2,
   UserPlus,
 } from "lucide-react";
@@ -33,6 +37,7 @@ import {
   useDocumentTypes,
   useTemplates,
   type HrChecklist,
+  type HrTaskKind,
   type HrDocumentRow,
   type HrEventRow,
   type HrTaskRow,
@@ -44,12 +49,16 @@ import { can } from "../permissions";
 import { useSession } from "../session";
 import { t } from "../strings";
 import { Combobox } from "./Combobox";
+import { AddEquipmentDialog, kindLabel } from "./HrEquipment";
 import { ConfirmDialog, Modal } from "./Dialog";
 import { FileChooser, FileLink } from "./DynamicField";
+import { FileItem } from "./FileViewer";
+import { useHrProfile } from "./HrSections";
 import { TextArea } from "./LeaveBits";
 import { useToast } from "./Toast";
 import {
   Button,
+  ButtonLink,
   EmptyState,
   ErrorBanner,
   Loading,
@@ -87,11 +96,19 @@ function ExpiryPill({ doc }: { doc: HrDocumentRow }) {
   );
 }
 
-function AddDocumentDialog({ employeeId, onClose }: { employeeId: string; onClose: () => void }) {
+function AddDocumentDialog({
+  employeeId,
+  initialTypeId = "",
+  onClose,
+}: {
+  employeeId: string;
+  initialTypeId?: string;
+  onClose: () => void;
+}) {
   const toast = useToast();
   const queryClient = useQueryClient();
   const types = useDocumentTypes(true);
-  const [typeId, setTypeId] = useState("");
+  const [typeId, setTypeId] = useState(initialTypeId);
   const [title, setTitle] = useState("");
   const [file, setFile] = useState<StoredFile | null>(null);
   const [issued, setIssued] = useState("");
@@ -114,6 +131,9 @@ function AddDocumentDialog({ employeeId, onClose }: { employeeId: string; onClos
       ),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["hr", "documents"] });
+      // A document task finishes by itself.
+      await queryClient.invalidateQueries({ queryKey: ["hr", "onboarding"] });
+      await queryClient.invalidateQueries({ queryKey: ["hr", "my-tasks"] });
       toast(t("hrDocumentAdded"));
       onClose();
     },
@@ -523,25 +543,352 @@ function assigneeText(task: HrTaskRow): string {
   return t("hrTaskNoAssignee");
 }
 
+type TaskUpdate = { id: string; done: boolean; note?: string; file_id?: string };
+
+function useTaskToggle() {
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (v: TaskUpdate) =>
+      call(
+        hrOnboardingTaskUpdate({
+          path: { task_id: v.id },
+          body: {
+            done: v.done,
+            ...(v.note !== undefined ? { note: v.note } : {}),
+            ...(v.file_id ? { file_id: v.file_id } : {}),
+          },
+        }),
+      ),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["hr", "onboarding"] });
+      await queryClient.invalidateQueries({ queryKey: ["hr", "my-tasks"] });
+      toast(t("hrTaskUpdated"));
+    },
+  });
+}
+
+function useNotNeeded() {
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: string; not_needed: boolean; reason?: string }) =>
+      call(
+        hrOnboardingTaskUpdate({
+          path: { task_id: v.id },
+          body: {
+            not_needed: v.not_needed,
+            ...(v.reason !== undefined ? { reason: v.reason } : {}),
+          },
+        }),
+      ),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["hr", "onboarding"] });
+      await queryClient.invalidateQueries({ queryKey: ["hr", "my-tasks"] });
+      toast(t("hrTaskUpdated"));
+    },
+  });
+}
+
+/** HR closes an equipment or account task as not needed; the reason is required. */
+function NotNeededDialog({
+  task,
+  busy,
+  error,
+  onConfirm,
+  onClose,
+}: {
+  task: HrTaskRow;
+  busy: boolean;
+  error: unknown;
+  onConfirm: (reason: string) => void;
+  onClose: () => void;
+}) {
+  const [reason, setReason] = useState("");
+  const [problem, setProblem] = useState<string>();
+  return (
+    <Modal open title={t("hrNotNeededTitle", { task: task.title })} onClose={onClose}>
+      <form
+        noValidate
+        className="form-stack"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!reason.trim()) {
+            setProblem(t("hrNotNeededReasonRequired"));
+            return;
+          }
+          setProblem(undefined);
+          onConfirm(reason.trim());
+        }}
+      >
+        <p className="muted">{t("hrNotNeededHelp")}</p>
+        <ErrorBanner error={error instanceof ApiError && error.details.length ? null : error} />
+        <TextArea
+          label={t("hrNotNeededReason")}
+          hint={t("hrNotNeededReasonHelp")}
+          value={reason}
+          maxLength={500}
+          onChange={(event) => setReason(event.target.value)}
+          error={problem ?? fieldError(error, "reason")}
+        />
+        <div className="dialog-actions">
+          <Button onClick={onClose}>{t("cancel")}</Button>
+          <Button kind="primary" type="submit" icon={Ban} busy={busy}>
+            {t("hrNotNeededConfirm")}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/** Marking a plain task done needs a short note and may carry a file as evidence. */
+function DoneDialog({
+  task,
+  busy,
+  error,
+  onConfirm,
+  onClose,
+}: {
+  task: HrTaskRow;
+  busy: boolean;
+  error: unknown;
+  onConfirm: (note: string, fileId?: string) => void;
+  onClose: () => void;
+}) {
+  const [note, setNote] = useState("");
+  const [file, setFile] = useState<StoredFile | null>(null);
+  const [problem, setProblem] = useState<string>();
+  return (
+    <Modal open title={t("hrDoneDialogTitle", { task: task.title })} onClose={onClose}>
+      <form
+        noValidate
+        className="form-stack"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!note.trim()) {
+            setProblem(t("hrDoneNoteRequired"));
+            return;
+          }
+          setProblem(undefined);
+          onConfirm(note.trim(), file?.id);
+        }}
+      >
+        <ErrorBanner error={error instanceof ApiError && error.details.length ? null : error} />
+        <TextArea
+          label={t("hrDoneNote")}
+          hint={t("hrDoneNoteHelp")}
+          value={note}
+          maxLength={500}
+          onChange={(event) => setNote(event.target.value)}
+          error={problem ?? fieldError(error, "note")}
+        />
+        <FileChooser
+          label={t("hrDoneFile")}
+          purpose="hr.onboarding_evidence"
+          value={file}
+          onChange={setFile}
+          error={fieldError(error, "file_id")}
+        />
+        <div className="dialog-actions">
+          <Button onClick={onClose}>{t("cancel")}</Button>
+          <Button kind="primary" type="submit" icon={CircleCheck} busy={busy}>
+            {t("hrMarkDoneShort")}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function RequestDocumentButton({ task, employeeId }: { task: HrTaskRow; employeeId: string }) {
+  const profile = useHrProfile(employeeId, true);
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const send = useMutation({
+    mutationFn: () =>
+      call(
+        hrEmployeeRequestsCreate({
+          path: { employee_id: employeeId },
+          body: { document_types: task.document_type ? [task.document_type.id] : [] },
+        }),
+      ),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["hr", "requests"] });
+      toast(t("hrRequestDocumentSent"));
+    },
+  });
+  if (profile.data?.can_sign_in === false) {
+    return <span className="muted hr-task-auto">{t("hrNoAccountNote")}</span>;
+  }
+  return (
+    <>
+      <Button icon={Send} busy={send.isPending} onClick={() => send.mutate()}>
+        {t("hrRequestDocument")}
+        <span className="sr-only"> {task.title}</span>
+      </Button>
+      {send.error ? <ErrorBanner error={send.error} /> : null}
+    </>
+  );
+}
+
+/** What finishes an automatic task, and the shortcut to do it. */
+function TaskEvidence({
+  task,
+  employeeId,
+  done,
+}: {
+  task: HrTaskRow;
+  employeeId: string;
+  done: boolean;
+}) {
+  const { me } = useSession();
+  const [recording, setRecording] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const kind = task.kind as HrTaskKind | undefined;
+  const evidence = task.evidence;
+  if (kind === "equipment") {
+    const item = evidence?.equipment;
+    const label = task.equipment_kind ? kindLabel(task.equipment_kind).toLowerCase() : "";
+    return (
+      <div className="hr-task-evidence">
+        {done ? (
+          item ? (
+            <span>
+              {t("hrTaskEquipmentDone", { item: item.make_model, serial: item.serial_or_tag })}
+            </span>
+          ) : null
+        ) : (
+          <>
+            <span className="muted hr-task-auto">
+              {label ? t("hrTaskAutoEquipmentNamed", { kind: label }) : t("hrTaskAutoEquipment")}
+            </span>
+            {can(me, "hr.equipment.manage") ? (
+              <Button icon={Plus} onClick={() => setRecording(true)}>
+                {label ? t("hrRecordEquipment", { kind: label }) : t("hrRecordEquipmentAny")}
+                <span className="sr-only"> {task.title}</span>
+              </Button>
+            ) : null}
+          </>
+        )}
+        {recording ? (
+          <AddEquipmentDialog
+            employeeId={employeeId}
+            kind={task.equipment_kind || undefined}
+            onClose={() => setRecording(false)}
+          />
+        ) : null}
+      </div>
+    );
+  }
+  if (kind === "account") {
+    return (
+      <div className="hr-task-evidence">
+        {done ? (
+          evidence?.account_email ? (
+            <span>{t("hrTaskAccountDone", { email: evidence.account_email })}</span>
+          ) : null
+        ) : (
+          <>
+            <span className="muted hr-task-auto">{t("hrTaskAutoAccount")}</span>
+            {can(me, "accounts.user.view") ? (
+              <ButtonLink to={`/employees/${employeeId}?tab=access`}>
+                {t("hrGiveAccess")}
+                <span className="sr-only"> {task.title}</span>
+              </ButtonLink>
+            ) : null}
+          </>
+        )}
+      </div>
+    );
+  }
+  if (kind === "document") {
+    const doc = evidence?.document;
+    return (
+      <div className="hr-task-evidence">
+        {done ? (
+          doc?.file ? (
+            <FileItem file={doc.file} />
+          ) : doc ? (
+            <span>{doc.title}</span>
+          ) : null
+        ) : (
+          <>
+            <span className="muted hr-task-auto">
+              {task.document_type
+                ? t("hrTaskAutoDocumentNamed", { type: task.document_type.name })
+                : t("hrTaskAutoDocument")}
+            </span>
+            {can(me, "hr.document.manage") ? (
+              <Button icon={FilePlus} onClick={() => setUploading(true)}>
+                {t("hrUploadDocument")}
+                <span className="sr-only"> {task.title}</span>
+              </Button>
+            ) : null}
+            {can(me, "hr.profile.update") && task.document_type ? (
+              <RequestDocumentButton task={task} employeeId={employeeId} />
+            ) : null}
+          </>
+        )}
+        {uploading ? (
+          <AddDocumentDialog
+            employeeId={employeeId}
+            initialTypeId={task.document_type?.id ?? ""}
+            onClose={() => setUploading(false)}
+          />
+        ) : null}
+      </div>
+    );
+  }
+  if (kind === "profile") {
+    return <span className="muted hr-task-auto">{t("hrReqTaskAutoNote")}</span>;
+  }
+  return null;
+}
+
 function TaskRow({
   task,
   mayAct,
   busy,
   onToggle,
+  employeeId,
   showEmployee = false,
 }: {
   task: HrTaskRow;
   mayAct: boolean;
   busy: boolean;
-  onToggle: (done: boolean) => void;
+  onToggle: (update: Omit<TaskUpdate, "id">) => Promise<unknown>;
+  employeeId: string;
   showEmployee?: boolean;
 }) {
   const done = Boolean(task.done_at);
+  const automatic = Boolean(task.kind && task.kind !== "manual");
+  const [marking, setMarking] = useState(false);
+  const [markError, setMarkError] = useState<unknown>(null);
+  const [sending, setSending] = useState(false);
+  const { me } = useSession();
+  const notNeeded = useNotNeeded();
+  const [closing, setClosing] = useState(false);
+  const waived = task.not_needed ?? null;
+  const mayWaive =
+    can(me, "hr.onboarding.manage") && (task.kind === "equipment" || task.kind === "account");
+  async function confirm(note: string, fileId?: string) {
+    setSending(true);
+    setMarkError(null);
+    try {
+      await onToggle({ done: true, note, file_id: fileId });
+      setMarking(false);
+    } catch (caught) {
+      setMarkError(caught);
+    } finally {
+      setSending(false);
+    }
+  }
   return (
     <li className={`hr-task${done ? " hr-task-done" : ""}`}>
       <div className="hr-task-main">
         <strong>{task.title}</strong>
-        {task.description ? <span className="muted">{task.description}</span> : null}
+        {task.description ? <RichText value={task.description} /> : null}
         <span className="hr-task-meta muted">
           {showEmployee && task.employee?.full_name ? (
             <span>{t("hrTaskFor", { name: task.employee.full_name })}</span>
@@ -551,42 +898,94 @@ function TaskRow({
           {done && task.done_by ? (
             <span>{t("hrTaskDoneBy", { name: task.done_by.display_name })}</span>
           ) : null}
+          {done && automatic && !waived ? <span>{t("hrTaskDoneAuto")}</span> : null}
         </span>
+        {waived ? (
+          <span className="hr-task-evidence">
+            <span>{t("hrTaskNotNeeded")}</span>
+            <span>{t("hrTaskNotNeededReason", { reason: waived.reason })}</span>
+            <span className="muted">
+              {t("hrTaskNotNeededBy", {
+                name: waived.by?.display_name ?? "",
+                date: formatDate(waived.at),
+              })}
+            </span>
+          </span>
+        ) : automatic ? (
+          <TaskEvidence task={task} employeeId={employeeId} done={done} />
+        ) : null}
+        {!automatic && done ? (
+          <span className="hr-task-evidence">
+            {task.note ? <span>{t("hrTaskDoneNote", { note: task.note })}</span> : null}
+            {task.evidence?.file ? <FileItem file={task.evidence.file} /> : null}
+          </span>
+        ) : null}
       </div>
       <div className="hr-task-state">
         {done ? (
-          <StatusPill tone="success">{t("hrTaskDone")}</StatusPill>
+          <StatusPill tone={waived ? "neutral" : "success"}>
+            {waived ? t("hrNotNeeded") : t("hrTaskDone")}
+          </StatusPill>
         ) : task.overdue ? (
           <StatusPill tone="danger">{t("hrTaskOverdue")}</StatusPill>
         ) : null}
-        {mayAct ? (
+        {mayWaive && !done ? (
+          <Button kind="ghost" icon={Ban} onClick={() => setClosing(true)}>
+            {t("hrNotNeededNamed", { task: task.title })}
+          </Button>
+        ) : null}
+        {mayWaive && waived ? (
+          <Button
+            kind="ghost"
+            icon={RotateCcw}
+            busy={notNeeded.isPending}
+            onClick={() => notNeeded.mutate({ id: task.id, not_needed: false })}
+          >
+            {t("hrNeededAgainNamed", { task: task.title })}
+          </Button>
+        ) : null}
+        {!automatic && mayAct ? (
           done ? (
-            <Button kind="ghost" icon={RotateCcw} busy={busy} onClick={() => onToggle(false)}>
+            <Button
+              kind="ghost"
+              icon={RotateCcw}
+              busy={busy}
+              onClick={() => void onToggle({ done: false })}
+            >
               {t("hrReopenTask", { task: task.title })}
             </Button>
           ) : (
-            <Button icon={CircleCheck} busy={busy} onClick={() => onToggle(true)}>
+            <Button icon={CircleCheck} onClick={() => setMarking(true)}>
               {t("hrMarkDone", { task: task.title })}
             </Button>
           )
         ) : null}
       </div>
+      {closing ? (
+        <NotNeededDialog
+          task={task}
+          busy={notNeeded.isPending}
+          error={notNeeded.error}
+          onConfirm={(reason) =>
+            notNeeded.mutate(
+              { id: task.id, not_needed: true, reason },
+              { onSuccess: () => setClosing(false) },
+            )
+          }
+          onClose={() => setClosing(false)}
+        />
+      ) : null}
+      {marking ? (
+        <DoneDialog
+          task={task}
+          busy={sending}
+          error={markError}
+          onConfirm={(note, fileId) => void confirm(note, fileId)}
+          onClose={() => setMarking(false)}
+        />
+      ) : null}
     </li>
   );
-}
-
-function useTaskToggle() {
-  const toast = useToast();
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (v: { id: string; done: boolean }) =>
-      call(hrOnboardingTaskUpdate({ path: { task_id: v.id }, body: { done: v.done } })),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["hr", "onboarding"] });
-      await queryClient.invalidateQueries({ queryKey: ["hr", "my-tasks"] });
-      toast(t("hrTaskUpdated"));
-    },
-  });
 }
 
 function mayAct(
@@ -719,7 +1118,8 @@ export function OnboardingPanel({ employeeId, active }: { employeeId: string; ac
                         mayAct(task, me?.user.id, manages, employeeId)
                       }
                       busy={toggle.isPending && toggle.variables?.id === task.id}
-                      onToggle={(done) => toggle.mutate({ id: task.id, done })}
+                      employeeId={employeeId}
+                      onToggle={(update) => toggle.mutateAsync({ id: task.id, ...update })}
                     />
                   ))}
                 </ul>
@@ -819,7 +1219,8 @@ export function MyTasksPanel() {
                 showEmployee
                 mayAct
                 busy={toggle.isPending && toggle.variables?.id === task.id}
-                onToggle={(done) => toggle.mutate({ id: task.id, done })}
+                employeeId={task.employee?.id ?? ""}
+                onToggle={(update) => toggle.mutateAsync({ id: task.id, ...update })}
               />
             ))}
           </ul>

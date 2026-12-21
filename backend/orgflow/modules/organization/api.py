@@ -3,6 +3,8 @@
 import uuid
 from typing import Any
 
+from django.http import HttpResponse
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers
 from rest_framework.request import Request
@@ -16,6 +18,7 @@ from orgflow.common.api import (
     page,
     paged,
     params,
+    plain,
     query,
     uuid_param,
 )
@@ -23,14 +26,16 @@ from orgflow.common.errors import NotFound, PermissionDenied, ValidationFailed
 from orgflow.common.schema import error_response
 from orgflow.modules.accounts.interface import actor, has, in_scope_or_404, require_all, scope
 from orgflow.modules.modules.interface import AUTHENTICATED, DeclaredAPIView, RequiresPermission
-from orgflow.modules.organization import services
+from orgflow.modules.organization import department_report, services
 from orgflow.modules.organization.models import Branch, Department, Organization
 from orgflow.modules.organization.reference import reference
 from orgflow.modules.organization.selectors import branches, departments
+from orgflow.modules.organization.selectors import department as find_department
 
 ORG = "organization"
 MANAGE_DEPARTMENT = "organization.department.manage"
 MANAGE_BRANCH = "organization.branch.manage"
+REPORT_VIEW = "organization.report.view"
 
 
 def organization_body(o: Organization) -> dict[str, Any]:
@@ -539,3 +544,129 @@ class BranchReactivateView(_OrgView):
     def post(self, request: Request, branch_id: str) -> Response:
         branch = _branch_or_404(request, branch_id, manage=True)
         return Response(branch_body(services.reactivate_branch(branch.pk, actor=actor(request))))
+
+
+# --- department report (RPT-10) -----------------------------------------------------------------
+
+_ReportDepartment = inline_serializer(
+    "ReportDepartmentChoice",
+    {
+        "id": serializers.UUIDField(),
+        "name": serializers.CharField(),
+        "code": serializers.CharField(),
+        "parent_id": serializers.UUIDField(allow_null=True),
+    },
+)
+_Figure = inline_serializer(
+    "DepartmentFigure",
+    {
+        "key": serializers.CharField(),
+        "label": serializers.CharField(),
+        "value": serializers.CharField(allow_null=True, help_text="A number (decimal as text)."),
+        "unit": serializers.ChoiceField(choices=["count", "days", "percent", "money"]),
+        "currency": serializers.CharField(),
+    },
+)
+_Section = inline_serializer(
+    "DepartmentReportSection",
+    {
+        "module": serializers.CharField(),
+        "key": serializers.CharField(),
+        "title": serializers.CharField(),
+        "note": serializers.CharField(),
+        "path": serializers.CharField(),
+        "figures": _Figure.__class__(many=True),
+    },
+)
+_DepartmentReport = inline_serializer(
+    "DepartmentReport",
+    {
+        "department": inline_serializer(
+            "DepartmentReportHeader",
+            {
+                "id": serializers.UUIDField(),
+                "name": serializers.CharField(),
+                "code": serializers.CharField(),
+                "parent_id": serializers.UUIDField(allow_null=True),
+                "head": serializers.DictField(allow_null=True),
+            },
+        ),
+        "month": serializers.CharField(),
+        "from": serializers.DateField(),
+        "to": serializers.DateField(),
+        "includes_sub_departments": serializers.BooleanField(),
+        "sections": _Section.__class__(many=True),
+        "unavailable": serializers.ListField(child=serializers.CharField()),
+    },
+)
+
+
+class _ReportView(_OrgView):
+    feature = "organization.departments"
+    access = RequiresPermission(REPORT_VIEW)
+
+
+class DepartmentReportChoicesView(_ReportView):
+    @extend_schema(
+        operation_id="departmentReportChoices",
+        summary="Departments the caller may open a department report for",
+        responses={
+            200: inline_serializer(
+                "DepartmentReportChoices", {"results": _ReportDepartment.__class__(many=True)}
+            )
+        },
+    )
+    def get(self, request: Request) -> Response:
+        query(request, ())
+        rows = department_report.reachable(scope(request, REPORT_VIEW))
+        return Response(
+            {
+                "results": [
+                    {"id": d.pk, "name": d.name, "code": d.code, "parent_id": d.parent_id}
+                    for d in rows
+                ]
+            }
+        )
+
+
+def _department_report(request: Request, department_id: str) -> dict[str, Any]:
+    found = query(request, {"month"})
+    reach = scope(request, REPORT_VIEW)
+    target = find_department(department_id) if _is_uuid(department_id) else None
+    allowed = {d.pk for d in department_report.reachable(reach)}
+    if target is None or target.pk not in allowed:
+        raise NotFound("Department not found.")
+    month = department_report.parse_month(found.get("month", ""), department_report.today())
+    return department_report.build(target, reach=reach, viewer=request.user, month=month)
+
+
+class DepartmentReportView(_ReportView):
+    @extend_schema(
+        operation_id="departmentReport",
+        summary="One department at a glance, from the modules that are on",
+        parameters=params(("month", str, "Month as YYYY-MM (default: this month)")),
+        responses={
+            200: _DepartmentReport,
+            400: error_response("INVALID_FILTER"),
+            404: error_response("NOT_FOUND"),
+        },
+    )
+    def get(self, request: Request, department_id: str) -> Response:
+        return Response(plain(_department_report(request, department_id)))
+
+
+class DepartmentReportExportView(_ReportView):
+    @extend_schema(
+        operation_id="departmentReportExport",
+        summary="The department report as a CSV file",
+        parameters=params(("month", str, "Month as YYYY-MM (default: this month)")),
+        responses={(200, "text/csv"): OpenApiTypes.STR, 404: error_response("NOT_FOUND")},
+    )
+    def get(self, request: Request, department_id: str) -> HttpResponse:
+        report = _department_report(request, department_id)
+        response = HttpResponse(
+            department_report.to_csv(report), content_type="text/csv; charset=utf-8"
+        )
+        response["Content-Disposition"] = f'attachment; filename="department-{report["month"]}.csv"'
+        response["X-Content-Type-Options"] = "nosniff"
+        return response

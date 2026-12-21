@@ -1,0 +1,91 @@
+# Announcements (Phase 7): an employee sees an announcement that asks for an acknowledgement on Home,
+# reads it and acknowledges it; the author then sees the acknowledgement in the read report.
+# Run by scripts/e2e-mobile.sh. Env: SERVER, HOST, EMAIL and PASSWORD (the employee), AUTHOR_EMAIL
+# (the author, same PASSWORD).
+# Needs: the announcements module on and the announcement "Maestro all-hands" published to everyone
+# with an acknowledgement asked for, by the author, who holds publish and report rights.
+appId: dev.orgflow.mobile
+---
+- launchApp:
+    clearState: true
+- runFlow: connect-and-sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: "home-announcements"
+    timeout: 25000
+- assertVisible: "Maestro all-hands"
+- assertVisible: "Needs acknowledgement"
+- takeScreenshot: comm-01-announcement-home
+- tapOn:
+    id: "home-announcement-.*"
+- extendedWaitUntil:
+    visible:
+      id: "announcement-acknowledge"
+    timeout: 15000
+# The text is drawn as paragraphs and bullets.
+- assertVisible: "Please read this today."
+- assertVisible: "Item one"
+- assertVisible: "Item two"
+- takeScreenshot: comm-02-announcement
+- tapOn:
+    id: "announcement-acknowledge"
+- extendedWaitUntil:
+    visible:
+      id: "announcement-acknowledged"
+    timeout: 15000
+- assertNotVisible:
+    id: "announcement-acknowledge"
+- takeScreenshot: comm-03-acknowledged
+- back
+# Nothing is left to read or acknowledge: the card is gone.
+- extendedWaitUntil:
+    notVisible:
+      id: "home-announcements"
+    timeout: 20000
+# The author reads the report.
+- runFlow: sign-out.yaml
+- runFlow:
+    file: sign-in-again.yaml
+    env:
+      EMAIL: ${AUTHOR_EMAIL}
+- extendedWaitUntil:
+    visible:
+      id: "section-profile"
+    timeout: 20000
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: "section-profile"
+      - extendedWaitUntil:
+          visible:
+            id: "me"
+          timeout: 5000
+- scrollUntilVisible:
+    element:
+      id: "open-announcements"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "open-announcements"
+- extendedWaitUntil:
+    visible:
+      id: "announcements"
+    timeout: 15000
+- tapOn:
+    id: "announcements-view-managed"
+- extendedWaitUntil:
+    visible: "Maestro all-hands"
+    timeout: 15000
+- tapOn: "Maestro all-hands"
+- extendedWaitUntil:
+    visible:
+      id: "announcement-header"
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: "report-acknowledged"
+    direction: DOWN
+    timeout: 15000
+- assertVisible: "Acknowledged: 1 of.*"
+- takeScreenshot: comm-04-report

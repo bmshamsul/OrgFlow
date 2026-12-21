@@ -1,9 +1,9 @@
 """Push delivery through Firebase Cloud Messaging (default) or the Expo push service (DR-07,
 BR-98, BR-99).
 
-A push message only tells the phone to look: it never carries text from the notification (BR-99,
-titles can name people), only the notification id and the in-app link, and the app fetches the real
-item after the person is signed in. A device token addresses a device, so it is sent to the
+A push message carries the notification's own title and body (PO 2026-12-21 21:09, supersedes the
+fixed text of BR-99) plus the notification id and the in-app link. Messaging is the exception: it
+never puts message text on the lock screen. A device token addresses a device, so it is sent to the
 provider and stored, and never logged, audited or placed in job arguments.
 
 ``ORGFLOW_PUSH_PROVIDER`` picks the provider (``fcm`` or ``expo``); only devices of that kind are
@@ -45,8 +45,10 @@ EXPO_BATCH = 100  # the Expo push API accepts up to 100 messages per request
 JOB_BATCH = 50  # ids per job (job arguments are limited to 4 KB)
 TIMEOUT_SECONDS = 10
 RECEIPT_DELAY = dt.timedelta(minutes=15)
-MINIMAL_TITLE = "OrgFlow"
-MINIMAL_BODY = "You have a new notification"
+TITLE_LIMIT = 100
+BODY_LIMIT = 240
+MESSAGING_BODY = "Open OrgFlow to read it"
+EMPTY_BODY = "Tap to open in OrgFlow"
 CHANNEL = "orgflow"
 EXPO_TOKEN_FORMAT = re.compile(r"^(?:Expo|Exponent)PushToken\[[A-Za-z0-9_-]{8,160}\]$")
 FCM_TOKEN_FORMAT = re.compile(r"^[A-Za-z0-9_:\-]{20,4096}$")
@@ -216,11 +218,27 @@ def _live_devices(user_ids: Iterable[Any]) -> QuerySet[PushDevice]:
     return PushDevice.objects.filter(user_id__in=ids, is_active=True, kind=provider())
 
 
+def _trim(text: str, limit: int) -> str:
+    text = " ".join((text or "").split())
+    return text if len(text) <= limit else text[: limit - 1].rstrip() + "\u2026"
+
+
+def push_text(notification: Notification) -> tuple[str, str]:
+    """Title and body shown on the phone: the notification's own text (PO 2026-12-21 21:09,
+    supersedes the fixed text of BR-99), trimmed to platform limits. Messaging never puts
+    message text on the lock screen: its title (sender or conversation) stays, the body is fixed."""
+    title = _trim(notification.title, TITLE_LIMIT) or "OrgFlow"
+    if notification.source_module == "messaging" or notification.kind.startswith("messaging."):
+        return title, MESSAGING_BODY
+    return title, _trim(notification.body, BODY_LIMIT) or EMPTY_BODY
+
+
 def _message(notification: Notification, device: PushDevice) -> dict[str, Any]:
+    title, body = push_text(notification)
     return {
         "to": device.token,
-        "title": MINIMAL_TITLE,
-        "body": MINIMAL_BODY,
+        "title": title,
+        "body": body,
         "data": {"notification_id": str(notification.pk), "link": notification.link},
         "channelId": CHANNEL,
         "priority": "high",
@@ -291,12 +309,13 @@ def _send_fcm(pending: Sequence[tuple[Notification, PushDevice]]) -> dict[str, i
         return {"sent": 0, "rejected": 0}
     sent = rejected = switched_off = 0
     for notification, device in pending:
+        title, body = push_text(notification)
         payload = fcm.message(
             device.token,
             notification_id=str(notification.pk),
             link=notification.link,
-            title=MINIMAL_TITLE,
-            body=MINIMAL_BODY,
+            title=title,
+            body=body,
         )
         outcome = fcm.send(payload)
         if outcome.result == "unregistered":

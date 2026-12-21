@@ -90,6 +90,102 @@ att_employee = leave_role('E2E attendance employee', [('attendance.record.checki
 att_manager = leave_role('E2E attendance manager', [('attendance.record.checkin', 'own'), ('attendance.correction.request', 'own'), ('attendance.record.view', 'reports'), ('attendance.correction.approve', 'reports'), ('attendance.report.view', 'reports'), ('people.employee.view', 'reports')])
 for email, role in (('employee@example.invalid', att_employee), ('manager@example.invalid', att_manager)):
     UserRole.objects.create(user=User.objects.get(email=email), role=role)
+# Phase 4 journeys (requisitions, tasks, projects, forms): access levels added to the same people (union
+# with the levels above). The modules themselves are enabled by the journey through the UI.
+work_employee = leave_role('E2E work employee', [('requisitions.request.create', 'own'), ('tasks.task.create', 'own'), ('forms.submission.create', 'own')])
+work_manager = leave_role('E2E work manager', [('requisitions.request.create', 'own'), ('requisitions.request.view', 'reports'), ('requisitions.request.approve', 'reports'), ('tasks.task.create', 'own'), ('tasks.task.assign', 'reports'), ('tasks.task.view', 'reports'), ('projects.project.create', 'organization'), ('projects.project.view', 'reports'), ('forms.submission.approve', 'reports'), ('forms.submission.view', 'reports')])
+work_hr = leave_role('E2E work HR', [('requisitions.request.view', 'organization'), ('requisitions.request.fulfil', 'organization'), ('requisitions.type.manage', 'organization'), ('forms.form.manage', 'organization'), ('forms.submission.view', 'organization'), ('forms.submission.create', 'own')])
+for email, role in (('employee@example.invalid', work_employee), ('deep@example.invalid', work_employee), ('manager@example.invalid', work_manager), ('hr@example.invalid', work_hr)):
+    UserRole.objects.create(user=User.objects.get(email=email), role=role)
+# Finance journeys (P5): access levels for the same people (union with the levels above), two
+# categories, an organization currency and an active budget for the employee's department. The
+# module itself is enabled by the journey through the UI.
+import datetime as dt
+from decimal import Decimal
+from orgflow.modules.organization.models import Organization
+from orgflow.modules.finance.models import Budget, BudgetLine, ExpenseCategory
+Organization.objects.filter(base_currency='').update(base_currency='BDT')
+fin_employee = leave_role('E2E finance employee', [('finance.expense.create', 'own'), ('finance.advance.create', 'own')])
+fin_manager = leave_role('E2E finance manager', [('finance.expense.create', 'own'), ('finance.expense.view', 'reports'), ('finance.expense.approve', 'reports'), ('finance.advance.view', 'reports')])
+fin_officer = leave_role('E2E finance officer', [(code, 'organization') for code in ('finance.reimbursement.manage', 'finance.advance.manage', 'finance.advance.view', 'finance.expense.view', 'finance.category.manage', 'finance.budget.manage', 'finance.budget.view', 'finance.report.view')])
+for email, role in (('employee@example.invalid', fin_employee), ('manager@example.invalid', fin_manager), ('hr@example.invalid', fin_officer)):
+    UserRole.objects.create(user=User.objects.get(email=email), role=role)
+ExpenseCategory.objects.create(name='E2E Travel', code='E2ETRAVEL', requires_receipt_above=Decimal('100'))
+ExpenseCategory.objects.create(name='E2E Meals', code='E2EMEALS')
+assert staff.department_id, 'the employee of the journeys needs a department'
+year = dt.date.today().year
+e2e_budget = Budget.objects.create(name='E2E Operations', department=staff.department, currency='BDT', start_date=dt.date(year, 1, 1), end_date=dt.date(year, 12, 31), status='active', created_by=operator)
+BudgetLine.objects.create(budget=e2e_budget, category=None, allocated=Decimal('1000'))
+# Sales journeys (P6): a sales representative (the employee) and a finance clerk (HR) with their
+# access levels (union with the levels above), one tax rate and one catalogue item. The module itself
+# is enabled by the journey through the UI.
+from orgflow.modules.sales.models import Item, TaxRate
+sales_rep = leave_role('E2E sales representative', [(code, 'organization') for code in ('sales.party.view', 'sales.party.manage')] + [(code, 'own') for code in ('sales.quotation.view', 'sales.quotation.manage', 'sales.invoice.view', 'sales.invoice.manage', 'sales.invoice.issue', 'sales.invoice.void', 'sales.report.view')])
+sales_finance = leave_role('E2E sales finance', [(code, 'organization') for code in ('sales.party.view', 'sales.invoice.view', 'sales.payment.record', 'sales.report.view')])
+for email, role in (('employee@example.invalid', sales_rep), ('hr@example.invalid', sales_finance)):
+    UserRole.objects.create(user=User.objects.get(email=email), role=role)
+e2e_vat = TaxRate.objects.create(name='E2E VAT 15%', percent=Decimal('15'))
+Item.objects.create(code='E2EITEM1', name='E2E Consulting day', kind='service', unit='day', unit_price=Decimal('1000'), default_tax=e2e_vat)
+# Communication journeys (P7): two branches and two departments of their own, and four people who
+# belong to nobody else's journeys (spare employees, moved into those branches and departments),
+# so no earlier journey sees a change. An HR publisher, two people in North/Alpha, one in South/Beta.
+# The modules themselves are enabled by the journey through the UI.
+from orgflow.modules.organization.models import Branch, Department
+north = Branch.objects.create(name='E2E North', code='E2EN')
+south = Branch.objects.create(name='E2E South', code='E2ES')
+alpha = Department.objects.create(name='E2E Alpha', code='E2EA')
+beta = Department.objects.create(name='E2E Beta', code='E2EB')
+taken = [staff.pk, boss.pk, hr_person.pk, deep.pk]
+spare = list(Employee.objects.filter(status='active', direct_reports__isnull=True, headed_departments__isnull=True, headed_branches__isnull=True).exclude(pk__in=taken).order_by('-employee_code')[:4])
+assert len(spare) == 4, 'need four spare employees'
+comm_member = leave_role('E2E communication member', [(code, 'own') for code in ('messaging.message.send', 'messaging.group.create', 'documents.document.upload', 'calendar.event.create')] + [('people.employee.view', 'organization')])
+comm_hr = leave_role('E2E communication publisher', [(code, 'organization') for code in ('announcements.announcement.publish', 'announcements.announcement.manage', 'announcements.report.view', 'documents.folder.create', 'calendar.organization.manage', 'people.employee.view')] + [(code, 'own') for code in ('messaging.message.send', 'messaging.group.create', 'documents.document.upload', 'calendar.event.create')])
+for email, name, person, role, branch, department in (
+    ('commhr@example.invalid', 'Hana Publisher', spare[0], comm_hr, north, alpha),
+    ('north@example.invalid', 'Nora Northwind', spare[1], comm_member, north, alpha),
+    ('north2@example.invalid', 'Noel Northcote', spare[2], comm_member, north, alpha),
+    ('south@example.invalid', 'Sana Southgate', spare[3], comm_member, south, beta),
+):
+    Employee.objects.filter(pk=person.pk).update(branch=branch, department=department, first_name=name.split()[0], last_name=name.split()[1])
+    user = User.objects.create(email=email, display_name=name, password=password, employee=person)
+    UserRole.objects.create(user=user, role=role)
+# Reports journey (Phase 8): the manager also heads their department for the reports hub (union with
+# the levels above): the employee report and the department report, both limited to the department.
+report_head = leave_role('E2E report head', [('organization.report.view', 'department'), ('people.report.view', 'department'), ('people.employee.view', 'department')])
+UserRole.objects.create(user=User.objects.get(email='manager@example.invalid'), role=report_head)
+# Menu journey (polish): one account per working role, using the real access levels of the demo
+# company (seed_demo_company.LEVELS), each linked to an employee of its own that has no other
+# account (the Administrator has none). The journey switches every module on first.
+from django.db.models import Q
+from orgflow.modules.accounts.authorization import administrator_role
+from orgflow.modules.accounts.management.commands.seed_demo_company import LEVELS
+level_roles = {}
+for level_name, (description, grants) in LEVELS.items():
+    level_role = Role.objects.create(name=f'Level {level_name}', description=description)
+    for code, scope in grants:
+        RolePermission.objects.create(role=level_role, permission=Permission.objects.get(code=code), scope=scope)
+    level_roles[level_name] = level_role
+free = Employee.objects.filter(status='active').exclude(pk__in=User.objects.exclude(employee=None).values('employee'))
+managers = list(free.filter(direct_reports__isnull=False).distinct().order_by('employee_code'))
+others = list(free.filter(direct_reports__isnull=True).order_by('employee_code'))
+for email, name, levels, kind in (
+    ('role-staff@example.invalid', 'Role Staff', ('Employee',), 'other'),
+    ('role-linemanager@example.invalid', 'Role Line Manager', ('Employee', 'Line Manager'), 'manager'),
+    ('role-head@example.invalid', 'Role Department Head', ('Employee', 'Department Head', 'Line Manager'), 'manager'),
+    ('role-branch@example.invalid', 'Role Branch Manager', ('Employee', 'Branch Manager', 'Line Manager'), 'manager'),
+    ('role-hr@example.invalid', 'Role HR', ('Employee', 'HR Manager', 'HR Officer'), 'other'),
+    ('role-payroll@example.invalid', 'Role Payroll', ('Employee', 'Payroll Officer'), 'other'),
+    ('role-finance@example.invalid', 'Role Finance', ('Employee', 'Finance Officer'), 'other'),
+    ('role-sales@example.invalid', 'Role Sales', ('Employee', 'Sales Executive'), 'other'),
+    ('role-management@example.invalid', 'Role Management', ('Employee', 'Management'), 'other'),
+    ('role-admin@example.invalid', 'Role Administrator', (), None),
+):
+    person = None if kind is None else (managers if kind == 'manager' else others).pop(0)
+    user = User.objects.create(email=email, display_name=name, password=password, employee=person)
+    for level_name in levels:
+        UserRole.objects.create(user=user, role=level_roles[level_name])
+    if kind is None:
+        UserRole.objects.create(user=user, role=administrator_role())
 # Background jobs journey (P2-E): one failed job to list and retry (no worker runs in the journeys).
 from orgflow.common import clock
 from orgflow.modules.jobs.models import Job

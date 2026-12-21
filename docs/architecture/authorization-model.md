@@ -116,15 +116,18 @@ The `Administrator` system role holds **only** the permissions below, all at `or
 | Users and sessions | `accounts.user.view`, `accounts.user.create`, `accounts.user.update`, `accounts.user.activate`, `accounts.user.reset_password`, `accounts.user.link_employee`, `accounts.session.revoke` |
 | Roles | `accounts.role.view`, `accounts.role.manage`, `accounts.user.assign_role`, `accounts.admin_role.assign`, `accounts.role.grant_sensitive` (see DR-10f f2), `accounts.sensitive_access.view` |
 | Module configuration | `modules.config.manage` |
+| Print design | `printing.design.manage` (the company print design: logo, header, footer, colours, fonts, paper, watermark; see below) |
 | Audit and operations | `audit.log.view`, `audit.login_history.view`, `jobs.failed.view` (Phase 2) |
 Explicitly **not** in the baseline: every `payroll.*`, every `hr.*` permission (`hr.profile.*`, `hr.private.view`, `hr.private.update`, `hr.document.*`, `hr.document_private.view`, `hr.history.*`, `hr.onboarding.*`, and `hr.field.manage`, which is sensitive and organization-only because it decides which HR fields and document types are private), finance, sales, leave and attendance business data, and permissions of any module not yet built.
 Audit entries never contain unmasked sensitive values (BR-97), so audit viewing does not expose payroll or private HR data.
+
+**Why `printing.design.manage` is in the baseline (PO decision 2026-12-21 13:13; ADR-012).** It is installation-style configuration, like the organization profile: it decides how the company's letterhead and footer look and holds no business data. The design page shows only a *sample* document with invented data (the preview never reads a quotation, invoice or payslip), and a saved design is a list of settings (colours, fonts, texts the administrator typed, a logo). It is `category=management` and organization-only. The Administrator therefore still sees no business data; a person who prints an invoice needs the invoice rights of the owning module, not this one. The Owner level holds it like every registered permission.
 
 ### 6a.3 Rules
 | # | Rule |
 |---|---|
 | R1 | The Administrator role is an explicit allowlist, not "all permissions". The allowlist cannot be edited through the UI or API. |
-| R2 | **New permissions are never granted automatically.** Registering a permission (new module or upgrade) creates a permission row only. No role, including Administrator, gains it. Changing the Administrator baseline requires a reviewed code change plus release note and may only add `management` permissions that are not `sensitive` data permissions. |
+| R2 | **New permissions are never granted automatically.** Registering a permission (new module or upgrade) creates a permission row only. No role, including Administrator, gains it (the one exception is the built-in Owner level, rule O1, which holds every registered permission). Changing the Administrator baseline requires a reviewed code change plus release note and may only add `management` permissions that are not `sensitive` data permissions. |
 | R3 | Sensitive and business-data permissions reach a user only through a role that is **explicitly assigned** to that user. |
 | R4 | Putting a sensitive permission into a role, or assigning a role that contains one, requires `accounts.role.grant_sensitive`. Whether Administrator holds it is DR-10f f2. |
 | R5 | No self-assignment: a user cannot add or remove roles or targets on their own account. Combined with R3 it means an administrator cannot silently give themselves payroll access. |
@@ -132,6 +135,19 @@ Audit entries never contain unmasked sensitive values (BR-97), so audit viewing 
 | R7 | The union model is unchanged: an administrator who is also assigned a business role holds the union of both; removing the business role removes exactly that access. |
 | R8 | The bootstrap command creates the organization and the first administrator with the Administrator role only (DR-36, DR-10f f3). |
 | R9 | Upgrades re-seed system roles only from the versioned baseline list; custom roles are never modified by an upgrade. |
+
+### 6a.3a The Owner level (PO decision 2026-12-19)
+The built-in **Owner** access level (`system_key = "owner"`, description "Everything, across the whole organization.") is the explicit way to give one person everything. Rules R1 to R3 describe the Administrator and are unchanged; the Owner is a separate system role.
+| # | Rule |
+|---|---|
+| O1 | The Owner role holds **every registered permission at organization scope**. `sync_permissions` re-seeds it on every migrate exactly as it re-seeds the Administrator baseline: a newly registered permission joins it, a retired one leaves it. Its grants cannot be edited, and the role cannot be edited, deactivated, deleted or renamed. The name "Owner" is reserved. |
+| O2 | The Owner reaches data through the normal scope rules: the module gate still applies first (a disabled module blocks the Owner too), and organization scope reaches everyone. |
+| O3 | Only a holder of the Owner level may give or remove it, or reset the password of, deactivate, reactivate, or sign out an Owner (extension of `require_manageable_target`). Holding `accounts.admin_role.assign` or `accounts.role.grant_sensitive` is not enough, so the Administrator cannot take the Owner level. R5 (no self-assignment) applies. |
+| O4 | Giving or removing the level, and deactivating an Owner, are audited at security severity. |
+| O5 | The last active Owner cannot lose the level or be deactivated (409 `DEPENDENCY_VIOLATION`, "This is the last active Owner..."), serialized by a row lock on the role, like BR-25 for the Administrator. |
+| O6 | `GET /sensitive-access` lists Owner holders (the Owner holds every sensitive permission). |
+| O8 | A built-in level (Owner, Administrator) carries **no access targets**: targets only give department- and branch-scoped grants their range, so on these organization-scope levels they would have no effect on scope, yet they would narrow the holder as a role approver. The API refuses them (validation error on `targets`) and the clients do not offer "Add target" on a built-in level. |
+| O7 | Bootstrap: `manage.py assign_owner --email <email>` gives an existing active account the level in every environment. It is audited as the system actor at security severity and is idempotent. |
 
 ### 6a.4 Honest limits
 An administrator can still create a second account and grant it payroll access (delegation is part of managing roles). The design does not stop that, but makes it explicit, never automatic, never self-assigned, audited at security severity and reportable.

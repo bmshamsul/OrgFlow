@@ -23,11 +23,13 @@ from orgflow.modules.approvals.services import (
     seed_notice_only_roles,
     submit,
 )
+from orgflow.modules.approvals.trail import TrailRow, trail_of
 
 __all__ = [
     "ApprovalSubjectHandler",
     "LevelSpec",
     "SubjectSummary",
+    "TrailRow",
     "cancel_open_request",
     "is_approver",
     "is_notice_only",
@@ -39,4 +41,5 @@ __all__ = [
     "register_subject_handler",
     "seed_notice_only_roles",
     "submit",
+    "trail_of",
 ]

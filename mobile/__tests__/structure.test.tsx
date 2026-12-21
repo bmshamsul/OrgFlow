@@ -74,8 +74,8 @@ describe("department tree", () => {
 });
 
 describe("organization and structure screens", () => {
-  it("shows departments and branches to any signed-in user", async () => {
-    server.me = meBody({ modules });
+  it("shows departments and branches to a signed-in user whose rights reach beyond their own record", async () => {
+    server.me = meBody({ modules, permissions: { "audit.log.view": ["organization"] } });
     server.departments = [dept("c", "Company", null, "CO"), dept("e", "Engineering", "c", "ENG")];
     server.branches = [
       { id: "h", name: "Head Office", code: "HQ", city: "Dhaka", is_active: true },
@@ -90,7 +90,13 @@ describe("organization and structure screens", () => {
   });
 
   it("shows the organization profile only with organization.profile.view", async () => {
-    server.me = meBody({ modules, permissions: { "organization.profile.view": ["organization"] } });
+    server.me = meBody({
+      modules,
+      permissions: {
+        "organization.profile.view": ["organization"],
+        "audit.log.view": ["organization"],
+      },
+    });
     server.organization = {
       id: "o",
       name: "Example Ltd",
@@ -153,7 +159,7 @@ describe("organization and structure screens", () => {
 
 describe("Organization and Me tabs", () => {
   it("collapses and expands a department with sub-departments", async () => {
-    server.me = meBody({ modules });
+    server.me = meBody({ modules, permissions: { "audit.log.view": ["organization"] } });
     server.departments = [dept("c", "Company", null, "CO"), dept("e", "Engineering", "c", "ENG")];
     await app();
     await signIn();

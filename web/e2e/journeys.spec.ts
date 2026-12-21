@@ -1,11 +1,16 @@
+import { readFileSync } from "node:fs";
+
 import type { Page } from "@playwright/test";
 import {
   expect,
   goTo,
   expectAccessible,
+  revealNav,
   PASSWORD,
   chooseAction,
+  issueInThePast,
   pick,
+  runQueuedJobs,
   signedInPage,
   openNavigation,
   signIn,
@@ -31,7 +36,8 @@ test("served build carries a strict CSP, keeps no tokens in web storage, and the
   expect(header).not.toContain("unsafe-eval");
   await expect(page.locator('meta[http-equiv="Content-Security-Policy"]')).toHaveCount(1);
   await expectAccessible(page);
-  await signInOk(page, OPERATOR);
+  // The menu remembers a group a person opens by hand; signing in alone stores nothing.
+  await signInOk(page, OPERATOR, false);
   await expect(page.getByRole("heading", { name: /Welcome/ })).toBeVisible();
   const storage = await page.evaluate(() => ({
     local: { ...localStorage },
@@ -39,6 +45,21 @@ test("served build carries a strict CSP, keeps no tokens in web storage, and the
   }));
   expect(storage).toEqual({ local: {}, session: {} });
   expect(await page.evaluate(() => document.cookie)).not.toContain("orgflow_session");
+  // A group opened by hand is the only thing stored: one key per person holding booleans.
+  await openNavigation(page);
+  const toggle = page
+    .getByRole("navigation", { name: "Main navigation" })
+    .locator("button[aria-expanded]")
+    .first();
+  await toggle.click();
+  const kept = await page.evaluate(() => ({ ...localStorage, session: { ...sessionStorage } }));
+  const { session, ...local } = kept as Record<string, unknown>;
+  expect(session).toEqual({});
+  expect(Object.keys(local)).toHaveLength(1);
+  const [key, value] = Object.entries(local)[0]!;
+  expect(key).toMatch(/^orgflow\.nav\./);
+  const parsed = JSON.parse(value as string) as Record<string, unknown>;
+  expect(Object.values(parsed).every((v) => typeof v === "boolean")).toBe(true);
 });
 
 test("login, wrong password, logout", async ({ page }) => {
@@ -287,6 +308,11 @@ test("create, rename and deactivate a department and a branch", async ({ page })
   const branchRow = page.getByRole("row").filter({ hasText: branch });
   await expect(branchRow).toBeVisible();
   await expectAccessible(page);
+  // A toast from the step before may still cover the row's menu button (the tab bar moved the
+  // table down); wait for it to go so the menu opens and stays open.
+  await expect(
+    page.getByRole("region", { name: "Notifications" }).getByText(/created/),
+  ).toHaveCount(0, { timeout: 15_000 });
   await branchRow.getByRole("button", { name: /^Actions for/ }).click();
   await page.getByRole("menuitem", { name: "Deactivate" }).click();
   await expect(branchRow).toHaveCount(0);
@@ -504,7 +530,8 @@ test("a session ended by an administrator returns the user to sign-in", async ({
   await page.getByRole("link", { name: "revoked@example.invalid" }).click();
   await chooseAction(page, "Sign out everywhere");
   await expect(page.getByText(/session\(s\) revoked/)).toBeVisible();
-  await goTo(victim, "People");
+  // The next call of the signed-out browser ends in the sign-in page (the bell asks the server).
+  await victim.getByRole("button", { name: /^Notifications/ }).click();
   await expect(victim.getByRole("heading", { name: "Sign in to OrgFlow" })).toBeVisible();
   await expect(victim.getByText("Your session has ended")).toBeVisible();
   await victim.context().close();
@@ -598,10 +625,7 @@ test("audit log and login history show the journeys, and key pages are accessibl
     ["Departments", "Departments"],
     ["Organization", "Organization"],
   ] as const) {
-    await page
-      .getByRole("navigation", { name: "Main navigation" })
-      .getByRole("link", { name: link, exact: true })
-      .click();
+    await goTo(page, link);
     await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
     await expect(page.getByText("Loading…")).toHaveCount(0);
     await expectAccessible(page);
@@ -716,19 +740,36 @@ const isoDay = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 
 /** A Tuesday and the Wednesday after it, `weeksAhead` weeks from about a month out. */
+/** Holidays the demo leave seed creates (backend seed_demo_leave: fixed days every year plus the
+ * approximate Eid days), so a chosen pair of working days never falls on one. */
+const FIXED_HOLIDAYS = ["1-1", "2-21", "3-26", "4-14", "5-1", "12-16", "12-25", "12-26"];
+const MOVABLE_HOLIDAYS = [
+  "2026-03-21",
+  "2026-05-27",
+  "2027-03-10",
+  "2027-05-17",
+  "2028-02-27",
+  "2028-05-05",
+];
+
+function isHoliday(date: Date): boolean {
+  return (
+    FIXED_HOLIDAYS.includes(`${date.getMonth() + 1}-${date.getDate()}`) ||
+    MOVABLE_HOLIDAYS.includes(isoDay(date))
+  );
+}
+
 function workdays(weeksAhead: number): { start: string; end: string; year: number } {
   const date = new Date();
   date.setDate(date.getDate() + 28 + weeksAhead * 7);
-  while (
-    date.getDay() !== 2 ||
-    [`${date.getMonth() + 1}-${date.getDate()}`].some((d) =>
-      ["1-1", "5-1", "12-16", "12-25", "12-26"].includes(d),
-    )
-  )
+  const next = () => {
+    const day = new Date(date);
+    day.setDate(day.getDate() + 1);
+    return day;
+  };
+  while (date.getDay() !== 2 || isHoliday(date) || isHoliday(next()))
     date.setDate(date.getDate() + (date.getDay() === 2 ? 7 : 1));
-  const next = new Date(date);
-  next.setDate(next.getDate() + 1);
-  return { start: isoDay(date), end: isoDay(next), year: date.getFullYear() };
+  return { start: isoDay(date), end: isoDay(next()), year: date.getFullYear() };
 }
 
 /** Shows the month of `day` in the leave request calendar. */
@@ -800,8 +841,10 @@ test("an administrator turns Leave on through the Modules page and its areas app
   await toggle.click();
   await expect(toggle).toBeChecked();
   await openNavigation(page);
-  for (const link of ["Approvals", "My leave", "Team leave", "Leave report", "Leave settings"])
+  for (const link of ["Approvals", "My leave", "Team leave", "Leave report", "Leave settings"]) {
+    await revealNav(page, link); // a group that has just appeared starts closed
     await expect(nav.getByRole("link", { name: link, exact: true })).toBeVisible();
+  }
   await goTo(page, "Approval workflows");
   await expect(
     page.getByRole("heading", { name: "Approval workflows", exact: true }),
@@ -1217,7 +1260,7 @@ test("an administrator turns HR on and adds a required onboarding field, a docum
   await expect(preview.getByRole("radio", { name: "A+" })).toBeVisible();
   await dialog.getByRole("switch", { name: "Required", exact: true }).check();
   await dialog.getByRole("switch", { name: "Show when adding an employee" }).check();
-  await dialog.getByRole("switch", { name: "Employee can edit" }).check();
+  await dialog.getByRole("switch", { name: "The employee can change this at any time" }).check();
   await expectAccessible(page);
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Field added")).toBeVisible();
@@ -1248,17 +1291,35 @@ test("an administrator turns HR on and adds a required onboarding field, a docum
   await dialog.getByLabel("Template name", { exact: true }).fill("Standard onboarding");
   await dialog.getByRole("switch", { name: "Start automatically for every new employee" }).check();
   await dialog.getByRole("button", { name: "Add task" }).click();
-  await dialog.getByLabel("Task 1 title", { exact: true }).fill("Order laptop");
+  // Tasks finish by evidence: a recorded laptop, a note, an uploaded document.
+  await dialog.getByLabel("Task 1 title", { exact: true }).fill("Prepare a laptop");
+  await dialog
+    .getByLabel("What finishes task 1", { exact: true })
+    .selectOption({ label: "Equipment is recorded" });
+  await dialog
+    .getByLabel("Kind of equipment (task 1)", { exact: true })
+    .selectOption({ label: "Laptop" });
   await dialog.getByRole("button", { name: "Add task" }).click();
   await dialog.getByLabel("Task 2 title", { exact: true }).fill("Welcome chat");
   await dialog
     .getByLabel("Who does task 2", { exact: true })
     .selectOption({ label: "The line manager" });
   await dialog.getByLabel("Days after the start for task 2", { exact: true }).fill("3");
+  await dialog.getByRole("button", { name: "Add task" }).click();
+  await dialog.getByLabel("Task 3 title", { exact: true }).fill("Collect the signed contract");
+  await dialog
+    .getByLabel("What finishes task 3", { exact: true })
+    .selectOption({ label: "A document is uploaded" });
+  await pick(dialog, "Document type (task 3)", "Certificate");
+  await dialog.getByRole("button", { name: "Add task" }).click();
+  await dialog.getByLabel("Task 4 title", { exact: true }).fill("Create the sign-in account");
+  await dialog
+    .getByLabel("What finishes task 4", { exact: true })
+    .selectOption({ label: "The employee has a sign-in account" });
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Template added")).toBeVisible();
   await expect(
-    page.getByRole("list", { name: "Standard onboarding" }).getByText("Order laptop"),
+    page.getByRole("list", { name: "Standard onboarding" }).getByText("Prepare a laptop"),
   ).toBeVisible();
   await expectAccessible(page);
 });
@@ -1301,15 +1362,82 @@ test("HR adds an employee, must fill the new field, and the profile shows it wit
   await expectAccessible(hr);
   await hr.getByRole("tab", { name: "Onboarding" }).click();
   const checklist = hr.getByRole("region", { name: "Standard onboarding" });
-  await expect(checklist.locator("strong", { hasText: "Order laptop" })).toBeVisible();
-  await expect(checklist.getByText(/0 of 2 done/)).toBeVisible();
+  await expect(checklist.locator("strong", { hasText: "Prepare a laptop" })).toBeVisible();
+  await expect(checklist.getByText(/0 of 4 done/)).toBeVisible();
+  // No done button for a task that finishes by evidence.
+  await expect(checklist.getByRole("button", { name: /Mark Prepare a laptop done/ })).toHaveCount(
+    0,
+  );
   await expectAccessible(hr);
 
-  // Marking a task done.
-  await checklist.getByRole("button", { name: "Mark Order laptop done" }).click();
+  // Recording the laptop from the task finishes it, and the task shows what was recorded.
+  await checklist.getByRole("button", { name: /Record the laptop/ }).click();
+  let dialog = hr.getByRole("dialog", { name: "Add equipment" });
+  await expect(dialog.getByLabel("Kind", { exact: true })).toHaveValue("laptop");
+  await dialog.getByLabel("Make and model", { exact: true }).fill("Dell Latitude 5440");
+  await dialog.getByLabel("Serial number or asset tag", { exact: true }).fill(`DL-${run}`);
+  await expectAccessible(hr);
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(hr.getByText("Equipment recorded")).toBeVisible();
+  await expect(checklist.getByText(`Dell Latitude 5440 · DL-${run}`)).toBeVisible();
+  await expect(checklist.getByText(/1 of 4 done/)).toBeVisible();
+
+  // The same serial cannot go to a second person while it is out.
+  await hr.getByRole("tab", { name: "Equipment" }).click();
+  await expect(hr.getByRole("table", { name: "Equipment of this person" })).toContainText(
+    `DL-${run}`,
+  );
+  await hr.getByRole("button", { name: "Add equipment" }).click();
+  dialog = hr.getByRole("dialog", { name: "Add equipment" });
+  await dialog.getByLabel("Make and model", { exact: true }).fill("Other laptop");
+  await dialog.getByLabel("Serial number or asset tag", { exact: true }).fill(`dl-${run}`);
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.getByText(/already issued to someone/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await hr.getByRole("tab", { name: "Onboarding" }).click();
+
+  // A plain task needs a note before it is done.
+  await checklist.getByRole("button", { name: "Mark Welcome chat done" }).click();
+  dialog = hr.getByRole("dialog", { name: "Mark Welcome chat done" });
+  await dialog.getByRole("button", { name: "Mark done" }).click();
+  await expect(dialog.getByText("Say briefly what was done.")).toBeVisible();
+  await expectAccessible(hr);
+  await dialog.getByLabel("What was done", { exact: true }).fill("Coffee with the team lead");
+  await dialog.getByRole("button", { name: "Mark done" }).click();
   await expect(hr.getByText("Task updated")).toBeVisible();
-  await expect(checklist.getByText(/1 of 2 done/)).toBeVisible();
-  await expect(checklist.getByRole("button", { name: "Reopen Order laptop" })).toBeVisible();
+  await expect(checklist.getByText("Note: Coffee with the team lead")).toBeVisible();
+  await expect(checklist.getByText(/2 of 4 done/)).toBeVisible();
+
+  // The signed contract is uploaded from its task, with the type already chosen.
+  await checklist.getByRole("button", { name: /Upload.*Collect the signed contract/ }).click();
+  dialog = hr.getByRole("dialog", { name: "Add document" });
+  await expect(dialog.getByRole("combobox", { name: "Document type" })).toHaveValue(/Certificate/);
+  await dialog.getByLabel("Title", { exact: true }).fill(`Contract ${run}`);
+  await dialog.getByLabel("File", { exact: true }).setInputFiles(PDF);
+  await expect(dialog.getByText("safety.pdf").first()).toBeVisible();
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(hr.getByText("Document added")).toBeVisible();
+  await expect(checklist.getByText(/3 of 4 done/)).toBeVisible();
+  await expect(checklist.getByRole("button", { name: /safety\.pdf/ }).first()).toBeVisible();
+  await expectAccessible(hr);
+
+  // A person who will not sign in: HR closes the account task as not needed, with a reason.
+  await checklist
+    .getByRole("button", { name: "Not needed for this employee: Create the sign-in account" })
+    .click();
+  dialog = hr.getByRole("dialog", {
+    name: "Create the sign-in account: not needed for this employee",
+  });
+  await dialog.getByRole("button", { name: "Close as not needed" }).click();
+  await expect(dialog.getByText("Say why it is not needed.")).toBeVisible();
+  await expectAccessible(hr);
+  await dialog
+    .getByLabel("Why is it not needed?", { exact: true })
+    .fill("Works from the shared kiosk");
+  await dialog.getByRole("button", { name: "Close as not needed" }).click();
+  await expect(checklist.getByText("Reason: Works from the shared kiosk")).toBeVisible();
+  await expect(checklist.getByText(/4 of 4 done/)).toBeVisible();
+  await expectAccessible(hr);
   await hr.context().close();
 });
 
@@ -1343,11 +1471,13 @@ test("an employee edits an allowed field on My HR record and sees the rest read-
   problems,
 }) => {
   const employee = await signedInPage(browser, EMPLOYEE, problems);
-  await goTo(employee, "My HR record");
-  await expect(employee.getByRole("heading", { name: "My HR record", exact: true })).toBeVisible();
+  // My HR record is part of My profile now (account menu).
+  await employee.getByRole("button", { name: "Account menu" }).click();
+  await employee.getByRole("menuitem", { name: "My profile" }).click();
+  await expect(employee).toHaveURL(/\/employees\/[^/?]+/);
   await expectAccessible(employee);
-  await employee.getByRole("button", { name: "Edit Personal" }).click();
-  // Only the field marked "Employee can edit" is in the form.
+  await employee.getByRole("button", { name: "Edit Personal", exact: true }).click();
+  // Only the field marked "The employee can change this at any time" is in the form.
   await expect(employee.getByRole("group", { name: "Blood group" })).toBeVisible();
   await expect(employee.getByLabel("Date of birth")).toHaveCount(0);
   await employee.getByRole("radio", { name: "B+" }).check();
@@ -1388,11 +1518,19 @@ test("HR uploads a document with an expiry date, and HR and the employee can dow
   await expect(doc.getByText("Expires soon")).toBeVisible();
   await expectAccessible(hr);
   const hrDownload = hr.waitForEvent("download");
-  await doc.getByRole("button", { name: /safety\.pdf/ }).click();
+  await doc.getByRole("button", { name: "Download safety.pdf" }).click();
   expect((await hrDownload).suggestedFilename()).toBe("safety.pdf");
+  // A PDF also opens inside the application.
+  await doc.getByRole("button", { name: "Open safety.pdf" }).click();
+  await expect(hr.getByRole("dialog").locator('iframe[title="safety.pdf"]')).toHaveAttribute(
+    "src",
+    /\/api\/v1\/files\/[^/]+\/view$/,
+  );
+  await hr.getByRole("dialog").getByRole("button", { name: "Close" }).click();
 
-  // The employee sees the document on My HR record and can open it.
-  await goTo(employee, "My HR record");
+  // The employee sees the document on My profile and can open it.
+  await employee.goto("/my-hr");
+  await expect(employee).toHaveURL(/\/employees\/[^/?]+/);
   await employee.getByRole("tab", { name: "Documents" }).click();
   const mine = employee
     .getByRole("list", { name: "Documents", exact: true })
@@ -1401,7 +1539,7 @@ test("HR uploads a document with an expiry date, and HR and the employee can dow
   await expect(mine).toBeVisible();
   await expect(mine.getByRole("button", { name: /Delete/ })).toHaveCount(0);
   const ownDownload = employee.waitForEvent("download");
-  await mine.getByRole("button", { name: /safety\.pdf/ }).click();
+  await mine.getByRole("button", { name: "Download safety.pdf" }).click();
   expect((await ownDownload).suggestedFilename()).toBe("safety.pdf");
   await employee.getByRole("tab", { name: "My tasks" }).click();
   await expect(employee.getByRole("heading", { name: "My tasks" })).toBeVisible();
@@ -1414,6 +1552,79 @@ test("HR uploads a document with an expiry date, and HR and the employee can dow
     .click();
   await expect(hr.getByText("Document removed")).toBeVisible();
   await expect(doc).toHaveCount(0);
+  await hr.context().close();
+  await employee.context().close();
+});
+
+test("HR requests a field and a document; the employee fills and uploads them and the profile becomes complete", async ({
+  browser,
+  problems,
+}) => {
+  const employee = await signedInPage(browser, EMPLOYEE, problems);
+  const employeeName = await whoAmI(employee);
+  const hr = await signedInPage(browser, RECORDS, problems);
+  const found = (await (
+    await hr.request.get(`/api/v1/employees?q=${encodeURIComponent(employeeName)}`)
+  ).json()) as { results: { id: string }[] };
+  const profile = `/employees/${found.results[0]?.id}`;
+
+  // The required Blood group is filled and the Certificate was removed: nothing is missing.
+  await hr.goto(profile);
+  const bar = hr.getByTestId("hr-completion");
+  await expect(bar.getByText("Complete", { exact: true })).toBeVisible();
+  await expectAccessible(hr);
+
+  // HR asks for the permanent address and a certificate, with a note.
+  await hr.getByRole("button", { name: "Request from employee" }).click();
+  const ask = hr.getByRole("dialog", { name: /^Request from / });
+  await ask.getByRole("checkbox", { name: /^Permanent address/ }).check();
+  await ask.getByRole("checkbox", { name: "Certificate", exact: true }).check();
+  await ask.getByLabel("Note to the employee (optional)").fill("Needed for the pension form");
+  await expectAccessible(hr);
+  await ask.getByRole("button", { name: "Send request" }).click();
+  await expect(hr.getByText("Request sent.")).toBeVisible();
+  await expect(bar.getByText("2 items missing")).toBeVisible();
+  const open = hr.getByRole("region", { name: "Open requests" });
+  await expect(open.getByText("Permanent address")).toBeVisible();
+  await expect(open.getByText("Certificate")).toBeVisible();
+
+  // The employee sees the banner and the count, fills the field in place and uploads the file.
+  await employee.goto("/");
+  await expect(employee.getByRole("link", { name: /Complete your profile \(2\)/ })).toBeVisible();
+  await employee.goto("/my-hr?tab=requests");
+  await expect(employee.getByTestId("requests-banner")).toContainText(
+    "HR asked you to complete 2 items",
+  );
+  await expect(employee.getByRole("tab", { name: "Requests (2)" })).toBeVisible();
+  await expect(employee.getByText("Needed for the pension form")).toBeVisible();
+  await expectAccessible(employee);
+  await employee.getByLabel("Permanent address").fill("House 4, Road 2, Dhaka");
+  await employee.getByRole("button", { name: "Save Permanent address" }).click();
+  await expect(employee.getByText("Saved.")).toBeVisible();
+  await expect(employee.getByRole("tab", { name: "Requests (1)" })).toBeVisible();
+  await employee.getByRole("button", { name: "Upload Certificate" }).click();
+  const upload = employee.getByRole("dialog", { name: "Upload Certificate" });
+  await upload.getByLabel("File", { exact: true }).setInputFiles(PDF);
+  await expect(upload.getByText("safety.pdf").first()).toBeVisible();
+  await upload.getByRole("button", { name: "Save" }).click();
+  await expect(employee.getByText("Document uploaded.")).toBeVisible();
+
+  // The request closed by itself and the profile is complete, for both.
+  await expect(employee.getByTestId("requests-banner")).toContainText("Your profile is complete");
+  await expect(employee.getByRole("tab", { name: "Requests", exact: true })).toBeVisible();
+  await expectAccessible(employee);
+  await hr.goto(profile);
+  await expect(
+    hr.getByTestId("hr-completion").getByText("Complete", { exact: true }),
+  ).toBeVisible();
+  await expect(hr.getByRole("region", { name: "Open requests" })).toHaveCount(0);
+  await expect(
+    hr.getByRole("region", { name: "Earlier requests" }).getByText("Completed"),
+  ).toBeVisible();
+  await hr.getByRole("tab", { name: "Documents" }).click();
+  await expect(
+    hr.getByRole("list", { name: "Documents", exact: true }).getByRole("listitem"),
+  ).toHaveCount(1);
   await hr.context().close();
   await employee.context().close();
 });
@@ -1507,12 +1718,15 @@ test("an administrator turns Attendance on, allows web check-in and sets up a sh
     "Team attendance",
     "Attendance report",
     "Attendance settings",
-  ])
+  ]) {
+    await revealNav(page, link); // a group that has just appeared starts closed
     await expect(nav.getByRole("link", { name: link, exact: true })).toBeVisible();
+  }
 
   await goTo(page, "Attendance settings");
+  // The page title and the settings card share the name; once the tab has rendered both exist.
   await expect(
-    page.getByRole("heading", { name: "Attendance settings", exact: true }),
+    page.getByRole("heading", { level: 1, name: "Attendance settings", exact: true }),
   ).toBeVisible();
   const web = page.getByRole("switch", { name: "Allow check-in on the web" });
   await expect(web).not.toBeChecked();
@@ -1737,7 +1951,7 @@ test("attendance pages fit a phone-sized screen and keep their contrast in dark 
   await admin.emulateMedia({ colorScheme: "dark" });
   await goTo(admin, "Attendance settings");
   await expect(
-    admin.getByRole("heading", { name: "Attendance settings", exact: true }),
+    admin.getByRole("heading", { level: 1, name: "Attendance settings", exact: true }),
   ).toBeVisible();
   expect(await overflows(admin), "the settings overflow the page").toBe(false);
   await expectAccessible(admin);
@@ -1784,4 +1998,2208 @@ test("background jobs are not offered to someone without the permission", async 
   await page.goto("/settings/jobs");
   await expect(page.getByRole("heading", { name: "Background jobs" })).toHaveCount(0);
   await page.context().close();
+});
+
+// --- Payroll (Phase 3) ---------------------------------------------------------------------------
+// One month is run end to end: the month before this one, so it is over and every seeded employee
+// was employed in all of it. The operator holds every payroll permission (test only); the
+// Administrator role never does.
+
+type Person = { id: string; name: string; code: string };
+let payA: Person = { id: "", name: "", code: "" }; // the employee behind EMPLOYEE
+let payB: Person = { id: "", name: "", code: "" }; // the employee behind JUNIOR
+let payRunUrl = "";
+const payMonth = (() => {
+  const d = new Date();
+  d.setDate(1);
+  d.setMonth(d.getMonth() - 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+})();
+const payMonthTitle = new Intl.DateTimeFormat("en", {
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+}).format(new Date(Date.UTC(Number(payMonth.slice(0, 4)), Number(payMonth.slice(5)) - 1, 1)));
+
+async function whoIs(page: Page): Promise<Person> {
+  const me = (await (await page.request.get("/api/v1/me")).json()) as {
+    employee: { id: string; full_name: string; employee_code: string };
+  };
+  return { id: me.employee.id, name: me.employee.full_name, code: me.employee.employee_code };
+}
+
+test("an administrator turns Payroll on and sets up components and a structure", async ({
+  browser,
+  problems,
+}) => {
+  const employee = await signedInPage(browser, EMPLOYEE, problems);
+  payA = await whoIs(employee);
+  await employee.context().close();
+  const junior = await signedInPage(browser, JUNIOR, problems);
+  payB = await whoIs(junior);
+  await junior.context().close();
+
+  const page = await signedInPage(browser, OPERATOR, problems);
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  // Payroll needs the organization's currency. Another journey sets it too; set it when it is not.
+  await goTo(page, "Organization");
+  const currency = page.getByRole("combobox", { name: "Currency" });
+  await expect(currency).toBeVisible();
+  if ((await currency.inputValue()) === "") {
+    await pick(page, "Currency", "Bangladeshi Taka (BDT)", "taka");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText("Organization saved")).toBeVisible();
+  }
+  await openNavigation(page);
+  await expect(nav.getByRole("link", { name: "Payroll runs", exact: true })).toHaveCount(0);
+  await goTo(page, "Modules");
+  const toggle = page.getByRole("switch", { name: "Payroll", exact: true });
+  await expect(toggle).not.toBeChecked();
+  await toggle.click();
+  await expect(toggle).toBeChecked();
+  await openNavigation(page);
+  for (const link of [
+    "Payroll",
+    "Payroll inputs",
+    "Payroll imports",
+    "Payroll runs",
+    "Payroll reports",
+    "Payroll settings",
+  ]) {
+    await revealNav(page, link); // a group that has just appeared starts closed
+    await expect(nav.getByRole("link", { name: link, exact: true })).toBeVisible();
+  }
+
+  await goTo(page, "Payroll settings");
+  await expect(page.getByRole("heading", { name: "Payroll settings", level: 1 })).toBeVisible();
+  await expect(page.getByText("No components yet")).toBeVisible();
+  await expectAccessible(page);
+
+  await page.getByRole("button", { name: "Add a component" }).first().click();
+  let dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Name", { exact: true }).fill("House rent");
+  await dialog.getByLabel("Code", { exact: true }).fill("HRA");
+  await dialog
+    .getByLabel("Calculation", { exact: true })
+    .selectOption({ label: "Percent of basic" });
+  await dialog.getByLabel("Default percent of basic").fill("40");
+  await expectAccessible(page);
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Component added")).toBeVisible();
+
+  await page.getByRole("button", { name: "Add a component" }).first().click();
+  dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Name", { exact: true }).fill("Income tax");
+  await dialog.getByLabel("Code", { exact: true }).fill("TAX");
+  await dialog.getByLabel("Type", { exact: true }).selectOption({ label: "Deduction" });
+  await dialog.getByLabel("Default amount").fill("500");
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("cell", { name: "Income tax", exact: true })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "House rent", exact: true })).toBeVisible();
+  await expectAccessible(page);
+
+  await page.getByRole("tab", { name: "Structures", exact: true }).click();
+  await page.getByRole("button", { name: "Add a structure" }).first().click();
+  dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Name", { exact: true }).fill(`Staff ${run}`);
+  await dialog.getByRole("button", { name: "Add a component" }).click();
+  await dialog.getByRole("button", { name: "Add a component" }).click();
+  await expect(dialog.getByRole("button", { name: "Add a component" })).toBeDisabled();
+  await expectAccessible(page);
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Structure added")).toBeVisible();
+  await expect(page.getByRole("cell", { name: `Staff ${run}`, exact: true })).toBeVisible();
+  await expectAccessible(page);
+  await page.context().close();
+});
+
+test("salaries are assigned to two employees on their Pay tab", async ({ browser, problems }) => {
+  const page = await signedInPage(browser, OPERATOR, problems);
+  for (const [who, basic] of [
+    [payA, "60000"],
+    [payB, "40000"],
+  ] as const) {
+    await page.goto(`/employees/${who.id}?tab=pay`);
+    await expect(page.getByText("No salary yet")).toBeVisible();
+    await page.getByRole("button", { name: "Assign a salary" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Structure", { exact: true }).selectOption({ label: `Staff ${run}` });
+    await dialog.getByLabel("Basic salary").fill(basic);
+    await dialog.getByLabel("Effective from").fill("2020-01-01");
+    await expectAccessible(page);
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByText("Salary saved")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Change salary" })).toBeVisible();
+    await expect(
+      page.getByText(new RegExp(`${Number(basic).toLocaleString("en")}\\.00`)).first(),
+    ).toBeVisible();
+    await expectAccessible(page);
+  }
+  await page.context().close();
+});
+
+test("a manual unpaid day is entered on the inputs page", async ({ browser, problems }) => {
+  const page = await signedInPage(browser, OPERATOR, problems);
+  await goTo(page, "Payroll inputs");
+  await expect(page.getByRole("heading", { name: "Payroll inputs", level: 1 })).toBeVisible();
+  await expect(page.getByText(/a manual entry beats an import/i)).toBeVisible();
+  await page.getByRole("button", { name: "Previous month" }).click();
+  await page.getByRole("searchbox", { name: "Search people" }).fill(payA.code);
+  await page.getByRole("button", { name: `Edit inputs of ${payA.name}` }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Unpaid leave days").fill("1");
+  await expectAccessible(page);
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Inputs saved")).toBeVisible();
+  const row = page.getByRole("row", { name: new RegExp(payA.name) });
+  await expect(row).toContainText("Manual entry");
+  await expectAccessible(page);
+  await page.context().close();
+});
+
+test("a CSV of inputs with one bad row is corrected and imported", async ({
+  browser,
+  problems,
+}) => {
+  const csv = (rows: string[]) =>
+    Buffer.from(["Employee code,Days present,Overtime hours", ...rows].join("\n"));
+  const page = await signedInPage(browser, OPERATOR, problems);
+  await goTo(page, "Payroll imports");
+  await expect(page.getByRole("heading", { name: "Payroll imports", level: 1 })).toBeVisible();
+  await expect(page.getByText("No imports yet")).toBeVisible();
+  const upload = async (name: string, rows: string[]) => {
+    await page.getByLabel("Month", { exact: true }).selectOption(payMonth);
+    await page
+      .getByLabel("File", { exact: true })
+      .setInputFiles({ name, mimeType: "text/csv", buffer: csv(rows) });
+    await page.getByRole("button", { name: "Upload and continue" }).click();
+    await expect(page.getByText("Match columns")).toBeVisible();
+  };
+
+  await upload("inputs.csv", [`${payA.code},20,`, `${payB.code},22,3`, "NOPE99,10,1"]);
+  // The column names are matched to the fields on their own.
+  await expect(page.getByLabel("Employee code (required)")).toHaveValue("Employee code");
+  await expect(page.getByLabel("Days present")).toHaveValue("Days present");
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Check the file" }).click();
+  await expect(page.getByText("Rows with problems").first()).toBeVisible();
+  await expect(page.getByRole("cell", { name: /No employee 'NOPE99'/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Import", exact: true })).toBeDisabled();
+  await expectAccessible(page);
+
+  // Fix the file and upload it again.
+  await page.getByRole("button", { name: "Upload a corrected file" }).click();
+  await upload("inputs-fixed.csv", [`${payA.code},20,`, `${payB.code},22,3`]);
+  await page.getByRole("button", { name: "Check the file" }).click();
+  await expect(page.getByText("Every row can be imported.")).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Import", exact: true }).click();
+  await expect(page.getByText("Import another file")).toBeVisible();
+  await expect(page.getByText("2 rows imported.").first()).toBeVisible();
+  await expect(page.getByRole("cell", { name: "inputs-fixed.csv", exact: true })).toBeVisible();
+  await expectAccessible(page);
+
+  // The grid now shows the import next to the manual entry.
+  await goTo(page, "Payroll inputs");
+  await page.getByRole("button", { name: "Previous month" }).click();
+  await page.getByRole("searchbox", { name: "Search people" }).fill(payB.code);
+  const row = page.getByRole("row", { name: new RegExp(payB.name) });
+  await expect(row).toContainText("Import");
+  await page.context().close();
+});
+
+test("a run is calculated, reviewed, adjusted with a bonus and finalized", async ({
+  browser,
+  problems,
+}) => {
+  const page = await signedInPage(browser, OPERATOR, problems);
+  await goTo(page, "Payroll runs");
+  await expect(page.getByText("No payroll runs yet")).toBeVisible();
+  await page.getByRole("button", { name: "Start a run" }).first().click();
+  const start = page.getByRole("dialog");
+  await start.getByLabel("Month", { exact: true }).selectOption(payMonth);
+  await start.getByRole("button", { name: "Start a run" }).click();
+  await expect(
+    page.getByRole("heading", { name: `Payroll run for ${payMonthTitle}`, level: 1 }),
+  ).toBeVisible();
+  payRunUrl = new URL(page.url()).pathname;
+  await expect(page.getByText("Not calculated yet")).toBeVisible();
+  await expectAccessible(page);
+
+  await page.getByRole("button", { name: "Calculate", exact: true }).click();
+  await expect(page.getByText("Run calculated")).toBeVisible();
+  const rowA = page.getByRole("row", { name: new RegExp(payA.name) });
+  const rowB = page.getByRole("row", { name: new RegExp(payB.name) });
+  // 60,000 basic + 40% house rent; 40,000 basic + 40% house rent less 500 tax.
+  await expect(rowA).toContainText("84,000.00");
+  await expect(rowB).toContainText("56,000.00");
+  await expect(rowB).toContainText("55,500.00");
+  await expect(rowA).toContainText("Manual entry");
+  await expect(rowA).toContainText("Import");
+  await expect(page.getByText("140,000.00").first()).toBeVisible();
+  await expectAccessible(page);
+
+  // The unpaid day shows up as a deduction with its working-out.
+  await page.getByRole("button", { name: `Details of ${payA.name}` }).click();
+  const details = page.getByRole("dialog");
+  await expect(details.getByRole("cell", { name: "Unpaid leave", exact: true })).toBeVisible();
+  await expect(details.getByText(/1 unpaid days x /)).toBeVisible();
+  await expect(details.getByRole("cell", { name: "House rent", exact: true })).toBeVisible();
+  await expect(details.getByText("24,000.00")).toBeVisible();
+  await expectAccessible(page);
+  await details.getByRole("button", { name: "Close" }).click();
+
+  // A bonus makes the run out of date until it is calculated again.
+  await page.getByRole("tab", { name: "Adjustments" }).click();
+  await expect(page.getByText("No adjustments")).toBeVisible();
+  await page.getByRole("button", { name: "Add an adjustment" }).first().click();
+  const adjust = page.getByRole("dialog");
+  await pick(adjust, "Employee", payA.name, payA.code);
+  await adjust.getByLabel("Label", { exact: true }).fill("Eid bonus");
+  await adjust.getByLabel("Amount", { exact: true }).fill("5000");
+  await expectAccessible(page);
+  await adjust.getByRole("button", { name: "Add an adjustment" }).click();
+  await expect(page.getByText("Adjustment added")).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Eid bonus", exact: true })).toBeVisible();
+  await expect(page.getByText(/changed after this calculation/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Finalize run" })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Recalculate" }).click();
+  await expect(page.getByText("Run calculated")).toBeVisible();
+  await expect(page.getByText("145,000.00").first()).toBeVisible();
+  await page.getByRole("tab", { name: "Pay lines" }).click();
+  await expect(page.getByRole("row", { name: new RegExp(payA.name) })).toContainText("89,000.00");
+
+  // Finalizing asks first, then locks the run.
+  await page.getByRole("button", { name: "Finalize run" }).click();
+  const confirm = page.getByRole("dialog");
+  await expect(confirm.getByText(/Finalizing locks this run/)).toBeVisible();
+  await expectAccessible(page);
+  await confirm.getByRole("button", { name: "Finalize run" }).click();
+  await expect(page.getByText("Run finalized")).toBeVisible();
+  await expect(page.getByText(/Payslips are not published yet/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Recalculate" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Discard run" })).toHaveCount(0);
+  await expectAccessible(page);
+
+  // A final month cannot take inputs any more.
+  await goTo(page, "Payroll inputs");
+  await page.getByRole("button", { name: "Previous month" }).click();
+  await expect(page.getByText(/This month is finalized/)).toBeVisible();
+  await page.context().close();
+});
+
+test("the payslips are published and the employee downloads hers", async ({
+  browser,
+  problems,
+}) => {
+  const page = await signedInPage(browser, OPERATOR, problems);
+  await page.goto(payRunUrl);
+  await page.getByRole("button", { name: "Publish payslips" }).click();
+  await expect(page.getByText(/Publishing payslips/)).toBeVisible();
+  // No worker runs in the journeys: run the queued job once, as the worker service would.
+  runQueuedJobs();
+  await expect(page.getByText(/All 2 payslips are published/)).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("button", { name: "Publish payslips" })).toHaveCount(0);
+  await expectAccessible(page);
+  await page.context().close();
+
+  const employee = await signedInPage(browser, EMPLOYEE, problems);
+  await goTo(employee, "My payslips");
+  await expect(employee.getByRole("heading", { name: "My payslips", level: 1 })).toBeVisible();
+  await expect(employee.getByRole("link", { name: payMonthTitle })).toBeVisible();
+  await expect(employee.getByRole("link", { name: payMonthTitle })).toHaveCount(1);
+  await expectAccessible(employee);
+  const download = employee.waitForEvent("download");
+  await employee.getByRole("button", { name: `Download payslip for ${payMonthTitle}` }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe(`payslip-${payMonth}.pdf`);
+  const chunks: Buffer[] = [];
+  for await (const chunk of (await file.createReadStream()) ?? []) chunks.push(chunk as Buffer);
+  expect(Buffer.concat(chunks).subarray(0, 5).toString("latin1")).toBe("%PDF-");
+
+  await employee.getByRole("link", { name: payMonthTitle }).click();
+  await expect(
+    employee.getByRole("heading", { name: `Payslip for ${payMonthTitle}`, level: 1 }),
+  ).toBeVisible();
+  await expect(employee.getByRole("cell", { name: "Basic salary", exact: true })).toBeVisible();
+  await expect(employee.getByRole("cell", { name: "Eid bonus", exact: true })).toBeVisible();
+  await expect(employee.getByRole("cell", { name: "Unpaid leave", exact: true })).toBeVisible();
+  await expect(employee.getByText("89,000.00").first()).toBeVisible();
+  await expectAccessible(employee);
+
+  // Nothing of payroll's back office is offered to her.
+  await openNavigation(employee);
+  await expect(
+    employee
+      .getByRole("navigation", { name: "Main navigation" })
+      .getByRole("link", { name: "Payroll runs", exact: true }),
+  ).toHaveCount(0);
+  await employee.goto("/payroll/runs");
+  await expect(employee.getByText("Page not found")).toBeVisible();
+  await employee.context().close();
+
+  // The other employee sees only her own payslip.
+  const junior = await signedInPage(browser, JUNIOR, problems);
+  await goTo(junior, "My payslips");
+  await expect(junior.getByRole("link", { name: payMonthTitle })).toHaveCount(1);
+  await expect(junior.getByText("55,500.00").first()).toBeVisible();
+  await expect(junior.getByText("89,000.00")).toHaveCount(0);
+  await junior.context().close();
+});
+
+test("payroll pages fit a phone-sized screen and keep their contrast in dark mode", async ({
+  browser,
+  problems,
+}) => {
+  const overflows = (page: Page) =>
+    page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    );
+  const admin = await signedInPage(browser, OPERATOR, problems);
+  await admin.setViewportSize({ width: 375, height: 800 });
+  await admin.emulateMedia({ colorScheme: "dark" });
+  for (const [link, heading] of [
+    ["Payroll", "Payroll"],
+    ["Payroll inputs", "Payroll inputs"],
+    ["Payroll imports", "Payroll imports"],
+    ["Payroll runs", "Payroll runs"],
+    ["Payroll reports", "Payroll reports"],
+    ["Payroll settings", "Payroll settings"],
+  ] as const) {
+    await goTo(admin, link);
+    await expect(admin.getByRole("heading", { name: heading, level: 1 })).toBeVisible();
+    await expect(admin.getByText("Loading…")).toHaveCount(0);
+    expect(await overflows(admin), `${link} overflows the page`).toBe(false);
+    await expectAccessible(admin);
+  }
+  await admin.goto(payRunUrl);
+  await expect(admin.getByRole("button", { name: `Details of ${payA.name}` })).toBeVisible();
+  expect(await overflows(admin), "the run overflows the page").toBe(false);
+  await expectAccessible(admin);
+  await admin.getByRole("button", { name: `Details of ${payA.name}` }).click();
+  expect(await overflows(admin), "the line details overflow the page").toBe(false);
+  await expectAccessible(admin);
+  await admin.context().close();
+
+  const employee = await signedInPage(browser, EMPLOYEE, problems);
+  await employee.setViewportSize({ width: 375, height: 800 });
+  await employee.emulateMedia({ colorScheme: "dark" });
+  await goTo(employee, "My payslips");
+  await expect(employee.getByRole("link", { name: payMonthTitle })).toBeVisible();
+  expect(await overflows(employee), "My payslips overflows the page").toBe(false);
+  await expectAccessible(employee);
+  await employee.context().close();
+});
+
+// --- Work (Phase 4): requisitions, tasks, projects, forms -----------------------------------------
+// The operator turns the four modules on; HR sets up a requisition type; people then work through
+// them. EMPLOYEE reports to MANAGER; JUNIOR reports to EMPLOYEE; HR is the fulfiler and form builder.
+
+test("an administrator turns the four work modules on and their areas appear", async ({ page }) => {
+  await signInOk(page, OPERATOR);
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  await openNavigation(page);
+  await expect(nav.getByRole("link", { name: "My requisitions", exact: true })).toHaveCount(0);
+  await goTo(page, "Modules");
+  for (const name of ["Requisitions", "Tasks", "Projects", "Forms"]) {
+    const toggle = page.getByRole("switch", { name, exact: true });
+    await expect(toggle).not.toBeChecked();
+    await toggle.click();
+    await expect(toggle).toBeChecked();
+  }
+  await openNavigation(page);
+  for (const link of ["My requisitions", "My tasks", "Projects", "Forms"]) {
+    await revealNav(page, link); // a group that has just appeared starts closed
+    await expect(nav.getByRole("link", { name: link, exact: true })).toBeVisible();
+  }
+});
+
+test("HR sets up a purchase requisition type; an employee asks, the manager approves, HR fulfils it", async ({
+  browser,
+  problems,
+}) => {
+  const typeName = `Purchase ${run}`;
+  const title = `Standing desk ${run}`;
+  const hr = await signedInPage(browser, HR, problems);
+  await goTo(hr, "Requisition types");
+  await hr.getByRole("button", { name: "Add a type" }).click();
+  const dialog = hr.getByRole("dialog");
+  await dialog.getByLabel("Name", { exact: true }).fill(typeName);
+  await dialog.getByRole("button", { name: "Add a field" }).click();
+  await dialog.getByLabel("Question").fill("Vendor");
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(hr.getByText("Type saved.")).toBeVisible();
+  await expect(hr.getByRole("rowheader", { name: typeName })).toBeVisible();
+  await expectAccessible(hr);
+
+  const employee = await signedInPage(browser, EMPLOYEE, problems);
+  const manager = await signedInPage(browser, MANAGER, problems);
+  const employeeName = await whoAmI(employee);
+  await goTo(employee, "My requisitions");
+  await expect(employee.getByRole("heading", { name: "My requisitions", level: 1 })).toBeVisible();
+  await employee.getByRole("link", { name: "New requisition" }).first().click();
+  await employee.getByLabel("Type", { exact: true }).selectOption({ label: typeName });
+  await employee.getByLabel("What do you need?").fill(title);
+  await employee.getByLabel("Description").fill("Adjustable, for the second floor");
+  await employee.getByLabel("Estimated amount (optional)").fill("450");
+  await employee.getByLabel("Vendor").fill("Office Mart");
+  await employee.getByLabel("Attach a file", { exact: true }).setInputFiles(PDF);
+  await expect(employee.getByText("safety.pdf").first()).toBeVisible();
+  await expectAccessible(employee);
+  await employee.getByRole("button", { name: "Send for approval" }).click();
+  await expect(employee.getByText("Requisition sent for approval.").first()).toBeVisible();
+  await expect(employee.getByRole("heading", { name: title, level: 1 })).toBeVisible();
+  await expect(employee.getByText("Waiting for approval").first()).toBeVisible();
+  await expect(employee.getByText("Office Mart")).toBeVisible();
+  await expect(employee.getByText("safety.pdf").first()).toBeVisible();
+  await goTo(employee, "Home");
+  await expect(employee.getByRole("heading", { name: "Pending requisitions" })).toBeVisible();
+  await goTo(employee, "My requisitions");
+  await employee.getByRole("link", { name: title }).click();
+  await employee.getByLabel("Add a comment").fill("Needed before the move");
+  await employee.getByRole("button", { name: "Post comment" }).click();
+  await expect(employee.getByText("Needed before the move")).toBeVisible();
+
+  // The line manager finds it in the approvals inbox and approves it.
+  await goTo(manager, "Approvals");
+  await manager.getByRole("link", { name: `Requisition from ${employeeName}` }).click();
+  await expect(manager.getByText("Office Mart")).toBeVisible();
+  await expectAccessible(manager);
+  await manager.getByRole("button", { name: "Approve", exact: true }).click();
+  const confirm = manager.getByRole("dialog");
+  await confirm.getByRole("button", { name: "Approve", exact: true }).click();
+  await expect(manager.getByText(/approved/i).first()).toBeVisible();
+
+  // HR sees it among the approved requisitions and marks it fulfilled.
+  await goTo(hr, "Team requisitions");
+  await hr.getByRole("link", { name: title }).click();
+  await expect(hr.getByText("Approved").first()).toBeVisible();
+  await hr.getByRole("button", { name: "Mark as fulfilled" }).click();
+  const fulfil = hr.getByRole("dialog");
+  await fulfil.getByLabel("Note (optional)").fill("Ordered and delivered");
+  await fulfil.getByRole("button", { name: "Mark as fulfilled" }).click();
+  await expect(hr.getByText("Marked as fulfilled.")).toBeVisible();
+  await expect(hr.getByText("Fulfilled").first()).toBeVisible();
+
+  // The requester sees the outcome, at phone width and in dark mode too.
+  await employee.reload();
+  await expect(employee.getByText("Fulfilled").first()).toBeVisible();
+  await expect(employee.getByText("Ordered and delivered", { exact: true })).toBeVisible();
+  await employee.setViewportSize({ width: 375, height: 800 });
+  await employee.emulateMedia({ colorScheme: "dark" });
+  await expectAccessible(employee);
+  for (const p of [hr, employee, manager]) await p.context().close();
+});
+
+test("a manager gives a task to an employee, who comments and completes it", async ({
+  browser,
+  problems,
+}) => {
+  const title = `Prepare the audit pack ${run}`;
+  const manager = await signedInPage(browser, MANAGER, problems);
+  const employee = await signedInPage(browser, EMPLOYEE, problems);
+  const employeeName = await whoAmI(employee);
+
+  await goTo(manager, "My tasks");
+  await expect(manager.getByRole("heading", { name: "My tasks", level: 1 })).toBeVisible();
+  await manager.getByLabel("Add a task").fill(title);
+  await manager.getByRole("button", { name: "Add", exact: true }).click();
+  await manager.getByRole("radio", { name: "All my tasks" }).check();
+  await manager.getByRole("link", { name: title }).click();
+  await expect(manager.getByRole("heading", { name: title, level: 1 })).toBeVisible();
+  await pick(manager, "Assigned to", employeeName);
+  await manager.getByLabel("Due date", { exact: true }).fill(new Date().toISOString().slice(0, 10));
+  await manager.getByLabel("Priority").selectOption({ label: "High" });
+  await manager.getByLabel("New checklist item").fill("Collect receipts");
+  await manager.getByRole("button", { name: "Add item" }).click();
+
+  // The description is formatted with the toolbar and shown formatted.
+  const description = manager.getByRole("textbox", { name: "Description" });
+  await description.fill("Bold line\nfirst\nsecond");
+  await description.evaluate((el: HTMLTextAreaElement) => {
+    el.focus();
+    el.setSelectionRange(0, 9);
+  });
+  await manager.getByRole("button", { name: "Bold" }).click();
+  await expect(description).toHaveValue("**Bold line**\nfirst\nsecond");
+  await expect
+    .poll(() => description.evaluate((el: HTMLTextAreaElement) => el.selectionStart))
+    .toBe(2);
+  await description.evaluate((el: HTMLTextAreaElement) => {
+    el.focus();
+    el.setSelectionRange(el.value.indexOf("first"), el.value.length);
+  });
+  await manager.getByRole("button", { name: "Bulleted list" }).click();
+  await expect(description).toHaveValue("**Bold line**\n- first\n- second");
+  await manager.getByRole("button", { name: "Preview" }).click();
+  await expect(manager.getByTestId("rich-preview").locator("strong")).toHaveText("Bold line");
+  await expect(manager.getByTestId("rich-preview").locator("li")).toHaveCount(2);
+  await manager.getByRole("button", { name: "Preview" }).click();
+  await manager.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(manager.getByText("Task saved.")).toBeVisible();
+  await expectAccessible(manager);
+
+  // The assignee finds it on Today, comments and completes it.
+  await goTo(employee, "My tasks");
+  await goTo(employee, "Home");
+  await expect(employee.getByRole("heading", { name: "My tasks due today" })).toBeVisible();
+  await goTo(employee, "My tasks");
+  await employee.getByRole("radio", { name: "All my tasks" }).check();
+  await employee.getByRole("link", { name: title }).click();
+  await expect(employee.getByTestId("rich-readonly").locator("strong")).toHaveText("Bold line");
+  await expect(employee.getByTestId("rich-readonly").locator("li")).toHaveCount(2);
+  await employee.getByLabel("Add a comment").fill("Started, receipts are in");
+  await employee.getByRole("button", { name: "Post comment" }).click();
+  await expect(employee.getByText("Started, receipts are in")).toBeVisible();
+  await employee.getByLabel("Status", { exact: true }).selectOption({ label: "Done" });
+  await employee.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(employee.getByText("Task saved.")).toBeVisible();
+  await expectAccessible(employee);
+  await employee.setViewportSize({ width: 375, height: 800 });
+  await employee.emulateMedia({ colorScheme: "dark" });
+  await expectAccessible(employee);
+
+  // The manager sees the comment and the result.
+  await manager.reload();
+  await expect(manager.getByText("Started, receipts are in")).toBeVisible();
+  await expect(manager.getByLabel("Status", { exact: true })).toHaveValue("done");
+  for (const p of [manager, employee]) await p.context().close();
+});
+
+test("my tasks as a board: move a card with Move to, reload keeps the board, the list shows the status", async ({
+  browser,
+  problems,
+}) => {
+  const title = `Board card ${run}`;
+  const manager = await signedInPage(browser, MANAGER, problems);
+  await goTo(manager, "My tasks");
+  await manager.getByLabel("Add a task").fill(title);
+  await manager.getByRole("button", { name: "Add", exact: true }).click();
+  await manager.getByRole("radio", { name: "All my tasks" }).check();
+  await expect(manager.getByRole("link", { name: title })).toBeVisible();
+  await manager.getByRole("radio", { name: "Board" }).click();
+  await expect(manager).toHaveURL(/view=board/);
+  const todo = manager.getByRole("region", { name: /^To do/ });
+  await expect(todo.getByRole("link", { name: title })).toBeVisible();
+  await manager.getByRole("button", { name: `Move: ${title}` }).click();
+  await manager.getByRole("menuitem", { name: "In progress" }).click();
+  const doing = manager.getByRole("region", { name: /^In progress/ });
+  await expect(doing.getByRole("link", { name: title })).toBeVisible();
+  await expectAccessible(manager);
+  await manager.reload();
+  await expect(manager.getByRole("radio", { name: "Board" })).toBeChecked();
+  await manager.getByRole("radio", { name: "All my tasks" }).check();
+  await expect(manager.getByRole("group", { name: "Board" })).toBeVisible();
+  await manager.setViewportSize({ width: 375, height: 800 });
+  await manager.emulateMedia({ colorScheme: "dark" });
+  await expect(manager.getByRole("button", { name: /^In progress/ })).toBeVisible();
+  await expectAccessible(manager);
+  await manager.setViewportSize({ width: 1280, height: 800 });
+  await manager.getByRole("radio", { name: "List" }).click();
+  await manager.getByRole("radio", { name: "All my tasks" }).check();
+  const row = manager.getByRole("listitem").filter({ hasText: title });
+  await expect(row.getByText("In progress")).toBeVisible();
+  await manager.context().close();
+});
+
+test("a project with two members: a task moves across the board and progress follows", async ({
+  browser,
+  problems,
+}) => {
+  const name = `Office move ${run}`;
+  const manager = await signedInPage(browser, MANAGER, problems);
+  const employee = await signedInPage(browser, EMPLOYEE, problems);
+  const junior = await signedInPage(browser, JUNIOR, problems);
+  const employeeName = await whoAmI(employee);
+  const juniorName = await whoAmI(junior);
+  await junior.context().close();
+
+  await goTo(manager, "Projects");
+  await manager.getByRole("button", { name: "New project" }).click();
+  const dialog = manager.getByRole("dialog");
+  await dialog.getByLabel("Name", { exact: true }).fill(name);
+  await dialog.getByRole("button", { name: "Create" }).click();
+  await expect(manager.getByRole("heading", { name, level: 1 })).toBeVisible();
+
+  await manager.getByRole("tab", { name: "Members" }).click();
+  for (const person of [employeeName, juniorName]) {
+    await pick(manager, "Add a member", person, person);
+    await manager.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(manager.getByRole("listitem").filter({ hasText: person }).first()).toBeVisible();
+  }
+  await manager.getByRole("tab", { name: "Tasks" }).click();
+  await manager.getByLabel("Add a task").fill("Pack the archive");
+  await pick(manager, "Assigned to", employeeName, employeeName);
+  await manager.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(manager.getByRole("link", { name: "Pack the archive" })).toBeVisible();
+
+  await manager.getByRole("tab", { name: "Board" }).click();
+  await expect(manager.getByRole("group", { name: "Board" })).toBeVisible();
+  await expectAccessible(manager);
+  await manager.getByLabel("Status of Pack the archive").selectOption({ label: "Done" });
+  await expect(
+    manager.getByRole("region", { name: "Done" }).getByText("Pack the archive"),
+  ).toBeVisible();
+
+  await manager.getByRole("tab", { name: "Overview" }).click();
+  await expect(manager.getByRole("img", { name: "100 percent complete" })).toBeVisible();
+
+  // A member sees the project and its progress too.
+  await goTo(employee, "Projects");
+  await employee.getByRole("link", { name }).click();
+  await expect(employee.getByRole("img", { name: "100 percent complete" })).toBeVisible();
+  await employee.setViewportSize({ width: 375, height: 800 });
+  await employee.emulateMedia({ colorScheme: "dark" });
+  await expectAccessible(employee);
+  for (const p of [manager, employee]) await p.context().close();
+});
+
+test("HR builds a form with a required field and approval; an employee submits, the manager approves", async ({
+  browser,
+  problems,
+}) => {
+  const formName = `Equipment loan ${run}`;
+  const hr = await signedInPage(browser, HR, problems);
+  const employee = await signedInPage(browser, EMPLOYEE, problems);
+  const manager = await signedInPage(browser, MANAGER, problems);
+  const employeeName = await whoAmI(employee);
+
+  await goTo(hr, "Manage forms");
+  await hr.getByRole("link", { name: "New form" }).first().click();
+  await hr.getByLabel("Name", { exact: true }).fill(formName);
+  await hr.getByLabel("Each submission needs approval").check();
+  await hr.getByRole("button", { name: "Add a field" }).click();
+  await hr.getByLabel("Question").fill("Which item?");
+  await hr.getByLabel("Required").check();
+  await expectAccessible(hr);
+  await hr.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(hr.getByText("Form saved.")).toBeVisible();
+
+  // The required field is enforced.
+  await goTo(employee, "Forms");
+  await employee.getByRole("link", { name: formName }).click();
+  await employee.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(employee.getByText(/required/i).first()).toBeVisible();
+  await employee.getByLabel("Which item?").fill("Projector");
+  await expectAccessible(employee);
+  await employee.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(employee.getByText("Form sent.")).toBeVisible();
+  await expect(employee.getByText("Waiting for approval").first()).toBeVisible();
+
+  await goTo(manager, "Approvals");
+  await manager.getByRole("link", { name: `${formName} from ${employeeName}` }).click();
+  await expect(manager.getByText("Projector")).toBeVisible();
+  await expectAccessible(manager);
+  await manager.getByRole("button", { name: "Approve", exact: true }).click();
+  await manager.getByRole("dialog").getByRole("button", { name: "Approve", exact: true }).click();
+  await expect(manager.getByText(/approved/i).first()).toBeVisible();
+
+  await goTo(hr, "Form submissions");
+  await hr.getByLabel("Form", { exact: true }).selectOption({ label: formName });
+  const row = hr.getByRole("row").filter({ hasText: employeeName });
+  await expect(row.getByText("Approved")).toBeVisible();
+  await expect(hr.getByRole("button", { name: "Download CSV" })).toBeVisible();
+  await row.getByRole("link").first().click();
+  await expect(hr.getByText("Projector")).toBeVisible();
+  await expectAccessible(hr);
+  await employee.setViewportSize({ width: 375, height: 800 });
+  await employee.emulateMedia({ colorScheme: "dark" });
+  await employee.reload();
+  await expectAccessible(employee);
+  for (const p of [hr, employee, manager]) await p.context().close();
+});
+
+// --- Finance (Phase 5): expenses, payments, budgets, advances ---------------------------------------
+// The operator turns Finance on. EMPLOYEE reports to MANAGER (who approves); HR holds the finance
+// officer access level (pays, records repayments, keeps categories and budgets). The seed gives
+// EMPLOYEE's department an active budget "E2E Operations" of 1,000 and two categories: "E2E Travel"
+// (a receipt is needed above 100) and "E2E Meals".
+
+type ClaimItemInput = { category: string; description: string; amount: string; receipt?: boolean };
+
+/** Opens a new claim as the person, fills the items, sends it and waits for the claim page. */
+async function sendClaim(page: Page, title: string, items: ClaimItemInput[]): Promise<void> {
+  await goTo(page, "My expenses");
+  await page.getByRole("link", { name: "New claim" }).first().click();
+  await page.getByLabel("What is this claim for?").fill(title);
+  for (const [index, item] of items.entries()) {
+    if (index > 0) await page.getByRole("button", { name: "Add another expense" }).click();
+    const group = page.getByRole("group", { name: `Expense ${index + 1}` });
+    await group.getByLabel("Category").selectOption({ label: item.category });
+    await group.getByLabel("What was it?").fill(item.description);
+    await group.getByLabel("Amount").fill(item.amount);
+    if (item.receipt) {
+      await group.getByLabel("Receipt").setInputFiles(PDF);
+      await expect(group.getByText("safety.pdf").first()).toBeVisible();
+    }
+  }
+  await page.getByRole("button", { name: "Send for approval" }).click();
+  await expect(page.getByText("Claim sent for approval.").first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
+}
+
+/** The decision dialog of the approvals page: approve the request named by the link. */
+async function approveRequest(page: Page, linkName: string): Promise<void> {
+  await goTo(page, "Approvals");
+  await page.getByRole("link", { name: linkName }).first().click();
+  await page.getByRole("button", { name: "Approve", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Approve", exact: true }).click();
+  await expect(page.getByText(/approved/i).first()).toBeVisible();
+}
+
+/** A figure of the budget page ("Spent", "Waiting", ...) as a number. */
+async function budgetFigure(page: Page, label: string): Promise<number> {
+  const text = await page
+    .locator(".fin-figure")
+    .filter({ has: page.locator(".fin-figure-label", { hasText: new RegExp(`^${label}$`) }) })
+    .locator(".fin-figure-value")
+    .innerText();
+  return Number(text.replace(/[^0-9.]/g, ""));
+}
+
+async function overflowsPage(page: Page): Promise<string | false> {
+  return page.evaluate(() => {
+    if (document.documentElement.scrollWidth <= document.documentElement.clientWidth) return false;
+    const width = document.documentElement.clientWidth;
+    const wide = [...document.querySelectorAll("main *")]
+      .filter((el) => !el.closest(".table-wrap") && el.getBoundingClientRect().right > width + 1)
+      .slice(0, 6)
+      .map((el) => `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 40)}`);
+    return `wider than ${width}px: ${wide.join(", ")}`;
+  });
+}
+
+test("an administrator turns Finance on and its areas appear", async ({ page }) => {
+  await signInOk(page, OPERATOR);
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  await openNavigation(page);
+  await expect(nav.getByRole("link", { name: "My expenses", exact: true })).toHaveCount(0);
+  await goTo(page, "Modules");
+  const toggle = page.getByRole("switch", { name: "Finance", exact: true });
+  await expect(toggle).not.toBeChecked();
+  await toggle.click();
+  await expect(toggle).toBeChecked();
+  await openNavigation(page);
+  for (const link of [
+    "My expenses",
+    "Team expenses",
+    "Payments",
+    "My advances",
+    "Team advances",
+    "Budgets",
+    "Finance reports",
+    "Finance settings",
+  ]) {
+    await revealNav(page, link); // a group that has just appeared starts closed
+    await expect(nav.getByRole("link", { name: link, exact: true })).toBeVisible();
+  }
+});
+
+let claimUrl = ""; // the claim of the second journey, for the phone-width check
+
+test("an employee sends a claim of two expenses with a receipt, the manager approves, finance pays it", async ({
+  browser,
+  problems,
+}) => {
+  const title = `Client visit ${run}`;
+  const employee = await signedInPage(browser, EMPLOYEE, problems);
+  const manager = await signedInPage(browser, MANAGER, problems);
+  const finance = await signedInPage(browser, HR, problems);
+  const employeeName = await whoAmI(employee);
+
+  await goTo(employee, "My expenses");
+  await expect(employee.getByRole("heading", { name: "My expenses", level: 1 })).toBeVisible();
+  await employee.getByRole("link", { name: "New claim" }).first().click();
+  await employee.getByLabel("What is this claim for?").fill(title);
+  const first = employee.getByRole("group", { name: "Expense 1" });
+  await first.getByLabel("Category").selectOption({ label: "E2E Travel" });
+  await expect(first.getByText(/A receipt is needed above BDT 100\.00/)).toBeVisible();
+  await first.getByLabel("What was it?").fill("Taxi to the client");
+  await first.getByLabel("Amount").fill("150.00");
+  await employee.getByRole("button", { name: "Add another expense" }).click();
+  const second = employee.getByRole("group", { name: "Expense 2" });
+  await second.getByLabel("Category").selectOption({ label: "E2E Meals" });
+  await second.getByLabel("What was it?").fill("Lunch with the client");
+  await second.getByLabel("Amount").fill("40.00");
+  await expect(employee.getByText("BDT 190.00")).toBeVisible();
+
+  // The server needs the receipt: the message shows on the expense, and nothing is lost.
+  await employee.getByRole("button", { name: "Send for approval" }).click();
+  await expect(first.getByText(/Attach a receipt/)).toBeVisible();
+  await expectAccessible(employee);
+  await first.getByLabel("Receipt").setInputFiles(PDF);
+  await expect(first.getByText("safety.pdf").first()).toBeVisible();
+  await employee.getByRole("button", { name: "Send for approval" }).click();
+  await expect(employee.getByText("Claim sent for approval.").first()).toBeVisible();
+  await expect(employee.getByRole("heading", { name: title, level: 1 })).toBeVisible();
+  claimUrl = employee.url();
+  await expect(employee.getByText("Waiting for approval").first()).toBeVisible();
+  await expect(employee.getByText("Taxi to the client")).toBeVisible();
+  await expect(employee.getByText("Lunch with the client")).toBeVisible();
+  await expect(employee.getByRole("button", { name: "Open safety.pdf" })).toBeVisible();
+  await expect(employee.getByText("BDT 190.00").first()).toBeVisible();
+  await expectAccessible(employee);
+
+  // Print / PDF: the claim opens as a PDF in the viewer, drawn with the company print design.
+  await employee.getByRole("button", { name: "Print / PDF" }).click();
+  const viewer = employee.getByRole("dialog");
+  const frame = viewer.locator("iframe");
+  await expect(frame).toBeVisible();
+  const source = (await frame.getAttribute("src")) ?? "";
+  expect(source).toMatch(/\/api\/v1\/finance\/expenses\/me\/.+\/pdf$/);
+  const printed = await employee.request.get(source);
+  expect(printed.status()).toBe(200);
+  expect(printed.headers()["content-type"]).toBe("application/pdf");
+  const printedText = (await printed.body()).toString("latin1");
+  expect(printedText).toContain("(EXPENSE CLAIM)");
+  expect(printedText).toContain("(Taxi to the client)");
+  expect(printedText).toContain("(Prepared by)");
+  await viewer.getByRole("button", { name: "Close" }).click();
+  await expect(viewer).toHaveCount(0);
+
+  await goTo(employee, "Home");
+  await expect(employee.getByRole("heading", { name: "My open claims" })).toBeVisible();
+
+  // The line manager sees the items, the receipt and the amount in the approvals inbox.
+  await goTo(manager, "Approvals");
+  await manager
+    .getByRole("link", { name: `Expense claim from ${employeeName}` })
+    .first()
+    .click();
+  await expect(manager.getByText("Taxi to the client")).toBeVisible();
+  await expect(manager.getByRole("button", { name: "Open safety.pdf" })).toBeVisible();
+  await expect(manager.getByText("190.00 BDT").first()).toBeVisible();
+  await expectAccessible(manager);
+  await manager.getByRole("button", { name: "Approve", exact: true }).click();
+  await manager.getByRole("dialog").getByRole("button", { name: "Approve", exact: true }).click();
+  await expect(manager.getByText(/approved/i).first()).toBeVisible();
+
+  // Finance finds it among the claims waiting to be paid and pays it.
+  await employee.goto(claimUrl);
+  await expect(employee.getByText("Approved, not paid").first()).toBeVisible();
+  await goTo(finance, "Payments");
+  const row = finance.getByRole("row").filter({ hasText: title });
+  await expect(row).toBeVisible();
+  await expectAccessible(finance);
+  await row.getByRole("checkbox").check();
+  await finance.getByRole("button", { name: "Pay selected (1)" }).click();
+  const dialog = finance.getByRole("dialog");
+  await dialog.getByLabel("How was it paid?").selectOption("bank");
+  await dialog.getByLabel("Reference (optional)").fill(`TT-${run}`);
+  await dialog.getByRole("button", { name: "Mark as paid" }).click();
+  await expect(finance.getByText("Payment recorded.")).toBeVisible();
+  await finance.getByRole("tab", { name: "Paid" }).click();
+  await expect(finance.getByRole("row").filter({ hasText: `TT-${run}` })).toBeVisible();
+
+  // The employee sees the outcome, at phone width and in dark mode too.
+  await employee.goto(claimUrl);
+  await expect(employee.getByText("Reimbursed").first()).toBeVisible();
+  await expect(employee.getByText(`TT-${run}`)).toBeVisible();
+  await employee.setViewportSize({ width: 375, height: 800 });
+  await employee.emulateMedia({ colorScheme: "dark" });
+  expect(await overflowsPage(employee), "the claim overflows the page").toBe(false);
+  await expectAccessible(employee);
+  for (const p of [employee, manager, finance]) await p.context().close();
+});
+
+test("the budget's spent and waiting figures move when a claim is sent and approved", async ({
+  browser,
+  problems,
+}) => {
+  const title = `Budget check ${run}`;
+  const employee = await signedInPage(browser, EMPLOYEE, problems);
+  const manager = await signedInPage(browser, MANAGER, problems);
+  const finance = await signedInPage(browser, HR, problems);
+  const employeeName = await whoAmI(employee);
+
+  await goTo(finance, "Budgets");
+  await expect(finance.getByRole("heading", { name: "Budgets", level: 1 })).toBeVisible();
+  await expect(
+    finance.getByRole("img", { name: /E2E Operations: .* spent and .* waiting of BDT 1,000\.00/ }),
+  ).toBeVisible();
+  await expectAccessible(finance);
+  await finance.getByRole("link", { name: "E2E Operations" }).click();
+  const spent = await budgetFigure(finance, "Spent");
+  const waiting = await budgetFigure(finance, "Waiting");
+  expect(await budgetFigure(finance, "Allocated")).toBe(1000);
+  const budgetUrl = finance.url();
+
+  await sendClaim(employee, title, [
+    { category: "E2E Meals", description: "Team lunch", amount: "300.00" },
+  ]);
+  await finance.goto(budgetUrl);
+  await expect(finance.getByRole("heading", { name: "E2E Operations", level: 1 })).toBeVisible();
+  expect(await budgetFigure(finance, "Waiting")).toBe(waiting + 300);
+  expect(await budgetFigure(finance, "Spent")).toBe(spent);
+
+  await approveRequest(manager, `Expense claim from ${employeeName}`);
+  await finance.reload();
+  await expect(finance.getByRole("heading", { name: "E2E Operations", level: 1 })).toBeVisible();
+  expect(await budgetFigure(finance, "Spent")).toBe(spent + 300);
+  expect(await budgetFigure(finance, "Waiting")).toBe(waiting);
+  await expect(finance.getByText("Within budget").first()).toBeVisible();
+  await expectAccessible(finance);
+  await finance.setViewportSize({ width: 375, height: 800 });
+  await finance.emulateMedia({ colorScheme: "dark" });
+  expect(await overflowsPage(finance), "the budget overflows the page").toBe(false);
+  await expectAccessible(finance);
+  for (const p of [employee, manager, finance]) await p.context().close();
+});
+
+test("a claim over budget is flagged for everyone and still goes through", async ({
+  browser,
+  problems,
+}) => {
+  const title = `Over the limit ${run}`;
+  const employee = await signedInPage(browser, EMPLOYEE, problems);
+  const manager = await signedInPage(browser, MANAGER, problems);
+  const finance = await signedInPage(browser, HR, problems);
+  const employeeName = await whoAmI(employee);
+
+  await sendClaim(employee, title, [
+    { category: "E2E Meals", description: "Conference dinner", amount: "5000.00" },
+  ]);
+  // Sent, not blocked, and the claimant is told which budget it takes past its allocation.
+  await expect(employee.getByText("Waiting for approval").first()).toBeVisible();
+  await expect(employee.getByText("Over budget").first()).toBeVisible();
+  await expect(employee.getByText(/E2E Operations, all expenses: BDT .* over/)).toBeVisible();
+  await expectAccessible(employee);
+
+  // The manager's team list can be narrowed to such claims, and the approval shows the flag.
+  await goTo(manager, "Team expenses");
+  await manager.getByLabel("Only claims over budget").check();
+  await expect(manager.getByRole("row").filter({ hasText: title })).toBeVisible();
+  await expectAccessible(manager);
+  await goTo(manager, "Approvals");
+  await manager
+    .getByRole("link", { name: `Expense claim from ${employeeName}` })
+    .first()
+    .click();
+  await expect(manager.getByText(/takes a budget past its allocation/)).toBeVisible();
+  await manager.getByRole("button", { name: "Approve", exact: true }).click();
+  await manager.getByRole("dialog").getByRole("button", { name: "Approve", exact: true }).click();
+  await expect(manager.getByText(/approved/i).first()).toBeVisible();
+
+  // The budget now shows as over.
+  await goTo(finance, "Budgets");
+  await expect(finance.getByText("Over budget").first()).toBeVisible();
+  await expectAccessible(finance);
+  for (const p of [employee, manager, finance]) await p.context().close();
+});
+
+test("an employee asks for an advance, it is approved and paid, and part of it is repaid", async ({
+  browser,
+  problems,
+}) => {
+  const purpose = `Site trip ${run}`;
+  const settleBy = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+  const employee = await signedInPage(browser, EMPLOYEE, problems);
+  const manager = await signedInPage(browser, MANAGER, problems);
+  const finance = await signedInPage(browser, HR, problems);
+  const employeeName = await whoAmI(employee);
+
+  await goTo(employee, "My advances");
+  await employee.getByRole("button", { name: "Ask for an advance" }).click();
+  const ask = employee.getByRole("dialog");
+  await ask.getByLabel("Purpose").fill(purpose);
+  await ask.getByLabel("Amount").fill("5000");
+  await ask.getByLabel("To be settled by").fill(settleBy);
+  await expectAccessible(employee);
+  await ask.getByRole("button", { name: "Send for approval" }).click();
+  await expect(employee.getByText("Advance sent for approval.")).toBeVisible();
+  const mine = employee.getByRole("row").filter({ hasText: purpose });
+  await expect(mine.getByText("Waiting for approval")).toBeVisible();
+
+  await approveRequest(manager, `Advance for ${employeeName}`);
+
+  // Finance pays it out, then records a part repayment.
+  await goTo(finance, "Team advances");
+  await finance.getByRole("row").filter({ hasText: purpose }).getByRole("link").click();
+  await expect(finance.getByText("Approved, not paid").first()).toBeVisible();
+  await finance.getByRole("button", { name: "Mark as paid" }).click();
+  const pay = finance.getByRole("dialog");
+  await pay.getByLabel("How was it paid?").selectOption("bank");
+  await pay.getByLabel("Reference (optional)").fill(`ADV-${run}`);
+  await pay.getByRole("button", { name: "Mark as paid" }).click();
+  await expect(finance.getByText("Payment recorded.")).toBeVisible();
+  await expect(finance.getByText("Paid", { exact: true }).first()).toBeVisible();
+
+  await finance.getByRole("button", { name: "Record a repayment" }).click();
+  const repay = finance.getByRole("dialog");
+  await repay.getByLabel("Amount repaid").fill("2000");
+  await repay.getByRole("button", { name: "Record a repayment" }).click();
+  await expect(finance.getByText("Repayment recorded.")).toBeVisible();
+  await expect(finance.getByText("Partly repaid").first()).toBeVisible();
+  const owed = finance.locator(".fin-figure").filter({ hasText: "Still owed" });
+  await expect(owed).toContainText("BDT 3,000.00");
+  await expectAccessible(finance);
+
+  // The employee sees the same, and cannot record anything.
+  await goTo(employee, "My advances");
+  await employee.getByRole("link", { name: purpose }).click();
+  await expect(employee.getByText("Partly repaid").first()).toBeVisible();
+  await expect(employee.getByRole("row").filter({ hasText: "BDT 2,000.00" })).toBeVisible();
+  await expect(employee.getByRole("button", { name: "Record a repayment" })).toHaveCount(0);
+  await expect(employee.getByRole("button", { name: "Mark as paid" })).toHaveCount(0);
+  await employee.setViewportSize({ width: 375, height: 800 });
+  await employee.emulateMedia({ colorScheme: "dark" });
+  expect(await overflowsPage(employee), "the advance overflows the page").toBe(false);
+  await expectAccessible(employee);
+  for (const p of [employee, manager, finance]) await p.context().close();
+});
+
+test("finance sets up a category and a budget with an allocation", async ({
+  browser,
+  problems,
+}) => {
+  const category = `E2E Parking ${run}`;
+  const finance = await signedInPage(browser, HR, problems);
+
+  await goTo(finance, "Finance settings");
+  await finance.getByRole("button", { name: "Add a category" }).click();
+  const dialog = finance.getByRole("dialog");
+  await dialog.getByLabel("Name").fill(category);
+  await dialog.getByLabel("Code").fill(`PARK${run}`.toUpperCase().slice(0, 20));
+  await dialog.getByLabel("Receipt needed above (optional)").fill("500");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(finance.getByText("Category saved.")).toBeVisible();
+  await expect(finance.getByRole("rowheader", { name: category })).toBeVisible();
+  await expectAccessible(finance);
+
+  await goTo(finance, "Budgets");
+  await finance.getByRole("button", { name: "New budget" }).click();
+  const create = finance.getByRole("dialog");
+  await create.getByLabel("Name").fill(`Parking budget ${run}`);
+  await create.getByLabel("Department").selectOption({ index: 1 });
+  await create.getByLabel("Starting allocation (optional)").fill("2000");
+  await create.getByRole("button", { name: "Save" }).click();
+  await expect(finance.getByText("Budget saved.")).toBeVisible();
+  await finance.getByRole("link", { name: `Parking budget ${run}` }).click();
+  await expect(finance.getByText("Draft").first()).toBeVisible();
+  await finance.getByRole("button", { name: "Activate" }).click();
+  await expect(finance.getByText("Budget saved.")).toBeVisible();
+
+  // Once active, a change needs a reason, and it is kept in the revisions.
+  await finance.getByRole("button", { name: "Add an allocation" }).click();
+  const line = finance.getByRole("dialog");
+  await line.getByLabel("Category").selectOption({ label: category });
+  await line.getByLabel("Allocation").fill("500");
+  await line.getByRole("button", { name: "Save" }).click();
+  await expect(line.getByText(/reason is required/i)).toBeVisible();
+  await line.getByLabel("Reason for the change").fill("Parking at the new site");
+  await line.getByRole("button", { name: "Save" }).click();
+  await expect(finance.getByText("Allocation saved.")).toBeVisible();
+  await expect(finance.getByText(/Parking at the new site/)).toBeVisible();
+  await expectAccessible(finance);
+  await finance.context().close();
+});
+
+test("finance reports show the claims and download as CSV", async ({ browser, problems }) => {
+  const finance = await signedInPage(browser, HR, problems);
+  await goTo(finance, "Finance reports");
+  await expect(finance.getByRole("heading", { name: "Finance reports", level: 1 })).toBeVisible();
+  await expect(finance.getByRole("rowheader", { name: "E2E Meals" })).toBeVisible();
+  await expectAccessible(finance);
+  const download = finance.waitForEvent("download");
+  await finance.getByRole("button", { name: "Download CSV" }).click();
+  expect((await download).suggestedFilename()).toMatch(/\.csv$/);
+  await finance.getByRole("tab", { name: "Budgets" }).click();
+  await expect(finance.getByRole("link", { name: "E2E Operations" })).toBeVisible();
+  await finance.getByRole("tab", { name: "Advances outstanding" }).click();
+  await expect(finance.getByRole("row").filter({ hasText: "BDT 3,000.00" })).toBeVisible();
+  await expectAccessible(finance);
+  await finance.context().close();
+});
+
+test("finance pages fit a phone-sized screen and keep their contrast in dark mode", async ({
+  browser,
+  problems,
+}) => {
+  const admin = await signedInPage(browser, OPERATOR, problems);
+  await admin.setViewportSize({ width: 375, height: 800 });
+  await admin.emulateMedia({ colorScheme: "dark" });
+  for (const [link, heading] of [
+    ["My expenses", "My expenses"],
+    ["Team expenses", "Team expenses"],
+    ["Payments", "Payments"],
+    ["My advances", "My advances"],
+    ["Team advances", "Team advances"],
+    ["Budgets", "Budgets"],
+    ["Finance reports", "Finance reports"],
+    ["Finance settings", "Finance settings"],
+  ] as const) {
+    await goTo(admin, link);
+    await expect(admin.getByRole("heading", { name: heading, level: 1 })).toBeVisible();
+    await expect(admin.getByText("Loading…")).toHaveCount(0);
+    expect(await overflowsPage(admin), `${link} overflows the page`).toBe(false);
+    await expectAccessible(admin);
+  }
+  await goTo(admin, "My expenses");
+  await admin.getByRole("link", { name: "New claim" }).first().click();
+  await expect(admin.getByRole("group", { name: "Expense 1" })).toBeVisible();
+  expect(await overflowsPage(admin), "the new claim overflows the page").toBe(false);
+  await expectAccessible(admin);
+  await admin.context().close();
+});
+
+// --- Phase 6: Sales -------------------------------------------------------------------------------
+
+let customerName = ""; // the customer of the Sales journeys
+let customerUrl = "";
+let invoiceUrl = ""; // the invoice made from the accepted quotation
+let invoiceNumber = "";
+let overdueNumber = "";
+
+/** Invoice or quotation number such as INV-2026-00001. */
+const NUMBER = /^(QUO|INV)-\d{4}-\d{5}$/;
+
+test("an administrator turns Sales on and its areas appear", async ({ page }) => {
+  await signInOk(page, OPERATOR);
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  await openNavigation(page);
+  await expect(nav.getByRole("link", { name: "Quotations", exact: true })).toHaveCount(0);
+  await goTo(page, "Modules");
+  const toggle = page.getByRole("switch", { name: "Sales", exact: true });
+  await expect(toggle).not.toBeChecked();
+  await toggle.click();
+  await expect(toggle).toBeChecked();
+  await openNavigation(page);
+  for (const link of [
+    "Customers and vendors",
+    "Quotations",
+    "Invoices",
+    "Sales reports",
+    "Sales settings",
+  ]) {
+    await revealNav(page, link); // a group that has just appeared starts closed
+    await expect(nav.getByRole("link", { name: link, exact: true })).toBeVisible();
+  }
+});
+
+test("a representative adds a customer with a contact", async ({ browser, problems }) => {
+  customerName = `Karim Traders ${run}`;
+  const rep = await signedInPage(browser, EMPLOYEE, problems);
+  await goTo(rep, "Customers and vendors");
+  await expect(rep.getByRole("heading", { name: "Customers and vendors", level: 1 })).toBeVisible();
+  await rep.getByRole("button", { name: "New customer or vendor" }).click();
+  const dialog = rep.getByRole("dialog");
+  await dialog.getByLabel("Name", { exact: true }).fill(customerName);
+  await dialog.getByLabel("Email").fill("accounts@karim.example.invalid");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(rep.getByRole("heading", { name: customerName, level: 1 })).toBeVisible();
+  customerUrl = rep.url();
+  await rep.getByRole("button", { name: "Add contact" }).click();
+  const contact = rep.getByRole("dialog");
+  await contact.getByLabel("Name", { exact: true }).fill("Mr Rahman");
+  await contact.getByRole("button", { name: "Save" }).click();
+  await expect(rep.getByText("Mr Rahman").first()).toBeVisible();
+  await expectAccessible(rep);
+  await rep.context().close();
+});
+
+test("a quotation of three lines and a discount is sent, accepted, converted, issued and downloaded", async ({
+  browser,
+  problems,
+}) => {
+  const rep = await signedInPage(browser, EMPLOYEE, problems);
+  await rep.goto(customerUrl);
+  await rep.getByRole("link", { name: "New quotation" }).click();
+  await expect(rep.getByRole("heading", { name: "New quotation", level: 1 })).toBeVisible();
+  // The customer comes from the link; the first line takes an item from the catalogue.
+  await expect(rep.getByRole("combobox", { name: "Customer", exact: true })).toHaveValue(
+    customerName,
+  );
+  const first = rep.getByRole("group", { name: "Line 1" });
+  await pick(first, "Item", /Consulting day/);
+  await expect(first.getByLabel("Unit price")).toHaveValue("1000.00");
+  await first.getByLabel("Quantity").fill("2");
+  await rep.getByRole("button", { name: "Add a line" }).click();
+  const second = rep.getByRole("group", { name: "Line 2" });
+  await second.getByLabel("Description").fill("Site survey");
+  await second.getByLabel("Unit price").fill("500");
+  await rep.getByRole("button", { name: "Add a line" }).click();
+  const third = rep.getByRole("group", { name: "Line 3" });
+  await third.getByLabel("Description").fill("Travel");
+  await third.getByLabel("Quantity").fill("3");
+  await third.getByLabel("Unit price").fill("33.33");
+  await third.getByLabel("Discount", { exact: true }).fill("10");
+  await rep.getByLabel("Whole-document discount is a").selectOption("amount");
+  await rep.getByLabel("Whole-document discount", { exact: true }).fill("100");
+
+  // The live totals are the server's arithmetic (a 100.00 discount shared over the lines).
+  const live = rep.getByLabel("Totals while you edit");
+  await expect(live).toContainText("BDT 2,599.99");
+  await expect(live).toContainText("BDT 110.00");
+  await expect(live).toContainText("BDT 288.42");
+  await expect(live).toContainText("BDT 2,778.41");
+  await expect(first.getByLabel("Total of line 1")).toHaveText("BDT 2,211.20");
+  await expectAccessible(rep);
+
+  await rep.getByRole("button", { name: "Save draft" }).click();
+  const heading = rep.getByRole("heading", { level: 1 });
+  await expect(heading).toHaveText(/^QUO-\d{4}-\d{5}$/);
+  // What the server saved is what the screen worked out.
+  const saved = rep.getByLabel("Totals as saved");
+  for (const figure of ["BDT 2,599.99", "BDT 110.00", "BDT 288.42", "BDT 2,778.41"])
+    await expect(saved).toContainText(figure);
+  await expect(rep.getByText("Draft").first()).toBeVisible();
+
+  await rep.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(rep.getByText("Quotation sent.")).toBeVisible();
+  await expect(rep.getByText("Sent", { exact: true }).first()).toBeVisible();
+  await expect(rep.getByRole("button", { name: "Edit" })).toHaveCount(0);
+
+  await rep.getByRole("button", { name: "Record acceptance" }).click();
+  await rep.getByRole("dialog").getByRole("button", { name: "Record acceptance" }).click();
+  await expect(rep.getByText("Acceptance recorded.")).toBeVisible();
+  await expect(rep.getByText("Accepted", { exact: true }).first()).toBeVisible();
+
+  await rep.getByRole("button", { name: "Convert to invoice" }).click();
+  await expect(rep.getByRole("heading", { name: "Draft invoice", level: 1 })).toBeVisible();
+  await expect(rep.getByLabel("Totals as saved")).toContainText("BDT 2,778.41");
+  // A draft has no number yet and no PDF.
+  await expect(rep.getByRole("button", { name: "Download PDF" })).toHaveCount(0);
+
+  await rep.getByRole("button", { name: "Issue", exact: true }).click();
+  await rep.getByRole("dialog").getByRole("button", { name: "Issue", exact: true }).click();
+  await expect(rep.getByRole("heading", { level: 1 })).toHaveText(/^INV-\d{4}-\d{5}$/);
+  invoiceNumber = (await rep.getByRole("heading", { level: 1 }).innerText()).trim();
+  expect(invoiceNumber).toMatch(NUMBER);
+  invoiceUrl = rep.url();
+  await expect(rep.getByText("Issued", { exact: true }).first()).toBeVisible();
+  // An issued invoice cannot be edited.
+  await expect(rep.getByRole("button", { name: "Edit" })).toHaveCount(0);
+  await expect(rep.getByRole("link", { name: "Edit" })).toHaveCount(0);
+  await expectAccessible(rep);
+
+  const download = rep.waitForEvent("download");
+  await rep.getByRole("button", { name: "Download PDF" }).click();
+  expect((await download).suggestedFilename()).toBe(`${invoiceNumber}.pdf`);
+
+  // The quotation now shows the invoice it became.
+  await goTo(rep, "Quotations");
+  await expect(
+    rep.getByRole("row").filter({ hasText: customerName }).getByText("Invoiced", { exact: true }),
+  ).toBeVisible();
+  await rep.context().close();
+});
+
+test("finance records a partial and then a final payment", async ({ browser, problems }) => {
+  const finance = await signedInPage(browser, HR, problems);
+  await goTo(finance, "Invoices");
+  await finance.getByRole("link", { name: invoiceNumber }).click();
+  await expect(finance.getByRole("heading", { name: invoiceNumber, level: 1 })).toBeVisible();
+  await expect(finance.getByRole("button", { name: "Void invoice" })).toHaveCount(0);
+
+  // More than the balance is refused with the server's message; nothing is saved.
+  await finance.getByRole("button", { name: "Record payment" }).click();
+  const dialog = finance.getByRole("dialog");
+  await expect(dialog.getByLabel("Amount")).toHaveValue("2778.41");
+  await dialog.getByLabel("Amount").fill("99999");
+  await dialog.getByRole("button", { name: "Save payment" }).click();
+  await expect(dialog.locator(".field-error")).toBeVisible();
+  await expectAccessible(finance);
+
+  await dialog.getByLabel("Amount").fill("1000");
+  await dialog.getByLabel("Reference").fill(`TT-${run}`);
+  await dialog.getByRole("button", { name: "Save payment" }).click();
+  await expect(finance.getByText("Payment recorded.")).toBeVisible();
+  await expect(finance.getByText("Partly paid", { exact: true }).first()).toBeVisible();
+  await expect(finance.getByText("BDT 1,778.41").first()).toBeVisible();
+  await expect(finance.getByRole("row").filter({ hasText: `TT-${run}` })).toBeVisible();
+
+  await finance.getByRole("button", { name: "Record payment" }).click();
+  const last = finance.getByRole("dialog");
+  await expect(last.getByLabel("Amount")).toHaveValue("1778.41");
+  await last.getByRole("button", { name: "Save payment" }).click();
+  await expect(finance.getByText("Paid", { exact: true }).first()).toBeVisible();
+  await expect(finance.getByRole("button", { name: "Record payment" })).toHaveCount(0);
+  const payments = finance.getByRole("row").filter({ hasText: "Bank transfer" });
+  await expect(payments).toHaveCount(2);
+  await expect(payments.filter({ hasText: `TT-${run}` })).toContainText("BDT 1,000.00");
+  await expect(payments.filter({ hasNotText: `TT-${run}` })).toContainText("BDT 1,778.41");
+  await expectAccessible(finance);
+  await finance.context().close();
+});
+
+test("finance reverses a payment with a reason and pays it again", async ({
+  browser,
+  problems,
+}) => {
+  const finance = await signedInPage(browser, HR, problems);
+  await finance.goto(invoiceUrl);
+  await expect(finance.getByText("Paid", { exact: true }).first()).toBeVisible();
+  // The reversal runs as the application's database role, which cannot update a payment row.
+  await finance
+    .getByRole("row")
+    .filter({ hasText: `TT-${run}` })
+    .getByRole("button", { name: /^Reverse/ })
+    .click();
+  const dialog = finance.getByRole("dialog");
+  await expect(dialog.getByRole("button", { name: "Reverse", exact: true })).toBeVisible();
+  await dialog.getByLabel("Reason").fill(`Bounced ${run}`);
+  await dialog.getByRole("button", { name: "Reverse", exact: true }).click();
+  await expect(finance.getByText("Reversed", { exact: true }).first()).toBeVisible();
+  await expect(finance.getByText("Partly paid", { exact: true }).first()).toBeVisible();
+  await expectAccessible(finance);
+  // The balance is open again; paying it brings the invoice back to Paid.
+  await finance.getByRole("button", { name: "Record payment" }).click();
+  const again = finance.getByRole("dialog");
+  await expect(again.getByLabel("Amount")).toHaveValue("1000.00");
+  await again.getByRole("button", { name: "Save payment" }).click();
+  await expect(finance.getByText("Paid", { exact: true }).first()).toBeVisible();
+  await finance.context().close();
+});
+
+test("an invoice is copied, issued and voided with a reason", async ({ browser, problems }) => {
+  const rep = await signedInPage(browser, EMPLOYEE, problems);
+  await rep.goto(invoiceUrl);
+  await expect(rep.getByText("Paid", { exact: true }).first()).toBeVisible();
+  await expect(rep.getByRole("button", { name: "Void invoice" })).toHaveCount(0);
+  await rep.getByRole("button", { name: "Copy as new draft" }).click();
+  await expect(rep.getByRole("heading", { name: "Edit invoice", level: 1 })).toBeVisible();
+  await rep.getByRole("button", { name: "Save draft" }).click();
+  await expect(rep.getByRole("heading", { name: "Draft invoice", level: 1 })).toBeVisible();
+  await rep.getByRole("button", { name: "Issue", exact: true }).click();
+  await rep.getByRole("dialog").getByRole("button", { name: "Issue", exact: true }).click();
+  await expect(rep.getByRole("heading", { level: 1 })).toHaveText(/^INV-\d{4}-\d{5}$/);
+  const copyNumber = (await rep.getByRole("heading", { level: 1 }).innerText()).trim();
+  expect(copyNumber).not.toBe(invoiceNumber);
+
+  await rep.getByRole("button", { name: "Void invoice" }).click();
+  const dialog = rep.getByRole("dialog");
+  await dialog.getByLabel("Reason").fill("Wrong customer");
+  await dialog.getByRole("button", { name: "Void invoice" }).click();
+  await expect(rep.getByText(/This invoice is void\. Wrong customer/)).toBeVisible();
+  await expect(rep.getByText("Void", { exact: true }).first()).toBeVisible();
+  await expect(rep.getByRole("button", { name: "Record payment" })).toHaveCount(0);
+  await expectAccessible(rep);
+  // It keeps its number in the list.
+  await goTo(rep, "Invoices");
+  await expect(rep.getByRole("row").filter({ hasText: copyNumber })).toContainText("Void");
+  await rep.context().close();
+});
+
+test("the aging report and the Home card show an overdue invoice", async ({
+  browser,
+  problems,
+}) => {
+  const rep = await signedInPage(browser, EMPLOYEE, problems);
+  await rep.goto(customerUrl);
+  await rep.getByRole("link", { name: "New invoice" }).click();
+  const line = rep.getByRole("group", { name: "Line 1" });
+  await line.getByLabel("Description").fill("Late work");
+  await line.getByLabel("Unit price").fill("1000");
+  await rep.getByRole("button", { name: "Save draft" }).click();
+  await expect(rep.getByRole("heading", { name: "Draft invoice", level: 1 })).toBeVisible();
+  const id = rep.url().split("/").pop() ?? "";
+  // The screens always issue today; the database does the 45-day-old issue (30-day terms).
+  overdueNumber = issueInThePast(id, 45);
+  expect(overdueNumber).toMatch(NUMBER);
+
+  await rep.goto("/");
+  await expect(rep.getByRole("heading", { name: "Overdue invoices" })).toBeVisible();
+  await expect(rep.getByText(new RegExp(`${overdueNumber} · ${customerName}`))).toBeVisible();
+
+  await goTo(rep, "Invoices");
+  await rep.getByLabel("Filter by status").selectOption("overdue");
+  const row = rep.getByRole("row").filter({ hasText: overdueNumber });
+  await expect(row).toContainText("days late");
+  await expect(row).toContainText("BDT 1,000.00");
+
+  const finance = await signedInPage(browser, HR, problems);
+  await goTo(finance, "Sales reports");
+  await finance.getByRole("tab", { name: "Receivables by age" }).click();
+  const aging = finance.getByRole("row").filter({ hasText: customerName });
+  await expect(aging).toBeVisible();
+  await expect(aging).toContainText("BDT 1,000.00");
+  // 45 days old with 30-day terms: 15 days late, so the 1-30 days column.
+  const headers = await finance.getByRole("columnheader").allInnerTexts();
+  const column = headers.findIndex((h) => h.trim() === "1-30 days");
+  expect(column).toBeGreaterThan(0);
+  await expect(aging.getByRole("cell").nth(column - 1)).toHaveText("BDT 1,000.00");
+  await expectAccessible(finance);
+  await finance.getByRole("tab", { name: "Quotations" }).click();
+  await expect(finance.getByText("Conversion rate")).toBeVisible();
+  const csv = finance.waitForEvent("download");
+  await finance.getByRole("button", { name: "Download CSV" }).click();
+  expect((await csv).suggestedFilename()).toMatch(/\.csv$/);
+  await finance.context().close();
+  await rep.context().close();
+});
+
+test("sales pages fit a phone-sized screen and keep their contrast in dark mode", async ({
+  browser,
+  problems,
+}) => {
+  const admin = await signedInPage(browser, OPERATOR, problems);
+  await admin.setViewportSize({ width: 375, height: 800 });
+  await admin.emulateMedia({ colorScheme: "dark" });
+  for (const [link, heading] of [
+    ["Customers and vendors", "Customers and vendors"],
+    ["Quotations", "Quotations"],
+    ["Invoices", "Invoices"],
+    ["Sales reports", "Sales reports"],
+    ["Sales settings", "Sales settings"],
+  ] as const) {
+    await goTo(admin, link);
+    await expect(admin.getByRole("heading", { name: heading, level: 1 })).toBeVisible();
+    await expect(admin.getByText("Loading…")).toHaveCount(0);
+    expect(await overflowsPage(admin), `${link} overflows the page`).toBe(false);
+    await expectAccessible(admin);
+  }
+  for (const tab of ["Items", "Tax rates"]) {
+    await admin.getByRole("tab", { name: tab }).click();
+    await expect(admin.getByText("Loading…")).toHaveCount(0);
+    expect(await overflowsPage(admin), `${tab} overflows the page`).toBe(false);
+    await expectAccessible(admin);
+  }
+  await admin.goto(invoiceUrl);
+  await expect(admin.getByRole("heading", { name: invoiceNumber, level: 1 })).toBeVisible();
+  expect(await overflowsPage(admin), "the invoice overflows the page").toBe(false);
+  await expectAccessible(admin);
+  await admin.goto(customerUrl);
+  await expect(admin.getByRole("heading", { name: customerName, level: 1 })).toBeVisible();
+  expect(await overflowsPage(admin), "the customer overflows the page").toBe(false);
+  await expectAccessible(admin);
+  await admin.goto("/sales/quotations/new");
+  const line = admin.getByRole("group", { name: "Line 1" });
+  await expect(line).toBeVisible();
+  expect(await overflowsPage(admin), "the quotation editor overflows the page").toBe(false);
+  await expectAccessible(admin);
+  await admin.context().close();
+});
+
+// --- Phase 7: communication -------------------------------------------------------------------------
+
+const COMMHR = "commhr@example.invalid"; // Hana Publisher: publishes, makes folders (North, Alpha)
+const NORTH = "north@example.invalid"; // Nora Northwind (North, Alpha)
+const NORTH2 = "north2@example.invalid"; // Noel Northcote (North, Alpha)
+const SOUTH = "south@example.invalid"; // Sana Southgate (South, Beta)
+
+let noticeTitle = "";
+let noticeUrl = "";
+let folderName = "";
+let folderUrl = "";
+let eventTitle = "";
+
+test("an administrator turns the four communication modules on and their areas appear", async ({
+  page,
+}) => {
+  await signInOk(page, OPERATOR);
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  await openNavigation(page);
+  for (const link of ["Announcements", "Messages", "Documents", "Calendar"])
+    await expect(nav.getByRole("link", { name: link, exact: true })).toHaveCount(0);
+  await goTo(page, "Modules");
+  for (const name of ["Announcements", "Messaging", "Documents", "Calendar"]) {
+    const toggle = page.getByRole("switch", { name, exact: true });
+    await expect(toggle).not.toBeChecked();
+    await toggle.click();
+    await expect(toggle).toBeChecked();
+  }
+  await openNavigation(page);
+  for (const link of ["Announcements", "Messages", "Documents", "Calendar"]) {
+    await revealNav(page, link); // a group that has just appeared starts closed
+    await expect(nav.getByRole("link", { name: link, exact: true })).toBeVisible();
+  }
+});
+
+test("HR publishes an announcement to the North branch; a North person acknowledges it; South never sees it", async ({
+  browser,
+  problems,
+}) => {
+  noticeTitle = `Office move ${run}`;
+  const hr = await signedInPage(browser, COMMHR, problems);
+  await goTo(hr, "Announcements");
+  await hr.getByRole("link", { name: "New announcement" }).click();
+  await hr.getByLabel("Title").fill(noticeTitle);
+  await hr.getByLabel("Text").fill("We move on Monday.\n\n- Pack your desk\n- Bring your badge");
+  await hr.getByRole("radio", { name: "Selected people" }).check();
+  await pick(hr, "Add a branch", "E2E North");
+  await expect(hr.getByRole("list", { name: "Chosen branches" })).toContainText("E2E North");
+  await hr.getByLabel("Ask people to acknowledge that they have read it").check();
+  await expect(hr.getByText("Save the draft first, then you can attach files.")).toBeVisible();
+  await expectAccessible(hr);
+  await hr.getByRole("button", { name: "Publish" }).click();
+  await expect(hr.getByRole("heading", { name: noticeTitle, level: 1 })).toBeVisible();
+  await expect(hr.getByText("We move on Monday.")).toBeVisible();
+  await expect(hr.getByRole("heading", { name: "Who has read it" })).toBeVisible();
+  noticeUrl = hr.url();
+
+  const north = await signedInPage(browser, NORTH, problems);
+  const nav = north.getByRole("navigation", { name: "Main navigation" });
+  await openNavigation(north);
+  await expect(nav.getByRole("link", { name: /Announcements/ })).toContainText("1");
+  // The top bar carries the same real counts, and the bell has the announcement.
+  const bar = north.locator(".topbar");
+  await expect(bar.getByRole("link", { name: /Announcements/ })).toHaveCount(0);
+  await bar.getByRole("button", { name: "Notifications, 1 unread" }).click();
+  const bellPanel = north.getByRole("region", { name: "Latest notifications" });
+  await expect(bellPanel.getByText("Announcement", { exact: true }).first()).toBeVisible();
+  await expect(bellPanel.getByRole("link", { name: "All announcements" })).toBeVisible();
+  await north.keyboard.press("Escape");
+  await goTo(north, "Announcements");
+  const item = north.getByRole("link", { name: new RegExp(noticeTitle) });
+  await expect(item).toContainText("Needs acknowledgement");
+  await expect(item).toContainText("Unread");
+  await expectAccessible(north);
+  await item.click();
+  await expect(north.getByRole("heading", { name: noticeTitle, level: 1 })).toBeVisible();
+  await expect(north.getByText("Pack your desk")).toBeVisible();
+  // Reading is not acknowledging: the button is still there, and there is no report for a reader.
+  await expect(north.getByRole("heading", { name: "Who has read it" })).toHaveCount(0);
+  await expectAccessible(north);
+  await north.getByRole("button", { name: "I have read this" }).click();
+  await expect(north.getByText(/You acknowledged this on/)).toBeVisible();
+  await expect(north.getByRole("button", { name: "I have read this" })).toHaveCount(0);
+
+  // The announcement is in the bell, labelled by kind; opening it goes to the announcement.
+  await north.goto("/");
+  await north
+    .locator(".topbar")
+    .getByRole("button", { name: /^Notifications/ })
+    .click();
+  const panel = north.getByRole("region", { name: "Latest notifications" });
+  const entry = panel.getByRole("button", { name: new RegExp(noticeTitle) }).first();
+  await expect(entry).toBeVisible();
+  await expect(panel.getByTestId("notification-kind").first()).toHaveText("Announcement");
+  await entry.click();
+  await expect(north).toHaveURL(/\/announcements\/[0-9a-f-]+$/);
+  await expect(north.getByRole("heading", { name: noticeTitle, level: 1 })).toBeVisible();
+
+  const south = await signedInPage(browser, SOUTH, problems);
+  await goTo(south, "Announcements");
+  await expect(south.getByRole("heading", { name: "Announcements", level: 1 })).toBeVisible();
+  await expect(south.getByText("No announcements yet")).toBeVisible();
+  await expect(south.getByRole("link", { name: new RegExp(noticeTitle) })).toHaveCount(0);
+  await south.goto(noticeUrl);
+  await expect(south.getByText(/not found/i)).toBeVisible();
+
+  // The publisher's report counts the one acknowledgement.
+  await hr.reload();
+  await expect(hr.locator(".cm-figures")).toContainText(/Acknowledged\s*1/);
+  await expect(
+    hr.getByRole("region", { name: "Read and acknowledged by department" }),
+  ).toContainText("E2E Alpha");
+  await expectAccessible(hr);
+  await south.context().close();
+  await north.context().close();
+  await hr.context().close();
+});
+
+test("two people exchange direct messages and one makes a group", async ({ browser, problems }) => {
+  const nora = await signedInPage(browser, NORTH, problems);
+  const noel = await signedInPage(browser, NORTH2, problems);
+  await goTo(nora, "Messages");
+  await expect(nora.getByRole("heading", { name: "Messages", level: 1 })).toBeVisible();
+  await nora.getByRole("button", { name: "New message" }).click();
+  await pick(nora.getByRole("dialog"), "To", "Noel Northcote");
+  await expect(nora.getByRole("heading", { name: "Noel Northcote", level: 2 })).toBeVisible();
+  await nora.getByLabel("Message", { exact: true }).fill("Noel, are you ready for the review?");
+  await nora.getByRole("button", { name: "Send" }).click();
+  const noraLog = nora.getByRole("log", { name: "Messages" });
+  await expect(noraLog.getByText("Noel, are you ready for the review?")).toBeVisible();
+
+  // Noel sees one unread message beside Messages, opens it and answers.
+  const nav = noel.getByRole("navigation", { name: "Main navigation" });
+  await openNavigation(noel);
+  await noel.reload();
+  await openNavigation(noel);
+  await expect(nav.getByRole("link", { name: /Messages/ })).toContainText("1");
+  await expect(
+    noel.locator(".topbar").getByRole("link", { name: "Messages, 1 unread" }),
+  ).toBeVisible();
+  await goTo(noel, "Messages");
+  const row = noel.getByRole("link", { name: /Nora Northwind/ });
+  await expect(row.getByLabel("1 unread messages")).toBeVisible();
+  await row.click();
+  const noelLog = noel.getByRole("log", { name: "Messages" });
+  await expect(noelLog.getByText("Noel, are you ready for the review?")).toBeVisible();
+  await expect(row.getByLabel("1 unread messages")).toHaveCount(0);
+  await expectAccessible(noel);
+  await noel.getByLabel("Message", { exact: true }).fill("Yes, ten o'clock works.");
+  await noel.getByRole("button", { name: "Send" }).click();
+  await expect(noelLog.getByText("Yes, ten o'clock works.")).toBeVisible();
+
+  // Nora never reloads: the open thread asks again every few seconds and picks the answer up.
+  await expect(noraLog.getByText("Yes, ten o'clock works.")).toBeVisible({ timeout: 20_000 });
+  // The same for a message sent while both threads are open, and for an edit.
+  await nora.getByLabel("Message", { exact: true }).fill("Great, see you then.");
+  await nora.keyboard.press("Enter");
+  await expect(noelLog.getByText("Great, see you then.")).toBeVisible({ timeout: 20_000 });
+  await noraLog.getByRole("button", { name: "Message actions" }).last().click();
+  await nora.getByRole("menuitem", { name: "Edit" }).click();
+  await noraLog.getByLabel("Edit message").fill("Great, see you at ten.");
+  await noraLog.getByRole("button", { name: "Save" }).click();
+  await expect(noelLog.getByText("Great, see you at ten.")).toBeVisible({ timeout: 20_000 });
+  await expect(noelLog.getByText("edited")).toBeVisible();
+
+  // A group of three.
+  await nora.getByRole("button", { name: "New group" }).click();
+  const dialog = nora.getByRole("dialog");
+  await dialog.getByLabel("Group name").fill(`Review team ${run}`);
+  await pick(dialog, "Add a person", "Noel Northcote");
+  await pick(dialog, "Add a person", "Sana Southgate");
+  await expect(dialog.getByRole("list", { name: "People in the group" })).toContainText(
+    "Sana Southgate",
+  );
+  await dialog.getByRole("button", { name: "Create group" }).click();
+  await expect(nora.getByRole("heading", { name: `Review team ${run}`, level: 2 })).toBeVisible();
+  await nora.getByLabel("Message", { exact: true }).fill("Welcome to the group.");
+  await nora.getByRole("button", { name: "Send" }).click();
+  await expect(noraLog.getByText("Welcome to the group.")).toBeVisible();
+  await expectAccessible(nora);
+
+  const sana = await signedInPage(browser, SOUTH, problems);
+  await goTo(sana, "Messages");
+  const group = sana.getByRole("link", { name: new RegExp(`Review team ${run}`) });
+  await expect(group).toBeVisible();
+  await group.click();
+  await expect(
+    sana.getByRole("log", { name: "Messages" }).getByText("Welcome to the group."),
+  ).toBeVisible();
+  // Not an admin: the settings show the members and no controls to change them.
+  await sana.getByRole("button", { name: "Group settings" }).click();
+  const settings = sana.getByRole("dialog", { name: "Group settings" });
+  await expect(settings.getByRole("list", { name: "Members" })).toContainText("Nora Northwind");
+  await expect(settings.getByLabel("Group name")).toHaveCount(0);
+  await expect(settings.getByRole("button", { name: "Leave group" })).toBeVisible();
+  await sana.context().close();
+  await noel.context().close();
+  await nora.context().close();
+});
+
+test("a folder tied to a department shows to its members only, and a new version is uploaded", async ({
+  browser,
+  problems,
+}) => {
+  folderName = `Alpha handbook ${run}`;
+  const hr = await signedInPage(browser, COMMHR, problems);
+  await goTo(hr, "Documents");
+  await hr.getByRole("button", { name: "New folder" }).click();
+  const dialog = hr.getByRole("dialog");
+  await dialog.getByLabel("Folder name").fill(folderName);
+  await pick(dialog, "Department", "E2E Alpha");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(hr.getByRole("heading", { name: folderName, level: 1 })).toBeVisible();
+  folderUrl = hr.url();
+  await expect(hr.getByText("No documents in this folder")).toBeVisible();
+
+  await hr.getByRole("button", { name: "Upload a document" }).click();
+  const upload = hr.getByRole("dialog");
+  await upload.getByLabel("File", { exact: true }).setInputFiles(PDF);
+  await upload.getByLabel("Title").fill("Safety rules");
+  await upload.getByRole("button", { name: "Upload" }).click();
+  await expect(hr.getByRole("heading", { name: "Safety rules", level: 1 })).toBeVisible();
+  await expect(hr.getByRole("region", { name: "Version history" })).toContainText("v1");
+
+  await hr.getByRole("button", { name: "Upload a new version" }).click();
+  const version = hr.getByRole("dialog");
+  await version
+    .getByLabel("File", { exact: true })
+    .setInputFiles({ ...PDF, name: "safety-v2.pdf" });
+  await version.getByLabel("Note about this version (optional)").fill("Added the fire exits");
+  await version.getByRole("button", { name: "Upload" }).click();
+  const history = hr.getByRole("region", { name: "Version history" });
+  await expect(history).toContainText("v2");
+  await expect(history).toContainText("(current)");
+  await expect(history).toContainText("Added the fire exits");
+  await expectAccessible(hr);
+  const documentUrl = hr.url();
+
+  // A member of the department sees the folder and the document, and downloads the first version.
+  const north = await signedInPage(browser, NORTH, problems);
+  await goTo(north, "Documents");
+  await north
+    .getByRole("link", { name: new RegExp(folderName) })
+    .first()
+    .click();
+  await expect(north.getByRole("heading", { name: folderName, level: 1 })).toBeVisible();
+  await expect(north.getByRole("link", { name: /Safety rules/ })).toBeVisible();
+  await expect(north.getByRole("button", { name: "Upload a document" })).toHaveCount(0);
+  await expect(north.getByRole("button", { name: "More actions" })).toHaveCount(0);
+  await expectAccessible(north);
+  await north.getByRole("link", { name: /Safety rules/ }).click();
+  await expect(north.getByRole("heading", { name: "Safety rules", level: 1 })).toBeVisible();
+  await expect(north.getByRole("button", { name: "Upload a new version" })).toHaveCount(0);
+  const download = north.waitForEvent("download");
+  await north.getByRole("button", { name: /Download\s*v1/ }).click();
+  expect((await download).suggestedFilename()).toBe("safety.pdf");
+
+  // Someone in another department sees neither the folder nor, by address, anything in it.
+  const south = await signedInPage(browser, SOUTH, problems);
+  await goTo(south, "Documents");
+  await expect(south.getByRole("heading", { name: "Documents", level: 1 })).toBeVisible();
+  await expect(south.getByRole("link", { name: new RegExp(folderName) })).toHaveCount(0);
+  await south.goto(folderUrl);
+  await expect(south.getByText(/not found/i)).toBeVisible();
+  await south.goto(documentUrl);
+  await expect(south.getByText(/not found/i)).toBeVisible();
+
+  // The publisher gives South read access to the folder: it now shows there.
+  await hr.goto(folderUrl);
+  await hr.getByRole("button", { name: "More actions" }).click();
+  await hr.getByRole("menuitem", { name: "Manage access" }).click();
+  const access = hr.getByRole("dialog");
+  await pick(access, "Department", "E2E Beta");
+  await expect(access.getByRole("list", { name: "People with access" })).toContainText("E2E Beta");
+  await access.getByRole("button", { name: "Save" }).click();
+  await south.goto("/documents");
+  await expect(south.getByRole("link", { name: new RegExp(folderName) }).first()).toBeVisible();
+  await south.context().close();
+  await north.context().close();
+  await hr.context().close();
+});
+
+test("a folder shared as open only is opened in the viewer with a watermark and never downloaded", async ({
+  browser,
+  problems,
+}) => {
+  const name = `Open only ${run}`;
+  const hr = await signedInPage(browser, COMMHR, problems);
+  await goTo(hr, "Documents");
+  await hr.getByRole("button", { name: "New folder" }).click();
+  const dialog = hr.getByRole("dialog");
+  await dialog.getByLabel("Folder name").fill(name);
+  await pick(dialog, "Department", "E2E Alpha");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(hr.getByRole("heading", { name: name, level: 1 })).toBeVisible();
+  await hr.getByRole("button", { name: "Upload a document" }).click();
+  const upload = hr.getByRole("dialog");
+  await upload.getByLabel("File", { exact: true }).setInputFiles(PDF);
+  await upload.getByLabel("Title").fill("Price list");
+  await upload.getByRole("button", { name: "Upload" }).click();
+  await expect(hr.getByRole("heading", { name: "Price list", level: 1 })).toBeVisible();
+  const documentId = hr.url().split("/").pop() ?? "";
+  // The owner may open and download.
+  await expect(hr.getByRole("button", { name: /^Open\s*Price list/ })).toBeVisible();
+  await expect(hr.getByRole("button", { name: /^Download\s*Price list/ })).toBeVisible();
+
+  // Share the folder with Beta as "Open only".
+  await hr.goBack();
+  await hr.getByRole("button", { name: "More actions" }).click();
+  await hr.getByRole("menuitem", { name: "Manage access" }).click();
+  const access = hr.getByRole("dialog");
+  await access.getByLabel("What they may do").selectOption({ label: "Open only" });
+  await pick(access, "Department", "E2E Beta");
+  await expect(access.getByRole("list", { name: "People with access" })).toContainText("Open only");
+  await access.getByRole("button", { name: "Save" }).click();
+
+  const south = await signedInPage(browser, SOUTH, problems);
+  await south.goto(`/documents/documents/${documentId}`);
+  await expect(south.getByRole("heading", { name: "Price list", level: 1 })).toBeVisible();
+  await expect(south.getByRole("button", { name: /^Download/ })).toHaveCount(0);
+  await expect(south.getByRole("button", { name: "Upload a new version" })).toHaveCount(0);
+  await expect(south.getByRole("button", { name: "Delete" })).toHaveCount(0);
+  await expectAccessible(south);
+  await south
+    .getByRole("button", { name: /^Open\s*Price list/ })
+    .first()
+    .click();
+  const viewer = south.getByRole("dialog");
+  await expect(viewer.locator('iframe[title="safety.pdf"]')).toHaveAttribute(
+    "src",
+    new RegExp(`/api/v1/documents/documents/${documentId}/view`),
+  );
+  const mark = viewer.getByTestId("watermark");
+  await expect(mark).toBeAttached();
+  await expect(mark).toContainText("south@example.invalid");
+  await expect(viewer.getByRole("button", { name: /^Download/ })).toHaveCount(0);
+  await viewer.getByRole("button", { name: "Close" }).click();
+  await expect(south.getByRole("dialog")).toHaveCount(0);
+
+  // The server agrees: the view route answers, every route to a copy is refused.
+  const view = await south.request.get(`/api/v1/documents/documents/${documentId}/view`);
+  expect(view.status()).toBe(200);
+  expect(view.headers()["content-disposition"]).toMatch(/^inline/);
+  expect(view.headers()["x-orgflow-viewer"]).toBe("south@example.invalid");
+  const direct = await south.request.get(`/api/v1/documents/documents/${documentId}/download`);
+  expect(direct.status()).toBe(403);
+  await south.context().close();
+  await hr.context().close();
+});
+
+test("an event with an invitation is accepted and its weekly repeat shows on the week view", async ({
+  browser,
+  problems,
+}) => {
+  eventTitle = `Design review ${run}`;
+  const nora = await signedInPage(browser, NORTH, problems);
+  await goTo(nora, "Calendar");
+  await expect(nora.getByRole("heading", { name: "Calendar", level: 1 })).toBeVisible();
+  await expect(nora.getByRole("table")).toBeVisible();
+  await expectAccessible(nora);
+  await nora.getByRole("link", { name: "New event" }).click();
+  await nora.getByLabel("Title").fill(eventTitle);
+  await nora.getByLabel("Repeats").selectOption("weekly");
+  await nora.getByLabel("Where").fill("Room 4");
+  await pick(nora, "Invite a person", "Noel Northcote");
+  await expect(nora.getByRole("list", { name: "People invited" })).toContainText("Noel Northcote");
+  await expectAccessible(nora);
+  await nora.getByRole("button", { name: "Save" }).click();
+  await expect(nora.getByRole("heading", { name: eventTitle, level: 1 })).toBeVisible();
+  await expect(nora.getByText("Every week")).toBeVisible();
+  await expect(nora.getByText("Invited (1)")).toBeVisible();
+
+  // Noel is invited, answers from the calendar and sees the repeat week after week.
+  const noel = await signedInPage(browser, NORTH2, problems);
+  await goTo(noel, "Calendar");
+  const panel = noel.getByRole("region", { name: "Invitations" });
+  await expect(panel).toContainText(eventTitle);
+  await expectAccessible(noel);
+  await panel.getByRole("button", { name: /Accept\s*Design review/ }).click();
+  await expect(noel.getByText("You answered accepted")).toBeVisible();
+  await expect(noel.getByRole("region", { name: "Invitations" })).toHaveCount(0);
+
+  await noel.getByRole("radio", { name: "Week" }).click();
+  const week = noel.getByRole("list", { name: /^Week of/ });
+  await expect(week.getByRole("link", { name: new RegExp(eventTitle) })).toHaveCount(1);
+  await expectAccessible(noel);
+  for (let next = 1; next <= 2; next += 1) {
+    await noel.getByRole("button", { name: "Next" }).click();
+    await expect(week.getByRole("link", { name: new RegExp(eventTitle) })).toHaveCount(1);
+  }
+  // The agenda lists it too, and the month shows it once a week.
+  await noel.getByRole("radio", { name: "Agenda" }).click();
+  await expect(
+    noel
+      .getByRole("list", { name: "Agenda" })
+      .getByRole("link", { name: new RegExp(eventTitle) })
+      .first(),
+  ).toBeVisible();
+  await noel.getByRole("radio", { name: "Month" }).click();
+  await expect(
+    noel
+      .getByRole("table")
+      .getByRole("link", { name: new RegExp(eventTitle) })
+      .first(),
+  ).toBeVisible();
+
+  // The event page shows the answer to the organizer.
+  await nora.reload();
+  await expect(nora.getByText("Accepted")).toBeVisible();
+  await nora.getByRole("link", { name: "Calendar" }).first().click();
+
+  // A copy of the calendar for another program.
+  await goTo(nora, "Calendar");
+  const ics = nora.waitForEvent("download");
+  await nora.getByRole("button", { name: "Export (.ics)" }).click();
+  const file = await ics;
+  expect(file.suggestedFilename()).toBe("orgflow-calendar.ics");
+  const path = await file.path();
+  expect(readFileSync(path, "utf8")).toContain(`SUMMARY:${eventTitle}`);
+  await noel.context().close();
+  await nora.context().close();
+});
+
+test("communication pages fit a phone-sized screen and keep their contrast in dark mode", async ({
+  browser,
+  problems,
+}) => {
+  const hr = await signedInPage(browser, COMMHR, problems);
+  await hr.setViewportSize({ width: 375, height: 800 });
+  await hr.emulateMedia({ colorScheme: "dark" });
+  for (const [link, heading] of [
+    ["Announcements", "Announcements"],
+    ["Messages", "Messages"],
+    ["Documents", "Documents"],
+    ["Calendar", "Calendar"],
+  ] as const) {
+    await goTo(hr, link);
+    await expect(hr.getByRole("heading", { name: heading, level: 1 })).toBeVisible();
+    await expect(hr.getByText("Loading…")).toHaveCount(0);
+    expect(await overflowsPage(hr), `${link} overflows the page`).toBe(false);
+    await expectAccessible(hr);
+  }
+  // Calendar views.
+  for (const view of ["Week", "Agenda", "Month"]) {
+    await hr.getByRole("radio", { name: view }).click();
+    await expect(hr.getByText("Loading…")).toHaveCount(0);
+    expect(await overflowsPage(hr), `calendar ${view} overflows the page`).toBe(false);
+    await expectAccessible(hr);
+  }
+  // A conversation is a page of its own on a phone, with a way back to the list.
+  await goTo(hr, "Messages");
+  await expect(hr.getByRole("log")).toHaveCount(0);
+  await hr.getByRole("button", { name: "New message" }).click();
+  await pick(hr.getByRole("dialog"), "To", "Nora Northwind");
+  await expect(hr.getByRole("heading", { name: "Nora Northwind", level: 2 })).toBeVisible();
+  await expect(hr.getByRole("link", { name: "All conversations" })).toBeVisible();
+  expect(await overflowsPage(hr), "the conversation overflows the page").toBe(false);
+  await expectAccessible(hr);
+  await hr.getByRole("link", { name: "All conversations" }).click();
+  await expect(hr.getByRole("log")).toHaveCount(0);
+  // The editors and a folder.
+  await hr.goto("/announcements/new");
+  await expect(hr.getByRole("heading", { name: "New announcement", level: 1 })).toBeVisible();
+  expect(await overflowsPage(hr), "the announcement editor overflows the page").toBe(false);
+  await expectAccessible(hr);
+  await hr.goto("/calendar/events/new");
+  await expect(hr.getByRole("heading", { name: "New event", level: 1 })).toBeVisible();
+  expect(await overflowsPage(hr), "the event editor overflows the page").toBe(false);
+  await expectAccessible(hr);
+  await hr.goto(folderUrl);
+  await expect(hr.getByRole("heading", { name: folderName, level: 1 })).toBeVisible();
+  expect(await overflowsPage(hr), "the folder overflows the page").toBe(false);
+  await expectAccessible(hr);
+  await hr.goto(noticeUrl);
+  await expect(hr.getByRole("heading", { name: noticeTitle, level: 1 })).toBeVisible();
+  expect(await overflowsPage(hr), "the announcement overflows the page").toBe(false);
+  await expectAccessible(hr);
+  await hr.context().close();
+});
+
+// --- Phase 8: the reports hub and the department report -----------------------------------------------
+
+test("a department head finds the reports hub, the employee report and the department report", async ({
+  browser,
+  problems,
+}) => {
+  const head = await signedInPage(browser, MANAGER, problems);
+  await goTo(head, "Reports");
+  await expect(head.getByRole("heading", { name: "Reports", level: 1 })).toBeVisible();
+  // Reports of modules that are off or whose permission is not held are not listed.
+  await expect(head.getByRole("link", { name: "Open Employees" })).toBeVisible();
+  await expect(head.getByRole("link", { name: "Open Department report" })).toBeVisible();
+  await expect(head.getByRole("link", { name: /Open Payroll/ })).toHaveCount(0);
+  await head.getByRole("searchbox", { name: "Search reports" }).fill("zzzz");
+  await expect(head.getByText("No report matches your search")).toBeVisible();
+  await head.getByRole("searchbox", { name: "Search reports" }).fill("");
+  await expectAccessible(head);
+
+  // The employee report: the department's people, grouped, with a CSV.
+  await head.getByRole("link", { name: "Open Employees" }).click();
+  await expect(head.getByRole("heading", { name: "Employee report", level: 1 })).toBeVisible();
+  await expect(head.getByRole("columnheader", { name: "Headcount" })).toBeVisible();
+  await head.getByRole("radio", { name: "Branch" }).check();
+  await expect(head.getByRole("columnheader", { name: "Branch" })).toBeVisible();
+  const download = head.waitForEvent("download");
+  await head.getByRole("button", { name: "Download CSV" }).click();
+  expect((await download).suggestedFilename()).toBe("employees-by-branch.csv");
+  await expectAccessible(head);
+
+  // The department report: opens the one department in reach; People is always there.
+  await goTo(head, "Reports");
+  await head.getByRole("link", { name: "Open Department report" }).click();
+  await expect(head.getByRole("heading", { name: "Department report", level: 1 })).toBeVisible();
+  await expect(head.getByRole("heading", { name: "People", level: 2 })).toBeVisible();
+  await expect(head.getByText("People now")).toBeVisible();
+  await expect(head.getByRole("heading", { name: "Payroll", level: 2 })).toHaveCount(0);
+  const csv = head.waitForEvent("download");
+  await head.getByRole("button", { name: "Download CSV" }).click();
+  expect((await csv).suggestedFilename()).toMatch(/^department-\d{4}-\d{2}\.csv$/);
+  expect(await overflowsPage(head), "the department report overflows the page").toBe(false);
+  await expectAccessible(head);
+  await head.context().close();
+
+  // Someone without a report permission has no Reports entry and a direct address is not found.
+  const employee = await signedInPage(browser, JUNIOR, problems);
+  await openNavigation(employee);
+  await expect(
+    employee
+      .getByRole("navigation", { name: "Main navigation" })
+      .getByRole("link", { name: "Reports", exact: true }),
+  ).toHaveCount(0);
+  await employee.goto("/reports/departments");
+  await expect(employee.getByText(/not found/i).first()).toBeVisible();
+  await employee.context().close();
+});
+
+// --- Redesign slice 1: account menu, personal Home, profile tabs -----------------------------------
+
+test("account menu, personal Home panel and profile tabs in the URL", async ({
+  browser,
+  problems,
+}) => {
+  const me = await signedInPage(browser, EMPLOYEE, problems);
+  // Home starts with who I am and the to-do list.
+  const panel = me.getByTestId("home-personal");
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole("heading", { level: 2 })).toBeVisible();
+  await expect(me.getByRole("heading", { name: "My to-dos" })).toBeVisible();
+  await expectAccessible(me);
+
+  // The account menu holds profile, password, notifications and sign out; Escape returns focus.
+  const button = me.getByRole("button", { name: "Account menu" });
+  await button.click();
+  const menu = me.getByRole("menu", { name: "Account menu" });
+  await expect(menu.getByRole("menuitem", { name: "My profile" })).toBeFocused();
+  await expect(menu.getByRole("menuitem", { name: "Account and password" })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: "Sign out" })).toBeVisible();
+  await me.keyboard.press("ArrowDown");
+  await expect(menu.getByRole("menuitem", { name: "Account and password" })).toBeFocused();
+  await me.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(button).toBeFocused();
+
+  // My profile: header with the code, tabs in the URL, arrow keys move between tabs.
+  await button.click();
+  await me.getByRole("menuitem", { name: "My profile" }).click();
+  await expect(me.getByTestId("profile-contact")).toContainText("Code E");
+  const tabs = me.getByRole("tablist", { name: "Profile sections" });
+  await tabs.getByRole("tab", { name: "Job" }).click();
+  await expect(me).toHaveURL(/\?tab=job$/);
+  await tabs.getByRole("tab", { name: "Job" }).press("ArrowLeft");
+  await expect(tabs.getByRole("tab", { name: "Personal" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await me.goto(`${new URL(me.url()).pathname}?tab=job`);
+  await expect(me.getByRole("tab", { name: "Job" })).toHaveAttribute("aria-selected", "true");
+  await expectAccessible(me);
+  await me.context().close();
+});
+
+// --- Print designs (D1) ---------------------------------------------------------------------------
+
+const PRINT_FOOTER = `Thank you for choosing us, print design journey ${run}`;
+
+test("an administrator changes the print design and a new invoice carries it", async ({
+  browser,
+  problems,
+}) => {
+  const admin = await signedInPage(browser, OPERATOR, problems);
+  await goTo(admin, "Print designs");
+  await expect(admin.getByRole("heading", { name: "Print designs", level: 1 })).toBeVisible();
+  await expect(admin.getByTestId("preview-frame")).toBeVisible();
+  await expectAccessible(admin);
+
+  // The preview shows a sample of the chosen document and follows the unsaved form.
+  const frame = admin.getByTestId("preview-frame");
+  await admin.getByLabel("Document", { exact: true }).selectOption({ label: "Invoice" });
+  await expect(frame).toHaveAttribute("src", /\/api\/v1\/printing\/preview\?kind=sales\.invoice/);
+  await admin.getByLabel("Accent colour, hex code").fill("#0F766E");
+  await admin.getByLabel("Footer text").fill(PRINT_FOOTER);
+  await expect(frame).toHaveAttribute("src", /accent_color=%230F766E/);
+  await expect(frame).toHaveAttribute("src", /footer_text=/);
+  const address = (await frame.getAttribute("src")) ?? "";
+  const preview = await admin.request.get(address);
+  expect(preview.ok()).toBe(true);
+  expect(preview.headers()["content-type"]).toBe("application/pdf");
+  expect((await preview.body()).toString("latin1")).toContain(`(${PRINT_FOOTER})`);
+
+  await admin.getByRole("button", { name: "Save design" }).click();
+  await expect(admin.getByText(/^Saved as version \d+\.$/)).toBeVisible();
+  await expect(admin.getByText("You have changes that are not saved.")).toHaveCount(0);
+  await expect(admin.getByRole("row").filter({ hasText: "Current" })).toHaveCount(1);
+  await expectAccessible(admin);
+
+  // It fits a phone-sized screen in dark mode too.
+  await admin.setViewportSize({ width: 375, height: 800 });
+  await admin.emulateMedia({ colorScheme: "dark" });
+  await admin.reload();
+  await expect(admin.getByRole("heading", { name: "Print designs", level: 1 })).toBeVisible();
+  await expect(admin.getByTestId("preview-frame")).toBeVisible();
+  expect(await overflowsPage(admin), "the print design page overflows").toBe(false);
+  await expectAccessible(admin);
+  await admin.context().close();
+
+  // The invoice issued before the change keeps the design it was issued with ...
+  const rep = await signedInPage(browser, EMPLOYEE, problems);
+  await rep.goto(invoiceUrl);
+  const old = rep.waitForEvent("download");
+  await rep.getByRole("button", { name: "Download PDF" }).click();
+  const oldFile = readFileSync(await (await old).path(), "latin1");
+  expect(oldFile.startsWith("%PDF-1.4")).toBe(true);
+  expect(oldFile).not.toContain(PRINT_FOOTER);
+
+  // ... and a new one is drawn with the new footer.
+  await rep.getByRole("button", { name: "Copy as new draft" }).click();
+  await expect(rep.getByRole("heading", { name: "Edit invoice", level: 1 })).toBeVisible();
+  await rep.getByRole("button", { name: "Save draft" }).click();
+  await expect(rep.getByRole("heading", { name: "Draft invoice", level: 1 })).toBeVisible();
+  await rep.getByRole("button", { name: "Issue", exact: true }).click();
+  await rep.getByRole("dialog").getByRole("button", { name: "Issue", exact: true }).click();
+  await expect(rep.getByRole("heading", { level: 1 })).toHaveText(/^INV-\d{4}-\d{5}$/);
+  const fresh = rep.waitForEvent("download");
+  await rep.getByRole("button", { name: "Download PDF" }).click();
+  const freshFile = readFileSync(await (await fresh).path(), "latin1");
+  expect(freshFile).toContain(`(${PRINT_FOOTER})`);
+  await rep.context().close();
+});
+
+test("an administrator gives the invoice a modern layout, its own words and a text block", async ({
+  browser,
+  problems,
+}) => {
+  const admin = await signedInPage(browser, OPERATOR, problems);
+  await goTo(admin, "Print designs");
+  await admin.getByLabel("Document type to edit").selectOption({ label: "Invoice" });
+  const editor = admin.getByTestId("print-documents");
+  await expect(editor.getByRole("radio", { name: /Classic/ })).toBeChecked();
+  await expectAccessible(admin);
+
+  await editor.getByRole("radio", { name: /Modern/ }).check({ force: true });
+  await editor.getByLabel("Heading of Customer or supplier").fill("Customer");
+  const discount = editor.getByTestId("column-discount");
+  await discount.getByRole("switch", { name: "Show the column Discount" }).uncheck();
+  await expect(
+    editor.getByTestId("column-amount").getByRole("switch", { name: "Show the column Amount" }),
+  ).toBeDisabled();
+  await editor.getByRole("button", { name: "Move Terms up" }).click();
+  await editor.getByRole("button", { name: "Add a text block" }).click();
+  await editor.getByLabel("Title of the text block 1").fill("Bank details");
+  await editor.getByLabel("Text of the text block 1").fill("Pay to {company}, account 0123 4567.");
+  await editor.getByLabel("Place text block 1").selectOption("end");
+  await expectAccessible(admin);
+
+  // The preview is the server's PDF with the unsaved choices, shown in the page's own frame.
+  const frame = admin.getByTestId("preview-frame");
+  await expect(frame).toHaveAttribute("src", /doc=/);
+  const preview = await admin.request.get((await frame.getAttribute("src")) ?? "");
+  expect(preview.ok()).toBe(true);
+  const sample = (await preview.body()).toString("latin1");
+  expect(sample).toContain("(Customer)");
+  expect(sample).toContain("(Bank details)");
+  expect(sample).not.toContain("(Bill to)");
+  expect(preview.headers()["content-security-policy"]).toContain("frame-ancestors 'self'");
+  expect(preview.headers()["content-security-policy"]).not.toContain("sandbox");
+
+  await admin.getByRole("button", { name: "Save design" }).click();
+  await expect(admin.getByText(/^Saved as version \d+\.$/)).toBeVisible();
+  await expect(admin.getByText("You have changes that are not saved.")).toHaveCount(0);
+
+  // It fits a phone-sized screen in dark mode too.
+  await admin.setViewportSize({ width: 375, height: 800 });
+  await admin.emulateMedia({ colorScheme: "dark" });
+  await admin.reload();
+  await admin.getByLabel("Document type to edit").selectOption({ label: "Invoice" });
+  await expect(admin.getByRole("radio", { name: /Modern/ })).toBeChecked();
+  expect(await overflowsPage(admin), "the document choices overflow the page").toBe(false);
+  await expectAccessible(admin);
+  await admin.context().close();
+
+  // A sales user's new invoice carries the choices; the quotation (another kind) does not.
+  const rep = await signedInPage(browser, EMPLOYEE, problems);
+  await rep.goto(invoiceUrl);
+  await rep.getByRole("button", { name: "Copy as new draft" }).click();
+  await expect(rep.getByRole("heading", { name: "Edit invoice", level: 1 })).toBeVisible();
+  await rep.getByRole("button", { name: "Save draft" }).click();
+  await expect(rep.getByRole("heading", { name: "Draft invoice", level: 1 })).toBeVisible();
+  await rep.getByRole("button", { name: "Issue", exact: true }).click();
+  await rep.getByRole("dialog").getByRole("button", { name: "Issue", exact: true }).click();
+  await expect(rep.getByRole("heading", { level: 1 })).toHaveText(/^INV-\d{4}-\d{5}$/);
+  const fresh = rep.waitForEvent("download");
+  await rep.getByRole("button", { name: "Download PDF" }).click();
+  const text = readFileSync(await (await fresh).path(), "latin1");
+  expect(text).toContain("(Customer)");
+  expect(text).toContain("(Bank details)");
+  expect(text).not.toContain("(Bill to)");
+  // The Discount column heading is gone; only the totals line still says Discount.
+  expect(text.split("(Discount)").length - 1).toBe(1);
+  expect(text).toContain("(Amount)");
+  await rep.context().close();
+});
+
+test("a person without the print design right does not see the page", async ({
+  browser,
+  problems,
+}) => {
+  const hr = await signedInPage(browser, HR, problems);
+  await hr.goto("/settings/print");
+  await expect(hr.getByRole("heading", { name: "Print designs", level: 1 })).toHaveCount(0);
+  await expect(hr.getByRole("link", { name: "Print designs" })).toHaveCount(0);
+  await hr.context().close();
 });

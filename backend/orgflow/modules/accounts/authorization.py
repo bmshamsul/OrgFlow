@@ -23,6 +23,9 @@ from orgflow.modules.accounts.baseline import (
     ADMINISTRATOR_KEY,
     ADMINISTRATOR_NAME,
     MANAGEMENT_PERMISSIONS,
+    OWNER_DESCRIPTION,
+    OWNER_KEY,
+    OWNER_NAME,
 )
 from orgflow.modules.accounts.models import Permission, Role, RolePermission, User, UserRole
 from orgflow.modules.modules.interface import ModuleRegistry, current
@@ -285,6 +288,68 @@ def holders_reaching(role_id: Any, code: str | None, employee: Any) -> list[User
     return list(found.values())
 
 
+SCOPE_LEVEL = {"own": 0, "reports": 1, "department": 2, "branch": 3, "organization": 4}
+
+
+def responsible_holders(
+    code: str,
+    employee: Any,
+    *,
+    view_code: str | None = None,
+    exclude: Iterable[Any] = (),
+) -> list[uuid.UUID]:
+    """The accounts that are *responsible* for ``employee`` under permission ``code``: among the
+    active holders whose scope contains the employee, only those whose narrowest granting scope is
+    the narrowest level present (own < reports < department < branch < organization). A department
+    head is told before the branch manager, and the Owner or any organization-wide holder only when
+    nobody narrower holds the permission. The employee themself is never returned.
+
+    ``view_code`` adds a filter: the holder must also reach the employee with that permission (so
+    the notification link opens). It is applied before choosing the level. ``exclude`` lists user
+    ids never returned (the requester's account). Without an employee only organization-wide
+    holders count (permissions that belong to no person, such as managing workflows)."""
+    skip = {str(x) for x in exclude}
+    runtime = current()
+    if not runtime.registry.has_permission(code) or not runtime.state.is_module_enabled(
+        runtime.registry.permission(code)[0].key
+    ):
+        return []
+    candidates = list(
+        User.objects.filter(
+            is_active=True,
+            role_assignments__role__is_active=True,
+            role_assignments__role__grants__permission__code=code,
+        )
+        .distinct()
+        .select_related("employee")
+        .order_by("email")
+    )
+    levels: dict[uuid.UUID, int] = {}
+    for user in candidates:
+        if str(user.pk) in skip:
+            continue
+        if employee is not None and getattr(user, "employee_id", None) == employee.pk:
+            continue
+        if (
+            view_code is not None
+            and employee is not None
+            and not resolve(user, view_code).contains_employee(employee)
+        ):
+            continue
+        best: int | None = None
+        for grant in _grants_by_code(user).get(code, []):
+            scope = _scope_of(user, [grant])
+            if scope.all if employee is None else scope.contains_employee(employee):
+                level = SCOPE_LEVEL.get(grant.scope, 4)
+                best = level if best is None else min(best, level)
+        if best is not None:
+            levels[user.pk] = best
+    if not levels:
+        return []
+    narrowest = min(levels.values())
+    return [pk for pk, level in levels.items() if level == narrowest]
+
+
 def forget(user: User) -> None:
     """Drop the per-request cache (after a change made within the same request)."""
     for name in (_CACHE, _ASSIGNMENTS):
@@ -317,6 +382,11 @@ class ScopePermissionChecker:
             log_sensitive_denial(user, code)
         return allowed
 
+    def holds(self, user: Any, code: str) -> bool:
+        """The same answer without a denial entry in the security log: for screens that only
+        ask what to show (the reports hub), where "no" is the normal case."""
+        return not resolve(user, code).empty
+
 
 def is_sensitive(code: str) -> bool:
     registry = current().registry
@@ -345,7 +415,8 @@ def management_problems(registry: ModuleRegistry) -> list[str]:
 @transaction.atomic
 def sync_permissions(registry: ModuleRegistry | None = None) -> dict[str, int]:
     """Create or update a ``Permission`` row per manifest permission (no grants are created) and
-    re-seed the Administrator role from the baseline. Custom roles are never touched."""
+    re-seed the Administrator role from the baseline and the Owner role with every registered
+    permission. Custom roles are never touched."""
     registry = registry or current().registry
     specs = {
         spec.code: (manifest.key, spec) for manifest in registry for spec in manifest.permissions
@@ -375,7 +446,47 @@ def sync_permissions(registry: ModuleRegistry | None = None) -> dict[str, int]:
         system_key=ADMINISTRATOR_KEY,
         defaults={"name": ADMINISTRATOR_NAME, "description": "Installation management only."},
     )
-    wanted = set(ADMINISTRATOR_BASELINE) & set(specs)
+    _reseed_grants(role, set(ADMINISTRATOR_BASELINE) & set(specs))
+    _free_owner_name()
+    owner, _ = Role.objects.get_or_create(
+        system_key=OWNER_KEY,
+        defaults={"name": OWNER_NAME, "description": OWNER_DESCRIPTION},
+    )
+    _reseed_grants(owner, set(specs))
+    return {"created": created, "updated": updated, "retired": retired}
+
+
+def _free_owner_name() -> None:
+    """A custom level that already carries the name "Owner" (any letter case) would collide with
+    the built-in one (unique name, case-insensitive). Rename it so the upgrade cannot fail."""
+    if Role.objects.filter(system_key=OWNER_KEY).exists():
+        return
+    from orgflow.modules.audit.interface import SYSTEM_ACTOR, record
+
+    for role in list(Role.objects.filter(name__iexact=OWNER_NAME)):
+        old_name = role.name
+        new_name = f"{old_name} (custom)"
+        counter = 2
+        while Role.objects.filter(name__iexact=new_name).exists():
+            new_name = f"{old_name} (custom {counter})"
+            counter += 1
+        role.name = new_name
+        role.save(update_fields=["name"])
+        record(
+            module="accounts",
+            action="role.rename",
+            entity_type="accounts.role",
+            entity_id=role.pk,
+            actor=SYSTEM_ACTOR,
+            before={"name": old_name},
+            after={"name": new_name},
+            context={"reason": "name reserved for the built-in Owner level"},
+            security=True,
+        )
+
+
+def _reseed_grants(role: Role, wanted: set[str]) -> None:
+    """Make ``role`` hold exactly ``wanted`` at organization scope."""
     current_grants = {
         (g.permission.code, g.scope): g for g in role.grants.select_related("permission")
     }
@@ -390,11 +501,14 @@ def sync_permissions(registry: ModuleRegistry | None = None) -> dict[str, int]:
             for c in sorted(wanted - have)
         ]
     )
-    return {"created": created, "updated": updated, "retired": retired}
 
 
 def administrator_role() -> Role:
     return Role.objects.get(system_key=ADMINISTRATOR_KEY)
+
+
+def owner_role() -> Role:
+    return Role.objects.get(system_key=OWNER_KEY)
 
 
 def users_holding(codes: Iterable[str]) -> dict[str, list[uuid.UUID]]:
@@ -433,4 +547,12 @@ def role_names(user: Any) -> list[dict[str, Any]]:
         .select_related("role")
         .order_by("role__name")
     )
-    return [{"id": a.role.pk, "name": a.role.name, "is_system": a.role.is_system} for a in rows]
+    return [
+        {
+            "id": a.role.pk,
+            "name": a.role.name,
+            "is_system": a.role.is_system,
+            "system_key": a.role.system_key,
+        }
+        for a in rows
+    ]

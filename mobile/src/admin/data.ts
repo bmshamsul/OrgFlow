@@ -5,16 +5,18 @@ import {
   employeesManagerSuggestions,
   jobTitlesList,
   organizationGet,
+  permissionsList,
   rolesList,
   type Branch,
   type Department,
   type ManagerSuggestions,
+  type Permission,
   type Role,
 } from "@orgflow/api-client";
 import { useEffect, useState } from "react";
 
 import type { PickerOption } from "../ui";
-import { call, useLoad, type Loaded } from "./api";
+import { call, useLoad, type Loaded, type Outcome } from "./api";
 
 export function useDepartments(enabled = true): Loaded<Department[]> {
   const loaded = useLoad(
@@ -49,6 +51,18 @@ export function useJobTitles(enabled = true): Loaded<string[]> {
     "job-titles",
     enabled,
   );
+}
+
+/** Every registered permission: there are more than one page of them. */
+export async function loadAllPermissions(): Promise<Outcome<Permission[]>> {
+  const rows: Permission[] = [];
+  for (let page = 1; page < 20; page += 1) {
+    const result = await call(permissionsList({ query: { page, page_size: 100 } }));
+    if (!result.ok) return result;
+    rows.push(...result.data.results);
+    if (result.data.results.length < 100 || rows.length >= result.data.count) break;
+  }
+  return { ok: true, data: rows };
 }
 
 export function useRoles(enabled = true): Loaded<Role[]> {

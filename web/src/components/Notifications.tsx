@@ -6,18 +6,45 @@ import {
   type Notification,
 } from "@orgflow/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell, CheckCheck } from "lucide-react";
+import { Bell, CheckCheck, Megaphone, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 
 import { call } from "../api";
-import { t } from "../strings";
+import { announcementsOn } from "../commData";
+import { useSession } from "../session";
+import { t, type MessageKey } from "../strings";
 import { RelativeTime } from "./ui";
 
 /** A link from the server is followed only when it is a path inside this app. */
 export function internalPath(link: string): string | null {
   return link.startsWith("/") && !link.startsWith("//") && !link.includes("\\") ? link : null;
 }
+
+export type NotificationKind = "announcement" | "other";
+
+/** Announcements and every other notification share one list; only the icon and label differ. */
+export function notificationKind(kind: string): NotificationKind {
+  return kind.startsWith("announcements.") ? "announcement" : "other";
+}
+
+/** Panel order: unread first, read below; within each, announcements first, then the rest
+ * (newest first as the server sends them). */
+export function panelOrder<T extends { kind: string; read_at: string | null }>(
+  rows: readonly T[],
+): T[] {
+  const rank = (n: T) =>
+    (n.read_at === null ? 0 : 2) + (n.kind.startsWith("announcements.") ? 0 : 1);
+  return rows
+    .map((n, i) => ({ n, i }))
+    .sort((a, b) => rank(a.n) - rank(b.n) || a.i - b.i)
+    .map(({ n }) => n);
+}
+
+const KINDS: Record<NotificationKind, { icon: LucideIcon; label: MessageKey }> = {
+  announcement: { icon: Megaphone, label: "kindAnnouncement" },
+  other: { icon: Bell, label: "kindOther" },
+};
 
 export function useUnreadCount(enabled = true) {
   return useQuery({
@@ -44,12 +71,25 @@ export function useNotificationActions() {
   return { read, readAll };
 }
 
+/**
+ * Marks the person's unread notifications that point at `link` as read. Opening an announcement
+ * from the menu would otherwise leave its notification counting in the bell.
+ */
+export async function markNotificationsReadForLink(link: string): Promise<boolean> {
+  const unread = await call(notificationsList({ query: { unread: true, page_size: 100 } }));
+  const ids = unread.results.filter((n) => n.link === link).map((n) => n.id);
+  await Promise.all(ids.map((id) => call(notificationsRead({ path: { notification_id: id } }))));
+  return ids.length > 0;
+}
+
 /** One notification: opening it marks it read and follows its link. */
 export function NotificationItem({ item, onOpen }: { item: Notification; onOpen?: () => void }) {
   const navigate = useNavigate();
   const { read } = useNotificationActions();
   const target = internalPath(item.link);
   const unread = item.read_at === null;
+  const kind = KINDS[notificationKind(item.kind)];
+  const KindIcon = kind.icon;
   const open = () => {
     if (unread) read.mutate(item.id);
     onOpen?.();
@@ -59,6 +99,7 @@ export function NotificationItem({ item, onOpen }: { item: Notification; onOpen?
     <li className={`notification${unread ? " notification-unread" : ""}`}>
       <button type="button" className="notification-main" onClick={open}>
         <span className="notification-dot" aria-hidden="true" />
+        <KindIcon size={18} aria-hidden="true" className="notification-kind" />
         <span className="notification-text">
           <span className="notification-title">
             {item.title}
@@ -66,6 +107,8 @@ export function NotificationItem({ item, onOpen }: { item: Notification; onOpen?
           </span>
           {item.body ? <span className="notification-body">{item.body}</span> : null}
           <span className="notification-time">
+            <span data-testid="notification-kind">{t(kind.label)}</span>
+            {" · "}
             <RelativeTime value={item.created_at} />
           </span>
         </span>
@@ -86,6 +129,8 @@ export function NotificationItem({ item, onOpen }: { item: Notification; onOpen?
 
 /** Bell in the top bar: unread count, the latest notifications, mark all read. */
 export function NotificationBell() {
+  const { me } = useSession();
+  const announcements = announcementsOn(me);
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -118,7 +163,7 @@ export function NotificationBell() {
   }, [open]);
 
   const label = count > 0 ? t("notificationsUnread", { count }) : t("notifications");
-  const rows = latest.data?.results ?? [];
+  const rows = panelOrder(latest.data?.results ?? []);
   return (
     <div className="bell" ref={box}>
       <button
@@ -176,6 +221,11 @@ export function NotificationBell() {
             <Link to="/notifications" onClick={() => setOpen(false)}>
               {t("seeAllNotifications")}
             </Link>
+            {announcements ? (
+              <Link to="/announcements" onClick={() => setOpen(false)}>
+                {t("cmAllAnnouncements")}
+              </Link>
+            ) : null}
           </footer>
         </section>
       ) : null}

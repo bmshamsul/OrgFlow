@@ -1,0 +1,85 @@
+/* Reports hub, employee report and department report. */
+.rpt-group {
+  display: grid;
+  gap: 12px;
+  margin-top: 20px;
+}
+.rpt-group-title {
+  font-size: var(--text-h3, 16px);
+  font-weight: 650;
+  margin: 0;
+}
+.rpt-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.rpt-card {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+.rpt-card h3 {
+  margin: 0;
+  font-size: var(--text-body, 15px);
+  font-weight: 650;
+}
+.rpt-card h3 a {
+  color: var(--link);
+  text-decoration: none;
+}
+.rpt-card h3 a:hover,
+.rpt-card h3 a:focus-visible {
+  text-decoration: underline;
+}
+.rpt-card p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-small);
+}
+.rpt-card .chip {
+  justify-self: start;
+}
+.rpt-note {
+  margin: 0;
+  padding: 8px 16px;
+}
+.rpt-totals {
+  margin: 0 16px 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.rpt-department-title {
+  margin: 16px 0 0;
+  font-size: var(--text-h2, 20px);
+}
+.rpt-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 0;
+  margin: 0;
+}
+.rpt-figures .stat {
+  padding: 8px 16px 8px 0;
+}
+.rpt-figures .stat + .stat {
+  border-left: 0;
+}
+.rpt-figures dd {
+  margin: 0;
+}
+@media (max-width: 640px) {
+  .rpt-totals {
+    grid-template-columns: 1fr;
+  }
+  .rpt-totals .stat + .stat {
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+}

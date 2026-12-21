@@ -1,8 +1,10 @@
 /** Shapes, loaders and value helpers shared by the HR screens (settings, profile, add employee). */
 import {
   hrDocumentTypesList,
+  hrEmployeeRequestsList,
   hrFieldsList,
   hrFieldTypesList,
+  hrMyRequestsList,
   hrOnboardingTemplatesList,
   type Me,
 } from "@orgflow/api-client";
@@ -47,11 +49,54 @@ export type ProfileItem = HrFieldDef & {
   file?: StoredFile | null;
 };
 export type ProfileSectionData = { id: string; key: string; name: string; fields: ProfileItem[] };
+/** One gap in a profile: a field, a document type or a check of another module (the salary). */
+export type CompletionItem = {
+  kind: "field" | "document" | "check";
+  key: string;
+  label: string;
+  /** Who can close the gap: HR, or the employee (requested items and fields they may edit). */
+  who: "hr" | "employee";
+  requested: boolean;
+};
+/** Computed by the server; there is no button for it. */
+export type Completion = {
+  complete: boolean;
+  missing: CompletionItem[];
+  /** Gaps the viewer may not see by name (private fields and documents). */
+  hidden: number;
+  filled: number;
+  total: number;
+  percent: number;
+};
 export type HrProfileData = {
   employee: { id: string; employee_code: string; full_name: string } | null;
   sections: ProfileSectionData[];
   completeness: { required: number; filled: number; missing: string[]; complete: boolean };
+  completion: Completion;
   can_edit: boolean;
+  /** False when the person has no active account: HR fills in and uploads for them. */
+  can_sign_in?: boolean;
+};
+export type RequestItem = {
+  id: string;
+  kind: "field" | "document";
+  key: string;
+  label: string;
+  satisfied: boolean;
+  satisfied_at: string | null;
+  /** The field definition (only in the employee's own list). */
+  field?: HrFieldDef;
+  document_type?: { id: string; name: string; private: boolean; requires_expiry: boolean };
+};
+export type ProfileRequestRow = {
+  id: string;
+  employee_id: string;
+  status: "open" | "completed" | "cancelled";
+  note: string;
+  requested_by: PersonLabel | null;
+  created_at: string;
+  closed_at: string | null;
+  items: RequestItem[];
 };
 export type PersonLabel = { id: string; display_name: string };
 export type HrDocumentRow = {
@@ -72,18 +117,61 @@ export type HrEventRow = {
   created_by: PersonLabel | null;
   created_at: string;
 };
+export type HrTaskKind = "manual" | "profile" | "equipment" | "account" | "document";
+export const EQUIPMENT_KINDS = [
+  "laptop",
+  "desktop",
+  "phone",
+  "sim",
+  "id_card",
+  "access_card",
+  "other",
+] as const;
+export const EQUIPMENT_CONDITIONS = ["new", "good", "used"] as const;
+export type HrEquipment = {
+  id: string;
+  employee_id: string;
+  kind: string;
+  make_model: string;
+  serial_or_tag: string;
+  issued_on: string;
+  condition: string;
+  note: string;
+  returned_on: string | null;
+  return_note: string;
+  status: "issued" | "returned";
+  created_at: string;
+};
+export type HrTaskEvidence = {
+  equipment?: HrEquipment | null;
+  account_email?: string | null;
+  document?: {
+    id: string;
+    title: string;
+    file: (StoredFile & { previewable?: boolean }) | null;
+  } | null;
+  file?: StoredFile | null;
+};
 export type HrTaskRow = {
   id: string;
   checklist_id: string;
   title: string;
   description: string;
   assignee_rule: string;
+  /** Anything but "manual" has no done button: it finishes by itself from evidence. */
+  kind?: HrTaskKind;
+  document_type?: { id: string; name: string } | null;
+  equipment_kind?: string;
+  /** What finished the task, as far as the viewer may see it. */
+  evidence?: HrTaskEvidence | null;
   assignee: PersonLabel | null;
   due_on: string | null;
   overdue: boolean;
   done_at: string | null;
   done_by: PersonLabel | null;
   note: string;
+  /** HR closed the task as not needed for this employee (equipment and account tasks). */
+  not_needed?: { at: string; by: PersonLabel | null; reason: string } | null;
   employee?: { id: string; employee_code?: string; full_name?: string };
 };
 export type HrChecklist = {
@@ -101,6 +189,9 @@ export type HrTemplateTask = {
   assignee_rule: string;
   assignee_user: PersonLabel | null;
   due_offset_days: number;
+  kind?: HrTaskKind;
+  document_type?: { id: string; name: string } | null;
+  equipment_kind?: string;
 };
 export type HrTemplate = {
   id: string;
@@ -114,6 +205,7 @@ export type HrDocType = {
   name: string;
   private: boolean;
   requires_expiry: boolean;
+  required?: boolean;
   is_active: boolean;
 };
 export type HrFieldTypeInfo = {
@@ -156,6 +248,38 @@ export function useFieldTypes(enabled = true) {
     staleTime: 300_000,
     queryFn: (): Promise<HrFieldTypeInfo[]> => call(hrFieldTypesList()),
   });
+}
+
+/** Open requests HR made to the signed-in person. */
+export function useMyRequests(enabled: boolean) {
+  return useQuery({
+    enabled,
+    queryKey: ["hr", "requests", "me"],
+    retry: false,
+    refetchOnWindowFocus: true,
+    queryFn: async (): Promise<ProfileRequestRow[]> =>
+      as<ProfileRequestRow[]>(await call(hrMyRequestsList())),
+  });
+}
+
+/** Requests made to one employee (HR's view, newest first). */
+export function useEmployeeRequests(employeeId: string, enabled: boolean) {
+  return useQuery({
+    enabled,
+    queryKey: ["hr", "requests", employeeId],
+    retry: false,
+    queryFn: async (): Promise<ProfileRequestRow[]> =>
+      as<ProfileRequestRow[]>(
+        await call(hrEmployeeRequestsList({ path: { employee_id: employeeId } })),
+      ),
+  });
+}
+
+/** How many items of the open requests are still to do. */
+export function openItemCount(requests: ProfileRequestRow[] | undefined): number {
+  return (requests ?? [])
+    .filter((r) => r.status === "open")
+    .reduce((sum, r) => sum + r.items.filter((i) => !i.satisfied).length, 0);
 }
 
 export function useHrDefinitions(enabled = true, includeInactive = false) {

@@ -7,7 +7,7 @@ Four categories. The question for each is "may the Organization Manager switch i
 
 | Layer | Meaning | Configurable by Organization Manager? | Members |
 |---|---|---|---|
-| **Platform services** | Internal infrastructure other modules build on. Have **no business function of their own**. Operations are *consumer-gated*: a call is allowed only if the consuming module/feature is enabled (section 5, gate 4). | No. They are always available as infrastructure; their execution and processing depend on enabled consumers, and they provide no independent business workflows. Their availability never forces an organization to use any business capability. | `modules` (registry and gates), `audit` (recording), `files` (storage), `notifications` (delivery), `approvals` (workflow engine), `jobs` (background execution, Phase 2) |
+| **Platform services** | Internal infrastructure other modules build on. Have **no business function of their own**. Operations are *consumer-gated*: a call is allowed only if the consuming module/feature is enabled (section 5, gate 4). | No. They are always available as infrastructure; their execution and processing depend on enabled consumers, and they provide no independent business workflows. Their availability never forces an organization to use any business capability. | `modules` (registry and gates), `audit` (recording), `files` (storage), `notifications` (delivery), `approvals` (workflow engine), `jobs` (background execution, Phase 2), `printing` (the company print design applied to printed documents) |
 | **Core business capabilities** | Minimum business functions without which no installation can operate: structure, people, users. Permission-gated. | No (an installation cannot function without them). | `organization`, `people`, `accounts` (users, roles, sessions, login history) |
 | **Optional business modules** | Business areas an organization chooses. | **Yes**, subject to dependencies. | `hr`, `attendance`, `leave`, `payroll`, `requisitions`, `tasks`, `projects`, `finance`, `sales`, `announcements`, `messaging`, `documents`, `calendar`, `forms` |
 | **Features** | Switchable capabilities inside a module (`module.feature`). | Yes where the manifest marks them configurable. | For example `sales.quotations`, `sales.invoices`, `leave.balances`, `notifications.push` (recognized as a feature; its configuration policy, configurable and default on, is governed separately by DR-40b) |
@@ -27,6 +27,7 @@ Design rules that follow:
 | `notifications` | Delivery plumbing (in-app store, push device registry, sender). | The caller's own notification list and read state, available to all users. | Creation requires the *source* module enabled (BR-98). Items from a module disabled later are hidden at read time. In-app delivery is not configurable. **Push is the configurable feature `notifications.push`** (default on): an organization may turn it off, for example to avoid an external gateway (DR-07). When off, nothing is sent, device registration returns `FEATURE_DISABLED`, and clients show that push is unavailable (the web page says so; the Android settings show a note). (Push configurability approved by the PO on 2026-12-10 as DR-40b; the taxonomy wording approved as DR-40a; decision-register.md Part H.) |
 | `approvals` | Shared workflow runtime used by several modules. | Approver inbox and workflow configuration. | Inbox lists only items whose subject module/feature is enabled. Workflow configuration endpoints are gated by the subject type's module. If no approval-using module is enabled, there is no approvals screen. |
 | `jobs` | Background execution mechanism. | Failed-jobs admin list (permission-gated). | Task execution is module-gated (background-jobs.md). |
+| `printing` | One company-wide look (logo, letterhead, footer, colours, fonts, paper, watermark) shared by every printed document, so documents of different modules look alike and a design change is made once. | Settings > Print designs (`printing.design.manage`; sample previews only). | Rendering is consumer-gated: a module registers its printable kinds and draws its own body through `printing.interface.render`; the owning module and feature must be enabled. It imports no business module. |
 | `organization` | The organization profile, departments and branches define the scope of everything else. | Org profile, departments, branches, hierarchy. | Permission-gated. |
 | `people` | Minimal employee directory is the anchor for users, scopes and every module. | Directory. | Permission-gated; richer HR data lives in optional `hr`. |
 | `accounts` | Authentication and authorization. | Users, roles, assignments, sessions. | Permission-gated. |
@@ -64,6 +65,7 @@ A failed check stops the process.
 | `notifications` | platform | - | - | - | in-app (fixed), **push (configurable)** |
 | `approvals` | platform | - | - | notifications | (workflow runtime; subject types registered by consumers) |
 | `jobs` | platform | - | - | - | (Phase 2) |
+| `printing` | platform | - | - | files, audit | - |
 | `organization` | core | - | - | audit | profile, departments, branches |
 | `accounts` | core | organization | - | audit | auth, users, roles, login-history |
 | `people` | core | organization | - | audit | directory |
@@ -92,6 +94,19 @@ Enabling or disabling Attendance never affects the other three.
 
 `reports` is not a module. Each module owns its reports, gated by its own module/feature and permissions. The client
 Reports hub lists whatever the user is allowed to open.
+
+**Reports hub and department report (Phase 8, RPT-01, RPT-10).** A module describes its reports with
+`modules.interface.register_report(ReportDescriptor(...))` in its `apps.py` (key, title, module, feature, permission, description,
+web path, filters, CSV). `GET /api/v1/reports` returns only the reports whose module and feature are on and whose permission the caller
+holds in any scope; the check is quiet (no security-log entry for a card that is simply not shown). The department report (owner:
+`organization`, permission `organization.report.view`) asks the enabled modules through
+`register_department_provider(module, provider, feature=, permission=, order=)`; a provider receives a `DepartmentContext` (the department
+and its sub-departments, the active people the viewer's scope reaches, the month, the viewer, the scope) and returns a `Section` of
+`Figure`s, or nothing. A provider is called only while its module and feature are on and, when it names a `permission`, only for a
+viewer who holds it (Payroll names `payroll.report.view`). A failing provider is logged, listed in `unavailable` and never breaks the
+page. The employee report (owner: `people`, permission `people.report.view`) groups by department, branch and job title and by every
+*dimension* another module registers with `people.interface.register_dimension` (HR: employment type; a private field is offered only
+to a viewer whose `hr.private.view` reaches everyone). No module imports another for any of this.
 
 ## 3. Boundary rules
 1. A module may import only another module's public interface (`<module>.interface`), never `models`, `selectors`,

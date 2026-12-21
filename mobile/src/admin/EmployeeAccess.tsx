@@ -56,7 +56,7 @@ import {
 } from "../ui";
 import { call, errorText, fieldErrors, useLoad, type Outcome } from "./api";
 import { branchOptions, departmentOptions, useBranches, useDepartments, useRoles } from "./data";
-import { adminAccess } from "./permissions";
+import { OWNER_KEY, adminAccess, isOwner, offerableLevels } from "./permissions";
 import { FormSheet } from "./QuickCreate";
 
 export function AccessTab({
@@ -210,8 +210,8 @@ export function AccessTab({
             <Picker
               visible={pickLevel}
               title={t("accessLevelPick")}
-              options={(roles.data ?? [])
-                .filter((r) => r.is_active && !levels.includes(r.id))
+              options={offerableLevels(roles.data, me)
+                .filter((r) => !levels.includes(r.id))
                 .map((r) => ({ key: r.id, label: r.name, detail: r.description || undefined }))}
               selected={null}
               onClose={() => setPickLevel(false)}
@@ -389,8 +389,18 @@ export function Assignments({
             <Txt variant="cardTitle" style={styles.grow}>
               {a.role.name}
             </Txt>
-            {a.role.is_system ? <StatusPill label={t("systemRoleShort")} tone="neutral" /> : null}
+            {a.role.is_system ? (
+              <StatusPill
+                label={a.role.system_key === OWNER_KEY ? t("builtIn") : t("systemRoleShort")}
+                tone="neutral"
+              />
+            ) : null}
           </View>
+          {a.role.system_key === OWNER_KEY ? (
+            <Txt variant="secondary" tone="muted">
+              {t("ownerLevelTagline")}
+            </Txt>
+          ) : null}
           <View style={styles.chips}>
             {a.targets.length === 0 ? (
               <Txt variant="secondary" tone="muted">
@@ -429,27 +439,31 @@ export function Assignments({
           </View>
           {manage ? (
             <View style={styles.actions}>
-              <Button
-                label={t("addTarget")}
-                icon={Plus}
-                kind="outlined"
-                fullWidth={false}
-                onPress={() => setTargetFor(a)}
-                testID={`target-add-${a.role.name}`}
-              />
-              <Button
-                label={t("removeAssignment", { name: a.role.name })}
-                icon={Trash2}
-                kind="danger"
-                fullWidth={false}
-                onPress={() =>
-                  void run(
-                    () => call(roleAssignmentsDelete({ path: { assignment_id: a.id } })),
-                    t("assignmentRemoved"),
-                  )
-                }
-                testID={`assignment-remove-${a.role.name}`}
-              />
+              {!a.role.is_system ? (
+                <Button
+                  label={t("addTarget")}
+                  icon={Plus}
+                  kind="outlined"
+                  fullWidth={false}
+                  onPress={() => setTargetFor(a)}
+                  testID={`target-add-${a.role.name}`}
+                />
+              ) : null}
+              {a.role.system_key !== OWNER_KEY || isOwner(me) ? (
+                <Button
+                  label={t("removeAssignment", { name: a.role.name })}
+                  icon={Trash2}
+                  kind="danger"
+                  fullWidth={false}
+                  onPress={() =>
+                    void run(
+                      () => call(roleAssignmentsDelete({ path: { assignment_id: a.id } })),
+                      t("assignmentRemoved"),
+                    )
+                  }
+                  testID={`assignment-remove-${a.role.name}`}
+                />
+              ) : null}
             </View>
           ) : null}
         </View>
@@ -466,9 +480,11 @@ export function Assignments({
       <Picker
         visible={pickLevel}
         title={t("accessLevelPick")}
-        options={(roles.data ?? [])
-          .filter((r) => r.is_active)
-          .map((r) => ({ key: r.id, label: r.name, detail: r.description || undefined }))}
+        options={offerableLevels(roles.data, me).map((r) => ({
+          key: r.id,
+          label: r.name,
+          detail: r.description || undefined,
+        }))}
         selected={null}
         onClose={() => setPickLevel(false)}
         onSelect={(key) => {

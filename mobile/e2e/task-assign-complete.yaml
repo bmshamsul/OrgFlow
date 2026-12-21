@@ -1,0 +1,134 @@
+# Tasks (Phase 4): a manager adds a task, assigns it to an employee; the employee is told, opens
+# the task from the notification and marks it done. Run by scripts/e2e-mobile.sh.
+# Env: SERVER, HOST, EMAIL and PASSWORD (the manager), EMPLOYEE_EMAIL (same PASSWORD), EMPLOYEE_CODE (E00003).
+# Needs: the tasks module on; the manager holding tasks.task.create/view/assign; the employee tasks.task.create.
+appId: dev.orgflow.mobile
+---
+- launchApp:
+    clearState: true
+- runFlow: connect-and-sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: "section-profile"
+    timeout: 20000
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: "section-profile"
+      - extendedWaitUntil:
+          visible:
+            id: "me"
+          timeout: 5000
+- scrollUntilVisible:
+    element:
+      id: "open-tasks"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "open-tasks"
+- extendedWaitUntil:
+    visible:
+      id: "my-tasks"
+    timeout: 15000
+- tapOn:
+    id: "task-quick-title"
+- inputText: "Maestro task"
+- hideKeyboard
+- tapOn:
+    id: "task-quick-add"
+- tapOn:
+    id: "task-view-all"
+- extendedWaitUntil:
+    visible: "Maestro task"
+    timeout: 15000
+- takeScreenshot: task-01-added
+- tapOn: "Maestro task"
+- extendedWaitUntil:
+    visible:
+      id: "task-assignee"
+    timeout: 15000
+- tapOn:
+    id: "task-assignee"
+- tapOn:
+    id: "task-assignee-picker-search"
+# The code finds exactly one person (names repeat in the demo data). Not hideKeyboard: "back"
+# would close the picker.
+- inputText: ${EMPLOYEE_CODE}
+- extendedWaitUntil:
+    visible:
+      id: "task-assignee-picker-option-[0-9a-f]{8}-.*"
+    timeout: 10000
+- tapOn:
+    id: "task-assignee-picker-option-[0-9a-f]{8}-.*"
+# The watcher list is long (everybody the manager may assign): scroll well past it.
+- scrollUntilVisible:
+    element:
+      id: "task-save"
+    direction: DOWN
+    speed: 80
+    timeout: 45000
+- tapOn:
+    id: "task-save"
+- extendedWaitUntil:
+    visible: "Saved."
+    timeout: 15000
+- takeScreenshot: task-02-assigned
+- back
+- back
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: "section-profile"
+      - extendedWaitUntil:
+          visible:
+            id: "me"
+          timeout: 5000
+- scrollUntilVisible:
+    element:
+      id: "sign-out"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "sign-out"
+- runFlow:
+    file: sign-in-again.yaml
+    env:
+      EMAIL: ${EMPLOYEE_EMAIL}
+- extendedWaitUntil:
+    visible:
+      id: "notification-badge"
+    timeout: 20000
+- tapOn:
+    id: "notification-bell"
+- extendedWaitUntil:
+    visible:
+      id: "notifications"
+    timeout: 10000
+- tapOn: ".*Maestro task.*"
+- extendedWaitUntil:
+    visible:
+      id: "task-status"
+    timeout: 15000
+- tapOn:
+    id: "task-status"
+- tapOn: "Done"
+# The watcher list is long (everybody the manager may assign): scroll well past it.
+- scrollUntilVisible:
+    element:
+      id: "task-save"
+    direction: DOWN
+    speed: 80
+    timeout: 45000
+- tapOn:
+    id: "task-save"
+- extendedWaitUntil:
+    visible: "Saved."
+    timeout: 15000
+- scrollUntilVisible:
+    element: "Done"
+    direction: UP
+    timeout: 10000
+- assertVisible: "Done"
+- takeScreenshot: task-03-done

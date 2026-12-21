@@ -77,7 +77,7 @@ import {
   useRoles,
 } from "../data";
 import { formatDateTime } from "../format";
-import { can } from "../permissions";
+import { OWNER_KEY, can, isOwner } from "../permissions";
 import { useSession } from "../session";
 import { t } from "../strings";
 import { NotFound } from "./Status";
@@ -288,6 +288,7 @@ export function Assignments({ userId, self }: { userId: string; self: boolean })
   const toast = useToast();
   const queryClient = useQueryClient();
   const manage = can(me, "accounts.user.assign_role") && !self;
+  const owner = isOwner(me); // only an Owner gives, removes or changes the Owner level
   const assignments = useQuery({
     queryKey: ["assignments", userId],
     queryFn: () => call(roleAssignmentsList({ query: { user: userId, page_size: 100 } })),
@@ -350,7 +351,14 @@ export function Assignments({ userId, self }: { userId: string; self: boolean })
                       <ShieldCheck size={16} aria-hidden="true" />
                       <strong>{a.role.name}</strong>
                     </span>
-                    {a.role.is_system ? <Chip tone="primary">{t("systemRoleShort")}</Chip> : null}
+                    {a.role.is_system ? (
+                      <Chip tone="primary">
+                        {a.role.system_key === OWNER_KEY ? t("builtIn") : t("systemRoleShort")}
+                      </Chip>
+                    ) : null}
+                    {a.role.system_key === OWNER_KEY ? (
+                      <span className="muted">{t("ownerLevelTagline")}</span>
+                    ) : null}
                   </td>
                   <td>
                     <ul className="chip-row">
@@ -387,7 +395,7 @@ export function Assignments({ userId, self }: { userId: string; self: boolean })
                         </li>
                       ))}
                     </ul>
-                    {manage && target?.assignment === a.id ? (
+                    {manage && target?.assignment === a.id && !a.role.is_system ? (
                       <form
                         className="inline-form"
                         onSubmit={(e: FormEvent) => {
@@ -456,32 +464,36 @@ export function Assignments({ userId, self }: { userId: string; self: boolean })
                   </td>
                   {manage ? (
                     <td className="col-actions col-actions-wide">
-                      <Button
-                        icon={Plus}
-                        onClick={() =>
-                          setTarget({
-                            assignment: a.id,
-                            kind: "department",
-                            id: "",
-                            descendants: true,
-                          })
-                        }
-                      >
-                        {t("addTarget")}
-                      </Button>
-                      <Button
-                        kind="danger"
-                        icon={Trash2}
-                        aria-label={t("removeAssignment", { name: a.role.name })}
-                        onClick={() =>
-                          void run(
-                            () => call(roleAssignmentsDelete({ path: { assignment_id: a.id } })),
-                            t("assignmentRemoved"),
-                          )
-                        }
-                      >
-                        {t("delete")}
-                      </Button>
+                      {!a.role.is_system ? (
+                        <Button
+                          icon={Plus}
+                          onClick={() =>
+                            setTarget({
+                              assignment: a.id,
+                              kind: "department",
+                              id: "",
+                              descendants: true,
+                            })
+                          }
+                        >
+                          {t("addTarget")}
+                        </Button>
+                      ) : null}
+                      {owner || a.role.system_key !== OWNER_KEY ? (
+                        <Button
+                          kind="danger"
+                          icon={Trash2}
+                          aria-label={t("removeAssignment", { name: a.role.name })}
+                          onClick={() =>
+                            void run(
+                              () => call(roleAssignmentsDelete({ path: { assignment_id: a.id } })),
+                              t("assignmentRemoved"),
+                            )
+                          }
+                        >
+                          {t("delete")}
+                        </Button>
+                      ) : null}
                     </td>
                   ) : null}
                 </tr>
@@ -505,7 +517,7 @@ export function Assignments({ userId, self }: { userId: string; self: boolean })
             label={t("accessLevelPick")}
             value={roleId}
             onChange={setRoleId}
-            options={roleOptions(roles.data)}
+            options={roleOptions(roles.data, owner)}
             placeholder={t("choose")}
           />
           <Button kind="primary" type="submit" icon={Plus} disabled={!roleId}>

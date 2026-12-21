@@ -16,10 +16,17 @@ export type HrAccess = {
   updatePrivate: boolean;
   /** Private fields of other employees are listed (hr.private.view). */
   viewPrivate: boolean;
+  /** The documents feature is on (document types can be requested). */
+  documents: boolean;
   viewDocuments: boolean;
   manageDocuments: boolean;
   viewHistory: boolean;
   manageHistory: boolean;
+  /** Equipment issued to employees. */
+  viewEquipment: boolean;
+  manageEquipment: boolean;
+  /** Your own equipment list (Me tab). */
+  selfEquipment: boolean;
   viewOnboarding: boolean;
   manageOnboarding: boolean;
   /** Fields, sections, document types and onboarding templates. */
@@ -48,10 +55,13 @@ export function hrAccess(me: Me | null): HrAccess {
     updateProfile: profiles && can(me, "hr.profile.update"),
     viewPrivate: profiles && can(me, "hr.private.view"),
     updatePrivate: profiles && can(me, "hr.private.update") && can(me, "hr.private.view"),
+    documents,
     viewDocuments: documents && can(me, "hr.document.view"),
     manageDocuments: documents && can(me, "hr.document.manage"),
     viewHistory: history && can(me, "hr.history.view"),
     manageHistory: history && can(me, "hr.history.manage"),
+    viewEquipment: profiles && can(me, "hr.equipment.view"),
+    manageEquipment: profiles && can(me, "hr.equipment.manage"),
     viewOnboarding: onboarding && can(me, "hr.onboarding.view"),
     manageOnboarding: onboarding && can(me, "hr.onboarding.manage"),
     manageFields: module && can(me, "hr.field.manage"),
@@ -62,11 +72,17 @@ export function hrAccess(me: Me | null): HrAccess {
     ...a,
     selfProfile: linked && profiles,
     selfDocuments: linked && documents,
+    selfEquipment: linked && profiles,
     selfHistory: linked && history,
     selfTasks: onboarding,
     configure: a.manageFields,
     self,
     anyTab:
-      a.viewProfile || a.viewDocuments || a.viewHistory || a.viewOnboarding || a.manageOnboarding,
+      a.viewProfile ||
+      a.viewEquipment ||
+      a.viewDocuments ||
+      a.viewHistory ||
+      a.viewOnboarding ||
+      a.manageOnboarding,
   };
 }

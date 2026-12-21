@@ -20,11 +20,12 @@ const BASE = "https://orgflow.example.org";
 let server: FakeServer;
 let store: ReturnType<typeof memoryStorage>;
 
-function app(withServer = true) {
+function app(withServer = true, defaultServer: string | null = null) {
   if (withServer) store.data.set("server", BASE);
   mockManager = new SessionManager({
     fetch: server.fetch as unknown as typeof fetch,
     storage: store.storage,
+    defaultServer,
   });
   return renderRouter("./app", { initialUrl: "/" });
 }
@@ -53,6 +54,37 @@ describe("routing", () => {
     await fireEvent.press(screen.getByTestId("confirm"));
     expect(await screen.findByTestId("sign-in")).toBeTruthy();
     expect(store.data.get("server")).toBe(BASE);
+  });
+
+  it("a build with a built-in server goes straight to sign-in and can still change server", async () => {
+    await app(false, BASE);
+    expect(await screen.findByTestId("sign-in")).toBeTruthy();
+    expect(screen.queryByTestId("server-address")).toBeNull();
+    expect(store.data.get("server")).toBe(BASE);
+    expect(screen.getByTestId("change-server")).toHaveTextContent("Use a different server");
+    await fireEvent.press(screen.getByTestId("change-server"));
+    expect(await screen.findByTestId("server-address")).toHaveDisplayValue("");
+    expect(store.data.has("server")).toBe(false);
+  });
+
+  it("a build without a built-in server starts at the server screen, as before", async () => {
+    await app(false, null);
+    expect(await screen.findByTestId("server-address")).toHaveDisplayValue("");
+    expect(screen.queryByTestId("error")).toBeNull();
+  });
+
+  it("when the built-in server cannot be reached the server screen shows its address and the error", async () => {
+    server.fail = true;
+    await app(false, BASE);
+    expect(await screen.findByTestId("server-address")).toHaveDisplayValue(BASE);
+    expect(await screen.findByTestId("error")).toHaveTextContent(
+      "Could not reach the server securely. Check the address and your connection.",
+    );
+    expect(store.data.has("server")).toBe(false);
+    // The person can try again once the server answers.
+    server.fail = false;
+    await fireEvent.press(screen.getByTestId("check"));
+    expect(await screen.findByTestId("confirm-host")).toBeTruthy();
   });
 
   it("rejects an http address with a clear message", async () => {

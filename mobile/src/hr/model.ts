@@ -49,7 +49,14 @@ export type SectionDef = {
 
 export type Definitions = { sections: SectionDef[]; fields: FieldDef[] };
 
-export type FileRef = { id: string; name: string; size: number };
+export type FileRef = {
+  id: string;
+  name: string;
+  size: number;
+  content_type?: string;
+  previewable?: boolean;
+  can_download?: boolean;
+};
 
 export type ProfileField = FieldDef & {
   value: unknown;
@@ -66,12 +73,66 @@ export type Completeness = {
   complete: boolean;
 };
 
+/** One gap in a profile: a field, a document type or a check of another module (the salary). */
+export type CompletionItem = {
+  kind: "field" | "document" | "check";
+  key: string;
+  label: string;
+  /** Who can close the gap: HR, or the employee (requested items and fields they may edit). */
+  who: "hr" | "employee";
+  requested: boolean;
+};
+
+/** Computed by the server; there is no button for it. */
+export type Completion = {
+  complete: boolean;
+  missing: CompletionItem[];
+  /** Gaps the viewer may not see by name (private fields and documents). */
+  hidden: number;
+  filled: number;
+  total: number;
+  percent: number;
+};
+
 export type Profile = {
   employee: { id: string; employee_code: string; full_name: string } | null;
   sections: ProfileSection[];
   completeness: Completeness;
+  completion?: Completion;
   can_edit: boolean;
+  /** False when the person has no active account: HR fills in and uploads for them. */
+  can_sign_in?: boolean;
 };
+
+export type RequestItem = {
+  id: string;
+  kind: "field" | "document";
+  key: string;
+  label: string;
+  satisfied: boolean;
+  satisfied_at: string | null;
+  /** The field definition (only in the employee's own list). */
+  field?: FieldDef;
+  document_type?: { id: string; name: string; private: boolean; requires_expiry: boolean };
+};
+
+export type ProfileRequest = {
+  id: string;
+  employee_id: string;
+  status: "open" | "completed" | "cancelled";
+  note: string;
+  requested_by: { id: string; display_name: string } | null;
+  created_at: string;
+  closed_at: string | null;
+  items: RequestItem[];
+};
+
+/** How many items of the open requests are still to do. */
+export function openItemCount(requests: ProfileRequest[] | null | undefined): number {
+  return (requests ?? [])
+    .filter((r) => r.status === "open")
+    .reduce((sum, r) => sum + r.items.filter((i) => !i.satisfied).length, 0);
+}
 
 export type FieldType = {
   type: FieldTypeKey;
@@ -85,6 +146,7 @@ export type DocumentType = {
   name: string;
   private: boolean;
   requires_expiry: boolean;
+  required?: boolean;
   is_active: boolean;
 };
 
@@ -114,6 +176,42 @@ export type HistoryEvent = {
 export type AssigneeRule = "hr" | "line_manager" | "employee" | "specific_user";
 export const ASSIGNEE_RULES: AssigneeRule[] = ["hr", "line_manager", "employee", "specific_user"];
 
+export type TaskKind = "manual" | "profile" | "equipment" | "account" | "document";
+export const TASK_KINDS: TaskKind[] = ["manual", "equipment", "account", "document", "profile"];
+export const EQUIPMENT_KINDS = [
+  "laptop",
+  "desktop",
+  "phone",
+  "sim",
+  "id_card",
+  "access_card",
+  "other",
+] as const;
+export const EQUIPMENT_CONDITIONS = ["new", "good", "used"] as const;
+
+export type Equipment = {
+  id: string;
+  employee_id: string;
+  kind: string;
+  make_model: string;
+  serial_or_tag: string;
+  issued_on: string;
+  condition: string;
+  note: string;
+  returned_on: string | null;
+  return_note: string;
+  status: "issued" | "returned";
+  created_at: string;
+};
+
+/** What finished a task, as far as the viewer may see it. */
+export type TaskEvidence = {
+  equipment?: Equipment | null;
+  account_email?: string | null;
+  document?: { id: string; title: string; file: FileRef | null } | null;
+  file?: FileRef | null;
+};
+
 export type OnboardingTask = {
   id: string;
   checklist_id: string;
@@ -121,12 +219,19 @@ export type OnboardingTask = {
   title: string;
   description: string;
   assignee_rule: AssigneeRule;
+  /** Anything but "manual" has no done button: it finishes by itself from evidence. */
+  kind?: TaskKind;
+  document_type?: { id: string; name: string } | null;
+  equipment_kind?: string;
+  evidence?: TaskEvidence | null;
   assignee: Person | null;
   due_on: string | null;
   overdue: boolean;
   done_at: string | null;
   done_by: Person | null;
   note: string;
+  /** HR closed the task as not needed for this employee (equipment and account tasks). */
+  not_needed?: { at: string; by: Person | null; reason: string } | null;
 };
 
 export type Checklist = {
@@ -145,6 +250,9 @@ export type TemplateTask = {
   assignee_rule: AssigneeRule;
   assignee_user: Person | null;
   due_offset_days: number;
+  kind?: TaskKind;
+  document_type?: { id: string; name: string } | null;
+  equipment_kind?: string;
 };
 
 export type Template = {
@@ -253,3 +361,14 @@ export function valueErrors(errors: Record<string, string>): Record<string, stri
 export function sectionOfKey(fields: FieldDef[], key: string): string | null {
   return fields.find((f) => f.key === key)?.section_id ?? null;
 }
+
+/** A note about an employee (append-only). */
+export type EmployeeNote = {
+  id: string;
+  body: string;
+  visibility?: "shared" | "private";
+  author: { id: string | null; display_name: string; job_title: string };
+  created_at: string;
+};
+
+export type NoteRights = { can_read: boolean; can_add: boolean };

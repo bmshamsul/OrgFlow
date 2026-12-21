@@ -67,7 +67,7 @@ import {
   useRoles,
 } from "./data";
 import { EmployeeCodeField, JobTitleField } from "./fields";
-import { adminAccess } from "./permissions";
+import { adminAccess, offerableLevels } from "./permissions";
 import { PersonPicker, suggestionsOf, type PersonRef, type Suggestion } from "./PersonPicker";
 import { QuickBranchSheet, QuickDepartmentSheet } from "./QuickCreate";
 
@@ -690,9 +690,11 @@ function Flow({ onAnother }: { onAnother: () => void }) {
       <Picker
         visible={pick === "role"}
         title={t("accessLevelPick")}
-        options={(roles.data ?? [])
-          .filter((r) => r.is_active)
-          .map((r) => ({ key: r.id, label: r.name, detail: r.description || undefined }))}
+        options={offerableLevels(roles.data, me).map((r) => ({
+          key: r.id,
+          label: r.name,
+          detail: r.description || undefined,
+        }))}
         selected={chosenRole || null}
         onClose={() => setPick(null)}
         onSelect={(key) => {

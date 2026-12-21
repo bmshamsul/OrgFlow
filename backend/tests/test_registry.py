@@ -129,7 +129,7 @@ def test_all_problems_are_reported_at_once() -> None:
 def test_production_registry() -> None:
     registry = current().registry
     kinds = {m.key: m.kind for m in registry}
-    platform = {"modules", "audit", "files", "notifications", "approvals", "jobs"}
+    platform = {"modules", "audit", "files", "notifications", "approvals", "jobs", "printing"}
     core = {"organization", "accounts", "people"}
     optional = {
         "hr",
@@ -151,16 +151,45 @@ def test_production_registry() -> None:
     assert {k for k, v in kinds.items() if v == "core"} == core
     assert {k for k, v in kinds.items() if v == "optional"} == optional
     # Optional modules still waiting for their phase are metadata only and grant no permission;
-    # Leave (P2-A), HR (P2-B) and Attendance (P2-D) are built in Phase 2.
-    built = {"leave", "hr", "attendance"}
+    # Leave (P2-A), HR (P2-B) and Attendance (P2-D) are built in Phase 2, Payroll in Phase 3 and
+    # Requisitions, Tasks, Projects and Forms in Phase 4, Finance in Phase 5, Sales in Phase 6 and
+    # Announcements, Messaging, Documents and Calendar in Phase 7.
+    built = {
+        "leave",
+        "hr",
+        "attendance",
+        "payroll",
+        "requisitions",
+        "tasks",
+        "projects",
+        "forms",
+        "finance",
+        "sales",
+        "announcements",
+        "messaging",
+        "documents",
+        "calendar",
+    }
     assert all(
         not registry.get(k).available and not registry.get(k).permissions for k in optional - built
     )
     assert registry.get("leave").available and registry.get("leave").permissions
     assert registry.get("hr").available and registry.get("hr").permissions
     assert registry.get("attendance").available and registry.get("attendance").permissions
+    assert registry.get("payroll").available and registry.get("payroll").permissions
     assert registry.get("payroll").requires == ("people",)  # Payroll never requires Attendance
     assert "attendance" in registry.get("payroll").optional
+    for key in ("requisitions", "tasks", "projects", "forms", "finance", "sales"):
+        assert registry.get(key).available and registry.get(key).permissions
+    # Finance and Payroll know nothing of each other (DR-31).
+    assert registry.get("finance").requires == ("people",)
+    assert "payroll" not in registry.get("finance").optional
+    assert "finance" not in registry.get("payroll").optional
+    # Sales knows neither Finance nor Payroll (an invoice never reaches a claim or a payslip).
+    assert registry.get("sales").requires == ("people",)
+    for other in ("finance", "payroll"):
+        assert other not in registry.get("sales").optional
+        assert "sales" not in registry.get(other).optional
     assert registry.get("projects").requires == ("tasks",)
     assert not any(key.startswith("dummy") for key in kinds)
 

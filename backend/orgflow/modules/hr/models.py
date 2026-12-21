@@ -8,7 +8,7 @@ live in one JSON column per employee and field, validated by the field's type on
 """
 
 from django.db import models
-from django.db.models.functions import Lower
+from django.db.models.functions import Length, Lower
 
 from orgflow.common.models import BaseModel
 
@@ -92,6 +92,9 @@ class HrDocumentType(BaseModel):
     name = models.CharField(max_length=100)
     private = models.BooleanField(default=False)
     requires_expiry = models.BooleanField(default=False)
+    # Every active employee is expected to have a document of this type; the profile is not
+    # complete without it (computed, see completion.py).
+    required = models.BooleanField(default=False, db_default=False)
     is_active = models.BooleanField(default=True)
 
     class Meta:
@@ -183,6 +186,15 @@ class OnboardingTemplate(BaseModel):
 
 
 ASSIGNEE_RULES = ("hr", "line_manager", "employee", "specific_user")
+# ``manual``: done with a completion note (and an optional file). The other kinds finish by
+# themselves from evidence and have no done button:
+# ``profile``: the employee's profile is complete; ``equipment``: equipment is recorded for the
+# employee; ``account``: the employee has an active sign-in account; ``document``: a document of
+# the task's type exists for the employee.
+TASK_KINDS = ("manual", "profile", "equipment", "account", "document")
+AUTOMATIC_KINDS = ("profile", "equipment", "account", "document")
+EQUIPMENT_KINDS = ("laptop", "desktop", "phone", "sim", "id_card", "access_card", "other")
+EQUIPMENT_CONDITIONS = ("new", "good", "used")
 
 
 class OnboardingTaskTemplate(BaseModel):
@@ -191,6 +203,13 @@ class OnboardingTaskTemplate(BaseModel):
     title = models.CharField(max_length=150)
     description = models.CharField(max_length=500, blank=True, default="")
     assignee_rule = models.CharField(max_length=15)
+    kind = models.CharField(max_length=10, default="manual", db_default="manual")
+    # kind "document": the type that finishes the task; kind "equipment": the equipment kind
+    # that finishes it (empty: any equipment).
+    document_type = models.ForeignKey(
+        "hr.HrDocumentType", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    equipment_kind = models.CharField(max_length=12, blank=True, default="", db_default="")
     assignee_user = models.ForeignKey(
         "accounts.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
     )
@@ -202,7 +221,10 @@ class OnboardingTaskTemplate(BaseModel):
             models.CheckConstraint(
                 condition=models.Q(assignee_rule__in=list(ASSIGNEE_RULES)),
                 name="chk_onbtasktemplate_rule",
-            )
+            ),
+            models.CheckConstraint(
+                condition=models.Q(kind__in=list(TASK_KINDS)), name="chk_onbtasktemplate_kind"
+            ),
         ]
 
 
@@ -249,6 +271,14 @@ class OnboardingTask(BaseModel):
     title = models.CharField(max_length=150)
     description = models.CharField(max_length=500, blank=True, default="")
     assignee_rule = models.CharField(max_length=15)
+    kind = models.CharField(max_length=10, default="manual", db_default="manual")
+    document_type = models.ForeignKey(
+        "hr.HrDocumentType", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    equipment_kind = models.CharField(max_length=12, blank=True, default="", db_default="")
+    # Evidence of a manual task: the file attached when it was marked done (files purpose
+    # hr.onboarding_evidence, linked to this task).
+    done_file_id = models.UUIDField(null=True, blank=True)
     # Resolved when the checklist starts (line manager, specific user, the employee's account).
     # Empty means "the people who manage onboarding for this employee".
     assignee_user = models.ForeignKey(
@@ -260,6 +290,13 @@ class OnboardingTask(BaseModel):
         "accounts.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
     )
     note = models.CharField(max_length=500, blank=True, default="")
+    # An equipment or account task HR closed as "not needed for this employee": done_at is set
+    # too, so the checklist can finish; the automatic settling leaves such a task alone.
+    waived_at = models.DateTimeField(null=True, blank=True)
+    waived_by = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    waive_reason = models.CharField(max_length=500, blank=True, default="", db_default="")
     # Reminders already sent (the due-soon notice once; the overdue notice once a day, at most 3).
     due_reminded_on = models.DateField(null=True, blank=True)
     overdue_reminders = models.PositiveSmallIntegerField(default=0, db_default=0)
@@ -268,6 +305,11 @@ class OnboardingTask(BaseModel):
     class Meta:
         ordering = ("order", "id")
         indexes = [models.Index(fields=["assignee_user", "done_at"], name="idx_onbtask_assignee")]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(kind__in=list(TASK_KINDS)), name="chk_onbtask_kind"
+            )
+        ]
 
 
 class DocumentExpiryReminder(BaseModel):
@@ -285,5 +327,143 @@ class DocumentExpiryReminder(BaseModel):
         constraints = [
             models.UniqueConstraint(
                 fields=["document", "expires_on", "bucket"], name="uniq_docexpiry_reminder"
+            )
+        ]
+
+
+class ProfileRequest(BaseModel):
+    """HR asks an employee to fill profile fields and upload documents. It closes by itself when
+    every item is satisfied (a value exists, a document of the type exists)."""
+
+    employee = models.ForeignKey(
+        "people.Employee", on_delete=models.PROTECT, related_name="profile_requests"
+    )
+    requested_by = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    note = models.CharField(max_length=500, blank=True, default="")
+    closed_at = models.DateTimeField(null=True, blank=True)
+    # "completed" (every item satisfied) or "cancelled"; empty while open.
+    closed_reason = models.CharField(max_length=10, blank=True, default="")
+
+    class Meta:
+        ordering = ("-created_at", "-id")
+        indexes = [models.Index(fields=["employee", "closed_at"], name="idx_profreq_employee")]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(closed_reason__in=["", "completed", "cancelled"]),
+                name="chk_profreq_reason",
+            )
+        ]
+
+
+class ProfileRequestItem(BaseModel):
+    class Kind(models.TextChoices):
+        FIELD = "field", "Field"
+        DOCUMENT = "document", "Document"
+
+    request = models.ForeignKey(ProfileRequest, on_delete=models.CASCADE, related_name="items")
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    field = models.ForeignKey(
+        HrField, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    document_type = models.ForeignKey(
+        HrDocumentType, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    satisfied_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ("kind", "created_at", "id")
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(kind="field", field__isnull=False, document_type__isnull=True)
+                    | models.Q(kind="document", field__isnull=True, document_type__isnull=False)
+                ),
+                name="chk_profreqitem_target",
+            ),
+            models.UniqueConstraint(
+                fields=["request", "field"],
+                condition=models.Q(field__isnull=False),
+                name="uniq_profreqitem_field",
+            ),
+            models.UniqueConstraint(
+                fields=["request", "document_type"],
+                condition=models.Q(document_type__isnull=False),
+                name="uniq_profreqitem_doctype",
+            ),
+        ]
+
+
+class EmployeeEquipment(BaseModel):
+    """Equipment issued to an employee (laptop, phone, access card ...). A serial number or asset
+    tag is issued to one person at a time: unique among the records not yet returned."""
+
+    employee = models.ForeignKey(
+        "people.Employee", on_delete=models.PROTECT, related_name="hr_equipment"
+    )
+    kind = models.CharField(max_length=12)
+    make_model = models.CharField(max_length=150)
+    serial_or_tag = models.CharField(max_length=100)
+    issued_on = models.DateField()
+    condition = models.CharField(max_length=5, default="good")
+    note = models.CharField(max_length=500, blank=True, default="")
+    returned_on = models.DateField(null=True, blank=True)
+    return_note = models.CharField(max_length=500, blank=True, default="")
+    created_by = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+
+    class Meta:
+        ordering = ("-issued_on", "-created_at", "id")
+        indexes = [models.Index(fields=["employee", "returned_on"], name="idx_hrequip_employee")]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(kind__in=list(EQUIPMENT_KINDS)), name="chk_hrequip_kind"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(condition__in=list(EQUIPMENT_CONDITIONS)),
+                name="chk_hrequip_condition",
+            ),
+            models.UniqueConstraint(
+                Lower("serial_or_tag"),
+                condition=models.Q(returned_on__isnull=True),
+                name="uniq_hrequip_issued_serial",
+            ),
+        ]
+
+
+class EmployeeNote(BaseModel):
+    """A note about an employee, written by HR or by someone above them in the reporting line
+    (PO decision 2026-12-21 08:52). Append-only: never edited or deleted, and the runtime
+    database role may only read and add rows (migration hr.0008). The author's name is kept as
+    written so the record stays readable if the account changes."""
+
+    class Visibility(models.TextChoices):
+        SHARED = "shared", "Shared"
+        PRIVATE = "private", "Only me"
+
+    employee = models.ForeignKey(
+        "people.Employee", on_delete=models.PROTECT, related_name="hr_notes"
+    )
+    author = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    author_name = models.CharField(max_length=200)
+    author_job_title = models.CharField(max_length=200, blank=True, default="")
+    body = models.TextField()
+    # "shared": HR with the right and the people above the employee. "private": only the author.
+    visibility = models.CharField(
+        max_length=10, choices=Visibility.choices, default=Visibility.SHARED
+    )
+
+    class Meta:
+        ordering = ("-created_at", "-id")
+        indexes = [models.Index(fields=["employee", "-created_at"], name="idx_hrnote_employee")]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.lookups.GreaterThanOrEqual(Length("body"), 1)
+                & models.lookups.LessThanOrEqual(Length("body"), 2000),
+                name="chk_hrnote_body_length",
             )
         ]

@@ -20,12 +20,12 @@ import {
 } from "lucide-react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Linking, StyleSheet, View } from "react-native";
+import { Linking, Pressable, StyleSheet, View } from "react-native";
 
 import { AccessTab } from "../../../src/admin/EmployeeAccess";
-import { call, errorText, type Outcome } from "../../../src/admin/api";
+import { call, errorText, useLoad, type Outcome } from "../../../src/admin/api";
 import { takeFlash } from "../../../src/admin/flash";
-import { adminAccess } from "../../../src/admin/permissions";
+import { adminAccess, canFor } from "../../../src/admin/permissions";
 import { PersonPicker, type PersonRef } from "../../../src/admin/PersonPicker";
 import { callingCountries, formatPhone } from "../../../src/admin/phone";
 import { useReferenceData } from "../../../src/referenceData";
@@ -33,10 +33,15 @@ import { capitalize, longDay } from "../../../src/format";
 import { attendanceAccess, leaveAccess } from "../../../src/features";
 import { hrAccess } from "../../../src/hr/access";
 import { HrDocuments } from "../../../src/hr/Documents";
+import { EmployeeEquipment } from "../../../src/hr/Equipment";
 import { HrHistory } from "../../../src/hr/History";
+import { HrNotes } from "../../../src/hr/Notes";
+import { loadNoteRights } from "../../../src/hr/api";
 import { EmployeeOnboarding } from "../../../src/hr/Onboarding";
 import { HrProfile } from "../../../src/hr/Profile";
 import { EmployeeAttendance } from "../../../src/attendance/EmployeeAttendance";
+import { payrollAccess } from "../../../src/payroll/access";
+import { EmployeePay } from "../../../src/payroll/EmployeePay";
 import { EmployeeLeave } from "../../../src/leave/EmployeeLeave";
 import { accessFor } from "../../../src/navigation";
 import { useSession } from "../../../src/SessionContext";
@@ -68,11 +73,14 @@ type Tab =
   | "contact"
   | "hr"
   | "documents"
+  | "equipment"
   | "history"
+  | "notes"
   | "onboarding"
   | "access"
   | "leave"
-  | "attendance";
+  | "attendance"
+  | "pay";
 
 /** Read-only employee profile in two tabs, Job and Contact. The server returns only fields the
  * caller may see and 404 for employees outside the caller's scope. */
@@ -89,20 +97,47 @@ function EmployeeView({ id, requestedTab }: { id: string; requestedTab?: string 
   const leave = leaveAccess(me);
   const hr = hrAccess(me);
   const attendance = attendanceAccess(me);
+  const payroll = payrollAccess(me);
   const countries = callingCountries(useReferenceData());
   const [employee, setEmployee] = useState<Employee | null>(null);
   const [missing, setMissing] = useState(false);
   const [reports, setReports] = useState<Employee[] | null>(null);
   const [message, setMessage] = useState("");
+  // Notes about this person: HR with the right or somebody above them (the server decides);
+  // never your own record.
+  const noteRights = useLoad(
+    () => loadNoteRights(id),
+    `note-rights-${id}`,
+    hr.profiles && me?.employee?.id !== id,
+  );
+  // Which profile tabs this person may open for this record (the tab bar and the panels use the same map).
+  const shown = {
+    hr: hr.viewProfile && canFor(me, "hr.profile.view", id),
+    documents: hr.viewDocuments && canFor(me, "hr.document.view", id),
+    equipment: hr.viewEquipment && canFor(me, "hr.equipment.view", id),
+    // Your own equipment list is always yours to see.
+    ownEquipment: hr.selfEquipment && me?.employee?.id === id,
+    history: hr.viewHistory && canFor(me, "hr.history.view", id),
+    notes: Boolean(noteRights.data?.can_read),
+    onboarding: hr.viewOnboarding && canFor(me, "hr.onboarding.view", id),
+    access: admin.viewAccess,
+    leave: leave.viewBalances && canFor(me, "leave.balance.view", id),
+    pay:
+      (payroll.viewSalary && canFor(me, "payroll.salary.view", id)) ||
+      (payroll.viewPayslips && canFor(me, "payroll.payslip.view", id)),
+    attendance: attendance.team && canFor(me, "attendance.record.view", id),
+  };
   // A link may name the tab to open (onboarding from a notification, documents from the expiring list).
   const [tab, setTab] = useState<Tab>(
-    requestedTab === "onboarding" && hr.viewOnboarding
+    requestedTab === "onboarding" && shown.onboarding
       ? "onboarding"
-      : requestedTab === "documents" && hr.viewDocuments
+      : requestedTab === "documents" && shown.documents
         ? "documents"
-        : requestedTab === "attendance" && attendance.team
+        : requestedTab === "attendance" && shown.attendance
           ? "attendance"
-          : "job",
+          : requestedTab === "pay" && shown.pay
+            ? "pay"
+            : "job",
   );
   const [nonce, setNonce] = useState(0);
   const [stopping, setStopping] = useState(false);
@@ -223,6 +258,26 @@ function EmployeeView({ id, requestedTab }: { id: string; requestedTab?: string 
           {employee.department ? <Chip icon={Network} label={employee.department.name} /> : null}
           {employee.branch ? <Chip icon={MapPin} label={employee.branch.name} /> : null}
         </View>
+        <Txt variant="caption" tone="muted" style={styles.center} testID="profile-code">
+          {t("hmProfileCode", { code: employee.employee_code })}
+        </Txt>
+        {employee.manager ? (
+          <Pressable
+            accessibilityRole="link"
+            onPress={() =>
+              router.push({
+                pathname: "/employee/[id]",
+                params: { id: employee.manager?.id ?? "" },
+              })
+            }
+            style={styles.reportsTo}
+            testID="profile-reports-to"
+          >
+            <Txt variant="secondary" tone="primary">
+              {t("hmProfileReportsTo", { name: employee.manager.full_name })}
+            </Txt>
+          </Pressable>
+        ) : null}
       </View>
 
       {employee.work_email || employee.work_phone ? (
@@ -258,23 +313,24 @@ function EmployeeView({ id, requestedTab }: { id: string; requestedTab?: string 
         tabs={[
           { key: "job", label: t("tabJob"), testID: "tab-job" },
           { key: "contact", label: t("tabContact"), testID: "tab-contact" },
-          ...(hr.viewProfile ? [{ key: "hr", label: t("hrTabHr"), testID: "tab-hr" }] : []),
-          ...(hr.viewDocuments
+          ...(shown.hr ? [{ key: "hr", label: t("hrTabHr"), testID: "tab-hr" }] : []),
+          ...(shown.documents
             ? [{ key: "documents", label: t("hrTabDocuments"), testID: "tab-documents" }]
             : []),
-          ...(hr.viewHistory
+          ...(shown.equipment || shown.ownEquipment
+            ? [{ key: "equipment", label: t("hrEvTabEquipment"), testID: "tab-equipment" }]
+            : []),
+          ...(shown.history
             ? [{ key: "history", label: t("hrTabHistory"), testID: "tab-history" }]
             : []),
-          ...(hr.viewOnboarding
+          ...(shown.onboarding
             ? [{ key: "onboarding", label: t("hrTabOnboarding"), testID: "tab-onboarding" }]
             : []),
-          ...(admin.viewAccess
-            ? [{ key: "access", label: t("tabAccess"), testID: "tab-access" }]
-            : []),
-          ...(leave.viewBalances
-            ? [{ key: "leave", label: t("tabLeave"), testID: "tab-leave" }]
-            : []),
-          ...(attendance.team
+          ...(shown.notes ? [{ key: "notes", label: t("hrTabNotes"), testID: "tab-notes" }] : []),
+          ...(shown.access ? [{ key: "access", label: t("tabAccess"), testID: "tab-access" }] : []),
+          ...(shown.leave ? [{ key: "leave", label: t("tabLeave"), testID: "tab-leave" }] : []),
+          ...(shown.pay ? [{ key: "pay", label: t("payTabPay"), testID: "tab-pay" }] : []),
+          ...(shown.attendance
             ? [{ key: "attendance", label: t("tabAttendance"), testID: "tab-attendance" }]
             : []),
         ]}
@@ -450,19 +506,40 @@ function EmployeeView({ id, requestedTab }: { id: string; requestedTab?: string 
             </SectionCard>
           ) : null}
         </>
-      ) : tab === "hr" && hr.viewProfile ? (
-        <HrProfile employeeId={id} canSeePrivate={hr.viewPrivate} notify={setMessage} />
-      ) : tab === "documents" && hr.viewDocuments ? (
+      ) : tab === "hr" && shown.hr ? (
+        <HrProfile
+          employeeId={id}
+          canSeePrivate={hr.viewPrivate}
+          notify={setMessage}
+          canRequest={hr.updateProfile && canFor(me, "hr.profile.update", id) && active}
+          documentsOn={hr.documents}
+        />
+      ) : tab === "documents" && shown.documents ? (
         <HrDocuments employeeId={id} canManage={hr.manageDocuments} notify={setMessage} />
-      ) : tab === "history" && hr.viewHistory ? (
+      ) : tab === "equipment" && (shown.equipment || shown.ownEquipment) ? (
+        <EmployeeEquipment
+          employeeId={shown.equipment ? id : null}
+          canManage={hr.manageEquipment && canFor(me, "hr.equipment.manage", id) && active}
+          notify={setMessage}
+        />
+      ) : tab === "history" && shown.history ? (
         <HrHistory employeeId={id} canManage={hr.manageHistory} notify={setMessage} />
-      ) : tab === "onboarding" && hr.viewOnboarding ? (
+      ) : tab === "notes" && shown.notes ? (
+        <HrNotes
+          employeeId={id}
+          personName={employee.full_name}
+          canAdd={Boolean(noteRights.data?.can_add) && active}
+          notify={setMessage}
+        />
+      ) : tab === "onboarding" && shown.onboarding ? (
         <EmployeeOnboarding employeeId={id} canManage={hr.manageOnboarding} notify={setMessage} />
-      ) : tab === "leave" && leave.viewBalances ? (
+      ) : tab === "leave" && shown.leave ? (
         <EmployeeLeave employeeId={id} />
-      ) : tab === "attendance" && attendance.team ? (
+      ) : tab === "pay" && shown.pay ? (
+        <EmployeePay employeeId={id} notify={setMessage} />
+      ) : tab === "attendance" && shown.attendance ? (
         <EmployeeAttendance employee={employee} />
-      ) : tab === "access" && admin.viewAccess ? (
+      ) : tab === "access" && shown.access ? (
         <AccessTab
           employee={employee}
           onChanged={() => setNonce((n) => n + 1)}
@@ -582,6 +659,7 @@ function EmployeeView({ id, requestedTab }: { id: string; requestedTab?: string 
 }
 
 const styles = StyleSheet.create({
+  reportsTo: { minHeight: 44, justifyContent: "center", alignItems: "center" },
   header: { alignItems: "center", gap: space.sm, paddingVertical: space.sm },
   center: { textAlign: "center" },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: space.sm, justifyContent: "center" },

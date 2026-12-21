@@ -1,0 +1,74 @@
+/** What the signed-in user may see and do in Payroll (usability only: the server enforces every
+ * call). A part shows only when the module is on, its feature is on and the permission is held.
+ * Everybody with a linked employee sees their own published payslips without a permission. */
+import type { Me } from "@orgflow/api-client";
+
+import { featureOn } from "../features";
+import { can } from "../session";
+
+export type PayrollAccess = {
+  /** My payslips (needs a linked employee). */
+  mine: boolean;
+  /** Payslips of others in scope. */
+  viewPayslips: boolean;
+  /** The list of runs and the review of one. */
+  runs: boolean;
+  /** Create, calculate, adjust and discard. */
+  process: boolean;
+  /** Finalize and publish. */
+  finalize: boolean;
+  inputs: boolean;
+  /** Salary of an employee. */
+  viewSalary: boolean;
+  manageSalary: boolean;
+  /** Components and structures: reading, then changing. */
+  viewSetup: boolean;
+  manageComponents: boolean;
+  manageStructures: boolean;
+  imports: boolean;
+  /** Anything under Payroll on the Me tab. */
+  any: boolean;
+  /** Anything in the payroll officer part of the Me tab (not the employee's own payslips). */
+  officer: boolean;
+  /** A tab on the employee profile. */
+  profileTab: boolean;
+};
+
+export function payrollAccess(me: Me | null): PayrollAccess {
+  const module = Boolean(me?.modules.some((m) => m.key === "payroll"));
+  const structures = module && featureOn(me, "payroll.structures");
+  const runs = module && featureOn(me, "payroll.runs");
+  const payslips = module && featureOn(me, "payroll.payslips");
+  const imports = module && featureOn(me, "payroll.imports");
+  const a = {
+    mine: payslips && Boolean(me?.employee),
+    viewPayslips: payslips && can(me, "payroll.payslip.view"),
+    runs:
+      runs &&
+      (can(me, "payroll.run.view") ||
+        can(me, "payroll.run.process") ||
+        can(me, "payroll.run.finalize")),
+    process: runs && can(me, "payroll.run.process"),
+    finalize: runs && can(me, "payroll.run.finalize"),
+    inputs: runs && can(me, "payroll.input.manage"),
+    viewSalary: structures && can(me, "payroll.salary.view"),
+    manageSalary: structures && can(me, "payroll.salary.manage") && can(me, "payroll.salary.view"),
+    viewSetup:
+      structures &&
+      (can(me, "payroll.component.manage") ||
+        can(me, "payroll.structure.manage") ||
+        can(me, "payroll.salary.manage") ||
+        can(me, "payroll.salary.view") ||
+        can(me, "payroll.run.process")),
+    manageComponents: structures && can(me, "payroll.component.manage"),
+    manageStructures: structures && can(me, "payroll.structure.manage"),
+    imports: imports && can(me, "payroll.import.manage"),
+  };
+  const officer = a.runs || a.inputs || a.viewSetup || a.imports;
+  return {
+    ...a,
+    officer,
+    any: a.mine || officer,
+    profileTab: a.viewSalary || a.viewPayslips,
+  };
+}

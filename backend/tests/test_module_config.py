@@ -275,7 +275,7 @@ def test_core_platform_and_unavailable_modules_cannot_change(w: World) -> None:
         with pytest.raises(StateInvalid):
             disable(key)
     with pytest.raises(StateInvalid, match="not available in this release"):
-        enable("payroll")
+        enable("dummy_future")  # metadata only: its phase is not built
     with pytest.raises(StateInvalid):
         services.set_feature("people.directory", False, actor=SYSTEM_ACTOR)
     with pytest.raises(StateInvalid, match="already"):
@@ -376,9 +376,12 @@ def test_admin_api_lists_modules_with_reasons(w: World) -> None:
     assert response.status_code == 200
     modules = {m["key"]: m for m in response.json()["results"]}
     assert modules["people"]["configurable"] is False and modules["people"]["enabled"] is True
-    assert modules["payroll"]["available"] is False and modules["payroll"]["enable_blockers"] == [
-        "Payroll is not available in this release."
+    assert modules["dummy_future"]["available"] is False
+    assert modules["dummy_future"]["enable_blockers"] == [
+        "Dummy future is not available in this release."
     ]
+    assert modules["messaging"]["available"] is True
+    assert modules["finance"]["available"] is True
     assert modules["dummy_c"]["enable_blockers"] == ["Requires Dummy A (dummy_a)."]
     enable("dummy_a", "dummy_c")
     modules = {m["key"]: m for m in bearer(w.users["dan"]).get("/api/v1/modules").json()["results"]}
@@ -455,6 +458,7 @@ def test_me_reports_enabled_modules_and_effective_permissions(w: World) -> None:
             "id": str(w.users["carol"].role_assignments.get().role_id),
             "name": "Lead",
             "is_system": False,
+            "system_key": None,
         }
     ]
     assert me["organization"]["name"] == "Example"

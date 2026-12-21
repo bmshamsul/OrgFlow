@@ -1,0 +1,1847 @@
+"""HTTP API for payroll.
+
+Everything here is sensitive (BR-56). Permissions that reach people (salary, inputs, run lines,
+payslips, reports) are scoped: an employee outside the caller's scope is reported as not found
+(authorization-model.md 4 rule 6). Running payroll for the whole organization (components,
+structures, processing, finalizing, imports) needs organization-wide permissions. Everyone sees
+their own payslips without any payroll permission. The Administrator role holds none of this.
+"""
+
+import datetime as dt
+from collections.abc import Mapping
+from decimal import Decimal
+from typing import Any
+
+from django.conf import settings
+from django.db.models import Count, Q, Sum
+from django.db.models.fields.json import KeyTransform
+from django.http import HttpResponse
+from django.http.response import HttpResponseBase
+from django.utils.http import content_disposition_header
+from django.utils.text import slugify
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema, inline_serializer
+from rest_framework import serializers
+from rest_framework.parsers import JSONParser, MultiPartParser
+from rest_framework.request import Request
+from rest_framework.response import Response
+
+from orgflow.common.api import (
+    PAGE_DOC,
+    PAGE_PARAMS,
+    body,
+    bool_param,
+    choice_param,
+    page,
+    paged,
+    params,
+    plain,
+    query,
+    uuid_param,
+)
+from orgflow.common.errors import (
+    InvalidFilter,
+    NotFound,
+    PayloadTooLarge,
+    PermissionDenied,
+    ValidationFailed,
+)
+from orgflow.common.schema import error_response
+from orgflow.modules.accounts.interface import ScopeSet, actor, in_scope_or_404, scope
+from orgflow.modules.files import interface as files
+from orgflow.modules.modules.interface import AUTHENTICATED, DeclaredAPIView, RequiresPermission
+from orgflow.modules.organization.interface import branch as find_branch
+from orgflow.modules.organization.interface import department as find_department
+from orgflow.modules.organization.interface import organization_today, subtree_ids
+from orgflow.modules.payroll import config, importing, inputs, payslips, reports, runs
+from orgflow.modules.payroll.models import (
+    EmployeeSalary,
+    ImportBatch,
+    ImportTemplate,
+    PayrollPeriod,
+    PayrollRun,
+    Payslip,
+    RunAdjustment,
+    RunLine,
+    SalaryComponent,
+    SalaryStructure,
+)
+from orgflow.modules.payroll.policies import may_view_payslip
+from orgflow.modules.payroll.workdays import month_bounds
+from orgflow.modules.people.interface import employee as find_employee
+from orgflow.modules.people.interface import employees as people_employees
+
+COMPONENT_MANAGE = "payroll.component.manage"
+STRUCTURE_MANAGE = "payroll.structure.manage"
+SALARY_VIEW = "payroll.salary.view"
+SALARY_MANAGE = "payroll.salary.manage"
+INPUT_MANAGE = "payroll.input.manage"
+IMPORT_MANAGE = "payroll.import.manage"
+RUN_VIEW = "payroll.run.view"
+RUN_PROCESS = "payroll.run.process"
+RUN_FINALIZE = "payroll.run.finalize"
+PAYSLIP_VIEW = "payroll.payslip.view"
+REPORT_VIEW = "payroll.report.view"
+
+_Obj = serializers.DictField()
+_List = serializers.ListField(child=serializers.DictField())
+
+
+def _shape(label: str, /, **fields: Any) -> Any:
+    return inline_serializer(label, fields)
+
+
+def _money(**kwargs: Any) -> Any:
+    return serializers.CharField(**kwargs)
+
+
+_Component = _shape(
+    "PayrollComponent",
+    id=serializers.UUIDField(),
+    code=serializers.CharField(),
+    name=serializers.CharField(),
+    kind=serializers.ChoiceField(choices=[k for k, _ in SalaryComponent.Kind.choices]),
+    calculation=serializers.ChoiceField(
+        choices=[c for c, _ in SalaryComponent.Calculation.choices]
+    ),
+    default_amount=_money(allow_null=True),
+    default_percent=_money(allow_null=True),
+    taxable=serializers.BooleanField(),
+    is_active=serializers.BooleanField(),
+    order=serializers.IntegerField(),
+)
+_ComponentWrite = _shape(
+    "PayrollComponentWrite",
+    code=serializers.CharField(required=False),
+    name=serializers.CharField(required=False),
+    kind=serializers.CharField(required=False),
+    calculation=serializers.CharField(required=False),
+    default_amount=serializers.CharField(required=False, allow_null=True),
+    default_percent=serializers.CharField(required=False, allow_null=True),
+    taxable=serializers.BooleanField(required=False),
+    is_active=serializers.BooleanField(required=False),
+    order=serializers.IntegerField(required=False),
+)
+_Structure = _shape(
+    "PayrollStructure",
+    id=serializers.UUIDField(),
+    name=serializers.CharField(),
+    description=serializers.CharField(),
+    is_active=serializers.BooleanField(),
+    lines=_List,
+)
+_StructureWrite = _shape(
+    "PayrollStructureWrite",
+    name=serializers.CharField(required=False),
+    description=serializers.CharField(required=False),
+    is_active=serializers.BooleanField(required=False),
+    lines=serializers.ListField(child=serializers.DictField(), required=False),
+)
+_Salary = _shape(
+    "PayrollSalary",
+    id=serializers.UUIDField(),
+    employee_id=serializers.UUIDField(),
+    structure=_Obj,
+    basic=_money(),
+    effective_from=serializers.DateField(),
+    effective_to=serializers.DateField(allow_null=True),
+    overrides=_List,
+)
+_SalaryWrite = _shape(
+    "PayrollSalaryWrite",
+    structure_id=serializers.UUIDField(),
+    basic=serializers.CharField(),
+    effective_from=serializers.DateField(),
+    overrides=serializers.ListField(child=serializers.DictField(), required=False),
+)
+_SalaryRow = _shape(
+    "PayrollSalaryRow", employee=_Obj, salary=serializers.DictField(allow_null=True)
+)
+_Run = _shape(
+    "PayrollRun",
+    id=serializers.UUIDField(),
+    month=serializers.CharField(),
+    status=serializers.CharField(),
+    stale=serializers.BooleanField(),
+    currency=serializers.CharField(),
+    employee_count=serializers.IntegerField(),
+    totals=_Obj,
+    calculated_at=serializers.DateTimeField(allow_null=True),
+    finalized_at=serializers.DateTimeField(allow_null=True),
+    calculation_error=serializers.CharField(),
+    warnings=serializers.ListField(child=serializers.CharField()),
+    skipped=_List,
+    modules_used=serializers.ListField(child=serializers.CharField()),
+    payslips=_Obj,
+    can=_Obj,
+)
+_RunCreate = _shape(
+    "PayrollRunCreate", year=serializers.IntegerField(), month=serializers.IntegerField()
+)
+_Finalize = _shape("PayrollRunFinalize", confirm_own_line=serializers.BooleanField(required=False))
+_Line = _shape(
+    "PayrollRunLine",
+    id=serializers.UUIDField(),
+    employee=_Obj,
+    gross=_money(),
+    deductions=_money(),
+    net=_money(),
+    days=_Obj,
+    overtime_hours=_money(),
+    inputs=_Obj,
+    warnings=serializers.ListField(child=serializers.CharField()),
+    items=_List,
+)
+_Adjustment = _shape(
+    "PayrollAdjustment",
+    id=serializers.UUIDField(),
+    employee=_Obj,
+    kind=serializers.CharField(),
+    component_id=serializers.UUIDField(allow_null=True),
+    label=serializers.CharField(),
+    amount=_money(),
+    note=serializers.CharField(),
+    corrects_run_id=serializers.UUIDField(allow_null=True),
+    created_at=serializers.DateTimeField(),
+)
+_AdjustmentWrite = _shape(
+    "PayrollAdjustmentWrite",
+    employee_id=serializers.UUIDField(),
+    component_id=serializers.UUIDField(required=False, allow_null=True),
+    kind=serializers.CharField(required=False),
+    label=serializers.CharField(required=False),
+    amount=serializers.CharField(),
+    note=serializers.CharField(required=False),
+    corrects_run_id=serializers.UUIDField(required=False, allow_null=True),
+)
+_InputRow = _shape(
+    "PayrollInputRow",
+    employee=_Obj,
+    by_source=_Obj,
+    values=_Obj,
+    sources=_Obj,
+    overrides=_List,
+)
+_InputsWrite = _shape(
+    "PayrollInputsWrite", rows=serializers.ListField(child=serializers.DictField())
+)
+_Template = _shape(
+    "PayrollImportTemplate",
+    id=serializers.UUIDField(),
+    name=serializers.CharField(),
+    kind=serializers.CharField(),
+    column_mapping=_Obj,
+    has_header=serializers.BooleanField(),
+    sheet_name=serializers.CharField(),
+)
+_TemplateWrite = _shape(
+    "PayrollImportTemplateWrite",
+    name=serializers.CharField(required=False),
+    kind=serializers.CharField(required=False),
+    column_mapping=serializers.DictField(required=False),
+    has_header=serializers.BooleanField(required=False),
+    sheet_name=serializers.CharField(required=False),
+)
+_Batch = _shape(
+    "PayrollImportBatch",
+    id=serializers.UUIDField(),
+    kind=serializers.CharField(),
+    month=serializers.CharField(),
+    status=serializers.CharField(),
+    file_name=serializers.CharField(),
+    file_type=serializers.CharField(),
+    sheet_name=serializers.CharField(),
+    has_header=serializers.BooleanField(),
+    mapping=_Obj,
+    columns=serializers.ListField(child=serializers.CharField()),
+    template=serializers.DictField(allow_null=True),
+    total_rows=serializers.IntegerField(),
+    valid_rows=serializers.IntegerField(),
+    error_rows=serializers.IntegerField(),
+    imported_rows=serializers.IntegerField(),
+    errors=_List,
+    preview=_List,
+    fields=_List,
+    uploaded_at=serializers.DateTimeField(),
+    committed_at=serializers.DateTimeField(allow_null=True),
+)
+_Upload = _shape(
+    "PayrollImportUpload",
+    file=serializers.FileField(),
+    kind=serializers.CharField(),
+    month=serializers.CharField(),
+    template_id=serializers.UUIDField(required=False),
+    sheet_name=serializers.CharField(required=False),
+    has_header=serializers.BooleanField(required=False),
+)
+_Validate = _shape(
+    "PayrollImportValidate",
+    mapping=serializers.DictField(required=False),
+    has_header=serializers.BooleanField(required=False),
+    template_id=serializers.UUIDField(required=False),
+    sheet_name=serializers.CharField(required=False),
+)
+_Commit = _shape("PayrollImportCommit", skip_invalid=serializers.BooleanField(required=False))
+_Payslip = _shape(
+    "PayrollPayslip",
+    id=serializers.UUIDField(),
+    month=serializers.CharField(),
+    currency=serializers.CharField(),
+    employee=_Obj,
+    gross=_money(),
+    deductions=_money(),
+    net=_money(),
+    published_at=serializers.DateTimeField(),
+    file_id=serializers.UUIDField(allow_null=True),
+    days=_Obj,
+    items=_List,
+)
+_ImportField = _shape(
+    "PayrollImportField",
+    field=serializers.CharField(),
+    label=serializers.CharField(),
+    required=serializers.BooleanField(),
+)
+_Report = _shape("PayrollReport", report=serializers.CharField(), rows=_List)
+
+
+# --- helpers ------------------------------------------------------------------------------------
+
+
+def _any_scope(request: Request, *codes: str) -> ScopeSet:
+    """The widest scope the caller holds among ``codes`` (403 when they hold none)."""
+    best: ScopeSet | None = None
+    for code in codes:
+        found = scope(request, code)
+        if found.empty:
+            continue
+        if found.all:
+            return found
+        best = best or found
+    if best is None:
+        raise PermissionDenied()
+    return best
+
+
+def _require_all(request: Request, code: str) -> None:
+    if not scope(request, code).all:
+        raise PermissionDenied()
+
+
+def _employee_summary(e: Any) -> dict[str, Any]:
+    return {
+        "id": e.pk,
+        "employee_code": e.employee_code,
+        "full_name": e.full_name,
+        "job_title": e.job_title,
+        "department": {"id": e.department.pk, "name": e.department.name} if e.department else None,
+        "branch": {"id": e.branch.pk, "name": e.branch.name} if e.branch else None,
+    }
+
+
+def _line_employee(line: Any) -> dict[str, Any]:
+    """Who the person was in the run's month (copied onto the line), not who they are today."""
+    return {
+        "id": line.employee_id,
+        "employee_code": line.employee_code,
+        "full_name": line.employee_name,
+        "job_title": line.job_title,
+        "department": (
+            {"id": line.department_id, "name": line.department_name} if line.department_id else None
+        ),
+        "branch": {"id": line.branch_id, "name": line.branch_name} if line.branch_id else None,
+    }
+
+
+def _employee_in_scope(scope_set: ScopeSet, employee_id: Any) -> Any:
+    employee = find_employee(employee_id, include_inactive=True) if employee_id else None
+    in_scope_or_404(
+        employee is not None and scope_set.contains_employee(employee), "Employee not found."
+    )
+    return employee
+
+
+def _month_param(found: Mapping[str, str], name: str = "month") -> tuple[int, int] | None:
+    raw = found.get(name)
+    if not raw:
+        return None
+    try:
+        year_text, month_text = raw.split("-")
+        year, month = int(year_text), int(month_text)
+        dt.date(year, month, 1)
+    except ValueError:
+        raise InvalidFilter(
+            details=[{"field": name, "code": "INVALID", "message": "Use the form YYYY-MM."}]
+        ) from None
+    if not 2000 <= year <= 2100:
+        raise InvalidFilter(
+            details=[{"field": name, "code": "INVALID", "message": "Use a year from 2000 to 2100."}]
+        )
+    return year, month
+
+
+def _batch_or_404(batch_id: Any) -> ImportBatch:
+    found = importing.get_batch(batch_id)
+    if found is None:
+        raise NotFound("Import not found.")
+    return found
+
+
+def _run_or_404(run_id: Any) -> PayrollRun:
+    run = runs.get_run(run_id)
+    if run is None:
+        raise NotFound("Payroll run not found.")
+    return run
+
+
+def _fresh_run(run_id: Any) -> PayrollRun:
+    return _run_or_404(run_id)
+
+
+# --- bodies -------------------------------------------------------------------------------------
+
+
+def component_body(c: SalaryComponent) -> dict[str, Any]:
+    return {
+        "id": c.pk,
+        "code": c.code,
+        "name": c.name,
+        "kind": c.kind,
+        "calculation": c.calculation,
+        "default_amount": c.default_amount,
+        "default_percent": c.default_percent,
+        "taxable": c.taxable,
+        "is_active": c.is_active,
+        "order": c.order,
+    }
+
+
+def structure_body(s: SalaryStructure) -> dict[str, Any]:
+    return {
+        "id": s.pk,
+        "name": s.name,
+        "description": s.description,
+        "is_active": s.is_active,
+        "lines": [
+            {
+                "component": {
+                    "id": line.component.pk,
+                    "code": line.component.code,
+                    "name": line.component.name,
+                    "kind": line.component.kind,
+                    "calculation": line.component.calculation,
+                },
+                "amount": line.amount,
+                "percent": line.percent,
+            }
+            for line in sorted(s.lines.all(), key=lambda x: (x.component.order, x.component.code))
+        ],
+    }
+
+
+def salary_body(s: EmployeeSalary) -> dict[str, Any]:
+    return {
+        "id": s.pk,
+        "employee_id": s.employee_id,
+        "structure": {"id": s.structure_id, "name": s.structure.name},
+        "basic": s.basic,
+        "effective_from": s.effective_from,
+        "effective_to": s.effective_to,
+        "overrides": [
+            {
+                "component": {
+                    "id": o.component.pk,
+                    "code": o.component.code,
+                    "name": o.component.name,
+                },
+                "amount": o.amount,
+                "percent": o.percent,
+            }
+            for o in s.overrides.all()
+        ],
+    }
+
+
+def _item_body(i: Any) -> dict[str, Any]:
+    return {"code": i.code, "name": i.name, "kind": i.kind, "amount": i.amount, "basis": i.basis}
+
+
+def _days_body(line: RunLine) -> dict[str, Any]:
+    return {
+        "calendar": line.calendar_days,
+        "employed": line.employed_days,
+        "working": line.working_days,
+        "payable": line.days_payable,
+        "unpaid": line.unpaid_days,
+        "absent": line.absent_days,
+    }
+
+
+def line_body(line: RunLine) -> dict[str, Any]:
+    return {
+        "id": line.pk,
+        "employee": _line_employee(line),
+        "gross": line.gross,
+        "deductions": line.deductions,
+        "net": line.net,
+        "days": _days_body(line),
+        "overtime_hours": line.overtime_hours,
+        "inputs": line.inputs,
+        "warnings": line.warnings,
+        "items": [_item_body(i) for i in line.items.all()],
+    }
+
+
+def _scoped_skipped(snapshot: Mapping[str, Any], scope_set: ScopeSet | None) -> list[Any]:
+    """People left out of the run for want of a salary, limited to those the caller's scope reaches
+    (a scoped viewer must not learn the codes of people outside it)."""
+    skipped = list(snapshot.get("skipped", []))
+    if not skipped or scope_set is None or scope_set.all:
+        return skipped
+    reachable = {
+        str(pk)
+        for pk in people_employees(include_inactive=True)
+        .filter(pk__in=[item["employee_id"] for item in skipped])
+        .filter(scope_set.employee_q())
+        .values_list("pk", flat=True)
+    }
+    return [item for item in skipped if item["employee_id"] in reachable]
+
+
+def run_extras(run_ids: list[Any], scope_set: ScopeSet | None) -> dict[str, dict[Any, Any]]:
+    """Totals (for a scoped caller) and payslip counts of many runs in three grouped queries."""
+    lines = RunLine.objects.filter(run_id__in=run_ids)
+    scoped = (
+        lines
+        if scope_set is None or scope_set.all
+        else lines.filter(scope_set.employee_q("employee__"))
+    )
+    totals = {
+        row["run_id"]: row
+        for row in scoped.values("run_id").annotate(
+            employees=Count("pk"),
+            gross=Sum("gross"),
+            deductions=Sum("deductions"),
+            net=Sum("net"),
+        )
+    }
+    counts = {row["run_id"]: row["n"] for row in lines.values("run_id").annotate(n=Count("pk"))}
+    published = {
+        row["run_line__run_id"]: row["n"]
+        for row in Payslip.objects.filter(run_line__run_id__in=run_ids, published_at__isnull=False)
+        .values("run_line__run_id")
+        .annotate(n=Count("pk"))
+    }
+    publish = {
+        run_id: {
+            "total": counts.get(run_id, 0),
+            "published": published.get(run_id, 0),
+            "pending": counts.get(run_id, 0) - published.get(run_id, 0),
+        }
+        for run_id in run_ids
+    }
+    return {"totals": totals, "publish": publish}
+
+
+def run_body(
+    run: PayrollRun,
+    scope_set: ScopeSet | None = None,
+    *,
+    extras: Mapping[str, Mapping[Any, Any]] | None = None,
+    snapshot: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """The run with totals over the people ``scope_set`` reaches (everyone when ``None``/all).
+    ``extras`` (from ``run_extras``) saves the per-run queries when listing many runs.
+    ``snapshot`` is the few snapshot keys a list read (the row itself is deferred)."""
+    zero = Decimal("0.00")
+    if scope_set is None or scope_set.all:
+        totals = {
+            "gross": run.total_gross,
+            "deductions": run.total_deductions,
+            "net": run.total_net,
+            "employees": run.employee_count,
+        }
+    else:
+        if extras is not None:
+            t: Mapping[str, Any] = extras["totals"].get(run.pk, {})
+        else:
+            t = reports._totals(
+                RunLine.objects.filter(run=run).filter(scope_set.employee_q("employee__"))
+            )
+        totals = {
+            "gross": t.get("gross") or zero,
+            "deductions": t.get("deductions") or zero,
+            "net": t.get("net") or zero,
+            "employees": t.get("employees") or 0,
+        }
+    snapshot = snapshot if snapshot is not None else (run.snapshot or {})
+    final = run.status == PayrollRun.Status.FINALIZED
+    open_run = run.status in (PayrollRun.Status.DRAFT, PayrollRun.Status.CALCULATED)
+    return {
+        "id": run.pk,
+        "month": run.period.label,
+        "status": run.status,
+        "stale": run.stale,
+        "currency": run.currency,
+        "employee_count": totals["employees"],
+        "totals": {k: totals[k] for k in ("gross", "deductions", "net")},
+        "calculated_at": run.calculated_at,
+        "finalized_at": run.finalized_at,
+        "calculation_error": run.calculation_error,
+        "warnings": snapshot.get("warnings", []),
+        "skipped": _scoped_skipped(snapshot, scope_set),
+        "modules_used": snapshot.get("modules_used", []),
+        "payslips": (
+            (extras["publish"][run.pk] if extras is not None else payslips.publish_status(run))
+            if final
+            else {"total": 0, "published": 0, "pending": 0}
+        ),
+        "can": {
+            "calculate": open_run,
+            "finalize": run.status == PayrollRun.Status.CALCULATED and not run.stale,
+            "publish": final,
+            "discard": open_run,
+        },
+    }
+
+
+def adjustment_body(a: RunAdjustment) -> dict[str, Any]:
+    return {
+        "id": a.pk,
+        "employee": _employee_summary(a.employee),
+        "kind": a.kind,
+        "component_id": a.component_id,
+        "label": a.label,
+        "amount": a.amount,
+        "note": a.note,
+        "corrects_run_id": a.corrects_run_id,
+        "created_at": a.created_at,
+    }
+
+
+def template_body(t: ImportTemplate) -> dict[str, Any]:
+    return {
+        "id": t.pk,
+        "name": t.name,
+        "kind": t.kind,
+        "column_mapping": t.column_mapping,
+        "has_header": t.has_header,
+        "sheet_name": t.sheet_name,
+    }
+
+
+def batch_body(b: ImportBatch, *, detail: bool = True) -> dict[str, Any]:
+    return {
+        "id": b.pk,
+        "kind": b.kind,
+        "month": b.period.label if b.period else "",
+        "status": b.status,
+        "file_name": b.original_name,
+        "file_type": b.file_type,
+        "sheet_name": b.sheet_name,
+        "has_header": b.has_header,
+        "mapping": b.mapping,
+        "columns": b.columns,
+        "template": {"id": b.template_id, "name": b.template.name} if b.template else None,
+        "total_rows": b.total_rows,
+        "valid_rows": b.valid_rows,
+        "error_rows": b.error_rows,
+        "imported_rows": b.imported_rows,
+        "errors": b.errors if detail else [],
+        "preview": b.preview if detail else [],
+        "fields": importing.target_fields(b.kind),
+        "uploaded_at": b.created_at,
+        "committed_at": b.committed_at,
+    }
+
+
+def payslip_body(p: Payslip, *, detail: bool = True) -> dict[str, Any]:
+    line = p.run_line
+    run = line.run
+    return {
+        "id": p.pk,
+        "month": run.period.label,
+        "currency": run.currency,
+        "employee": _line_employee(line),
+        "gross": line.gross,
+        "deductions": line.deductions,
+        "net": line.net,
+        "published_at": p.published_at,
+        "file_id": p.file_id,
+        "days": _days_body(line),
+        "items": [_item_body(i) for i in line.items.all()] if detail else [],
+    }
+
+
+# --- base views ---------------------------------------------------------------------------------
+
+
+class _Structures(DeclaredAPIView):
+    module = "payroll"
+    feature = "payroll.structures"
+
+
+class _Runs(DeclaredAPIView):
+    module = "payroll"
+    feature = "payroll.runs"
+
+
+class _Payslips(DeclaredAPIView):
+    module = "payroll"
+    feature = "payroll.payslips"
+
+
+class _Imports(DeclaredAPIView):
+    module = "payroll"
+    feature = "payroll.imports"
+
+
+class _Reports(DeclaredAPIView):
+    module = "payroll"
+    feature = "payroll.reports"
+
+
+# --- components and structures ------------------------------------------------------------------
+
+
+class ComponentListView(_Structures):
+    access = {"GET": AUTHENTICATED, "POST": RequiresPermission(COMPONENT_MANAGE)}
+
+    @extend_schema(
+        operation_id="payrollComponentsList",
+        summary="Salary components",
+        parameters=params(("include_inactive", bool, "Include inactive components")),
+        responses={200: _Component.__class__(many=True), 403: error_response("PERMISSION_DENIED")},
+    )
+    def get(self, request: Request) -> Response:
+        _any_scope(request, COMPONENT_MANAGE, STRUCTURE_MANAGE, SALARY_MANAGE, RUN_PROCESS)
+        found = query(request, {"include_inactive"})
+        rows = config.components(include_inactive=bool_param(found, "include_inactive"))
+        return Response(plain([component_body(c) for c in rows]))
+
+    @extend_schema(
+        operation_id="payrollComponentsCreate",
+        summary="Create a salary component",
+        request=_ComponentWrite,
+        responses={
+            201: _Component,
+            400: error_response("VALIDATION_ERROR"),
+            409: error_response("CONFLICT"),
+        },
+    )
+    def post(self, request: Request) -> Response:
+        created = config.create_component(body(request), actor=actor(request))
+        return Response(plain(component_body(created)), status=201)
+
+
+class ComponentDetailView(_Structures):
+    access = {
+        "GET": AUTHENTICATED,
+        "PATCH": RequiresPermission(COMPONENT_MANAGE),
+        "DELETE": RequiresPermission(COMPONENT_MANAGE),
+    }
+
+    @extend_schema(
+        operation_id="payrollComponentsGet",
+        summary="A salary component",
+        responses={200: _Component, 404: error_response("NOT_FOUND")},
+    )
+    def get(self, request: Request, component_id: str) -> Response:
+        _any_scope(request, COMPONENT_MANAGE, STRUCTURE_MANAGE, SALARY_MANAGE, RUN_PROCESS)
+        found = config.get_component(component_id)
+        if found is None:
+            raise NotFound("Component not found.")
+        return Response(plain(component_body(found)))
+
+    @extend_schema(
+        operation_id="payrollComponentsUpdate",
+        summary="Update a salary component",
+        request=_ComponentWrite,
+        responses={
+            200: _Component,
+            404: error_response("NOT_FOUND"),
+            409: error_response("CONFLICT"),
+        },
+    )
+    def patch(self, request: Request, component_id: str) -> Response:
+        updated = config.update_component(component_id, body(request), actor=actor(request))
+        return Response(plain(component_body(updated)))
+
+    @extend_schema(
+        operation_id="payrollComponentsDelete",
+        summary="Delete an unused salary component",
+        responses={
+            204: None,
+            404: error_response("NOT_FOUND"),
+            409: error_response("DEPENDENCY_VIOLATION"),
+        },
+    )
+    def delete(self, request: Request, component_id: str) -> Response:
+        config.delete_component(component_id, actor=actor(request))
+        return Response(status=204)
+
+
+class StructureListView(_Structures):
+    access = {"GET": AUTHENTICATED, "POST": RequiresPermission(STRUCTURE_MANAGE)}
+
+    @extend_schema(
+        operation_id="payrollStructuresList",
+        summary="Salary structures",
+        parameters=params(("include_inactive", bool, "Include inactive structures")),
+        responses={200: _Structure.__class__(many=True), 403: error_response("PERMISSION_DENIED")},
+    )
+    def get(self, request: Request) -> Response:
+        _any_scope(request, STRUCTURE_MANAGE, SALARY_MANAGE, SALARY_VIEW)
+        found = query(request, {"include_inactive"})
+        rows = config.structures(include_inactive=bool_param(found, "include_inactive"))
+        return Response(plain([structure_body(s) for s in rows]))
+
+    @extend_schema(
+        operation_id="payrollStructuresCreate",
+        summary="Create a salary structure",
+        request=_StructureWrite,
+        responses={
+            201: _Structure,
+            400: error_response("VALIDATION_ERROR"),
+            409: error_response("CONFLICT"),
+        },
+    )
+    def post(self, request: Request) -> Response:
+        created = config.create_structure(body(request), actor=actor(request))
+        return Response(plain(structure_body(_structure(created.pk))), status=201)
+
+
+def _structure(structure_id: Any) -> SalaryStructure:
+    found = config.structures().filter(pk=structure_id).first()
+    if found is None:
+        raise NotFound("Structure not found.")
+    result: SalaryStructure = found
+    return result
+
+
+class StructureDetailView(_Structures):
+    access = {
+        "GET": AUTHENTICATED,
+        "PATCH": RequiresPermission(STRUCTURE_MANAGE),
+        "DELETE": RequiresPermission(STRUCTURE_MANAGE),
+    }
+
+    @extend_schema(
+        operation_id="payrollStructuresGet",
+        summary="A salary structure",
+        responses={200: _Structure, 404: error_response("NOT_FOUND")},
+    )
+    def get(self, request: Request, structure_id: str) -> Response:
+        _any_scope(request, STRUCTURE_MANAGE, SALARY_MANAGE, SALARY_VIEW)
+        if config.get_structure(structure_id) is None:
+            raise NotFound("Structure not found.")
+        return Response(plain(structure_body(_structure(structure_id))))
+
+    @extend_schema(
+        operation_id="payrollStructuresUpdate",
+        summary="Update a salary structure (lines are replaced when given)",
+        request=_StructureWrite,
+        responses={
+            200: _Structure,
+            404: error_response("NOT_FOUND"),
+            409: error_response("CONFLICT"),
+        },
+    )
+    def patch(self, request: Request, structure_id: str) -> Response:
+        updated = config.update_structure(structure_id, body(request), actor=actor(request))
+        return Response(plain(structure_body(_structure(updated.pk))))
+
+    @extend_schema(
+        operation_id="payrollStructuresDelete",
+        summary="Delete an unused salary structure",
+        responses={
+            204: None,
+            404: error_response("NOT_FOUND"),
+            409: error_response("DEPENDENCY_VIOLATION"),
+        },
+    )
+    def delete(self, request: Request, structure_id: str) -> Response:
+        config.delete_structure(structure_id, actor=actor(request))
+        return Response(status=204)
+
+
+# --- salaries -----------------------------------------------------------------------------------
+
+
+class SalaryListView(_Structures):
+    access = RequiresPermission(SALARY_VIEW)
+
+    @extend_schema(
+        operation_id="payrollSalariesList",
+        summary="Current salary of each employee in scope",
+        parameters=[
+            *PAGE_DOC,
+            *params(
+                ("q", str, "Search name or code"),
+                ("department", str, "Department ID (with sub-departments)"),
+                ("branch", str, "Branch ID"),
+            ),
+        ],
+        responses={
+            200: paged("PayrollSalaryPage", _SalaryRow),
+            400: error_response("INVALID_FILTER"),
+        },
+    )
+    def get(self, request: Request) -> Response:
+        found = query(request, {*PAGE_PARAMS, "q", "department", "branch"})
+        people = (
+            people_employees(
+                q=found.get("q") or None,
+                department_id=uuid_param(found, "department"),
+                include_sub_departments=True,
+                branch_id=uuid_param(found, "branch"),
+            )
+            .filter(scope(request, SALARY_VIEW).employee_q())
+            .order_by("first_name", "last_name", "employee_code")
+        )
+        current: dict[Any, EmployeeSalary] = {}
+
+        def prepare(rows: list[Any]) -> None:
+            for salary in (
+                EmployeeSalary.objects.filter(
+                    employee_id__in=[r.pk for r in rows], effective_to__isnull=True
+                )
+                .select_related("structure")
+                .prefetch_related("overrides__component")
+            ):
+                current[salary.employee_id] = salary
+
+        def serialize(e: Any) -> Any:
+            salary = current.get(e.pk)
+            return plain(
+                {
+                    "employee": _employee_summary(e),
+                    "salary": salary_body(salary) if salary else None,
+                }
+            )
+
+        return page(request, self, people, serialize, prepare=prepare)
+
+
+class EmployeeSalaryView(_Structures):
+    access = {"GET": RequiresPermission(SALARY_VIEW), "POST": RequiresPermission(SALARY_MANAGE)}
+
+    @extend_schema(
+        operation_id="payrollEmployeeSalaryHistory",
+        summary="Salary history of an employee",
+        responses={200: _Salary.__class__(many=True), 404: error_response("NOT_FOUND")},
+    )
+    def get(self, request: Request, employee_id: str) -> Response:
+        _employee_in_scope(scope(request, SALARY_VIEW), employee_id)
+        return Response(plain([salary_body(s) for s in config.salary_history(employee_id)]))
+
+    @extend_schema(
+        operation_id="payrollEmployeeSalaryAssign",
+        summary="Give an employee a salary from a date (the open one ends the day before)",
+        request=_SalaryWrite,
+        responses={
+            201: _Salary,
+            400: error_response("VALIDATION_ERROR"),
+            404: error_response("NOT_FOUND"),
+        },
+    )
+    def post(self, request: Request, employee_id: str) -> Response:
+        employee = _employee_in_scope(scope(request, SALARY_MANAGE), employee_id)
+        created = config.assign_salary(
+            employee.pk, body(request), user=request.user, actor=actor(request)
+        )
+        fresh = config.salary_history(employee.pk).get(pk=created.pk)
+        return Response(plain(salary_body(fresh)), status=201)
+
+
+# --- runs ---------------------------------------------------------------------------------------
+
+
+class RunListView(_Runs):
+    access = {"GET": AUTHENTICATED, "POST": RequiresPermission(RUN_PROCESS)}
+
+    @extend_schema(
+        operation_id="payrollRunsList",
+        summary="Payroll runs, newest month first",
+        parameters=PAGE_DOC,
+        responses={200: paged("PayrollRunPage", _Run), 403: error_response("PERMISSION_DENIED")},
+    )
+    def get(self, request: Request) -> Response:
+        query(request, PAGE_PARAMS)
+        scope_set = _any_scope(request, RUN_VIEW, RUN_PROCESS, RUN_FINALIZE)
+        # The snapshot of a run holds every line it used and can be megabytes; the list needs
+        # three small keys of it, so only those are read from the database.
+        queryset = (
+            PayrollRun.objects.select_related("period")
+            .defer("snapshot")
+            .annotate(
+                snap_warnings=KeyTransform("warnings", "snapshot"),
+                snap_skipped=KeyTransform("skipped", "snapshot"),
+                snap_modules=KeyTransform("modules_used", "snapshot"),
+            )
+            .order_by("-period__year", "-period__month")
+        )
+        extras: dict[str, Any] = {}
+
+        def prepare(rows: list[Any]) -> None:
+            extras.update(run_extras([r.pk for r in rows], scope_set))
+
+        return page(
+            request,
+            self,
+            queryset,
+            lambda r: plain(
+                run_body(
+                    r,
+                    scope_set,
+                    extras=extras,
+                    snapshot={
+                        "warnings": r.snap_warnings or [],
+                        "skipped": r.snap_skipped or [],
+                        "modules_used": r.snap_modules or [],
+                    },
+                )
+            ),
+            prepare=prepare,
+        )
+
+    @extend_schema(
+        operation_id="payrollRunsCreate",
+        summary="Start the payroll run of a month",
+        request=_RunCreate,
+        responses={
+            201: _Run,
+            400: error_response("VALIDATION_ERROR"),
+            409: error_response("CONFLICT"),
+        },
+    )
+    def post(self, request: Request) -> Response:
+        _require_all(request, RUN_PROCESS)
+        data = body(request)
+        config.unknown_fields(data, {"year", "month"})
+        created = runs.create_run(
+            data.get("year"), data.get("month"), user=request.user, actor=actor(request)
+        )
+        return Response(plain(run_body(_fresh_run(created.pk))), status=201)
+
+
+class RunDetailView(_Runs):
+    access = {"GET": AUTHENTICATED, "DELETE": RequiresPermission(RUN_PROCESS)}
+
+    @extend_schema(
+        operation_id="payrollRunsGet",
+        summary="A payroll run",
+        responses={200: _Run, 404: error_response("NOT_FOUND")},
+    )
+    def get(self, request: Request, run_id: str) -> Response:
+        scope_set = _any_scope(request, RUN_VIEW, RUN_PROCESS, RUN_FINALIZE)
+        return Response(plain(run_body(_run_or_404(run_id), scope_set)))
+
+    @extend_schema(
+        operation_id="payrollRunsDiscard",
+        summary="Discard a run that is not finalized",
+        responses={
+            204: None,
+            404: error_response("NOT_FOUND"),
+            409: error_response("RUN_FINALIZED"),
+        },
+    )
+    def delete(self, request: Request, run_id: str) -> Response:
+        _require_all(request, RUN_PROCESS)
+        runs.discard_run(run_id, actor=actor(request))
+        return Response(status=204)
+
+
+class RunCalculateView(_Runs):
+    access = RequiresPermission(RUN_PROCESS)
+
+    @extend_schema(
+        operation_id="payrollRunsCalculate",
+        summary="Calculate (or recalculate) a run; large runs are queued (202)",
+        request=None,
+        responses={
+            200: _Run,
+            202: _Run,
+            400: error_response("VALIDATION_ERROR"),
+            404: error_response("NOT_FOUND"),
+            409: error_response("RUN_FINALIZED or RUN_CALCULATING"),
+        },
+    )
+    def post(self, request: Request, run_id: str) -> Response:
+        _require_all(request, RUN_PROCESS)
+        run = runs.request_calculation(run_id, user=request.user, actor=actor(request))
+        fresh = _fresh_run(run.pk)
+        code = 202 if fresh.status == PayrollRun.Status.CALCULATING else 200
+        return Response(plain(run_body(fresh)), status=code)
+
+
+class RunFinalizeView(_Runs):
+    access = RequiresPermission(RUN_FINALIZE)
+
+    @extend_schema(
+        operation_id="payrollRunsFinalize",
+        summary="Finalize a calculated run (locks it)",
+        request=_Finalize,
+        responses={
+            200: _Run,
+            403: error_response("SELF_PAYROLL"),
+            404: error_response("NOT_FOUND"),
+            409: error_response("RUN_NOT_CALCULATED, RUN_STALE, RUN_FINALIZED or RUN_CALCULATING"),
+        },
+    )
+    def post(self, request: Request, run_id: str) -> Response:
+        _require_all(request, RUN_FINALIZE)
+        data = body(request)
+        config.unknown_fields(data, {"confirm_own_line"})
+        confirm = data.get("confirm_own_line", False)
+        if not isinstance(confirm, bool):
+            raise ValidationFailed(
+                details=[
+                    {
+                        "field": "confirm_own_line",
+                        "code": "INVALID",
+                        "message": "Use true or false.",
+                    }
+                ]
+            )
+        run = runs.finalize_run(
+            run_id, user=request.user, confirm_own_line=confirm, actor=actor(request)
+        )
+        return Response(plain(run_body(_fresh_run(run.pk))))
+
+
+class RunPublishView(_Payslips):
+    access = RequiresPermission(RUN_FINALIZE)
+
+    @extend_schema(
+        operation_id="payrollRunsPublish",
+        summary="Generate and publish the payslips of a finalized run (a background job)",
+        request=None,
+        responses={
+            202: _Run,
+            404: error_response("NOT_FOUND"),
+            409: error_response("STATE_INVALID"),
+        },
+    )
+    def post(self, request: Request, run_id: str) -> Response:
+        _require_all(request, RUN_FINALIZE)
+        run = runs.request_publish(run_id, user=request.user, actor=actor(request))
+        return Response(plain(run_body(_fresh_run(run.pk))), status=202)
+
+
+class RunLinesView(_Runs):
+    access = AUTHENTICATED
+
+    @extend_schema(
+        operation_id="payrollRunLines",
+        summary="Pay lines of a run with their item breakdown",
+        parameters=[
+            *PAGE_DOC,
+            *params(
+                ("q", str, "Search name or code"),
+                ("department", str, "Department ID (with sub-departments)"),
+                ("branch", str, "Branch ID"),
+                ("warnings", bool, "Only lines with warnings"),
+            ),
+        ],
+        responses={200: paged("PayrollRunLinePage", _Line), 404: error_response("NOT_FOUND")},
+    )
+    def get(self, request: Request, run_id: str) -> Response:
+        scope_set = _any_scope(request, RUN_VIEW, RUN_PROCESS, RUN_FINALIZE)
+        run = _run_or_404(run_id)
+        found = query(request, {*PAGE_PARAMS, "q", "department", "branch", "warnings"})
+        queryset = runs.lines_of(run).filter(scope_set.employee_q("employee__"))
+        for word in (found.get("q") or "").split()[:5]:
+            queryset = queryset.filter(
+                Q(employee_name__icontains=word) | Q(employee_code__icontains=word)
+            )
+        # The month's placement stored on the line (a later transfer does not move the line).
+        department = uuid_param(found, "department")
+        if department is not None:
+            queryset = queryset.filter(
+                department_id__in=subtree_ids(department, include_inactive=True)
+            )
+        branch = uuid_param(found, "branch")
+        if branch is not None:
+            queryset = queryset.filter(branch_id=branch)
+        if bool_param(found, "warnings"):
+            queryset = queryset.exclude(warnings=[])
+        queryset = queryset.prefetch_related("items").order_by("employee_code")
+        return page(request, self, queryset, lambda line: plain(line_body(line)))
+
+
+class RunLineDetailView(_Runs):
+    access = AUTHENTICATED
+
+    @extend_schema(
+        operation_id="payrollRunLineGet",
+        summary="One pay line of a run",
+        responses={200: _Line, 404: error_response("NOT_FOUND")},
+    )
+    def get(self, request: Request, run_id: str, line_id: str) -> Response:
+        scope_set = _any_scope(request, RUN_VIEW, RUN_PROCESS, RUN_FINALIZE)
+        run = _run_or_404(run_id)
+        try:
+            line = runs.lines_of(run).prefetch_related("items").filter(pk=line_id).first()
+        except Exception:  # not a UUID
+            line = None
+        if line is None or not scope_set.contains_employee(line.employee):
+            raise NotFound("Line not found.")  # out of scope reads as absent
+        return Response(plain(line_body(line)))
+
+
+class RunAdjustmentsView(_Runs):
+    access = {"GET": AUTHENTICATED, "POST": RequiresPermission(RUN_PROCESS)}
+
+    @extend_schema(
+        operation_id="payrollRunAdjustmentsList",
+        summary="Adjustments (bonuses and one-offs) of a run",
+        responses={200: _Adjustment.__class__(many=True), 404: error_response("NOT_FOUND")},
+    )
+    def get(self, request: Request, run_id: str) -> Response:
+        scope_set = _any_scope(request, RUN_VIEW, RUN_PROCESS, RUN_FINALIZE)
+        run = _run_or_404(run_id)
+        rows = (
+            RunAdjustment.objects.filter(run=run)
+            .filter(scope_set.employee_q("employee__"))
+            .select_related("employee", "employee__department", "employee__branch")
+        )
+        return Response(plain([adjustment_body(a) for a in rows]))
+
+    @extend_schema(
+        operation_id="payrollRunAdjustmentsAdd",
+        summary="Add a bonus or one-off earning or deduction to a run",
+        request=_AdjustmentWrite,
+        responses={
+            201: _Adjustment,
+            400: error_response("VALIDATION_ERROR"),
+            404: error_response("NOT_FOUND"),
+            409: error_response("RUN_FINALIZED"),
+        },
+    )
+    def post(self, request: Request, run_id: str) -> Response:
+        _require_all(request, RUN_PROCESS)
+        created = runs.add_adjustment(
+            run_id, body(request), user=request.user, actor=actor(request)
+        )
+        fresh = RunAdjustment.objects.select_related(
+            "employee", "employee__department", "employee__branch"
+        ).get(pk=created.pk)
+        return Response(plain(adjustment_body(fresh)), status=201)
+
+
+class RunAdjustmentDetailView(_Runs):
+    access = RequiresPermission(RUN_PROCESS)
+
+    @extend_schema(
+        operation_id="payrollRunAdjustmentsRemove",
+        summary="Remove an adjustment from a run that is not finalized",
+        responses={
+            204: None,
+            404: error_response("NOT_FOUND"),
+            409: error_response("RUN_FINALIZED"),
+        },
+    )
+    def delete(self, request: Request, run_id: str, adjustment_id: str) -> Response:
+        _require_all(request, RUN_PROCESS)
+        runs.remove_adjustment(run_id, adjustment_id, actor=actor(request))
+        return Response(status=204)
+
+
+# --- inputs -------------------------------------------------------------------------------------
+
+
+def _form_flag(value: Any) -> bool | None:
+    """An optional true/false from a form field (``None`` when it was not sent)."""
+    if value in (None, ""):
+        return None
+    if str(value).lower() in ("true", "1"):
+        return True
+    if str(value).lower() in ("false", "0"):
+        return False
+    raise ValidationFailed(
+        details=[{"field": "has_header", "code": "INVALID", "message": "Use true or false."}]
+    )
+
+
+def _month_from_path(month: str) -> tuple[int, int]:
+    parsed = _month_param({"month": month})
+    if parsed is None:
+        raise NotFound("Month not found.")
+    return parsed
+
+
+class PeriodInputsView(_Runs):
+    access = {"GET": RequiresPermission(INPUT_MANAGE), "PUT": RequiresPermission(INPUT_MANAGE)}
+
+    @extend_schema(
+        operation_id="payrollInputsGet",
+        summary="Inputs of a month per employee: each source, the winner and every override",
+        parameters=[
+            *PAGE_DOC,
+            *params(
+                ("q", str, "Search name or code"),
+                ("department", str, "Department ID (with sub-departments)"),
+                ("branch", str, "Branch ID"),
+            ),
+        ],
+        responses={
+            200: paged("PayrollInputPage", _InputRow),
+            400: error_response("INVALID_FILTER"),
+        },
+    )
+    def get(self, request: Request, month: str) -> Response:
+        year, mon = _month_from_path(month)
+        found = query(request, {*PAGE_PARAMS, "q", "department", "branch"})
+        start, end = month_bounds(year, mon)
+        people = (
+            inputs.period_employees(
+                start,
+                end,
+                q=found.get("q") or None,
+                department_id=uuid_param(found, "department"),
+                include_sub_departments=True,
+                branch_id=uuid_param(found, "branch"),
+            )
+            .filter(scope(request, INPUT_MANAGE).employee_q())
+            .order_by("first_name", "last_name", "employee_code")
+        )
+        period = PayrollPeriod.objects.filter(year=year, month=mon).first()
+        grid: dict[Any, dict[str, Any]] = {}
+
+        def prepare(rows: list[Any]) -> None:
+            frozen = None
+            if period is not None and period.status == PayrollPeriod.Status.FINALIZED:
+                # A finalized month shows what its run used, not today's live numbers.
+                frozen = dict(
+                    RunLine.objects.filter(
+                        run__period=period, employee_id__in=[r.pk for r in rows]
+                    ).values_list("employee_id", "inputs")
+                )
+            for row in inputs.grid(year, mon, period, rows, frozen=frozen):
+                grid[row["employee"].pk] = row
+
+        def serialize(e: Any) -> Any:
+            row = grid[e.pk]
+            return plain(
+                {
+                    "employee": _employee_summary(e),
+                    "by_source": row["by_source"],
+                    "values": row["values"],
+                    "sources": row["sources"],
+                    "overrides": row["overrides"],
+                }
+            )
+
+        response = page(request, self, people, serialize, prepare=prepare)
+        response.data["period"] = {
+            "month": f"{year:04d}-{mon:02d}",
+            "status": period.status if period else "open",
+        }
+        return response
+
+    @extend_schema(
+        operation_id="payrollInputsSave",
+        summary="Save manual inputs (null clears a value)",
+        request=_InputsWrite,
+        responses={
+            200: inline_serializer("PayrollInputsSaved", {"changed": serializers.IntegerField()}),
+            400: error_response("VALIDATION_ERROR"),
+            404: error_response("NOT_FOUND"),
+            409: error_response("RUN_FINALIZED"),
+        },
+    )
+    def put(self, request: Request, month: str) -> Response:
+        year, mon = _month_from_path(month)
+        data = body(request)
+        config.unknown_fields(data, {"rows"})
+        scope_set = scope(request, INPUT_MANAGE)
+        period = inputs.get_or_create_period(year, mon)
+        changed = inputs.save_manual(
+            period,
+            data.get("rows"),
+            allowed=scope_set.contains_employee,
+            user=request.user,
+            actor=actor(request),
+        )
+        return Response({"changed": changed})
+
+
+# --- imports ------------------------------------------------------------------------------------
+
+
+class ImportFieldsView(_Imports):
+    access = RequiresPermission(IMPORT_MANAGE)
+
+    @extend_schema(
+        operation_id="payrollImportFields",
+        summary="The fields a file column can be mapped to",
+        parameters=params(("kind", str, "attendance or adjustments")),
+        responses={200: _ImportField.__class__(many=True), 400: error_response("INVALID_FILTER")},
+    )
+    def get(self, request: Request) -> Response:
+        _require_all(request, IMPORT_MANAGE)
+        found = query(request, {"kind"})
+        kind = choice_param(found, "kind", list(importing.TARGETS), "attendance")
+        return Response(importing.target_fields(kind))
+
+
+class ImportSampleView(_Imports):
+    access = RequiresPermission(IMPORT_MANAGE)
+
+    @extend_schema(
+        operation_id="payrollImportSample",
+        summary="A sample file for an import: your payroll employees with empty value columns",
+        parameters=params(
+            ("kind", str, "attendance or adjustments"),
+            ("branch", str, "Only this office (ID)"),
+            ("department", str, "Only this department and below (ID)"),
+            ("month", str, "Month YYYY-MM (default: this month)"),
+        ),
+        responses={
+            (200, "text/csv"): OpenApiTypes.STR,
+            400: error_response("INVALID_FILTER"),
+            404: error_response("NOT_FOUND"),
+        },
+    )
+    def get(self, request: Request) -> HttpResponse:
+        _require_all(request, IMPORT_MANAGE)
+        found = query(request, {"kind", "branch", "department", "month"})
+        if not found.get("kind"):
+            raise InvalidFilter(
+                details=[{"field": "kind", "code": "REQUIRED", "message": "Choose a kind."}]
+            )
+        kind = choice_param(found, "kind", list(importing.TARGETS), "")
+        branch_id = uuid_param(found, "branch")
+        branch = None
+        if branch_id is not None:
+            branch = find_branch(branch_id)
+            if branch is None:
+                raise NotFound("Office not found.")
+        department_id = uuid_param(found, "department")
+        if department_id is not None and find_department(department_id) is None:
+            raise NotFound("Department not found.")
+        year, mon = _month_param(found) or (
+            (today := organization_today()).year,
+            today.month,
+        )
+        people = importing.sample_employees(
+            (year, mon), branch_id=branch_id, department_id=department_id
+        )
+        content = importing.sample_csv(kind, people)
+        place = slugify(branch.name) if branch is not None else "all"
+        name = f"payroll-{kind}-sample-{place or 'all'}-{year:04d}-{mon:02d}.csv"
+        response = HttpResponse(content, content_type="text/csv; charset=utf-8")
+        response["Content-Disposition"] = content_disposition_header(True, name)
+        response["Cache-Control"] = "private, no-store"
+        response["X-Content-Type-Options"] = "nosniff"
+        return response
+
+
+class ImportTemplateListView(_Imports):
+    access = {"GET": RequiresPermission(IMPORT_MANAGE), "POST": RequiresPermission(IMPORT_MANAGE)}
+
+    @extend_schema(
+        operation_id="payrollImportTemplatesList",
+        summary="Reusable import templates",
+        responses={200: _Template.__class__(many=True)},
+    )
+    def get(self, request: Request) -> Response:
+        _require_all(request, IMPORT_MANAGE)
+        return Response([template_body(t) for t in ImportTemplate.objects.all()])
+
+    @extend_schema(
+        operation_id="payrollImportTemplatesCreate",
+        summary="Save a column mapping as a template",
+        request=_TemplateWrite,
+        responses={
+            201: _Template,
+            400: error_response("VALIDATION_ERROR"),
+            409: error_response("CONFLICT"),
+        },
+    )
+    def post(self, request: Request) -> Response:
+        _require_all(request, IMPORT_MANAGE)
+        created = importing.create_template(body(request), actor=actor(request))
+        return Response(template_body(created), status=201)
+
+
+class ImportTemplateDetailView(_Imports):
+    access = {
+        "GET": RequiresPermission(IMPORT_MANAGE),
+        "PATCH": RequiresPermission(IMPORT_MANAGE),
+        "DELETE": RequiresPermission(IMPORT_MANAGE),
+    }
+
+    @extend_schema(
+        operation_id="payrollImportTemplatesGet",
+        summary="An import template",
+        responses={200: _Template, 404: error_response("NOT_FOUND")},
+    )
+    def get(self, request: Request, template_id: str) -> Response:
+        _require_all(request, IMPORT_MANAGE)
+        found = importing.get_template(template_id)
+        if found is None:
+            raise NotFound("Import template not found.")
+        return Response(template_body(found))
+
+    @extend_schema(
+        operation_id="payrollImportTemplatesUpdate",
+        summary="Update an import template",
+        request=_TemplateWrite,
+        responses={
+            200: _Template,
+            404: error_response("NOT_FOUND"),
+            409: error_response("CONFLICT"),
+        },
+    )
+    def patch(self, request: Request, template_id: str) -> Response:
+        _require_all(request, IMPORT_MANAGE)
+        updated = importing.update_template(template_id, body(request), actor=actor(request))
+        return Response(template_body(updated))
+
+    @extend_schema(
+        operation_id="payrollImportTemplatesDelete",
+        summary="Delete an import template",
+        responses={204: None, 404: error_response("NOT_FOUND")},
+    )
+    def delete(self, request: Request, template_id: str) -> Response:
+        _require_all(request, IMPORT_MANAGE)
+        importing.delete_template(template_id, actor=actor(request))
+        return Response(status=204)
+
+
+class ImportListView(_Imports):
+    access = {"GET": RequiresPermission(IMPORT_MANAGE), "POST": RequiresPermission(IMPORT_MANAGE)}
+    parser_classes = [MultiPartParser, JSONParser]
+
+    @extend_schema(
+        operation_id="payrollImportsList",
+        summary="Import history",
+        parameters=[
+            *PAGE_DOC,
+            *params(
+                ("kind", str, "attendance or adjustments"),
+                ("status", str, "uploaded, validated, committed or failed"),
+                ("month", str, "Month as YYYY-MM"),
+            ),
+        ],
+        responses={200: paged("PayrollImportPage", _Batch), 400: error_response("INVALID_FILTER")},
+    )
+    def get(self, request: Request) -> Response:
+        _require_all(request, IMPORT_MANAGE)
+        found = query(request, {*PAGE_PARAMS, "kind", "status", "month"})
+        queryset = ImportBatch.objects.select_related("period", "template")
+        if found.get("kind"):
+            queryset = queryset.filter(
+                kind=choice_param(found, "kind", list(importing.TARGETS), "")
+            )
+        if found.get("status"):
+            statuses = [s for s, _ in ImportBatch.Status.choices]
+            queryset = queryset.filter(status=choice_param(found, "status", statuses, ""))
+        month = _month_param(found)
+        if month:
+            queryset = queryset.filter(period__year=month[0], period__month=month[1])
+        return page(request, self, queryset, lambda b: plain(batch_body(b, detail=False)))
+
+    @extend_schema(
+        operation_id="payrollImportsUpload",
+        summary="Upload a CSV or Excel file (nothing is imported yet)",
+        request={"multipart/form-data": _Upload},
+        responses={
+            201: _Batch,
+            400: error_response("VALIDATION_ERROR"),
+            413: error_response("FILE_TOO_LARGE"),
+            429: error_response("UPLOAD_LIMIT_REACHED"),
+        },
+    )
+    def post(self, request: Request) -> Response:
+        _require_all(request, IMPORT_MANAGE)
+        upload = request.FILES.get("file")
+        if upload is None:
+            raise ValidationFailed(
+                details=[
+                    {"field": "file", "code": "REQUIRED", "message": "This field is required."}
+                ]
+            )
+        data: Any = request.data
+        # Import files are spreadsheets read whole in memory: they keep their own small limit,
+        # whatever the installation allows for ordinary attachments.
+        limit = min(importing.IMPORT_MAX_BYTES, settings.ORGFLOW_FILES_MAX_BYTES)
+        if (upload.size or 0) > limit:
+            raise PayloadTooLarge(f"An import file can be at most {limit // (1024 * 1024)} MB.")
+        content = upload.read(limit + 1)
+        batch = importing.upload(
+            user=request.user,
+            filename=upload.name or "import",
+            content=content,
+            kind=data.get("kind"),
+            month=data.get("month"),
+            template_id=data.get("template_id") or None,
+            sheet=data.get("sheet_name") or None,
+            has_header=_form_flag(data.get("has_header")),
+            actor=actor(request),
+        )
+        return Response(plain(batch_body(_batch_or_404(batch.pk))), status=201)
+
+
+class ImportDetailView(_Imports):
+    access = RequiresPermission(IMPORT_MANAGE)
+
+    @extend_schema(
+        operation_id="payrollImportsGet",
+        summary="An import with its mapping, preview and row problems",
+        responses={200: _Batch, 404: error_response("NOT_FOUND")},
+    )
+    def get(self, request: Request, batch_id: str) -> Response:
+        _require_all(request, IMPORT_MANAGE)
+        found = importing.get_batch(batch_id)
+        if found is None:
+            raise NotFound("Import not found.")
+        return Response(plain(batch_body(found)))
+
+
+class ImportValidateView(_Imports):
+    access = RequiresPermission(IMPORT_MANAGE)
+
+    @extend_schema(
+        operation_id="payrollImportsValidate",
+        summary="Map columns, check every row and preview the first 50",
+        request=_Validate,
+        responses={
+            200: _Batch,
+            400: error_response("VALIDATION_ERROR"),
+            404: error_response("NOT_FOUND"),
+            409: error_response("STATE_INVALID or RUN_FINALIZED"),
+        },
+    )
+    def post(self, request: Request, batch_id: str) -> Response:
+        _require_all(request, IMPORT_MANAGE)
+        batch = importing.validate(batch_id, body(request), user=request.user, actor=actor(request))
+        return Response(plain(batch_body(_batch_or_404(batch.pk))))
+
+
+class ImportCommitView(_Imports):
+    access = RequiresPermission(IMPORT_MANAGE)
+
+    @extend_schema(
+        operation_id="payrollImportsCommit",
+        summary="Write the valid rows (committing twice changes nothing)",
+        request=_Commit,
+        responses={
+            200: _Batch,
+            400: error_response("VALIDATION_ERROR"),
+            404: error_response("NOT_FOUND"),
+            409: error_response("STATE_INVALID or RUN_FINALIZED"),
+        },
+    )
+    def post(self, request: Request, batch_id: str) -> Response:
+        _require_all(request, IMPORT_MANAGE)
+        data = body(request)
+        config.unknown_fields(data, {"skip_invalid"})
+        skip = data.get("skip_invalid", False)
+        if not isinstance(skip, bool):
+            raise ValidationFailed(
+                details=[
+                    {"field": "skip_invalid", "code": "INVALID", "message": "Use true or false."}
+                ]
+            )
+        batch, _ = importing.commit(
+            batch_id, skip_invalid=skip, user=request.user, actor=actor(request)
+        )
+        return Response(plain(batch_body(_batch_or_404(batch.pk))))
+
+
+# --- payslips -----------------------------------------------------------------------------------
+
+
+def _payslip_page(request: Request, view: Any, employee_id: Any) -> Response:
+    query(request, PAGE_PARAMS)
+    return page(
+        request,
+        view,
+        payslips.payslips_of(employee_id),
+        lambda p: plain(payslip_body(p, detail=False)),
+    )
+
+
+class MyPayslipsView(_Payslips):
+    access = AUTHENTICATED
+
+    @extend_schema(
+        operation_id="payrollMyPayslips",
+        summary="My published payslips, newest month first",
+        parameters=PAGE_DOC,
+        responses={200: paged("PayrollPayslipPage", _Payslip)},
+    )
+    def get(self, request: Request) -> Response:
+        employee_id = getattr(request.user, "employee_id", None)
+        # An account without an employee has no payslips: an empty list, not an error.
+        return _payslip_page(request, self, employee_id)
+
+
+class EmployeePayslipsView(_Payslips):
+    access = AUTHENTICATED
+
+    @extend_schema(
+        operation_id="payrollEmployeePayslips",
+        summary="Published payslips of an employee (yours, or in your payslip scope)",
+        parameters=PAGE_DOC,
+        responses={
+            200: paged("PayrollEmployeePayslipPage", _Payslip),
+            404: error_response("NOT_FOUND"),
+        },
+    )
+    def get(self, request: Request, employee_id: str) -> Response:
+        employee = find_employee(employee_id, include_inactive=True)
+        own = employee is not None and getattr(request.user, "employee_id", None) == employee.pk
+        if employee is None or not (
+            own or scope(request, PAYSLIP_VIEW).contains_employee(employee)
+        ):
+            raise NotFound("Employee not found.")
+        return _payslip_page(request, self, employee.pk)
+
+
+def _visible_payslip(request: Request, payslip_id: str) -> Payslip:
+    found = payslips.get_payslip(payslip_id)
+    if found is None or not may_view_payslip(request.user, found):
+        raise NotFound("Payslip not found.")
+    return found
+
+
+class PayslipDetailView(_Payslips):
+    access = AUTHENTICATED
+
+    @extend_schema(
+        operation_id="payrollPayslipGet",
+        summary="A published payslip with its items",
+        responses={200: _Payslip, 404: error_response("NOT_FOUND")},
+    )
+    def get(self, request: Request, payslip_id: str) -> Response:
+        return Response(plain(payslip_body(_visible_payslip(request, payslip_id))))
+
+
+class PayslipDownloadView(_Payslips):
+    access = AUTHENTICATED
+
+    @extend_schema(
+        operation_id="payrollPayslipDownload",
+        summary="Download the payslip PDF",
+        responses={(200, "application/pdf"): OpenApiTypes.BINARY, 404: error_response("NOT_FOUND")},
+    )
+    def get(self, request: Request, payslip_id: str) -> HttpResponseBase:
+        payslip = _visible_payslip(request, payslip_id)
+        if payslip.file_id is None:
+            raise NotFound("Payslip not found.")
+        return files.attachment_response(
+            files.open_for_download(str(payslip.file_id), request.user, read_content=False),
+            content_type="application/pdf",
+        )
+
+
+# --- reports ------------------------------------------------------------------------------------
+
+
+def _report_run(request: Request, found: Mapping[str, str]) -> tuple[PayrollRun, Q]:
+    scope_q = scope(request, REPORT_VIEW).employee_q("employee__")
+    return _run_or_404(uuid_param(found, "run")), scope_q
+
+
+class RunSummaryReportView(_Reports):
+    access = RequiresPermission(REPORT_VIEW)
+
+    @extend_schema(
+        operation_id="payrollReportRunSummary",
+        summary="Run totals per department or branch",
+        parameters=params(("run", str, "Payroll run ID"), ("group", str, "department or branch")),
+        responses={
+            200: _Report,
+            404: error_response("NOT_FOUND"),
+            409: error_response("STATE_INVALID"),
+        },
+    )
+    def get(self, request: Request) -> Response:
+        found = query(request, {"run", "group"})
+        run, scope_q = _report_run(request, found)
+        group = choice_param(found, "group", reports.GROUPS, "department")
+        return Response(plain(reports.run_summary(run, scope_q, group)))
+
+
+class ComponentTotalsReportView(_Reports):
+    access = RequiresPermission(REPORT_VIEW)
+
+    @extend_schema(
+        operation_id="payrollReportComponents",
+        summary="Totals per salary component for a run",
+        parameters=params(("run", str, "Payroll run ID")),
+        responses={
+            200: _Report,
+            404: error_response("NOT_FOUND"),
+            409: error_response("STATE_INVALID"),
+        },
+    )
+    def get(self, request: Request) -> Response:
+        found = query(request, {"run"})
+        run, scope_q = _report_run(request, found)
+        return Response(plain(reports.component_totals(run, scope_q)))
+
+
+class MonthOverMonthReportView(_Reports):
+    access = RequiresPermission(REPORT_VIEW)
+
+    @extend_schema(
+        operation_id="payrollReportMonthOverMonth",
+        summary="Gross, deductions and net per month with the change on the month before",
+        parameters=params(("from", str, "First month YYYY-MM"), ("to", str, "Last month YYYY-MM")),
+        responses={200: _Report, 400: error_response("INVALID_FILTER")},
+    )
+    def get(self, request: Request) -> Response:
+        found = query(request, {"from", "to"})
+        start = _month_param(found, "from") or (2000, 1)
+        end = _month_param(found, "to") or (2100, 12)
+        scope_q = scope(request, REPORT_VIEW).employee_q("employee__")
+        return Response(plain(reports.month_over_month(start, end, scope_q)))
+
+
+class ReportExportView(_Reports):
+    access = RequiresPermission(REPORT_VIEW)
+
+    @extend_schema(
+        operation_id="payrollReportExport",
+        summary="A report as CSV (cells that could run as formulas are neutralized)",
+        parameters=params(
+            ("report", str, "run-summary, components, lines or month-over-month"),
+            ("run", str, "Payroll run ID (not for month-over-month)"),
+            ("group", str, "department or branch (run-summary)"),
+            ("from", str, "First month YYYY-MM (month-over-month)"),
+            ("to", str, "Last month YYYY-MM (month-over-month)"),
+        ),
+        responses={(200, "text/csv"): OpenApiTypes.STR, 404: error_response("NOT_FOUND")},
+    )
+    def get(self, request: Request) -> HttpResponse:
+        found = query(request, {"report", "run", "group", "from", "to"})
+        kind = choice_param(
+            found,
+            "report",
+            ["run-summary", "components", "lines", "month-over-month"],
+            "run-summary",
+        )
+        scope_q = scope(request, REPORT_VIEW).employee_q("employee__")
+        if kind == "month-over-month":
+            start = _month_param(found, "from") or (2000, 1)
+            end = _month_param(found, "to") or (2100, 12)
+            report = reports.month_over_month(start, end, scope_q)
+        else:
+            run, scope_q = _report_run(request, found)
+            if kind == "run-summary":
+                group = choice_param(found, "group", reports.GROUPS, "department")
+                report = reports.run_summary(run, scope_q, group)
+            elif kind == "components":
+                report = reports.component_totals(run, scope_q)
+            else:
+                report = reports.lines_report(run, scope_q)
+        response = HttpResponse(reports.to_csv(report), content_type="text/csv; charset=utf-8")
+        response["Content-Disposition"] = content_disposition_header(True, f"payroll-{kind}.csv")
+        response["Cache-Control"] = "private, no-store"
+        response["X-Content-Type-Options"] = "nosniff"
+        return response

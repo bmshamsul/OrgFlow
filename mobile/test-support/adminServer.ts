@@ -156,7 +156,21 @@ export function installAdmin(server: FakeServer): AdminFake {
           },
         };
       }
-      if (path === "/api/v1/permissions") return { status: 200, body: page(fake.permissions) };
+      if (path === "/api/v1/permissions") {
+        // Pages like the real server (at most 100 a page), so a client that reads one page misses some.
+        const q = new URLSearchParams(r.path.split("?")[1]);
+        const size = Math.min(100, Number(q.get("page_size") ?? 25));
+        const number = Number(q.get("page") ?? 1);
+        return {
+          status: 200,
+          body: {
+            count: fake.permissions.length,
+            page: number,
+            page_size: size,
+            results: fake.permissions.slice((number - 1) * size, number * size),
+          },
+        };
+      }
       if (path === "/api/v1/jobs/failed") return { status: 200, body: page(fake.failedJobs) };
       if (path === "/api/v1/modules") return { status: 200, body: { results: fake.modules } };
       const effective = /^\/api\/v1\/users\/[^/]+\/effective-access$/.test(path);

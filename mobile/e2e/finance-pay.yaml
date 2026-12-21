@@ -1,0 +1,103 @@
+# Paying (Phase 5): the finance officer pays the approved claim of finance-claim-approve.yaml and
+# the approved advance of finance-advance-approve.yaml. Run by scripts/e2e-mobile.sh after both.
+# Env: SERVER, HOST, EMAIL (the finance officer) and PASSWORD.
+# Needs: the finance officer holding finance.reimbursement.manage, finance.advance.view and
+# finance.advance.manage, finance.expense.view.
+appId: dev.orgflow.mobile
+---
+- launchApp:
+    clearState: true
+- runFlow: connect-and-sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: "section-profile"
+    timeout: 20000
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: "section-profile"
+      - extendedWaitUntil:
+          visible:
+            id: "me"
+          timeout: 5000
+- scrollUntilVisible:
+    element:
+      id: "open-payable"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "open-payable"
+- extendedWaitUntil:
+    visible:
+      id: "payable"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "Maestro client visit.*"
+    timeout: 15000
+- takeScreenshot: finance-20-payable
+- tapOn: "Maestro client visit.*"
+- tapOn:
+    id: "payable-pay"
+- extendedWaitUntil:
+    visible:
+      id: "pay-sheet"
+    timeout: 10000
+- tapOn:
+    id: "pay-reference"
+- inputText: "MAESTRO-1"
+- hideKeyboard
+- takeScreenshot: finance-21-pay-sheet
+- tapOn:
+    id: "pay-confirm"
+- extendedWaitUntil:
+    visible: "Payment recorded."
+    timeout: 15000
+- extendedWaitUntil:
+    visible:
+      id: "payable-list-empty"
+    timeout: 15000
+- tapOn:
+    id: "payable-tab-paid"
+- extendedWaitUntil:
+    visible: "BDT 120.00.*"
+    timeout: 15000
+- takeScreenshot: finance-22-paid
+# The advance: open it from the advances of my people and pay it out.
+- back
+- extendedWaitUntil:
+    visible:
+      id: "me"
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: "open-advances-team"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "open-advances-team"
+- extendedWaitUntil:
+    visible: "Maestro advance trip.*"
+    timeout: 15000
+- tapOn: "Maestro advance trip.*"
+- extendedWaitUntil:
+    visible:
+      id: "advance-pay"
+    timeout: 15000
+- tapOn:
+    id: "advance-pay"
+- extendedWaitUntil:
+    visible:
+      id: "advance-pay-confirm"
+    timeout: 10000
+- tapOn:
+    id: "advance-pay-confirm"
+- extendedWaitUntil:
+    visible: "Payment recorded."
+    timeout: 15000
+- extendedWaitUntil:
+    visible:
+      id: "advance-repay"
+    timeout: 15000
+- assertVisible: "Paid"
+- takeScreenshot: finance-23-advance-paid

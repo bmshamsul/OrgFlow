@@ -11,8 +11,8 @@ from rest_framework.response import Response
 from orgflow.common.api import query
 from orgflow.common.schema import error_response
 from orgflow.modules.audit.interface import Actor
-from orgflow.modules.modules import runtime, services
-from orgflow.modules.modules.gates import RequiresPermission
+from orgflow.modules.modules import reports, runtime, services
+from orgflow.modules.modules.gates import AUTHENTICATED, RequiresPermission
 from orgflow.modules.modules.types import ModuleManifest
 from orgflow.modules.modules.views import DeclaredAPIView
 
@@ -166,3 +166,59 @@ class FeatureDisableView(_ModulesView):
         manifest = _feature_module(key)
         services.set_feature(key, False, actor=_actor(request))
         return Response(module_body(manifest))
+
+
+_ReportDescriptor = inline_serializer(
+    "ReportDescriptor",
+    {
+        "key": serializers.CharField(),
+        "title": serializers.CharField(),
+        "description": serializers.CharField(),
+        "module": serializers.CharField(),
+        "module_name": serializers.CharField(),
+        "feature": serializers.CharField(allow_null=True),
+        "permission": serializers.CharField(),
+        "path": serializers.CharField(help_text="The web route that opens the report."),
+        "filters": serializers.ListField(child=serializers.CharField()),
+        "csv": serializers.BooleanField(),
+    },
+)
+
+
+class ReportListView(DeclaredAPIView):
+    """The Reports hub: reports of enabled modules that the caller may open (RPT-01, RPT-10)."""
+
+    module = "modules"
+    access = AUTHENTICATED
+
+    @extend_schema(
+        operation_id="reportsList",
+        summary="Reports the caller may open (module and feature on, permission held in any scope)",
+        responses={
+            200: inline_serializer(
+                "ReportList", {"results": _ReportDescriptor.__class__(many=True)}
+            )
+        },
+    )
+    def get(self, request: Request) -> Response:
+        query(request, ())
+        registry = runtime.current().registry
+        return Response(
+            {
+                "results": [
+                    {
+                        "key": r.key,
+                        "title": r.title,
+                        "description": r.description,
+                        "module": r.module,
+                        "module_name": registry.get(r.module).name,
+                        "feature": r.feature,
+                        "permission": r.permission,
+                        "path": r.path,
+                        "filters": list(r.filters),
+                        "csv": r.csv,
+                    }
+                    for r in reports.visible_reports(request.user)
+                ]
+            }
+        )

@@ -15,6 +15,8 @@ When a decision changes, add a new ADR that supersedes the old one; do not edit 
 | [008](ADR-008-module-and-feature-management.md) | Module and feature management | **ACCEPTED** 2026-12-10 (scope limited to DR-40a, DR-40b and DR-09; see the ADR's "Scope of acceptance") | - |
 | [009](ADR-009-deployment-model.md) | Deployment model | PROPOSED (model confirmed by PO in the master prompt; awaiting formal ACCEPTED) | DR-13, DR-14, DR-22, DR-43 |
 | [010](ADR-010-api-strategy.md) | API strategy | PROPOSED | - |
+| [011](ADR-011-phone-file-viewer-libraries.md) | Libraries for the in-app file viewer on Android | PROPOSED | Part H 2026-12-21 05:45 |
+| [012](ADR-012-print-designs.md) | Print designs: the `printing` platform service and the PDF engine | PROPOSED | Part H 2026-12-21 13:13 |
 
 ADRs 001 to 010 received revision notes on 2026-12-10 (Phase 0 final review and the review of the decision brief). No status changed. DR-40 (module taxonomy), DR-41 (refresh-token grace window) and DR-43 (installation, upgrade and support responsibility, a proposed entry) appear in the open-items column of the ADRs they affect. **DR-42** (milestone approval gates) governs how every ADR is implemented in Phase 1 and is therefore not tied to a single ADR.
 

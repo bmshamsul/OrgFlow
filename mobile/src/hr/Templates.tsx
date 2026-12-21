@@ -15,6 +15,7 @@ import { StyleSheet, View } from "react-native";
 import { errorText, fieldErrors, useLoad, type Outcome } from "../admin/api";
 import { flash, takeFlash } from "../admin/flash";
 import { UserChoice } from "../approvals/Workflows";
+import { RichTextEditor } from "../work/RichTextEditor";
 import { t, type MessageKey } from "../strings";
 import { space } from "../theme";
 import {
@@ -37,8 +38,16 @@ import {
   TextField,
 } from "../ui";
 import { moved } from "./FieldSettings";
-import { hrCall, loadTemplates } from "./api";
-import { ASSIGNEE_RULES, type AssigneeRule, type Template } from "./model";
+import { kindName } from "./Equipment";
+import { hrCall, loadDocumentTypes, loadTemplates } from "./api";
+import {
+  ASSIGNEE_RULES,
+  EQUIPMENT_KINDS,
+  TASK_KINDS,
+  type AssigneeRule,
+  type TaskKind,
+  type Template,
+} from "./model";
 
 export function TemplateList({ canManage }: { canManage: boolean }) {
   const loaded = useLoad(() => loadTemplates(), "templates");
@@ -118,9 +127,22 @@ type TaskDraft = {
   rule: AssigneeRule;
   user: { id: string; name: string } | null;
   due: string;
+  /** What finishes the task; every kind but "manual" finishes by itself from evidence. */
+  kind: TaskKind;
+  documentType: { id: string; name: string } | null;
+  equipmentKind: string;
 };
 
-const EMPTY_TASK: TaskDraft = { title: "", description: "", rule: "hr", user: null, due: "0" };
+const EMPTY_TASK: TaskDraft = {
+  title: "",
+  description: "",
+  rule: "hr",
+  user: null,
+  due: "0",
+  kind: "manual",
+  documentType: null,
+  equipmentKind: "",
+};
 
 export function templateBody(
   name: string,
@@ -138,6 +160,10 @@ export function templateBody(
       assignee_rule: x.rule,
       assignee_user_id: x.rule === "specific_user" ? (x.user?.id ?? null) : null,
       due_offset_days: Number(x.due.trim() || "0"),
+      // Always sent: a task written without a kind would become an ordinary task again.
+      kind: x.kind,
+      ...(x.kind === "document" ? { document_type_id: x.documentType?.id ?? null } : {}),
+      ...(x.kind === "equipment" ? { equipment_kind: x.equipmentKind } : {}),
     })),
   };
 }
@@ -179,10 +205,17 @@ function Form({ template }: { template: Template | null }) {
             ? { id: x.assignee_user.id, name: x.assignee_user.display_name }
             : null,
           due: String(x.due_offset_days),
+          kind: x.kind ?? "manual",
+          documentType: x.document_type ?? null,
+          equipmentKind: x.equipment_kind ?? "",
         }))
       : [{ ...EMPTY_TASK }],
   );
   const [pickRule, setPickRule] = useState<number | null>(null);
+  const [pickKind, setPickKind] = useState<number | null>(null);
+  const [pickEquipment, setPickEquipment] = useState<number | null>(null);
+  const [pickType, setPickType] = useState<number | null>(null);
+  const docTypes = useLoad(() => loadDocumentTypes(), "document-types");
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<Outcome<unknown> | null>(null);
   const [problem, setProblem] = useState<Record<string, string>>({});
@@ -200,6 +233,10 @@ function Form({ template }: { template: Template | null }) {
       if (!x.title.trim()) issues[`tasks.${i}.title`] = t("hrTaskTitleRequired");
       if (x.rule === "specific_user" && !x.user)
         issues[`tasks.${i}.assignee_user_id`] = t("hrTaskPersonRequired");
+      if (x.kind === "document" && !x.documentType)
+        issues[`tasks.${i}.document_type_id`] = t("hrEvTaskDocumentTypeRequired");
+      if (x.kind === "profile" && x.rule !== "employee")
+        issues[`tasks.${i}.kind`] = t("hrReqTaskAutoHelp");
       if (!/^\d{1,3}$/.test(x.due.trim() || "0") || Number(x.due.trim() || "0") > 365)
         issues[`tasks.${i}.due_offset_days`] = t("hrTaskDueInvalid");
     });
@@ -287,11 +324,11 @@ function Form({ template }: { template: Template | null }) {
               error={msg(`tasks.${index}.title`)}
               testID={`hr-task-title-${index + 1}`}
             />
-            <TextField
+            <RichTextEditor
               label={t("hrTaskDescription")}
               value={x.description}
-              onChangeText={(v) => update(index, { description: v })}
-              error={msg(`tasks.${index}.description`)}
+              maxLength={500}
+              onChange={(v) => update(index, { description: v })}
               testID={`hr-task-description-${index + 1}`}
             />
             <PickerField
@@ -307,6 +344,31 @@ function Form({ template }: { template: Template | null }) {
                 error={msg(`tasks.${index}.assignee_user_id`)}
                 onChange={(user) => update(index, { user })}
                 testID={`hr-task-person-${index + 1}`}
+              />
+            ) : null}
+            <PickerField
+              label={t("hrEvTaskKind")}
+              value={t(`hrEvTaskKind.${x.kind}` as MessageKey)}
+              onPress={() => setPickKind(index)}
+              error={msg(`tasks.${index}.kind`)}
+              testID={`hr-task-kind-${index + 1}`}
+            />
+            {x.kind === "document" ? (
+              <PickerField
+                label={t("hrEvTaskDocumentType")}
+                value={x.documentType?.name}
+                placeholder={t("choose")}
+                onPress={() => setPickType(index)}
+                error={msg(`tasks.${index}.document_type_id`)}
+                testID={`hr-task-doctype-${index + 1}`}
+              />
+            ) : null}
+            {x.kind === "equipment" ? (
+              <PickerField
+                label={t("hrEvTaskEquipmentKind")}
+                value={x.equipmentKind ? kindName(x.equipmentKind) : t("hrEvTaskEquipmentAny")}
+                onPress={() => setPickEquipment(index)}
+                testID={`hr-task-equipkind-${index + 1}`}
               />
             ) : null}
             <TextField
@@ -388,6 +450,52 @@ function Form({ template }: { template: Template | null }) {
           if (key && index !== null) update(index, { rule: key as AssigneeRule });
         }}
         testID="hr-task-rule-picker"
+      />
+      <Picker
+        visible={pickKind !== null}
+        title={t("hrEvTaskKind")}
+        options={TASK_KINDS.map((k) => ({ key: k, label: t(`hrEvTaskKind.${k}` as MessageKey) }))}
+        selected={pickKind !== null ? (tasks[pickKind]?.kind ?? null) : null}
+        onClose={() => setPickKind(null)}
+        onSelect={(key) => {
+          const index = pickKind;
+          setPickKind(null);
+          if (key && index !== null) update(index, { kind: key as TaskKind });
+        }}
+        testID="hr-task-kind-picker"
+      />
+      <Picker
+        visible={pickType !== null}
+        title={t("hrEvTaskDocumentType")}
+        options={(docTypes.data ?? [])
+          .filter((x) => x.is_active)
+          .map((x) => ({ key: x.id, label: x.name }))}
+        selected={pickType !== null ? (tasks[pickType]?.documentType?.id ?? null) : null}
+        onClose={() => setPickType(null)}
+        onSelect={(key) => {
+          const index = pickType;
+          setPickType(null);
+          const found = (docTypes.data ?? []).find((x) => x.id === key);
+          if (found && index !== null)
+            update(index, { documentType: { id: found.id, name: found.name } });
+        }}
+        testID="hr-task-doctype-picker"
+      />
+      <Picker
+        visible={pickEquipment !== null}
+        title={t("hrEvTaskEquipmentKind")}
+        options={[
+          { key: "any", label: t("hrEvTaskEquipmentAny") },
+          ...EQUIPMENT_KINDS.map((k) => ({ key: k, label: kindName(k) })),
+        ]}
+        selected={pickEquipment !== null ? tasks[pickEquipment]?.equipmentKind || "any" : null}
+        onClose={() => setPickEquipment(null)}
+        onSelect={(key) => {
+          const index = pickEquipment;
+          setPickEquipment(null);
+          if (key && index !== null) update(index, { equipmentKind: key === "any" ? "" : key });
+        }}
+        testID="hr-task-equipkind-picker"
       />
       <ConfirmDialog
         visible={confirm}

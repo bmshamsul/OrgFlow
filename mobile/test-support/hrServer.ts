@@ -47,9 +47,22 @@ export type HrFake = {
   documents: Json[];
   documentTypes: Json[];
   events: Json[];
+  /** Notes about employees (the fake does not filter by person). */
+  notes: Json[];
+  /** What the caller may do with notes about an employee. */
+  noteRights: { can_read: boolean; can_add: boolean };
+  /** The employee has an active account (false: HR fills in and uploads everything). */
+  canSignIn: boolean;
   checklists: Json[];
+  /** Equipment issued to employees (all of them; the fake does not filter by person). */
+  equipment: Json[];
   templates: Json[];
   myTasks: Json[];
+  /** Requests HR made, as the API sends them (open ones are the employee's own list). */
+  requests: Json[];
+  /** The computed completion of every profile (absent: the profile carries none). */
+  completion: Json | null;
+  contact: { personal_email: string; personal_phone: string };
   files: Record<string, { name: string; size: number }>;
   /** Nothing is editable for the caller (a reader without hr.profile.update). */
   readOnly: boolean;
@@ -95,9 +108,16 @@ export function installHr(server: FakeServer): HrFake {
       { id: "dt2", name: "Contract", private: true, requires_expiry: true, is_active: true },
     ],
     events: [],
+    notes: [],
+    noteRights: { can_read: false, can_add: false },
+    canSignIn: true,
     checklists: [],
+    equipment: [],
     templates: [],
     myTasks: [],
+    requests: [],
+    completion: null,
+    contact: { personal_email: "ana@home.test", personal_phone: "" },
     files: {},
     readOnly: false,
     countOnly: false,
@@ -177,6 +197,8 @@ export function installHr(server: FakeServer): HrFake {
         missing,
         complete: missing.length === 0,
       },
+      ...(fake.completion ? { completion: fake.completion } : {}),
+      ...(own ? {} : { can_sign_in: fake.canSignIn }),
       can_edit: sections.some((s) => s.fields.some((f) => f.editable)),
     };
   };
@@ -192,6 +214,14 @@ export function installHr(server: FakeServer): HrFake {
     const query = new URLSearchParams(r.path.split("?")[1]);
     const body = (r.body ?? {}) as Json;
     const url = /^\/api\/v1\/hr\/(.*)$/.exec(path)?.[1];
+    if (path === "/api/v1/me/contact") {
+      if (r.method === "PATCH") fake.contact = { ...fake.contact, ...body } as typeof fake.contact;
+      if (r.method === "PATCH" && fake.contact.personal_email === "bad")
+        return failure(400, "VALIDATION_ERROR", "Check the values.", [
+          { field: "personal_email", code: "INVALID", message: "Enter a valid email address." },
+        ]);
+      return { status: 200, body: fake.contact };
+    }
     if (url === undefined) {
       const stored = /^\/api\/v1\/files\/([^/]+)$/.exec(path)?.[1];
       if (r.method === "GET" && stored) {
@@ -246,6 +276,10 @@ export function installHr(server: FakeServer): HrFake {
               : fake.documentTypes.filter((x) => x.is_active),
         };
       if (url === "me/profile") return { status: 200, body: profile("e1", true) };
+      if (url === "me/requests")
+        return { status: 200, body: fake.requests.filter((x) => x.status === "open") };
+      if (parts[0] === "employees" && parts[2] === "requests")
+        return { status: 200, body: fake.requests };
       if (parts[0] === "employees" && parts[2] === "profile")
         return { status: 200, body: profile(parts[1] ?? "", false) };
       if (url === "documents/expiring")
@@ -259,10 +293,16 @@ export function installHr(server: FakeServer): HrFake {
         };
       if (url === "me/documents" || (parts[0] === "employees" && parts[2] === "documents"))
         return { status: 200, body: page(fake.documents) };
+      if (parts[0] === "employees" && parts[2] === "notes" && parts[3] === "rights")
+        return { status: 200, body: fake.noteRights };
+      if (parts[0] === "employees" && parts[2] === "notes")
+        return { status: 200, body: page(fake.notes) };
       if (url === "me/history" || (parts[0] === "employees" && parts[2] === "history"))
         return { status: 200, body: page(fake.events) };
       if (parts[0] === "employees" && parts[2] === "onboarding")
         return { status: 200, body: fake.checklists };
+      if (url === "me/equipment" || (parts[0] === "employees" && parts[2] === "equipment"))
+        return { status: 200, body: fake.equipment };
       if (url === "me/onboarding/tasks")
         return {
           status: 200,
@@ -279,6 +319,86 @@ export function installHr(server: FakeServer): HrFake {
     }
 
     if (r.method === "POST") {
+      if (
+        parts[0] === "employees" &&
+        parts[2] === "requests" &&
+        parts[3] &&
+        parts[4] === "cancel"
+      ) {
+        const found = find(fake.requests, parts[3]);
+        if (!found) return failure(404, "NOT_FOUND", "Request not found.");
+        found.status = "cancelled";
+        return { status: 200, body: found };
+      }
+      if (parts[0] === "employees" && parts[2] === "equipment") {
+        counter += 1;
+        const created = {
+          id: `q${counter}`,
+          employee_id: parts[1],
+          note: "",
+          returned_on: null,
+          return_note: "",
+          status: "issued",
+          created_at: "2026-12-20T10:00:00Z",
+          ...body,
+        };
+        fake.equipment.push(created);
+        return { status: 201, body: created };
+      }
+      if (parts[0] === "employees" && parts[2] === "requests") {
+        counter += 1;
+        const created = {
+          id: `rq${counter}`,
+          employee_id: parts[1],
+          status: "open",
+          note: body.note ?? "",
+          requested_by: { id: "u2", display_name: "Hana HR" },
+          created_at: "2026-12-20T10:00:00Z",
+          closed_at: null,
+          items: [
+            ...((body.fields ?? []) as string[]).map((key, i) => ({
+              id: `ri${counter}-f${i}`,
+              kind: "field",
+              key,
+              label: String(fake.fields.find((f) => f.key === key)?.label ?? key),
+              satisfied: false,
+              satisfied_at: null,
+            })),
+            ...((body.document_types ?? []) as string[]).map((id, i) => ({
+              id: `ri${counter}-d${i}`,
+              kind: "document",
+              key: id,
+              label: String(find(fake.documentTypes, id)?.name ?? id),
+              satisfied: false,
+              satisfied_at: null,
+            })),
+          ],
+        };
+        fake.requests.unshift(created);
+        return { status: 201, body: created };
+      }
+      if (url === "me/documents") {
+        counter += 1;
+        const type = find(fake.documentTypes, String(body.document_type_id)) as Json;
+        const file = fake.files[String(body.file_id)];
+        const created = {
+          id: `d${counter}`,
+          employee: { id: "e1" },
+          document_type: { id: type.id, name: type.name, private: type.private },
+          title: type.name,
+          issued_on: null,
+          expires_on: body.expires_on ?? null,
+          expired: false,
+          file: file ? { id: body.file_id, ...file } : null,
+          created_at: "2026-12-20T11:00:00Z",
+        };
+        fake.documents.unshift(created);
+        for (const request of fake.requests)
+          for (const item of request.items as Json[])
+            if (item.kind === "document" && item.key === body.document_type_id)
+              item.satisfied = true;
+        return { status: 201, body: created };
+      }
       if (url === "values/validate") {
         const found = problems((body.values ?? {}) as Json, body.onboarding === true);
         return found.length
@@ -344,6 +464,17 @@ export function installHr(server: FakeServer): HrFake {
           created_at: "2026-12-14T08:00:00Z",
         };
         fake.documents.unshift(created);
+        return { status: 201, body: created };
+      }
+      if (parts[0] === "employees" && parts[2] === "notes") {
+        counter += 1;
+        const created = {
+          id: `nt${counter}`,
+          body: body.body,
+          author: { id: "u1", display_name: "Ana", job_title: "HR Manager" },
+          created_at: "2026-12-21T09:30:00Z",
+        };
+        fake.notes.unshift(created);
         return { status: 201, body: created };
       }
       if (parts[0] === "employees" && parts[2] === "history") {
@@ -442,11 +573,19 @@ export function installHr(server: FakeServer): HrFake {
         if (parts[0] === "fields" && "section_id" in patch) patch.section_id = body.section_id;
         return { status: 200, body: Object.assign(target, patch) };
       }
+      if (parts[0] === "employees" && parts[2] === "equipment" && parts[3]) {
+        const found = find(fake.equipment, parts[3]);
+        if (!found) return failure(404, "NOT_FOUND", "Equipment not found.");
+        Object.assign(found, body);
+        if (body.returned_on) found.status = "returned";
+        return { status: 200, body: found };
+      }
       if (parts[0] === "onboarding" && parts[1] === "tasks") {
         const task = [...fake.myTasks, ...fake.checklists.flatMap((c) => c.tasks as Json[])].find(
           (x) => x.id === parts[2],
         );
         if (!task) return failure(404, "NOT_FOUND", "Task not found.");
+        if (typeof body.note === "string") task.note = body.note;
         if (body.done === true) {
           task.done_at = "2026-12-14T09:00:00Z";
           task.done_by = { id: "u1", display_name: "Ana" };

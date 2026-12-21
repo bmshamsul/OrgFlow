@@ -9,6 +9,7 @@ import { Avatar } from "../components/Avatar";
 import { EmployeePicker, type PersonRef } from "../components/EmployeePicker";
 import { Button, EmptyState, ErrorBanner, Loading, Page, SectionCard } from "../components/ui";
 import { t } from "../strings";
+import { OrganizationTabs } from "../components/SectionTabs";
 
 function Card({
   person,
@@ -156,6 +157,7 @@ export function OrgChart() {
 
   return (
     <Page title={t("orgChart")} description={t("orgChartDescription")}>
+      <OrganizationTabs />
       <SectionCard>
         <div className="oc-search">
           <EmployeePicker

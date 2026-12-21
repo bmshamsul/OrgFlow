@@ -1,0 +1,26 @@
+# Sub-flow: sign out from a screen that shows the tab bar (the Me tab is opened first).
+appId: dev.orgflow.mobile
+---
+- extendedWaitUntil:
+    visible:
+      id: "section-profile"
+    timeout: 15000
+# The tab bar can miss a tap while the screen it returns to is still settling: tap until Me opens.
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: "section-profile"
+      - extendedWaitUntil:
+          visible:
+            id: "me"
+          timeout: 5000
+# The Me tab of an account with many rights is long: scroll fast and allow time.
+- scrollUntilVisible:
+    element:
+      id: "sign-out"
+    direction: DOWN
+    speed: 80
+    timeout: 60000
+- tapOn:
+    id: "sign-out"

@@ -42,7 +42,15 @@ DUMMY_C = ModuleManifest(
     description="Test-only module that requires dummy_a.",
     requires=("dummy_a",),
 )
-DUMMY_MANIFESTS = (DUMMY_PLATFORM, DUMMY_A, DUMMY_B, DUMMY_C)
+# Metadata only, like a module whose phase has not been built yet.
+DUMMY_FUTURE = ModuleManifest(
+    key="dummy_future",
+    kind="optional",
+    name="Dummy future",
+    description="Test-only module that exists as metadata and cannot be enabled.",
+    available=False,
+)
+DUMMY_MANIFESTS = (DUMMY_PLATFORM, DUMMY_A, DUMMY_B, DUMMY_C, DUMMY_FUTURE)
 
 # A business module with a sensitive permission (payroll-like), for authorization tests.
 DUMMY_PAY = ModuleManifest(

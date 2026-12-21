@@ -15,8 +15,7 @@ from orgflow.common import clock
 from orgflow.common.errors import FeatureDisabled, ModuleDisabled
 from orgflow.modules.accounts.interface import (
     active_user_for_employee,
-    active_users_holding,
-    resolve,
+    responsible_holders,
 )
 from orgflow.modules.hr.config import MODULE
 from orgflow.modules.hr.history import today
@@ -149,16 +148,13 @@ def _bucket(days_left: int) -> int:
 
 
 def _viewers(document: EmployeeDocument) -> list[Any]:
-    """People who may see this document: its employee's HR viewers (private types need the
-    private right as well)."""
-    employee = document.employee
-    private = document.document_type.private
-    return [
-        u
-        for u in active_users_holding(DOCUMENT_VIEW)
-        if resolve(u, DOCUMENT_VIEW).contains_employee(employee)
-        and (not private or resolve(u, DOCUMENT_PRIVATE).contains_employee(employee))
-    ]
+    """Ids of the people responsible for this document: the narrowest scope of HR viewers that
+    reaches its employee (private types need the private right as well)."""
+    return responsible_holders(
+        DOCUMENT_VIEW,
+        document.employee,
+        view_code=DOCUMENT_PRIVATE if document.document_type.private else None,
+    )
 
 
 def remind_document_expiry() -> int:
@@ -222,7 +218,7 @@ def _remind_document(document: EmployeeDocument, day: dt.date) -> int:
                 subject_type="hr.document",
                 subject_id=document.pk,
             )
-        others = [u for u in _viewers(document) if own is None or u.pk != own.pk]
+        others = [u for u in _viewers(document) if own is None or u != own.pk]
         created += _send(
             others,
             kind="hr.document_expiry",

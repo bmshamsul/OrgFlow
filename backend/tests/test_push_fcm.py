@@ -26,6 +26,7 @@ from orgflow.modules.jobs.models import Job
 from orgflow.modules.jobs.registry import PermanentError, TransientError
 from orgflow.modules.modules import services as module_services
 from orgflow.modules.notifications import fcm, push
+from orgflow.modules.notifications.interface import notify
 from orgflow.modules.notifications.models import Notification, PushDelivery, PushDevice
 from tests.leave_world import LeaveWorld, V
 from tests.test_config import PRODUCTION, problems
@@ -183,9 +184,18 @@ def test_with_the_key_the_feature_shows_in_me(lw: LeaveWorld, fake: FakeFcm) -> 
 # --- sending ------------------------------------------------------------------------------------
 
 
-def test_a_message_is_minimal_and_sent_with_the_bearer_token(lw: LeaveWorld, fake: FakeFcm) -> None:
+def test_a_message_carries_the_notification_text_and_the_bearer_token(
+    lw: LeaveWorld, fake: FakeFcm
+) -> None:
     register_fcm(lw)
-    send(lw, title="Salary slip for Maria is ready")
+    notify(
+        [lw.w.users["dina"]],
+        source_module="leave",
+        kind="leave.test",
+        title="Leave request needs approval",
+        body="Maria Khan, 3 days",
+        link="/leave/applications/1",
+    )
     run_jobs()
     (url, body, token) = fake.calls[0]
     notification = Notification.objects.get()
@@ -194,12 +204,11 @@ def test_a_message_is_minimal_and_sent_with_the_bearer_token(lw: LeaveWorld, fak
     assert body == {
         "message": {
             "token": DEVICE,
-            "notification": {"title": "OrgFlow", "body": "You have a new notification"},
+            "notification": {"title": "Leave request needs approval", "body": "Maria Khan, 3 days"},
             "data": {"notification_id": str(notification.pk), "link": "/leave/applications/1"},
             "android": {"priority": "HIGH", "notification": {"channel_id": "orgflow"}},
         }
     }
-    assert "Salary" not in str(body)
     assert all(isinstance(v, str) for v in body["message"]["data"].values())
     delivery = PushDelivery.objects.get()
     assert delivery.status == "sent" and delivery.ticket_id == ""
@@ -810,3 +819,33 @@ def test_a_busy_google_token_service_is_retried_not_blamed_on_the_key(
     monkeypatch.setattr(fcm, "UrllibRequest", Busy)
     with pytest.raises(TransientError):
         fcm.access_token()
+
+
+def test_fcm_text_is_trimmed_and_messaging_keeps_a_content_free_body(
+    lw: LeaveWorld, fake: FakeFcm
+) -> None:
+    register_fcm(lw)
+    notify(
+        [lw.w.users["dina"]],
+        source_module="leave",
+        kind="leave.test",
+        title="T" * 150,
+        body="B" * 400,
+        link="/x",
+    )
+    notify(
+        [lw.w.users["dina"]],
+        source_module="leave",  # messaging is not enabled in this world; the kind decides
+        kind="messaging.message",
+        title="New message from Maria Khan",
+        body="secret message text",
+        link="/messaging/1",
+    )
+    run_jobs()
+    shown = [m["notification"] for m in fake.messages]
+    long = next(n for n in shown if n["title"].startswith("T"))
+    assert len(long["title"]) == push.TITLE_LIMIT and long["title"].endswith("\u2026")
+    assert len(long["body"]) == push.BODY_LIMIT and long["body"].endswith("\u2026")
+    chat = next(n for n in shown if n["title"].startswith("New message"))
+    assert chat == {"title": "New message from Maria Khan", "body": push.MESSAGING_BODY}
+    assert "secret" not in str(fake.messages)

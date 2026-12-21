@@ -27,6 +27,12 @@ export class ApiError extends Error {
   get text(): string {
     if (this.code === "RATE_LIMITED" && this.retryAfter)
       return t("rateLimited", { seconds: this.retryAfter });
+    // A validation error whose detail names no field (NO_CURRENCY, NO_EMPLOYEE) has no input to
+    // show it next to, so the sentence for that detail is the message.
+    if (this.code === "VALIDATION_ERROR") {
+      const general = this.details.find((detail) => !detail.field);
+      if (general?.message) return general.message;
+    }
     const key = `error.${this.code}`;
     return hasMessage(key) ? t(key) : this.message || t("error.UNKNOWN");
   }

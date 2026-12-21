@@ -13,6 +13,7 @@ import {
   renderApp,
   server,
   startMockServer,
+  findNav,
 } from "./test-utils";
 
 startMockServer();
@@ -105,7 +106,7 @@ describe("background jobs", () => {
       http.get("*/api/v1/jobs/failed", () => page([])),
     );
     renderApp("/");
-    const nav = await screen.findByRole("navigation", { name: "Main navigation" });
+    const nav = await findNav();
     expect(within(nav).getByRole("link", { name: "Background jobs" })).toBeTruthy();
   });
 });

@@ -950,8 +950,8 @@ def _notice_recipients(application: LeaveApplication) -> tuple[list[Any], list[A
     employee. Returns (may open the application, may not)."""
     from orgflow.modules.accounts.interface import (
         active_user_for_employee,
-        active_users_holding,
-        resolve,
+        active_users_by_ids,
+        responsible_holders,
     )
     from orgflow.modules.leave.policies import may_view
 
@@ -962,9 +962,10 @@ def _notice_recipients(application: LeaveApplication) -> tuple[list[Any], list[A
         if manager is not None:
             recipients[manager.pk] = manager
             break
-    for user in active_users_holding("leave.application.manage"):
-        if resolve(user, "leave.application.manage").contains_employee(employee):
-            recipients[user.pk] = user
+    # Of the holders of the management right only the responsible ones (the narrowest scope
+    # that reaches the employee), not every holder up to the Owner.
+    for user in active_users_by_ids(responsible_holders("leave.application.manage", employee)):
+        recipients[user.pk] = user
     own = active_user_for_employee(employee.pk)
     if own is not None:
         recipients.pop(own.pk, None)

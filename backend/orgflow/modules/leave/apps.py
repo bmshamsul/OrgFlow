@@ -15,8 +15,16 @@ class LeaveConfig(AppConfig):
             register_holiday_provider,
             register_on_leave_provider,
         )
+        from orgflow.modules.calendar.interface import (
+            register_holiday_provider as calendar_holidays,
+        )
+        from orgflow.modules.calendar.interface import register_leave_provider
         from orgflow.modules.files.interface import FileAccessPolicy, register_policy
-        from orgflow.modules.leave import policies, services
+        from orgflow.modules.leave import calendar_source, payroll_source, policies, services
+        from orgflow.modules.payroll.interface import (
+            register_holiday_source,
+            register_unpaid_leave_source,
+        )
 
         register_subject_handler("leave.application", policies.LeaveApprovalHandler())
         # Approvals asks this only while Leave and its applications feature are enabled.
@@ -29,6 +37,14 @@ class LeaveConfig(AppConfig):
             "leave", services.employees_on_leave, feature="leave.applications"
         )
         register_holiday_provider("leave", services.holidays_between)
+        # Payroll asks the same two things (unpaid leave days, holidays) and never imports Leave.
+        register_unpaid_leave_source(
+            "leave", payroll_source.unpaid_leave_days, feature="leave.applications"
+        )
+        register_holiday_source("leave", services.holidays_between)
+        # Calendar shows holidays and approved leave; it never imports Leave.
+        calendar_holidays("leave", calendar_source.holidays)
+        register_leave_provider("leave", calendar_source.team_leave, feature="leave.applications")
         register_policy(
             "leave.attachment",
             FileAccessPolicy(
@@ -38,4 +54,41 @@ class LeaveConfig(AppConfig):
                 can_read=policies.can_read_attachment,
                 can_attach_to=policies.can_attach_to,
             ),
+        )
+
+        from orgflow.modules.leave import pdfdocs
+        from orgflow.modules.printing.interface import register_kind
+
+        register_kind(
+            pdfdocs.KIND,
+            "Leave application",
+            pdfdocs.sample,
+            module="leave",
+            feature="leave.applications",
+            sections=pdfdocs.SECTIONS,
+        )
+
+        from orgflow.modules.modules.interface import ReportDescriptor, register_report
+
+        register_report(
+            ReportDescriptor(
+                key="leave.report",
+                title="Leave",
+                module="leave",
+                feature="leave.reports",
+                permission="leave.report.view",
+                description="Leave days taken by department and leave type in a period.",
+                path="/leave/report",
+                filters=("period", "status", "department"),
+                csv=True,
+            )
+        )
+        from orgflow.modules.leave import department_summary
+        from orgflow.modules.modules.interface import register_department_provider
+
+        register_department_provider(
+            "leave",
+            department_summary.provider,
+            feature="leave.applications",
+            order=30,
         )

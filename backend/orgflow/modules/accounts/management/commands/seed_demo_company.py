@@ -1,17 +1,22 @@
 """A realistic synthetic company for hands-on testing (development and test databases only).
 
-Structure (PO, 2026-12-14): a Chairman at the top, a Managing Director who heads all staff, head
-office department heads, and two branches (Chittagong, Sylhet), each with a branch manager and its
-own staff tree. Branch staff have a dotted line to the head office head of their function. Access
+ZOJE (PO, 2026-12-19) sells industrial sewing machines, spare parts and service. Structure: a
+small China Head Office (Chairman, Managing Director, the heads of international sales and of
+finance, an assistant), the full Dhaka Office (country manager, sales, technical service, spare
+parts and warehouse, finance, HR and admin, IT) and a sales-only Chittagong Sales Office. Access
 levels follow the authority tree: employee (own), line manager (reports), department head
-(department), branch manager (branch), HR (organization), management (organization).
+(department), branch manager (branch), HR (organization), management (organization). The Owner
+(``shamsul``) is not an employee and holds the built-in Owner level.
 
-Approval escalation (PO, 2026-12-14): Babul Mia (Operations Supervisor, Sylhet) has no sign-in
-account on purpose; the leave of his report Ripon Das (``syl.ops``) goes to Babul's manager,
-``syl.manager``. The Chairman and the Managing Director hold Management, which the leave workflow
-lists as notice-only: their leave is recorded as a notice, not asked for.
+Approval escalation (PO, 2026-12-14): Habibur Rahman (Senior Service Engineer, Dhaka) has no
+sign-in account on purpose; the leave of his report Sohel Rana (``service.engineer``) goes to
+Habibur's manager, ``service.manager``. The Chairman and the Managing Director hold Management,
+which the leave workflow lists as notice-only: their leave is recorded as a notice.
 
-Every record is created through the module services, so every write is audited. Sign-in accounts
+People, structure, users and most module records are created through the module services (those
+writes are audited). The access levels, their grants and the level assignments, and the records
+of some module seeds (for example projects and finance), are written directly without audit
+entries (the seed is the only writer, on an empty database). Sign-in accounts
 get the passwords passed in ``--passwords-file`` (one ``email password`` pair per line, written by
 this command when the file does not exist yet); they are never printed.
 """
@@ -29,6 +34,7 @@ from django.db import transaction
 from orgflow.modules.accounts.authorization import administrator_role, forget
 from orgflow.modules.accounts.models import Permission, Role, RolePermission, User, UserRole
 from orgflow.modules.accounts.passwords import hash_password
+from orgflow.modules.accounts.roles import assign_owner_as_system
 from orgflow.modules.organization.interface import (
     create_branch,
     create_department,
@@ -39,7 +45,7 @@ from orgflow.modules.organization.interface import (
 )
 from orgflow.modules.people.interface import create_employee, employees
 
-DOMAIN = "meghna.test"
+DOMAIN = "zoje.test"
 WORDS = ("river", "harbor", "meadow", "orbit", "juniper", "lantern", "cedar", "delta", "falcon")
 
 # Access levels: name -> (description, grants). Scopes: own, reports, department, branch,
@@ -58,6 +64,14 @@ LEVELS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("attendance.record.checkin", "own"),
             ("attendance.record.view", "own"),
             ("attendance.correction.request", "own"),
+            ("requisitions.request.create", "own"),
+            ("tasks.task.create", "own"),
+            ("forms.submission.create", "own"),
+            ("finance.expense.create", "own"),
+            ("finance.advance.create", "own"),
+            ("messaging.message.send", "own"),
+            ("calendar.event.create", "own"),
+            ("documents.document.upload", "own"),
         ),
     ),
     "Line Manager": (
@@ -69,12 +83,24 @@ LEVELS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("leave.balance.view", "reports"),
             ("attendance.record.view", "reports"),
             ("attendance.correction.approve", "reports"),
+            ("requisitions.request.view", "reports"),
+            ("requisitions.request.approve", "reports"),
+            ("tasks.task.view", "reports"),
+            ("tasks.task.assign", "reports"),
+            ("projects.project.create", "reports"),
+            ("projects.project.view", "reports"),
+            ("forms.submission.approve", "reports"),
+            ("finance.expense.view", "reports"),
+            ("finance.expense.approve", "reports"),
+            ("finance.advance.view", "reports"),
         ),
     ),
     "Department Head": (
         "Everyone in their department and its sub-departments, in every branch.",
         (
             ("people.employee.view", "department"),
+            ("organization.report.view", "department"),
+            ("people.report.view", "department"),
             ("leave.application.view", "department"),
             ("leave.application.approve", "department"),
             ("leave.balance.view", "department"),
@@ -83,12 +109,44 @@ LEVELS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("hr.history.view", "department"),
             ("attendance.record.view", "department"),
             ("attendance.correction.approve", "department"),
+            ("requisitions.request.view", "department"),
+            ("requisitions.request.approve", "department"),
+            ("tasks.task.view", "department"),
+            ("tasks.task.assign", "department"),
+            ("projects.project.create", "department"),
+            ("projects.project.view", "department"),
+            ("forms.submission.approve", "department"),
+            ("requisitions.request.fulfil", "department"),
+            ("tasks.task.manage", "department"),
+            ("projects.project.manage", "department"),
+            ("requisitions.report.view", "department"),
+            ("tasks.report.view", "department"),
+            ("projects.report.view", "department"),
+            ("finance.expense.view", "department"),
+            ("finance.expense.approve", "department"),
+            ("finance.advance.view", "department"),
+            ("finance.budget.view", "department"),
+            ("sales.quotation.view", "department"),
+            ("sales.quotation.manage", "department"),
+            ("sales.invoice.view", "department"),
+            ("sales.invoice.manage", "department"),
+            ("sales.invoice.issue", "department"),
+            ("sales.invoice.void", "department"),
+            ("sales.report.view", "department"),
+            ("announcements.announcement.publish", "department"),
+            ("announcements.announcement.manage", "department"),
+            ("announcements.report.view", "department"),
+            ("messaging.group.create", "own"),
+            ("documents.folder.create", "department"),
+            ("calendar.department.manage", "department"),
         ),
     ),
     "Branch Manager": (
         "Everyone working in their branch; approves their leave.",
         (
             ("people.employee.view", "branch"),
+            ("organization.report.view", "branch"),
+            ("people.report.view", "branch"),
             ("leave.application.view", "branch"),
             ("leave.application.approve", "branch"),
             ("leave.application.manage", "branch"),
@@ -98,12 +156,43 @@ LEVELS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("hr.history.view", "branch"),
             ("attendance.record.view", "branch"),
             ("attendance.correction.approve", "branch"),
+            ("requisitions.request.view", "branch"),
+            ("requisitions.request.approve", "branch"),
+            ("tasks.task.view", "branch"),
+            ("tasks.task.assign", "branch"),
+            ("projects.project.create", "branch"),
+            ("projects.project.view", "branch"),
+            ("forms.submission.approve", "branch"),
+            ("requisitions.request.fulfil", "branch"),
+            ("tasks.task.manage", "branch"),
+            ("projects.project.manage", "branch"),
+            ("requisitions.report.view", "branch"),
+            ("tasks.report.view", "branch"),
+            ("projects.report.view", "branch"),
+            ("finance.expense.view", "branch"),
+            ("finance.expense.approve", "branch"),
+            ("finance.advance.view", "branch"),
+            ("sales.party.view", "organization"),
+            ("sales.party.manage", "organization"),
+            ("sales.quotation.view", "branch"),
+            ("sales.quotation.manage", "branch"),
+            ("sales.invoice.view", "branch"),
+            ("sales.invoice.manage", "branch"),
+            ("sales.invoice.issue", "branch"),
+            ("sales.invoice.void", "branch"),
+            ("sales.report.view", "branch"),
+            ("announcements.announcement.publish", "branch"),
+            ("announcements.announcement.manage", "branch"),
+            ("announcements.report.view", "branch"),
+            ("messaging.group.create", "own"),
+            ("documents.folder.create", "branch"),
         ),
     ),
     "HR Manager": (
         "All employees, personal details and leave administration.",
         (
             ("people.employee.view", "organization"),
+            ("people.report.view", "organization"),
             ("people.employee.view_personal", "organization"),
             ("people.employee.create", "organization"),
             ("people.employee.update", "organization"),
@@ -123,6 +212,9 @@ LEVELS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("hr.document.view", "organization"),
             ("hr.document.manage", "organization"),
             ("hr.document_private.view", "organization"),
+            ("hr.equipment.view", "organization"),
+            ("hr.equipment.manage", "organization"),
+            ("hr.note.manage", "organization"),
             ("hr.history.view", "organization"),
             ("hr.history.manage", "organization"),
             ("hr.onboarding.view", "organization"),
@@ -132,6 +224,16 @@ LEVELS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("attendance.shift.manage", "organization"),
             ("attendance.settings.manage", "organization"),
             ("attendance.report.view", "organization"),
+            ("forms.form.manage", "organization"),
+            ("requisitions.type.manage", "organization"),
+            ("announcements.announcement.publish", "organization"),
+            ("announcements.announcement.manage", "organization"),
+            ("announcements.report.view", "organization"),
+            ("messaging.group.create", "own"),
+            ("messaging.admin.moderate", "organization"),
+            ("documents.folder.create", "organization"),
+            ("documents.admin.manage", "organization"),
+            ("calendar.organization.manage", "organization"),
         ),
     ),
     "HR Officer": (
@@ -149,6 +251,9 @@ LEVELS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("hr.profile.update", "organization"),
             ("hr.document.view", "organization"),
             ("hr.document.manage", "organization"),
+            ("hr.equipment.view", "organization"),
+            ("hr.equipment.manage", "organization"),
+            ("hr.note.manage", "organization"),
             ("hr.history.view", "organization"),
             ("hr.onboarding.view", "organization"),
             ("hr.onboarding.manage", "organization"),
@@ -158,126 +263,262 @@ LEVELS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("attendance.report.view", "organization"),
         ),
     ),
-    "Management": (
-        "Chairman and Managing Director: the whole organization, read only.",
+    "Payroll Officer": (
+        "Runs payroll for the whole organization: salaries, inputs, imports, runs and reports.",
         (
             ("people.employee.view", "organization"),
+            ("payroll.component.manage", "organization"),
+            ("payroll.structure.manage", "organization"),
+            ("payroll.salary.view", "organization"),
+            ("payroll.salary.manage", "organization"),
+            ("payroll.input.manage", "organization"),
+            ("payroll.import.manage", "organization"),
+            ("payroll.run.view", "organization"),
+            ("payroll.run.process", "organization"),
+            ("payroll.run.finalize", "organization"),
+            ("payroll.payslip.view", "organization"),
+            ("payroll.report.view", "organization"),
+        ),
+    ),
+    "Finance Officer": (
+        "Pays approved expense claims and advances, keeps budgets and categories, finance reports.",
+        (
+            ("people.employee.view", "organization"),
+            ("finance.reimbursement.manage", "organization"),
+            ("finance.advance.manage", "organization"),
+            ("finance.category.manage", "organization"),
+            ("finance.budget.manage", "organization"),
+            ("finance.report.view", "organization"),
+            ("finance.expense.view", "organization"),
+            ("finance.advance.view", "organization"),
+            ("finance.budget.view", "organization"),
+            ("sales.party.view", "organization"),
+            ("sales.invoice.view", "organization"),
+            ("sales.payment.record", "organization"),
+            ("sales.report.view", "organization"),
+        ),
+    ),
+    "Sales Executive": (
+        "Customers and vendors, their own quotations and draft invoices.",
+        (
+            ("sales.party.view", "organization"),
+            ("sales.party.manage", "organization"),
+            ("sales.quotation.view", "own"),
+            ("sales.quotation.manage", "own"),
+            ("sales.invoice.view", "own"),
+            ("sales.invoice.manage", "own"),
+        ),
+    ),
+    "Sales Setup": (
+        "Customers and vendors, items, tax rates and the sales settings, organization-wide "
+        "(Head of International Sales).",
+        (
+            ("sales.party.view", "organization"),
+            ("sales.party.manage", "organization"),
+            ("sales.item.manage", "organization"),
+            ("sales.tax.manage", "organization"),
+            ("sales.settings.manage", "organization"),
+        ),
+    ),
+    "Sales Manager": (
+        "Customers and vendors; the quotations and invoices of their own and of their team "
+        "(Head of Sales Bangladesh).",
+        (
+            ("sales.party.view", "organization"),
+            ("sales.party.manage", "organization"),
+            ("sales.quotation.view", "own"),
+            ("sales.quotation.view", "reports"),
+            ("sales.quotation.manage", "own"),
+            ("sales.quotation.manage", "reports"),
+            ("sales.invoice.view", "own"),
+            ("sales.invoice.view", "reports"),
+            ("sales.invoice.manage", "own"),
+            ("sales.invoice.manage", "reports"),
+            ("sales.invoice.issue", "own"),
+            ("sales.invoice.issue", "reports"),
+            ("sales.report.view", "reports"),
+        ),
+    ),
+    "Management": (
+        "Chairman and Managing Director: the whole organization, read only; may announce and "
+        "add organization events.",
+        (
+            ("people.employee.view", "organization"),
+            ("organization.report.view", "organization"),
+            ("people.report.view", "organization"),
             ("leave.application.view", "organization"),
             ("leave.balance.view", "organization"),
             ("leave.report.view", "organization"),
             ("attendance.record.view", "organization"),
             ("attendance.report.view", "organization"),
+            ("requisitions.report.view", "organization"),
+            ("tasks.report.view", "organization"),
+            ("projects.report.view", "organization"),
+            ("finance.report.view", "organization"),
+            ("finance.expense.view", "organization"),
+            ("sales.report.view", "organization"),
+            ("announcements.announcement.publish", "organization"),
+            ("announcements.report.view", "organization"),
+            ("calendar.organization.manage", "organization"),
         ),
     ),
 }
 
 # (key, first, last, job title, department, branch, manager key, dotted-line key)
 PEOPLE: tuple[tuple[str, str, str, str, str, str, str | None, str | None], ...] = (
-    # Head office: the top of the authority tree.
-    ("chairman", "Kamal", "Chowdhury", "Chairman", "Management", "HO", None, None),
-    ("md", "Farida", "Rahman", "Managing Director", "Management", "HO", "chairman", None),
-    ("ea", "Sumaiya", "Akter", "Executive Assistant", "Management", "HO", "chairman", None),
-    ("head_sales", "Tanvir", "Ahmed", "Head of Sales", "Sales", "HO", "md", None),
-    ("head_fin", "Nasrin", "Sultana", "Head of Finance", "Finance & Accounts", "HO", "md", None),
-    ("head_hr", "Arif", "Hossain", "Head of HR", "Human Resources", "HO", "md", None),
-    ("head_ops", "Rezaul", "Karim", "Head of Operations", "Operations", "HO", "md", None),
-    ("head_it", "Imran", "Kabir", "Head of IT", "IT", "HO", "md", None),
-    ("ho_sales1", "Mitu", "Das", "Sales Executive", "Sales", "HO", "head_sales", None),
-    ("ho_sales2", "Shakil", "Mahmud", "Sales Executive", "Sales", "HO", "head_sales", None),
-    ("ho_acc1", "Ruma", "Begum", "Accountant", "Finance & Accounts", "HO", "head_fin", None),
-    ("ho_acc2", "Jahid", "Hasan", "Accounts Officer", "Finance & Accounts", "HO", "head_fin", None),
-    ("hr_officer", "Lima", "Khatun", "HR Officer", "Human Resources", "HO", "head_hr", None),
-    ("hr_exec", "Sabbir", "Alam", "HR Executive", "Human Resources", "HO", "head_hr", None),
-    ("ho_ops1", "Moin", "Uddin", "Operations Executive", "Operations", "HO", "head_ops", None),
-    ("ho_it1", "Nabila", "Islam", "Software Engineer", "IT", "HO", "head_it", None),
-    ("ho_it2", "Rakib", "Hasan", "IT Support Officer", "IT", "HO", "head_it", None),
-    # Chittagong branch: branch manager, then the branch tree; dotted lines to head office.
-    ("ctg_bm", "Mahbub", "Alam", "Branch Manager", "Management", "CTG", "md", None),
-    ("ctg_sm", "Rafiq", "Islam", "Branch Sales Manager", "Sales", "CTG", "ctg_bm", "head_sales"),
-    ("ctg_se1", "Shirin", "Akter", "Sales Executive", "Sales", "CTG", "ctg_sm", None),
-    ("ctg_se2", "Habib", "Rahman", "Sales Executive", "Sales", "CTG", "ctg_sm", None),
-    ("ctg_se3", "Tania", "Sarker", "Sales Executive", "Sales", "CTG", "ctg_sm", None),
+    # China Head Office: a small team at the top of the authority tree.
+    ("chairman", "Jianguo", "Zhou", "Chairman", "Management", "CN", None, None),
+    ("md", "Mingyu", "Chen", "Managing Director", "Management", "CN", "chairman", None),
+    ("intl", "Haoran", "Lin", "International Sales Director", "Sales", "CN", "md", None),
+    ("fin_ctrl", "Xiuying", "Wu", "Finance Controller", "Finance & Accounts", "CN", "md", None),
+    ("ea", "Yilin", "Huang", "Executive Assistant", "Management", "CN", "chairman", None),
+    ("export", "Zhiwei", "Liu", "Export Sales Executive", "Sales", "CN", "intl", None),
+    ("cn_acc", "Fan", "Yang", "Accounts Executive", "Finance & Accounts", "CN", "fin_ctrl", None),
+    # Dhaka Office: the full functional office.
+    ("cm", "Iftekhar", "Rahman", "Country Manager Bangladesh", "Management", "DHK", "md", None),
+    ("sales_head", "Tanvir", "Ahmed", "Head of Sales Bangladesh", "Sales", "DHK", "cm", "intl"),
+    ("dsales1", "Mitu", "Das", "Sales Executive", "Sales", "DHK", "sales_head", None),
+    ("dsales2", "Shakil", "Mahmud", "Sales Executive", "Sales", "DHK", "sales_head", None),
+    ("dsales3", "Nusrat", "Jahan", "Sales Executive", "Sales", "DHK", "sales_head", None),
+    ("dsales4", "Arman", "Hossain", "Sales Executive", "Sales", "DHK", "sales_head", None),
+    ("svc_mgr", "Rezaul", "Karim", "Service Manager", "Technical Service", "DHK", "cm", None),
+    # The senior engineer has no sign-in account on purpose (approval escalation, see above).
     (
-        "ctg_acc",
+        "svc_lead",
+        "Habibur",
+        "Rahman",
+        "Senior Service Engineer",
+        "Technical Service",
+        "DHK",
+        "svc_mgr",
+        None,
+    ),
+    (
+        "svc_eng1",
+        "Sohel",
+        "Rana",
+        "Service Engineer",
+        "Technical Service",
+        "DHK",
+        "svc_lead",
+        None,
+    ),
+    (
+        "svc_eng2",
+        "Jahangir",
+        "Alam",
+        "Service Engineer",
+        "Technical Service",
+        "DHK",
+        "svc_mgr",
+        None,
+    ),
+    (
+        "svc_eng3",
+        "Masud",
+        "Parvez",
+        "Service Engineer",
+        "Technical Service",
+        "DHK",
+        "svc_mgr",
+        None,
+    ),
+    (
+        "svc_coord",
+        "Farzana",
+        "Yasmin",
+        "Service Coordinator",
+        "Technical Service",
+        "DHK",
+        "svc_mgr",
+        None,
+    ),
+    (
+        "wh_mgr",
+        "Anwar",
+        "Hossain",
+        "Warehouse Manager",
+        "Spare Parts & Warehouse",
+        "DHK",
+        "cm",
+        None,
+    ),
+    (
+        "store1",
+        "Kamrul",
+        "Islam",
+        "Storekeeper",
+        "Spare Parts & Warehouse",
+        "DHK",
+        "wh_mgr",
+        None,
+    ),
+    (
+        "store2",
         "Delwar",
         "Hossain",
-        "Branch Accounts Officer",
+        "Storekeeper",
+        "Spare Parts & Warehouse",
+        "DHK",
+        "wh_mgr",
+        None,
+    ),
+    (
+        "fin_mgr",
+        "Nasrin",
+        "Sultana",
+        "Finance Manager",
         "Finance & Accounts",
-        "CTG",
-        "ctg_bm",
-        "head_fin",
+        "DHK",
+        "cm",
+        "fin_ctrl",
     ),
-    (
-        "ctg_hr",
-        "Nusrat",
-        "Jahan",
-        "Admin & HR Officer",
-        "Human Resources",
-        "CTG",
-        "ctg_bm",
-        "head_hr",
-    ),
-    (
-        "ctg_ops",
-        "Saiful",
-        "Islam",
-        "Operations Supervisor",
-        "Operations",
-        "CTG",
-        "ctg_bm",
-        "head_ops",
-    ),
-    ("ctg_op1", "Jamal", "Uddin", "Operations Assistant", "Operations", "CTG", "ctg_ops", None),
-    ("ctg_op2", "Rina", "Das", "Operations Assistant", "Operations", "CTG", "ctg_ops", None),
-    # Sylhet branch.
-    ("syl_bm", "Anwar", "Hossain", "Branch Manager", "Management", "SYL", "md", None),
-    ("syl_sm", "Sharmin", "Nahar", "Branch Sales Manager", "Sales", "SYL", "syl_bm", "head_sales"),
-    ("syl_se1", "Mamun", "Mia", "Sales Executive", "Sales", "SYL", "syl_sm", None),
-    ("syl_se2", "Poly", "Rani", "Sales Executive", "Sales", "SYL", "syl_sm", None),
-    (
-        "syl_acc",
-        "Kawsar",
-        "Ahmed",
-        "Branch Accounts Officer",
-        "Finance & Accounts",
-        "SYL",
-        "syl_bm",
-        "head_fin",
-    ),
-    (
-        "syl_ops",
-        "Babul",
-        "Mia",
-        "Operations Supervisor",
-        "Operations",
-        "SYL",
-        "syl_bm",
-        "head_ops",
-    ),
-    ("syl_op1", "Ripon", "Das", "Operations Assistant", "Operations", "SYL", "syl_ops", None),
+    ("acct1", "Ruma", "Begum", "Accountant", "Finance & Accounts", "DHK", "fin_mgr", None),
+    ("acct2", "Jahid", "Hasan", "Accounts Officer", "Finance & Accounts", "DHK", "fin_mgr", None),
+    ("hr_mgr", "Arif", "Hossain", "HR & Admin Manager", "HR & Admin", "DHK", "cm", None),
+    ("hr_off", "Lima", "Khatun", "HR Officer", "HR & Admin", "DHK", "hr_mgr", None),
+    ("admin_off", "Sabbir", "Alam", "Admin Officer", "HR & Admin", "DHK", "hr_mgr", None),
+    ("it", "Imran", "Kabir", "IT Officer", "IT", "DHK", "cm", None),
+    # Chittagong Sales Office: sales only; the executives have a dotted line to Dhaka's head
+    # of sales.
+    ("ctg_bm", "Mahbub", "Alam", "Branch Manager", "Sales", "CTG", "cm", None),
+    ("csales1", "Shirin", "Akter", "Sales Executive", "Sales", "CTG", "ctg_bm", "sales_head"),
+    ("csales2", "Habib", "Rahman", "Sales Executive", "Sales", "CTG", "ctg_bm", "sales_head"),
+    ("csales3", "Tania", "Sarker", "Sales Executive", "Sales", "CTG", "ctg_bm", "sales_head"),
+    ("ctg_coord", "Jamal", "Uddin", "Sales Coordinator", "Sales", "CTG", "ctg_bm", None),
 )
 
 # Sign-in accounts: (email local part, person key or None, access levels besides Employee).
+# A row without a person is not an employee: ``Owner`` makes it the Owner (PO, 2026-12-19, same
+# code path as ``manage.py assign_owner``), no level makes it the Administrator.
 ACCOUNTS: tuple[tuple[str, str | None, tuple[str, ...]], ...] = (
+    ("shamsul", None, ("Owner",)),  # the Product Owner: everything, no employee record
     ("admin", None, ()),  # installation management only (Administrator)
     ("chairman", "chairman", ("Management",)),
     ("md", "md", ("Management", "Line Manager")),
-    ("hr.head", "head_hr", ("HR Manager", "Department Head", "Line Manager")),
-    ("hr.officer", "hr_officer", ("HR Officer",)),
-    ("sales.head", "head_sales", ("Department Head", "Line Manager")),
-    ("ho.sales", "ho_sales1", ()),
+    ("intl.sales", "intl", ("Department Head", "Sales Setup", "Line Manager")),
+    ("finance.controller", "fin_ctrl", ("Department Head", "Line Manager")),
+    ("country.manager", "cm", ("Branch Manager", "Line Manager")),
+    ("sales.head", "sales_head", ("Sales Manager", "Line Manager")),
+    ("dhaka.sales", "dsales1", ("Sales Executive",)),
+    ("service.manager", "svc_mgr", ("Department Head", "Line Manager")),
+    # Escalation test: Sohel Rana reports to Habibur Rahman (Senior Service Engineer), who has NO
+    # account, so Sohel's leave goes up to Habibur's manager, service.manager (BR-61).
+    ("service.engineer", "svc_eng1", ()),
+    ("warehouse", "wh_mgr", ("Department Head", "Line Manager")),
+    ("store", "store1", ()),  # his manager (warehouse) has an account
+    ("finance", "fin_mgr", ("Finance Officer", "Line Manager")),
+    ("accounts", "acct1", ("Payroll Officer",)),
+    ("hr.head", "hr_mgr", ("HR Manager", "Department Head", "Line Manager")),
+    ("hr.officer", "hr_off", ("HR Officer",)),
+    ("it", "it", ("Department Head", "Line Manager")),
     ("ctg.manager", "ctg_bm", ("Branch Manager", "Line Manager")),
-    ("ctg.salesmanager", "ctg_sm", ("Line Manager",)),
-    ("ctg.sales", "ctg_se1", ()),
-    ("ctg.supervisor", "ctg_ops", ("Line Manager",)),
-    ("ctg.ops", "ctg_op1", ()),
-    ("syl.manager", "syl_bm", ("Branch Manager", "Line Manager")),
-    ("syl.salesmanager", "syl_sm", ("Line Manager",)),
-    ("syl.sales", "syl_se1", ()),
-    # Escalation test: Ripon reports to Babul Mia (Operations Supervisor), who has NO account, so
-    # Ripon's leave goes up to Babul's manager, syl.manager (BR-61).
-    ("syl.ops", "syl_op1", ()),
+    ("ctg.sales", "csales1", ("Sales Executive",)),
 )
+
+
+def _display(local: str, levels: tuple[str, ...]) -> str:
+    return local.capitalize() if "Owner" in levels else "Administrator"
 
 
 def _password() -> str:
@@ -285,7 +526,7 @@ def _password() -> str:
 
 
 class Command(BaseCommand):
-    help = "Create the Meghna demo company (development and test databases only, empty database)."
+    help = "Create the ZOJE demo company (development and test databases only, empty database)."
 
     def add_arguments(self, parser: CommandParser) -> None:
         parser.add_argument(
@@ -310,14 +551,20 @@ class Command(BaseCommand):
         target.chmod(0o600)
         self.stdout.write(
             f"Created {len(PEOPLE)} employees in 3 branches and {len(lines)} accounts; "
-            f"passwords in {target}."
+            f"passwords in {target}. Salaries exist for the Bangladesh offices only: the China "
+            "Head Office staff are not on the Bangladesh payroll."
         )
 
     def _seed(self) -> list[tuple[str, str]]:
         if organization() is None:
             create_organization(
                 {
-                    "name": "Meghna Trading Ltd.",
+                    "name": "ZOJE",
+                    "legal_name": "ZOJE Sewing Machine Co., Ltd.",
+                    # Fictional contact details for the printed letterhead.
+                    "address": "Plot 14, Tejgaon Industrial Area, Dhaka 1208",
+                    "phone": "+880 2 5500 0100",
+                    "email": "info@zoje.test",
                     "country": "BD",
                     "base_currency": "BDT",
                     "timezone": "Asia/Dhaka",
@@ -329,21 +576,42 @@ class Command(BaseCommand):
         departments = {"Management": top}
         for name, code in (
             ("Sales", "SAL"),
+            ("Technical Service", "SVC"),
+            ("Spare Parts & Warehouse", "WH"),
             ("Finance & Accounts", "FIN"),
-            ("Human Resources", "HR"),
-            ("Operations", "OPS"),
+            ("HR & Admin", "HR"),
             ("IT", "IT"),
         ):
             departments[name] = create_department({"name": name, "code": code, "parent_id": top.pk})
         branches = {
-            "HO": create_branch(
-                {"name": "Head Office", "code": "HO", "city": "Dhaka", "country": "BD"}
+            "CN": create_branch(
+                {
+                    "name": "China Head Office",
+                    "code": "CN",
+                    "city": "Taizhou",
+                    "country": "CN",
+                    "address": "Head office, Taizhou, Zhejiang (demo address)",
+                }
+            ),
+            "DHK": create_branch(
+                {
+                    "name": "Dhaka Office",
+                    "code": "DHK",
+                    "city": "Dhaka",
+                    "country": "BD",
+                    "address": "Plot 14, Tejgaon Industrial Area, Dhaka 1208",
+                    "phone": "+880 2 5500 0100",
+                }
             ),
             "CTG": create_branch(
-                {"name": "Chittagong Branch", "code": "CTG", "city": "Chattogram", "country": "BD"}
-            ),
-            "SYL": create_branch(
-                {"name": "Sylhet Branch", "code": "SYL", "city": "Sylhet", "country": "BD"}
+                {
+                    "name": "Chittagong Sales Office",
+                    "code": "CTG",
+                    "city": "Chattogram",
+                    "country": "BD",
+                    "address": "House 22, Road 3, Agrabad C/A, Chattogram 4100",
+                    "phone": "+880 31 250 0200",
+                }
             ),
         }
         people: dict[str, Any] = {}
@@ -362,18 +630,20 @@ class Command(BaseCommand):
                     "joined_on": (joined + dt.timedelta(days=37 * index)).isoformat(),
                 }
             )
-        # Heads: the Chairman heads Management, each head office head their function; branch
-        # managers head their branch and the Managing Director heads the head office.
+        # Heads: the Chairman heads Management and each department has a head of its function;
+        # the Managing Director heads the China Head Office, the country manager the Dhaka
+        # Office and the branch manager the Chittagong Sales Office.
         update_department(top.pk, {"head_id": people["chairman"].pk})
         for dept, key in (
-            ("Sales", "head_sales"),
-            ("Finance & Accounts", "head_fin"),
-            ("Human Resources", "head_hr"),
-            ("Operations", "head_ops"),
-            ("IT", "head_it"),
+            ("Sales", "intl"),
+            ("Technical Service", "svc_mgr"),
+            ("Spare Parts & Warehouse", "wh_mgr"),
+            ("Finance & Accounts", "fin_ctrl"),
+            ("HR & Admin", "hr_mgr"),
+            ("IT", "it"),
         ):
             update_department(departments[dept].pk, {"head_id": people[key].pk})
-        for place, key in (("HO", "md"), ("CTG", "ctg_bm"), ("SYL", "syl_bm")):
+        for place, key in (("CN", "md"), ("DHK", "cm"), ("CTG", "ctg_bm")):
             update_branch(branches[place].pk, {"head_id": people[key].pk})
 
         roles: dict[str, Role] = {}
@@ -390,15 +660,17 @@ class Command(BaseCommand):
             person = people[person_key] if person_key else None
             user = User.objects.create(
                 email=f"{local}@{DOMAIN}",
-                display_name=person.full_name if person else "Administrator",
+                display_name=person.full_name if person else _display(local, levels),
                 employee=person,
                 password=hash_password(password),
             )
-            names = ("Employee", *levels) if person else ()
-            for name in names:
-                UserRole.objects.create(user=user, role=roles[name])
-            if person is None:
+            if person is None and "Owner" in levels:
+                assign_owner_as_system(user.email)  # same code path as manage.py assign_owner
+            elif person is None:
                 UserRole.objects.create(user=user, role=administrator_role())
+            else:
+                for name in ("Employee", *levels):
+                    UserRole.objects.create(user=user, role=roles[name])
             forget(user)
             created.append((user.email, password))
         if "seed_demo_leave" in get_commands():
@@ -410,4 +682,20 @@ class Command(BaseCommand):
             call_command("seed_demo_hr", stdout=self.stdout)
         if "seed_demo_attendance" in get_commands():
             call_command("seed_demo_attendance", stdout=self.stdout)
+        if "seed_demo_payroll" in get_commands():
+            call_command("seed_demo_payroll", stdout=self.stdout)
+        for command in (
+            "seed_demo_requisitions",
+            "seed_demo_finance",
+            "seed_demo_sales",
+            "seed_demo_tasks",
+            "seed_demo_projects",
+            "seed_demo_forms",
+            "seed_demo_announcements",
+            "seed_demo_messaging",
+            "seed_demo_documents",
+            "seed_demo_calendar",
+        ):
+            if command in get_commands():
+                call_command(command, stdout=self.stdout)
         return created

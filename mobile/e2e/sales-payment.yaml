@@ -1,0 +1,164 @@
+# Sales (Phase 6): the salesperson opens the invoice that sales-quotation-to-invoice.yaml issued,
+# records a partial payment (the invoice becomes Partly paid), then the balance (Paid), and finds the
+# invoice on its customer. Run by scripts/e2e-mobile.sh after that flow.
+# Env: SERVER, HOST, EMAIL and PASSWORD (the salesperson).
+appId: dev.orgflow.mobile
+---
+- launchApp:
+    clearState: true
+- runFlow: connect-and-sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: "section-profile"
+    timeout: 20000
+# Home lists no overdue invoice: the one issued today is not late.
+- assertNotVisible:
+    id: "home-overdue"
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: "section-profile"
+      - extendedWaitUntil:
+          visible:
+            id: "me"
+          timeout: 5000
+- scrollUntilVisible:
+    element:
+      id: "open-invoices"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "open-invoices"
+- extendedWaitUntil:
+    visible:
+      id: "invoices"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "INV-.* · Maestro Buyer"
+    timeout: 15000
+- takeScreenshot: sales-10-invoices
+- tapOn: "INV-.* · Maestro Buyer"
+- extendedWaitUntil:
+    visible:
+      id: "invoice"
+    timeout: 15000
+# A partial payment of 1000.
+- scrollUntilVisible:
+    element:
+      id: "invoice-pay"
+    direction: UP
+    timeout: 10000
+- tapOn:
+    id: "invoice-pay"
+- extendedWaitUntil:
+    visible:
+      id: "payment-amount"
+    timeout: 10000
+- assertVisible: "Balance due: BDT 2,800.00.*"
+- tapOn:
+    id: "payment-amount"
+- eraseText: 10
+- inputText: "1000"
+- hideKeyboard
+- tapOn:
+    id: "payment-reference"
+- inputText: "MAESTRO-1"
+- hideKeyboard
+- takeScreenshot: sales-11-payment
+- tapOn:
+    id: "payment-confirm"
+- extendedWaitUntil:
+    visible: "Partly paid"
+    timeout: 15000
+# The balance is prefilled: 1,800.
+- scrollUntilVisible:
+    element:
+      id: "invoice-pay"
+    direction: UP
+    timeout: 10000
+- tapOn:
+    id: "invoice-pay"
+- extendedWaitUntil:
+    visible:
+      id: "payment-amount"
+    timeout: 10000
+- assertVisible: "Balance due: BDT 1,800.00.*"
+- tapOn:
+    id: "payment-confirm"
+- extendedWaitUntil:
+    visible:
+      id: "invoice-copy"
+    timeout: 15000
+- extendedWaitUntil:
+    notVisible:
+      id: "invoice-pay"
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: "invoice-balance"
+    direction: DOWN
+    timeout: 10000
+- assertVisible: "Balance due: BDT 0.00"
+- takeScreenshot: sales-12-paid
+# A payment is reversed with a reason (the server runs as the application's database role, which
+# cannot update a payment row), then the balance is paid again.
+- scrollUntilVisible:
+    element:
+      text: "Reverse"
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    text: "Reverse"
+    index: 0
+- extendedWaitUntil:
+    visible:
+      id: "invoice-confirm-reverse-text"
+    timeout: 10000
+- tapOn:
+    id: "invoice-confirm-reverse-text"
+- inputText: "Wrong customer"
+- hideKeyboard
+- tapOn:
+    id: "invoice-confirm-reverse-confirm"
+- scrollUntilVisible:
+    element:
+      id: "invoice-pay"
+    direction: UP
+    timeout: 15000
+# The invoice reloads after the reversal: wait for the status instead of reading it at once.
+- extendedWaitUntil:
+    visible: "Partly paid"
+    timeout: 15000
+- tapOn:
+    id: "invoice-pay"
+- extendedWaitUntil:
+    visible:
+      id: "payment-amount"
+    timeout: 10000
+- tapOn:
+    id: "payment-confirm"
+- extendedWaitUntil:
+    notVisible:
+      id: "invoice-pay"
+    timeout: 15000
+- takeScreenshot: sales-12b-reversed-and-paid
+# The customer shows nothing owed.
+- scrollUntilVisible:
+    element:
+      id: "invoice-customer"
+    direction: UP
+    timeout: 10000
+- tapOn:
+    id: "invoice-customer"
+- extendedWaitUntil:
+    visible:
+      id: "party"
+    timeout: 15000
+- tapOn:
+    id: "party-tab-sales"
+- extendedWaitUntil:
+    visible:
+      id: "owed-none"
+    timeout: 15000
+- takeScreenshot: sales-13-customer

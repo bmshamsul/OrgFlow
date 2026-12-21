@@ -17,6 +17,11 @@ pytest_plugins = [
     "tests.leave_world",  # fixtures: lw, files_dir, fixed_clock
     "tests.hr_world",  # fixture: hw
     "tests.attendance_world",  # fixture: aw
+    "tests.pay_world",  # fixture: pw
+    "tests.p4_world",  # fixture: p4 (Phase 4 modules enabled)
+    "tests.fin_world",  # fixture: fw (Finance enabled)
+    "tests.sales_world",  # fixture: sw (Sales enabled)
+    "tests.comm_world",  # fixture: cw (Announcements, Messaging, Documents, Calendar enabled)
 ]
 
 

@@ -20,6 +20,7 @@ from orgflow.modules.accounts import roles as svc
 from orgflow.modules.accounts.authorization import (
     administrator_role,
     management_problems,
+    owner_role,
     resolve,
     sync_permissions,
     users_holding,
@@ -488,7 +489,16 @@ def test_each_role_event_audits_once_and_rolled_back_changes_none(w: World) -> N
 
 def test_new_module_permissions_change_no_grant(w: World, registry: ModuleRegistry) -> None:
     custom = make_role("Custom", (VIEW, "department"))
-    snapshot = sorted(RolePermission.objects.values_list("role_id", "permission__code", "scope"))
+
+    def grants() -> list[Any]:
+        # The Owner role is the one role that does gain every new permission (checked below).
+        return sorted(
+            RolePermission.objects.exclude(role__system_key="owner").values_list(
+                "role_id", "permission__code", "scope"
+            )
+        )
+
+    snapshot = grants()
     upgraded = ModuleRegistry(
         [
             *registry,
@@ -507,11 +517,9 @@ def test_new_module_permissions_change_no_grant(w: World, registry: ModuleRegist
     ):
         sync_permissions(upgraded)
         assert Permission.objects.filter(code="newpay.run.view").exists()
-        assert (
-            sorted(RolePermission.objects.values_list("role_id", "permission__code", "scope"))
-            == snapshot
-        )
+        assert grants() == snapshot
         assert w.scope("dan", "newpay.run.view").empty
+        assert owner_role().grants.filter(permission__code="newpay.run.view").exists()
     assert custom.grants.count() == 1
 
 

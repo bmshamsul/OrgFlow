@@ -55,6 +55,7 @@ import {
 import { can, moduleOn } from "../permissions";
 import { useSession } from "../session";
 import { t } from "../strings";
+import { OrganizationTabs } from "../components/SectionTabs";
 
 // --- departments ---------------------------------------------------------------------------------
 
@@ -231,6 +232,7 @@ export function DepartmentsPage() {
         ) : undefined
       }
     >
+      <OrganizationTabs />
       {manage ? (
         <div className="toolbar toolbar-plain">
           <Switch
@@ -379,6 +381,7 @@ export function BranchesPage() {
         ) : undefined
       }
     >
+      <OrganizationTabs />
       {manage ? (
         <div className="toolbar toolbar-plain">
           <Switch

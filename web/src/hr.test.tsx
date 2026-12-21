@@ -4,15 +4,27 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { useState } from "react";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
+import { MyHr, MyHrRoute } from "./pages/MyHr";
+import { ToastProvider } from "./components/Toast";
 import type { Me } from "@orgflow/api-client";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { DynamicField } from "./components/DynamicField";
 import type { DraftValue, HrFieldDef } from "./hrData";
 import { SessionProvider } from "./session";
 import { isoDate } from "./leaveData";
-import { ADMIN, csrf, meHandler, page, renderApp, server, startMockServer } from "./test-utils";
+import {
+  ADMIN,
+  csrf,
+  meHandler,
+  page,
+  renderApp,
+  server,
+  startMockServer,
+  findNav,
+  reaching,
+} from "./test-utils";
 
 startMockServer();
 
@@ -153,6 +165,25 @@ const named = (text: string) => new RegExp(`^${text.replace(/\s+/g, "\\s*")}$`);
 const shown = () => screen.getByTestId("value").textContent;
 
 // --- the renderer ---------------------------------------------------------------------------------
+
+/** The HR record page itself (a linked account reaches it inside My profile; /my-hr redirects). */
+function renderMyHr(path: string) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <SessionProvider>
+        <MemoryRouter initialEntries={[path]}>
+          <ToastProvider>
+            <Routes>
+              <Route path="/my-hr" element={<MyHr />} />
+              <Route path="/employees/:id" element={<p>Own profile</p>} />
+            </Routes>
+          </ToastProvider>
+        </MemoryRouter>
+      </SessionProvider>
+    </QueryClientProvider>,
+  );
+}
 
 describe("DynamicField", () => {
   it.each([
@@ -364,16 +395,16 @@ function settingsHandlers(fields: HrFieldDef[], sections = [SECTION, EMPLOYMENT]
 }
 
 describe("navigation", () => {
-  it("offers HR settings and My HR record only while HR is on and the person may use them", async () => {
+  it("offers HR settings; a linked person reaches their HR record through My profile, not the menu", async () => {
     server.use(
-      meHandler(hrMe(["hr.field.manage"])),
+      meHandler(reaching(hrMe(["hr.field.manage"]))),
       csrf,
       http.get("*/api/v1/employees", () => page([])),
     );
     renderApp("/");
-    const nav = await screen.findByRole("navigation", { name: "Main navigation" });
+    const nav = await findNav();
     expect(within(nav).getByRole("link", { name: "HR settings" })).toBeTruthy();
-    expect(within(nav).getByRole("link", { name: "My HR record" })).toBeTruthy();
+    expect(within(nav).queryByRole("link", { name: "My HR record" })).toBeNull();
   });
 
   it("shows neither when the HR module is off", async () => {
@@ -385,7 +416,7 @@ describe("navigation", () => {
       http.get("*/api/v1/employees", () => page([])),
     );
     renderApp("/");
-    const nav = await screen.findByRole("navigation", { name: "Main navigation" });
+    const nav = await findNav();
     expect(within(nav).queryByRole("link", { name: "HR settings" })).toBeNull();
     expect(within(nav).queryByRole("link", { name: "My HR record" })).toBeNull();
   });
@@ -497,7 +528,9 @@ describe("HR field settings", () => {
     expect(within(preview).getByRole("radio", { name: "B+" })).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("switch", { name: "Required" }));
     fireEvent.click(within(dialog).getByRole("switch", { name: "Show when adding an employee" }));
-    fireEvent.click(within(dialog).getByRole("switch", { name: "Employee can edit" }));
+    fireEvent.click(
+      within(dialog).getByRole("switch", { name: "The employee can change this at any time" }),
+    );
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(calls).toHaveLength(1));
     expect(calls[0]?.body).toMatchObject({
@@ -621,7 +654,38 @@ describe("document types and onboarding templates", () => {
     fireEvent.click(within(dialog).getByRole("switch", { name: "Needs an expiry date" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(calls).toHaveLength(1));
-    expect(calls[0]).toEqual({ name: "Contract", private: true, requires_expiry: true });
+    expect(calls[0]).toEqual({
+      name: "Contract",
+      private: true,
+      requires_expiry: true,
+      required: false,
+    });
+  });
+
+  it("marks a document type as required of every employee", async () => {
+    const calls: unknown[] = [];
+    settingsHandlers([]);
+    server.use(
+      meHandler(admin),
+      http.get("*/api/v1/hr/document-types", () => HttpResponse.json([])),
+      http.post("*/api/v1/hr/document-types", async ({ request }) => {
+        calls.push(await request.json());
+        return HttpResponse.json({ id: "t2" }, { status: 201 });
+      }),
+    );
+    await openTab("Document types");
+    fireEvent.click(await screen.findByRole("button", { name: "Add document type" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add document type" });
+    fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: "Education" } });
+    fireEvent.click(within(dialog).getByRole("switch", { name: "Required of every employee" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]).toEqual({
+      name: "Education",
+      private: false,
+      requires_expiry: false,
+      required: true,
+    });
   });
 
   it("builds an onboarding template with an assignee rule and a due offset", async () => {
@@ -672,6 +736,8 @@ describe("document types and onboarding templates", () => {
       target: { value: "Managers" },
     });
     fireEvent.click(within(dialog).getByRole("button", { name: "Add task" }));
+    expect(within(dialog).getByRole("button", { name: "Bold" })).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Bulleted list" })).toBeTruthy();
     fireEvent.change(within(dialog).getByLabelText("Task 1 title"), {
       target: { value: "Set goals" },
     });
@@ -692,6 +758,7 @@ describe("document types and onboarding templates", () => {
           description: "",
           assignee_rule: "line_manager",
           due_offset_days: 14,
+          kind: "manual",
         },
       ],
     });
@@ -1425,12 +1492,45 @@ describe("onboarding tab", () => {
     expect(within(section).getByText("HR team")).toBeTruthy();
   });
 
+  it("shows a formatted task description and keeps HTML-looking text literal", async () => {
+    arrange([
+      checklist([
+        task({ description: "Collect the **signed** form\n\n- ID copy\n- Photo" }),
+        task({ id: "k2", title: "Second", description: "<b>not bold</b>" }),
+      ]),
+    ]);
+    renderApp("/employees/e1?tab=onboarding");
+    const section = await screen.findByRole("region", { name: "Standard onboarding" });
+    expect(section.querySelector("strong")?.textContent).toBe("Order laptop");
+    expect(within(section).getByText("signed").tagName).toBe("STRONG");
+    expect(
+      within(section)
+        .getAllByRole("listitem")
+        .some((li) => li.textContent === "Photo"),
+    ).toBe(true);
+    expect(within(section).getByText("<b>not bold</b>")).toBeTruthy();
+    expect(section.querySelector("b")).toBeNull();
+  });
+
   it("marks a task done", async () => {
     const calls = arrange([checklist([task({})])]);
     renderApp("/employees/e1?tab=onboarding");
     fireEvent.click(await screen.findByRole("button", { name: "Mark Order laptop done" }));
+    const dialog = await screen.findByRole("dialog", { name: "Mark Order laptop done" });
+    // A plain task needs a short note: nothing is sent without one.
+    fireEvent.click(within(dialog).getByRole("button", { name: "Mark done" }));
+    expect(await within(dialog).findByText("Say briefly what was done.")).toBeTruthy();
+    expect(calls).toHaveLength(0);
+    fireEvent.change(within(dialog).getByLabelText("What was done"), {
+      target: { value: "Laptop handed over" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Mark done" }));
     await waitFor(() => expect(calls).toHaveLength(1));
-    expect(calls[0]).toEqual({ method: "PATCH", path: "k1", body: { done: true } });
+    expect(calls[0]).toEqual({
+      method: "PATCH",
+      path: "k1",
+      body: { done: true, note: "Laptop handed over" },
+    });
     expect(await screen.findByText("Task updated")).toBeTruthy();
   });
 
@@ -1495,6 +1595,34 @@ describe("onboarding tab", () => {
 
 describe("My HR record", () => {
   const me = hrMe([]);
+  const ownContact = http.get("*/api/v1/me/contact", () =>
+    HttpResponse.json({ personal_email: "a@home.test", personal_phone: "" }),
+  );
+  beforeEach(() => server.use(ownContact));
+
+  it("lets the person change their own personal email and phone", async () => {
+    const bodies: unknown[] = [];
+    server.use(
+      meHandler(me),
+      csrf,
+      http.get("*/api/v1/employees", () => page([])),
+      http.get("*/api/v1/hr/me/profile", () => HttpResponse.json(profile([]))),
+      http.patch("*/api/v1/me/contact", async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json({ personal_email: "b@home.test", personal_phone: "" });
+      }),
+    );
+    renderMyHr("/my-hr");
+    await screen.findByText("a@home.test");
+    fireEvent.click(await screen.findByRole("button", { name: /Edit\s*Personal contact/ }));
+    const email = screen.getByLabelText("Personal email");
+    fireEvent.change(email, { target: { value: "b@home.test" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).toEqual({ personal_email: "b@home.test", personal_phone: "" });
+    await screen.findByText("Saved.");
+  });
+
   const mine = (fields: ReturnType<typeof item>[]) => profile([{ section: SECTION, fields }]);
 
   it("shows the person's own private values and lets them edit only what is allowed", async () => {
@@ -1527,7 +1655,7 @@ describe("My HR record", () => {
         );
       }),
     );
-    renderApp("/my-hr");
+    renderMyHr("/my-hr");
     expect(await screen.findByRole("heading", { name: "My HR record" })).toBeTruthy();
     const nid = (await screen.findByText("National ID number")).closest(
       ".detail-row",
@@ -1589,7 +1717,7 @@ describe("My HR record", () => {
         HttpResponse.json({ id: "k1", done_at: "2026-12-14T08:00:00Z" }),
       ),
     );
-    renderApp("/my-hr");
+    renderMyHr("/my-hr");
     fireEvent.click(await screen.findByRole("tab", { name: "Documents" }));
     expect(await screen.findByText("Offer letter")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Add document" })).toBeNull();
@@ -1607,7 +1735,7 @@ describe("My HR record", () => {
       meHandler(noTasks),
       http.get("*/api/v1/employees", () => page([])),
     );
-    renderApp("/my-hr");
+    renderMyHr("/my-hr");
     await waitFor(() => expect(screen.queryByRole("heading", { name: "My HR record" })).toBeNull());
   });
 
@@ -1653,7 +1781,7 @@ describe("My HR record", () => {
       ),
       http.get("*/api/v1/hr/me/onboarding/tasks", () => HttpResponse.json([task])),
     );
-    renderApp("/my-hr?tab=tasks");
+    renderMyHr("/my-hr?tab=tasks");
     expect(await screen.findByText("Prepare laptop")).toBeTruthy();
     expect(screen.getByRole("tab", { name: "My tasks", selected: true })).toBeTruthy();
   });
@@ -1724,8 +1852,32 @@ describe("expiring documents on Home", () => {
       }),
     );
     renderApp("/");
-    await screen.findByRole("navigation", { name: "Main navigation" });
+    await findNav();
     expect(screen.queryByText("Documents expiring soon")).toBeNull();
     expect(asked).toBe(0);
+  });
+});
+
+describe("one profile", () => {
+  it("sends /my-hr to the own profile and keeps the tasks tab", async () => {
+    server.use(meHandler(hrMe(["hr.profile.view"])), csrf);
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    function Where() {
+      const loc = useLocation();
+      return <p>{`at ${loc.pathname}${loc.search}`}</p>;
+    }
+    render(
+      <QueryClientProvider client={queryClient}>
+        <SessionProvider>
+          <MemoryRouter initialEntries={["/my-hr?tab=tasks"]}>
+            <Routes>
+              <Route path="/my-hr" element={<MyHrRoute />} />
+              <Route path="/employees/:id" element={<Where />} />
+            </Routes>
+          </MemoryRouter>
+        </SessionProvider>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText("at /employees/e1?tab=mytasks")).toBeTruthy();
   });
 });

@@ -1,6 +1,7 @@
 import {
   branchesList,
   organizationGet,
+  permissionsList,
   referenceData,
   rolesList,
   type ReferenceData,
@@ -10,6 +11,7 @@ import {
   usersList,
   type Branch,
   type Department,
+  type Permission,
   type Employee,
   type User,
 } from "@orgflow/api-client";
@@ -30,6 +32,17 @@ async function all<T>(
     const result = await load(page);
     rows.push(...result.results);
     if (rows.length >= result.count || result.results.length === 0) break;
+  }
+  return rows;
+}
+
+/** Every registered permission (there are more than one page of them). */
+export async function loadAllPermissions() {
+  const rows: Permission[] = [];
+  for (let page = 1; page < 20; page += 1) {
+    const result = await call(permissionsList({ query: { page, page_size: 100 } }));
+    rows.push(...result.results);
+    if (result.results.length < 100 || rows.length >= result.count) break;
   }
   return rows;
 }
@@ -223,9 +236,10 @@ export function timezoneOptions(zones: string[] | undefined): ComboOption[] {
   );
 }
 
-export const roleOptions = (roles: Role[] | undefined): ComboOption[] =>
+/** The Owner level is offered only to an Owner (``allowOwner``); the server enforces it too. */
+export const roleOptions = (roles: Role[] | undefined, allowOwner = false): ComboOption[] =>
   (roles ?? [])
-    .filter((r) => r.is_active)
+    .filter((r) => r.is_active && (allowOwner || r.system_key !== "owner"))
     .map((r) => ({ value: r.id, label: r.name, detail: r.description || undefined }));
 
 export const branchOptions = (branches: Branch[] | undefined): ComboOption[] =>

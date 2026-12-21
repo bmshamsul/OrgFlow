@@ -26,5 +26,9 @@ MANIFEST = ModuleManifest(
             "Change an employee's department or branch.",
             category="management",
         ),
+        PermissionSpec(
+            "people.report.view",
+            "View the employee report (headcount, joiners and leavers) for people in scope.",
+        ),
     ),
 )

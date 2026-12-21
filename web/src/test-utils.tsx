@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { MemoryRouter } from "react-router";
@@ -86,6 +86,10 @@ export const server = setupServer(
   http.get("*/api/v1/employees/manager-suggestions", () =>
     HttpResponse.json({ line: [], dotted_line: [], recommended: null }),
   ),
+  // Notes about a person: nobody may read them unless a test says so.
+  http.get("*/api/v1/hr/employees/:id/notes/rights", () =>
+    HttpResponse.json({ can_read: false, can_add: false }),
+  ),
   systemInfo,
   emptyPage("audit-entries"),
   emptyPage("departments"),
@@ -135,6 +139,7 @@ export const ADMIN: Me = {
     weekly_off_days: [],
   },
   minimum_app_version: "0.0.0",
+  files_max_bytes: 100 * 1024 * 1024,
 };
 
 export const meHandler = (me: Me | null) =>
@@ -222,3 +227,18 @@ export const background = (unread = 0, pending = 0) => [
 ];
 
 export const APPLY = { "leave.application.apply": ["own"] };
+
+/** The main navigation with every group opened (groups start closed unless they hold the page). */
+export async function findNav(): Promise<HTMLElement> {
+  const nav = await screen.findByRole("navigation", { name: "Main navigation" });
+  for (const toggle of within(nav).queryAllByRole("button", { expanded: false })) {
+    fireEvent.click(toggle);
+  }
+  return nav;
+}
+
+/** The same person, also allowed to see other people (their menu is the full one, not the short one). */
+export const reaching = (me: Me, scope = "reports"): Me => ({
+  ...me,
+  permissions: { ...me.permissions, "people.employee.view": [scope] },
+});

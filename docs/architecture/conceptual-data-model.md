@@ -138,12 +138,10 @@ need PO input), `LeaveApplication(employee_id, type, start, end, days, status, a
 - `SalaryStructure` + `SalaryComponent(kind: earning|deduction, calc: fixed|percent)`.
 - `EmployeeSalary(employee_id, structure_id, basic, effective_from)` (history by effective date).
 - `PayPeriod`, `PayrollRun(period, status: draft|calculated|finalized)`, `PayrollRunLine(employee_id, ...)`,
-  `PayrollLineItem(component, amount)`, `Payslip(run_line_id, file_id?)`.
-- `AttendanceInput(employee_id, period/date, days_worked, absent, late..., source: attendance|excel|csv|manual,
-  import_batch_id?)` is Payroll's own table. The Attendance module never writes to it; the `attendance-module`
+  `PayrollLineItem(component, amount)`, `Payslip(run_line_id, file_id?)`. A run line also keeps the person's code, name, job title, department and branch of that month.
+- `AttendanceInput(employee_id, period, present/absent/unpaid-leave days, overtime hours, late count, source: manual|import|attendance)` is Payroll's own table (`attendance` means "the OrgFlow modules": Attendance and Leave through providers). The Attendance module never writes to it; the `attendance-module`
   provider copies/reads through Attendance's interface when Attendance is enabled.
-- `ImportTemplate(name, column_mapping)`, `ImportBatch(file_id, status, template_id, summary)`,
-  `ImportRow(batch_id, row_no, raw, status, errors)`.
+- `ImportTemplate(name, kind, column_mapping)`, `ImportBatch(file_id, period, status, template_id, mapping, row counts, errors, preview)`. Rows are not stored: the file is kept through the files service and every row is checked again from it.
 - `PayrollRun` stores snapshots of salary and inputs used (BR-54). Finalized runs immutable (BR-55).
 
 ### Finance

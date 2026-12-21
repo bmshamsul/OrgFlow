@@ -1,0 +1,172 @@
+/* Payroll (Phase 3). Tokens and shared components come from tokens.css and app.css. */
+
+.pay-figure {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.pay-stat-row {
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+}
+.pay-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.pay-hint {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-small);
+}
+.pay-pad {
+  padding: 12px 20px;
+}
+.pay-inline-note {
+  margin-left: 8px;
+  font-size: var(--text-small);
+}
+.pay-caption {
+  caption-side: top;
+  padding: 8px 16px;
+  text-align: left;
+  color: var(--text-secondary);
+  font-size: var(--text-small);
+}
+.pay-warnings {
+  margin: 0;
+  padding: 10px 16px 10px 32px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--warning);
+  border-radius: var(--radius-card);
+  background: var(--warning-subtle);
+  color: var(--text);
+  font-size: var(--text-small);
+}
+.pay-sources {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+/* a text field in a table cell: the label is only for assistive technology */
+.pay-bare-label > label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.pay-lines-table td {
+  vertical-align: top;
+}
+.pay-lines-table .field {
+  min-width: 120px;
+}
+
+.pay-grid td.cell-num,
+.pay-run-table td.cell-num,
+.data-table td.cell-num,
+.data-table th.cell-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.data-table tfoot th,
+.data-table tfoot td {
+  border-top: 1px solid var(--border);
+  padding: 10px 16px;
+  text-align: left;
+}
+.data-table tfoot td.cell-num {
+  text-align: right;
+}
+
+/* next steps */
+.pay-steps {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pay-step {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.pay-step:last-child {
+  border-bottom: 0;
+}
+.pay-step > svg {
+  color: var(--text-muted);
+}
+.pay-step-done > svg {
+  color: var(--success);
+}
+.pay-step-text {
+  display: grid;
+  gap: 2px;
+}
+
+/* imports */
+.pay-mapping {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: 8px;
+}
+.pay-mapping legend {
+  padding: 0;
+  font-weight: 600;
+}
+.pay-template-save {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-start;
+}
+.pay-template-save .field {
+  flex: 1 1 260px;
+}
+.pay-template-save .button {
+  margin-top: 22px;
+}
+.pay-commit {
+  display: grid;
+  gap: 12px;
+  padding: 16px 20px;
+}
+.pay-preview td,
+.pay-preview th {
+  white-space: nowrap;
+}
+.pay-row-problem td {
+  background: var(--warning-subtle);
+}
+
+@media (max-width: 640px) {
+  .pay-step {
+    grid-template-columns: auto 1fr;
+  }
+  .pay-step .button {
+    grid-column: 2;
+    justify-self: start;
+  }
+  .pay-lines-table .field {
+    min-width: 96px;
+  }
+}
+
+/* Tab panels hold wide tables inside their own scrolling box: let the panel shrink to the page
+   instead of growing to the table (the grid track would otherwise follow the table's width). */
+.tabs,
+.tab-stack {
+  grid-template-columns: minmax(0, 1fr);
+}

@@ -1,0 +1,457 @@
+"""Payroll data: components, structures, salary history, periods, runs and their lines, payroll
+inputs, imports and payslips. Private: other modules use ``orgflow.modules.payroll.interface``.
+
+Money is ``Decimal(12, 2)``. A finalized run is immutable (BR-55): the services refuse changes and
+a database trigger (migration 0002) refuses them too. A run stores the inputs and the structure
+lines it used (``PayrollRun.snapshot``, BR-54), so later changes never alter a past payslip.
+"""
+
+from django.db import models
+from django.db.models.functions import Lower
+
+from orgflow.common.models import BaseModel
+
+
+class SalaryComponent(BaseModel):
+    class Kind(models.TextChoices):
+        EARNING = "earning", "Earning"
+        DEDUCTION = "deduction", "Deduction"
+
+    class Calculation(models.TextChoices):
+        FIXED = "fixed", "Fixed amount"
+        PERCENT_OF_BASIC = "percent_of_basic", "Percent of basic"
+        PER_DAY = "per_day", "Amount per payable day"
+        PER_UNPAID_DAY = "per_unpaid_day", "Per unpaid leave day"
+        PER_ABSENT_DAY = "per_absent_day", "Per absent day"
+        PER_OVERTIME_HOUR = "per_overtime_hour", "Per overtime hour"
+
+    code = models.CharField(max_length=20)
+    name = models.CharField(max_length=100)
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    calculation = models.CharField(max_length=20, choices=Calculation.choices)
+    default_amount = models.DecimalField(null=True, blank=True, max_digits=12, decimal_places=2)
+    default_percent = models.DecimalField(null=True, blank=True, max_digits=6, decimal_places=2)
+    # Reserved for the future tax phase (BR-57); nothing reads it yet.
+    taxable = models.BooleanField(default=False)
+    is_active = models.BooleanField(default=True)
+    order = models.PositiveSmallIntegerField(default=100)
+
+    class Meta:
+        ordering = ("order", "code", "id")
+        constraints = [
+            models.UniqueConstraint(Lower("code"), name="uniq_salarycomponent_code"),
+            models.UniqueConstraint(Lower("name"), name="uniq_salarycomponent_name"),
+            models.CheckConstraint(
+                condition=models.Q(kind__in=["earning", "deduction"]),
+                name="chk_salarycomponent_kind",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    calculation__in=[
+                        "fixed",
+                        "percent_of_basic",
+                        "per_day",
+                        "per_unpaid_day",
+                        "per_absent_day",
+                        "per_overtime_hour",
+                    ]
+                ),
+                name="chk_salarycomponent_calc",
+            ),
+            models.CheckConstraint(
+                condition=(models.Q(default_amount__isnull=True) | models.Q(default_amount__gte=0))
+                & (
+                    models.Q(default_percent__isnull=True)
+                    | models.Q(default_percent__gte=0, default_percent__lte=1000)
+                ),
+                name="chk_salarycomponent_values",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.code} {self.name}"
+
+
+class SalaryStructure(BaseModel):
+    name = models.CharField(max_length=100)
+    description = models.CharField(max_length=300, blank=True, default="")
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ("name", "id")
+        constraints = [models.UniqueConstraint(Lower("name"), name="uniq_salarystructure_name")]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class StructureLine(BaseModel):
+    """A component in a structure. ``amount`` or ``percent`` override the component's default."""
+
+    structure = models.ForeignKey(SalaryStructure, on_delete=models.CASCADE, related_name="lines")
+    component = models.ForeignKey(
+        SalaryComponent, on_delete=models.PROTECT, related_name="structure_lines"
+    )
+    amount = models.DecimalField(null=True, blank=True, max_digits=12, decimal_places=2)
+    percent = models.DecimalField(null=True, blank=True, max_digits=6, decimal_places=2)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["structure", "component"], name="uniq_structureline_component"
+            ),
+            models.CheckConstraint(
+                condition=(models.Q(amount__isnull=True) | models.Q(amount__gte=0))
+                & (models.Q(percent__isnull=True) | models.Q(percent__gte=0, percent__lte=1000)),
+                name="chk_structureline_values",
+            ),
+        ]
+
+
+class EmployeeSalary(BaseModel):
+    """One period of an employee's salary. The history is non-overlapping: a new record closes the
+    open one the day before it starts (BR-56: the amounts are sensitive)."""
+
+    employee = models.ForeignKey(
+        "people.Employee", on_delete=models.PROTECT, related_name="salaries"
+    )
+    structure = models.ForeignKey(
+        SalaryStructure, on_delete=models.PROTECT, related_name="salaries"
+    )
+    basic = models.DecimalField(max_digits=12, decimal_places=2)
+    effective_from = models.DateField()
+    effective_to = models.DateField(null=True, blank=True)
+    created_by = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+
+    class Meta:
+        ordering = ("-effective_from", "id")
+        indexes = [
+            models.Index(fields=["employee", "effective_from"], name="idx_empsalary_employee")
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["employee", "effective_from"], name="uniq_empsalary_start"
+            ),
+            models.UniqueConstraint(
+                fields=["employee"],
+                condition=models.Q(effective_to__isnull=True),
+                name="uniq_empsalary_one_open",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(effective_to__isnull=True)
+                | models.Q(effective_to__gte=models.F("effective_from")),
+                name="chk_empsalary_dates",
+            ),
+            models.CheckConstraint(condition=models.Q(basic__gt=0), name="chk_empsalary_basic"),
+        ]
+
+
+class SalaryOverride(BaseModel):
+    """An amount or percent for one employee that replaces the structure's value for a component
+    (or adds the component when the structure does not list it)."""
+
+    salary = models.ForeignKey(EmployeeSalary, on_delete=models.CASCADE, related_name="overrides")
+    component = models.ForeignKey(
+        SalaryComponent, on_delete=models.PROTECT, related_name="overrides"
+    )
+    amount = models.DecimalField(null=True, blank=True, max_digits=12, decimal_places=2)
+    percent = models.DecimalField(null=True, blank=True, max_digits=6, decimal_places=2)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["salary", "component"], name="uniq_salaryoverride_component"
+            ),
+            models.CheckConstraint(
+                condition=(models.Q(amount__isnull=True) | models.Q(amount__gte=0))
+                & (models.Q(percent__isnull=True) | models.Q(percent__gte=0, percent__lte=1000)),
+                name="chk_salaryoverride_values",
+            ),
+        ]
+
+
+class PayrollPeriod(BaseModel):
+    class Status(models.TextChoices):
+        OPEN = "open", "Open"
+        CALCULATED = "calculated", "Calculated"
+        FINALIZED = "finalized", "Finalized"
+
+    year = models.PositiveSmallIntegerField()
+    month = models.PositiveSmallIntegerField()
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.OPEN)
+
+    class Meta:
+        ordering = ("-year", "-month")
+        constraints = [
+            models.UniqueConstraint(fields=["year", "month"], name="uniq_payrollperiod_month"),
+            models.CheckConstraint(
+                condition=models.Q(month__gte=1, month__lte=12), name="chk_payrollperiod_month"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status__in=["open", "calculated", "finalized"]),
+                name="chk_payrollperiod_status",
+            ),
+        ]
+
+    @property
+    def label(self) -> str:
+        return f"{self.year:04d}-{self.month:02d}"
+
+
+class PayrollRun(BaseModel):
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        CALCULATING = "calculating", "Calculating"
+        CALCULATED = "calculated", "Calculated"
+        FINALIZED = "finalized", "Finalized"
+
+    period = models.OneToOneField(PayrollPeriod, on_delete=models.PROTECT, related_name="run")
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.DRAFT)
+    # Inputs, adjustments or salaries changed after the last calculation: recalculate first.
+    stale = models.BooleanField(default=False)
+    currency = models.CharField(max_length=3, blank=True, default="")
+    employee_count = models.PositiveIntegerField(default=0)
+    total_gross = models.DecimalField(max_digits=16, decimal_places=2, default=0)
+    total_deductions = models.DecimalField(max_digits=16, decimal_places=2, default=0)
+    total_net = models.DecimalField(max_digits=16, decimal_places=2, default=0)
+    snapshot = models.JSONField(default=dict, blank=True)
+    calculation_error = models.CharField(max_length=300, blank=True, default="")
+    created_by = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    calculated_at = models.DateTimeField(null=True, blank=True)
+    calculated_by = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    finalized_at = models.DateTimeField(null=True, blank=True)
+    finalized_by = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    publish_requested_at = models.DateTimeField(null=True, blank=True)
+    published_by = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(status__in=["draft", "calculating", "calculated", "finalized"]),
+                name="chk_payrollrun_status",
+            )
+        ]
+
+
+class RunLine(BaseModel):
+    run = models.ForeignKey(PayrollRun, on_delete=models.CASCADE, related_name="lines")
+    employee = models.ForeignKey(
+        "people.Employee", on_delete=models.PROTECT, related_name="payroll_lines"
+    )
+    salary = models.ForeignKey(EmployeeSalary, on_delete=models.PROTECT, related_name="+")
+    gross = models.DecimalField(max_digits=12, decimal_places=2)
+    deductions = models.DecimalField(max_digits=12, decimal_places=2)
+    net = models.DecimalField(max_digits=12, decimal_places=2)
+    calendar_days = models.PositiveSmallIntegerField(default=0)
+    employed_days = models.PositiveSmallIntegerField(default=0)
+    working_days = models.DecimalField(default=0, max_digits=6, decimal_places=2)
+    days_payable = models.DecimalField(default=0, max_digits=6, decimal_places=2)
+    unpaid_days = models.DecimalField(default=0, max_digits=6, decimal_places=2)
+    absent_days = models.DecimalField(default=0, max_digits=6, decimal_places=2)
+    overtime_hours = models.DecimalField(default=0, max_digits=6, decimal_places=2)
+    # Who the person was and where they worked in the month, copied from the snapshot so a report or
+    # a payslip of a finalized month never changes after a transfer (BR-54). The ids are plain
+    # values (no foreign key): the placement of that month, not the current one.
+    employee_code = models.CharField(max_length=30, blank=True, default="")
+    employee_name = models.CharField(max_length=250, blank=True, default="")
+    job_title = models.CharField(max_length=150, blank=True, default="")
+    department_id = models.UUIDField(null=True, blank=True)
+    department_name = models.CharField(max_length=150, blank=True, default="")
+    branch_id = models.UUIDField(null=True, blank=True)
+    branch_name = models.CharField(max_length=150, blank=True, default="")
+    # Where each input came from and every value a higher-precedence source replaced (BR-52).
+    inputs = models.JSONField(default=dict, blank=True)
+    warnings = models.JSONField(default=list, blank=True)
+
+    class Meta:
+        ordering = ("employee__first_name", "employee__last_name", "id")
+        constraints = [
+            models.UniqueConstraint(fields=["run", "employee"], name="uniq_runline_employee")
+        ]
+
+
+class RunLineItem(BaseModel):
+    line = models.ForeignKey(RunLine, on_delete=models.CASCADE, related_name="items")
+    code = models.CharField(max_length=20)
+    name = models.CharField(max_length=100)
+    kind = models.CharField(max_length=10, choices=SalaryComponent.Kind.choices)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    basis = models.CharField(max_length=300, blank=True, default="")
+    position = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ("position", "id")
+
+
+class RunAdjustment(BaseModel):
+    """A bonus or one-off earning or deduction added to one employee's pay in one run. A
+    correction of a finalized run is made here, in a later run (BR-55)."""
+
+    run = models.ForeignKey(PayrollRun, on_delete=models.CASCADE, related_name="adjustments")
+    employee = models.ForeignKey(
+        "people.Employee", on_delete=models.PROTECT, related_name="payroll_adjustments"
+    )
+    kind = models.CharField(max_length=10, choices=SalaryComponent.Kind.choices)
+    component = models.ForeignKey(
+        SalaryComponent, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    label = models.CharField(max_length=100)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    note = models.CharField(max_length=300, blank=True, default="")
+    corrects_run = models.ForeignKey(
+        PayrollRun, null=True, blank=True, on_delete=models.PROTECT, related_name="corrections"
+    )
+    batch = models.ForeignKey(
+        "payroll.ImportBatch", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    created_by = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+
+    class Meta:
+        ordering = ("created_at", "id")
+        indexes = [models.Index(fields=["run", "employee"], name="idx_runadjust_employee")]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(amount__gt=0), name="chk_runadjust_amount"),
+            models.CheckConstraint(
+                condition=models.Q(kind__in=["earning", "deduction"]), name="chk_runadjust_kind"
+            ),
+        ]
+
+
+class AttendanceInput(BaseModel):
+    """What payroll knows about one employee's month from one source (BR-51). Payroll's own table:
+    the Attendance module never writes here. A field left empty means "this source has no value"."""
+
+    class Source(models.TextChoices):
+        MANUAL = "manual", "Manual entry"
+        IMPORT = "import", "Import"
+        ATTENDANCE = "attendance", "OrgFlow modules"
+
+    period = models.ForeignKey(PayrollPeriod, on_delete=models.CASCADE, related_name="inputs")
+    employee = models.ForeignKey(
+        "people.Employee", on_delete=models.PROTECT, related_name="payroll_inputs"
+    )
+    source = models.CharField(max_length=12, choices=Source.choices)
+    present_days = models.DecimalField(null=True, blank=True, max_digits=6, decimal_places=2)
+    absent_days = models.DecimalField(null=True, blank=True, max_digits=6, decimal_places=2)
+    unpaid_leave_days = models.DecimalField(null=True, blank=True, max_digits=6, decimal_places=2)
+    overtime_hours = models.DecimalField(null=True, blank=True, max_digits=6, decimal_places=2)
+    late_count = models.PositiveSmallIntegerField(null=True, blank=True)
+    batch = models.ForeignKey(
+        "payroll.ImportBatch", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    entered_by = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+
+    class Meta:
+        ordering = ("period", "employee_id", "source")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["period", "employee", "source"], name="uniq_payrollinput_source"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(source__in=["manual", "import", "attendance"]),
+                name="chk_payrollinput_source",
+            ),
+            models.CheckConstraint(
+                condition=(models.Q(present_days__isnull=True) | models.Q(present_days__gte=0))
+                & (models.Q(absent_days__isnull=True) | models.Q(absent_days__gte=0))
+                & (models.Q(unpaid_leave_days__isnull=True) | models.Q(unpaid_leave_days__gte=0))
+                & (models.Q(overtime_hours__isnull=True) | models.Q(overtime_hours__gte=0)),
+                name="chk_payrollinput_values",
+            ),
+        ]
+
+
+class ImportTemplate(BaseModel):
+    """A saved column mapping that can be reused for the next file (PAY-20)."""
+
+    class Kind(models.TextChoices):
+        ATTENDANCE = "attendance", "Attendance inputs"
+        ADJUSTMENTS = "adjustments", "Adjustments"
+
+    name = models.CharField(max_length=100)
+    kind = models.CharField(max_length=12, choices=Kind.choices)
+    column_mapping = models.JSONField(default=dict)
+    has_header = models.BooleanField(default=True)
+    sheet_name = models.CharField(max_length=100, blank=True, default="")
+
+    class Meta:
+        ordering = ("name", "id")
+        constraints = [
+            models.UniqueConstraint(Lower("name"), name="uniq_importtemplate_name"),
+            models.CheckConstraint(
+                condition=models.Q(kind__in=["attendance", "adjustments"]),
+                name="chk_importtemplate_kind",
+            ),
+        ]
+
+
+class ImportBatch(BaseModel):
+    class Status(models.TextChoices):
+        UPLOADED = "uploaded", "Uploaded"
+        VALIDATED = "validated", "Validated"
+        COMMITTED = "committed", "Committed"
+        FAILED = "failed", "Failed"
+
+    kind = models.CharField(max_length=12, choices=ImportTemplate.Kind.choices)
+    period = models.ForeignKey(
+        PayrollPeriod, null=True, blank=True, on_delete=models.PROTECT, related_name="imports"
+    )
+    template = models.ForeignKey(
+        ImportTemplate, null=True, blank=True, on_delete=models.SET_NULL, related_name="batches"
+    )
+    file_id = models.UUIDField()
+    original_name = models.CharField(max_length=200)
+    file_type = models.CharField(max_length=4)  # csv | xlsx
+    sheet_name = models.CharField(max_length=100, blank=True, default="")
+    has_header = models.BooleanField(default=True)
+    mapping = models.JSONField(default=dict, blank=True)
+    columns = models.JSONField(default=list, blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.UPLOADED)
+    total_rows = models.PositiveIntegerField(default=0)
+    valid_rows = models.PositiveIntegerField(default=0)
+    error_rows = models.PositiveIntegerField(default=0)
+    imported_rows = models.PositiveIntegerField(default=0)
+    # Row problems: [{"row": 7, "errors": [{"field", "code", "message"}]}] (capped).
+    errors = models.JSONField(default=list, blank=True)
+    preview = models.JSONField(default=list, blank=True)
+    uploaded_by = models.ForeignKey("accounts.User", on_delete=models.PROTECT, related_name="+")
+    committed_by = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    committed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ("-created_at", "-id")
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(status__in=["uploaded", "validated", "committed", "failed"]),
+                name="chk_importbatch_status",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(kind__in=["attendance", "adjustments"]),
+                name="chk_importbatch_kind",
+            ),
+        ]
+
+
+class Payslip(BaseModel):
+    """The published payslip of one run line. ``file_id`` is the generated PDF (files service)."""
+
+    run_line = models.OneToOneField(RunLine, on_delete=models.PROTECT, related_name="payslip")
+    file_id = models.UUIDField(null=True, blank=True)
+    published_at = models.DateTimeField(null=True, blank=True)
+    notified_at = models.DateTimeField(null=True, blank=True)

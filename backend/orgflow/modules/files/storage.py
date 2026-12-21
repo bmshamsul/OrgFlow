@@ -2,12 +2,15 @@
 has to implement ``FileStorage``."""
 
 import os
+import shutil
 import tempfile
 import uuid
 from pathlib import Path
-from typing import Protocol
+from typing import BinaryIO, Protocol
 
 from django.conf import settings
+
+COPY_CHUNK = 1024 * 1024
 
 
 class StorageError(RuntimeError):
@@ -15,9 +18,11 @@ class StorageError(RuntimeError):
 
 
 class FileStorage(Protocol):
-    def save(self, key: str, content: bytes) -> None: ...
+    def save(self, key: str, content: bytes | BinaryIO) -> None: ...
 
     def read(self, key: str) -> bytes: ...
+
+    def open(self, key: str) -> BinaryIO: ...
 
     def delete(self, key: str) -> None: ...
 
@@ -39,7 +44,8 @@ class LocalDiskStorage:
             raise StorageError("storage key escapes the storage directory")
         return path
 
-    def save(self, key: str, content: bytes) -> None:
+    def save(self, key: str, content: bytes | BinaryIO) -> None:
+        """Store bytes or a file-like object (copied in chunks, never read whole)."""
         path = self._path(key)
         path.parent.mkdir(parents=True, exist_ok=True, mode=0o750)
         # Write to a temporary file in the same directory, then rename: a reader never sees a
@@ -47,7 +53,11 @@ class LocalDiskStorage:
         fd, temporary = tempfile.mkstemp(dir=path.parent, prefix=".upload-")
         try:
             with os.fdopen(fd, "wb") as handle:
-                handle.write(content)
+                if isinstance(content, bytes):
+                    handle.write(content)
+                else:
+                    content.seek(0)
+                    shutil.copyfileobj(content, handle, COPY_CHUNK)
             os.chmod(temporary, 0o640)
             os.replace(temporary, path)
         except BaseException:
@@ -56,6 +66,10 @@ class LocalDiskStorage:
 
     def read(self, key: str) -> bytes:
         return self._path(key).read_bytes()
+
+    def open(self, key: str) -> BinaryIO:
+        """A read handle; the caller closes it."""
+        return self._path(key).open("rb")
 
     def delete(self, key: str) -> None:
         self._path(key).unlink(missing_ok=True)

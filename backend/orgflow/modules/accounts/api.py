@@ -363,6 +363,7 @@ _Me = inline_serializer(
                 "id": serializers.UUIDField(),
                 "name": serializers.CharField(),
                 "is_system": serializers.BooleanField(),
+                "system_key": serializers.CharField(allow_null=True, required=False),
             },
             many=True,
         ),
@@ -390,6 +391,7 @@ _Me = inline_serializer(
             allow_null=True,
         ),
         "minimum_app_version": serializers.CharField(),
+        "files_max_bytes": serializers.IntegerField(),
     },
 )
 
@@ -451,6 +453,7 @@ class MeView(_AuthView):
                 "modules": enabled_modules(),
                 "organization": _organization_basics(),
                 "minimum_app_version": settings.ORGFLOW_MIN_APP_VERSION,
+                "files_max_bytes": settings.ORGFLOW_FILES_MAX_BYTES,
             },
             headers=NO_STORE,
         )

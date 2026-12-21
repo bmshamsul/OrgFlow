@@ -1,10 +1,17 @@
 import { adminEn } from "./strings.admin";
 import { attendanceEn } from "./strings.attendance";
+import { commEn } from "./strings.comm";
+import { reportsEn } from "./strings.reports";
+import { financeEn } from "./strings.finance";
+import { salesEn } from "./strings.sales";
+import { viewerEn } from "./strings.viewer";
 import { hrEn } from "./strings.hr";
 import { leaveEn } from "./strings.leave";
 import { jobsEn } from "./strings.jobs";
 import { manageEn } from "./strings.manage";
+import { payrollEn } from "./strings.payroll";
 import { pushEn } from "./strings.push";
+import { workEn } from "./strings.work";
 
 /**
  * User-facing strings (coding-standards.md 4: an i18n layer from the start; DR-12: English first).
@@ -44,6 +51,7 @@ const base = {
   signIn: "Sign in",
   signingIn: "Signing in…",
   changeServer: "Change server",
+  useDifferentServer: "Use a different server",
   invalidCredentials: "The email or password is not correct.",
   rateLimited: "Too many attempts. Wait {seconds} seconds and try again.",
   signInFailed: "Could not sign in. Try again.",
@@ -80,6 +88,23 @@ const base = {
   goodAfternoon: "Good afternoon, {name}",
   goodEvening: "Good evening, {name}",
   you: "You",
+  hmAboutMe: "About me",
+  hmAccountEntry: "My account",
+  hmReportsTo: "Reports to",
+  hmEmployeeCode: "Employee code",
+  hmDepartment: "Department",
+  hmBranch: "Branch",
+  hmTimeOff: "Time off",
+  hmTodos: "My to-dos",
+  hmTodosEmptyTitle: "You are all caught up",
+  hmTodosEmptyBody: "Nothing is waiting for you right now.",
+  hmTodoApprovals: "Approvals waiting for you",
+  hmTodoTasksToday: "Tasks due today",
+  hmTodoTasksOverdue: "Overdue tasks",
+  hmTodoAnnouncements: "Unread announcements",
+  hmTodoMessages: "Unread messages",
+  hmProfileCode: "Code {code}",
+  hmProfileReportsTo: "Reports to {name}",
   reportsTo: "Reports to",
   yourTeam: "Your team",
   yourTeamEmpty: "No one reports to you yet.",
@@ -232,6 +257,13 @@ const en = {
   ...attendanceEn,
   ...jobsEn,
   ...pushEn,
+  ...payrollEn,
+  ...workEn,
+  ...financeEn,
+  ...salesEn,
+  ...commEn,
+  ...viewerEn,
+  ...reportsEn,
 } as const;
 
 export type MessageKey = keyof typeof en;

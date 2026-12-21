@@ -26,7 +26,7 @@ import {
   type FieldDef,
 } from "../src/hr/model";
 import { SessionProvider } from "../src/SessionContext";
-import { isUuid, MAX_UPLOAD_BYTES, purgeFileCache } from "../src/files";
+import { isUuid, purgeFileCache } from "../src/files";
 import { routeForLink } from "../src/features";
 import { SessionManager } from "../src/session";
 import { installAdmin } from "../test-support/adminServer";
@@ -492,8 +492,12 @@ describe("DynamicField", () => {
     expect(last()).toBeNull();
   });
 
-  it("deletes the chooser's copy after the upload, and refuses a file over 10 MB first", async () => {
+  it("deletes the chooser's copy after the upload, and refuses a file over the server's limit first", async () => {
     await show(def("file"), null);
+    // The limit comes from the server's /me answer, kept in the session state.
+    jest
+      .spyOn(mockManager, "getState")
+      .mockReturnValue({ ...mockManager.getState(), me: meBody() as never });
     mockPresent.add("file:///cache/DocumentPicker/scan.pdf");
     pick.mockResolvedValue({
       canceled: false,
@@ -520,14 +524,14 @@ describe("DynamicField", () => {
         {
           name: "big.pdf",
           uri: "file:///cache/DocumentPicker/big.pdf",
-          size: MAX_UPLOAD_BYTES + 1,
+          size: 100 * 1024 * 1024 + 1,
           mimeType: "application/pdf",
         },
       ],
     });
     await fireEvent.press(screen.getByTestId("hr-field-nick-choose"));
     expect(await screen.findByTestId("hr-field-nick-error")).toHaveTextContent(
-      "This file is larger than 10 MB. Choose a smaller one.",
+      "This file is larger than 100 MB. Choose a smaller one.",
     );
     expect(
       server.requests.filter((r) => r.method === "POST" && r.path === "/api/v1/files"),
@@ -557,6 +561,7 @@ describe("field settings", () => {
   });
 
   it("is offered under Administration only with hr.field.manage", async () => {
+    asUser({ "hr.field.manage": all, "people.employee.view": ["reports"] });
     await app();
     await fireEvent.press(await screen.findByTestId("section-profile"));
     expect(await screen.findByTestId("admin-hr-fields")).toBeTruthy();
@@ -989,6 +994,27 @@ describe("employee profile, HR tabs", () => {
     await screen.findByTestId("employee-detail");
     expect(screen.queryByTestId("tab-hr")).toBeNull();
     expect(screen.getByTestId("tab-history")).toBeTruthy();
+  });
+
+  it("offers a tab held only for oneself on the own profile and never on another's", async () => {
+    asUser({ "people.employee.view": all, "hr.history.view": ["own"] });
+    server.employeeDetails.e1 = { ...EMPLOYEE_DETAIL, id: "e1", full_name: "Ana Silva" };
+    await app();
+    await go("/employee/e5");
+    await screen.findByTestId("employee-detail");
+    expect(screen.queryByTestId("tab-history")).toBeNull();
+    await go("/employee/e1");
+    await screen.findByTestId("employee-detail");
+    expect(await screen.findByTestId("tab-history")).toBeTruthy();
+  });
+
+  it("does not open a hidden tab named by a link", async () => {
+    asUser({ "people.employee.view": all, "hr.document.view": ["own"] });
+    await app();
+    await go("/employee/e5?tab=documents");
+    await screen.findByTestId("employee-detail");
+    expect(screen.queryByTestId("tab-documents")).toBeNull();
+    expect(screen.getByTestId("tab-job")).toBeTruthy();
   });
 
   it("shows sections as read rows with a lock on private fields, and the completeness", async () => {
@@ -1477,11 +1503,31 @@ describe("onboarding", () => {
     expect(screen.getByText(/By The employee · Due 4 Dec 2026 · Overdue/)).toBeTruthy();
   });
 
+  it("shows a formatted task description", async () => {
+    const first = fake.checklists[0] as { tasks: unknown[] };
+    first.tasks[0] = task("t1", "Issue laptop", {
+      description: "Use the **blue** bag\n\n- Charger\n- Mouse",
+    });
+    await open();
+    expect(await screen.findByTestId("hr-task-description-t1")).toHaveTextContent(/blue/);
+    expect(screen.getByTestId("hr-task-description-t1")).toHaveTextContent(/Charger/);
+    expect(screen.getByTestId("hr-task-description-t1")).not.toHaveTextContent(/\*\*/);
+  });
+
   it("marks a task done, updates the progress, and unmarks it", async () => {
     await open();
     await fireEvent.press(await screen.findByTestId("hr-task-t1"));
+    // A plain task needs a note: the sheet refuses to send without one.
+    await fireEvent.press(await screen.findByTestId("hr-done-save"));
+    expect(await screen.findByText("Say briefly what was done.")).toBeTruthy();
+    expect(fake.calls("PATCH", /onboarding\/tasks\/t1$/)).toHaveLength(0);
+    await fireEvent.changeText(screen.getByTestId("hr-done-note"), "Handed over");
+    await fireEvent.press(screen.getByTestId("hr-done-save"));
     await waitFor(() => expect(fake.calls("PATCH", /onboarding\/tasks\/t1$/)).toHaveLength(1));
-    expect(fake.calls("PATCH", /onboarding\/tasks\/t1$/)[0]?.body).toEqual({ done: true });
+    expect(fake.calls("PATCH", /onboarding\/tasks\/t1$/)[0]?.body).toEqual({
+      done: true,
+      note: "Handed over",
+    });
     expect(await screen.findByText("1 of 2 done")).toBeTruthy();
     await fireEvent.press(screen.getByTestId("hr-task-t1"));
     await waitFor(() => expect(fake.calls("PATCH", /onboarding\/tasks\/t1$/)).toHaveLength(2));
@@ -1502,7 +1548,9 @@ describe("onboarding", () => {
       },
     });
     await fireEvent.press(await screen.findByTestId("hr-task-t1"));
-    expect(await screen.findByTestId("hr-onboarding-error")).toHaveTextContent(
+    await fireEvent.changeText(await screen.findByTestId("hr-done-note"), "Handed over");
+    await fireEvent.press(screen.getByTestId("hr-done-save"));
+    expect(await screen.findByTestId("hr-done-error")).toHaveTextContent(
       "This checklist was cancelled.",
     );
   });
@@ -1575,6 +1623,7 @@ describe("document types and onboarding templates", () => {
       name: "Work permit",
       private: true,
       requires_expiry: true,
+      required: false,
     });
     expect(await screen.findByText("Document type added.")).toBeTruthy();
   });
@@ -1602,6 +1651,7 @@ describe("document types and onboarding templates", () => {
     expect(screen.getByText("Enter the task.")).toBeTruthy();
     await fireEvent.changeText(screen.getByTestId("hr-template-name"), "Interns");
     await fireEvent.changeText(screen.getByTestId("hr-task-title-1"), "Meet your mentor");
+    expect(screen.getByTestId("hr-task-description-1-bold")).toBeTruthy();
     await fireEvent.changeText(screen.getByTestId("hr-task-due-1"), "2");
     await fireEvent.press(screen.getByTestId("hr-add-task"));
     await fireEvent.changeText(screen.getByTestId("hr-task-title-2"), "Sign the policy");
@@ -1621,6 +1671,7 @@ describe("document types and onboarding templates", () => {
           assignee_rule: "employee",
           assignee_user_id: null,
           due_offset_days: 0,
+          kind: "manual",
         },
         {
           title: "Meet your mentor",
@@ -1628,6 +1679,7 @@ describe("document types and onboarding templates", () => {
           assignee_rule: "hr",
           assignee_user_id: null,
           due_offset_days: 2,
+          kind: "manual",
         },
       ],
     });
@@ -1658,6 +1710,26 @@ describe("document types and onboarding templates", () => {
     );
   });
 
+  it("keeps a profile task a profile task when the template is saved, and can switch it", async () => {
+    (fake.templates[0]?.tasks as Record<string, unknown>[])[1] = {
+      title: "Sign policies",
+      description: "",
+      assignee_rule: "employee",
+      assignee_user: null,
+      due_offset_days: 3,
+      kind: "profile",
+    };
+    await app();
+    await go("/hr/template/tp1");
+    await fireEvent.changeText(await screen.findByTestId("hr-template-name"), "Standard v2");
+    await fireEvent.press(screen.getByTestId("hr-template-save"));
+    await waitFor(() => expect(fake.calls("PATCH", /onboarding\/templates\/tp1$/)).toHaveLength(1));
+    const sent = fake.calls("PATCH", /onboarding\/templates\/tp1$/)[0]?.body as {
+      tasks: { kind: string }[];
+    };
+    expect(sent.tasks.map((x) => x.kind)).toEqual(["manual", "profile"]);
+  });
+
   it("lets a reader without hr.field.manage see templates but not change them", async () => {
     asUser({ "hr.onboarding.view": all });
     await app();
@@ -1666,6 +1738,265 @@ describe("document types and onboarding templates", () => {
     expect(screen.queryByTestId("hr-add-template")).toBeNull();
     await go("/hr/template/tp1");
     expect(await screen.findByTestId("not-allowed")).toBeTruthy();
+  });
+});
+
+// --- equipment and onboarding by evidence (PO decision 2026-12-21) ------------------------------
+
+const LAPTOP = {
+  id: "q1",
+  employee_id: "e5",
+  kind: "laptop",
+  make_model: "Dell Latitude 5440",
+  serial_or_tag: "DL5440-ZJ-0091",
+  issued_on: "2026-11-21",
+  condition: "new",
+  note: "",
+  returned_on: null,
+  return_note: "",
+  status: "issued",
+  created_at: "2026-11-21T08:00:00Z",
+};
+
+describe("equipment", () => {
+  const openTab = async () => {
+    await app();
+    await go("/employee/e5");
+    await fireEvent.press(await screen.findByTestId("tab-equipment"));
+  };
+  beforeEach(() => {
+    asUser({
+      "people.employee.view": all,
+      "hr.equipment.view": all,
+      "hr.equipment.manage": all,
+    });
+  });
+
+  it("lists the issued items with serial and status", async () => {
+    fake.equipment = [LAPTOP];
+    await openTab();
+    expect(await screen.findByText("Dell Latitude 5440")).toBeTruthy();
+    expect(screen.getByText(/Laptop · DL5440-ZJ-0091/)).toBeTruthy();
+    expect(screen.getByText("Issued")).toBeTruthy();
+  });
+
+  it("adds equipment with a chosen kind and condition", async () => {
+    await openTab();
+    await fireEvent.press(await screen.findByTestId("hr-add-equipment"));
+    await fireEvent.press(await screen.findByTestId("hr-equipment-save"));
+    expect(await screen.findByText("Enter the make and model.")).toBeTruthy();
+    expect(fake.calls("POST", /equipment$/)).toHaveLength(0);
+    await fireEvent.press(screen.getByTestId("hr-equipment-kind"));
+    await fireEvent.press(await screen.findByTestId("hr-equipment-kind-picker-option-phone"));
+    await fireEvent.changeText(screen.getByTestId("hr-equipment-model"), "Pixel 8");
+    await fireEvent.changeText(screen.getByTestId("hr-equipment-serial"), "PX8-1");
+    await fireEvent.press(screen.getByTestId("hr-equipment-save"));
+    await waitFor(() => expect(fake.calls("POST", /employees\/e5\/equipment$/)).toHaveLength(1));
+    expect(fake.calls("POST", /employees\/e5\/equipment$/)[0]?.body).toMatchObject({
+      kind: "phone",
+      make_model: "Pixel 8",
+      serial_or_tag: "PX8-1",
+      condition: "new",
+    });
+  });
+
+  it("marks an item returned", async () => {
+    fake.equipment = [{ ...LAPTOP }];
+    await openTab();
+    await fireEvent.press(await screen.findByTestId("hr-equipment-return-q1"));
+    await fireEvent.changeText(await screen.findByTestId("hr-return-note"), "Scratched lid");
+    await fireEvent.press(screen.getByTestId("hr-return-save"));
+    await waitFor(() =>
+      expect(fake.calls("PATCH", /employees\/e5\/equipment\/q1$/)).toHaveLength(1),
+    );
+    expect(fake.calls("PATCH", /equipment\/q1$/)[0]?.body).toMatchObject({
+      return_note: "Scratched lid",
+    });
+  });
+
+  it("is read only without hr.equipment.manage", async () => {
+    asUser({ "people.employee.view": all, "hr.equipment.view": all });
+    fake.equipment = [LAPTOP];
+    await openTab();
+    await screen.findByText("Dell Latitude 5440");
+    expect(screen.queryByTestId("hr-add-equipment")).toBeNull();
+    expect(screen.queryByTestId("hr-equipment-return-q1")).toBeNull();
+  });
+});
+
+describe("tasks that finish by evidence", () => {
+  const task = (id: string, title: string, extra: Record<string, unknown> = {}) => ({
+    id,
+    checklist_id: "c1",
+    title,
+    description: "",
+    assignee_rule: "hr",
+    assignee: null,
+    due_on: null,
+    overdue: false,
+    done_at: null,
+    done_by: null,
+    note: "",
+    kind: "manual",
+    evidence: null,
+    ...extra,
+  });
+  const arrange = (tasks: unknown[]) => {
+    asUser({
+      "people.employee.view": all,
+      "hr.onboarding.view": all,
+      "hr.onboarding.manage": all,
+      "hr.equipment.manage": all,
+      "hr.document.manage": all,
+      "hr.profile.update": all,
+      "accounts.user.view": all,
+    });
+    fake.checklists = [
+      {
+        id: "c1",
+        employee: { id: "e5" },
+        template_name: "New employee",
+        status: "in_progress",
+        started_on: "2026-12-01",
+        progress: { done: 0, total: tasks.length },
+        tasks,
+      },
+    ];
+  };
+  const open = async () => {
+    await app();
+    await go("/employee/e5");
+    await fireEvent.press(await screen.findByTestId("tab-onboarding"));
+  };
+
+  it("offers to record the laptop and shows the serial once it is done", async () => {
+    arrange([
+      task("a1", "Prepare a laptop", { kind: "equipment", equipment_kind: "laptop" }),
+      task("a2", "Prepare a phone", {
+        kind: "equipment",
+        equipment_kind: "phone",
+        done_at: "2026-12-02T08:00:00Z",
+        evidence: { equipment: LAPTOP },
+      }),
+    ]);
+    await open();
+    expect(await screen.findByText("Done by itself when a laptop is recorded")).toBeTruthy();
+    expect(screen.getByText("Dell Latitude 5440 · DL5440-ZJ-0091")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("hr-task-record-a1"));
+    await fireEvent.changeText(await screen.findByTestId("hr-equipment-model"), "Dell Latitude");
+    await fireEvent.changeText(screen.getByTestId("hr-equipment-serial"), "DL-1");
+    await fireEvent.press(screen.getByTestId("hr-equipment-save"));
+    await waitFor(() => expect(fake.calls("POST", /employees\/e5\/equipment$/)).toHaveLength(1));
+    expect(fake.calls("POST", /equipment$/)[0]?.body).toMatchObject({ kind: "laptop" });
+  });
+
+  it("closes an equipment task as not needed with a reason, and takes it back", async () => {
+    arrange([
+      task("n1", "Prepare a laptop", { kind: "equipment", equipment_kind: "laptop" }),
+      task("n2", "Create the sign-in account", {
+        kind: "account",
+        done_at: "2026-12-02T08:00:00Z",
+        done_by: { id: "u1", display_name: "Hana HR" },
+        not_needed: {
+          at: "2026-12-02T08:00:00Z",
+          by: { id: "u1", display_name: "Hana HR" },
+          reason: "Works from a kiosk",
+        },
+      }),
+    ]);
+    await open();
+    expect(await screen.findByText(/Reason: Works from a kiosk/)).toBeTruthy();
+    expect(screen.queryByTestId("hr-task-notneeded-n2")).toBeNull();
+    await fireEvent.press(screen.getByTestId("hr-task-notneeded-n1"));
+    // the reason is required: the sheet refuses to send without it
+    await fireEvent.press(await screen.findByTestId("hr-notneeded-save"));
+    expect(await screen.findByText("Say why it is not needed.")).toBeTruthy();
+    expect(fake.calls("PATCH", /onboarding\/tasks\/n1$/)).toHaveLength(0);
+    await fireEvent.changeText(screen.getByTestId("hr-notneeded-reason"), "Uses own device");
+    await fireEvent.press(screen.getByTestId("hr-notneeded-save"));
+    await waitFor(() => expect(fake.calls("PATCH", /onboarding\/tasks\/n1$/)).toHaveLength(1));
+    expect(fake.calls("PATCH", /onboarding\/tasks\/n1$/)[0]?.body).toEqual({
+      not_needed: true,
+      reason: "Uses own device",
+    });
+    await fireEvent.press(screen.getByTestId("hr-task-neededagain-n2"));
+    await waitFor(() => expect(fake.calls("PATCH", /onboarding\/tasks\/n2$/)).toHaveLength(1));
+    expect(fake.calls("PATCH", /onboarding\/tasks\/n2$/)[0]?.body).toEqual({
+      not_needed: false,
+    });
+  });
+
+  it("links an account task to the Access tab and shows the e-mail when done", async () => {
+    arrange([
+      task("b1", "Create the sign-in account", { kind: "account" }),
+      task("b2", "Account made", {
+        kind: "account",
+        done_at: "2026-12-02T08:00:00Z",
+        evidence: { account_email: "asha@zoje.test" },
+      }),
+    ]);
+    await open();
+    expect(await screen.findByText("Account: asha@zoje.test")).toBeTruthy();
+    expect(screen.getByTestId("hr-task-access-b1")).toBeTruthy();
+    expect(screen.queryByTestId("hr-task-access-b2")).toBeNull();
+  });
+
+  it("requests the document from the employee, and uploads it", async () => {
+    arrange([
+      task("c1", "Collect the signed contract", {
+        kind: "document",
+        document_type: { id: "dt1", name: "Certificate" },
+      }),
+    ]);
+    await open();
+    expect(await screen.findByText("Done by itself when Certificate is uploaded")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("hr-task-request-c1"));
+    await waitFor(() => expect(fake.calls("POST", /employees\/e5\/requests$/)).toHaveLength(1));
+    expect(fake.calls("POST", /requests$/)[0]?.body).toEqual({ document_types: ["dt1"] });
+    await fireEvent.press(screen.getByTestId("hr-task-upload-c1"));
+    expect(await screen.findByTestId("hr-document-sheet")).toBeTruthy();
+    expect(await screen.findByText("Certificate")).toBeTruthy();
+  });
+
+  it("shows the note of a finished plain task and has no tick for an automatic one", async () => {
+    arrange([
+      task("d1", "Welcome", {
+        done_at: "2026-12-02T08:00:00Z",
+        done_by: { id: "u2", display_name: "Hana HR" },
+        note: "Met the team",
+      }),
+      task("d2", "Prepare a laptop", { kind: "equipment" }),
+    ]);
+    await open();
+    expect(await screen.findByText(/Note: Met the team/)).toBeTruthy();
+    expect(screen.getByTestId("hr-task-d2").props.accessibilityRole).not.toBe("checkbox");
+  });
+
+  it("chooses what finishes a task in a template", async () => {
+    asUser({ "hr.field.manage": all, "hr.onboarding.view": all });
+    await app();
+    await go("/hr/template/new");
+    await fireEvent.changeText(await screen.findByTestId("hr-template-name"), "Sales");
+    await fireEvent.changeText(screen.getByTestId("hr-task-title-1"), "Prepare a laptop");
+    await fireEvent.press(screen.getByTestId("hr-task-kind-1"));
+    await fireEvent.press(await screen.findByTestId("hr-task-kind-picker-option-equipment"));
+    await fireEvent.press(screen.getByTestId("hr-task-equipkind-1"));
+    await fireEvent.press(await screen.findByTestId("hr-task-equipkind-picker-option-laptop"));
+    await fireEvent.press(screen.getByTestId("hr-add-task"));
+    await fireEvent.changeText(screen.getByTestId("hr-task-title-2"), "Collect the contract");
+    await fireEvent.press(screen.getByTestId("hr-task-kind-2"));
+    await fireEvent.press(await screen.findByTestId("hr-task-kind-picker-option-document"));
+    await fireEvent.press(screen.getByTestId("hr-template-save"));
+    expect(await screen.findByText("Choose the document type.")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("hr-task-doctype-2"));
+    await fireEvent.press(await screen.findByTestId("hr-task-doctype-picker-option-dt1"));
+    await fireEvent.press(screen.getByTestId("hr-template-save"));
+    await waitFor(() => expect(fake.calls("POST", /onboarding\/templates$/)).toHaveLength(1));
+    const sent = fake.calls("POST", /onboarding\/templates$/)[0]?.body as {
+      tasks: Record<string, unknown>[];
+    };
+    expect(sent.tasks[0]).toMatchObject({ kind: "equipment", equipment_kind: "laptop" });
+    expect(sent.tasks[1]).toMatchObject({ kind: "document", document_type_id: "dt1" });
   });
 });
 
@@ -1750,6 +2081,23 @@ describe("Me tab self-service", () => {
     expect(screen.getByTestId("open-my-tasks")).toBeTruthy(); // but tasks may be assigned
   });
 
+  it("lets the employee change their own personal email and phone", async () => {
+    await openMine();
+    expect(await screen.findByText("ana@home.test")).toBeTruthy();
+    await fireEvent.press(await screen.findByTestId("own-contact-edit"));
+    await fireEvent.changeText(screen.getByTestId("own-contact-email"), "bad");
+    await fireEvent.press(screen.getByTestId("own-contact-save"));
+    expect(await screen.findByText("Enter a valid email address.")).toBeTruthy();
+    await fireEvent.changeText(screen.getByTestId("own-contact-email"), "ana@new.test");
+    await fireEvent.press(screen.getByTestId("own-contact-save"));
+    await waitFor(() => expect(fake.calls("PATCH", /me\/contact$/)).toHaveLength(2));
+    expect(fake.calls("PATCH", /me\/contact$/)[1]?.body).toEqual({
+      personal_email: "ana@new.test",
+      personal_phone: "",
+    });
+    expect(await screen.findByText("Details saved.")).toBeTruthy();
+  });
+
   it("edits only the fields the employee may change", async () => {
     await openMine();
     await fireEvent.press(await screen.findByTestId("hr-edit-personal"));
@@ -1783,11 +2131,330 @@ describe("Me tab self-service", () => {
     await fireEvent.press(await screen.findByTestId("open-my-tasks"));
     expect(await screen.findByText("Sign the policy")).toBeTruthy();
     await fireEvent.press(screen.getByTestId("hr-task-mt1"));
+    await fireEvent.changeText(await screen.findByTestId("hr-done-note"), "Signed");
+    await fireEvent.press(screen.getByTestId("hr-done-save"));
     await waitFor(() => expect(fake.calls("PATCH", /onboarding\/tasks\/mt1$/)).toHaveLength(1));
     expect(await screen.findByText("Task updated.")).toBeTruthy();
     // Finished tasks disappear until asked for.
     await waitFor(() => expect(screen.queryByTestId("hr-task-mt1")).toBeNull());
     await fireEvent(screen.getByTestId("hr-show-done"), "valueChange", true);
     expect(await screen.findByTestId("hr-task-mt1")).toBeTruthy();
+  });
+});
+
+// --- requests for fields and documents, and the computed completion ------------------------------
+
+const GAPS = {
+  complete: false,
+  missing: [
+    { kind: "field", key: "locker", label: "Locker number", who: "hr", requested: false },
+    { kind: "document", key: "dt1", label: "Certificate", who: "hr", requested: false },
+    { kind: "check", key: "salary", label: "Salary", who: "hr", requested: false },
+  ],
+  hidden: 0,
+  filled: 1,
+  total: 4,
+  percent: 25,
+};
+
+const openRequest = () => ({
+  id: "rq1",
+  employee_id: "e1",
+  status: "open",
+  note: "For payroll",
+  requested_by: { id: "u2", display_name: "Hana HR" },
+  created_at: "2026-12-20T10:00:00Z",
+  closed_at: null,
+  items: [
+    {
+      id: "ri1",
+      kind: "field",
+      key: "locker",
+      label: "Locker number",
+      satisfied: false,
+      satisfied_at: null,
+      field: hrField("locker", "Locker number", "text", { editable: true }),
+    },
+    {
+      id: "ri2",
+      kind: "document",
+      key: "dt1",
+      label: "Certificate",
+      satisfied: false,
+      satisfied_at: null,
+      document_type: { id: "dt1", name: "Certificate", private: false, requires_expiry: false },
+    },
+  ],
+});
+
+describe("HR requests: HR side", () => {
+  beforeEach(() => {
+    asUser({
+      "people.employee.view": all,
+      "hr.profile.view": all,
+      "hr.profile.update": all,
+      "hr.document.view": all,
+    });
+    fake.fields = [hrField("locker", "Locker number", "text", { order: 10 })];
+    fake.completion = GAPS;
+  });
+
+  const openHr = async () => {
+    await app();
+    await go("/employee/e5");
+    await fireEvent.press(await screen.findByTestId("tab-hr"));
+  };
+
+  it("shows the percentage, the missing items and who fills each", async () => {
+    await openHr();
+    expect(await screen.findByTestId("hr-completion-percent")).toHaveTextContent("25% complete");
+    expect(screen.getByText("3 items missing")).toBeTruthy();
+    expect(screen.getByTestId("hr-gap-locker")).toHaveTextContent(/HR fills/);
+    expect(screen.getByTestId("hr-gap-salary")).toHaveTextContent(/Salary/);
+  });
+
+  it("sends a request with the missing items ticked and a note", async () => {
+    await openHr();
+    await fireEvent.press(await screen.findByTestId("hr-request-open"));
+    await screen.findByTestId("hr-request-sheet");
+    await fireEvent.changeText(screen.getByTestId("hr-request-note"), "For payroll");
+    await fireEvent.press(screen.getByTestId("hr-request-send"));
+    await waitFor(() => expect(fake.calls("POST", /hr\/employees\/e5\/requests$/)).toHaveLength(1));
+    expect(fake.calls("POST", /hr\/employees\/e5\/requests$/)[0]?.body).toEqual({
+      fields: ["locker"],
+      document_types: ["dt1"],
+      note: "For payroll",
+    });
+    expect(await screen.findByText("Request sent.")).toBeTruthy();
+  });
+
+  it("refuses an empty request before sending it", async () => {
+    fake.completion = { ...GAPS, missing: [] };
+    await openHr();
+    await fireEvent.press(await screen.findByTestId("hr-request-open"));
+    await screen.findByTestId("hr-request-sheet");
+    await fireEvent.press(screen.getByTestId("hr-request-send"));
+    expect(await screen.findByText("Choose at least one field or document.")).toBeTruthy();
+    expect(fake.calls("POST", /hr\/employees\/e5\/requests$/)).toHaveLength(0);
+  });
+
+  it("lists open requests and cancels one", async () => {
+    fake.requests = [{ ...openRequest(), employee_id: "e5" }];
+    await openHr();
+    expect(await screen.findByTestId("hr-open-requests")).toBeTruthy();
+    expect(screen.getByTestId("hr-request-item-locker")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("hr-request-cancel-rq1"));
+    await fireEvent.press(await screen.findByTestId("hr-request-cancel-dialog-confirm"));
+    await waitFor(() =>
+      expect(fake.calls("POST", /hr\/employees\/e5\/requests\/rq1\/cancel$/)).toHaveLength(1),
+    );
+  });
+
+  it("offers no request button without hr.profile.update", async () => {
+    asUser({ "people.employee.view": all, "hr.profile.view": all });
+    await openHr();
+    await screen.findByTestId("hr-completion");
+    expect(screen.queryByTestId("hr-request-open")).toBeNull();
+  });
+
+  it("offers no request button for a person who cannot sign in, and says why", async () => {
+    fake.canSignIn = false;
+    await openHr();
+    await screen.findByTestId("hr-completion");
+    expect(await screen.findByTestId("hr-no-account")).toHaveTextContent(
+      "This person cannot sign in, so HR fills in and uploads everything.",
+    );
+    expect(screen.queryByTestId("hr-request-open")).toBeNull();
+    expect(screen.queryByTestId("hr-open-requests")).toBeNull();
+  });
+});
+
+describe("HR requests: the employee's side", () => {
+  beforeEach(() => {
+    asUser({});
+    fake.fields = [hrField("locker", "Locker number", "text", { order: 10 })];
+    fake.requests = [openRequest()];
+    fake.completion = { ...GAPS, missing: [], total: 2, percent: 50 };
+  });
+
+  const openRequests = async () => {
+    await app();
+    await fireEvent.press(await screen.findByTestId("section-profile"));
+    await fireEvent.press(await screen.findByTestId("open-my-hr"));
+    await screen.findByTestId("my-hr");
+  };
+
+  it("shows a banner and a Requests tab with the count", async () => {
+    await openRequests();
+    expect(await screen.findByTestId("requests-banner")).toHaveTextContent(
+      /HR asked you to complete 2 items/,
+    );
+    await fireEvent.press(await screen.findByTestId("requests-banner-open"));
+    expect(await screen.findByTestId("hr-requests")).toBeTruthy();
+    expect(screen.getByTestId("hr-tab-requests")).toHaveTextContent("Requests (2)");
+    expect(screen.getByText("For payroll")).toBeTruthy();
+  });
+
+  it("fills a requested field that is not editable otherwise", async () => {
+    await openRequests();
+    await fireEvent.press(await screen.findByTestId("hr-tab-requests"));
+    await fireEvent.changeText(await screen.findByTestId("hr-field-locker"), "L-12");
+    await fireEvent.press(screen.getByTestId("hr-requested-save-locker"));
+    await waitFor(() => expect(fake.calls("PUT", /hr\/me\/values$/)).toHaveLength(1));
+    expect(fake.calls("PUT", /hr\/me\/values$/)[0]?.body).toEqual({ values: { locker: "L-12" } });
+    expect(await screen.findByText("Saved.")).toBeTruthy();
+  });
+
+  it("uploads a requested document with the request purpose", async () => {
+    await openRequests();
+    await fireEvent.press(await screen.findByTestId("hr-tab-requests"));
+    await fireEvent.press(await screen.findByTestId("hr-upload-dt1"));
+    await fireEvent.press(await screen.findByTestId("hr-upload-save"));
+    expect(await screen.findByText("Choose the file to upload.")).toBeTruthy();
+    pick.mockResolvedValue({
+      canceled: false,
+      assets: [
+        {
+          name: "scan.pdf",
+          uri: "file:///cache/scan.pdf",
+          size: 2048,
+          mimeType: "application/pdf",
+        },
+      ],
+    });
+    await fireEvent.press(screen.getByTestId("hr-upload-file-choose"));
+    await screen.findByTestId("hr-upload-file-name");
+    await fireEvent.press(screen.getByTestId("hr-upload-save"));
+    await waitFor(() => expect(fake.calls("POST", /hr\/me\/documents$/)).toHaveLength(1));
+    expect(fake.calls("POST", /hr\/me\/documents$/)[0]?.body).toMatchObject({
+      document_type_id: "dt1",
+      file_id: expect.any(String),
+    });
+    expect(await screen.findByText("Document uploaded.")).toBeTruthy();
+  });
+
+  it("says the profile is complete when nothing is open", async () => {
+    fake.requests = [];
+    fake.completion = { ...GAPS, complete: true, missing: [], total: 2, filled: 2, percent: 100 };
+    await openRequests();
+    expect(await screen.findByTestId("requests-banner")).toHaveTextContent(
+      "Your profile is complete",
+    );
+  });
+
+  it("adds 'Complete your profile (N)' to the Home to-dos", async () => {
+    await app();
+    expect(await screen.findByTestId("todo-profile")).toHaveTextContent(
+      /Complete your profile \(2\)/,
+    );
+  });
+
+  it("shows a profile task without a tick box and says it is automatic", async () => {
+    fake.myTasks = [
+      {
+        id: "pt1",
+        checklist_id: "c1",
+        employee: { id: "e1", full_name: "Ana Silva" },
+        title: "Complete your profile",
+        description: "",
+        assignee_rule: "employee",
+        kind: "profile",
+        assignee: null,
+        due_on: null,
+        overdue: false,
+        done_at: null,
+        done_by: null,
+        note: "",
+      },
+    ];
+    await app();
+    await fireEvent.press(await screen.findByTestId("section-profile"));
+    await fireEvent.press(await screen.findByTestId("open-my-tasks"));
+    expect(await screen.findByTestId("hr-task-pt1")).toHaveTextContent(
+      /Done automatically when the profile is complete/,
+    );
+  });
+});
+
+// --- notes about an employee -------------------------------------------------------------------
+
+describe("notes about an employee", () => {
+  const note = {
+    id: "nt1",
+    body: "Handled the customer visit well.",
+    author: { id: "u2", display_name: "Rina Manager", job_title: "Service Manager" },
+    created_at: "2026-12-20T09:30:00Z",
+  };
+  const open = async () => {
+    await app();
+    await go("/employee/e5");
+    await fireEvent.press(await screen.findByTestId("tab-notes"));
+  };
+  beforeEach(() => {
+    asUser({ "people.employee.view": all });
+  });
+
+  it("lists the notes with author, job title and date", async () => {
+    fake.noteRights = { can_read: true, can_add: true };
+    fake.notes = [note];
+    await open();
+    const row = await screen.findByTestId("hr-note-nt1");
+    expect(row).toHaveTextContent(/Handled the customer visit well\./);
+    expect(row).toHaveTextContent(/Rina Manager · Service Manager · 20 Dec 2026/);
+  });
+
+  it("adds a note and needs text for it", async () => {
+    fake.noteRights = { can_read: true, can_add: true };
+    await open();
+    await fireEvent.press(await screen.findByTestId("hr-notes-save"));
+    expect(await screen.findByText("Write a note first.")).toBeTruthy();
+    expect(fake.calls("POST", /hr\/employees\/e5\/notes$/)).toHaveLength(0);
+    await fireEvent.changeText(screen.getByTestId("hr-notes-text"), "  Needs a laptop.  ");
+    await fireEvent.press(screen.getByTestId("hr-notes-save"));
+    await waitFor(() => expect(fake.calls("POST", /hr\/employees\/e5\/notes$/)).toHaveLength(1));
+    expect(fake.calls("POST", /hr\/employees\/e5\/notes$/)[0]?.body).toEqual({
+      body: "Needs a laptop.",
+      visibility: "shared",
+    });
+    expect(await screen.findByText("Note added")).toBeTruthy();
+  });
+
+  it("can keep a note for the writer only and labels private notes", async () => {
+    fake.noteRights = { can_read: true, can_add: true };
+    fake.notes = [{ ...note, id: "nt2", visibility: "private" }, note];
+    await open();
+    expect(await screen.findByTestId("hr-note-nt2")).toHaveTextContent(/^.*Only me · Rina/s);
+    expect(screen.getByTestId("hr-note-nt1")).not.toHaveTextContent(/Only me/);
+    await fireEvent.changeText(screen.getByTestId("hr-notes-text"), "Mine");
+    await fireEvent.press(screen.getByTestId("hr-notes-private"));
+    await fireEvent.press(screen.getByTestId("hr-notes-save"));
+    await waitFor(() => expect(fake.calls("POST", /hr\/employees\/e5\/notes$/)).toHaveLength(1));
+    expect(fake.calls("POST", /hr\/employees\/e5\/notes$/)[0]?.body).toEqual({
+      body: "Mine",
+      visibility: "private",
+    });
+  });
+
+  it("shows a plain empty state", async () => {
+    fake.noteRights = { can_read: true, can_add: true };
+    await open();
+    expect(await screen.findByTestId("hr-notes-empty")).toBeTruthy();
+  });
+
+  it("has no Notes tab without the right", async () => {
+    await app();
+    await go("/employee/e5");
+    await screen.findByTestId("employee-detail");
+    expect(screen.queryByTestId("tab-notes")).toBeNull();
+  });
+
+  it("has no Notes tab on your own profile", async () => {
+    fake.noteRights = { can_read: true, can_add: true };
+    server.employeeDetails.e1 = { ...EMPLOYEE_DETAIL, id: "e1", full_name: "Ana Silva" };
+    await app();
+    await go("/employee/e1");
+    await screen.findByTestId("employee-detail");
+    expect(screen.queryByTestId("tab-notes")).toBeNull();
+    expect(fake.calls("GET", /hr\/employees\/e1\/notes/)).toHaveLength(0);
   });
 });

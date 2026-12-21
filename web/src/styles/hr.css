@@ -402,3 +402,127 @@
     justify-content: flex-start;
   }
 }
+
+/* Requests for fields and documents, and the profile completion bar */
+.hr-completion {
+  display: grid;
+  gap: var(--space-3, 12px);
+}
+.hr-completion-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3, 12px);
+}
+.hr-completion-head .hr-progress {
+  flex: 1 1 160px;
+  min-width: 120px;
+}
+.hr-completion-percent {
+  font-weight: 600;
+}
+.hr-gap-list,
+.hr-request-list,
+.hr-request-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2, 8px);
+}
+.hr-gap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2, 8px);
+}
+.hr-gap-label {
+  display: grid;
+}
+.hr-gap-who {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2, 8px);
+}
+.hr-request {
+  display: grid;
+  gap: var(--space-2, 8px);
+  padding: var(--space-3, 12px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+.hr-request-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2, 8px);
+}
+.hr-request-item {
+  padding-block: var(--space-2, 8px);
+  border-top: 1px solid var(--border);
+}
+.hr-request-item:first-child {
+  border-top: 0;
+}
+.hr-request-group {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.hr-request-group legend {
+  font-weight: 600;
+  margin-bottom: var(--space-2, 8px);
+}
+.banner-success {
+  background: var(--success-subtle);
+  color: var(--text);
+}
+.banner-success svg {
+  color: var(--success);
+}
+
+/* Onboarding by evidence and the equipment register (2026-12-21). */
+.hr-task-evidence {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2, 8px);
+  margin-top: 4px;
+}
+
+.hr-equipment-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.hr-equipment-item > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.hr-equipment-serial {
+  display: block;
+  font-size: 0.875rem;
+}
+
+.hr-note-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3, 0.75rem);
+}
+
+.hr-note {
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-3, 0.75rem);
+}
+
+.hr-note-head {
+  margin: 0 0 0.25rem;
+}

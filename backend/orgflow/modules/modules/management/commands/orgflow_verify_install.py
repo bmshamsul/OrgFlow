@@ -7,10 +7,13 @@ the role this command runs as, so the administrator can run it with either role.
 
 import io
 import os
+import shutil
 import stat
+import subprocess  # noqa: S404  # nosec B404 (systemctl, fixed arguments, only with --services)
 from pathlib import Path
 from typing import Any
 
+from django.apps import apps
 from django.conf import settings
 from django.core.management import BaseCommand, CommandError, CommandParser, call_command
 from django.db import connection
@@ -19,8 +22,11 @@ from django.db.migrations.executor import MigrationExecutor
 from orgflow.modules.accounts.interface import User
 from orgflow.modules.jobs.interface import health as job_health
 from orgflow.modules.modules import interface as modules
+from orgflow.modules.modules.models import ModuleState
 from orgflow.modules.organization.interface import organization
 
+SERVICES = ("orgflow-web", "orgflow-worker")
+MIN_FREE_BYTES = 1024**3  # warn below 1 GiB free in the files directory
 AUDIT_TABLE = "audit_auditentry"
 LOGIN_TABLE = "accounts_loginevent"
 
@@ -33,6 +39,11 @@ class Command(BaseCommand):
         parser.add_argument("--web-root", help="Directory with the built web client to check.")
         parser.add_argument("--env-file", help="Environment file whose permissions to check.")
         parser.add_argument("--backup-dir", help="Backup directory whose permissions to check.")
+        parser.add_argument(
+            "--services",
+            action="store_true",
+            help="Also ask systemd whether orgflow-web and orgflow-worker are active.",
+        )
 
     def handle(self, *args: Any, **options: Any) -> None:
         self.failed = 0
@@ -40,8 +51,11 @@ class Command(BaseCommand):
         self.config_checks(options)
         self.database_checks()
         self.state_checks()
+        self.module_checks()
         self.queue_checks()
+        self.service_checks(options)
         self.push_checks()
+        self.files_dir_checks()
         self.file_checks(options)
         summary = f"{self.failed} failed, {self.warned} warnings"
         if self.failed:
@@ -174,6 +188,41 @@ class Command(BaseCommand):
         except Exception as error:  # noqa: BLE001
             self.fail("first-run state", type(error).__name__)
 
+    def module_checks(self) -> None:
+        """Every module that is on has all of its migrations applied, and the stored switches name
+        only modules this release knows."""
+        try:
+            registry = modules.current().registry
+            executor = MigrationExecutor(connection)
+            pending = {
+                migration.app_label
+                for migration, _backwards in executor.migration_plan(
+                    executor.loader.graph.leaf_nodes()
+                )
+            }
+            known = {m.key for m in registry}
+            unknown = sorted(set(ModuleState.objects.values_list("module_key", flat=True)) - known)
+            enabled = [m.key for m in registry if modules.current().state.is_module_enabled(m.key)]
+            behind = sorted(k for k in enabled if k in pending)
+            not_installed = sorted(k for k in enabled if not apps.is_installed(_app_name(k)))
+        except Exception as error:  # noqa: BLE001
+            self.fail("module migrations", type(error).__name__)
+            return
+        self.expect(
+            "module migrations",
+            not behind and not not_installed,
+            f"{len(enabled)} modules on, every migration applied",
+            failure=(
+                f"modules with pending migrations: {', '.join(behind) or 'none'}; "
+                f"on but not installed in this release: {', '.join(not_installed) or 'none'}"
+            ),
+        )
+        if unknown:
+            self.warn(
+                "module switches",
+                f"stored for modules this release does not have: {', '.join(unknown)}",
+            )
+
     def queue_checks(self) -> None:
         """A warning, not a failure: right after an upgrade the worker has only just restarted."""
         try:
@@ -190,17 +239,101 @@ class Command(BaseCommand):
                 self.warn("job queue", problem)
         else:
             self.ok("job queue", counts)
+        if report["worker_problem"]:
+            self.warn("jobs worker", report["worker_problem"])
+        elif report["periodic_tasks"]:
+            ago = report["scheduled_ago_seconds"]
+            self.ok(
+                "jobs worker",
+                f"{report['periodic_tasks']} periodic tasks, last scheduled {ago // 60} min ago",
+            )
+        else:
+            self.ok("jobs worker", "no periodic task is on, nothing to schedule")
+
+    def service_checks(self, options: dict[str, Any]) -> None:
+        """Only with --services, and only on a host with systemd: a failure when a unit is down."""
+        if not options["services"]:
+            return
+        systemctl = shutil.which("systemctl")
+        if systemctl is None:
+            self.warn("services", "systemctl is not available on this host")
+            return
+        for unit in SERVICES:
+            result = subprocess.run(  # noqa: S603  # nosec B603 (fixed arguments, no shell)
+                [systemctl, "is-active", unit],
+                capture_output=True,
+                text=True,
+                timeout=10,
+                check=False,
+            )
+            state = result.stdout.strip() or "unknown"
+            self.expect(f"service {unit}", state == "active", state, failure=f"{unit} is {state}")
 
     def push_checks(self) -> None:
         """Push is optional: a warning says what is missing, never a failure."""
         if not settings.ORGFLOW_PUSH_ENABLED:
             self.ok("push", "switched off (ORGFLOW_PUSH_ENABLED=false)")
-        elif settings.ORGFLOW_PUSH_PROVIDER == "expo":
+            return
+        if settings.ORGFLOW_PUSH_PROVIDER == "expo":
             self.ok("push", "through the Expo push service")
-        elif settings.ORGFLOW_FCM_PROJECT_ID:
-            self.ok("push", "through Firebase Cloud Messaging (key file readable, mode checked)")
+            return
+        path = settings.ORGFLOW_FCM_CREDENTIALS_FILE
+        project = settings.ORGFLOW_FCM_PROJECT_ID  # set only when startup accepted the key file
+        if not project:
+            if path:
+                self.warn("push", "off: the Firebase key file is not a usable service-account key")
+            else:
+                self.warn("push", "off: no Firebase key file (ORGFLOW_FCM_CREDENTIALS_FILE)")
+            return
+        if path:  # the key may have been loosened since startup
+            try:
+                mode = os.stat(path).st_mode
+            except OSError:
+                self.warn("push", "the Firebase key file can no longer be read")
+                return
+            if mode & 0o077:
+                self.warn("push", f"the Firebase key file is {stat.filemode(mode)}; use 600")
+                return
+        self.ok(
+            "push", f"through Firebase Cloud Messaging (project {project}, key file mode checked)"
+        )
+
+    def files_dir_checks(self) -> None:
+        """The directory of uploaded files and generated payslips exists and the service can write
+        to it. Nothing is created or written here."""
+        path = Path(settings.ORGFLOW_FILES_DIR)
+        production = settings.ORGFLOW_ENV == "production"
+
+        def problem(message: str) -> None:
+            if production:
+                self.fail("files directory", message)
+            else:
+                self.warn("files directory", message)
+
+        try:
+            exists = path.is_dir()
+            mode = path.stat().st_mode if exists else 0
+        except OSError as error:
+            problem(f"{path} cannot be read by the user running this check ({error.strerror})")
+            return
+        if not exists:
+            problem(f"{path} does not exist (create it, owned by the service user)")
+            return
+        if os.access(path, os.W_OK | os.X_OK):
+            self.ok("files directory is writable", str(path))
         else:
-            self.warn("push", "off: no Firebase key file (ORGFLOW_FCM_CREDENTIALS_FILE)")
+            problem(f"{path} is not writable by the user running this check")
+        if mode & 0o007:
+            self.warn("files directory", f"{stat.filemode(mode)} lets other users read the files")
+        try:
+            free = shutil.disk_usage(path).free
+        except OSError:
+            self.warn("files directory", "free space could not be read")
+            return
+        if free < MIN_FREE_BYTES:
+            self.warn("files directory", f"only {free // 1024**2} MiB free")
+        else:
+            self.ok("files directory space", f"{free // 1024**3} GiB free")
 
     def file_checks(self, options: dict[str, Any]) -> None:
         if options["web_root"]:
@@ -234,3 +367,7 @@ class Command(BaseCommand):
             f"{stat.filemode(mode)}",
             failure=f"{stat.filemode(mode)} is too open",
         )
+
+
+def _app_name(key: str) -> str:
+    return f"orgflow.modules.{key}"

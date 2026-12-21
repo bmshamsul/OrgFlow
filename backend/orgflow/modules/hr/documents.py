@@ -15,12 +15,16 @@ from django.db.models import QuerySet
 from orgflow.common.errors import NotFound, ValidationFailed
 from orgflow.modules.audit.interface import SYSTEM_ACTOR, Actor, record
 from orgflow.modules.files.interface import link as link_file
+from orgflow.modules.hr import profile_requests
 from orgflow.modules.hr.config import DOCUMENTS, MODULE, error
 from orgflow.modules.hr.models import EmployeeDocument, HrDocumentType
 from orgflow.modules.modules.interface import requires_module
 from orgflow.modules.people.interface import Employee
 
 PURPOSE = "hr.document"
+# Files the employee uploads for a document HR asked for: same record and same read rules, but
+# the employee needs no HR permission to upload (policies.can_upload_requested).
+REQUEST_PURPOSE = "hr.request_document"
 OWNER_TYPE = "hr.document"
 WRITE_FIELDS = ("document_type_id", "title", "file_id", "issued_on", "expires_on")
 UPDATE_FIELDS = ("title", "issued_on", "expires_on")
@@ -100,7 +104,11 @@ def add_document(
     user: Any,
     may_use_private: bool,
     actor: Actor = SYSTEM_ACTOR,
+    purpose: str = PURPOSE,
+    requested_only: bool = False,
 ) -> EmployeeDocument:
+    """``requested_only``: the employee adding their own document; the type must be one HR asked
+    for (an open request item) and the private type rule does not apply (it is their own data)."""
     unknown = sorted(set(data) - set(WRITE_FIELDS))
     if unknown:
         raise ValidationFailed(
@@ -116,10 +124,20 @@ def add_document(
         raise ValidationFailed(
             details=[error("document_type_id", "INVALID", "Choose a document type.")]
         ) from None
-    if doctype.private and not may_use_private:
+    if requested_only and doctype.pk not in profile_requests.requested_type_ids(employee.pk):
+        raise ValidationFailed(
+            details=[
+                error(
+                    "document_type_id", "NOT_REQUESTED", "HR has not asked you for this document."
+                )
+            ]
+        )
+    if doctype.private and not may_use_private and not requested_only:
         raise ValidationFailed(
             details=[error("document_type_id", "FORBIDDEN", "You cannot use this document type.")]
         )
+    if requested_only and not str(data.get("title") or "").strip():
+        data = {**data, "title": doctype.name}
     title = _title(data, creating=True)
     dates = _dates(data, doctype, None)
     try:
@@ -142,7 +160,7 @@ def add_document(
         owner_module=MODULE,
         owner_type=OWNER_TYPE,
         owner_id=document.pk,
-        purpose=PURPOSE,
+        purpose=purpose,
     )
     record(
         module=MODULE,
@@ -151,8 +169,10 @@ def add_document(
         entity_id=document.pk,
         actor=actor,
         after={**snapshot(document), "employee": str(employee.pk)},
+        context={"requested": True} if requested_only else None,
         sensitive_fields=("title",) if doctype.private else (),
     )
+    profile_requests.after_change(employee.pk, actor=actor)
     return document
 
 
@@ -211,3 +231,4 @@ def remove_document(document_id: Any, *, actor: Actor = SYSTEM_ACTOR) -> None:
         after=snapshot(document),
         sensitive_fields=("title",) if document.document_type.private else (),
     )
+    profile_requests.after_change(document.employee_id, actor=actor)

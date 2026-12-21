@@ -1,10 +1,11 @@
 """Create the demo attendance setup: a General shift (09:00 to 18:00, 60 minute break) as the
-default shift, and a check-in area around the Head Office branch (development and test databases
-only).
+default shift, and check-in areas around the Dhaka Office (Tejgaon) and the Chittagong Sales Office
+(Agrabad) (development and test databases only). The China Head Office has no check-in area.
 
 Runs only when no shift exists and never enables the module: enabling Attendance is a choice the
 person testing makes. The rows are written directly (the services need the module enabled), so no
-audit entries are created for this synthetic data. The position is a made-up point in Dhaka.
+audit entries are created for this synthetic data. The positions are made-up points near
+those districts.
 """
 
 import datetime as dt
@@ -19,9 +20,15 @@ from orgflow.modules.attendance.config import get_settings
 from orgflow.modules.attendance.models import BranchGeofence, Shift
 from orgflow.modules.organization.interface import branches
 
+# branch code, latitude, longitude, radius in metres
+AREAS = (
+    ("DHK", "23.763900", "90.392600", 200),  # Tejgaon Industrial Area, Dhaka
+    ("CTG", "22.325400", "91.811600", 150),  # Agrabad Commercial Area, Chattogram
+)
+
 
 class Command(BaseCommand):
-    help = "Create the demo shift and Head Office check-in area (development and test only)."
+    help = "Create the demo shift and the Dhaka and Chittagong check-in areas (dev and test)."
 
     def handle(self, *args: Any, **options: Any) -> None:
         if settings.ORGFLOW_ENV not in ("development", "test"):
@@ -42,21 +49,18 @@ class Command(BaseCommand):
             current.default_shift = general
             current.save()
             fence = 0
-            head_office = (
-                branches().filter(code="HO").first() or branches().order_by("name").first()
-            )
-            if (
-                head_office is not None
-                and not BranchGeofence.objects.filter(branch=head_office).exists()
-            ):
+            for code, latitude, longitude, radius in AREAS:
+                branch = branches().filter(code=code).first()
+                if branch is None or BranchGeofence.objects.filter(branch=branch).exists():
+                    continue
                 BranchGeofence.objects.create(
-                    branch=head_office,
-                    latitude=Decimal("23.780800"),
-                    longitude=Decimal("90.416100"),
-                    radius_m=200,
+                    branch=branch,
+                    latitude=Decimal(latitude),
+                    longitude=Decimal(longitude),
+                    radius_m=radius,
                 )
-                fence = 1
+                fence += 1
         self.stdout.write(
-            f"Created the General shift (default) and {fence} check-in area "
+            f"Created the General shift (default) and {fence} check-in areas "
             "(the Attendance module stays off until you enable it)."
         )

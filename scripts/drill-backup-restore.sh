@@ -18,7 +18,11 @@ step "keys and source database (synthetic data)"
 age-keygen -o "$WORK/key.txt" 2>"$WORK/pub"; RECIPIENT="$(sed -n 's/^Public key: //p' "$WORK/pub")"
 for db in $SRC $DST; do dropdb --if-exists $db; createdb -O orgflow_migrator $db; done
 ORGFLOW_DB_NAME=$SRC ORGFLOW_DB_USER=orgflow_migrator manage migrate -v0
-ORGFLOW_DB_NAME=$SRC ORGFLOW_DB_USER=orgflow_migrator manage seed_demo_data --employees 120 >/dev/null
+# The whole demo company with every module on and every module's demo data (leave, attendance,
+# payroll, finance, sales, messaging, documents, calendar, ...): the backup must carry all of it.
+ORGFLOW_DB_NAME=$SRC ORGFLOW_DB_USER=orgflow_migrator manage seed_demo_company --passwords-file "$WORK/passwords.txt" >/dev/null 2>&1
+ORGFLOW_DB_NAME=$SRC ORGFLOW_DB_USER=orgflow_migrator manage shell -v0 -c "exec(open('$ROOT/scripts/enable_all_modules.py').read())" 2>&1 | grep -v '^{' | sed 's/^/  /'
+echo "  rows in the source: $(psql -X -At -d $SRC -c "SELECT (SELECT count(*) FROM people_employee) || ' employees, ' || (SELECT count(*) FROM leave_leaveledgerentry) || ' leave entries, ' || (SELECT count(*) FROM payroll_employeesalary) || ' salaries, ' || (SELECT count(*) FROM finance_expenseclaim) || ' claims, ' || (SELECT count(*) FROM sales_invoice) || ' invoices, ' || (SELECT count(*) FROM messaging_message) || ' messages, ' || (SELECT count(*) FROM documents_document) || ' documents'")"
 psql -X -d $SRC -q -c "GRANT SELECT ON ALL TABLES IN SCHEMA public TO orgflow_app" >/dev/null
 
 step "a synthetic file store"
@@ -67,7 +71,7 @@ expect_fail "restore into a database that already has tables" "$BIN/orgflow-rest
 
 step "the restored database enforces the same privileges (audit is append-only for the runtime role)"
 ORGFLOW_DB_NAME=$DST ORGFLOW_DB_USER=orgflow_app ORGFLOW_ENV=development manage orgflow_verify_install --allow-non-production 2>&1 | grep -E "audit log|runtime role|migrations|FAIL" | sed 's/^/  /' || true
-echo "  (the seeded data has no user accounts, so the first-run check is expected to fail here)"
+echo "  (the first-run lines of that report show the restored accounts and organization)"
 
 step "tamper detection"
 cp -R "$WORK/backups" "$WORK/tampered"; printf 'x' >>"$WORK"/tampered/orgflow-*.dump.age

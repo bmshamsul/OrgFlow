@@ -105,7 +105,7 @@ export default function Login() {
         </Notice>
       ) : null}
       <Button
-        label={t("changeServer")}
+        label={t("useDifferentServer")}
         kind="text"
         onPress={() => void manager.changeServer()}
         testID="change-server"

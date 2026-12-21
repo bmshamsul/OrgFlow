@@ -183,7 +183,11 @@ describe("visibility", () => {
   });
 
   it("offers only what the person may do on the Me tab", async () => {
-    asUser({ "attendance.record.view": all, "attendance.report.view": all });
+    asUser({
+      "attendance.record.view": all,
+      "attendance.report.view": all,
+      "people.employee.view": ["reports"],
+    });
     await app();
     expect(screen.queryByTestId("att-card")).toBeNull();
     await fireEvent.press(await screen.findByTestId("section-profile"));

@@ -3,7 +3,7 @@
 import { describe, expect, it } from "@jest/globals";
 import type { ExpoConfig } from "expo/config";
 
-import { withCredentials } from "../app.config";
+import { defaultServerFrom, withCredentials } from "../app.config";
 
 const BASE: ExpoConfig = {
   name: "OrgFlow",
@@ -74,5 +74,43 @@ describe("withCredentials", () => {
     } catch (error) {
       expect(String(error)).not.toContain("secret-looking");
     }
+  });
+});
+
+describe("ORGFLOW_DEFAULT_SERVER", () => {
+  it("adds nothing without the variable, so the build is unchanged", () => {
+    expect(withCredentials(BASE, {}, ROOT, never).extra).toEqual({ pushConfigured: false });
+    expect(withCredentials(BASE, { ORGFLOW_DEFAULT_SERVER: "  " }, ROOT, never).extra).toEqual({
+      pushConfigured: false,
+    });
+  });
+
+  it("puts the normalized https address in extra.defaultServer", () => {
+    const config = withCredentials(
+      BASE,
+      { ORGFLOW_DEFAULT_SERVER: " HTTPS://OrgFlow.Example.org:8443/ " },
+      ROOT,
+      never,
+    );
+    expect(config.extra?.defaultServer).toBe("https://orgflow.example.org:8443");
+    expect(config.extra?.pushConfigured).toBe(false);
+  });
+
+  it("accepts a bare host as https", () => {
+    expect(defaultServerFrom({ ORGFLOW_DEFAULT_SERVER: "orgflow.example.org" })).toBe(
+      "https://orgflow.example.org",
+    );
+  });
+
+  it.each([
+    ["http://orgflow.example.org", /insecure/],
+    ["http://localhost:8000", /insecure/],
+    ["https://user:pw@orgflow.example.org", /credentials/],
+    ["https://orgflow.example.org/app", /path/],
+    ["https://bad host", /invalid/],
+  ])("stops the build for %s", (value, problem) => {
+    expect(() => withCredentials(BASE, { ORGFLOW_DEFAULT_SERVER: value }, ROOT, never)).toThrow(
+      problem,
+    );
   });
 });

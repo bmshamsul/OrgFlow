@@ -35,10 +35,10 @@ from orgflow.common.errors import (
 from orgflow.modules.accounts.interface import (
     active_user_for_employee,
     active_users_by_ids,
-    active_users_holding,
     active_users_with_role,
     holders_reaching,
     resolve,
+    responsible_holders,
     role_grants_permission,
     role_is_administrator,
     role_labels,
@@ -514,13 +514,21 @@ def _reresolve_blocked(subject_type: str, workflow: ApprovalWorkflow, actor: Act
     A blocked request adopts the saved workflow when it still has the level the request is stuck
     at; levels already decided are history and stay as they were. Nobody is notified again when
     the level still has no approver."""
-    snapshot = _snapshot_of(workflow)
+    base_snapshot = _snapshot_of(workflow)
+    handler = handler_for(subject_type)
+    adjust = getattr(handler, "adjust_levels", None)
     blocked = list(
         ApprovalRequest.objects.select_for_update()
         .filter(subject_type=subject_type, status=ApprovalRequest.Status.BLOCKED)
         .order_by("created_at", "id")
     )
     for request in blocked:
+        snapshot = {**base_snapshot, "levels": [dict(x) for x in base_snapshot["levels"]]}
+        if adjust is not None:
+            # Same per-record adjustment as at submit, so a level the record never had
+            # does not appear on a retry and the numbering matches the request's own.
+            kept = adjust(str(request.subject_id), snapshot["levels"])
+            snapshot["levels"] = [{**lv, "order": i} for i, lv in enumerate(kept, start=1)]
         if any(x["order"] == request.current_level for x in snapshot["levels"]):
             request.workflow = snapshot
         request.save()
@@ -795,6 +803,20 @@ def _notify(
         return
 
 
+def _workflow_managers(request: ApprovalRequest) -> list[Any]:
+    """Who is told that a request has no approver: the responsible holders of the workflow
+    management right (the requester never; the Owner only when no one narrower holds it)."""
+    requester = request.requested_by
+    employee = (
+        find_employee(requester.employee_id, include_inactive=True)
+        if requester is not None and requester.employee_id
+        else None
+    )
+    return responsible_holders(
+        MANAGE, employee, exclude=[request.requested_by_id] if request.requested_by_id else []
+    )
+
+
 def _open_level(
     request: ApprovalRequest, order: int, *, actor: Actor, reason: str = "", quiet: bool = False
 ) -> None:
@@ -820,7 +842,7 @@ def _open_level(
         # BR-64: nobody can approve; the people who manage workflows are told. The text names no
         # person (administrators are not data viewers).
         _notify(
-            active_users_holding(MANAGE),
+            _workflow_managers(request),
             request,
             "approval.blocked",
             "A request has no approver",
@@ -888,6 +910,13 @@ def submit(
     if not workflow.is_active:
         raise StateInvalid("Approvals are switched off for this kind of request.")
     snapshot = _snapshot_of(workflow)
+    adjust = getattr(handler, "adjust_levels", None)
+    if adjust is not None:
+        # Optional handler hook: a subject type may leave out levels that do not apply to this
+        # record (Finance: the department head level of large claims only). The request keeps
+        # the remaining levels, renumbered, in its own snapshot.
+        kept = adjust(str(subject_id), [dict(level) for level in snapshot["levels"]])
+        snapshot["levels"] = [{**level, "order": i} for i, level in enumerate(kept, start=1)]
     if not snapshot["levels"]:
         raise StateInvalid("The approval workflow has no levels.")
     previous: ApprovalRequest | None = None

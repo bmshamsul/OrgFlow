@@ -39,6 +39,40 @@ GRANT SELECT, INSERT ON approvals_approvalcomment TO :"app_role";
 REVOKE UPDATE, DELETE, TRUNCATE ON leave_leaveledgerentry FROM :"app_role";
 GRANT SELECT, INSERT ON leave_leaveledgerentry TO :"app_role";
 
+-- Finance: payments, advance repayments and budget revisions are append-only; what was paid and
+-- what an allocation used to be is explained by these rows.
+REVOKE UPDATE, DELETE, TRUNCATE ON finance_reimbursement FROM :"app_role";
+GRANT SELECT, INSERT ON finance_reimbursement TO :"app_role";
+REVOKE UPDATE, DELETE, TRUNCATE ON finance_reimbursementline FROM :"app_role";
+GRANT SELECT, INSERT ON finance_reimbursementline TO :"app_role";
+REVOKE UPDATE, DELETE, TRUNCATE ON finance_advancerepayment FROM :"app_role";
+GRANT SELECT, INSERT ON finance_advancerepayment TO :"app_role";
+REVOKE UPDATE, DELETE, TRUNCATE ON finance_budgetrevision FROM :"app_role";
+GRANT SELECT, INSERT ON finance_budgetrevision TO :"app_role";
+REVOKE UPDATE, DELETE, TRUNCATE ON printing_printdesignversion FROM :"app_role";
+GRANT SELECT, INSERT ON printing_printdesignversion TO :"app_role";
+
+-- Sales: invoice payments (a mistake is a reversing entry) and party notes are append-only.
+REVOKE UPDATE, DELETE, TRUNCATE ON sales_invoicepayment FROM :"app_role";
+GRANT SELECT, INSERT ON sales_invoicepayment TO :"app_role";
+REVOKE UPDATE, DELETE, TRUNCATE ON sales_partynote FROM :"app_role";
+GRANT SELECT, INSERT ON sales_partynote TO :"app_role";
+
+-- Phase 7: who read and acknowledged an announcement, what a message said before an edit and the
+-- uploaded versions of a document are records: read and add only.
+REVOKE UPDATE, DELETE, TRUNCATE ON announcements_announcementread FROM :"app_role";
+GRANT SELECT, INSERT ON announcements_announcementread TO :"app_role";
+REVOKE UPDATE, DELETE, TRUNCATE ON announcements_announcementacknowledgement FROM :"app_role";
+GRANT SELECT, INSERT ON announcements_announcementacknowledgement TO :"app_role";
+REVOKE UPDATE, DELETE, TRUNCATE ON messaging_messageedit FROM :"app_role";
+GRANT SELECT, INSERT ON messaging_messageedit TO :"app_role";
+REVOKE UPDATE, DELETE, TRUNCATE ON documents_documentversion FROM :"app_role";
+GRANT SELECT, INSERT ON documents_documentversion TO :"app_role";
+
+-- Phase 2 (HR): notes about employees are never edited or deleted.
+REVOKE UPDATE, DELETE, TRUNCATE ON hr_employeenote FROM :"app_role";
+GRANT SELECT, INSERT ON hr_employeenote TO :"app_role";
+
 -- Attendance records and corrections are facts (BR-41): never deleted. A record is closed by its
 -- check-out or automatically, so updates stay allowed.
 REVOKE DELETE, TRUNCATE ON attendance_attendancerecord FROM :"app_role";

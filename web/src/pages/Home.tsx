@@ -6,19 +6,23 @@ import {
   type AuditEntry,
 } from "@orgflow/api-client";
 import { useQuery } from "@tanstack/react-query";
-import { MapPin, Network, Share2, UserPlus, UserRoundCheck, PlusCircle } from "lucide-react";
+import { Share2, UserPlus, UserRoundCheck, PlusCircle } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 
 import { call } from "../api";
 import { Avatar, PersonCell, SystemAvatar } from "../components/Avatar";
+import { HomePersonal, MyTodos } from "../components/HomePersonal";
 import { HrHomeCards } from "../components/HrHome";
 import { AttendanceHomeCards } from "../components/AttendanceHome";
 import { LeaveHomeCards } from "../components/LeaveHome";
+import { FinanceHomeCards } from "../components/FinanceHome";
+import { SalesHomeCards } from "../components/SalesHome";
+import { WorkHomeCards } from "../components/WorkHome";
+import { CommHomeCards } from "../components/CommHome";
 import { BarChart, Columns, Donut, StatTile, topSlices } from "../components/charts";
 import {
   ButtonLink,
-  Chip,
   EmptyState,
   ErrorBanner,
   Loading,
@@ -28,7 +32,7 @@ import {
 } from "../components/ui";
 import { useAccountDirectory, useKnownNames } from "../data";
 import { auditSentence, firstName, formatLongDate } from "../format";
-import { can, moduleOn } from "../permissions";
+import { can, moduleOn, reachBeyondOwn } from "../permissions";
 import { useSession } from "../session";
 import { t } from "../strings";
 
@@ -166,15 +170,19 @@ function Dashboard() {
       </div>
       <div className="grid-2 grid-2-wide">
         <SectionCard title={t("newHires")} description={t("newHiresHelp")}>
-          <Columns
-            name={t("newHires")}
-            points={data.hires_by_month.map((m) => ({
-              key: m.month,
-              label: monthName(m.month, "short"),
-              full: monthName(m.month, "long"),
-              value: m.count,
-            }))}
-          />
+          {data.hires_by_month.every((m) => m.count === 0) ? (
+            <p className="muted">{t("noHiresLastYear")}</p>
+          ) : (
+            <Columns
+              name={t("newHires")}
+              points={data.hires_by_month.map((m) => ({
+                key: m.month,
+                label: monthName(m.month, "short"),
+                full: monthName(m.month, "long"),
+                value: m.count,
+              }))}
+            />
+          )}
         </SectionCard>
         <Anniversaries items={data.anniversaries} />
       </div>
@@ -209,53 +217,24 @@ function Myself() {
         />
       </SectionCard>
     );
-  const e = detail.data;
+  if (!team.data || team.data.results.length === 0) return null;
   return (
-    <div className="grid-2">
-      <SectionCard title={t("you")}>
-        <PersonCell
-          name={own.full_name}
-          seed={own.id}
-          size={56}
-          secondary={[own.job_title, e?.department?.name].filter(Boolean).join(" · ")}
-        />
-        {e ? (
-          <div className="chip-row">
-            {e.department ? <Chip icon={Network}>{e.department.name}</Chip> : null}
-            {e.branch ? <Chip icon={MapPin}>{e.branch.name}</Chip> : null}
-          </div>
-        ) : null}
-      </SectionCard>
-      <SectionCard title={t("reportsTo")}>
-        {e?.manager ? (
-          <PersonCell
-            name={e.manager.full_name}
-            seed={e.manager.id}
-            secondary={e.manager.employee_code}
-          />
-        ) : (
-          <p className="muted">{t("noManager")}</p>
-        )}
-      </SectionCard>
-      {team.data && team.data.results.length > 0 ? (
-        <SectionCard title={t("yourTeam")}>
-          <ul className="avatar-row">
-            {team.data.results.map((m) => (
-              <li key={m.id}>
-                <PersonCell name={m.full_name} seed={m.id} secondary={m.job_title} />
-              </li>
-            ))}
-          </ul>
-        </SectionCard>
-      ) : null}
-    </div>
+    <SectionCard title={t("yourTeam")}>
+      <ul className="avatar-row">
+        {team.data.results.map((m) => (
+          <li key={m.id}>
+            <PersonCell name={m.full_name} seed={m.id} secondary={m.job_title} />
+          </li>
+        ))}
+      </ul>
+    </SectionCard>
   );
 }
 
 export function Home() {
   const { me } = useSession();
   const name = me?.employee?.full_name || me?.user.display_name || me?.user.email || "";
-  const browse = moduleOn(me, "people") && can(me, "people.employee.view");
+  const browse = moduleOn(me, "people") && reachBeyondOwn(me) && can(me, "people.employee.view");
   const actions: ReactNode[] = [];
   if (can(me, "people.employee.create"))
     actions.push(
@@ -281,9 +260,17 @@ export function Home() {
       description={formatLongDate(new Date())}
       actions={actions.length ? actions : undefined}
     >
-      <LeaveHomeCards />
-      <AttendanceHomeCards />
-      <HrHomeCards />
+      <HomePersonal />
+      <MyTodos />
+      <div className="home-cards">
+        <CommHomeCards />
+        <LeaveHomeCards />
+        <AttendanceHomeCards />
+        <WorkHomeCards />
+        <FinanceHomeCards />
+        <SalesHomeCards />
+        <HrHomeCards />
+      </div>
       {browse ? <Dashboard /> : <Myself />}
       {!browse && can(me, "audit.log.view") ? <RecentChanges /> : null}
     </Page>

@@ -1,5 +1,4 @@
 import {
-  permissionsList,
   rolesCreate,
   rolesDeactivate,
   rolesDelete,
@@ -37,6 +36,7 @@ import {
   type Reach,
 } from "../access";
 import { ApiError, call } from "../api";
+import { loadAllPermissions } from "../data";
 import { ConfirmDialog } from "../components/Dialog";
 import { Menu, MenuItem } from "../components/Menu";
 import { useToast } from "../components/Toast";
@@ -55,7 +55,7 @@ import {
   TextField,
   fieldError,
 } from "../components/ui";
-import { can } from "../permissions";
+import { OWNER_KEY, can } from "../permissions";
 import { useSession } from "../session";
 import { t, type MessageKey } from "../strings";
 import { NotFound } from "./Status";
@@ -89,7 +89,10 @@ export function RoleList() {
       <ul className="level-grid">
         {rows.map((r) => (
           <li key={r.id}>
-            <Link to={`/roles/${r.id}`} className="level-card">
+            <Link
+              to={`/roles/${r.id}`}
+              className={`level-card${r.system_key === OWNER_KEY ? " level-card-owner" : ""}`}
+            >
               <span className="level-head">
                 <span className="icon-circle icon-circle-small" aria-hidden="true">
                   <ShieldCheck size={14} />
@@ -97,13 +100,15 @@ export function RoleList() {
                 <strong className="level-name">{r.name}</strong>
                 {r.is_system ? (
                   <Chip icon={Lock} tone="primary">
-                    {t("systemRoleShort")}
+                    {r.system_key === OWNER_KEY ? t("builtIn") : t("systemRoleShort")}
                   </Chip>
                 ) : null}
                 {!r.is_active ? <ActivePill active={false} /> : null}
               </span>
               <span className="level-description">
-                {r.description || <span className="muted">—</span>}
+                {r.system_key === OWNER_KEY
+                  ? t("ownerLevelTagline")
+                  : r.description || <span className="muted">—</span>}
               </span>
               <span className="level-foot">
                 <Users size={14} aria-hidden="true" />
@@ -172,7 +177,7 @@ export function RoleEditor() {
   const queryClient = useQueryClient();
   const permissions = useQuery({
     queryKey: ["permissions"],
-    queryFn: () => call(permissionsList({ query: { page_size: 100 } })),
+    queryFn: loadAllPermissions,
   });
   const role = useQuery({
     queryKey: ["role", id],
@@ -204,7 +209,7 @@ export function RoleEditor() {
     setModel({ ...model, rights });
   };
 
-  const permissionList = permissions.data?.results ?? [];
+  const permissionList = permissions.data ?? [];
   const grants = toGrants(model, permissionList);
   const save = useMutation({
     mutationFn: () => {
@@ -246,6 +251,42 @@ export function RoleEditor() {
   if (!creating && role.isPending) return <Loading />;
   if (role.error instanceof ApiError && role.error.status === 404) return <NotFound />;
   const system = Boolean(role.data?.is_system);
+  if (role.data?.system_key === OWNER_KEY) {
+    const holders = role.data.active_holders;
+    return (
+      <Page
+        title={role.data.name}
+        description={t("ownerLevelTagline")}
+        back={{ to: "/roles", label: t("roles") }}
+      >
+        <Notice>
+          <strong>{t("builtIn")}.</strong> {t("ownerLevelExplain")}
+        </Notice>
+        <div className="editor-layout">
+          <div className="form-sections">
+            <SectionCard title={t("ownerLevelHolders")}>
+              <p>
+                {holders === 0
+                  ? t("nobodyYet")
+                  : holders === 1
+                    ? t("peopleWithThisOne")
+                    : t("peopleWithThis", { count: holders })}
+              </p>
+              <p className="muted">{t("ownerLevelOnlyOwners")}</p>
+            </SectionCard>
+          </div>
+          <aside className="summary-panel" aria-labelledby="summary-title">
+            <h2 id="summary-title" className="card-title">
+              {t("summaryTitle")}
+            </h2>
+            <p role="status" className="summary-text">
+              {t("ownerLevelSummary")}
+            </p>
+          </aside>
+        </div>
+      </Page>
+    );
+  }
   const readOnly = system || !can(me, "accounts.role.manage");
   const noPeople = model.reach === "none";
 
