@@ -29,6 +29,7 @@ import {
   useAssignable,
   useTaskLists,
 } from "../components/TaskBits";
+import { LayoutSwitch, TaskBoard, loadAll, useLayoutMode } from "../components/TaskBoard";
 import { useToast } from "../components/Toast";
 import {
   Button,
@@ -74,8 +75,28 @@ export function MyTasks() {
   const [removeList, setRemoveList] = useState(false);
   const myLists = useTaskLists(on && lists);
   const effective = listId ? "list" : view;
+  const [mode, setMode] = useLayoutMode();
+  const fetchMine = (pageNo: number, size: number) =>
+    call(
+      tasksMyList({
+        query: {
+          view: effective,
+          list: listId || undefined,
+          q: q || undefined,
+          page: pageNo,
+          page_size: size,
+        },
+      }),
+    ).then((r) => as<PageOf<Task>>(r));
+  const boardKey = ["tasks", "mine", "board", { effective, listId, q }];
+  const board = useQuery({
+    enabled: on && mode === "board",
+    queryKey: boardKey,
+    queryFn: () => loadAll(fetchMine),
+    retry: false,
+  });
   const tasks = useQuery({
-    enabled: on,
+    enabled: on && mode === "list",
     queryKey: ["tasks", "mine", { effective, listId, q, page }],
     queryFn: () =>
       call(
@@ -178,8 +199,12 @@ export function MyTasks() {
         </form>
         <ErrorBanner error={add.error} />
       </SectionCard>
-      <div className="task-layout">
-        <SectionCard title={t("tskViews")}>
+      <SectionCard>
+        <div
+          className="toolbar toolbar-fields task-filters"
+          role="group"
+          aria-label={t("tskFilters")}
+        >
           <Segmented
             label={t("tskViews")}
             name="task-view"
@@ -191,59 +216,6 @@ export function MyTasks() {
             }}
             options={VIEWS.map((v) => ({ value: v, label: t(`tskView.${v}`) }))}
           />
-          {lists ? (
-            <>
-              <h3 className="task-lists-title">{t("tskLists")}</h3>
-              <ul className="task-lists">
-                {(myLists.data ?? []).map((l) => (
-                  <li key={l.id}>
-                    <button
-                      type="button"
-                      className="link-button"
-                      aria-current={listId === l.id ? "true" : undefined}
-                      onClick={() => {
-                        setListId(l.id);
-                        setPage(1);
-                      }}
-                    >
-                      {l.name} ({l.count})
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (newList.trim()) createList.mutate();
-                }}
-              >
-                <TextField
-                  label={t("tskNewList")}
-                  value={newList}
-                  maxLength={100}
-                  onChange={(e) => setNewList(e.target.value)}
-                  error={fieldError(createList.error, "name")}
-                />
-                <Button type="submit" icon={Plus} busy={createList.isPending}>
-                  {t("tskAddList")}
-                </Button>
-              </form>
-            </>
-          ) : null}
-        </SectionCard>
-        <SectionCard
-          title={current ? current.name : t(`tskView.${view}` as "tskView.today")}
-          actions={
-            current ? (
-              <>
-                <Button onClick={() => setRenaming(current.name)}>{t("tskRenameList")}</Button>
-                <Button kind="danger" onClick={() => setRemoveList(true)}>
-                  {t("tskDeleteList")}
-                </Button>
-              </>
-            ) : null
-          }
-        >
           <SearchField
             label={t("tskSearch")}
             value={q}
@@ -253,29 +225,106 @@ export function MyTasks() {
               setPage(1);
             }}
           />
-          <ErrorBanner error={tasks.error} />
-          {tasks.isPending ? (
-            <Loading />
-          ) : rows.length === 0 ? (
-            <EmptyState icon={ListChecks} title={t("tskNone")} body={t("tskNoneBody")} />
-          ) : (
-            <ul className="task-list" aria-label={t("tskMine")}>
-              {rows.map((task) => (
-                <div key={task.id} className="task-list-item">
-                  <TaskRow task={task} />
-                  {current ? (
-                    <Button kind="ghost" onClick={() => takeOut.mutate(task.id)}>
-                      {t("tskTakeOut")}
-                      <span className="sr-only"> {task.title}</span>
-                    </Button>
-                  ) : null}
-                </div>
+          <Button
+            kind="ghost"
+            disabled={view === "today" && !listId && !q}
+            onClick={() => {
+              setView("today");
+              setListId("");
+              setQ("");
+              setPage(1);
+            }}
+          >
+            {t("tskClearFilters")}
+          </Button>
+          <LayoutSwitch mode={mode} onChange={setMode} />
+        </div>
+        {lists ? (
+          <div className="task-filters-lists">
+            <h3 className="task-lists-title">{t("tskLists")}</h3>
+            <ul className="task-lists task-lists-row">
+              {(myLists.data ?? []).map((l) => (
+                <li key={l.id}>
+                  <button
+                    type="button"
+                    className="link-button"
+                    aria-current={listId === l.id ? "true" : undefined}
+                    onClick={() => {
+                      setListId(l.id);
+                      setPage(1);
+                    }}
+                  >
+                    {l.name} ({l.count})
+                  </button>
+                </li>
               ))}
             </ul>
-          )}
+            <form
+              className="task-new-list"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (newList.trim()) createList.mutate();
+              }}
+            >
+              <TextField
+                label={t("tskNewList")}
+                value={newList}
+                maxLength={100}
+                onChange={(e) => setNewList(e.target.value)}
+                error={fieldError(createList.error, "name")}
+              />
+              <Button type="submit" icon={Plus} busy={createList.isPending}>
+                {t("tskAddList")}
+              </Button>
+            </form>
+          </div>
+        ) : null}
+      </SectionCard>
+      <SectionCard
+        title={current ? current.name : t(`tskView.${view}` as "tskView.today")}
+        actions={
+          current ? (
+            <>
+              <Button onClick={() => setRenaming(current.name)}>{t("tskRenameList")}</Button>
+              <Button kind="danger" onClick={() => setRemoveList(true)}>
+                {t("tskDeleteList")}
+              </Button>
+            </>
+          ) : null
+        }
+      >
+        <ErrorBanner error={mode === "board" ? board.error : tasks.error} />
+        {mode === "board" ? (
+          board.isPending ? (
+            <Loading />
+          ) : (board.data?.tasks.length ?? 0) === 0 ? (
+            <EmptyState icon={ListChecks} title={t("tskNone")} body={t("tskNoneBody")} />
+          ) : (
+            <TaskBoard queryKey={boardKey} data={board.data!} showCancelled={false} />
+          )
+        ) : tasks.isPending ? (
+          <Loading />
+        ) : rows.length === 0 ? (
+          <EmptyState icon={ListChecks} title={t("tskNone")} body={t("tskNoneBody")} />
+        ) : (
+          <ul className="task-list" aria-label={t("tskMine")}>
+            {rows.map((task) => (
+              <div key={task.id} className="task-list-item">
+                <TaskRow task={task} />
+                {current ? (
+                  <Button kind="ghost" onClick={() => takeOut.mutate(task.id)}>
+                    {t("tskTakeOut")}
+                    <span className="sr-only"> {task.title}</span>
+                  </Button>
+                ) : null}
+              </div>
+            ))}
+          </ul>
+        )}
+        {mode === "list" ? (
           <Pager page={page} pageSize={PAGE_SIZE} count={tasks.data?.count ?? 0} onPage={setPage} />
-        </SectionCard>
-      </div>
+        ) : null}
+      </SectionCard>
       <ConfirmDialog
         open={renaming !== null}
         title={t("tskRenameList")}

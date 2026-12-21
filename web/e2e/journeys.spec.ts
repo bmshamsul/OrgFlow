@@ -2542,6 +2542,42 @@ test("a manager gives a task to an employee, who comments and completes it", asy
   for (const p of [manager, employee]) await p.context().close();
 });
 
+test("my tasks as a board: move a card with Move to, reload keeps the board, the list shows the status", async ({
+  browser,
+  problems,
+}) => {
+  const title = `Board card ${run}`;
+  const manager = await signedInPage(browser, MANAGER, problems);
+  await goTo(manager, "My tasks");
+  await manager.getByLabel("Add a task").fill(title);
+  await manager.getByRole("button", { name: "Add", exact: true }).click();
+  await manager.getByRole("radio", { name: "All my tasks" }).check();
+  await expect(manager.getByRole("link", { name: title })).toBeVisible();
+  await manager.getByRole("radio", { name: "Board" }).click();
+  await expect(manager).toHaveURL(/view=board/);
+  const todo = manager.getByRole("region", { name: /^To do/ });
+  await expect(todo.getByRole("link", { name: title })).toBeVisible();
+  await manager.getByRole("button", { name: `Move: ${title}` }).click();
+  await manager.getByRole("menuitem", { name: "In progress" }).click();
+  const doing = manager.getByRole("region", { name: /^In progress/ });
+  await expect(doing.getByRole("link", { name: title })).toBeVisible();
+  await expectAccessible(manager);
+  await manager.reload();
+  await expect(manager.getByRole("radio", { name: "Board" })).toBeChecked();
+  await manager.getByRole("radio", { name: "All my tasks" }).check();
+  await expect(manager.getByRole("group", { name: "Board" })).toBeVisible();
+  await manager.setViewportSize({ width: 375, height: 800 });
+  await manager.emulateMedia({ colorScheme: "dark" });
+  await expect(manager.getByRole("button", { name: /^In progress/ })).toBeVisible();
+  await expectAccessible(manager);
+  await manager.setViewportSize({ width: 1280, height: 800 });
+  await manager.getByRole("radio", { name: "List" }).click();
+  await manager.getByRole("radio", { name: "All my tasks" }).check();
+  const row = manager.getByRole("listitem").filter({ hasText: title });
+  await expect(row.getByText("In progress")).toBeVisible();
+  await manager.context().close();
+});
+
 test("a project with two members: a task moves across the board and progress follows", async ({
   browser,
   problems,

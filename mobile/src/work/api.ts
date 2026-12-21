@@ -68,25 +68,31 @@ export const loadRequisitionReport = (group: string, from: string, to: string) =
     total_amount: string;
   }>(requisitionsReportSummary({ query: { group, from, to } }));
 
-export const loadMyTasks = (view: string, page: number, list: string | null, q: string) =>
+export const loadMyTasks = (
+  view: string,
+  page: number,
+  list: string | null,
+  q: string,
+  size = PAGE_SIZE,
+) =>
   wcall<Page<Task>>(
     tasksMyList({
       query: {
         view,
         page,
-        page_size: PAGE_SIZE,
+        page_size: size,
         ...(list ? { list } : {}),
         ...(q ? { q } : {}),
       },
     }),
   );
 
-export const loadTeamTasks = (page: number, status: string, overdue: boolean) =>
+export const loadTeamTasks = (page: number, status: string, overdue: boolean, size = PAGE_SIZE) =>
   wcall<Page<Task>>(
     tasksList({
       query: {
         page,
-        page_size: PAGE_SIZE,
+        page_size: size,
         ...(status ? { status } : {}),
         ...(overdue ? { overdue: true } : {}),
       },

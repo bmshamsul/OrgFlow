@@ -486,6 +486,172 @@ describe("tasks", () => {
   });
 });
 
+describe("task board", () => {
+  const SECOND = {
+    ...TASK,
+    id: "k2",
+    title: "Book the venue",
+    status: "blocked",
+    is_overdue: false,
+  };
+  const READONLY = { ...TASK, id: "k3", title: "Read only", can_progress: false };
+  const mine = (onPatch: (body: unknown) => void = () => undefined) => {
+    const moved = new Map<string, string>();
+    return [
+      http.get("*/api/v1/tasks/me", () =>
+        page([TASK, SECOND, READONLY].map((t) => ({ ...t, status: moved.get(t.id) ?? t.status }))),
+      ),
+      http.patch("*/api/v1/tasks/:id", async ({ request, params }) => {
+        const body = (await request.json()) as { status: string };
+        onPatch(body);
+        moved.set(String(params.id), body.status);
+        return HttpResponse.json({ ...TASK, status: body.status });
+      }),
+    ];
+  };
+  const base = () => [
+    meHandler(withWork(["tasks.task.create", "tasks.task.view"])),
+    ...background(),
+    csrf,
+    http.get("*/api/v1/tasks/lists", () => HttpResponse.json([])),
+    http.get("*/api/v1/tasks/assignable", () => HttpResponse.json([])),
+  ];
+  const column = (name: string) => screen.getByRole("region", { name: new RegExp(`^${name}`) });
+
+  it("switches to the board, keeps it in the URL and remembers it per user", async () => {
+    window.localStorage.clear();
+    server.use(...base(), ...mine());
+    renderApp("/tasks");
+    await screen.findByRole("link", { name: "Send the report" });
+    expect(screen.queryByRole("group", { name: "Board" })).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "Board" }));
+    expect(await screen.findByRole("group", { name: "Board" })).toBeTruthy();
+    expect(window.localStorage.getItem("orgflow.tasks.view.u1")).toBe("board");
+    fireEvent.click(screen.getByRole("radio", { name: "List" }));
+    await waitFor(() => expect(screen.queryByRole("group", { name: "Board" })).toBeNull());
+    expect(window.localStorage.getItem("orgflow.tasks.view.u1")).toBe("list");
+  });
+
+  it("opens on the board when the person chose it last time", async () => {
+    window.localStorage.setItem("orgflow.tasks.view.u1", "board");
+    server.use(...base(), ...mine());
+    renderApp("/tasks");
+    expect(await screen.findByRole("group", { name: "Board" })).toBeTruthy();
+    window.localStorage.clear();
+  });
+
+  it("shows the columns in order with counts, hiding Cancelled", async () => {
+    window.localStorage.clear();
+    server.use(...base(), ...mine());
+    renderApp("/tasks?view=board");
+    await screen.findByRole("group", { name: "Board" });
+    const names = [...document.querySelectorAll(".tboard [data-status] h3")].map((h) =>
+      h.textContent?.replace(/\d+$/, "").trim(),
+    );
+    expect(names).toEqual(["To do", "In progress", "Blocked", "Done"]);
+    expect(within(column("To do")).getByText("Send the report")).toBeTruthy();
+    expect(within(column("To do")).getAllByText(/Overdue/).length).toBe(2);
+    expect(within(column("Blocked")).getByText("Book the venue")).toBeTruthy();
+    expect(column("To do").querySelector("h3")?.textContent).toMatch(/2$/);
+    expect(column("Done").querySelector("h3")?.textContent).toMatch(/0$/);
+  });
+
+  it("moves a card with the Move to menu and sends the status", async () => {
+    window.localStorage.clear();
+    let patched: unknown = null;
+    server.use(
+      ...base(),
+      ...mine((body) => {
+        patched = body;
+      }),
+    );
+    renderApp("/tasks?view=board");
+    fireEvent.click(await screen.findByRole("button", { name: "Move: Send the report" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "In progress" }));
+    await waitFor(() => expect(patched).toEqual({ status: "in_progress" }));
+    await waitFor(() =>
+      expect(within(column("In progress")).getByText("Send the report")).toBeTruthy(),
+    );
+  });
+
+  it("puts the card back and shows the server's message when the move is refused", async () => {
+    window.localStorage.clear();
+    server.use(
+      ...base(),
+      http.patch("*/api/v1/tasks/k1", () =>
+        HttpResponse.json(
+          { error: { code: "CONFLICT", message: "That change is not allowed.", details: [] } },
+          { status: 409 },
+        ),
+      ),
+      ...mine(),
+    );
+    renderApp("/tasks?view=board");
+    fireEvent.click(await screen.findByRole("button", { name: "Move: Send the report" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Done" }));
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    await waitFor(() => expect(within(column("To do")).getByText("Send the report")).toBeTruthy());
+    expect(within(column("Done")).queryByText("Send the report")).toBeNull();
+  });
+
+  it("puts the card back on a 403 and offers no move for a task that cannot progress", async () => {
+    window.localStorage.clear();
+    server.use(
+      ...base(),
+      http.patch("*/api/v1/tasks/k1", () =>
+        HttpResponse.json(
+          { error: { code: "PERMISSION_DENIED", message: "Not yours.", details: [] } },
+          { status: 403 },
+        ),
+      ),
+      ...mine(),
+    );
+    renderApp("/tasks?view=board");
+    expect(await screen.findByRole("group", { name: "Board" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Move: Read only" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Move: Send the report" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "In progress" }));
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    await waitFor(() => expect(within(column("To do")).getByText("Send the report")).toBeTruthy());
+  });
+
+  it("applies the same search to the list and the board, and clears the filters", async () => {
+    window.localStorage.clear();
+    const seen: string[] = [];
+    server.use(
+      ...base(),
+      http.get("*/api/v1/tasks/me", ({ request }) => {
+        seen.push(new URL(request.url).searchParams.get("q") ?? "");
+        return page([TASK]);
+      }),
+    );
+    renderApp("/tasks");
+    await screen.findByRole("link", { name: "Send the report" });
+    const search = screen.getByRole("searchbox", { name: "Search tasks" });
+    fireEvent.change(search, { target: { value: "venue" } });
+    await waitFor(() => expect(seen).toContain("venue"));
+    fireEvent.click(screen.getByRole("radio", { name: "Board" }));
+    await screen.findByRole("group", { name: "Board" });
+    expect(seen.filter((q) => q === "venue").length).toBeGreaterThan(1);
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    await waitFor(() => expect((search as HTMLInputElement).value).toBe(""));
+  });
+
+  it("puts the team board behind the same switch and keeps Cancelled for its own filter", async () => {
+    window.localStorage.clear();
+    const CANCELLED = { ...TASK, id: "k4", title: "Dropped", status: "cancelled" };
+    server.use(
+      ...base(),
+      http.get("*/api/v1/tasks", () => page([TASK, CANCELLED])),
+    );
+    renderApp("/tasks/team?view=board");
+    await screen.findByRole("group", { name: "Board" });
+    expect(screen.queryByText("Dropped")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Status"), { target: { value: "cancelled" } });
+    expect(await screen.findByText("Dropped")).toBeTruthy();
+  });
+});
+
 const PROJECT = {
   id: "p1",
   code: "PRJ-0001",

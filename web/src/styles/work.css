@@ -250,3 +250,149 @@
   border-bottom: 1px solid var(--border);
   padding-bottom: 8px;
 }
+
+/* Filters in a row above the list or the board */
+.task-filters {
+  align-items: center;
+}
+.task-filters .search-field {
+  flex: 1 1 200px;
+  max-width: 320px;
+}
+.task-filters-lists {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 16px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.task-filters-lists .task-lists-title {
+  margin: 0;
+  align-self: center;
+}
+.task-lists-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.task-new-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+
+/* Board of tasks by status */
+.tboard-wrap {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.tboard {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(240px, 1fr);
+  gap: 12px;
+  align-items: start;
+  overflow-x: auto;
+  padding-bottom: 8px;
+}
+.tboard-column {
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px;
+  min-width: 0;
+}
+.tboard-column.is-over {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+.tboard-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: var(--text-body);
+}
+.tboard-count {
+  color: var(--text-secondary);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.tboard-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+.tboard-empty {
+  color: var(--text-secondary);
+  font-size: var(--text-small);
+  padding: 8px 4px;
+}
+.tboard-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 12px;
+  display: grid;
+  gap: 6px;
+}
+.tboard-card[draggable="true"] {
+  cursor: grab;
+}
+.tboard-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 8px;
+}
+.tboard-card-meta,
+.tboard-card-person {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: var(--text-small);
+}
+.tboard-card-meta .muted {
+  color: var(--text-secondary);
+}
+.tboard-switch {
+  display: none;
+}
+@media (max-width: 767px) {
+  .tboard-switch {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .tboard-switch-button {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 6px 10px;
+    min-height: 36px;
+  }
+  .tboard-switch-button[aria-pressed="true"] {
+    border-color: var(--primary);
+    font-weight: 600;
+  }
+  .tboard {
+    display: block;
+    overflow-x: visible;
+  }
+  .tboard-column {
+    display: none;
+  }
+  .tboard-column.is-current {
+    display: block;
+  }
+}

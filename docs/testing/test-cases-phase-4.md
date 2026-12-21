@@ -111,6 +111,15 @@ Use the requisition of A3 (sent again if you withdrew it).
 | D14 | `chairman` | Look for Team tasks | Not offered; Task report is |
 | D14a | `shamsul` | Team tasks and Task report | Both offered; every task opens |
 | D15 | `admin` | Look for Tasks | No entry; a task address shows "not found" |
+| D16 | `ctg.sales@zoje.test` | Tasks > My tasks: the filters (views, search, My lists, Clear filters) sit in one row above the tasks, not in a left column; make the window narrow (375 px) | Same filters as before, wrapping onto more lines; nothing missing; "Clear filters" is grey until a filter is used, then returns to Today with an empty search |
+| D17 | `ctg.sales@zoje.test` | My tasks > All my tasks, then the switch List / Board | Board shows columns To do, In progress, Blocked, Done (no Cancelled), each with its count; a card has the title (a link), priority, due date (red with the word Overdue when late), the assignee's avatar and name, and the project if any; the address now ends in `?view=board` |
+| D18 | `ctg.sales@zoje.test` | Reload the page; sign out and in again; open My tasks without `?view` | Still the Board (kept in the address and remembered for this person on this browser). Another account on the same browser starts on List |
+| D19 | `ctg.sales@zoje.test` | On a card press "Move to" (arrow icon) and choose In progress; also drag a card to Blocked with the mouse | The card moves at once; open the task or the List view: the status is In progress / Blocked. The menu lists only the other columns; keyboard: Enter on the button, arrows, Enter |
+| D20 | `dhaka.sales@zoje.test` | Open a task someone else made and gave to her; Move to Done; then open a task she may only watch | The assignee's card has "Move to"; a task she cannot progress has no menu and cannot be dragged |
+| D21 | `ctg.sales@zoje.test` | Move a card to a status the server refuses (for example a Cancelled task: show Team tasks with the status filter Cancelled, move it) or one that someone else changed meanwhile | A red message with the server's wording appears and the card goes back to its column |
+| D22 | `sales.head@zoje.test` | Tasks > Team tasks: filters (status, department, assignee, only overdue, Clear filters) and the List / Board switch | The same filters give the same tasks in both views; Cancelled column shows only when the status filter is Cancelled; with more than 500 matching tasks a note says how many are shown |
+| D23 | any, phone-size window (375 px) and dark mode | Board | One column at a time with a row of status buttons (with counts) above; the pressed button is the shown column; no horizontal page scroll; text readable in dark mode |
+| D24 | `ctg.sales@zoje.test`, Android | Me > Tasks: switch List / Board; swipe sideways or press a status in the row; "Move to" on a card, choose a status; Clear filters | Same behaviour as the web: columns with counts, move at once, refusal puts the card back with the server's message |
 
 ## E. Projects
 

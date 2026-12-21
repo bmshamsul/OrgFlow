@@ -57,6 +57,7 @@ import {
   loadTeamTasks,
 } from "./api";
 import { WorkStatus, statusLabel, usePageFeed, useSettled } from "./Bits";
+import { LayoutToggle, TaskBoard, loadAllTasks, type LayoutMode } from "./TaskBoard";
 import {
   PRIORITIES,
   TASK_STATUSES,
@@ -136,13 +137,21 @@ export function MyTasks({ lists }: { lists: boolean }) {
   const myLists = useLoad(() => loadTaskLists(), "lists", lists);
   const current: TaskList | undefined = (myLists.data ?? []).find((l) => l.id === listId);
   const effective = listId ? "list" : view;
+  const [mode, setMode] = useState<LayoutMode>("list");
   const feed = usePageFeed<Task>(
     (page) => loadMyTasks(effective, page, listId, q),
     `${effective}|${listId}|${q}`,
     PAGE_SIZE,
+    mode === "list",
+  );
+  const board = useLoad(
+    () => loadAllTasks((page, size) => loadMyTasks(effective, page, listId, q, size)),
+    `board|${effective}|${listId}|${q}`,
+    mode === "board",
   );
   const refresh = () => {
     feed.reload();
+    board.reload();
     myLists.reload();
   };
 
@@ -204,6 +213,7 @@ export function MyTasks({ lists }: { lists: boolean }) {
           testID="task-quick-add"
         />
       </SectionCard>
+      <LayoutToggle mode={mode} onChange={setMode} />
       <SegmentedControl
         value={listId ? "" : view}
         onChange={(key) => {
@@ -238,6 +248,17 @@ export function MyTasks({ lists }: { lists: boolean }) {
             testID={`task-list-${l.id}`}
           />
         ))}
+        {view !== "today" || listId || q ? (
+          <FilterChip
+            label={t("clearFilters")}
+            onPress={() => {
+              setView("today");
+              setListId(null);
+              setQ("");
+            }}
+            testID="task-clear-filters"
+          />
+        ) : null}
       </View>
       {lists ? (
         <View style={styles.pad}>
@@ -282,7 +303,22 @@ export function MyTasks({ lists }: { lists: boolean }) {
         </View>
       ) : null}
       <SectionCard padded={false}>
-        {feed.loading ? (
+        {mode === "board" ? (
+          board.loading && !board.data ? (
+            <SkeletonRows count={3} />
+          ) : board.failed && !board.data ? (
+            <View style={styles.pad}>
+              <ErrorText>{t("loadFailed")}</ErrorText>
+              <Button label={t("retry")} kind="outlined" onPress={board.reload} />
+            </View>
+          ) : (board.data?.tasks.length ?? 0) === 0 ? (
+            <EmptyState icon={ListChecks} title={t("workNothingHere")} testID="tasks-empty" />
+          ) : (
+            <View style={styles.pad}>
+              <TaskBoard data={board.data!} showCancelled={false} onChanged={refresh} />
+            </View>
+          )
+        ) : feed.loading ? (
           <SkeletonRows count={3} />
         ) : feed.failed ? (
           <View style={styles.pad}>
@@ -373,13 +409,25 @@ export function TeamTasks() {
   const [status, setStatus] = useState("");
   const [overdue, setOverdue] = useState(false);
   const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState<LayoutMode>("list");
   const feed = usePageFeed<Task>(
     (page) => loadTeamTasks(page, status, overdue),
     `${status}|${overdue}`,
     PAGE_SIZE,
+    mode === "list",
   );
+  const board = useLoad(
+    () => loadAllTasks((page, size) => loadTeamTasks(page, status, overdue, size)),
+    `board|${status}|${overdue}`,
+    mode === "board",
+  );
+  const reload = () => {
+    feed.reload();
+    board.reload();
+  };
   return (
-    <Screen testID="team-tasks" refreshing={false} onRefresh={feed.reload}>
+    <Screen testID="team-tasks" refreshing={false} onRefresh={reload}>
+      <LayoutToggle mode={mode} onChange={setMode} />
       <View style={styles.row}>
         <FilterChip
           label={t("tskStatus")}
@@ -393,6 +441,16 @@ export function TeamTasks() {
           onPress={() => setOverdue(!overdue)}
           testID="team-overdue"
         />
+        {status || overdue ? (
+          <FilterChip
+            label={t("clearFilters")}
+            onPress={() => {
+              setStatus("");
+              setOverdue(false);
+            }}
+            testID="team-clear-filters"
+          />
+        ) : null}
       </View>
       <Picker
         visible={open}
@@ -407,7 +465,21 @@ export function TeamTasks() {
         }}
       />
       <SectionCard padded={false}>
-        {feed.loading ? (
+        {mode === "board" ? (
+          board.loading && !board.data ? (
+            <SkeletonRows count={3} />
+          ) : (board.data?.tasks.length ?? 0) === 0 ? (
+            <EmptyState icon={ListChecks} title={t("workNothingHere")} />
+          ) : (
+            <View style={styles.pad}>
+              <TaskBoard
+                data={board.data!}
+                showCancelled={status === "cancelled"}
+                onChanged={reload}
+              />
+            </View>
+          )
+        ) : feed.loading ? (
           <SkeletonRows count={3} />
         ) : feed.rows.length === 0 ? (
           <EmptyState icon={ListChecks} title={t("workNothingHere")} />

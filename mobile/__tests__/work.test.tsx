@@ -427,6 +427,77 @@ describe("tasks", () => {
     await go("/tasks");
     await screen.findByTestId("not-allowed");
   });
+
+  describe("board", () => {
+    const second = () => task({ id: "k2", title: "Book the venue", status: "blocked" });
+    const openBoard = async () => {
+      asUser({ "tasks.task.create": OWN });
+      fake.myTasks = [
+        task(),
+        second(),
+        task({ id: "k3", title: "Read only", can_progress: false }),
+      ];
+      await app();
+      await go("/tasks");
+      await screen.findByTestId("task-k1");
+      await fireEvent.press(screen.getByTestId("task-layout-board"));
+      await screen.findByTestId("task-board");
+    };
+
+    it("switches to the board with a column per status and counts", async () => {
+      await openBoard();
+      for (const key of ["todo", "in_progress", "blocked", "done"])
+        expect(screen.getByTestId(`board-column-${key}`)).toBeTruthy();
+      expect(screen.queryByTestId("board-column-cancelled")).toBeNull();
+      expect(screen.getByText("To do (2)")).toBeTruthy();
+      expect(screen.getByText("Blocked (1)")).toBeTruthy();
+      expect(screen.getByText("Done (0)")).toBeTruthy();
+      expect(fake.calls("GET", /tasks\/me\?.*page_size=100/).length).toBeGreaterThan(0);
+      await fireEvent.press(screen.getByTestId("task-layout-list"));
+      await screen.findByTestId("task-k1");
+      expect(screen.queryByTestId("task-board")).toBeNull();
+    });
+
+    it("moves a card with the Move to sheet and sends the status", async () => {
+      await openBoard();
+      expect(screen.queryByTestId("board-move-k3")).toBeNull();
+      await fireEvent.press(screen.getByTestId("board-move-k1"));
+      await fireEvent.press(await screen.findByText("In progress"));
+      await waitFor(() => expect(fake.calls("PATCH", /tasks\/k1$/)).toHaveLength(1));
+      expect(fake.calls("PATCH", /tasks\/k1$/)[0]?.body).toEqual({ status: "in_progress" });
+      expect(screen.getByText("In progress (1)")).toBeTruthy();
+    });
+
+    it("puts the card back and shows the server's message when the move is refused", async () => {
+      await openBoard();
+      fake.fail.set("PATCH /api/v1/tasks/k1", {
+        status: 409,
+        body: {
+          error: { code: "CONFLICT", message: "Not allowed now.", details: [], request_id: "r" },
+        },
+      });
+      await fireEvent.press(screen.getByTestId("board-move-k1"));
+      await fireEvent.press(await screen.findByText("Done"));
+      expect(await screen.findByText("Not allowed now.")).toBeTruthy();
+      expect(screen.getByText("To do (2)")).toBeTruthy();
+      expect(screen.getByText("Done (0)")).toBeTruthy();
+    });
+
+    it("keeps the filters on the board and clears them", async () => {
+      await openBoard();
+      await fireEvent.press(screen.getByTestId("task-view-all"));
+      await waitFor(() =>
+        expect(
+          fake.calls(
+            "GET",
+            /tasks\/me\?.*view=all.*page_size=100|tasks\/me\?.*page_size=100.*view=all/,
+          ).length,
+        ).toBeGreaterThan(0),
+      );
+      await fireEvent.press(await screen.findByTestId("task-clear-filters"));
+      await waitFor(() => expect(screen.queryByTestId("task-clear-filters")).toBeNull());
+    });
+  });
 });
 
 describe("projects", () => {

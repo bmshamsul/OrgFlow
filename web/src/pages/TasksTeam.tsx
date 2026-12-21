@@ -5,8 +5,10 @@ import { useState } from "react";
 
 import { call } from "../api";
 import { Combobox } from "../components/Combobox";
+import { LayoutSwitch, TaskBoard, loadAll, useLayoutMode } from "../components/TaskBoard";
 import { TaskRow, useAssignable } from "../components/TaskBits";
 import {
+  Button,
   EmptyState,
   ErrorBanner,
   FilterSelect,
@@ -37,24 +39,34 @@ export function TeamTasks() {
   const [page, setPage] = useState(1);
   const departments = useDepartments();
   const people = useAssignable(on && can(me, "tasks.task.create"));
-  const list = useQuery({
-    enabled: on,
-    queryKey: ["tasks", "team", { status, department, assignee, overdue, page }],
-    queryFn: () =>
-      call(
-        tasksList({
-          query: {
-            page,
-            page_size: PAGE_SIZE,
-            status: status || undefined,
-            department: department || undefined,
-            assignee: assignee || undefined,
-            overdue: overdue || undefined,
-          },
-        }),
-      ).then((r) => as<PageOf<Task>>(r)),
+  const [mode, setMode] = useLayoutMode();
+  const fetchTeam = (pageNo: number, size: number) =>
+    call(
+      tasksList({
+        query: {
+          page: pageNo,
+          page_size: size,
+          status: status || undefined,
+          department: department || undefined,
+          assignee: assignee || undefined,
+          overdue: overdue || undefined,
+        },
+      }),
+    ).then((r) => as<PageOf<Task>>(r));
+  const boardKey = ["tasks", "team", "board", { status, department, assignee, overdue }];
+  const board = useQuery({
+    enabled: on && mode === "board",
+    queryKey: boardKey,
+    queryFn: () => loadAll(fetchTeam),
     retry: false,
   });
+  const list = useQuery({
+    enabled: on && mode === "list",
+    queryKey: ["tasks", "team", { status, department, assignee, overdue, page }],
+    queryFn: () => fetchTeam(page, PAGE_SIZE),
+    retry: false,
+  });
+  const filtered = Boolean(status || department || assignee || overdue);
   if (!on || !can(me, "tasks.task.view")) return <NotFound />;
   const rows = list.data?.results ?? [];
   return (
@@ -110,9 +122,35 @@ export function TeamTasks() {
             />
             <span>{t("tskOnlyOverdue")}</span>
           </label>
+          <Button
+            kind="ghost"
+            disabled={!filtered}
+            onClick={() => {
+              setStatus("");
+              setDepartment("");
+              setAssignee("");
+              setOverdue(false);
+              setPage(1);
+            }}
+          >
+            {t("tskClearFilters")}
+          </Button>
+          <LayoutSwitch mode={mode} onChange={setMode} />
         </div>
-        <ErrorBanner error={list.error} />
-        {list.isPending ? (
+        <ErrorBanner error={mode === "board" ? board.error : list.error} />
+        {mode === "board" ? (
+          board.isPending ? (
+            <Loading />
+          ) : (board.data?.tasks.length ?? 0) === 0 ? (
+            <EmptyState icon={ListChecks} title={t("tskNone")} body={t("tskTeamNoneBody")} />
+          ) : (
+            <TaskBoard
+              queryKey={boardKey}
+              data={board.data!}
+              showCancelled={status === "cancelled"}
+            />
+          )
+        ) : list.isPending ? (
           <Loading />
         ) : rows.length === 0 ? (
           <EmptyState icon={ListChecks} title={t("tskNone")} body={t("tskTeamNoneBody")} />
@@ -123,7 +161,9 @@ export function TeamTasks() {
             ))}
           </ul>
         )}
-        <Pager page={page} pageSize={PAGE_SIZE} count={list.data?.count ?? 0} onPage={setPage} />
+        {mode === "list" ? (
+          <Pager page={page} pageSize={PAGE_SIZE} count={list.data?.count ?? 0} onPage={setPage} />
+        ) : null}
       </SectionCard>
     </Page>
   );
