@@ -135,6 +135,7 @@ export const ADMIN: Me = {
     weekly_off_days: [],
   },
   minimum_app_version: "0.0.0",
+  files_max_bytes: 100 * 1024 * 1024,
 };
 
 export const meHandler = (me: Me | null) =>

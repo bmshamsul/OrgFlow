@@ -41,6 +41,7 @@ export function meBody(overrides: Record<string, unknown> = {}) {
       weekly_off_days: [],
     },
     minimum_app_version: "0.0.0",
+    files_max_bytes: 100 * 1024 * 1024,
     ...overrides,
   };
 }

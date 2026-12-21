@@ -6,6 +6,7 @@ import { StyleSheet, View } from "react-native";
 
 import {
   canShowHere,
+  limitText,
   openAttachment,
   pickAttachment,
   sizeText,
@@ -13,9 +14,10 @@ import {
   type FileInfo,
   type PickedFile,
   type UploadedFile,
+  uploadLimit,
 } from "../files";
 import { errorText, fieldErrors } from "../admin/api";
-import { useSessionManager } from "../SessionContext";
+import { useSession, useSessionManager } from "../SessionContext";
 import { t } from "../strings";
 import { space } from "../theme";
 import { FileViewerModal } from "../viewer/FileViewerModal";
@@ -40,6 +42,7 @@ export function AttachmentField({
   onBusy?: (busy: boolean) => void;
 }) {
   const session = useSessionManager();
+  const { me } = useSession();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
 
@@ -102,7 +105,7 @@ export function AttachmentField({
         />
       )}
       <Txt variant="secondary" tone="muted">
-        {t("attachmentHint")}
+        {t("attachmentHint", { size: limitText(uploadLimit(me)) })}
       </Txt>
       {shown ? <ErrorText testID="leave-attachment-error">{shown}</ErrorText> : null}
     </View>

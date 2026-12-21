@@ -2,9 +2,7 @@
 
 from typing import Any, ClassVar
 
-from django.conf import settings
-from django.http import HttpResponse
-from django.utils.http import content_disposition_header
+from django.http.response import HttpResponseBase
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework.request import Request
@@ -17,7 +15,7 @@ from orgflow.common.shapes import ACTION, READ
 from orgflow.modules.documents import bodies, policies, schemas, services
 from orgflow.modules.documents.models import Document
 from orgflow.modules.documents.policies import Access
-from orgflow.modules.files.interface import is_first_request, view_response
+from orgflow.modules.files.interface import attachment_response, is_first_request, view_response
 from orgflow.modules.modules.interface import (
     AUTHENTICATED,
     AccessDeclaration,
@@ -228,7 +226,7 @@ class DocumentViewView(_View):
             **READ,
         },
     )
-    def get(self, request: Request, document_id: str) -> HttpResponse:
+    def get(self, request: Request, document_id: str) -> HttpResponseBase:
         found = services.view(
             request.user,
             document_id,
@@ -245,16 +243,8 @@ class DocumentDownloadView(_View):
         parameters=params(("version", int, "Version number")),
         responses={(200, "application/octet-stream"): OpenApiTypes.BINARY, **READ},
     )
-    def get(self, request: Request, document_id: str) -> HttpResponse:
+    def get(self, request: Request, document_id: str) -> HttpResponseBase:
         number = _version_number(request)
-        prefix = settings.ORGFLOW_FILES_ACCEL_PREFIX
-        download = services.download(request.user, document_id, number, read_content=not prefix)
-        file = download.file
-        response = HttpResponse(download.content, content_type=file.content_type)
-        if prefix:
-            response["X-Accel-Redirect"] = f"{prefix}/{file.storage_key}"
-        response["Content-Disposition"] = content_disposition_header(True, file.original_name)
-        response["X-Content-Type-Options"] = "nosniff"
-        response["Content-Security-Policy"] = "default-src 'none'; sandbox"
-        response["Cache-Control"] = "private, no-store"
-        return response
+        return attachment_response(
+            services.download(request.user, document_id, number, read_content=False)
+        )

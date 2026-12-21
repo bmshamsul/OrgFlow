@@ -2,11 +2,13 @@
 
 import datetime as dt
 import hashlib
+import io
+import os
 import re
 import uuid
 from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, BinaryIO
 
 from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -26,7 +28,7 @@ from orgflow.common.preview import is_previewable
 from orgflow.modules.audit.interface import SYSTEM_ACTOR, Actor, record
 from orgflow.modules.files.models import FileLink, FileObject
 from orgflow.modules.files.policies import FileAccessPolicy, policy_for
-from orgflow.modules.files.sniff import ALL_KINDS, FileKind, sniff
+from orgflow.modules.files.sniff import ALL_KINDS, FileKind, sniff_stream
 from orgflow.modules.files.storage import new_key, storage
 from orgflow.modules.modules.interface import Consumer, check_consumer, current, ensure_enabled
 
@@ -74,9 +76,33 @@ def _policy(purpose: str) -> FileAccessPolicy:
     return found
 
 
-def upload(*, user: Any, purpose: str, filename: str, content: bytes) -> FileObject:
-    """Store ``content`` for ``purpose``. The purpose's module and feature must be enabled
-    (consumer gate) and the user must hold the purpose's attach permission."""
+_HASH_CHUNK = 1024 * 1024
+
+
+def _measure(content: bytes | BinaryIO) -> tuple[BinaryIO, int]:
+    """A seekable handle for ``content`` and its size, without reading it."""
+    if isinstance(content, bytes):
+        handle: BinaryIO = io.BytesIO(content)
+        return handle, len(content)
+    content.seek(0, os.SEEK_END)
+    size = content.tell()
+    content.seek(0)
+    return content, size
+
+
+def _sha256(handle: BinaryIO) -> str:
+    digest = hashlib.sha256()
+    handle.seek(0)
+    while chunk := handle.read(_HASH_CHUNK):
+        digest.update(chunk)
+    handle.seek(0)
+    return digest.hexdigest()
+
+
+def upload(*, user: Any, purpose: str, filename: str, content: bytes | BinaryIO) -> FileObject:
+    """Store ``content`` (bytes, or a seekable file such as Django's spooled upload, which is
+    processed in chunks and never held whole) for ``purpose``. The purpose's module and feature
+    must be enabled (consumer gate) and the user must hold the purpose's attach permission."""
     policy = _policy(purpose)
     check_consumer("files", Consumer(policy.module, policy.feature, purpose))
     if policy.attach_permission is None:
@@ -86,12 +112,13 @@ def upload(*, user: Any, purpose: str, filename: str, content: bytes) -> FileObj
         raise PermissionDenied()
     if policy.can_upload is not None and not policy.can_upload(user):
         raise PermissionDenied()
-    if len(content) > settings.ORGFLOW_FILES_MAX_BYTES:
+    handle, size = _measure(content)
+    if size > settings.ORGFLOW_FILES_MAX_BYTES:
         limit = _megabytes(settings.ORGFLOW_FILES_MAX_BYTES)
         raise PayloadTooLarge(f"The file is larger than the allowed size of {limit}.")
-    if not content:
+    if not size:
         raise ValidationFailed(details=[_error("file", "EMPTY", "The file is empty.")])
-    kind = sniff(content)
+    kind = sniff_stream(handle)
     accepted = tuple(k for k in allowed_kinds() if policy.allow_media or not k.media)
     if kind is None or kind not in accepted:
         raise ValidationFailed(
@@ -108,15 +135,15 @@ def upload(*, user: Any, purpose: str, filename: str, content: bytes) -> FileObj
             details=[_error("file", "TYPE_MISMATCH", "The file name does not match its content.")]
         )
     now = clock.now()
-    _check_unattached_limit(user, len(content), now)
+    _check_unattached_limit(user, size, now)
     key = new_key(now.year, now.month)
     with transaction.atomic():
         row = FileObject.objects.create(
             storage_key=key,
             original_name=safe_filename(filename, kind),
             content_type=kind.content_type,
-            size=len(content),
-            sha256=hashlib.sha256(content).hexdigest(),
+            size=size,
+            sha256=_sha256(handle),
             purpose=purpose,
             uploaded_by_id=user.pk,
         )
@@ -131,7 +158,7 @@ def upload(*, user: Any, purpose: str, filename: str, content: bytes) -> FileObj
             sensitive_fields=("name",),
         )
         # Bytes last: if the store fails the row rolls back.
-        storage().save(key, content)
+        storage().save(key, handle)
     return row
 
 
@@ -313,8 +340,15 @@ def may_download(file: FileObject, user: Any) -> bool:
 
 @dataclass(frozen=True)
 class Download:
+    """A file the person may fetch. ``content`` is filled only when asked for (small files, tests,
+    internal readers); responses use ``open()`` and stream."""
+
     file: FileObject
-    content: bytes
+    content: bytes = b""
+
+    def open(self) -> BinaryIO:
+        """A read handle on the stored bytes; the caller closes it."""
+        return storage().open(self.file.storage_key)
 
 
 def _found(file_id: str, user: Any, allowed: Any) -> FileObject:
@@ -335,12 +369,12 @@ def open_for_download(file_id: str, user: Any, *, read_content: bool = True) -> 
 
 
 def open_for_view(file_id: str, user: Any) -> Download:
-    """The bytes of a file the person may open in the application. Access is decided first (so a
+    """The file a person may open in the application. Access is decided first (so a
     stranger learns nothing about the type), then the type: only the preview allow-list is shown."""
     file = _found(file_id, user, may_read)
     if not is_previewable(file.content_type):
         raise NotPreviewable()
-    return Download(file, storage().read(file.storage_key))
+    return Download(file)
 
 
 def purge_unlinked(*, older_than_hours: int = PURGE_AFTER_HOURS) -> int:

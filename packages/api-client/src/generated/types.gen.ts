@@ -2129,6 +2129,7 @@ export type Me = {
     modules: Array<MeModule>;
     organization: MeOrganization | null;
     minimum_app_version: string;
+    files_max_bytes: number;
 };
 
 export type MeModule = {

@@ -16,6 +16,7 @@ from django.conf import settings
 from django.db.models import Count, Q, Sum
 from django.db.models.fields.json import KeyTransform
 from django.http import HttpResponse
+from django.http.response import HttpResponseBase
 from django.utils.http import content_disposition_header
 from django.utils.text import slugify
 from drf_spectacular.types import OpenApiTypes
@@ -38,7 +39,13 @@ from orgflow.common.api import (
     query,
     uuid_param,
 )
-from orgflow.common.errors import InvalidFilter, NotFound, PermissionDenied, ValidationFailed
+from orgflow.common.errors import (
+    InvalidFilter,
+    NotFound,
+    PayloadTooLarge,
+    PermissionDenied,
+    ValidationFailed,
+)
 from orgflow.common.schema import error_response
 from orgflow.modules.accounts.interface import ScopeSet, actor, in_scope_or_404, scope
 from orgflow.modules.files import interface as files
@@ -1558,8 +1565,12 @@ class ImportListView(_Imports):
                 ]
             )
         data: Any = request.data
-        # Read at most one byte over the limit, so a huge upload never fills memory.
-        content = upload.read(settings.ORGFLOW_FILES_MAX_BYTES + 1)
+        # Import files are spreadsheets read whole in memory: they keep their own small limit,
+        # whatever the installation allows for ordinary attachments.
+        limit = min(importing.IMPORT_MAX_BYTES, settings.ORGFLOW_FILES_MAX_BYTES)
+        if (upload.size or 0) > limit:
+            raise PayloadTooLarge(f"An import file can be at most {limit // (1024 * 1024)} MB.")
+        content = upload.read(limit + 1)
         batch = importing.upload(
             user=request.user,
             filename=upload.name or "import",
@@ -1718,24 +1729,14 @@ class PayslipDownloadView(_Payslips):
         summary="Download the payslip PDF",
         responses={(200, "application/pdf"): OpenApiTypes.BINARY, 404: error_response("NOT_FOUND")},
     )
-    def get(self, request: Request, payslip_id: str) -> HttpResponse:
+    def get(self, request: Request, payslip_id: str) -> HttpResponseBase:
         payslip = _visible_payslip(request, payslip_id)
         if payslip.file_id is None:
             raise NotFound("Payslip not found.")
-        prefix = settings.ORGFLOW_FILES_ACCEL_PREFIX
-        download = files.open_for_download(
-            str(payslip.file_id), request.user, read_content=not prefix
+        return files.attachment_response(
+            files.open_for_download(str(payslip.file_id), request.user, read_content=False),
+            content_type="application/pdf",
         )
-        response = HttpResponse(download.content, content_type="application/pdf")
-        if prefix:
-            response["X-Accel-Redirect"] = f"{prefix}/{download.file.storage_key}"
-        response["Content-Disposition"] = content_disposition_header(
-            True, download.file.original_name
-        )
-        response["X-Content-Type-Options"] = "nosniff"
-        response["Content-Security-Policy"] = "default-src 'none'; sandbox"
-        response["Cache-Control"] = "private, no-store"
-        return response
 
 
 # --- reports ------------------------------------------------------------------------------------

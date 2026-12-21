@@ -52,12 +52,13 @@ server {
         include /etc/nginx/snippets/orgflow-proxy.conf;
     }
 
-    # File uploads: the application accepts up to ORGFLOW_FILES_MAX_BYTES (10 MB by default); the
-    # multipart envelope adds a little, so nginx allows 12 MB here and nowhere else. If you raise
-    # ORGFLOW_FILES_MAX_BYTES, raise this to the same value plus 2 MB. proxy_request_buffering is
-    # left on, so a slow client never ties up an application worker.
+    # File uploads: the application accepts up to ORGFLOW_FILES_MAX_BYTES (100 MB by default, at
+    # most 500 MB); the multipart envelope adds a little, so nginx allows 102 MB here and nowhere
+    # else. To change the limit, change BOTH: ORGFLOW_FILES_MAX_BYTES in the environment file and
+    # this value, which must be the limit in MB plus 2 (for 200 MB: 202m). proxy_request_buffering
+    # is left on, so a slow client never ties up an application worker.
     location = /api/v1/files {
-        client_max_body_size 12m;
+        client_max_body_size 102m;
         include /etc/nginx/snippets/orgflow-proxy.conf;
     }
 

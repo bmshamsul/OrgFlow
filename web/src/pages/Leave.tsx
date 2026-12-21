@@ -17,6 +17,7 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
 import { ApiError, call } from "../api";
+import { sizeLimit } from "../commData";
 import { Combobox } from "../components/Combobox";
 import { ConfirmDialog } from "../components/Dialog";
 import {
@@ -328,6 +329,7 @@ const ALLOWED = ".pdf,.png,.jpg,.jpeg,.webp,.gif,.docx,.xlsx,.txt,.mp4,.webm,.mp
 export function LeaveRequest() {
   const on = useLeaveOn("applications");
   const { me } = useSession();
+  const limit = me?.files_max_bytes ?? 0;
   const navigate = useNavigate();
   const toast = useToast();
   const refresh = useRefreshLeave();
@@ -455,6 +457,10 @@ export function LeaveRequest() {
   async function upload(chosen: File | undefined) {
     if (!chosen) return;
     setUploadError(null);
+    if (limit > 0 && chosen.size > limit) {
+      setUploadError(t("attachmentTooLarge", { size: sizeLimit(limit) }));
+      return;
+    }
     setUploading(true);
     try {
       const saved = await call(
@@ -604,7 +610,7 @@ export function LeaveRequest() {
               }}
             />
           )}
-          <small className="field-hint">{t("attachmentHint")}</small>
+          <small className="field-hint">{t("attachmentHint", { size: sizeLimit(limit) })}</small>
           {uploading ? <small className="muted">{t("uploading")}</small> : null}
           {uploadError || fieldError(submit.error, "attachment_file_id") ? (
             <small className="field-error" role="alert">

@@ -400,6 +400,15 @@ def test_files_over_the_limits_are_refused_with_a_clear_error(pw: PayWorld) -> N
     assert not ImportBatch.objects.exists()
 
 
+def test_an_import_file_keeps_its_own_small_limit(pw: PayWorld, settings: Any) -> None:
+    """Attachments may be 100 MB, but a spreadsheet is parsed in memory: 10 MB at most."""
+    assert settings.ORGFLOW_FILES_MAX_BYTES >= 100 * 1024 * 1024
+    response = upload(pw.officer(), b"Code,Absent\n" + b"E4,1\n" * (2 * 1024 * 1024))
+    assert response.status_code == 413
+    assert "10 MB" in response.json()["error"]["message"]
+    assert not ImportBatch.objects.exists()
+
+
 @pytest.mark.parametrize("declaration", ['<!DOCTYPE x [<!ENTITY a "aaaa">]>', "<!ENTITY b 'b'>"])
 def test_an_excel_file_with_a_doctype_or_entity_is_refused(pw: PayWorld, declaration: str) -> None:
     client = pw.officer()

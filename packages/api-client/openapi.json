@@ -37494,10 +37494,14 @@
                     },
                     "minimum_app_version": {
                         "type": "string"
+                    },
+                    "files_max_bytes": {
+                        "type": "integer"
                     }
                 },
                 "required": [
                     "employee",
+                    "files_max_bytes",
                     "minimum_app_version",
                     "modules",
                     "organization",

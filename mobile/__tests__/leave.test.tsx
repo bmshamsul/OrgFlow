@@ -1414,6 +1414,21 @@ describe("attachments", () => {
     });
   });
 
+  it("takes the size limit from the server, in the hint and before uploading", async () => {
+    server.me = { ...server.me, files_max_bytes: 50 * 1024 * 1024 };
+    pick.mockResolvedValue({
+      ...PICKED,
+      assets: [{ ...PICKED.assets[0], size: 51 * 1024 * 1024 }],
+    });
+    await fillMedicalRequest();
+    expect(screen.getByText(/video or audio file, up to 50 MB\./)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("leave-attachment-choose"));
+    expect(await screen.findByTestId("leave-attachment-error")).toHaveTextContent(
+      "This file is larger than 50 MB. Choose a smaller one.",
+    );
+    expect(fake.calls("POST", /\/files$/)).toHaveLength(0);
+  });
+
   it("removes the chosen file, which makes the form incomplete again", async () => {
     pick.mockResolvedValue(PICKED);
     await fillMedicalRequest();

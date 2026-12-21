@@ -12,10 +12,18 @@ import { call, type FieldError, type Outcome } from "./admin/api";
 import type { SessionManager } from "./session";
 import { t } from "./strings";
 
-/** The server's default upload limit (``ORGFLOW_FILES_MAX_BYTES``). Checked before uploading so a
- * large file is refused at once; a smaller limit set on the server still comes back as its own
- * error and is shown as sent. */
-export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+/** The upload limit the server reports in ``/me`` (``files_max_bytes``; the installation sets it).
+ * ``0`` means unknown: nothing is checked on the phone and the server decides. */
+export function uploadLimit(me: { files_max_bytes?: number } | null | undefined): number {
+  const limit = me?.files_max_bytes;
+  return typeof limit === "number" && limit > 0 ? limit : 0;
+}
+
+/** A limit for a hint: whole megabytes where it is one ("100 MB"). */
+export function limitText(bytes: number): string {
+  const megabytes = bytes / (1024 * 1024);
+  return `${Number.isInteger(megabytes) ? megabytes : megabytes.toFixed(1)} MB`;
+}
 
 /** Folders of the cache directory that hold copies of people's files: downloaded attachments and
  * the chooser's copies (``expo-document-picker`` copies to ``DocumentPicker``). */
@@ -47,7 +55,7 @@ export async function purgeFileCache(): Promise<void> {
   }
 }
 
-/** What the server accepts for attachments: PDF, images, Word, Excel, text, video and audio, 10 MB. */
+/** What the server accepts for attachments: PDF, images, Word, Excel, text, video and audio. */
 export const ATTACHMENT_TYPES = [
   "application/pdf",
   "image/png",
@@ -167,12 +175,13 @@ async function sendAttachment(
   picked: PickedFile,
   purpose: string,
 ): Promise<Outcome<UploadedFile>> {
-  if (picked.size !== null && picked.size > MAX_UPLOAD_BYTES)
+  const limit = uploadLimit(session.getState().me);
+  if (limit > 0 && picked.size !== null && picked.size > limit)
     return {
       ok: false,
       status: 413,
       code: "PAYLOAD_TOO_LARGE",
-      message: t("attachmentTooLarge"),
+      message: t("attachmentTooLarge", { size: limitText(limit) }),
       details: [],
     };
   const form = new FormData();

@@ -26,7 +26,7 @@ import {
   type FieldDef,
 } from "../src/hr/model";
 import { SessionProvider } from "../src/SessionContext";
-import { isUuid, MAX_UPLOAD_BYTES, purgeFileCache } from "../src/files";
+import { isUuid, purgeFileCache } from "../src/files";
 import { routeForLink } from "../src/features";
 import { SessionManager } from "../src/session";
 import { installAdmin } from "../test-support/adminServer";
@@ -492,8 +492,12 @@ describe("DynamicField", () => {
     expect(last()).toBeNull();
   });
 
-  it("deletes the chooser's copy after the upload, and refuses a file over 10 MB first", async () => {
+  it("deletes the chooser's copy after the upload, and refuses a file over the server's limit first", async () => {
     await show(def("file"), null);
+    // The limit comes from the server's /me answer, kept in the session state.
+    jest
+      .spyOn(mockManager, "getState")
+      .mockReturnValue({ ...mockManager.getState(), me: meBody() as never });
     mockPresent.add("file:///cache/DocumentPicker/scan.pdf");
     pick.mockResolvedValue({
       canceled: false,
@@ -520,14 +524,14 @@ describe("DynamicField", () => {
         {
           name: "big.pdf",
           uri: "file:///cache/DocumentPicker/big.pdf",
-          size: MAX_UPLOAD_BYTES + 1,
+          size: 100 * 1024 * 1024 + 1,
           mimeType: "application/pdf",
         },
       ],
     });
     await fireEvent.press(screen.getByTestId("hr-field-nick-choose"));
     expect(await screen.findByTestId("hr-field-nick-error")).toHaveTextContent(
-      "This file is larger than 10 MB. Choose a smaller one.",
+      "This file is larger than 100 MB. Choose a smaller one.",
     );
     expect(
       server.requests.filter((r) => r.method === "POST" && r.path === "/api/v1/files"),

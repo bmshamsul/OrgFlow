@@ -326,6 +326,10 @@ def _read(batch: ImportBatch, user: Any, sheet: str | None = None) -> Table:
         ) from None
 
 
+# Spreadsheets are parsed in memory, so an import file stays small however large attachments may be.
+IMPORT_MAX_BYTES = 10 * 1024 * 1024
+
+
 @dataclass
 class Plan:
     """The outcome of checking a file: what would be written, and what is wrong."""

@@ -18,7 +18,7 @@ from orgflow.modules.files.services import (
     upload,
 )
 from orgflow.modules.files.storage import FileStorage, LocalDiskStorage, storage
-from orgflow.modules.files.viewing import is_first_request, view_response
+from orgflow.modules.files.viewing import attachment_response, is_first_request, view_response
 
 __all__ = [
     "PURGE_AFTER_HOURS",
@@ -26,6 +26,7 @@ __all__ = [
     "FileAccessPolicy",
     "FileStorage",
     "LocalDiskStorage",
+    "attachment_response",
     "is_attachable",
     "is_first_request",
     "link",

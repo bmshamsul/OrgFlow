@@ -410,6 +410,12 @@ export function fileSize(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
+/** An upload limit for a hint: whole megabytes where it is one ("100 MB"). */
+export function sizeLimit(bytes: number): string {
+  const megabytes = bytes / 1024 / 1024;
+  return `${Number.isInteger(megabytes) ? megabytes : megabytes.toFixed(1)} MB`;
+}
+
 /** Splits an announcement or message text into paragraphs and bullet lists (no HTML is ever built). */
 export type Block = { type: "p"; text: string } | { type: "ul"; items: string[] };
 export function textBlocks(text: string): Block[] {

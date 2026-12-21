@@ -1,11 +1,9 @@
 """HTTP API for files (BR-90 to BR-92). Upload needs an enabled consumer and its attach permission;
 download follows the access rules of the record the file is attached to (BR-91)."""
 
-from typing import Any
+from typing import Any, BinaryIO, cast
 
-from django.conf import settings
-from django.http import HttpResponse
-from django.utils.http import content_disposition_header
+from django.http.response import HttpResponseBase
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers
@@ -18,7 +16,7 @@ from orgflow.common.preview import is_previewable
 from orgflow.common.schema import error_response
 from orgflow.modules.files import services
 from orgflow.modules.files.models import FileObject
-from orgflow.modules.files.viewing import view_response
+from orgflow.modules.files.viewing import attachment_response, view_response
 from orgflow.modules.modules.interface import AUTHENTICATED, DeclaredAPIView
 
 _File = inline_serializer(
@@ -80,10 +78,13 @@ class FileUploadView(DeclaredAPIView):
                     if not v
                 ]
             )
-        # Read at most one byte over the limit, so a huge upload never fills memory.
-        content = upload.read(settings.ORGFLOW_FILES_MAX_BYTES + 1)
+        # The spooled upload (a temporary file for anything large) is handed over as it is and
+        # processed in chunks.
         row = services.upload(
-            user=request.user, purpose=purpose, filename=upload.name or "", content=content
+            user=request.user,
+            purpose=purpose,
+            filename=upload.name or "",
+            content=cast(BinaryIO, upload),
         )
         return Response(file_body(row), status=201)
 
@@ -100,19 +101,10 @@ class FileDownloadView(DeclaredAPIView):
             404: error_response("NOT_FOUND"),
         },
     )
-    def get(self, request: Request, file_id: str) -> HttpResponse:
-        prefix = settings.ORGFLOW_FILES_ACCEL_PREFIX
-        download = services.open_for_download(file_id, request.user, read_content=not prefix)
-        file = download.file
-        response = HttpResponse(download.content, content_type=file.content_type)
-        if prefix:
-            response["X-Accel-Redirect"] = f"{prefix}/{file.storage_key}"
-        response["Content-Disposition"] = content_disposition_header(True, file.original_name)
-        response["X-Content-Type-Options"] = "nosniff"
-        # A download is never rendered as a page: no scripts, no framing, no sub-resources.
-        response["Content-Security-Policy"] = "default-src 'none'; sandbox"
-        response["Cache-Control"] = "private, no-store"
-        return response
+    def get(self, request: Request, file_id: str) -> HttpResponseBase:
+        return attachment_response(
+            services.open_for_download(file_id, request.user, read_content=False)
+        )
 
 
 class FileViewView(DeclaredAPIView):
@@ -130,5 +122,5 @@ class FileViewView(DeclaredAPIView):
             416: error_response("RANGE_NOT_SATISFIABLE"),
         },
     )
-    def get(self, request: Request, file_id: str) -> HttpResponse:
+    def get(self, request: Request, file_id: str) -> HttpResponseBase:
         return view_response(request, services.open_for_view(file_id, request.user), request.user)

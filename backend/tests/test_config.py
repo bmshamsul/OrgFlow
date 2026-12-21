@@ -179,7 +179,7 @@ def test_files_dir_is_required_in_production_and_must_be_absolute() -> None:
     assert "ORGFLOW_FILES_DIR is required" in problems(env)
     assert "must be an absolute path" in problems({**PRODUCTION, "ORGFLOW_FILES_DIR": "files"})
     config = load_config(PRODUCTION)
-    assert config.files_dir == "/var/lib/orgflow/files" and config.files_max_bytes == 10 * 1024**2
+    assert config.files_dir == "/var/lib/orgflow/files" and config.files_max_bytes == 100 * 1024**2
     assert config.files_accel_prefix == "" and "pdf" in config.files_allowed_types
 
 
@@ -188,7 +188,7 @@ def test_files_dir_is_optional_outside_production() -> None:
     assert config.files_dir == ""  # settings falls back to backend/var/files
 
 
-@pytest.mark.parametrize("value", ["0", "-5", "abc", "100", str(10**12)])
+@pytest.mark.parametrize("value", ["0", "-5", "abc", "100", str(500 * 1024**2 + 1), str(10**12)])
 def test_files_max_bytes_is_validated(value: str) -> None:
     assert "ORGFLOW_FILES_MAX_BYTES" in problems({**PRODUCTION, "ORGFLOW_FILES_MAX_BYTES": value})
 
@@ -208,3 +208,9 @@ def test_files_allowed_types_and_accel_prefix_are_validated() -> None:
         ).files_accel_prefix
         == "/protected-files"
     )
+
+
+def test_files_limit_defaults_to_100_mb_and_may_be_raised_to_500_mb() -> None:
+    assert load_config(PRODUCTION).files_unattached_max_bytes == 500 * 1024**2
+    raised = {**PRODUCTION, "ORGFLOW_FILES_MAX_BYTES": str(500 * 1024**2)}
+    assert load_config(raised).files_max_bytes == 500 * 1024**2
