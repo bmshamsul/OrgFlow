@@ -12,6 +12,7 @@
 """
 
 import csv
+import datetime as dt
 import io
 import json
 import re
@@ -745,6 +746,10 @@ VARIANTS: dict[str, tuple[str, ...]] = {
         "report=components&run={run}",
         "report=month-over-month",
     ),
+    # The default is the approved applications of the current year; the matrix world's applications
+    # are pending and a week ahead (next year near New Year). Two whole years and every status keep
+    # the test independent of the date.
+    "api/v1/leave/reports/summary/export": ("status=all&from={year}-01-01&to={next_year}-12-30",),
     "api/v1/projects/reports/summary/export": ("report=projects", "report=workload"),
     "api/v1/reports/employees/export": (
         "group=department",
@@ -790,8 +795,10 @@ def test_csv_exports_neutralize_formulas(key: tuple[str, str], variant: str) -> 
     assert _plant_formulas() > 0
     _add_payroll_formulas(c)
     path = spec.path(c, True)
+    year = dt.date.today().year
     if variant:
-        path = path.split("?")[0] + "?" + variant.format(run=c.target["pay_run"].pk)
+        query = variant.format(run=c.target["pay_run"].pk, year=year, next_year=year + 1)
+        path = path.split("?")[0] + "?" + query
     response = _client(holder).get(path)
     assert response.status_code == 200, (path, response.content[:300])
     assert "csv" in response["Content-Type"]

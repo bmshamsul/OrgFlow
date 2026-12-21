@@ -23,6 +23,11 @@ urlpatterns = [
         name="requisition-my-resubmit",
     ),
     path(
+        "requisitions/me/<str:requisition_id>/pdf",
+        api.MyPdfView.as_view(),
+        name="requisition-my-pdf",
+    ),
+    path(
         "requisitions/me/<str:requisition_id>/attachments",
         api.MyAttachView.as_view(),
         name="requisition-my-attach",
@@ -42,6 +47,7 @@ urlpatterns = [
     ),
     path("requisitions", api.ListView.as_view(), name="requisitions"),
     path("requisitions/<str:requisition_id>", api.DetailView.as_view(), name="requisition"),
+    path("requisitions/<str:requisition_id>/pdf", api.PdfView.as_view(), name="requisition-pdf"),
     path(
         "requisitions/<str:requisition_id>/comments",
         api.CommentView.as_view(),

@@ -33,9 +33,15 @@ urlpatterns = [
         api.MyResubmitView.as_view(),
         name="finance-expense-my-resubmit",
     ),
+    path(
+        "finance/expenses/me/<str:claim_id>/pdf",
+        api.MyPdfView.as_view(),
+        name="finance-expense-my-pdf",
+    ),
     # claims in scope
     path("finance/expenses", api.ListView.as_view(), name="finance-expenses"),
     path("finance/expenses/<str:claim_id>", api.DetailView.as_view(), name="finance-expense"),
+    path("finance/expenses/<str:claim_id>/pdf", api.PdfView.as_view(), name="finance-expense-pdf"),
     # reimbursements
     path(
         "finance/reimbursements/payable",
@@ -47,6 +53,11 @@ urlpatterns = [
         "finance/reimbursements/<str:payment_id>",
         api.PaymentDetailView.as_view(),
         name="finance-reimbursement",
+    ),
+    path(
+        "finance/reimbursements/<str:payment_id>/pdf",
+        api.PaymentPdfView.as_view(),
+        name="finance-reimbursement-pdf",
     ),
     # budgets
     path("finance/budgets", api_budgets.ListView.as_view(), name="finance-budgets"),
@@ -80,11 +91,21 @@ urlpatterns = [
         api_advances.MyResubmitView.as_view(),
         name="finance-advance-my-resubmit",
     ),
+    path(
+        "finance/advances/me/<str:advance_id>/pdf",
+        api_advances.MyPdfView.as_view(),
+        name="finance-advance-my-pdf",
+    ),
     path("finance/advances", api_advances.ListView.as_view(), name="finance-advances"),
     path(
         "finance/advances/<str:advance_id>",
         api_advances.DetailView.as_view(),
         name="finance-advance",
+    ),
+    path(
+        "finance/advances/<str:advance_id>/pdf",
+        api_advances.PdfView.as_view(),
+        name="finance-advance-pdf",
     ),
     path(
         "finance/advances/<str:advance_id>/pay",

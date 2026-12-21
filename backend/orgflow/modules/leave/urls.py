@@ -20,6 +20,11 @@ urlpatterns = [
         name="leave-my-application",
     ),
     path(
+        "leave/me/applications/<str:application_id>/pdf",
+        api.MyApplicationPdfView.as_view(),
+        name="leave-my-application-pdf",
+    ),
+    path(
         "leave/me/applications/<str:application_id>/cancel",
         api.MyApplicationCancelView.as_view(),
         name="leave-my-application-cancel",
@@ -39,6 +44,11 @@ urlpatterns = [
         "leave/applications/<str:application_id>",
         api.ApplicationDetailView.as_view(),
         name="leave-application",
+    ),
+    path(
+        "leave/applications/<str:application_id>/pdf",
+        api.ApplicationPdfView.as_view(),
+        name="leave-application-pdf",
     ),
     path(
         "leave/applications/<str:application_id>/cancel",

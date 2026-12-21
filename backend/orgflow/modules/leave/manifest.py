@@ -12,6 +12,7 @@ MANIFEST = ModuleManifest(
         "notifications": (),
         "files": ("leave.attachment",),
         "audit": (),
+        "printing": ("leave.application_pdf",),
     },
     events_published=("leave.application_approved",),
     features=(

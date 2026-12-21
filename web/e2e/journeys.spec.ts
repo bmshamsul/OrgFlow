@@ -2840,6 +2840,24 @@ test("an employee sends a claim of two expenses with a receipt, the manager appr
   await expect(employee.getByRole("button", { name: "Open safety.pdf" })).toBeVisible();
   await expect(employee.getByText("BDT 190.00").first()).toBeVisible();
   await expectAccessible(employee);
+
+  // Print / PDF: the claim opens as a PDF in the viewer, drawn with the company print design.
+  await employee.getByRole("button", { name: "Print / PDF" }).click();
+  const viewer = employee.getByRole("dialog");
+  const frame = viewer.locator("iframe");
+  await expect(frame).toBeVisible();
+  const source = (await frame.getAttribute("src")) ?? "";
+  expect(source).toMatch(/\/api\/v1\/finance\/expenses\/me\/.+\/pdf$/);
+  const printed = await employee.request.get(source);
+  expect(printed.status()).toBe(200);
+  expect(printed.headers()["content-type"]).toBe("application/pdf");
+  const printedText = (await printed.body()).toString("latin1");
+  expect(printedText).toContain("(EXPENSE CLAIM)");
+  expect(printedText).toContain("(Taxi to the client)");
+  expect(printedText).toContain("(Prepared by)");
+  await viewer.getByRole("button", { name: "Close" }).click();
+  await expect(viewer).toHaveCount(0);
+
   await goTo(employee, "Home");
   await expect(employee.getByRole("heading", { name: "My open claims" })).toBeVisible();
 

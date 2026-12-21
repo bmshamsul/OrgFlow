@@ -1,6 +1,7 @@
 /** Strings of the in-app file viewer (PO decision 2026-12-20, items 1 and 3). */
 export const viewerEn = {
   fileClose: "Close",
+  printPdf: "Print / PDF",
   viewerFailed: "The file could not be shown.",
   viewerFullSize: "Show at full size",
   viewerFitScreen: "Fit to screen",

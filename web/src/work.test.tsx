@@ -1053,3 +1053,18 @@ describe("task changes reach the project", () => {
     await waitFor(() => expect(boards).toBeGreaterThan(1));
   });
 });
+
+describe("print / PDF", () => {
+  it("opens my requisition as a PDF in the viewer", async () => {
+    server.use(
+      meHandler(withWork(["requisitions.request.create"])),
+      ...background(),
+      http.get("*/api/v1/requisitions/me/q1", () => HttpResponse.json(REQ)),
+    );
+    renderApp("/requisitions/q1");
+    fireEvent.click(await screen.findByRole("button", { name: "Print / PDF" }));
+    expect((await screen.findByTitle(/^requisition-.*\.pdf$/)).getAttribute("src")).toBe(
+      "/api/v1/requisitions/me/q1/pdf",
+    );
+  });
+});

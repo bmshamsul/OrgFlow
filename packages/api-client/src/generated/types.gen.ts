@@ -7847,6 +7847,30 @@ export type FinanceAdvancesPayResponses = {
 
 export type FinanceAdvancesPayResponse = FinanceAdvancesPayResponses[keyof FinanceAdvancesPayResponses];
 
+export type FinanceAdvancesPdfData = {
+    body?: never;
+    path: {
+        advance_id: string;
+    };
+    query?: never;
+    url: '/api/v1/finance/advances/{advance_id}/pdf';
+};
+
+export type FinanceAdvancesPdfErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type FinanceAdvancesPdfError = FinanceAdvancesPdfErrors[keyof FinanceAdvancesPdfErrors];
+
+export type FinanceAdvancesPdfResponses = {
+    200: Blob | File;
+};
+
+export type FinanceAdvancesPdfResponse = FinanceAdvancesPdfResponses[keyof FinanceAdvancesPdfResponses];
+
 export type FinanceAdvancesRepayData = {
     body: AdvanceRepay;
     path: {
@@ -8026,6 +8050,30 @@ export type FinanceAdvancesMyCancelResponses = {
 };
 
 export type FinanceAdvancesMyCancelResponse = FinanceAdvancesMyCancelResponses[keyof FinanceAdvancesMyCancelResponses];
+
+export type FinanceAdvancesMyPdfData = {
+    body?: never;
+    path: {
+        advance_id: string;
+    };
+    query?: never;
+    url: '/api/v1/finance/advances/me/{advance_id}/pdf';
+};
+
+export type FinanceAdvancesMyPdfErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type FinanceAdvancesMyPdfError = FinanceAdvancesMyPdfErrors[keyof FinanceAdvancesMyPdfErrors];
+
+export type FinanceAdvancesMyPdfResponses = {
+    200: Blob | File;
+};
+
+export type FinanceAdvancesMyPdfResponse = FinanceAdvancesMyPdfResponses[keyof FinanceAdvancesMyPdfResponses];
 
 export type FinanceAdvancesMyResubmitData = {
     body?: AdvanceWrite;
@@ -8475,6 +8523,30 @@ export type FinanceExpensesGetResponses = {
 
 export type FinanceExpensesGetResponse = FinanceExpensesGetResponses[keyof FinanceExpensesGetResponses];
 
+export type FinanceExpensesPdfData = {
+    body?: never;
+    path: {
+        claim_id: string;
+    };
+    query?: never;
+    url: '/api/v1/finance/expenses/{claim_id}/pdf';
+};
+
+export type FinanceExpensesPdfErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type FinanceExpensesPdfError = FinanceExpensesPdfErrors[keyof FinanceExpensesPdfErrors];
+
+export type FinanceExpensesPdfResponses = {
+    200: Blob | File;
+};
+
+export type FinanceExpensesPdfResponse = FinanceExpensesPdfResponses[keyof FinanceExpensesPdfResponses];
+
 export type FinanceExpensesMyListData = {
     body?: never;
     path?: never;
@@ -8642,6 +8714,30 @@ export type FinanceExpensesMyCancelResponses = {
 
 export type FinanceExpensesMyCancelResponse = FinanceExpensesMyCancelResponses[keyof FinanceExpensesMyCancelResponses];
 
+export type FinanceExpensesMyPdfData = {
+    body?: never;
+    path: {
+        claim_id: string;
+    };
+    query?: never;
+    url: '/api/v1/finance/expenses/me/{claim_id}/pdf';
+};
+
+export type FinanceExpensesMyPdfErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type FinanceExpensesMyPdfError = FinanceExpensesMyPdfErrors[keyof FinanceExpensesMyPdfErrors];
+
+export type FinanceExpensesMyPdfResponses = {
+    200: Blob | File;
+};
+
+export type FinanceExpensesMyPdfResponse = FinanceExpensesMyPdfResponses[keyof FinanceExpensesMyPdfResponses];
+
 export type FinanceExpensesMyResubmitData = {
     body?: ExpenseClaimWrite;
     path: {
@@ -8786,6 +8882,30 @@ export type FinanceReimbursementsGetResponses = {
 };
 
 export type FinanceReimbursementsGetResponse = FinanceReimbursementsGetResponses[keyof FinanceReimbursementsGetResponses];
+
+export type FinanceReimbursementsPdfData = {
+    body?: never;
+    path: {
+        payment_id: string;
+    };
+    query?: never;
+    url: '/api/v1/finance/reimbursements/{payment_id}/pdf';
+};
+
+export type FinanceReimbursementsPdfErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type FinanceReimbursementsPdfError = FinanceReimbursementsPdfErrors[keyof FinanceReimbursementsPdfErrors];
+
+export type FinanceReimbursementsPdfResponses = {
+    200: Blob | File;
+};
+
+export type FinanceReimbursementsPdfResponse = FinanceReimbursementsPdfResponses[keyof FinanceReimbursementsPdfResponses];
 
 export type FinanceReimbursementsPayableData = {
     body?: never;
@@ -10968,6 +11088,30 @@ export type LeaveApplicationsCancelResponses = {
 
 export type LeaveApplicationsCancelResponse = LeaveApplicationsCancelResponses[keyof LeaveApplicationsCancelResponses];
 
+export type LeaveApplicationsPdfData = {
+    body?: never;
+    path: {
+        application_id: string;
+    };
+    query?: never;
+    url: '/api/v1/leave/applications/{application_id}/pdf';
+};
+
+export type LeaveApplicationsPdfErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type LeaveApplicationsPdfError = LeaveApplicationsPdfErrors[keyof LeaveApplicationsPdfErrors];
+
+export type LeaveApplicationsPdfResponses = {
+    200: Blob | File;
+};
+
+export type LeaveApplicationsPdfResponse = LeaveApplicationsPdfResponses[keyof LeaveApplicationsPdfResponses];
+
 export type LeaveApplicationsPreviewData = {
     body: LeaveApplicationWrite;
     path?: never;
@@ -11329,6 +11473,30 @@ export type LeaveMyApplicationsCancelResponses = {
 };
 
 export type LeaveMyApplicationsCancelResponse = LeaveMyApplicationsCancelResponses[keyof LeaveMyApplicationsCancelResponses];
+
+export type LeaveMyApplicationsPdfData = {
+    body?: never;
+    path: {
+        application_id: string;
+    };
+    query?: never;
+    url: '/api/v1/leave/me/applications/{application_id}/pdf';
+};
+
+export type LeaveMyApplicationsPdfErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type LeaveMyApplicationsPdfError = LeaveMyApplicationsPdfErrors[keyof LeaveMyApplicationsPdfErrors];
+
+export type LeaveMyApplicationsPdfResponses = {
+    200: Blob | File;
+};
+
+export type LeaveMyApplicationsPdfResponse = LeaveMyApplicationsPdfResponses[keyof LeaveMyApplicationsPdfResponses];
 
 export type LeaveMyApplicationsResubmitData = {
     body: LeaveApplicationWrite;
@@ -14994,6 +15162,30 @@ export type RequisitionsFulfilResponses = {
 
 export type RequisitionsFulfilResponse = RequisitionsFulfilResponses[keyof RequisitionsFulfilResponses];
 
+export type RequisitionsPdfData = {
+    body?: never;
+    path: {
+        requisition_id: string;
+    };
+    query?: never;
+    url: '/api/v1/requisitions/{requisition_id}/pdf';
+};
+
+export type RequisitionsPdfErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type RequisitionsPdfError = RequisitionsPdfErrors[keyof RequisitionsPdfErrors];
+
+export type RequisitionsPdfResponses = {
+    200: Blob | File;
+};
+
+export type RequisitionsPdfResponse = RequisitionsPdfResponses[keyof RequisitionsPdfResponses];
+
 export type RequisitionsMyListData = {
     body?: never;
     path?: never;
@@ -15224,6 +15416,30 @@ export type RequisitionsMyCommentResponses = {
 };
 
 export type RequisitionsMyCommentResponse = RequisitionsMyCommentResponses[keyof RequisitionsMyCommentResponses];
+
+export type RequisitionsMyPdfData = {
+    body?: never;
+    path: {
+        requisition_id: string;
+    };
+    query?: never;
+    url: '/api/v1/requisitions/me/{requisition_id}/pdf';
+};
+
+export type RequisitionsMyPdfErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type RequisitionsMyPdfError = RequisitionsMyPdfErrors[keyof RequisitionsMyPdfErrors];
+
+export type RequisitionsMyPdfResponses = {
+    200: Blob | File;
+};
+
+export type RequisitionsMyPdfResponse = RequisitionsMyPdfResponses[keyof RequisitionsMyPdfResponses];
 
 export type RequisitionsMyResubmitData = {
     body?: RequisitionWrite;

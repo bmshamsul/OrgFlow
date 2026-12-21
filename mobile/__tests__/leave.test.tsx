@@ -1549,3 +1549,16 @@ describe("attachments", () => {
     expect(Sharing.shareAsync).not.toHaveBeenCalled();
   });
 });
+
+describe("print / PDF", () => {
+  it("opens my leave application as a PDF in the viewer", async () => {
+    asUser({ "leave.application.apply": own });
+    fake.types = [leaveType("t1", "Annual", { code: "ANN", allows_half_day: true })];
+    fake.myApplications = [application("a1")];
+    await app();
+    await go("/leave/application/a1");
+    await fireEvent.press(await screen.findByTestId("application-print"));
+    expect(await screen.findByTestId("file-viewer-pdf")).toBeTruthy();
+    expect(fake.calls("GET", /me\/applications\/a1\/pdf$/)).toHaveLength(1);
+  });
+});

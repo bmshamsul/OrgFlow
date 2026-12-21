@@ -4,6 +4,8 @@ the route's permission (anyone else's advance is reported as not found)."""
 
 from typing import Any
 
+from django.http import HttpResponse
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers
 from rest_framework.request import Request
@@ -25,7 +27,7 @@ from orgflow.common.api import (
 from orgflow.common.errors import NotFound
 from orgflow.common.schema import error_response
 from orgflow.modules.accounts.interface import in_scope_or_404, scope
-from orgflow.modules.finance import advances, base, bodies, selectors
+from orgflow.modules.finance import advances, base, bodies, pdfdocs, selectors
 from orgflow.modules.finance.models import Advance
 from orgflow.modules.modules.interface import DeclaredAPIView, RequiresPermission
 
@@ -201,6 +203,18 @@ class MyDetailView(_Me):
         return Response(_detail(request, found.pk, as_owner=True))
 
 
+class MyPdfView(_Me):
+    @extend_schema(
+        operation_id="financeAdvancesMyPdf",
+        summary="One of my advances as a printable PDF",
+        responses={(200, "application/pdf"): OpenApiTypes.BINARY, 404: error_response("NOT_FOUND")},
+    )
+    def get(self, request: Request, advance_id: str) -> HttpResponse:
+        found = _own_or_404(request, advance_id)
+        name = pdfdocs.filename("cash-advance", found.number, found.pk)
+        return pdfdocs.blocks.pdf_response(pdfdocs.render_advance(found), name)
+
+
 class MyCancelView(_Me):
     @extend_schema(
         operation_id="financeAdvancesMyCancel",
@@ -292,6 +306,20 @@ class DetailView(_View):
     def get(self, request: Request, advance_id: str) -> Response:
         found = _scoped_or_404(request, VIEW, advance_id)
         return Response(_detail(request, found.pk, as_owner=False))
+
+
+class PdfView(_View):
+    access = RequiresPermission(VIEW)
+
+    @extend_schema(
+        operation_id="financeAdvancesPdf",
+        summary="An advance of someone I may see as a printable PDF",
+        responses={(200, "application/pdf"): OpenApiTypes.BINARY, 404: error_response("NOT_FOUND")},
+    )
+    def get(self, request: Request, advance_id: str) -> HttpResponse:
+        found = _scoped_or_404(request, VIEW, advance_id)
+        name = pdfdocs.filename("cash-advance", found.number, found.pk)
+        return pdfdocs.blocks.pdf_response(pdfdocs.render_advance(found), name)
 
 
 class _Manage(_View):

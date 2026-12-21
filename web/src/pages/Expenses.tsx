@@ -16,6 +16,7 @@ import { Link, useNavigate, useParams } from "react-router";
 
 import { ApiError, call } from "../api";
 import { ConfirmDialog } from "../components/Dialog";
+import { PrintButton } from "../components/PrintPdf";
 import { FileChooser } from "../components/DynamicField";
 import {
   ClaimStatus,
@@ -547,6 +548,10 @@ export function ExpensePage() {
               {t("finPay")}
             </Button>
           ) : null}
+          <PrintButton
+            path={`/api/v1/finance/expenses/${owns && mine ? "me/" : ""}${c.id}/pdf`}
+            name={`expense-claim-${c.number || "draft"}.pdf`}
+          />
         </>
       }
     >

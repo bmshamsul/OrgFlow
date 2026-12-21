@@ -7755,6 +7755,60 @@
                 "x-orgflow-access": "permission:finance.advance.manage"
             }
         },
+        "/api/v1/finance/advances/{advance_id}/pdf": {
+            "get": {
+                "operationId": "financeAdvancesPdf",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "An advance of someone I may see as a printable PDF",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "advance_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "finance"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/pdf": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "finance",
+                "x-orgflow-feature": "finance.advances",
+                "x-orgflow-access": "permission:finance.advance.view"
+            }
+        },
         "/api/v1/finance/advances/{advance_id}/repayments": {
             "post": {
                 "operationId": "financeAdvancesRepay",
@@ -8179,6 +8233,60 @@
                             }
                         },
                         "description": "STATE_INVALID"
+                    }
+                },
+                "x-orgflow-module": "finance",
+                "x-orgflow-feature": "finance.advances",
+                "x-orgflow-access": "permission:finance.advance.create"
+            }
+        },
+        "/api/v1/finance/advances/me/{advance_id}/pdf": {
+            "get": {
+                "operationId": "financeAdvancesMyPdf",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "One of my advances as a printable PDF",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "advance_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "finance"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/pdf": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
                     }
                 },
                 "x-orgflow-module": "finance",
@@ -9243,6 +9351,60 @@
                 "x-orgflow-access": "permission:finance.expense.view"
             }
         },
+        "/api/v1/finance/expenses/{claim_id}/pdf": {
+            "get": {
+                "operationId": "financeExpensesPdf",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "A claim of someone I may see as a printable PDF",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "claim_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "finance"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/pdf": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "finance",
+                "x-orgflow-feature": "finance.expenses",
+                "x-orgflow-access": "permission:finance.expense.view"
+            }
+        },
         "/api/v1/finance/expenses/me": {
             "get": {
                 "operationId": "financeExpensesMyList",
@@ -9612,6 +9774,60 @@
                 "x-orgflow-access": "permission:finance.expense.create"
             }
         },
+        "/api/v1/finance/expenses/me/{claim_id}/pdf": {
+            "get": {
+                "operationId": "financeExpensesMyPdf",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "One of my claims as a printable PDF",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "claim_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "finance"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/pdf": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "finance",
+                "x-orgflow-feature": "finance.expenses",
+                "x-orgflow-access": "permission:finance.expense.create"
+            }
+        },
         "/api/v1/finance/expenses/me/{claim_id}/resubmit": {
             "post": {
                 "operationId": "financeExpensesMyResubmit",
@@ -9941,6 +10157,60 @@
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/Reimbursement"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "finance",
+                "x-orgflow-feature": "finance.reimbursements",
+                "x-orgflow-access": "permission:finance.reimbursement.manage"
+            }
+        },
+        "/api/v1/finance/reimbursements/{payment_id}/pdf": {
+            "get": {
+                "operationId": "financeReimbursementsPdf",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "A payment as a printable payment voucher (PDF)",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "payment_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "finance"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/pdf": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
                                 }
                             }
                         },
@@ -14920,6 +15190,60 @@
                 "x-orgflow-access": "permission:leave.application.manage"
             }
         },
+        "/api/v1/leave/applications/{application_id}/pdf": {
+            "get": {
+                "operationId": "leaveApplicationsPdf",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "A leave application of someone I may see as a printable PDF",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "application_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "leave"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/pdf": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "leave",
+                "x-orgflow-feature": "leave.applications",
+                "x-orgflow-access": "permission:leave.application.view"
+            }
+        },
         "/api/v1/leave/applications/preview": {
             "post": {
                 "operationId": "leaveApplicationsPreview",
@@ -15724,6 +16048,60 @@
                             }
                         },
                         "description": "STATE_INVALID"
+                    }
+                },
+                "x-orgflow-module": "leave",
+                "x-orgflow-feature": "leave.applications",
+                "x-orgflow-access": "permission:leave.application.apply"
+            }
+        },
+        "/api/v1/leave/me/applications/{application_id}/pdf": {
+            "get": {
+                "operationId": "leaveMyApplicationsPdf",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "One of my leave applications as a printable PDF",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "application_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "leave"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/pdf": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
                     }
                 },
                 "x-orgflow-module": "leave",
@@ -23976,6 +24354,60 @@
                 "x-orgflow-access": "permission:requisitions.request.fulfil"
             }
         },
+        "/api/v1/requisitions/{requisition_id}/pdf": {
+            "get": {
+                "operationId": "requisitionsPdf",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "A requisition of someone I may see as a printable PDF",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "requisition_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "requisitions"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/pdf": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "requisitions",
+                "x-orgflow-feature": "requisitions.requests",
+                "x-orgflow-access": "permission:requisitions.request.view"
+            }
+        },
         "/api/v1/requisitions/me": {
             "get": {
                 "operationId": "requisitionsMyList",
@@ -24504,6 +24936,60 @@
                             }
                         },
                         "description": "STATE_INVALID"
+                    }
+                },
+                "x-orgflow-module": "requisitions",
+                "x-orgflow-feature": "requisitions.requests",
+                "x-orgflow-access": "permission:requisitions.request.create"
+            }
+        },
+        "/api/v1/requisitions/me/{requisition_id}/pdf": {
+            "get": {
+                "operationId": "requisitionsMyPdf",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "One of my requisitions as a printable PDF",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "requisition_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "requisitions"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/pdf": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
                     }
                 },
                 "x-orgflow-module": "requisitions",

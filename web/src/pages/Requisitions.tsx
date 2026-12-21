@@ -21,6 +21,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { ApiError, call } from "../api";
 import { AnswerFields } from "../components/AnswerFields";
 import { ConfirmDialog } from "../components/Dialog";
+import { PrintButton } from "../components/PrintPdf";
 import { FileChooser } from "../components/DynamicField";
 import { TextArea } from "../components/LeaveBits";
 import { useToast } from "../components/Toast";
@@ -457,6 +458,10 @@ export function RequisitionPage() {
               {t("reqMarkFulfilled")}
             </Button>
           ) : null}
+          <PrintButton
+            path={`/api/v1/requisitions/${owns && mine ? "me/" : ""}${r.id}/pdf`}
+            name={`requisition-${r.number || "draft"}.pdf`}
+          />
         </>
       }
     >

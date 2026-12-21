@@ -1,4 +1,4 @@
-# Test cases: Print designs (D1: the print design applied to quotations, invoices and payslips)
+# Test cases: Print designs (D1: quotations, invoices and payslips; D2: expense claims, cash advances, payment vouchers, requisitions and leave applications)
 
 Test server: https://relaxed-gelding-ideally.ngrok-free.app, database `orgflow_zoje`. Company: ZOJE (sewing machinery sales), currency BDT.
 Every email ends with `@zoje.test`; the account list is in [test-accounts.md](test-accounts.md). Passwords are in the Product Owner's
@@ -112,3 +112,50 @@ Cases are order-dependent within a section. Write the version numbers you see; t
 | H3 | `finance` | Type `/api/v1/printing/design` into the address bar. | An error page with "PERMISSION_DENIED" (403). The same for `/api/v1/printing/kinds` and `/api/v1/printing/preview?kind=sales.invoice`. |
 | H4 | `admin` | Turn Sales off (Administration > Modules), reopen Print designs. | Invoice and Quotation disappear from the Document list; Payslip remains while Payroll is on. A sales PDF cannot be drawn while Sales is off. Turn Sales back on. |
 | H5 | `admin` | Press the browser's back and forward buttons after saving. | The page shows the saved design, no stale preview. |
+
+## D2. Printable business documents (expense claims, cash advances, payment vouchers, requisitions, leave applications)
+
+**What exists now.** Every record below has a **Print / PDF** button (icon: printer) on its page on the web, and on its screen in the
+Android app. It opens a PDF drawn with the company print design (letterhead of the employee's office, footer, fonts, status mark) in the
+in-app viewer, with a download button (web) or a share button (phone). The PDF carries the title, number and dates, the employee (name,
+code, job title, department, office), the lines or details, totals, the **approval trail** (who approved or declined, when, comments),
+the names of the attachments, and a signature block (**Prepared by**, **Checked by**, **Approved by**; the names are filled from the
+trail). Marks: DRAFT (not sent yet), DECLINED (rejected), CANCELLED (withdrawn) and PAID (a paid claim, an advance paid out, a payment
+voucher). Settings > Print designs now offers five more sample documents in the Document list: Expense claim, Cash advance, Payment
+voucher, Requisition and Leave application.
+
+**Before testing** (by the person who runs the test server): no migration is needed. Restart the API, rebuild the web app and install the
+new Android build. Sign in as `admin@zoje.test` and make sure **Finance**, **Requisitions** and **Leave** are on.
+
+**Who may print.** The people who may open the record: the owner (through "my" pages), and people whose access level reaches the person
+(`expense.view`, `advance.view`, `request.view`, `application.view`). A payment voucher needs the right to pay claims
+(`reimbursement.manage`) for at least one of the paid claims. Anybody else gets a "not found" page (their own scope) or "not allowed".
+The Administrator holds none of these rights and cannot print them.
+
+Cases are order-dependent. Use the claim, advance, requisition and leave application created in D2-1, D2-4, D2-6 and D2-8 below; write
+down their numbers.
+
+| # | Account | Steps | Expected |
+|---|---|---|---|
+| D2-1 | `service.engineer` | Finance > My expenses > New claim "Gazipur visit": expense 1 Travel 1,200.00 "Bus fare to Gazipur" (with a receipt picture), expense 2 Meals 450.00 "Lunch on site". Press **Send for approval**. Open the claim and press **Print / PDF**. | The viewer opens a PDF titled `expense-claim-EXP-....pdf`. It shows the Dhaka Office address in the letterhead, "EXPENSE CLAIM", the number, Sohel Rana, E00016, Service Engineer, department, office, both lines with a receipt column (Yes for the first, No for the second), the total BDT 1,650.00, the words "Taka One Thousand Six Hundred Fifty Only", the approval trail with `service.manager` waiting, the receipt file name under Attachments, and the three signature lines (Prepared by shows Sohel Rana). No mark. |
+| D2-2 | `service.engineer` | Create another claim and keep it as a draft (do not send). Open it, press **Print / PDF**. | The PDF carries a big grey **DRAFT** mark and the number reads DRAFT. |
+| D2-3 | `service.manager` | Approve the claim of D2-1 in Approvals (comment "Checked the receipts"). Open Team expenses, open the claim, **Print / PDF**. | The trail shows Rezaul Karim, his job title, Approved, the date and time (Dhaka time) and the comment. Approved by shows Rezaul Karim. Still no mark. |
+| D2-4 | `finance` | Pay the claim (Finance > Reimbursements, bank, reference TRX-D2). Open the claim page: **Print / PDF**. Then Paid tab: press the Print / PDF of that payment. | The claim PDF has the green **PAID** mark and shows "Paid on" and "Bank transfer (TRX-D2)". The **payment voucher** says PAYMENT VOUCHER, number `PV-<date>-<8 characters>`, Payee Sohel Rana, method, reference, the claim number and title, total BDT 1,650.00, the amount in words, a PAID mark, and "Prepared by Nasrin Sultana". |
+| D2-5 | `service.engineer` | Open the paid claim, **Print / PDF**; then try the voucher address `/api/v1/finance/reimbursements/<id>/pdf`. | The claim prints. The voucher address is refused (403): the claimant holds no payment right. |
+| D2-6 | `service.engineer` | Finance > My advances > Ask for an advance: BDT 20,000, purpose "Dealer training travel", settle by a date next month. Open it, **Print / PDF**. | "CASH ADVANCE", the number, the employee, Purpose, Amount requested BDT 20,000.00, Amount approved "-", Amount paid out "-", the words "Taka Twenty Thousand Only", trail waiting. No mark. |
+| D2-7 | `service.manager`, then `finance` | Approve the advance; `finance` pays it (cash) and records a repayment of 5,000. As `finance` open the advance, **Print / PDF**. | Amount approved and paid out BDT 20,000.00, Amount settled BDT 5,000.00, Still outstanding BDT 15,000.00, a repayment row (date, Cash, amount), the green **PAID** mark, the trail with Rezaul Karim approved. |
+| D2-8 | `service.engineer` | Requisitions > New: type Spare parts purchase (any type), title "Needles for the service van", estimated amount 105,000, answers filled in, one attachment. Send. Open it, **Print / PDF**. | "REQUISITION", the number, "Requested by" with the employee block, Type, Title, Needed by, Estimated amount BDT 105,000.00, the answers by their field names, the words "Taka One Lakh Five Thousand Only", the attachment name, trail waiting. |
+| D2-9 | `service.manager` | Reject the requisition with a comment. As `service.engineer` print it again. | Red **DECLINED** mark; the trail says Declined with the comment and time. Withdrawing another requisition gives a red **CANCELLED** mark. |
+| D2-10 | `service.engineer` | Leave > Request leave: Annual leave, three working days next month, reason "Family event". Open it, **Print / PDF**. | "LEAVE APPLICATION", Leave type, Period "from to", Days 3, Reason, **Balance before** and **Balance after** (after is 3 less), trail waiting. |
+| D2-11 | `service.manager` | Approve it. Print it from the Leave > Team page. As `service.engineer` print it again. | Trail shows Rezaul Karim, Approved, date and time; "Decided" date is filled; Approved by shows his name. Rejected applications show DECLINED; cancelled ones CANCELLED. |
+| D2-12 | `store` | Type the address of a PDF of `service.engineer`'s claim, advance, requisition or leave application (`/api/v1/finance/expenses/<id>/pdf`, `.../expenses/me/<id>/pdf`, and so on). | Never a document: "not found" or "not allowed" every time. |
+| D2-13 | `admin` | Same addresses; also open Finance in the menu. | Refused (403) or no menu entry: the Administrator reads no business data. |
+| D2-14 | `chairman`, `country.manager` | Open the Team expenses / Requisitions / Leave pages and print one record of someone in scope. | It prints. Someone out of scope (`ctg.manager` for a Dhaka record) cannot open it at all. |
+| D2-15 | `admin` | Settings > Print designs: pick each of the five new documents in the Document list. | A sample (Sample Employee, invented numbers) appears with the design's letterhead, a trail and signature lines; no real record is read. Change the accent colour, see it in the preview, and reset without saving. |
+| D2-16 | `admin` | Save a design with a footer text and a different font. Print the claim of D2-1 again as `service.engineer`. | The new design is used (claims, advances, vouchers, requisitions and leave applications always use the current design). |
+| D2-17 | `admin` | Switch **Leave** off (Administration > Modules); as `service.engineer` open a leave PDF address. Switch it on again. | Refused with MODULE_DISABLED while it is off. The Document list loses "Leave application" while it is off. |
+| D2-18 | `service.engineer` (phone) | Open the claim, the advance, the requisition and the leave application on the phone; press **Print / PDF** on each. | The PDF opens in the phone viewer (pages scroll and zoom); **Share a copy** opens the system sheet. The voucher: `finance` opens Finance > Payments > a payment and presses **Print / PDF** in the sheet. |
+| D2-19 | any | Print a document with a long description or a Bengali word in the title. | The text wraps inside its column; Bengali letters print as `?` (no Bengali font yet, DR-17). |
+
+**Amount in words (BDT).** 0 reads "Taka Zero Only", 1 "Taka One Only", 105 "Taka One Hundred Five Only", 1,250,000.50 "Taka Twelve Lakh
+Fifty Thousand and Fifty Paisa Only". Another currency reads in millions with its code ("USD One Million ...").

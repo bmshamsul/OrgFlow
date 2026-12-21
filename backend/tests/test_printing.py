@@ -284,10 +284,11 @@ def enable_payroll() -> None:
 def test_kinds_list_the_documents_of_enabled_modules(sw: SalesWorld) -> None:
     admin = sw.client("dan")
     keys = [k["key"] for k in admin.get(V + "printing/kinds").json()]
-    assert keys == ["sales.invoice", "sales.quotation"]
+    assert keys == ["leave.application_pdf", "sales.invoice", "sales.quotation"]
     enable_payroll()
     labels = {k["key"]: k["label"] for k in admin.get(V + "printing/kinds").json()}
     assert labels == {
+        "leave.application_pdf": "Leave application",
         "payroll.payslip_pdf": "Payslip",
         "sales.invoice": "Invoice",
         "sales.quotation": "Quotation",
@@ -302,10 +303,11 @@ def test_the_preview_works_for_every_registered_kind_and_reads_no_real_record(
     sw.issued()  # real documents exist: the preview must not touch them
     admin = sw.client("dan")
     kinds = [k["key"] for k in admin.get(V + "printing/kinds").json()]
-    assert len(kinds) == 3
+    assert len(kinds) == 4  # Leave is on in this world too
     forbidden = re.compile(
         r"\b(sales_(invoice|quotation|party|invoiceline|quotationline|invoicepayment)"
-        r"|payroll_(runline|runlineitem|payslip|payrollrun)|people_employee)\b"
+        r"|payroll_(runline|runlineitem|payslip|payrollrun)|leave_(leaveapplication|leaveledgerentry)"
+        r"|people_employee)\b"
     )
     for kind in kinds:
         with CaptureQueriesContext(connection) as queries:
@@ -709,7 +711,7 @@ def test_a_kind_must_be_declared_by_its_module(sw: SalesWorld) -> None:
 
 
 def test_the_status_labels_have_colours() -> None:
-    assert set(printing.STATUS_LABELS) == {"DRAFT", "COPY", "PAID", "VOID", "CANCELLED"}
+    assert set(printing.STATUS_LABELS) == {"DRAFT", "COPY", "PAID", "VOID", "CANCELLED", "DECLINED"}
     assert all(0 <= c <= 1 for rgb in printing.STATUS_LABELS.values() for c in rgb)
 
 

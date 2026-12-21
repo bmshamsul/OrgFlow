@@ -7,11 +7,13 @@ import {
   requisitionsComment,
   requisitionsFulfil,
   requisitionsGet,
+  requisitionsPdf,
   requisitionsMyAttach,
   requisitionsMyCancel,
   requisitionsMyComment,
   requisitionsMyCreate,
   requisitionsMyGet,
+  requisitionsMyPdf,
   requisitionsMyResubmit,
   requisitionsMySubmit,
   requisitionsMyUpdate,
@@ -28,6 +30,7 @@ import { AttachmentRow } from "../leave/Attachments";
 import { FileInput } from "../hr/FileInput";
 import type { Draft } from "../hr/model";
 import { longDay, relativeTime } from "../format";
+import { PrintPdfButton } from "../print/PrintPdf";
 import { t, type MessageKey } from "../strings";
 import { space } from "../theme";
 import {
@@ -536,6 +539,16 @@ export function RequisitionDetail() {
           testID="requisition-again"
         />
       ) : null}
+      <PrintPdfButton
+        id={r.id}
+        name={`requisition-${r.number || "draft"}.pdf`}
+        load={() =>
+          own && access.reqMine
+            ? call(requisitionsMyPdf({ path: { requisition_id: r.id }, parseAs: "arrayBuffer" }))
+            : call(requisitionsPdf({ path: { requisition_id: r.id }, parseAs: "arrayBuffer" }))
+        }
+        testID="requisition-print"
+      />
       {r.can_fulfil ? (
         <Button
           label={t("reqMarkFulfilled")}

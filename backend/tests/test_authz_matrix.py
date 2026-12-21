@@ -639,6 +639,11 @@ MATRIX: dict[tuple[str, str], Spec] = {
         "leave.application.apply",
         path=lambda c, i: f"{V}leave/me/applications/{c.target['bob_app'].pk}",
     ),
+    ("GET", "api/v1/leave/me/applications/<str:application_id>/pdf"): Spec(
+        "org",
+        "leave.application.apply",
+        path=lambda c, i: f"{V}leave/me/applications/{c.target['bob_app'].pk}/pdf",
+    ),
     ("POST", "api/v1/leave/me/applications/<str:application_id>/cancel"): Spec(
         "org",
         "leave.application.apply",
@@ -682,6 +687,13 @@ MATRIX: dict[tuple[str, str], Spec] = {
         "record",
         "leave.application.view",
         path=lambda c, i: f"{V}leave/applications/{c.target['hana_app' if i else 'carol_app'].pk}",
+    ),
+    ("GET", "api/v1/leave/applications/<str:application_id>/pdf"): Spec(
+        "record",
+        "leave.application.view",
+        path=lambda c, i: (
+            f"{V}leave/applications/{c.target['hana_app' if i else 'carol_app'].pk}/pdf"
+        ),
     ),
     ("POST", "api/v1/leave/applications/<str:application_id>/cancel"): Spec(
         "record",
@@ -1563,6 +1575,13 @@ def _phase4_specs() -> dict[tuple[str, str], Spec]:
             path=lambda c, i: f"{V}requisitions/me/{t(c, 'bob_draft')}",
         ),
         _p4(
+            "GET",
+            "requisitions/me/<str:requisition_id>/pdf",
+            "org",
+            "requisitions.request.create",
+            path=lambda c, i: f"{V}requisitions/me/{t(c, 'bob_draft')}/pdf",
+        ),
+        _p4(
             "PATCH",
             "requisitions/me/<str:requisition_id>",
             "org",
@@ -1644,6 +1663,13 @@ def _phase4_specs() -> dict[tuple[str, str], Spec]:
             "record",
             "requisitions.request.view",
             path=lambda c, i: f"{V}requisitions/{t(c, 'hana_req' if i else 'carol_req')}",
+        ),
+        _p4(
+            "GET",
+            "requisitions/<str:requisition_id>/pdf",
+            "record",
+            "requisitions.request.view",
+            path=lambda c, i: f"{V}requisitions/{t(c, 'hana_req' if i else 'carol_req')}/pdf",
         ),
         _p4(
             "POST",
@@ -2091,6 +2117,22 @@ def _finance_specs() -> dict[tuple[str, str], Spec]:
                 f"{V}finance/expenses/{pick(c, i, 'hana_fin_claim', 'carol_fin_claim')}"
             ),
         ),
+        f(
+            "GET",
+            "expenses/me/<str:claim_id>/pdf",
+            "org",
+            "finance.expense.create",
+            path=lambda c, i: f"{V}finance/expenses/me/{t(c, 'bob_fin_draft')}/pdf",
+        ),
+        f(
+            "GET",
+            "expenses/<str:claim_id>/pdf",
+            "record",
+            "finance.expense.view",
+            path=lambda c, i: (
+                f"{V}finance/expenses/{pick(c, i, 'hana_fin_claim', 'carol_fin_claim')}/pdf"
+            ),
+        ),
         # reimbursements
         f(
             "GET",
@@ -2126,6 +2168,16 @@ def _finance_specs() -> dict[tuple[str, str], Spec]:
             "finance.reimbursement.manage",
             path=lambda c, i: (
                 f"{V}finance/reimbursements/{pick(c, i, 'hana_fin_payment', 'carol_fin_payment')}"
+            ),
+        ),
+        f(
+            "GET",
+            "reimbursements/<str:payment_id>/pdf",
+            "record",
+            "finance.reimbursement.manage",
+            path=lambda c, i: (
+                f"{V}finance/reimbursements/"
+                f"{pick(c, i, 'hana_fin_payment', 'carol_fin_payment')}/pdf"
             ),
         ),
         # budgets
@@ -2246,6 +2298,13 @@ def _finance_specs() -> dict[tuple[str, str], Spec]:
             ok=201,
             writes=True,
         ),
+        f(
+            "GET",
+            "advances/me/<str:advance_id>/pdf",
+            "org",
+            "finance.advance.create",
+            path=lambda c, i: f"{V}finance/advances/me/{t(c, 'bob_fin_advance')}/pdf",
+        ),
         # advances in scope
         f(
             "GET",
@@ -2261,6 +2320,15 @@ def _finance_specs() -> dict[tuple[str, str], Spec]:
             "finance.advance.view",
             path=lambda c, i: (
                 f"{V}finance/advances/{pick(c, i, 'hana_fin_adv_paid', 'carol_fin_adv_paid')}"
+            ),
+        ),
+        f(
+            "GET",
+            "advances/<str:advance_id>/pdf",
+            "record",
+            "finance.advance.view",
+            path=lambda c, i: (
+                f"{V}finance/advances/{pick(c, i, 'hana_fin_adv_paid', 'carol_fin_adv_paid')}/pdf"
             ),
         ),
         f(

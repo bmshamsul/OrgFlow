@@ -77,7 +77,7 @@ type Version = {
 
 const PREVIEW_DELAY_MS = 600;
 const URL_LIMIT = 3600;
-const STATUS_MARKS = ["", "DRAFT", "COPY", "PAID", "VOID", "CANCELLED"];
+const STATUS_MARKS = ["", "DRAFT", "COPY", "PAID", "VOID", "CANCELLED", "DECLINED"];
 
 /** The settings that differ from the saved design, as query parameters of the preview address. */
 export function previewAddress(

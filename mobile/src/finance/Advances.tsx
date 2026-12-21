@@ -4,6 +4,8 @@
 import {
   financeAdvancesMyCancel,
   financeAdvancesMyCreate,
+  financeAdvancesMyPdf,
+  financeAdvancesPdf,
   financeAdvancesMyResubmit,
   financeAdvancesPay,
   financeAdvancesRepay,
@@ -18,6 +20,7 @@ import { FormSheet } from "../admin/QuickCreate";
 import { errorText, fieldErrors, useLoad, type Outcome } from "../admin/api";
 import { addDays, todayIso } from "../leave/common";
 import { longDay, relativeTime } from "../format";
+import { PrintPdfButton } from "../print/PrintPdf";
 import { useSession } from "../SessionContext";
 import { t } from "../strings";
 import { space } from "../theme";
@@ -522,6 +525,20 @@ export function AdvanceDetail() {
           testID="advance-again"
         />
       ) : null}
+      <PrintPdfButton
+        id={a.id}
+        name={`cash-advance-${a.number || "draft"}.pdf`}
+        load={() =>
+          own && access.myAdvances
+            ? fcall<unknown>(
+                financeAdvancesMyPdf({ path: { advance_id: a.id }, parseAs: "arrayBuffer" }),
+              )
+            : fcall<unknown>(
+                financeAdvancesPdf({ path: { advance_id: a.id }, parseAs: "arrayBuffer" }),
+              )
+        }
+        testID="advance-print"
+      />
       {a.can_cancel ? (
         <Button
           label={t("finWithdraw")}

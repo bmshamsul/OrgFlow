@@ -41,7 +41,7 @@ from orgflow.modules.modules.interface import (
     RequiresPermission,
     current,
 )
-from orgflow.modules.requisitions import policies, reports, selectors, services
+from orgflow.modules.requisitions import pdfdocs, policies, reports, selectors, services
 from orgflow.modules.requisitions.models import Requisition, RequisitionType
 
 CREATE = "requisitions.request.create"
@@ -729,3 +729,27 @@ class ReportExportView(_ReportView):
         )
         response["X-Content-Type-Options"] = "nosniff"
         return response
+
+
+class MyPdfView(_Me):
+    @extend_schema(
+        operation_id="requisitionsMyPdf",
+        summary="One of my requisitions as a printable PDF",
+        responses={(200, "application/pdf"): OpenApiTypes.BINARY, 404: error_response("NOT_FOUND")},
+    )
+    def get(self, request: Request, requisition_id: str) -> HttpResponse:
+        found = _own_or_404(request, requisition_id)
+        return pdfdocs.blocks.pdf_response(pdfdocs.render(found), pdfdocs.filename(found))
+
+
+class PdfView(_Scoped):
+    access = RequiresPermission(VIEW)
+
+    @extend_schema(
+        operation_id="requisitionsPdf",
+        summary="A requisition of someone I may see as a printable PDF",
+        responses={(200, "application/pdf"): OpenApiTypes.BINARY, 404: error_response("NOT_FOUND")},
+    )
+    def get(self, request: Request, requisition_id: str) -> HttpResponse:
+        found = _viewable_or_404(request, VIEW, requisition_id)
+        return pdfdocs.blocks.pdf_response(pdfdocs.render(found), pdfdocs.filename(found))

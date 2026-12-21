@@ -17,6 +17,11 @@ MANIFEST = ModuleManifest(
         "notifications": (),
         "jobs": (),
         "audit": (),
+        "printing": (
+            "finance.expense_claim_pdf",
+            "finance.advance_pdf",
+            "finance.payment_voucher_pdf",
+        ),
     },
     features=(
         FeatureSpec("expenses", "Expense claims"),

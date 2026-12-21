@@ -9,6 +9,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 
 import { call } from "../api";
+import { PrintButton } from "../components/PrintPdf";
 import { PayClaimsDialog } from "../components/FinanceBits";
 import { useToast } from "../components/Toast";
 import { Tabs } from "../components/Tabs";
@@ -313,6 +314,9 @@ function PaidTab() {
                   <th scope="col" className="cell-num">
                     {t("finTotal")}
                   </th>
+                  <th scope="col">
+                    <span className="sr-only">{t("printPdf")}</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -333,6 +337,13 @@ function PaidTab() {
                     <td>{p.reference}</td>
                     <td>{p.paid_by.name}</td>
                     <td className="cell-num">{money(p.total, p.currency)}</td>
+                    <td>
+                      <PrintButton
+                        path={`/api/v1/finance/reimbursements/${p.id}/pdf`}
+                        name={`payment-voucher-${p.paid_on}.pdf`}
+                        describe={formatDate(p.paid_on)}
+                      />
+                    </td>
                   </tr>
                 ))}
               </tbody>

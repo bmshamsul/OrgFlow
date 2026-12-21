@@ -3,6 +3,7 @@ export const viewerStrings = {
   fileOpen: "Open {name}",
   fileDownload: "Download {name}",
   fileClose: "Close",
+  printPdf: "Print / PDF",
   fileNoCopy: "You may open this file only in the app; this type cannot be shown.",
   fileNoCopyShort: "No download",
   viewerFailed: "The file could not be shown.",

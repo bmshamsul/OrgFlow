@@ -19,6 +19,7 @@ import { Link, useNavigate, useParams } from "react-router";
 
 import { ApiError, call } from "../api";
 import { ConfirmDialog } from "../components/Dialog";
+import { PrintButton } from "../components/PrintPdf";
 import {
   AdvanceStatus,
   Figure,
@@ -463,6 +464,10 @@ export function AdvancePage() {
           ) : null}
           {a.can_repay ? <Button onClick={() => open("repay")}>{t("finAdvRepay")}</Button> : null}
           {a.can_repay ? <Button onClick={() => open("settle")}>{t("finAdvSettle")}</Button> : null}
+          <PrintButton
+            path={`/api/v1/finance/advances/${owns && mine ? "me/" : ""}${a.id}/pdf`}
+            name={`cash-advance-${a.number || "draft"}.pdf`}
+          />
           {a.can_resubmit ? (
             <Button kind="primary" onClick={() => act.mutate("resubmit")}>
               {t("finApplyAgain")}

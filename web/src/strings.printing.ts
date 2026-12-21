@@ -59,7 +59,7 @@ export const printingStrings = {
   prnWatermarkOpacity: "Strength (0.03 faint to 0.30 strong)",
   prnStatusWatermarks: "Mark drafts, paid, void and cancelled documents automatically",
   prnStatusWatermarksHint:
-    "DRAFT, PAID, VOID, CANCELLED, and COPY on a reprint of an issued invoice.",
+    "DRAFT, PAID, VOID, CANCELLED, DECLINED, and COPY on a reprint of an issued invoice.",
   // look
   prnAccent: "Accent colour",
   prnTextColor: "Text colour",

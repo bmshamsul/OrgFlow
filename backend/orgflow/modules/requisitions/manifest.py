@@ -14,6 +14,7 @@ MANIFEST = ModuleManifest(
         "files": ("requisitions.attachment",),
         "notifications": (),
         "audit": (),
+        "printing": ("requisitions.requisition_pdf",),
     },
     features=(
         FeatureSpec("types", "Requisition types"),

@@ -23,6 +23,17 @@ class RequisitionsConfig(AppConfig):
             ),
         )
 
+        from orgflow.modules.printing.interface import register_kind
+        from orgflow.modules.requisitions import pdfdocs
+
+        register_kind(
+            pdfdocs.KIND,
+            "Requisition",
+            pdfdocs.sample,
+            module="requisitions",
+            feature="requisitions.requests",
+        )
+
         from orgflow.modules.modules.interface import ReportDescriptor, register_report
 
         register_report(

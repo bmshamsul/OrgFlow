@@ -23,13 +23,17 @@ import {
 import Pdf from "react-native-pdf";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { call } from "../admin/api";
+import { call, type Outcome } from "../admin/api";
 import { removeCopy, shareDownloaded, viewKind, writeCopy } from "../files";
 import { t } from "../strings";
 import { space, useTheme } from "../theme";
 import { Button, ErrorText, Txt } from "../ui";
 
-export type ViewSource = { kind: "file" } | { kind: "document"; version?: number };
+export type ViewSource =
+  | { kind: "file" }
+  | { kind: "document"; version?: number }
+  /** A document the server draws on request (a printable record): the caller makes the call. */
+  | { kind: "load"; load: () => Promise<Outcome<unknown>> };
 
 export function FileViewerModal({
   file,
@@ -58,15 +62,18 @@ export function FileViewerModal({
   useEffect(() => {
     let live = true;
     void (async () => {
-      const result = await call(
-        source.kind === "document"
-          ? documentsView({
-              path: { document_id: file.id },
-              query: source.version ? { version: source.version } : {},
-              parseAs: "arrayBuffer",
-            })
-          : filesView({ path: { file_id: file.id }, parseAs: "arrayBuffer" }),
-      );
+      const result =
+        source.kind === "load"
+          ? await source.load()
+          : await call(
+              source.kind === "document"
+                ? documentsView({
+                    path: { document_id: file.id },
+                    query: source.version ? { version: source.version } : {},
+                    parseAs: "arrayBuffer",
+                  })
+                : filesView({ path: { file_id: file.id }, parseAs: "arrayBuffer" }),
+            );
       if (!live) return;
       if (!result.ok) return setState({ phase: "failed" });
       try {

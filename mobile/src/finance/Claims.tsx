@@ -5,10 +5,13 @@ import {
   financeExpensesMyCancel,
   financeExpensesMyCreate,
   financeExpensesMyDelete,
+  financeExpensesMyPdf,
+  financeExpensesPdf,
   financeExpensesMyResubmit,
   financeExpensesMySubmit,
   financeExpensesMyUpdate,
   financeReimbursementsPay,
+  financeReimbursementsPdf,
 } from "@orgflow/api-client";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { Plus, Receipt as ReceiptIcon, TriangleAlert, Trash2 } from "lucide-react-native";
@@ -21,6 +24,7 @@ import { FileInput } from "../hr/FileInput";
 import { AttachmentRow } from "../leave/Attachments";
 import { todayIso } from "../leave/common";
 import { longDay, relativeTime } from "../format";
+import { PrintPdfButton } from "../print/PrintPdf";
 import { useSession } from "../SessionContext";
 import { t } from "../strings";
 import { space } from "../theme";
@@ -751,6 +755,21 @@ export function Payable() {
             {opened.note ? <ListRow title={t("finPayNote")} value={opened.note} /> : null}
           </ListGroup>
         ) : null}
+        {opened ? (
+          <PrintPdfButton
+            id={opened.id}
+            name={`payment-voucher-${opened.paid_on}.pdf`}
+            load={() =>
+              fcall<unknown>(
+                financeReimbursementsPdf({
+                  path: { payment_id: opened.id },
+                  parseAs: "arrayBuffer",
+                }),
+              )
+            }
+            testID="payment-print"
+          />
+        ) : null}
       </FormSheet>
     </Screen>
   );
@@ -866,6 +885,20 @@ export function ClaimDetail() {
       {c.can_pay ? (
         <Button label={t("finPayThis")} onPress={() => setPaying([c])} testID="claim-pay" />
       ) : null}
+      <PrintPdfButton
+        id={c.id}
+        name={`expense-claim-${c.number || "draft"}.pdf`}
+        load={() =>
+          own && access.myClaims
+            ? fcall<unknown>(
+                financeExpensesMyPdf({ path: { claim_id: c.id }, parseAs: "arrayBuffer" }),
+              )
+            : fcall<unknown>(
+                financeExpensesPdf({ path: { claim_id: c.id }, parseAs: "arrayBuffer" }),
+              )
+        }
+        testID="claim-print"
+      />
       {c.can_cancel && c.status !== "draft" ? (
         <Button
           label={t("finWithdraw")}

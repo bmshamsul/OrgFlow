@@ -9,6 +9,9 @@ from collections.abc import Mapping
 from decimal import Decimal
 from typing import Any
 
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.http import HttpResponse
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers
 from rest_framework.request import Request
@@ -30,7 +33,7 @@ from orgflow.common.api import (
 from orgflow.common.errors import NotFound
 from orgflow.common.schema import error_response
 from orgflow.modules.accounts.interface import actor, in_scope_or_404, scope, user_labels
-from orgflow.modules.finance import base, bodies, categories, claims, payments, selectors
+from orgflow.modules.finance import base, bodies, categories, claims, payments, pdfdocs, selectors
 from orgflow.modules.finance.models import ExpenseCategory, ExpenseClaim, Reimbursement
 from orgflow.modules.modules.interface import AUTHENTICATED, DeclaredAPIView, RequiresPermission
 
@@ -226,7 +229,7 @@ class CategoryDetailView(_Expenses):
     def _found(category_id: str) -> ExpenseCategory:
         try:
             found = ExpenseCategory.objects.filter(pk=category_id).first()
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, DjangoValidationError):
             found = None
         if found is None:
             raise NotFound("Expense category not found.")
@@ -428,6 +431,18 @@ class MyDetailView(_Me):
         return Response(status=204)
 
 
+class MyPdfView(_Me):
+    @extend_schema(
+        operation_id="financeExpensesMyPdf",
+        summary="One of my claims as a printable PDF",
+        responses={(200, "application/pdf"): OpenApiTypes.BINARY, 404: error_response("NOT_FOUND")},
+    )
+    def get(self, request: Request, claim_id: str) -> HttpResponse:
+        found = _own_or_404(request, claim_id)
+        name = pdfdocs.filename("expense-claim", found.number, found.pk)
+        return pdfdocs.blocks.pdf_response(pdfdocs.render_claim(found), name)
+
+
 class _Action(_Me):
     def _run(self, request: Request, claim_id: str, action: Any) -> Response:
         _own_or_404(request, claim_id)
@@ -547,6 +562,18 @@ class DetailView(_Scoped):
     def get(self, request: Request, claim_id: str) -> Response:
         found = _viewable_or_404(request, VIEW, claim_id)
         return Response(_detail(request, found, as_owner=False))
+
+
+class PdfView(_Scoped):
+    @extend_schema(
+        operation_id="financeExpensesPdf",
+        summary="A claim of someone I may see as a printable PDF",
+        responses={(200, "application/pdf"): OpenApiTypes.BINARY, 404: error_response("NOT_FOUND")},
+    )
+    def get(self, request: Request, claim_id: str) -> HttpResponse:
+        found = _viewable_or_404(request, VIEW, claim_id)
+        name = pdfdocs.filename("expense-claim", found.number, found.pk)
+        return pdfdocs.blocks.pdf_response(pdfdocs.render_claim(found), name)
 
 
 # --- reimbursements ---------------------------------------------------------------------------
@@ -670,7 +697,7 @@ class PaymentDetailView(_PayView):
     def get(self, request: Request, payment_id: str) -> Response:
         try:
             found = selectors.reimbursements().filter(pk=payment_id).first()
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, DjangoValidationError):
             found = None
         reach = _payment_scope(request)
         in_scope_or_404(
@@ -681,3 +708,30 @@ class PaymentDetailView(_PayView):
         if found is None:
             raise NotFound("Not found.")
         return Response(_visible_payment(request, found))
+
+
+class PaymentPdfView(_PayView):
+    @extend_schema(
+        operation_id="financeReimbursementsPdf",
+        summary="A payment as a printable payment voucher (PDF)",
+        responses={(200, "application/pdf"): OpenApiTypes.BINARY, 404: error_response("NOT_FOUND")},
+    )
+    def get(self, request: Request, payment_id: str) -> HttpResponse:
+        try:
+            found = selectors.reimbursements().filter(pk=payment_id).first()
+        except (ValueError, TypeError, DjangoValidationError):
+            found = None
+        reach = _payment_scope(request)
+        lines = (
+            [ln for ln in found.lines.all() if reach.contains_employee(ln.claim.employee)]
+            if found is not None
+            else []
+        )
+        in_scope_or_404(found is not None and bool(lines), "Payment not found.")
+        if found is None:
+            raise NotFound("Not found.")
+        paid_by = user_labels([found.paid_by_id]).get(found.paid_by_id, "")
+        content = pdfdocs.render_voucher(found, lines, paid_by)
+        return pdfdocs.blocks.pdf_response(
+            content, f"payment-voucher-{pdfdocs.voucher_number(found)}.pdf"
+        )

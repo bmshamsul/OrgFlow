@@ -1097,3 +1097,75 @@ describe("home", () => {
     );
   });
 });
+
+describe("print / PDF", () => {
+  it("opens my claim as a PDF in the viewer", async () => {
+    server.use(
+      meHandler(withFinance(["finance.expense.create"])),
+      ...background(),
+      http.get("*/api/v1/finance/expenses/me/x1", () => HttpResponse.json(CLAIM)),
+    );
+    renderApp("/finance/expenses/x1");
+    fireEvent.click(await screen.findByRole("button", { name: "Print / PDF" }));
+    const frame = await screen.findByTitle("expense-claim-EXP-2026-00001.pdf");
+    expect(frame.getAttribute("src")).toBe("/api/v1/finance/expenses/me/x1/pdf");
+    expect(screen.getByRole("button", { name: /^Download expense-claim/ })).toBeTruthy();
+  });
+
+  it("prints a claim of someone else through the route of the viewing right", async () => {
+    server.use(
+      meHandler(withFinance(["finance.expense.view"], FEATURES, "organization")),
+      ...background(),
+      http.get("*/api/v1/finance/expenses/x1", () =>
+        HttpResponse.json({ ...CLAIM, employee: { ...PERSON, id: "e9" } }),
+      ),
+    );
+    renderApp("/finance/expenses/x1");
+    fireEvent.click(await screen.findByRole("button", { name: "Print / PDF" }));
+    expect((await screen.findByTitle(/^expense-claim-.*\.pdf$/)).getAttribute("src")).toBe(
+      "/api/v1/finance/expenses/x1/pdf",
+    );
+  });
+
+  it("prints an advance and a payment voucher", async () => {
+    server.use(
+      meHandler(withFinance(["finance.advance.create"])),
+      ...background(),
+      http.get("*/api/v1/finance/advances/me/a1", () => HttpResponse.json(ADVANCE)),
+    );
+    renderApp("/finance/advances/a1");
+    fireEvent.click(await screen.findByRole("button", { name: "Print / PDF" }));
+    expect((await screen.findByTitle(/^cash-advance-/)).getAttribute("src")).toBe(
+      "/api/v1/finance/advances/me/a1/pdf",
+    );
+  });
+
+  it("offers a voucher for every payment on the paid list", async () => {
+    server.use(
+      meHandler(withFinance(["finance.reimbursement.manage"], FEATURES, "organization")),
+      ...background(),
+      http.get("*/api/v1/finance/reimbursements/payable", () => page([])),
+      http.get("*/api/v1/finance/reimbursements", () =>
+        page([
+          {
+            id: "p1",
+            paid_on: "2026-12-05",
+            method: "bank",
+            reference: "TRX-1",
+            note: "",
+            total: "120.00",
+            currency: "BDT",
+            paid_by: { id: "u2", name: "Nasrin" },
+            lines: [{ claim_id: "x1", number: "EXP-2026-00001", employee_name: "Asha Rahman" }],
+          },
+        ]),
+      ),
+    );
+    renderApp("/finance/reimbursements");
+    fireEvent.click(await screen.findByRole("tab", { name: /Paid/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Print \/ PDF: / }));
+    expect((await screen.findByTitle("payment-voucher-2026-12-05.pdf")).getAttribute("src")).toBe(
+      "/api/v1/finance/reimbursements/p1/pdf",
+    );
+  });
+});

@@ -283,6 +283,9 @@ export function installLeave(server: FakeServer): LeaveFake {
       if (path === "/api/v1/leave/me/balances") return { status: 200, body: fake.balances };
       if (path === "/api/v1/leave/me/applications")
         return { status: 200, body: page(fake.myApplications) };
+      // The printable PDF of an application is answered with some bytes.
+      if (/^\/api\/v1\/leave\/(me\/)?applications\/[^/]+\/pdf$/.test(path))
+        return { status: 200, body: { pdf: true } };
       const mine = /^\/api\/v1\/leave\/me\/applications\/([^/]+)$/.exec(path)?.[1];
       if (mine) {
         const found = fake.applicationDetails[mine] ?? find(fake.myApplications, mine);

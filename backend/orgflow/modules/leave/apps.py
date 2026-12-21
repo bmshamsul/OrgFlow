@@ -56,6 +56,17 @@ class LeaveConfig(AppConfig):
             ),
         )
 
+        from orgflow.modules.leave import pdfdocs
+        from orgflow.modules.printing.interface import register_kind
+
+        register_kind(
+            pdfdocs.KIND,
+            "Leave application",
+            pdfdocs.sample,
+            module="leave",
+            feature="leave.applications",
+        )
+
         from orgflow.modules.modules.interface import ReportDescriptor, register_report
 
         register_report(

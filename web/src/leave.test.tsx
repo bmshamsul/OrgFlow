@@ -2026,3 +2026,18 @@ describe("superiors and notices", () => {
     });
   });
 });
+
+describe("print / PDF", () => {
+  it("opens my leave application as a PDF in the viewer", async () => {
+    server.use(
+      meHandler(withLeave(APPLY)),
+      ...background(),
+      http.get("*/api/v1/leave/me/applications/a1", () => HttpResponse.json(APPLICATION())),
+    );
+    renderApp("/leave/applications/a1");
+    fireEvent.click(await screen.findByRole("button", { name: "Print / PDF" }));
+    expect((await screen.findByTitle(/^leave-application-.*\.pdf$/)).getAttribute("src")).toBe(
+      "/api/v1/leave/me/applications/a1/pdf",
+    );
+  });
+});

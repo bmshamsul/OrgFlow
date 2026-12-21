@@ -20,6 +20,7 @@ import { ApiError, call } from "../api";
 import { sizeLimit } from "../commData";
 import { Combobox } from "../components/Combobox";
 import { ConfirmDialog } from "../components/Dialog";
+import { PrintButton } from "../components/PrintPdf";
 import {
   DayRangeCalendar,
   describeSelection,
@@ -714,6 +715,10 @@ export function LeaveApplicationPage() {
               {t("cancelLeave")}
             </Button>
           ) : null}
+          <PrintButton
+            path={`/api/v1/leave/${own ? "me/" : ""}applications/${a.id}/pdf`}
+            name={`leave-application-${String(a.id).slice(0, 8)}.pdf`}
+          />
         </>
       }
     >

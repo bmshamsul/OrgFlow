@@ -3,7 +3,7 @@
 
 import uuid
 
-from orgflow.modules.printing import services
+from orgflow.modules.printing import blocks, services
 from orgflow.modules.printing.kinds import register as register_kind
 from orgflow.modules.printing.render import STATUS_LABELS, preview, render
 
@@ -19,6 +19,7 @@ def first_version() -> uuid.UUID:
 
 
 __all__ = [
+    "blocks",
     "STATUS_LABELS",
     "current_version",
     "first_version",

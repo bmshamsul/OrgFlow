@@ -678,3 +678,14 @@ describe("forms", () => {
     await waitFor(() => expect(share).toHaveBeenCalled());
   });
 });
+
+describe("print / PDF", () => {
+  it("opens my requisition as a PDF in the viewer", async () => {
+    asUser({ "requisitions.request.create": OWN });
+    await app();
+    await go("/requisition/q1");
+    await fireEvent.press(await screen.findByTestId("requisition-print"));
+    expect(await screen.findByTestId("file-viewer-pdf")).toBeTruthy();
+    expect(fake.calls("GET", /requisitions\/me\/q1\/pdf$/)).toHaveLength(1);
+  });
+});

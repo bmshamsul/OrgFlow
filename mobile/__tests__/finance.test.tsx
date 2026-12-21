@@ -1274,3 +1274,66 @@ describe("errors without a field", () => {
     ).toBe("Some fields are not valid.");
   });
 });
+
+// --- print / PDF ------------------------------------------------------------------------------
+
+describe("print / PDF", () => {
+  it("opens my claim as a PDF in the viewer through my own route", async () => {
+    asUser({ "finance.expense.create": OWN });
+    fake.claimDetail = claim({});
+    await app();
+    await go("/finance/expense/x1");
+    await fireEvent.press(await screen.findByTestId("claim-print"));
+    expect(await screen.findByTestId("file-viewer-pdf")).toBeTruthy();
+    expect(screen.getByText("expense-claim-EXP-2026-00001.pdf")).toBeTruthy();
+    expect(fake.calls("GET", /finance\/expenses\/me\/x1\/pdf$/)).toHaveLength(1);
+    expect(screen.getByTestId("file-viewer-share")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("file-viewer-close"));
+    expect(screen.queryByTestId("file-viewer")).toBeNull();
+  });
+
+  it("prints a claim of somebody else through the route of the viewing right", async () => {
+    asUser({ "finance.expense.view": ALL });
+    fake.claimDetail = claim({ employee: { ...(claim().employee as object), id: "e7" } });
+    await app();
+    await go("/finance/expense/x1");
+    await fireEvent.press(await screen.findByTestId("claim-print"));
+    expect(await screen.findByTestId("file-viewer-pdf")).toBeTruthy();
+    expect(fake.calls("GET", /finance\/expenses\/x1\/pdf$/)).toHaveLength(1);
+    expect(fake.calls("GET", /finance\/expenses\/me\//)).toHaveLength(0);
+  });
+
+  it("prints an advance and a payment voucher", async () => {
+    asUser({ "finance.advance.create": OWN });
+    fake.advanceDetail = advance({});
+    await app();
+    await go("/finance/advance/a1");
+    await fireEvent.press(await screen.findByTestId("advance-print"));
+    expect(await screen.findByTestId("file-viewer-pdf")).toBeTruthy();
+    expect(fake.calls("GET", /finance\/advances\/me\/a1\/pdf$/)).toHaveLength(1);
+  });
+
+  it("offers the voucher in the sheet of a payment", async () => {
+    asUser({ "finance.reimbursement.manage": ALL });
+    fake.payments = [
+      {
+        id: "p1",
+        paid_on: "2026-12-01",
+        method: "bank",
+        reference: "R-7",
+        note: "",
+        total: "200.00",
+        currency: "BDT",
+        paid_by: { id: "u2", name: "Pat" },
+        lines: [],
+      },
+    ];
+    await app();
+    await go("/finance/payable");
+    await fireEvent.press(await screen.findByTestId("payable-tab-paid"));
+    await fireEvent.press(await screen.findByTestId("payment-p1"));
+    await fireEvent.press(await screen.findByTestId("payment-print"));
+    expect(await screen.findByTestId("file-viewer-pdf")).toBeTruthy();
+    expect(fake.calls("GET", /finance\/reimbursements\/p1\/pdf$/)).toHaveLength(1);
+  });
+});
