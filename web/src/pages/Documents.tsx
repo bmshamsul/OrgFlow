@@ -661,6 +661,8 @@ function FolderContent({ folder }: { folder: FolderDetail }) {
   );
   const subfolders = useFolders(folder.id);
   const documents = useQuery({
+    // The administration right shows the folder and its access, never its documents (404).
+    enabled: folder.can_read,
     queryKey: ["documents", "folder", folder.id, "documents", page],
     queryFn: () =>
       call(
@@ -760,7 +762,9 @@ function FolderContent({ folder }: { folder: FolderDetail }) {
         </SectionCard>
       ) : null}
       <SectionCard title={t("cmDocuments")} flush>
-        {documents.isPending ? (
+        {!folder.can_read ? (
+          <EmptyState icon={FileIcon} title={t("cmNoReadAccess")} body={t("cmNoReadAccessBody")} />
+        ) : documents.isPending ? (
           <Loading />
         ) : rows.length === 0 ? (
           <EmptyState

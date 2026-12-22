@@ -71,6 +71,7 @@ the findings below are the actions that still lack one.
 | F10 | web | `components/HomePersonal.tsx:32-40` | (Home personal panel) | `employeesGet` enabled when the person has an employee link; `leaveMyBalances` enabled when the Leave module and feature are on | `employeesGet` needs `people.employee.view`; `leaveMyBalances` needs `leave.application.apply`. | Dynamic: 403 for the Auditor on `/leave/me/balances`; 403 on `/employees/<id>` for an account with no level (first sweep run). | Gate the two queries with `can(me, "people.employee.view")` / `can(me, "leave.application.apply")`. | Fixed. Home reads the own employee record only with `people.employee.view` and the balances only with `leave.application.apply` (Android already did). Test: web `permissionFlags.test.tsx`, and the sweep. |
 | F11 | web | `data.ts:270-276` (`useSensitiveLevels`), used at `pages/Employees.tsx:350`, `pages/EmployeeAccess.tsx:46` | (Add employee, employee Access tab) | `enabled: !owner` | `permissionsList` needs `accounts.role.view`. | Dynamic: HR gets 403 `/permissions` on `/employees/new`. | `enabled: !owner && can(me, "accounts.role.view")` (and only when `roles.data` exists). | Fixed. `/permissions` is read only once the levels were loaded (web `data.ts`, Android `levels.ts`). Test: web `permissionFlags.test.tsx`, and the sweep. |
 | F12 | web | `components/HrTabs.tsx:254,480,1053,1098` | Add document, Add note, Start a checklist, Cancel checklist | `canManage` / `mayManage` passed from the parent (F7) | same scoped permissions | WEAK | Follows F7. | Fixed with F7 (`HrTabs.tsx`). |
+| F13 | web, mobile | web `pages/Documents.tsx` `FolderContent`; mobile `src/comm/Documents.tsx` `FolderScreen` | (folder page, document list) | the folder's documents are always fetched | `documentsFolderDocuments`: 404 when the caller only administers the folder (`documents.admin.manage` shows folders, never documents); the folder body already says `can_read`. | Dynamic (found by the permanent sweep in Phase B: HR, 404) | Read the documents only when `can_read`; otherwise say the person manages the access. | Fixed. Tests: web `comm.test.tsx`, mobile `comm.test.tsx`, the sweep. |
 
 ### Endpoints where a server flag is the clean fix
 
@@ -112,8 +113,9 @@ non-Owners.
 
 ## 5. Phase B result (2026-12-22)
 
-All 12 findings are fixed on web and Android (see the Fixed column). Counts by class: WEAK 7 (F1, F4, F6, F7,
-F8, F9, F12), STATE 3 (F2, F3, F5), dynamic 2 (F10, F11); MISSING 0 and OVER-HIDDEN 0 were confirmed in the audit.
+All 13 findings are fixed on web and Android (see the Fixed column). Counts by class: WEAK 7 (F1, F4, F6, F7,
+F8, F9, F12), STATE 3 (F2, F3, F5), dynamic 3 (F10, F11, and F13, which the sweep found once it became a failing
+test); MISSING 0 and OVER-HIDDEN 0 were confirmed in the audit.
 
 Server flags added (additive, same function as the write): `can_update`, `can_transfer`, `can_deactivate`
 (employee detail), `can_manage` (department, branch, single user), and `can.finalize` now excludes the person who

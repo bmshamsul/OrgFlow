@@ -1043,6 +1043,16 @@ describe("documents", () => {
       expect(screen.queryByTestId(id)).toBeNull();
   });
 
+  it("does not ask for the documents of a folder the person only administers", async () => {
+    asUser(DOCS);
+    fake.folderDetail = folderDetail({ can_read: false, my_level: null, can_upload: false });
+    await app();
+    await go(`/documents/folder/${FOLDER_ID}`);
+    await screen.findByTestId("folder-header");
+    expect(await screen.findByText(/You manage this folder's access/)).toBeTruthy();
+    expect(fake.calls("GET", /\/documents\/folders\/[^/]+\/documents/)).toHaveLength(0);
+  });
+
   it("makes a subfolder", async () => {
     asUser(DOCS);
     await app();

@@ -1197,6 +1197,31 @@ describe("documents", () => {
     expect(screen.queryByRole("button", { name: "Manage access" })).toBeNull();
   });
 
+  it("does not ask for the documents of a folder the person only administers (can_read false)", async () => {
+    const asked: string[] = [];
+    server.use(
+      meHandler(withComm([])),
+      ...quiet(),
+      folders([]),
+      http.get("*/api/v1/documents/folders/f1", () =>
+        HttpResponse.json({
+          ...FOLDER_DETAIL,
+          can_read: false,
+          my_level: null,
+          can_set_access: true,
+        }),
+      ),
+      http.get("*/api/v1/documents/folders/f1/documents", () => {
+        asked.push("documents");
+        return new HttpResponse(null, { status: 404 });
+      }),
+    );
+    renderApp("/documents/folders/f1");
+    expect(await screen.findByText("You manage this folder's access")).toBeTruthy();
+    await new Promise((r) => setTimeout(r, 100));
+    expect(asked).toEqual([]);
+  });
+
   it("expands the tree lazily", async () => {
     const parents: string[] = [];
     server.use(
