@@ -3332,6 +3332,23 @@ export type Permission = {
      * Only the organization scope may be granted.
      */
     organization_only: boolean;
+    /**
+     * Short name shown in the access-level editor.
+     */
+    label: string;
+    module_label: string;
+    /**
+     * Scopes this right may be granted at.
+     */
+    allowed_scopes: Array<string>;
+    /**
+     * Group heading (the module's name).
+     */
+    group: string;
+    /**
+     * Position of the module, then of the right inside it.
+     */
+    order: number;
 };
 
 export type PermissionPage = {

@@ -23,19 +23,44 @@ MANIFEST = ModuleManifest(
     ),
     permissions=(
         PermissionSpec(
-            "leave.application.apply", "Apply for leave and cancel your own applications."
+            "leave.application.apply",
+            "Apply for leave and cancel your own applications.",
+            label="Apply for leave",
         ),
-        PermissionSpec("leave.application.view", "View leave applications and the team calendar."),
         PermissionSpec(
-            "leave.application.manage", "Apply for leave on behalf of others and cancel theirs."
+            "leave.application.view",
+            "See leave applications and the team calendar for the people in reach.",
+            label="See leave applications",
+        ),
+        PermissionSpec(
+            "leave.application.manage",
+            "Apply for leave on behalf of others and cancel theirs.",
+            label="Manage leave for others",
         ),
         PermissionSpec(
             "leave.application.approve",
             "Be named as an approver of leave requests (by person or by access level).",
+            label="Approve leave",
         ),
-        PermissionSpec("leave.balance.view", "View leave balances and their history."),
-        PermissionSpec("leave.balance.adjust", "Adjust leave balances."),
-        PermissionSpec("leave.type.manage", "Manage leave types and holidays."),
-        PermissionSpec("leave.report.view", "View leave reports."),
+        PermissionSpec(
+            "leave.balance.view",
+            "See leave balances and their history for the people in reach.",
+            label="See leave balances",
+        ),
+        PermissionSpec(
+            "leave.balance.adjust",
+            "Add or remove days from a leave balance, with a reason.",
+            label="Adjust leave balances",
+        ),
+        PermissionSpec(
+            "leave.type.manage",
+            "Create and change leave types and the holiday list.",
+            label="Manage leave types and holidays",
+        ),
+        PermissionSpec(
+            "leave.report.view",
+            "See leave reports for the people in reach.",
+            label="See leave reports",
+        ),
     ),
 )

@@ -22,15 +22,18 @@ MANIFEST = ModuleManifest(
             "documents.folder.create",
             "Make folders: top-level folders tied to a department in scope (organization "
             "scope: any), and subfolders of folders you can edit.",
+            label="Create folders",
         ),
         PermissionSpec(
             "documents.document.upload",
             "Upload documents and new versions to folders where you have edit access.",
+            label="Upload documents",
         ),
         PermissionSpec(
             "documents.admin.manage",
             "See every folder and set who has access to it. Reading documents still needs "
             "access to the folder.",
+            label="Administer document folders",
         ),
     ),
 )

@@ -28,6 +28,8 @@ class PermissionSpec:
     description: str
     sensitive: bool = False
     category: Literal["business", "management"] = "business"
+    # Short name shown in the access-level editor; the description is one plain sentence.
+    label: str = ""
 
 
 @dataclass(frozen=True)

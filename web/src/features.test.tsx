@@ -4,7 +4,7 @@ import { http, HttpResponse } from "msw";
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
 
-import { fromGrants, modelFromTemplate, summarize, toGrants, type AccessModel } from "./access";
+import { fromGrants, modelFromTemplate, summarize, toGrants } from "./access";
 import { Combobox, filterOptions, type ComboOption } from "./components/Combobox";
 import { timezoneOptions } from "./data";
 import { ADMIN, meHandler, renderApp, server, startMockServer } from "./test-utils";
@@ -21,6 +21,13 @@ const perm = (code: string, organization_only = false): Permission => ({
   category: "management",
   sensitive: false,
   organization_only,
+  label: code,
+  module_label: code.split(".")[0] ?? "",
+  allowed_scopes: organization_only
+    ? ["organization"]
+    : ["own", "reports", "department", "branch", "organization"],
+  group: code.split(".")[0] ?? "",
+  order: 0,
 });
 
 describe("Combobox", () => {
@@ -107,76 +114,57 @@ describe("Combobox", () => {
 });
 
 describe("access level mapping", () => {
-  const permissions = [
-    perm("people.employee.view"),
-    perm("people.employee.create"),
-    perm("people.employee.update"),
-    perm("accounts.user.create", true),
-    perm("audit.log.view", true),
-  ];
-
-  it("starts from a template and stores the people rights with the chosen reach", () => {
-    const hr = modelFromTemplate("hr");
-    expect(toGrants(hr, permissions)).toEqual([
-      { permission: "people.employee.view", scope: "organization" },
+  it("starts from a template and stores each right with its own reach", () => {
+    expect(toGrants(modelFromTemplate("hr"))).toEqual([
       { permission: "people.employee.create", scope: "organization" },
-      { permission: "people.employee.update", scope: "organization" },
       { permission: "people.employee.transfer", scope: "organization" },
+      { permission: "people.employee.update", scope: "organization" },
+      { permission: "people.employee.view", scope: "organization" },
       { permission: "people.employee.view_personal", scope: "organization" },
     ]);
-    expect(toGrants(modelFromTemplate("head"), permissions)).toEqual([
+    expect(toGrants(modelFromTemplate("head"))).toEqual([
       { permission: "people.employee.view", scope: "department" },
     ]);
-    expect(toGrants(modelFromTemplate("blank"), permissions)).toEqual([]);
+    expect(toGrants(modelFromTemplate("blank"))).toEqual([]);
   });
 
-  it("gives each right the reach of the directory, and organization-only rights the organization", () => {
-    const model: AccessModel = {
-      reach: "reports",
-      rights: new Set(["people.employee.update", "accounts.user.create", "audit.log.view"]),
-      kept: [],
-    };
-    expect(toGrants(model, permissions)).toEqual([
-      { permission: "people.employee.view", scope: "reports" },
-      { permission: "people.employee.update", scope: "reports" },
-      { permission: "accounts.user.create", scope: "organization" },
-      { permission: "audit.log.view", scope: "organization" },
-    ]);
-  });
-
-  it("drops people actions when nobody is visible, and keeps rights the form does not show", () => {
-    const model: AccessModel = {
-      reach: "none",
-      rights: new Set(["people.employee.update"]),
-      kept: [{ permission: "jobs.failed.view", scope: "organization" }],
-    };
-    expect(toGrants(model, permissions)).toEqual([
-      { permission: "jobs.failed.view", scope: "organization" },
-    ]);
-  });
-
-  it("reads stored grants back into the same model", () => {
+  it("round-trips a mix of reaches: leave at department, payroll at own", () => {
     const grants = [
-      { permission: "people.employee.view", scope: "department" },
-      { permission: "people.employee.update", scope: "department" },
-      { permission: "jobs.failed.view", scope: "organization" },
+      { permission: "leave.application.view", scope: "department" },
+      { permission: "payroll.payslip.view", scope: "own" },
+      { permission: "audit.log.view", scope: "organization" },
     ];
-    const { model, aligned } = fromGrants(grants);
-    expect(model.reach).toBe("department");
-    expect([...model.rights]).toEqual(["people.employee.update"]);
-    expect(model.kept).toHaveLength(1);
-    expect(aligned).toBe(false);
-    expect(toGrants(model, permissions)).toEqual(grants);
-    expect(fromGrants([{ permission: "people.employee.update", scope: "own" }]).aligned).toBe(true);
+    const { model, merged } = fromGrants(grants);
+    expect(merged).toBe(0);
+    expect(model.grants["leave.application.view"]).toBe("department");
+    expect(toGrants(model)).toEqual(
+      [...grants].sort((a, b) => a.permission.localeCompare(b.permission)),
+    );
+  });
+
+  it("shows a right stored at several reaches at the widest and counts it", () => {
+    const { model, merged } = fromGrants([
+      { permission: "leave.application.view", scope: "own" },
+      { permission: "leave.application.view", scope: "branch" },
+    ]);
+    expect(model.grants["leave.application.view"]).toBe("branch");
+    expect(merged).toBe(1);
   });
 
   it("says in plain words what the access level allows", () => {
     expect(
-      summarize({ reach: "department", rights: new Set(["people.employee.update"]), kept: [] }),
+      summarize({
+        grants: { "people.employee.view": "department", "people.employee.update": "department" },
+      }),
     ).toBe(
       "People with this access level can see everyone in their department and edit them. They have no other rights.",
     );
     expect(summarize(modelFromTemplate("blank"))).toContain("cannot see the people directory");
+    expect(
+      summarize({ grants: { "leave.application.view": "branch" } }, [
+        { ...perm("leave.application.view"), module_label: "Leave" },
+      ]),
+    ).toContain("They can also manage: Leave.");
   });
 });
 
@@ -222,8 +210,8 @@ describe("access level editor", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Name" }), {
       target: { value: "Branch lead" },
     });
-    fireEvent.click(screen.getByLabelText("Edit employees"));
-    fireEvent.click(screen.getByLabelText("View the audit log"));
+    fireEvent.click(screen.getByRole("checkbox", { name: "people.employee.update" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "audit.log.view" }));
     expect(screen.getByRole("status").textContent).toContain(
       "see everyone in their department and edit them",
     );
@@ -233,9 +221,9 @@ describe("access level editor", () => {
       name: "Branch lead",
       description: "",
       grants: [
-        { permission: "people.employee.view", scope: "department" },
-        { permission: "people.employee.update", scope: "department" },
         { permission: "audit.log.view", scope: "organization" },
+        { permission: "people.employee.update", scope: "department" },
+        { permission: "people.employee.view", scope: "department" },
       ],
     });
   });

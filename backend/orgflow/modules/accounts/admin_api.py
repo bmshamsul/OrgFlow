@@ -28,9 +28,16 @@ from orgflow.modules.accounts import roles, services, sessions
 from orgflow.modules.accounts.access import acting_user, actor, scope
 from orgflow.modules.accounts.authorization import resolve, users_holding
 from orgflow.modules.accounts.baseline import ORGANIZATION_ONLY
-from orgflow.modules.accounts.models import Permission, Role, RolePermission, User, UserRole
+from orgflow.modules.accounts.models import (
+    SCOPES,
+    Permission,
+    Role,
+    RolePermission,
+    User,
+    UserRole,
+)
 from orgflow.modules.audit.interface import record
-from orgflow.modules.modules.interface import DeclaredAPIView, RequiresPermission
+from orgflow.modules.modules.interface import DeclaredAPIView, RequiresPermission, current
 from orgflow.modules.people.interface import employees
 
 NO_STORE = {"Cache-Control": "no-store"}
@@ -414,6 +421,15 @@ _Permission = inline_serializer(
         "organization_only": serializers.BooleanField(
             help_text="Only the organization scope may be granted."
         ),
+        "label": serializers.CharField(help_text="Short name shown in the access-level editor."),
+        "module_label": serializers.CharField(),
+        "allowed_scopes": serializers.ListField(
+            child=serializers.CharField(), help_text="Scopes this right may be granted at."
+        ),
+        "group": serializers.CharField(help_text="Group heading (the module's name)."),
+        "order": serializers.IntegerField(
+            help_text="Position of the module, then of the right inside it."
+        ),
     },
 )
 _Grant = inline_serializer(
@@ -442,14 +458,69 @@ _RoleWrite = inline_serializer(
 )
 
 
-def permission_body(p: Permission) -> dict[str, Any]:
+# Modules in the order the access-level editor lists them: business areas first, then the
+# installation-management ones. A module not named here follows in registration order.
+GROUP_ORDER = (
+    "people",
+    "organization",
+    "hr",
+    "attendance",
+    "leave",
+    "payroll",
+    "requisitions",
+    "tasks",
+    "projects",
+    "finance",
+    "sales",
+    "announcements",
+    "messaging",
+    "documents",
+    "calendar",
+    "forms",
+    "accounts",
+    "modules",
+    "audit",
+    "approvals",
+    "printing",
+    "jobs",
+)
+
+
+def _declarations() -> dict[str, tuple[str, str, int, str]]:
+    """code -> (module name, label, position, description) from the registered manifests."""
+    out: dict[str, tuple[str, str, int, str]] = {}
+    for index, manifest in enumerate(current().registry):
+        known = GROUP_ORDER.index(manifest.key) if manifest.key in GROUP_ORDER else None
+        base = (known if known is not None else len(GROUP_ORDER) + index) * 1000
+        for offset, spec in enumerate(manifest.permissions):
+            out[spec.code] = (
+                manifest.name,
+                spec.label or spec.code,
+                base + offset,
+                spec.description,
+            )
+    return out
+
+
+def permission_body(
+    p: Permission, declared: dict[str, tuple[str, str, int, str]] | None = None
+) -> dict[str, Any]:
+    module_name, label, order, description = (declared or _declarations()).get(
+        p.code, (p.module, p.code, 10_000, p.description)
+    )
+    organization_only = p.code in ORGANIZATION_ONLY
     return {
         "code": p.code,
         "module": p.module,
-        "description": p.description,
+        "description": description,
         "category": p.category,
         "sensitive": p.sensitive,
-        "organization_only": p.code in ORGANIZATION_ONLY,
+        "organization_only": organization_only,
+        "label": label,
+        "module_label": module_name,
+        "allowed_scopes": ["organization"] if organization_only else list(SCOPES),
+        "group": module_name,
+        "order": order,
     }
 
 
@@ -489,7 +560,13 @@ class PermissionListView(_AccountsView):
         queryset = Permission.objects.filter(is_registered=True)
         if params.get("module"):
             queryset = queryset.filter(module=params["module"])
-        return page(request, self, queryset.order_by("code"), permission_body)
+        declared = _declarations()
+        return page(
+            request,
+            self,
+            queryset.order_by("code"),
+            lambda p: permission_body(p, declared),
+        )
 
 
 class RoleListView(_AccountsView):

@@ -524,6 +524,11 @@ describe("access levels: personal contact right", () => {
     category: "management",
     sensitive,
     organization_only: false,
+    label: code,
+    module_label: "People",
+    allowed_scopes: ["own", "reports", "department", "branch", "organization"],
+    group: "People",
+    order: 1,
   });
 
   it("grants the sensitive right from the HR template and explains a refusal", async () => {
@@ -548,7 +553,7 @@ describe("access levels: personal contact right", () => {
     renderApp("/roles/new");
     fireEvent.click(await screen.findByLabelText(/^HR officer/));
     // Not an Owner: the right is locked with a note, and the server decides.
-    const box = screen.getByLabelText(/See personal contact details/);
+    const box = await screen.findByRole("checkbox", { name: "people.employee.view_personal" });
     expect(box).toHaveProperty("checked", true);
     expect(box).toHaveProperty("disabled", true);
     expect(screen.getByText(/Only an Owner can give this/)).toBeTruthy();

@@ -42765,13 +42765,40 @@
                     "organization_only": {
                         "type": "boolean",
                         "description": "Only the organization scope may be granted."
+                    },
+                    "label": {
+                        "type": "string",
+                        "description": "Short name shown in the access-level editor."
+                    },
+                    "module_label": {
+                        "type": "string"
+                    },
+                    "allowed_scopes": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "Scopes this right may be granted at."
+                    },
+                    "group": {
+                        "type": "string",
+                        "description": "Group heading (the module's name)."
+                    },
+                    "order": {
+                        "type": "integer",
+                        "description": "Position of the module, then of the right inside it."
                     }
                 },
                 "required": [
+                    "allowed_scopes",
                     "category",
                     "code",
                     "description",
+                    "group",
+                    "label",
                     "module",
+                    "module_label",
+                    "order",
                     "organization_only",
                     "sensitive"
                 ]

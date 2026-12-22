@@ -39,6 +39,13 @@ import { Link, useNavigate, useParams } from "react-router";
 import { ApiError, call } from "../api";
 import { Avatar, PersonCell } from "../components/Avatar";
 import { ConfirmDialog } from "../components/Dialog";
+import {
+  AssignLimit,
+  initialLimit,
+  noLimit,
+  targetsOf,
+  type Limit,
+} from "../components/AssignLimit";
 import { Combobox } from "../components/Combobox";
 import { EffectiveAccess } from "../components/EffectiveAccess";
 import { OneTimePassword } from "../components/OneTimePassword";
@@ -299,6 +306,8 @@ export function Assignments({ userId, self }: { userId: string; self: boolean })
   const departments = useDepartments();
   const branches = useBranches();
   const [roleId, setRoleId] = useState("");
+  const [limit, setLimit] = useState<Limit>(noLimit());
+  const chosenRole = (roles.data ?? []).find((r) => r.id === roleId);
   const [target, setTarget] = useState<{
     assignment: string;
     kind: string;
@@ -509,20 +518,50 @@ export function Assignments({ userId, self }: { userId: string; self: boolean })
           className="assign-bar"
           onSubmit={(e: FormEvent) => {
             e.preventDefault();
+            const targets = chosenRole && !chosenRole.is_system ? targetsOf(limit) : [];
             void run(async () => {
-              await call(roleAssignmentsCreate({ body: { user_id: userId, role_id: roleId } }));
+              const made = await call(
+                roleAssignmentsCreate({ body: { user_id: userId, role_id: roleId } }),
+              );
+              if (targets.length)
+                await call(
+                  roleAssignmentTargetsAdd({ path: { assignment_id: made.id }, body: { targets } }),
+                );
               setRoleId("");
+              setLimit(noLimit());
             }, t("roleAssigned"));
           }}
         >
           <Combobox
             label={t("accessLevelPick")}
             value={roleId}
-            onChange={setRoleId}
+            onChange={(id) => {
+              setRoleId(id);
+              setLimit(initialLimit((roles.data ?? []).find((r) => r.id === id)));
+            }}
             options={roleOptions(roles.data, owner, lockedLevels)}
             placeholder={t("choose")}
           />
-          <Button kind="primary" type="submit" icon={Plus} disabled={!roleId}>
+          {chosenRole && !chosenRole.is_system ? (
+            <AssignLimit
+              role={chosenRole}
+              value={limit}
+              onChange={setLimit}
+              branches={branches.data ?? []}
+              departments={departments.data ?? []}
+            />
+          ) : null}
+          <Button
+            kind="primary"
+            type="submit"
+            icon={Plus}
+            disabled={
+              !roleId ||
+              (!chosenRole?.is_system &&
+                ((limit.mode === "branches" && limit.branchIds.length === 0) ||
+                  (limit.mode === "departments" && limit.departmentIds.length === 0)))
+            }
+          >
             {t("assignRole")}
           </Button>
         </form>

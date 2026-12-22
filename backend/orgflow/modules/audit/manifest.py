@@ -6,7 +6,17 @@ MANIFEST = ModuleManifest(
     name="Audit",
     description="Append-only recording of important actions and login history.",
     permissions=(
-        PermissionSpec("audit.log.view", "View the audit log.", category="management"),
-        PermissionSpec("audit.login_history.view", "View login history.", category="management"),
+        PermissionSpec(
+            "audit.log.view",
+            "Read the record of who changed what and when.",
+            category="management",
+            label="See the audit log",
+        ),
+        PermissionSpec(
+            "audit.login_history.view",
+            "Read when people signed in, from where, and failed attempts.",
+            category="management",
+            label="See sign-in history",
+        ),
     ),
 )

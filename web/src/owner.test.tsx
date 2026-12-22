@@ -169,10 +169,23 @@ describe("the built-in Owner access level", () => {
       name: "Payroll Officer",
       grants: [{ permission: "payroll.salary.view", scope: "organization" }],
     });
+    const full = (code: string, sensitive: boolean, order: number) => ({
+      code,
+      sensitive,
+      module: code.split(".")[0],
+      module_label: code.split(".")[0] === "payroll" ? "Payroll" : "People",
+      description: "Something this right allows people to do.",
+      label: code,
+      category: "business",
+      organization_only: false,
+      allowed_scopes: ["own", "reports", "department", "branch", "organization"],
+      group: "",
+      order,
+    });
     const permissions = [
-      { code: "payroll.salary.view", sensitive: true, module: "payroll", description: "" },
-      { code: "people.employee.view_personal", sensitive: true, module: "people", description: "" },
-      { code: "people.employee.view", sensitive: false, module: "people", description: "" },
+      full("people.employee.view", false, 1),
+      full("people.employee.view_personal", true, 2),
+      full("payroll.salary.view", true, 3),
     ];
     const common = [
       http.get("*/api/v1/auth/csrf", () => HttpResponse.json({ csrf_token: "t" })),
@@ -220,11 +233,15 @@ describe("the built-in Owner access level", () => {
     it("locks sensitive rights in the level editor for someone who is not an Owner", async () => {
       server.use(meHandler(assigner), ...common);
       renderApp("/roles/new");
-      const box = await screen.findByLabelText(/See personal contact details/);
+      const box = await screen.findByLabelText("people.employee.view_personal", {
+        selector: "input",
+      });
       await waitFor(() => expect((box as HTMLInputElement).disabled).toBe(true));
-      expect(screen.getByText(/Only an Owner can give this/)).toBeTruthy();
-      const ordinary = screen.getByLabelText("Edit employees") as HTMLInputElement;
-      expect(ordinary.disabled).toBe(true); // no reach chosen yet; not locked for being sensitive
+      expect(screen.getAllByText(/Only an Owner can give this/).length).toBeGreaterThan(0);
+      const ordinary = screen.getByLabelText("people.employee.view", {
+        selector: "input",
+      }) as HTMLInputElement;
+      expect(ordinary.disabled).toBe(false); // not sensitive, so not locked
     });
   });
 });

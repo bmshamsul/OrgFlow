@@ -33,7 +33,7 @@ export function EffectiveAccess({ userId }: { userId: string }) {
   );
   const options = (permissions.data ?? []).map((p) => ({
     key: p.code,
-    label: permissionTitle(p.description, p.code),
+    label: p.label || permissionTitle(p.description, p.code),
     detail: p.code,
   }));
   const chosen = options.find((o) => o.key === permission);

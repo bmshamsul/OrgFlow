@@ -31,31 +31,57 @@ MANIFEST = ModuleManifest(
         FeatureSpec("reports", "Reports"),
     ),
     permissions=(
-        PermissionSpec("finance.expense.create", "Make expense claims for yourself."),
-        PermissionSpec("finance.expense.view", "View the expense claims of employees in scope."),
+        PermissionSpec(
+            "finance.expense.create",
+            "Make expense claims for yourself.",
+            label="Make expense claims",
+        ),
+        PermissionSpec(
+            "finance.expense.view",
+            "See the expense claims of the people in reach.",
+            label="See expense claims",
+        ),
         PermissionSpec(
             "finance.expense.approve",
             "Be named as an approver of expense claims and advances (by person or access level).",
+            label="Approve expenses and advances",
         ),
         PermissionSpec(
             "finance.category.manage",
             "Manage expense categories and the amount above which a claim also goes to the "
             "department head.",
+            label="Manage expense categories",
         ),
         PermissionSpec(
             "finance.reimbursement.manage",
-            "Pay approved expense claims of employees in scope and see what is waiting to be paid.",
+            "Pay approved expense claims of the people in reach and see unpaid ones.",
+            label="Pay expense claims",
         ),
-        PermissionSpec("finance.budget.view", "View the budgets of departments in scope."),
         PermissionSpec(
-            "finance.budget.manage", "Create budgets for departments in scope and revise them."
+            "finance.budget.view",
+            "See the budgets of the departments in reach.",
+            label="See budgets",
         ),
-        PermissionSpec("finance.advance.create", "Ask for advances for yourself."),
-        PermissionSpec("finance.advance.view", "View the advances of employees in scope."),
+        PermissionSpec(
+            "finance.budget.manage",
+            "Create budgets for the departments in reach and revise them.",
+            label="Manage budgets",
+        ),
+        PermissionSpec(
+            "finance.advance.create", "Ask for advances for yourself.", label="Ask for advances"
+        ),
+        PermissionSpec(
+            "finance.advance.view", "See the advances of the people in reach.", label="See advances"
+        ),
         PermissionSpec(
             "finance.advance.manage",
-            "Pay approved advances of employees in scope and record repayments.",
+            "Pay approved advances of the people in reach and record repayments.",
+            label="Pay advances",
         ),
-        PermissionSpec("finance.report.view", "View finance reports for the people in scope."),
+        PermissionSpec(
+            "finance.report.view",
+            "See finance reports for the people in reach.",
+            label="See finance reports",
+        ),
     ),
 )

@@ -21,6 +21,7 @@ MANIFEST = ModuleManifest(
             "printing.design.manage",
             "Change the print design: logo, header, footer, colours, fonts, paper and watermark.",
             category="management",
+            label="Change print design",
         ),
     ),
 )

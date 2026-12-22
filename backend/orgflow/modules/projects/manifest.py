@@ -15,14 +15,25 @@ MANIFEST = ModuleManifest(
         FeatureSpec("reports", "Reports"),
     ),
     permissions=(
-        PermissionSpec("projects.project.create", "Create projects."),
         PermissionSpec(
-            "projects.project.view", "View projects owned by employees in scope (non-members)."
+            "projects.project.create",
+            "Start new projects and become their owner.",
+            label="Create projects",
+        ),
+        PermissionSpec(
+            "projects.project.view",
+            "See projects owned by the people in reach, even if you are not a member.",
+            label="See projects",
         ),
         PermissionSpec(
             "projects.project.manage",
-            "Change projects owned by employees in scope, their members and their tasks.",
+            "Change projects owned by the people in reach, their members and their tasks.",
+            label="Manage projects",
         ),
-        PermissionSpec("projects.report.view", "View project reports."),
+        PermissionSpec(
+            "projects.report.view",
+            "See project reports for the people in reach.",
+            label="See project reports",
+        ),
     ),
 )

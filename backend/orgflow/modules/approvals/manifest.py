@@ -12,6 +12,7 @@ MANIFEST = ModuleManifest(
             "approvals.workflow.manage",
             "Configure approval workflows (levels and approvers).",
             category="management",
+            label="Set up approval workflows",
         ),
     ),
 )

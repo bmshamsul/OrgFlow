@@ -515,8 +515,67 @@ test("create an access level and give it to a user with an access target", async
   await pick(row, "Department");
   await row.locator('button[type="submit"]').click();
   await expect(row.getByText(/Department:/)).toBeVisible();
-  await pick(page, "What to check", "View employees in scope");
+  await pick(page, "What to check", "See employees");
   await expect(page.getByRole("status").filter({ hasText: /department/i })).toBeVisible();
+});
+
+test("an Owner gives HR rights for one office, and the person sees only that office", async ({
+  page,
+  browser,
+  problems,
+}) => {
+  await signInOk(page, OWNER);
+  await page.goto("/roles/new");
+  await page.getByRole("textbox", { name: "Name", exact: true }).fill(`HR Manager CTG ${run}`);
+  // Every right the server knows is listed, grouped by module, each with its own reach.
+  await expect(page.locator(".perm-group-title", { hasText: "Payroll" })).toBeVisible();
+  await expect(page.locator(".perm-group-title", { hasText: "Leave" })).toBeVisible();
+  await page.locator('details[data-module="people"] > summary').click();
+  await page
+    .getByLabel("Select every right of People at one reach")
+    .selectOption({ label: "Select all at: Their office (branch)" });
+  await expect(page.getByRole("combobox", { name: "Reach of See employees" })).toHaveValue(
+    "branch",
+  );
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Create access level" }).click();
+  await expect(page.getByRole("heading", { name: `HR Manager CTG ${run}` })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Reach of See employees" })).toHaveValue(
+    "branch",
+  );
+
+  // Give it to the HR officer, limited to one office.
+  await page.goto("/users");
+  await page.getByLabel("Search", { exact: true }).fill("hr.officer@");
+  await page.getByRole("link", { name: "hr.officer@example.invalid" }).click();
+  await pick(page, "Access level", `HR Manager CTG ${run}`);
+  await page.getByRole("radio", { name: "These offices" }).check();
+  await expect(page.getByRole("button", { name: "Give access level" })).toBeDisabled();
+  await page.getByRole("checkbox", { name: "Chittagong Sales Office" }).check();
+  await expect(
+    page.getByText(`HR Manager CTG ${run} for Chittagong Sales Office only`),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Give access level" }).click();
+  const row = page.getByRole("row", { name: new RegExp(`HR Manager CTG ${run}`) });
+  await expect(row.getByText(/Branch: Chittagong Sales Office/)).toBeVisible();
+
+  // The officer sees the people of that office only.
+  const officer = await signedInPage(browser, "hr.officer@example.invalid", problems);
+  await officer.goto("/employees");
+  const body = officer.getByRole("table").locator("tbody tr");
+  await expect(body.first()).toBeVisible();
+  // Earlier journeys also put people into this office (it sorts first), so count what is shown:
+  // every row belongs to the office, and nobody of another office appears.
+  await expect(officer.getByText("Chitra Sarker")).toBeVisible();
+  await officer.waitForLoadState("networkidle");
+  const shown = await body.count();
+  expect(shown).toBeGreaterThanOrEqual(3);
+  await expect(body.filter({ hasText: "Chittagong Sales Office" })).toHaveCount(shown);
+  await expect(body).toHaveCount(shown);
+  for (const other of ["Head Office", "North Office", "South Office", "Warehouse"])
+    await expect(officer.getByRole("table").getByText(other, { exact: true })).toHaveCount(0);
+  await expect(officer.getByText("Chitra Sarker")).toBeVisible();
+  await officer.context().close();
 });
 
 test("a session ended by an administrator returns the user to sign-in", async ({

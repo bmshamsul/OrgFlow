@@ -336,6 +336,8 @@ export function installAdmin(server: FakeServer): AdminFake {
         },
       };
     }
+    if (/^\/api\/v1\/role-assignments\/[^/]+\/targets$/.test(path) && r.method === "POST")
+      return { status: 201, body: { id: path.split("/")[4], targets: [] } };
     if (/^\/api\/v1\/role-assignments\/[^/]+$/.test(path) && r.method === "DELETE")
       return { status: 204 };
     if (path === "/api/v1/branches" && r.method === "POST") {

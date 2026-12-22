@@ -18,11 +18,10 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { useSession } from "../SessionContext";
-import { t, type MessageKey } from "../strings";
+import { t } from "../strings";
 import { radius, space, useTheme } from "../theme";
 import {
   Button,
-  CheckRow,
   Chip,
   ConfirmDialog,
   EmptyState,
@@ -40,17 +39,14 @@ import {
   Txt,
 } from "../ui";
 import {
-  PEOPLE_ACTIONS,
-  REACHES,
-  SECTIONS,
   TEMPLATES,
   fromGrants,
   modelFromTemplate,
   summarize,
   toGrants,
   type AccessModel,
-  type Reach,
 } from "./access";
+import { PermissionEditor } from "./PermissionEditor";
 import { call, errorText, fieldErrors, useLoad, type Outcome } from "./api";
 import { loadAllPermissions } from "./data";
 import { flash, takeFlash } from "./flash";
@@ -160,15 +156,6 @@ const holders = (r: Role): string =>
 
 // --- editor --------------------------------------------------------------------------------------
 
-const REACH_LABEL: Record<Reach, [MessageKey, MessageKey]> = {
-  none: ["reachNone", "reachNoneHelp"],
-  own: ["reachOwn", "reachOwnHelp"],
-  reports: ["reachReports", "reachReportsHelp"],
-  department: ["reachDepartment", "reachDepartmentHelp"],
-  branch: ["reachBranch", "reachBranchHelp"],
-  organization: ["reachOrganization", "reachOrganizationHelp"],
-};
-
 /** /admin/role/new (no id) and /admin/role/<id>. */
 export function RoleEditor({ creating = false }: { creating?: boolean }) {
   const params = useLocalSearchParams<{ id?: string }>();
@@ -222,8 +209,7 @@ function RoleForm({
   const [confirm, setConfirm] = useState<"deactivate" | "delete" | null>(null);
   const system = Boolean(role?.is_system);
   const readOnly = system || !can(me, "accounts.role.manage");
-  const noPeople = model.reach === "none";
-  const grants = toGrants(model, permissions);
+  const grants = toGrants(model);
   const fields = fieldErrors(failure);
   const refusedSensitive =
     failure !== null &&
@@ -231,21 +217,10 @@ function RoleForm({
     (failure.status === 403 ||
       failure.code === "FORBIDDEN" ||
       failure.code === "PERMISSION_DENIED") &&
-    grants.some((g) => g.permission === "people.employee.view_personal");
+    !isOwner(me) &&
+    permissions.some((p) => p.sensitive && model.grants[p.code] !== undefined);
 
-  // A sensitive right can be given only by an Owner; taking one away is always allowed.
-  const sensitiveCodes = new Set(permissions.filter((p) => p.sensitive).map((p) => p.code));
-  const lockedRight = (code: string) =>
-    !isOwner(me) && sensitiveCodes.has(code) && !stored?.model.rights.has(code);
-  const rightLabel = (code: string, label: MessageKey) =>
-    lockedRight(code) ? `${t(label)} (${t("ownerOnlyGive")})` : t(label);
-
-  const toggle = (code: string, on: boolean) => {
-    const rights = new Set(model.rights);
-    if (on) rights.add(code);
-    else rights.delete(code);
-    setModel({ ...model, rights });
-  };
+  const ownerOnlyRight = (p: Permission) => !isOwner(me) && p.sensitive;
 
   async function save() {
     if (!name.trim()) {
@@ -334,7 +309,9 @@ function RoleForm({
       ) : !creating && readOnly ? (
         <Notice>{t("readOnlyAccess")}</Notice>
       ) : null}
-      {stored?.aligned && !readOnly ? <Notice>{t("alignedNotice")}</Notice> : null}
+      {stored && stored.merged > 0 && !readOnly ? (
+        <Notice>{t("mergedNotice", { count: stored.merged })}</Notice>
+      ) : null}
       {refusedSensitive ? (
         <ErrorText testID="role-error">{t("sensitiveGrantRefused")}</ErrorText>
       ) : failure && !failure.ok && Object.keys(fields).length === 0 ? (
@@ -385,53 +362,19 @@ function RoleForm({
         </View>
       </SectionCard>
 
-      <SectionCard title={t("peopleQuestion")}>
+      <SectionCard title={t("permissionsQuestion")}>
         <Txt variant="secondary" tone="secondary">
-          {t("peopleQuestionHelp")}
+          {t("permissionsQuestionHelp")}
         </Txt>
-        {REACHES.map((reach) => (
-          <RadioRow
-            key={reach}
-            label={t(REACH_LABEL[reach][0])}
-            help={t(REACH_LABEL[reach][1])}
-            checked={model.reach === reach}
-            disabled={readOnly}
-            onChange={() => setModel({ ...model, reach })}
-            testID={`reach-${reach}`}
-          />
-        ))}
-        <Txt variant="label" tone="secondary" style={styles.groupLabel}>
-          {t("peopleActions")}
-        </Txt>
-        {PEOPLE_ACTIONS.map((action) => (
-          <CheckRow
-            key={action.code}
-            label={rightLabel(action.code, action.label)}
-            checked={!noPeople && model.rights.has(action.code)}
-            disabled={readOnly || noPeople || lockedRight(action.code)}
-            onChange={(on) => toggle(action.code, on)}
-            testID={`right-${action.code}`}
-          />
-        ))}
+        <PermissionEditor
+          permissions={permissions}
+          model={model}
+          onChange={setModel}
+          readOnly={readOnly}
+          ownerOnly={ownerOnlyRight}
+          stored={stored?.model ?? null}
+        />
       </SectionCard>
-
-      {SECTIONS.map((section) => (
-        <SectionCard key={section.key} title={t(section.title)}>
-          <Txt variant="secondary" tone="secondary">
-            {t(section.help)}
-          </Txt>
-          {section.items.map((item) => (
-            <CheckRow
-              key={item.code}
-              label={rightLabel(item.code, item.label)}
-              checked={model.rights.has(item.code)}
-              disabled={readOnly || lockedRight(item.code)}
-              onChange={(on) => toggle(item.code, on)}
-              testID={`right-${item.code}`}
-            />
-          ))}
-        </SectionCard>
-      ))}
 
       {system && role ? (
         <SectionCard title={t("technicalDetails")}>
@@ -448,13 +391,11 @@ function RoleForm({
 
       <SectionCard title={t("summaryTitle")}>
         <Txt variant="body" accessibilityLiveRegion="polite" testID="role-summary">
-          {summarize(model)}
+          {summarize(model, permissions)}
         </Txt>
-        {model.kept.length > 0 ? (
-          <Txt variant="secondary" tone="muted">
-            {t("keptRights", { count: model.kept.length })}
-          </Txt>
-        ) : null}
+        <Txt variant="secondary" tone="muted">
+          {t("permTotal", { count: Object.keys(model.grants).length })}
+        </Txt>
       </SectionCard>
 
       {!readOnly ? (
@@ -551,7 +492,6 @@ const styles = StyleSheet.create({
   stack: { gap: space.lg },
   grow: { flex: 1 },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
-  groupLabel: { marginTop: space.md },
   card: {
     borderWidth: 1,
     borderRadius: radius.card,

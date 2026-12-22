@@ -7,6 +7,7 @@ import {
   rolesReactivate,
   rolesUpdate,
 } from "@orgflow/api-client";
+import type { Permission } from "@orgflow/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CircleAlert,
@@ -20,31 +21,27 @@ import {
   Trash2,
   Users,
 } from "lucide-react";
-import { useId, useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 
 import {
-  PEOPLE_ACTIONS,
-  REACHES,
-  SECTIONS,
   TEMPLATES,
   fromGrants,
   modelFromTemplate,
   summarize,
   toGrants,
   type AccessModel,
-  type Reach,
 } from "../access";
 import { ApiError, call } from "../api";
 import { loadAllPermissions } from "../data";
 import { ConfirmDialog } from "../components/Dialog";
 import { Menu, MenuItem } from "../components/Menu";
+import { PermissionEditor } from "../components/PermissionEditor";
 import { useToast } from "../components/Toast";
 import {
   ActivePill,
   Button,
   ButtonLink,
-  Checkbox,
   Chip,
   EmptyState,
   ErrorBanner,
@@ -57,7 +54,7 @@ import {
 } from "../components/ui";
 import { OWNER_KEY, can, isOwner } from "../permissions";
 import { useSession } from "../session";
-import { t, type MessageKey } from "../strings";
+import { t } from "../strings";
 import { NotFound } from "./Status";
 
 export function RoleList() {
@@ -126,48 +123,6 @@ export function RoleList() {
   );
 }
 
-const REACH_LABEL: Record<Reach, [MessageKey, MessageKey]> = {
-  none: ["reachNone", "reachNoneHelp"],
-  own: ["reachOwn", "reachOwnHelp"],
-  reports: ["reachReports", "reachReportsHelp"],
-  department: ["reachDepartment", "reachDepartmentHelp"],
-  branch: ["reachBranch", "reachBranchHelp"],
-  organization: ["reachOrganization", "reachOrganizationHelp"],
-};
-
-function ReachChoice({
-  value,
-  onChange,
-  readOnly,
-}: {
-  value: Reach;
-  onChange: (reach: Reach) => void;
-  readOnly: boolean;
-}) {
-  const name = useId();
-  return (
-    <fieldset className="choice-group">
-      <legend className="sr-only">{t("peopleQuestion")}</legend>
-      {REACHES.map((reach) => (
-        <label key={reach} className={`choice${value === reach ? " choice-on" : ""}`}>
-          <input
-            type="radio"
-            name={name}
-            value={reach}
-            checked={value === reach}
-            disabled={readOnly}
-            onChange={() => onChange(reach)}
-          />
-          <span className="choice-text">
-            <span className="choice-title">{t(REACH_LABEL[reach][0])}</span>
-            <span className="choice-help">{t(REACH_LABEL[reach][1])}</span>
-          </span>
-        </label>
-      ))}
-    </fieldset>
-  );
-}
-
 export function RoleEditor() {
   const { id } = useParams();
   const creating = !id;
@@ -202,21 +157,10 @@ export function RoleEditor() {
   };
   const { name, description, model } = current;
   const setModel = (next: AccessModel) => setEdits({ ...current, model: next });
-  const toggle = (code: string, on: boolean) => {
-    const rights = new Set(model.rights);
-    if (on) rights.add(code);
-    else rights.delete(code);
-    setModel({ ...model, rights });
-  };
-
   const permissionList = permissions.data ?? [];
   // A sensitive right can be given only by an Owner; taking one away is always allowed.
-  const sensitiveCodes = new Set(permissionList.filter((p) => p.sensitive).map((p) => p.code));
-  const lockedRight = (code: string) =>
-    !isOwner(me) && sensitiveCodes.has(code) && !stored?.model.rights.has(code);
-  const rightLabel = (code: string, label: MessageKey) =>
-    lockedRight(code) ? `${t(label)} (${t("ownerOnlyGive")})` : t(label);
-  const grants = toGrants(model, permissionList);
+  const ownerOnlyRight = (p: Permission) => !isOwner(me) && p.sensitive;
+  const grants = toGrants(model);
   const save = useMutation({
     mutationFn: () => {
       const body = { name, description, grants };
@@ -236,8 +180,11 @@ export function RoleEditor() {
   // A sensitive right (personal contact) can be given only by someone who may grant sensitive rights.
   const refusedSensitive =
     save.error instanceof ApiError &&
-    (save.error.status === 403 || save.error.code === "FORBIDDEN") &&
-    grants.some((g) => g.permission === "people.employee.view_personal");
+    (save.error.status === 403 ||
+      save.error.code === "FORBIDDEN" ||
+      save.error.code === "OWNER_REQUIRED") &&
+    !isOwner(me) &&
+    permissionList.some((p) => p.sensitive && model.grants[p.code] !== undefined);
 
   async function act(action: () => Promise<unknown>, message: string, after?: () => void) {
     setActionError(null);
@@ -294,7 +241,6 @@ export function RoleEditor() {
     );
   }
   const readOnly = system || !can(me, "accounts.role.manage");
-  const noPeople = model.reach === "none";
 
   return (
     <Page
@@ -335,7 +281,9 @@ export function RoleEditor() {
       ) : !creating && readOnly ? (
         <Notice>{t("readOnlyAccess")}</Notice>
       ) : null}
-      {stored?.aligned && !readOnly ? <Notice>{t("alignedNotice")}</Notice> : null}
+      {stored && stored.merged > 0 && !readOnly ? (
+        <Notice>{t("mergedNotice", { count: stored.merged })}</Notice>
+      ) : null}
       {refusedSensitive ? (
         <div role="alert" className="banner banner-error">
           <CircleAlert size={18} aria-hidden="true" />
@@ -400,42 +348,16 @@ export function RoleEditor() {
               />
             </div>
           </SectionCard>
-          <SectionCard title={t("peopleQuestion")} description={t("peopleQuestionHelp")}>
-            <ReachChoice
-              value={model.reach}
+          <SectionCard title={t("permissionsQuestion")} description={t("permissionsQuestionHelp")}>
+            <PermissionEditor
+              permissions={permissionList}
+              model={model}
               readOnly={readOnly}
-              onChange={(reach) => setModel({ ...model, reach })}
+              ownerOnly={ownerOnlyRight}
+              stored={stored?.model ?? null}
+              onChange={setModel}
             />
-            <fieldset className="check-group">
-              <legend className="check-legend">{t("peopleActions")}</legend>
-              <div className="check-grid">
-                {PEOPLE_ACTIONS.map((action) => (
-                  <Checkbox
-                    key={action.code}
-                    label={rightLabel(action.code, action.label)}
-                    checked={!noPeople && model.rights.has(action.code)}
-                    disabled={readOnly || noPeople || lockedRight(action.code)}
-                    onChange={(e) => toggle(action.code, e.target.checked)}
-                  />
-                ))}
-              </div>
-            </fieldset>
           </SectionCard>
-          {SECTIONS.map((section) => (
-            <SectionCard key={section.key} title={t(section.title)} description={t(section.help)}>
-              <div className="check-grid">
-                {section.items.map((item) => (
-                  <Checkbox
-                    key={item.code}
-                    label={rightLabel(item.code, item.label)}
-                    checked={model.rights.has(item.code)}
-                    disabled={readOnly || lockedRight(item.code)}
-                    onChange={(e) => toggle(item.code, e.target.checked)}
-                  />
-                ))}
-              </div>
-            </SectionCard>
-          ))}
           {system && role.data ? (
             <details className="technical">
               <summary>{t("technicalDetails")}</summary>
@@ -467,11 +389,9 @@ export function RoleEditor() {
             {t("summaryTitle")}
           </h2>
           <p role="status" className="summary-text">
-            {summarize(model)}
+            {summarize(model, permissionList)}
           </p>
-          {model.kept.length > 0 ? (
-            <p className="muted">{t("keptRights", { count: model.kept.length })}</p>
-          ) : null}
+          <p className="perm-note">{t("permTotal", { count: Object.keys(model.grants).length })}</p>
         </aside>
       </form>
       <ConfirmDialog

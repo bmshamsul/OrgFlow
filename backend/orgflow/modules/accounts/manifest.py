@@ -15,36 +15,83 @@ MANIFEST = ModuleManifest(
         FeatureSpec("login-history", "Login history", configurable=False),
     ),
     permissions=(
-        PermissionSpec("accounts.user.view", "View users.", category="management"),
-        PermissionSpec("accounts.user.create", "Create users.", category="management"),
-        PermissionSpec("accounts.user.update", "Update users.", category="management"),
         PermissionSpec(
-            "accounts.user.activate", "Activate and deactivate users.", category="management"
+            "accounts.user.view",
+            "See the list of sign-in accounts and their status.",
+            category="management",
+            label="See sign-in accounts",
         ),
         PermissionSpec(
-            "accounts.user.reset_password", "Reset a user's password.", category="management"
+            "accounts.user.create",
+            "Give a person a sign-in account.",
+            category="management",
+            label="Create sign-in accounts",
         ),
         PermissionSpec(
-            "accounts.user.link_employee", "Link a user to an employee.", category="management"
+            "accounts.user.update",
+            "Change an account's display name and other details.",
+            category="management",
+            label="Edit sign-in accounts",
         ),
         PermissionSpec(
-            "accounts.user.assign_role", "Assign roles to users.", category="management"
+            "accounts.user.activate",
+            "Deactivate an account so the person can no longer sign in, or activate it again.",
+            category="management",
+            label="Switch accounts on or off",
         ),
         PermissionSpec(
-            "accounts.session.revoke", "Revoke a user's sessions and tokens.", category="management"
-        ),
-        PermissionSpec("accounts.role.view", "View roles.", category="management"),
-        PermissionSpec("accounts.role.manage", "Create and edit roles.", category="management"),
-        PermissionSpec(
-            "accounts.admin_role.assign", "Assign the Administrator role.", category="management"
+            "accounts.user.reset_password",
+            "Set a new temporary password for someone who cannot sign in.",
+            category="management",
+            label="Reset passwords",
         ),
         PermissionSpec(
-            "accounts.role.grant_sensitive", "Grant sensitive permissions.", category="management"
+            "accounts.user.link_employee",
+            "Connect a sign-in account to an employee record.",
+            category="management",
+            label="Link accounts to employees",
+        ),
+        PermissionSpec(
+            "accounts.user.assign_role",
+            "Give a person an access level or take it away.",
+            category="management",
+            label="Give and remove access levels",
+        ),
+        PermissionSpec(
+            "accounts.session.revoke",
+            "End all of a person's sessions on web and phone.",
+            category="management",
+            label="Sign people out everywhere",
+        ),
+        PermissionSpec(
+            "accounts.role.view",
+            "See access levels and the rights each one holds.",
+            category="management",
+            label="See access levels",
+        ),
+        PermissionSpec(
+            "accounts.role.manage",
+            "Create, change and deactivate access levels.",
+            category="management",
+            label="Create and edit access levels",
+        ),
+        PermissionSpec(
+            "accounts.admin_role.assign",
+            "Give or take away the Administrator level, or act on an Administrator's account.",
+            category="management",
+            label="Give the Administrator level",
+        ),
+        PermissionSpec(
+            "accounts.role.grant_sensitive",
+            "Put sensitive rights into an access level. Only an Owner holds this.",
+            category="management",
+            label="Give sensitive rights",
         ),
         PermissionSpec(
             "accounts.sensitive_access.view",
-            "List holders of sensitive permissions.",
+            "See the list of people who hold sensitive rights, such as pay or private HR data.",
             category="management",
+            label="See who holds sensitive rights",
         ),
     ),
 )

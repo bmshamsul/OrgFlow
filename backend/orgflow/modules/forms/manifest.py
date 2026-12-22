@@ -19,17 +19,21 @@ MANIFEST = ModuleManifest(
         FeatureSpec("submissions", "Submissions"),
     ),
     permissions=(
-        PermissionSpec("forms.form.manage", "Create and change forms."),
+        PermissionSpec("forms.form.manage", "Create and change forms.", label="Manage forms"),
         PermissionSpec(
             "forms.submission.create",
             "Fill in the forms that are open to you and see your answers.",
+            label="Fill in forms",
         ),
         PermissionSpec(
-            "forms.submission.view", "View and export the submissions of employees in scope."
+            "forms.submission.view",
+            "View and export the submissions of the people in reach.",
+            label="See form submissions",
         ),
         PermissionSpec(
             "forms.submission.approve",
             "Be named as an approver of form submissions (by person or by access level).",
+            label="Approve form submissions",
         ),
     ),
 )

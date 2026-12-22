@@ -191,6 +191,17 @@ for email, name, levels, kind in (
         UserRole.objects.create(user=user, role=level_roles[level_name])
     if kind is None:
         UserRole.objects.create(user=user, role=administrator_role())
+# Access levels journey (access step 2): an office of its own with three people, and an HR officer
+# who works elsewhere. The journey gives that officer a level limited to the office.
+from orgflow.modules.organization.models import Branch as _Branch
+ctg = _Branch.objects.create(name='Chittagong Sales Office', code='E2ECTG')
+free2 = list(Employee.objects.filter(status='active', direct_reports__isnull=True, headed_departments__isnull=True, headed_branches__isnull=True).exclude(pk__in=User.objects.exclude(employee=None).values('employee')).order_by('-employee_code')[:4])
+assert len(free2) == 4, 'need four free employees for the access journey'
+for person, (first, last) in zip(free2[:3], (('Chitra', 'Sarker'), ('Chandan', 'Das'), ('Chaity', 'Nath'))):
+    Employee.objects.filter(pk=person.pk).update(branch=ctg, first_name=first, last_name=last)
+officer = free2[3]
+Employee.objects.filter(pk=officer.pk).exclude(branch=ctg).update(first_name='Hasan', last_name='Officer')
+User.objects.create(email='hr.officer@example.invalid', display_name='Hasan Officer', password=password, employee=officer)
 # Background jobs journey (P2-E): one failed job to list and retry (no worker runs in the journeys).
 from orgflow.common import clock
 from orgflow.modules.jobs.models import Job

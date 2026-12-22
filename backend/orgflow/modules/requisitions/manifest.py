@@ -22,20 +22,35 @@ MANIFEST = ModuleManifest(
         FeatureSpec("reports", "Reports"),
     ),
     permissions=(
-        PermissionSpec("requisitions.type.manage", "Manage requisition types and their fields."),
+        PermissionSpec(
+            "requisitions.type.manage",
+            "Create requisition types and set their fields.",
+            label="Manage requisition types",
+        ),
         PermissionSpec(
             "requisitions.request.create",
             "Make requisitions for yourself, attach files and withdraw them.",
+            label="Make requisitions",
         ),
-        PermissionSpec("requisitions.request.view", "View the requisitions of employees in scope."),
+        PermissionSpec(
+            "requisitions.request.view",
+            "See the requisitions of the people in reach.",
+            label="See requisitions",
+        ),
         PermissionSpec(
             "requisitions.request.fulfil",
-            "Mark approved requisitions of employees in scope as fulfilled.",
+            "Mark approved requisitions of the people in reach as fulfilled.",
+            label="Fulfil requisitions",
         ),
         PermissionSpec(
             "requisitions.request.approve",
             "Be named as an approver of requisitions (by person or by access level).",
+            label="Approve requisitions",
         ),
-        PermissionSpec("requisitions.report.view", "View requisition reports."),
+        PermissionSpec(
+            "requisitions.report.view",
+            "See requisition reports for the people in reach.",
+            label="See requisition reports",
+        ),
     ),
 )
