@@ -21,7 +21,10 @@ function sourceText(source: HeldPermission["sources"][number]): string {
 }
 
 export function FullAccess({ userId, version = 0 }: { userId: string; version?: number }) {
-  const overview = useLoad(() => call(usersAccessOverview({ path: { user_id: userId } })), userId);
+  const overview = useLoad(
+    () => call(usersAccessOverview({ path: { user_id: userId } })),
+    `${userId}|${version}`,
+  );
   const groups = new Map<string, { label: string; rows: HeldPermission[] }>();
   for (const row of [...(overview.data?.permissions ?? [])].sort((a, b) => a.order - b.order)) {
     const group = groups.get(row.module) ?? { label: row.module_label, rows: [] };
