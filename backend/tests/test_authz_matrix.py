@@ -384,6 +384,11 @@ MATRIX: dict[tuple[str, str], Spec] = {
         "list", "people.employee.view", path=lambda c, i: V + "employees/summary"
     ),
     ("GET", "api/v1/reports"): Spec("authenticated", path=lambda c, i: V + "reports"),
+    ("GET", "api/v1/reports/overview"): Spec(
+        "skip",
+        reason="open to any holder of a right that feeds the overview (403 for everybody else, "
+        "the Administrator included); tests/test_company_overview.py covers it",
+    ),
     ("GET", "api/v1/reports/employees"): Spec(
         "list", "people.report.view", path=lambda c, i: V + "reports/employees"
     ),

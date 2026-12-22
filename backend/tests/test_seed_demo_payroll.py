@@ -101,7 +101,8 @@ def test_the_payroll_officer_account_and_level(tmp_path: Path) -> None:
 
     for name in sorted(set(LEVELS) - {"Payroll Officer"}):
         codes = Role.objects.get(name=name).grants.values_list("permission__code", flat=True)
-        assert not [c for c in codes if c.startswith("payroll.")], name
+        held = [c for c in codes if c.startswith("payroll.")]
+        assert held == (["payroll.cost.view"] if name == "Management" else []), name
 
 
 def test_the_seeded_company_can_run_payroll_end_to_end(tmp_path: Path) -> None:

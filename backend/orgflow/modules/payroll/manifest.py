@@ -96,5 +96,10 @@ MANIFEST = ModuleManifest(
             sensitive=True,
             label="See payroll reports",
         ),
+        PermissionSpec(
+            "payroll.cost.view",
+            "See total payroll cost by month, office and department; never individual pay.",
+            label="See total payroll cost",
+        ),
     ),
 )

@@ -21,6 +21,7 @@ urlpatterns = [
         api.DepartmentReactivateView.as_view(),
         name="department-reactivate",
     ),
+    path("reports/overview", api.CompanyOverviewView.as_view(), name="report-overview"),
     path(
         "reports/departments",
         api.DepartmentReportChoicesView.as_view(),

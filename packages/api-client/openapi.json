@@ -24638,6 +24638,110 @@
                 "x-orgflow-access": "permission:people.report.view"
             }
         },
+        "/api/v1/reports/overview": {
+            "get": {
+                "operationId": "companyOverview",
+                "description": "Key figures and charts for leadership. Open to anyone who holds a report or overview right\nof a module that is on; what each module adds follows that module's own right and scope.",
+                "summary": "Company overview: key figures with change and trend, and charts with a sentence",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "branch",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Only this office"
+                    },
+                    {
+                        "in": "query",
+                        "name": "department",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Only this department and the ones below it"
+                    },
+                    {
+                        "in": "query",
+                        "name": "from",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Start date YYYY-MM-DD (use with to; replaces period)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "period",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "month, quarter or year (default month)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "to",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "End date YYYY-MM-DD"
+                    }
+                ],
+                "tags": [
+                    "reports"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CompanyOverview"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "INVALID_FILTER"
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "PERMISSION_DENIED"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "organization",
+                "x-orgflow-access": "authenticated"
+            }
+        },
         "/api/v1/requisitions": {
             "get": {
                 "operationId": "requisitionsList",
@@ -35923,6 +36027,46 @@
                     "name"
                 ]
             },
+            "CompanyOverview": {
+                "type": "object",
+                "properties": {
+                    "period": {
+                        "$ref": "#/components/schemas/OverviewPeriod"
+                    },
+                    "previous_period": {
+                        "$ref": "#/components/schemas/OverviewPreviousPeriod"
+                    },
+                    "filters_applied": {
+                        "$ref": "#/components/schemas/OverviewFilters"
+                    },
+                    "cards": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/OverviewCard"
+                        }
+                    },
+                    "sections": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/OverviewSection"
+                        }
+                    },
+                    "unavailable": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "required": [
+                    "cards",
+                    "filters_applied",
+                    "period",
+                    "previous_period",
+                    "sections",
+                    "unavailable"
+                ]
+            },
             "Conversation": {
                 "type": "object",
                 "properties": {
@@ -38109,6 +38253,15 @@
                         }
                     }
                 }
+            },
+            "GoodEnum": {
+                "enum": [
+                    "up",
+                    "down",
+                    "none"
+                ],
+                "type": "string",
+                "description": "* `up` - up\n* `down` - down\n* `none` - none"
             },
             "Grant": {
                 "type": "object",
@@ -40999,6 +41152,266 @@
                 ],
                 "type": "string",
                 "description": "* `none` - none\n* `basic_ratio` - basic_ratio\n* `fixed` - fixed"
+            },
+            "OverviewCard": {
+                "type": "object",
+                "properties": {
+                    "key": {
+                        "type": "string"
+                    },
+                    "label": {
+                        "type": "string"
+                    },
+                    "value": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "A number (decimal as text)."
+                    },
+                    "unit": {
+                        "type": "string",
+                        "description": "count, percent or money."
+                    },
+                    "currency": {
+                        "type": "string"
+                    },
+                    "previous": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "change": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "value minus previous."
+                    },
+                    "change_percent": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "of": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "The total the value is part of."
+                    },
+                    "good": {
+                        "$ref": "#/components/schemas/GoodEnum"
+                    },
+                    "trend": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "nullable": true
+                        },
+                        "nullable": true,
+                        "description": "Twelve monthly values, oldest first; null when the measure has no history."
+                    },
+                    "link": {
+                        "type": "string",
+                        "description": "The detailed report, with the same filters."
+                    }
+                },
+                "required": [
+                    "change",
+                    "change_percent",
+                    "currency",
+                    "good",
+                    "key",
+                    "label",
+                    "link",
+                    "of",
+                    "previous",
+                    "trend",
+                    "unit",
+                    "value"
+                ]
+            },
+            "OverviewChart": {
+                "type": "object",
+                "properties": {
+                    "type": {
+                        "$ref": "#/components/schemas/TypeEnum"
+                    },
+                    "unit": {
+                        "type": "string",
+                        "description": "count, percent or money."
+                    },
+                    "currency": {
+                        "type": "string"
+                    },
+                    "categories": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "series": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/OverviewSeries"
+                        }
+                    }
+                },
+                "required": [
+                    "categories",
+                    "currency",
+                    "series",
+                    "type",
+                    "unit"
+                ]
+            },
+            "OverviewFilter": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "name"
+                ]
+            },
+            "OverviewFilters": {
+                "type": "object",
+                "properties": {
+                    "branch": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/OverviewFilter"
+                            }
+                        ],
+                        "nullable": true
+                    },
+                    "department": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/OverviewFilter"
+                            }
+                        ],
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "branch",
+                    "department"
+                ]
+            },
+            "OverviewPeriod": {
+                "type": "object",
+                "properties": {
+                    "key": {
+                        "$ref": "#/components/schemas/OverviewPeriodKeyEnum"
+                    },
+                    "label": {
+                        "type": "string"
+                    },
+                    "from": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "to": {
+                        "type": "string",
+                        "format": "date"
+                    }
+                },
+                "required": [
+                    "from",
+                    "key",
+                    "label",
+                    "to"
+                ]
+            },
+            "OverviewPeriodKeyEnum": {
+                "enum": [
+                    "month",
+                    "quarter",
+                    "year",
+                    "custom"
+                ],
+                "type": "string",
+                "description": "* `month` - month\n* `quarter` - quarter\n* `year` - year\n* `custom` - custom"
+            },
+            "OverviewPreviousPeriod": {
+                "type": "object",
+                "properties": {
+                    "from": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "to": {
+                        "type": "string",
+                        "format": "date"
+                    }
+                },
+                "required": [
+                    "from",
+                    "to"
+                ]
+            },
+            "OverviewSection": {
+                "type": "object",
+                "properties": {
+                    "chart": {
+                        "$ref": "#/components/schemas/OverviewChart"
+                    },
+                    "id": {
+                        "type": "string"
+                    },
+                    "key": {
+                        "$ref": "#/components/schemas/OverviewSectionKeyEnum"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "sentence": {
+                        "type": "string"
+                    },
+                    "link": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "chart",
+                    "id",
+                    "key",
+                    "link",
+                    "sentence",
+                    "title"
+                ]
+            },
+            "OverviewSectionKeyEnum": {
+                "enum": [
+                    "people",
+                    "time",
+                    "money",
+                    "sales",
+                    "work"
+                ],
+                "type": "string",
+                "description": "* `people` - people\n* `time` - time\n* `money` - money\n* `sales` - sales\n* `work` - work"
+            },
+            "OverviewSeries": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "values": {
+                        "type": "array",
+                        "items": {
+                            "type": "number",
+                            "format": "double",
+                            "nullable": true
+                        }
+                    }
+                },
+                "required": [
+                    "name",
+                    "values"
+                ]
             },
             "OwnContact": {
                 "type": "object",
@@ -47142,6 +47555,17 @@
                     "email",
                     "password"
                 ]
+            },
+            "TypeEnum": {
+                "enum": [
+                    "bars",
+                    "stacked_bars",
+                    "columns",
+                    "line",
+                    "paired_bars"
+                ],
+                "type": "string",
+                "description": "* `bars` - bars\n* `stacked_bars` - stacked_bars\n* `columns` - columns\n* `line` - line\n* `paired_bars` - paired_bars"
             },
             "UnitEnum": {
                 "enum": [

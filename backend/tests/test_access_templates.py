@@ -155,6 +155,7 @@ def test_auditor_leaves_out_only_what_is_listed_here(w: World) -> None:
     } - in_auditor
     assert left_out == {
         "accounts.user.view",  # sign-in accounts
+        "payroll.cost.view",  # totals of pay: the Auditor sees no pay at all
         "accounts.role.view",
         "accounts.sensitive_access.view",
         "audit.login_history.view",  # where people signed in from
@@ -163,12 +164,13 @@ def test_auditor_leaves_out_only_what_is_listed_here(w: World) -> None:
     }
 
 
-def test_management_reads_reports_but_not_hr_profiles_pay_or_budgets(w: World) -> None:
+def test_management_reads_reports_but_not_hr_profiles_or_individual_pay(w: World) -> None:
     mine = codes_of("Management")
     assert "people.employee.view" in mine and "organization.report.view" in mine
     assert "hr.profile.view" not in mine
-    assert not {c for c in mine if c.startswith("payroll.")}
-    assert not {c for c in mine if c.startswith("finance.budget.")}
+    # Pay: only the total cost, never a person's pay. Budgets: the totals, not the budgets.
+    assert {c for c in mine if c.startswith("payroll.")} == {"payroll.cost.view"}
+    assert "finance.budget_summary.view" in mine and "finance.budget.view" not in mine
     assert not any(c.endswith((".manage", ".create", ".update", ".approve")) for c in mine)
 
 

@@ -25,8 +25,13 @@ from orgflow.common.api import (
 from orgflow.common.errors import NotFound, PermissionDenied, ValidationFailed
 from orgflow.common.schema import error_response
 from orgflow.modules.accounts.interface import actor, has, in_scope_or_404, require_all, scope
-from orgflow.modules.modules.interface import AUTHENTICATED, DeclaredAPIView, RequiresPermission
-from orgflow.modules.organization import department_report, services
+from orgflow.modules.modules.interface import (
+    AUTHENTICATED,
+    DeclaredAPIView,
+    RequiresPermission,
+    contributing_permissions,
+)
+from orgflow.modules.organization import department_report, overview, services
 from orgflow.modules.organization.models import Branch, Department, Organization
 from orgflow.modules.organization.reference import reference
 from orgflow.modules.organization.selectors import branches, departments
@@ -703,3 +708,127 @@ class DepartmentReportExportView(_ReportView):
         response["Content-Disposition"] = f'attachment; filename="department-{report["month"]}.csv"'
         response["X-Content-Type-Options"] = "nosniff"
         return response
+
+
+# --- company overview ---------------------------------------------------------------------------
+
+_OverviewCard = inline_serializer(
+    "OverviewCard",
+    {
+        "key": serializers.CharField(),
+        "label": serializers.CharField(),
+        "value": serializers.CharField(allow_null=True, help_text="A number (decimal as text)."),
+        "unit": serializers.CharField(help_text="count, percent or money."),
+        "currency": serializers.CharField(),
+        "previous": serializers.CharField(allow_null=True),
+        "change": serializers.CharField(allow_null=True, help_text="value minus previous."),
+        "change_percent": serializers.CharField(allow_null=True),
+        "of": serializers.CharField(allow_null=True, help_text="The total the value is part of."),
+        "good": serializers.ChoiceField(choices=["up", "down", "none"]),
+        "trend": serializers.ListField(
+            child=serializers.CharField(allow_null=True),
+            allow_null=True,
+            help_text="Twelve monthly values, oldest first; null when the measure has no history.",
+        ),
+        "link": serializers.CharField(help_text="The detailed report, with the same filters."),
+    },
+)
+_OverviewSeries = inline_serializer(
+    "OverviewSeries",
+    {
+        "name": serializers.CharField(),
+        "values": serializers.ListField(child=serializers.FloatField(allow_null=True)),
+    },
+)
+_OverviewChart = inline_serializer(
+    "OverviewChart",
+    {
+        "type": serializers.ChoiceField(
+            choices=["bars", "stacked_bars", "columns", "line", "paired_bars"]
+        ),
+        "unit": serializers.CharField(help_text="count, percent or money."),
+        "currency": serializers.CharField(),
+        "categories": serializers.ListField(child=serializers.CharField()),
+        "series": _OverviewSeries.__class__(many=True),
+    },
+)
+_OverviewSection = inline_serializer(
+    "OverviewSection",
+    {
+        "id": serializers.CharField(),
+        "key": serializers.ChoiceField(choices=["people", "time", "money", "sales", "work"]),
+        "title": serializers.CharField(),
+        "chart": _OverviewChart,
+        "sentence": serializers.CharField(),
+        "link": serializers.CharField(),
+    },
+)
+_OverviewFilter = inline_serializer(
+    "OverviewFilter", {"id": serializers.UUIDField(), "name": serializers.CharField()}
+)
+_Overview = inline_serializer(
+    "CompanyOverview",
+    {
+        "period": inline_serializer(
+            "OverviewPeriod",
+            {
+                "key": serializers.ChoiceField(choices=["month", "quarter", "year", "custom"]),
+                "label": serializers.CharField(),
+                "from": serializers.DateField(),
+                "to": serializers.DateField(),
+            },
+        ),
+        "previous_period": inline_serializer(
+            "OverviewPreviousPeriod",
+            {"from": serializers.DateField(), "to": serializers.DateField()},
+        ),
+        "filters_applied": inline_serializer(
+            "OverviewFilters",
+            {
+                "branch": _OverviewFilter.__class__(allow_null=True),
+                "department": _OverviewFilter.__class__(allow_null=True),
+            },
+        ),
+        "cards": _OverviewCard.__class__(many=True),
+        "sections": _OverviewSection.__class__(many=True),
+        "unavailable": serializers.ListField(child=serializers.CharField()),
+    },
+)
+
+
+class CompanyOverviewView(_OrgView):
+    """Key figures and charts for leadership. Open to anyone who holds a report or overview right
+    of a module that is on; what each module adds follows that module's own right and scope."""
+
+    access = AUTHENTICATED
+
+    @extend_schema(
+        operation_id="companyOverview",
+        summary="Company overview: key figures with change and trend, and charts with a sentence",
+        parameters=params(
+            ("period", str, "month, quarter or year (default month)"),
+            ("from", str, "Start date YYYY-MM-DD (use with to; replaces period)"),
+            ("to", str, "End date YYYY-MM-DD"),
+            ("branch", str, "Only this office"),
+            ("department", str, "Only this department and the ones below it"),
+        ),
+        responses={
+            200: _Overview,
+            400: error_response("INVALID_FILTER"),
+            403: error_response("PERMISSION_DENIED"),
+            404: error_response("NOT_FOUND"),
+        },
+    )
+    def get(self, request: Request) -> Response:
+        found = query(request, {"period", "from", "to", "branch", "department"})
+        if not contributing_permissions(request.user):
+            raise PermissionDenied("You cannot open the company overview.")
+        branch_id = uuid_param(found, "branch")
+        department_id = uuid_param(found, "department")
+        return Response(
+            plain(
+                overview.build(
+                    request.user, found, branch_id=branch_id, department_id=department_id
+                )
+            )
+        )

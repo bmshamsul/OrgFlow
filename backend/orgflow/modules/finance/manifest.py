@@ -63,6 +63,11 @@ MANIFEST = ModuleManifest(
             label="See budgets",
         ),
         PermissionSpec(
+            "finance.budget_summary.view",
+            "See budget against spend totals by department.",
+            label="See budget totals",
+        ),
+        PermissionSpec(
             "finance.budget.manage",
             "Create budgets for the departments in reach and revise them.",
             label="Manage budgets",

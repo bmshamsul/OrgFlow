@@ -84,3 +84,15 @@ class FinanceConfig(AppConfig):
             feature="finance.expenses",
             order=50,
         )
+
+        from orgflow.modules.finance import overview
+        from orgflow.modules.modules.interface import register_overview_provider
+
+        register_overview_provider(
+            "finance",
+            "finance",
+            None,
+            overview.provider,
+            permissions=(overview.REPORT, overview.BUDGET_VIEW, overview.BUDGET_SUMMARY),
+            order=60,
+        )

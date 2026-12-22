@@ -937,6 +937,15 @@ export type CodeName = {
     name: string;
 };
 
+export type CompanyOverview = {
+    period: OverviewPeriod;
+    previous_period: OverviewPreviousPeriod;
+    filters_applied: OverviewFilters;
+    cards: Array<OverviewCard>;
+    sections: Array<OverviewSection>;
+    unavailable: Array<string>;
+};
+
 export type Conversation = {
     id: string;
     kind: string;
@@ -1635,6 +1644,13 @@ export type FormWrite = {
         [key: string]: unknown;
     }>;
 };
+
+/**
+ * * `up` - up
+ * * `down` - down
+ * * `none` - none
+ */
+export type GoodEnum = 'up' | 'down' | 'none';
 
 export type Grant = {
     permission: string;
@@ -2530,6 +2546,103 @@ export type OutstandingAdvancePage = {
  * * `fixed` - fixed
  */
 export type OvertimeMethodEnum = 'none' | 'basic_ratio' | 'fixed';
+
+export type OverviewCard = {
+    key: string;
+    label: string;
+    /**
+     * A number (decimal as text).
+     */
+    value: string | null;
+    /**
+     * count, percent or money.
+     */
+    unit: string;
+    currency: string;
+    previous: string | null;
+    /**
+     * value minus previous.
+     */
+    change: string | null;
+    change_percent: string | null;
+    /**
+     * The total the value is part of.
+     */
+    of: string | null;
+    good: GoodEnum;
+    /**
+     * Twelve monthly values, oldest first; null when the measure has no history.
+     */
+    trend: Array<string | null> | null;
+    /**
+     * The detailed report, with the same filters.
+     */
+    link: string;
+};
+
+export type OverviewChart = {
+    type: TypeEnum;
+    /**
+     * count, percent or money.
+     */
+    unit: string;
+    currency: string;
+    categories: Array<string>;
+    series: Array<OverviewSeries>;
+};
+
+export type OverviewFilter = {
+    id: string;
+    name: string;
+};
+
+export type OverviewFilters = {
+    branch: OverviewFilter | null;
+    department: OverviewFilter | null;
+};
+
+export type OverviewPeriod = {
+    key: OverviewPeriodKeyEnum;
+    label: string;
+    from: string;
+    to: string;
+};
+
+/**
+ * * `month` - month
+ * * `quarter` - quarter
+ * * `year` - year
+ * * `custom` - custom
+ */
+export type OverviewPeriodKeyEnum = 'month' | 'quarter' | 'year' | 'custom';
+
+export type OverviewPreviousPeriod = {
+    from: string;
+    to: string;
+};
+
+export type OverviewSection = {
+    chart: OverviewChart;
+    id: string;
+    key: OverviewSectionKeyEnum;
+    title: string;
+    sentence: string;
+    link: string;
+};
+
+/**
+ * * `people` - people
+ * * `time` - time
+ * * `money` - money
+ * * `sales` - sales
+ * * `work` - work
+ */
+export type OverviewSectionKeyEnum = 'people' | 'time' | 'money' | 'sales' | 'work';
+
+export type OverviewSeries = {
+    name: string;
+    values: Array<number | null>;
+};
 
 export type OwnContact = {
     personal_email: string;
@@ -4556,6 +4669,15 @@ export type TokenRequest = {
     password: string;
     device_label?: string;
 };
+
+/**
+ * * `bars` - bars
+ * * `stacked_bars` - stacked_bars
+ * * `columns` - columns
+ * * `line` - line
+ * * `paired_bars` - paired_bars
+ */
+export type TypeEnum = 'bars' | 'stacked_bars' | 'columns' | 'line' | 'paired_bars';
 
 /**
  * * `count` - count
@@ -15537,6 +15659,57 @@ export type PeopleReportEmployeesExportResponses = {
 };
 
 export type PeopleReportEmployeesExportResponse = PeopleReportEmployeesExportResponses[keyof PeopleReportEmployeesExportResponses];
+
+export type CompanyOverviewData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Only this office
+         */
+        branch?: string;
+        /**
+         * Only this department and the ones below it
+         */
+        department?: string;
+        /**
+         * Start date YYYY-MM-DD (use with to; replaces period)
+         */
+        from?: string;
+        /**
+         * month, quarter or year (default month)
+         */
+        period?: string;
+        /**
+         * End date YYYY-MM-DD
+         */
+        to?: string;
+    };
+    url: '/api/v1/reports/overview';
+};
+
+export type CompanyOverviewErrors = {
+    /**
+     * INVALID_FILTER
+     */
+    400: ErrorResponse;
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type CompanyOverviewError = CompanyOverviewErrors[keyof CompanyOverviewErrors];
+
+export type CompanyOverviewResponses = {
+    200: CompanyOverview;
+};
+
+export type CompanyOverviewResponse = CompanyOverviewResponses[keyof CompanyOverviewResponses];
 
 export type RequisitionsListData = {
     body?: never;

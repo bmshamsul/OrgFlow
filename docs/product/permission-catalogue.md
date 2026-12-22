@@ -142,6 +142,7 @@ Administrator only the installation-management baseline) and the demo levels of
 | `payroll.run.finalize` | Finalize payroll runs | Finalize payroll runs (locks them) and publish payslips. | organization | yes | Owner; Payroll Officer (organization) |
 | `payroll.payslip.view` | See others' payslips | See the payslips of the people in reach. Everyone sees their own without this right. | any | yes | Owner; Payroll Officer (organization) |
 | `payroll.report.view` | See payroll reports | See payroll reports for the people in reach. | any | yes | Owner; Payroll Officer (organization) |
+| `payroll.cost.view` | See total payroll cost | See total payroll cost by month, office and department; never individual pay. | any | no | Owner; Management (organization) |
 
 ## Requisitions (`requisitions`)
 
@@ -183,6 +184,7 @@ Administrator only the installation-management baseline) and the demo levels of
 | `finance.category.manage` | Manage expense categories | Manage expense categories and the amount above which a claim also goes to the department head. | organization | no | Owner; Finance Officer (organization) |
 | `finance.reimbursement.manage` | Pay expense claims | Pay approved expense claims of the people in reach and see unpaid ones. | any | no | Owner; Finance Officer (organization) |
 | `finance.budget.view` | See budgets | See the budgets of the departments in reach. | any | no | Owner; Department Head (department); Finance Officer (organization); Auditor (organization) |
+| `finance.budget_summary.view` | See budget totals | See budget against spend totals by department. | any | no | Owner; Management (organization); Auditor (organization) |
 | `finance.budget.manage` | Manage budgets | Create budgets for the departments in reach and revise them. | any | no | Owner; Finance Officer (organization) |
 | `finance.advance.create` | Ask for advances | Ask for advances for yourself. | any | no | Owner; Employee (own) |
 | `finance.advance.view` | See advances | See the advances of the people in reach. | any | no | Owner; Line Manager (reports); Department Head (department); Branch Manager (branch); Finance Officer (organization); Auditor (organization) |
@@ -556,7 +558,7 @@ Customers and vendors, and the quotations and invoices of their own and of their
 
 ### Management
 
-The whole organization, read only: people and the reports of every area except pay, private HR and budgets.
+The whole organization, read only: people and the reports of every area except individual pay and private HR. Sees total payroll cost and budget totals, and the company overview.
 
 | Right | Reach |
 |---|---|
@@ -574,6 +576,8 @@ The whole organization, read only: people and the reports of every area except p
 | See finance reports (`finance.report.view`) | organization |
 | See sales reports (`sales.report.view`) | organization |
 | See who read announcements (`announcements.report.view`) | organization |
+| See total payroll cost (`payroll.cost.view`) | organization |
+| See budget totals (`finance.budget_summary.view`) | organization |
 
 ### Auditor
 
@@ -604,6 +608,7 @@ Reads everything across the whole organization and changes nothing. No pay, no p
 | See expense claims (`finance.expense.view`) | organization |
 | See advances (`finance.advance.view`) | organization |
 | See budgets (`finance.budget.view`) | organization |
+| See budget totals (`finance.budget_summary.view`) | organization |
 | See finance reports (`finance.report.view`) | organization |
 | See customers and vendors (`sales.party.view`) | organization |
 | See quotations (`sales.quotation.view`) | organization |

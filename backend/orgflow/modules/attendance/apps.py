@@ -41,3 +41,15 @@ class AttendanceConfig(AppConfig):
             feature="attendance.reports",
             order=20,
         )
+
+        from orgflow.modules.attendance import overview
+        from orgflow.modules.modules.interface import register_overview_provider
+
+        register_overview_provider(
+            "attendance",
+            "attendance",
+            "attendance.reports",
+            overview.provider,
+            permissions=(overview.PERMISSION,),
+            order=20,
+        )

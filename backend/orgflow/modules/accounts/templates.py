@@ -53,6 +53,7 @@ AUDITOR_CODES: tuple[str, ...] = (
     "finance.expense.view",
     "finance.advance.view",
     "finance.budget.view",
+    "finance.budget_summary.view",
     "finance.report.view",
     "sales.party.view",
     "sales.quotation.view",
@@ -392,7 +393,8 @@ TEMPLATES: tuple[Template, ...] = (
         name="Management",
         description=(
             "The whole organization, read only: people and the reports of every area except "
-            "pay, private HR and budgets."
+            "individual pay and private HR. Sees total payroll cost and budget totals, and "
+            "the company overview."
         ),
         grants=(
             ("people.employee.view", "organization"),
@@ -409,6 +411,8 @@ TEMPLATES: tuple[Template, ...] = (
             ("finance.report.view", "organization"),
             ("sales.report.view", "organization"),
             ("announcements.report.view", "organization"),
+            ("payroll.cost.view", "organization"),
+            ("finance.budget_summary.view", "organization"),
         ),
     ),
     Template(

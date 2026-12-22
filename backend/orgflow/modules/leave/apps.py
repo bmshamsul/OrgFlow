@@ -92,3 +92,15 @@ class LeaveConfig(AppConfig):
             feature="leave.applications",
             order=30,
         )
+
+        from orgflow.modules.leave import overview
+        from orgflow.modules.modules.interface import register_overview_provider
+
+        register_overview_provider(
+            "leave",
+            "leave",
+            "leave.reports",
+            overview.provider,
+            permissions=(overview.PERMISSION,),
+            order=30,
+        )
