@@ -30,7 +30,7 @@ Office and Chittagong Sales Office) have a salary, so a run has **27 lines**. Pa
 | A2 | Add component "Mobile allowance", earning, fixed 500 | Saved; appears in the list |
 | A3 | Try to change "Unpaid leave" to an earning | Refused: per-unpaid-day components must be deductions |
 | A4 | Settings → Structures → open "Standard monthly", add "Mobile allowance" | Saved; the line shows 500 |
-| A5 | People → open Shirin Akter (E00031, Sales Executive, Chittagong) → Pay tab | Salary history with basic 45,000 and the structure; "Change salary" with a start date |
+| A5 | People → open Shirin Akter (E00031, Sales Executive, Chittagong) → Pay tab | Salary history with basic 45,000 and the structure; "Change salary" asks for a start date and a reason and sends the change for approval (see test-cases-access-security.md) |
 | A6 | Change Shirin's basic from the 1st of next month | New row with the new start date; the old row ends the day before |
 | A7 | People → open Jianguo Zhou (Chairman, China Head Office) → Pay tab | "No salary yet" (the China Head Office is not on this payroll) |
 
@@ -44,7 +44,7 @@ Office and Chittagong Sales Office) have a salary, so a run has **27 lines**. Pa
 | B4 | Recalculate, open Shirin's line | "Unpaid leave" deduction = basic ÷ working days of December, rounded to 2 decimals |
 | B5 | Add an adjustment for Shirin: bonus 3000, note "Year-end" | Line shows the bonus after recalculating; the note says the employee will see it |
 | B6 | The demo has no leave applications. As `dhaka.sales` (Mitu Das) apply for Unpaid leave of 2 days in December; as `sales.head` (Tanvir Ahmed, her manager) approve it; then, as `accounts`, open the December inputs | Mitu's unpaid days appear with a "Leave" source; a manual entry for the same person overrides it and the grid says so |
-| B7 | Finalize the run | Asks for confirmation; status "Finalized"; no more edits, adjustments or inputs for December |
+| B7 | Finalize the run as `shamsul` (the Owner; `accounts` calculated it, so she cannot finalize it: "A second person must do this step.") | Asks for confirmation; status "Finalized"; no more edits, adjustments or inputs for December |
 | B8 | Change a component amount after finalizing, open the finalized run again | Numbers unchanged (the finalized run keeps what it used) |
 | B9 | Publish payslips | Progress, then "Published"; the 27 staff get a notification "Your payslip for December 2026 is ready" (no amount in it); the 7 skipped people get none |
 
@@ -93,7 +93,7 @@ Prepare `inputs.csv` with a header row `code,unpaid,absent` and three rows: two 
 | E2 | `md` (Mingyu Chen) and `hr.head` (Arif Hossain) | Look for Payroll | No Payroll menu (payroll access is given only through a payroll access level; the HR Manager level has none) |
 | E3 | `admin` | Modules → Payroll; then try the Payroll pages | Can switch the module; sees no runs, salaries or payslips |
 | E4 | `admin` | Audit log, filter Payroll | Entries show "changed" with amounts hidden |
-| E5 | `accounts` | Change your own salary (Ruma Begum, E00024) | Allowed for now, recorded in the audit log as a security entry (open question for the PO) |
+| E5 | `accounts` | Ask for a change to your own salary (Ruma Begum, E00024) | Refused: "Nobody can ask for or approve a change to their own salary." (access step 1, see test-cases-access-security.md) |
 | E6 | `shamsul` (Owner) | Open Payroll, Runs, Reports | Everything is offered (the Owner holds every permission); there is no "My payslips" because the Owner has no employee record |
 
 ## F. Reports (sign in as `accounts`)

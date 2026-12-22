@@ -54,7 +54,7 @@ import {
 import { call, errorText, fieldErrors, useLoad, type Outcome } from "./api";
 import { loadAllPermissions } from "./data";
 import { flash, takeFlash } from "./flash";
-import { OWNER_KEY, can } from "./permissions";
+import { OWNER_KEY, can, isOwner } from "./permissions";
 
 // --- list ----------------------------------------------------------------------------------------
 
@@ -233,6 +233,13 @@ function RoleForm({
       failure.code === "PERMISSION_DENIED") &&
     grants.some((g) => g.permission === "people.employee.view_personal");
 
+  // A sensitive right can be given only by an Owner; taking one away is always allowed.
+  const sensitiveCodes = new Set(permissions.filter((p) => p.sensitive).map((p) => p.code));
+  const lockedRight = (code: string) =>
+    !isOwner(me) && sensitiveCodes.has(code) && !stored?.model.rights.has(code);
+  const rightLabel = (code: string, label: MessageKey) =>
+    lockedRight(code) ? `${t(label)} (${t("ownerOnlyGive")})` : t(label);
+
   const toggle = (code: string, on: boolean) => {
     const rights = new Set(model.rights);
     if (on) rights.add(code);
@@ -399,9 +406,9 @@ function RoleForm({
         {PEOPLE_ACTIONS.map((action) => (
           <CheckRow
             key={action.code}
-            label={t(action.label)}
+            label={rightLabel(action.code, action.label)}
             checked={!noPeople && model.rights.has(action.code)}
-            disabled={readOnly || noPeople}
+            disabled={readOnly || noPeople || lockedRight(action.code)}
             onChange={(on) => toggle(action.code, on)}
             testID={`right-${action.code}`}
           />
@@ -416,9 +423,9 @@ function RoleForm({
           {section.items.map((item) => (
             <CheckRow
               key={item.code}
-              label={t(item.label)}
+              label={rightLabel(item.code, item.label)}
               checked={model.rights.has(item.code)}
-              disabled={readOnly}
+              disabled={readOnly || lockedRight(item.code)}
               onChange={(on) => toggle(item.code, on)}
               testID={`right-${item.code}`}
             />

@@ -153,7 +153,6 @@
       "employee": false,
       "permissions": {
         "accounts.admin_role.assign": ["organization"],
-        "accounts.role.grant_sensitive": ["organization"],
         "accounts.role.manage": ["organization"],
         "accounts.role.view": ["organization"],
         "accounts.sensitive_access.view": ["organization"],
@@ -1020,6 +1019,7 @@
         "payroll.run.finalize": ["organization"],
         "payroll.run.process": ["organization"],
         "payroll.run.view": ["organization"],
+        "payroll.salary.approve": ["organization"],
         "payroll.salary.manage": ["organization"],
         "payroll.salary.view": ["organization"],
         "payroll.structure.manage": ["organization"],

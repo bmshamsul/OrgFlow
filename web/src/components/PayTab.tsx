@@ -2,6 +2,7 @@ import {
   payrollEmployeePayslips,
   payrollEmployeeSalaryAssign,
   payrollEmployeeSalaryHistory,
+  payrollSalaryChangesList,
   type Employee,
 } from "@orgflow/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -18,6 +19,7 @@ import {
   FilterSelect,
   IconButton,
   Loading,
+  Notice,
   SectionCard,
   TableWrap,
   TextField,
@@ -25,6 +27,7 @@ import {
   fieldError,
 } from "./ui";
 import { downloadFrom } from "./LeaveBits";
+import { ChangeCompare } from "../pages/PayrollSalaryChanges";
 import { formatDate } from "../format";
 import {
   as,
@@ -34,6 +37,7 @@ import {
   usePayStructures,
   usePayrollOn,
   type PaySalary,
+  type PaySalaryChange,
   type PayslipRow,
 } from "../payrollData";
 import { can } from "../permissions";
@@ -51,6 +55,7 @@ function SalaryForm({ employee, onClose }: { employee: Employee; onClose: () => 
   const [structureId, setStructureId] = useState("");
   const [basic, setBasic] = useState("");
   const [from, setFrom] = useState(today());
+  const [reason, setReason] = useState("");
   const [overrides, setOverrides] = useState<OverrideForm[]>([]);
   const structure = (structures.data ?? []).find((s) => s.id === structureId);
   const lineById = new Map((structure?.lines ?? []).map((l) => [l.component.id, l]));
@@ -63,6 +68,7 @@ function SalaryForm({ employee, onClose }: { employee: Employee; onClose: () => 
             structure_id: structureId,
             basic: basic.trim(),
             effective_from: from,
+            reason: reason.trim(),
             overrides: overrides
               .filter((o) => o.component_id && o.value.trim() !== "")
               .map((o) => {
@@ -125,6 +131,13 @@ function SalaryForm({ employee, onClose }: { employee: Employee; onClose: () => 
           hint={t("payEffectiveHint")}
           onChange={(event) => setFrom(event.target.value)}
           error={fieldError(save.error, "effective_from")}
+        />
+        <TextField
+          label={t("payReason")}
+          value={reason}
+          hint={t("payReasonHint")}
+          onChange={(event) => setReason(event.target.value)}
+          error={fieldError(save.error, "reason")}
         />
       </div>
       {overrides.length > 0 ? (
@@ -263,6 +276,18 @@ export function PayTab({ employee, active }: { employee: Employee; active: boole
       ),
     retry: false,
   });
+  const pending = useQuery({
+    enabled: seesSalary && active,
+    queryKey: ["payroll", "salary-changes", "employee", employee.id],
+    queryFn: () =>
+      call(
+        payrollSalaryChangesList({
+          query: { employee: employee.id, status: "pending", page_size: 1 },
+        }),
+      ).then((page) => as<PaySalaryChange[]>(page.results)),
+    retry: false,
+  });
+  const waiting = pending.data?.[0];
   const rows = history.data ?? [];
   const current = rows.find((r) => r.effective_to === null);
   const [failed, setFailed] = useState(false);
@@ -274,13 +299,25 @@ export function PayTab({ employee, active }: { employee: Employee; active: boole
           description={t("paySalaryDescription")}
           actions={
             mayManage ? (
-              <Button kind="primary" icon={WalletCards} onClick={() => setAssigning(true)}>
+              <Button
+                kind="primary"
+                icon={WalletCards}
+                disabled={Boolean(waiting)}
+                onClick={() => setAssigning(true)}
+              >
                 {current ? t("payChangeSalary") : t("payAssignSalary")}
               </Button>
             ) : undefined
           }
         >
           <ErrorBanner error={history.error} />
+          {waiting ? (
+            <Notice>
+              <strong>{t("payPendingChange")}.</strong>{" "}
+              {t("payPendingBody", { name: waiting.requested_by.name })}
+              <ChangeCompare change={waiting} />
+            </Notice>
+          ) : null}
           {history.isPending ? (
             <Loading />
           ) : current ? (

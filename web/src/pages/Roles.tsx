@@ -55,7 +55,7 @@ import {
   TextField,
   fieldError,
 } from "../components/ui";
-import { OWNER_KEY, can } from "../permissions";
+import { OWNER_KEY, can, isOwner } from "../permissions";
 import { useSession } from "../session";
 import { t, type MessageKey } from "../strings";
 import { NotFound } from "./Status";
@@ -210,6 +210,12 @@ export function RoleEditor() {
   };
 
   const permissionList = permissions.data ?? [];
+  // A sensitive right can be given only by an Owner; taking one away is always allowed.
+  const sensitiveCodes = new Set(permissionList.filter((p) => p.sensitive).map((p) => p.code));
+  const lockedRight = (code: string) =>
+    !isOwner(me) && sensitiveCodes.has(code) && !stored?.model.rights.has(code);
+  const rightLabel = (code: string, label: MessageKey) =>
+    lockedRight(code) ? `${t(label)} (${t("ownerOnlyGive")})` : t(label);
   const grants = toGrants(model, permissionList);
   const save = useMutation({
     mutationFn: () => {
@@ -406,9 +412,9 @@ export function RoleEditor() {
                 {PEOPLE_ACTIONS.map((action) => (
                   <Checkbox
                     key={action.code}
-                    label={t(action.label)}
+                    label={rightLabel(action.code, action.label)}
                     checked={!noPeople && model.rights.has(action.code)}
-                    disabled={readOnly || noPeople}
+                    disabled={readOnly || noPeople || lockedRight(action.code)}
                     onChange={(e) => toggle(action.code, e.target.checked)}
                   />
                 ))}
@@ -421,9 +427,9 @@ export function RoleEditor() {
                 {section.items.map((item) => (
                   <Checkbox
                     key={item.code}
-                    label={t(item.label)}
+                    label={rightLabel(item.code, item.label)}
                     checked={model.rights.has(item.code)}
-                    disabled={readOnly}
+                    disabled={readOnly || lockedRight(item.code)}
                     onChange={(e) => toggle(item.code, e.target.checked)}
                   />
                 ))}

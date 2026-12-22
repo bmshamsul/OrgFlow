@@ -22,6 +22,24 @@ urlpatterns = [
         name="payroll-employee-salary",
     ),
     path(
+        "payroll/salary-changes", api.SalaryChangeListView.as_view(), name="payroll-salary-changes"
+    ),
+    path(
+        "payroll/salary-changes/<str:change_id>/approve",
+        api.SalaryChangeApproveView.as_view(),
+        name="payroll-salary-change-approve",
+    ),
+    path(
+        "payroll/salary-changes/<str:change_id>/reject",
+        api.SalaryChangeRejectView.as_view(),
+        name="payroll-salary-change-reject",
+    ),
+    path(
+        "payroll/salary-changes/<str:change_id>/cancel",
+        api.SalaryChangeCancelView.as_view(),
+        name="payroll-salary-change-cancel",
+    ),
+    path(
         "payroll/employees/<str:employee_id>/payslips",
         api.EmployeePayslipsView.as_view(),
         name="payroll-employee-payslips",

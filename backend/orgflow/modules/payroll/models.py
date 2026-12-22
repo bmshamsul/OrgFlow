@@ -148,6 +148,49 @@ class EmployeeSalary(BaseModel):
         ]
 
 
+class SalaryChange(BaseModel):
+    """A proposed salary for one employee that a second person approves (maker-checker, access
+    step 1). Until it is approved nothing reads it: no payroll run uses it. ``proposed`` holds the
+    body of ``config.assign_salary`` (amounts as text), ``current`` the salary in force when it was
+    asked for. The amounts are sensitive (BR-56): the audit entries never record them."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Waiting for approval"
+        APPROVED = "approved", "Approved"
+        REJECTED = "rejected", "Rejected"
+        CANCELLED = "cancelled", "Withdrawn"
+
+    employee = models.ForeignKey(
+        "people.Employee", on_delete=models.PROTECT, related_name="salary_changes"
+    )
+    proposed = models.JSONField(default=dict)
+    current = models.JSONField(default=dict, blank=True)
+    effective_from = models.DateField()
+    reason = models.CharField(max_length=300)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    requested_by = models.ForeignKey("accounts.User", on_delete=models.PROTECT, related_name="+")
+    decided_by = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decision_note = models.CharField(max_length=500, blank=True, default="")
+
+    class Meta:
+        ordering = ("-created_at", "id")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["employee"],
+                condition=models.Q(status="pending"),
+                name="uniq_salarychange_one_pending",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status__in=["pending", "approved", "rejected", "cancelled"]),
+                name="chk_salarychange_status",
+            ),
+        ]
+        indexes = [models.Index(fields=["status", "created_at"], name="idx_salarychange_status")]
+
+
 class SalaryOverride(BaseModel):
     """An amount or percent for one employee that replaces the structure's value for a component
     (or adds the component when the structure does not list it)."""

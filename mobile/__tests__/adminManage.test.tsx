@@ -552,14 +552,32 @@ describe("access levels", () => {
     expect(await screen.findByDisplayValue("HR officer")).toBeTruthy();
   });
 
+  it("locks a sensitive right for someone who is not an Owner", async () => {
+    fake.permissions = [
+      {
+        code: "people.employee.view_personal",
+        module: "people",
+        description: "",
+        sensitive: true,
+        category: "business",
+        organization_only: false,
+      },
+    ];
+    await openArea("admin-roles");
+    await fireEvent.press(await screen.findByTestId("add-role"));
+    const box = await screen.findByTestId("right-people.employee.view_personal");
+    await waitFor(() => expect(box.props.accessibilityState.disabled).toBe(true));
+    expect(box.props.accessibilityLabel).toMatch(/Only an Owner can give this/);
+  });
+
   it("explains a refused sensitive right", async () => {
     await openArea("admin-roles");
     await fireEvent.press(await screen.findByTestId("add-role"));
     await fireEvent.press(await screen.findByTestId("template-hr"));
     await fireEvent.changeText(screen.getByTestId("role-name"), "HR officer");
-    fake.fail.set("POST /api/v1/roles", failure(403, "PERMISSION_DENIED", "Not allowed"));
+    fake.fail.set("POST /api/v1/roles", failure(403, "OWNER_REQUIRED", "Only an Owner"));
     await fireEvent.press(screen.getByTestId("role-save"));
-    expect(await screen.findByText(/not allowed to give sensitive rights/)).toBeTruthy();
+    expect(await screen.findByText(/Only an Owner can give rights to payroll/)).toBeTruthy();
   });
 
   it("edits an access level and keeps the rights the form does not show", async () => {

@@ -144,14 +144,17 @@ def _parse_grants(raw: Any) -> set[tuple[str, str]]:
     return grants
 
 
+class OwnerRequired(PermissionDenied):
+    code = "OWNER_REQUIRED"
+    default_message = "Only an Owner can give rights to payroll, private HR or finance data."
+
+
 def _check_grant_rights(actor: User, codes: set[str]) -> bool:
-    """Returns whether a sensitive permission is involved. Sensitive permissions need
-    ``accounts.role.grant_sensitive`` (6a R4); privileged ones need the actor to hold them."""
+    """Returns whether a sensitive permission is involved. Sensitive permissions are given only
+    by an Owner (access step 1, 2026-12-22; 6a R4); privileged ones need the actor to hold them."""
     sensitive = _sensitive_codes(codes)
-    if sensitive and not _holds_org(actor, "accounts.role.grant_sensitive"):
-        raise PermissionDenied(
-            "Granting sensitive permissions requires accounts.role.grant_sensitive."
-        )
+    if sensitive and not holds_owner(actor):
+        raise OwnerRequired()
     for code in codes & PRIVILEGED_PERMISSIONS:
         if not _holds_org(actor, code):
             raise PermissionDenied(f"Only a holder of {code} can grant it.")
@@ -258,8 +261,13 @@ def _update_role(role_id: uuid.UUID | str, data: Mapping[str, Any], actor: User)
     after_grants = before_grants
     if "grants" in data:
         after_grants = _parse_grants(data["grants"])
-        changed = {c for c, _ in after_grants ^ before_grants}
-        sensitive = _check_grant_rights(actor, changed) if changed else False
+        # Only added grants need the Owner; taking a sensitive permission away narrows.
+        added_codes = {c for c, _ in after_grants - before_grants}
+        sensitive = _check_grant_rights(actor, added_codes) if added_codes else False
+        if {c for c, _ in before_grants - after_grants} & _sensitive_codes(
+            c for c, _ in before_grants
+        ):
+            sensitive = True
         if role.assignments.exists() and _sensitive_codes(
             {c for c, _ in after_grants - before_grants}
         ):
@@ -376,16 +384,21 @@ def _target_refusal(actor: User, target: User) -> tuple[str, str] | None:
                 "owner_target",
                 "This account holds the Owner level; only an Owner can act on it.",
             )
-    needed: str | None = None
+    if held.filter(role__grants__permission__sensitive=True).exists():
+        # A sensitive level (payroll, private HR, finance) is Owner-only, also indirectly.
+        if not holds_owner(actor):
+            return (
+                "sensitive_target",
+                "This account holds rights to payroll, private HR or finance data; "
+                "only an Owner can act on it.",
+            )
     if held.filter(role__system_key=ADMINISTRATOR_KEY).exists():
-        needed = "accounts.admin_role.assign"
-    elif held.filter(role__grants__permission__sensitive=True).exists():
-        needed = "accounts.role.grant_sensitive"
-    if needed is not None and not _holds_org(actor, needed):
-        return (
-            "privileged_target",
-            f"This account holds privileged access; acting on it needs {needed}.",
-        )
+        if not _holds_org(actor, "accounts.admin_role.assign"):
+            return (
+                "privileged_target",
+                "This account holds privileged access; acting on it needs "
+                "accounts.admin_role.assign.",
+            )
     return None
 
 
@@ -394,8 +407,8 @@ def manageable_target(actor: User, target: User, action: str) -> Iterator[None]:
     """Wrap an action on another account (reset password, deactivate, sign out). Resetting the
     password of, deactivating or signing out a privileged account would let the caller take over
     or lock out that privilege, so it needs the same right as granting it: the Administrator
-    role needs ``accounts.admin_role.assign``, a role with sensitive permissions needs
-    ``accounts.role.grant_sensitive``, the Owner level needs the Owner level. Acting on one's own
+    role needs ``accounts.admin_role.assign``, a role with sensitive permissions and the Owner
+    level need the Owner level. Acting on one's own
     account is not an escalation. The check and the action share one transaction; a refusal is
     audited after it ends, so the entry is kept."""
     refusal = None
@@ -474,8 +487,9 @@ def _create_targets(assignment: UserRole, targets: list[tuple[str, uuid.UUID, bo
             ) from exc
 
 
-def _assignment_rights(actor: User, role: Role) -> bool:
-    """Who may assign or remove ``role`` (6 and 6a). Returns whether it is security-relevant."""
+def _assignment_rights(actor: User, role: Role, *, narrowing: bool = False) -> bool:
+    """Who may assign or remove ``role`` (6 and 6a). Returns whether it is security-relevant.
+    ``narrowing`` (taking a level away) never needs the Owner for a sensitive level."""
     require_org(actor, "accounts.user.assign_role")
     if role.system_key == OWNER_KEY:
         # The Owner level is given and taken away only by an Owner (PO decision 2026-12-19). An
@@ -488,12 +502,11 @@ def _assignment_rights(actor: User, role: Role) -> bool:
             "Assigning the Administrator role requires accounts.admin_role.assign."
         )
     codes = {c for c, _ in _grant_set(role)}
-    sensitive = _check_grant_rights(
-        actor,
-        codes - {"accounts.admin_role.assign", "accounts.role.grant_sensitive"}
-        if role.is_system
-        else codes,
-    )
+    if role.is_system:
+        codes = codes - {"accounts.admin_role.assign", "accounts.role.grant_sensitive"}
+    if narrowing:
+        return bool(_sensitive_codes(codes)) or role.is_system
+    sensitive = _check_grant_rights(actor, codes)
     return sensitive or role.is_system
 
 
@@ -634,11 +647,11 @@ def remove_assignment(assignment_id: uuid.UUID | str, *, actor: User) -> None:
 @transaction.atomic
 def _remove_assignment(assignment_id: uuid.UUID | str, *, actor: User) -> None:
     assignment = _assignment(assignment_id)
-    security = _assignment_rights(actor, assignment.role)
+    security = _assignment_rights(actor, assignment.role, narrowing=True)
     if assignment.role.system_key == OWNER_KEY:
         lock_owners()
         # The actor may have lost the Owner level while this call waited for the lock.
-        _assignment_rights(actor, assignment.role)
+        _assignment_rights(actor, assignment.role, narrowing=True)
         if assignment.user.is_active and active_owner_count(exclude_user=assignment.user_id) == 0:
             raise DependencyViolation(LAST_OWNER_MESSAGE)
     elif assignment.role.is_system:

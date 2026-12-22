@@ -48,6 +48,35 @@ export type PaySalary = {
   effective_to: string | null;
   overrides: PayOverride[];
 };
+export type PaySalaryChange = {
+  id: string;
+  employee: PayPerson;
+  status: "pending" | "approved" | "rejected" | "cancelled";
+  effective_from: string;
+  reason: string;
+  requested_by: { id: string; name: string };
+  requested_at: string;
+  decided_by: { id: string; name: string } | null;
+  decided_at: string | null;
+  decision_note: string;
+  current: {
+    structure?: { id: string; name: string };
+    basic?: string;
+    effective_from?: string;
+    overrides?: {
+      component: { id: string; code: string };
+      amount: string | null;
+      percent: string | null;
+    }[];
+  };
+  proposed: {
+    structure: { id: string; name: string } | null;
+    basic: string;
+    effective_from: string;
+    overrides: PayOverride[];
+  };
+  can: { approve: boolean; reject: boolean; cancel: boolean };
+};
 export type PayPerson = {
   id: string;
   employee_code: string;

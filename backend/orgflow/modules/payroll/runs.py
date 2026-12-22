@@ -34,6 +34,7 @@ from orgflow.modules.payroll.errors import (
     RunFinalized,
     RunNotCalculated,
     RunStale,
+    SamePerson,
     SelfPayroll,
 )
 from orgflow.modules.payroll.models import (
@@ -618,9 +619,10 @@ def finalize_run(
     confirm_own_line: bool = False,
     actor: Actor = SYSTEM_ACTOR,
 ) -> PayrollRun:
-    """Lock a calculated run. Whoever holds the permission may finalize a run they calculated; a run
-    that contains the finalizer's own salary line needs ``confirm_own_line`` (a second, explicit
-    confirmation), and the confirmation is recorded in the audit entry."""
+    """Lock a calculated run. The person who calculated it cannot finalize it (``SAME_PERSON``;
+    access step 1): a second holder of the finalize right does. A run that contains the
+    finalizer's own salary line also needs ``confirm_own_line`` (a second, explicit confirmation),
+    and the confirmation is recorded in the audit entry."""
     run = _locked(run_id)
     if run.status == PayrollRun.Status.FINALIZED:
         raise RunFinalized("This payroll run is already finalized.")
@@ -631,6 +633,8 @@ def finalize_run(
         raise RunNotCalculated()
     if run.stale:
         raise RunStale()
+    if getattr(user, "pk", None) and run.calculated_by_id == user.pk:
+        raise SamePerson("You calculated this run. A second person must finalize it.")
     own = bool(
         getattr(user, "employee_id", None)
         and RunLine.objects.filter(run=run, employee_id=user.employee_id).exists()

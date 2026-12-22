@@ -208,7 +208,9 @@ export const manageEn = {
     "Some rights of this access level apply to a narrower group than the people directory. Saving makes them follow the choice above.",
   createAccessLevel: "Create access level",
   sensitiveGrantRefused:
-    'You are not allowed to give sensitive rights such as "See personal contact details". Ask an administrator, or untick it.',
+    'Only an Owner can give rights to payroll, private HR or finance data, such as "See personal contact details". Ask an Owner, or untick it.',
+  ownerOnlyGive: "Only an Owner can give this.",
+  "error.OWNER_REQUIRED": "Only an Owner can give rights to payroll, private HR or finance data.",
   moduleConfigDescription:
     "Turn business areas on or off. Permissions still decide who can use them.",
   notAvailable: "Not available in this release",

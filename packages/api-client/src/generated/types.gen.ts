@@ -3238,6 +3238,45 @@ export type PayrollSalary = {
     effective_to: string | null;
 };
 
+export type PayrollSalaryChange = {
+    id: string;
+    employee: {
+        [key: string]: unknown;
+    };
+    status: string;
+    effective_from: string;
+    reason: string;
+    requested_by: {
+        [key: string]: unknown;
+    };
+    requested_at: string;
+    decided_by: {
+        [key: string]: unknown;
+    } | null;
+    decided_at: string | null;
+    decision_note: string;
+    current: {
+        [key: string]: unknown;
+    };
+    proposed: {
+        [key: string]: unknown;
+    };
+    can: {
+        [key: string]: unknown;
+    };
+};
+
+export type PayrollSalaryChangePage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<PayrollSalaryChange>;
+};
+
+export type PayrollSalaryDecision = {
+    note?: string;
+};
+
 export type PayrollSalaryPage = {
     count: number;
     page: number;
@@ -3258,6 +3297,7 @@ export type PayrollSalaryWrite = {
     structure_id: string;
     basic: string;
     effective_from: string;
+    reason: string;
     overrides?: Array<{
         [key: string]: unknown;
     }>;
@@ -12998,15 +13038,23 @@ export type PayrollEmployeeSalaryAssignErrors = {
      */
     400: ErrorResponse;
     /**
+     * OWN_SALARY
+     */
+    403: ErrorResponse;
+    /**
      * NOT_FOUND
      */
     404: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
 };
 
 export type PayrollEmployeeSalaryAssignError = PayrollEmployeeSalaryAssignErrors[keyof PayrollEmployeeSalaryAssignErrors];
 
 export type PayrollEmployeeSalaryAssignResponses = {
-    201: PayrollSalary;
+    202: PayrollSalaryChange;
 };
 
 export type PayrollEmployeeSalaryAssignResponse = PayrollEmployeeSalaryAssignResponses[keyof PayrollEmployeeSalaryAssignResponses];
@@ -14056,6 +14104,132 @@ export type PayrollSalariesListResponses = {
 };
 
 export type PayrollSalariesListResponse = PayrollSalariesListResponses[keyof PayrollSalariesListResponses];
+
+export type PayrollSalaryChangesListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Employee ID
+         */
+        employee?: string;
+        /**
+         * Only the changes you asked for
+         */
+        mine?: boolean;
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+        /**
+         * pending (default), approved, rejected, cancelled or all
+         */
+        status?: string;
+    };
+    url: '/api/v1/payroll/salary-changes';
+};
+
+export type PayrollSalaryChangesListResponses = {
+    200: PayrollSalaryChangePage;
+};
+
+export type PayrollSalaryChangesListResponse = PayrollSalaryChangesListResponses[keyof PayrollSalaryChangesListResponses];
+
+export type PayrollSalaryChangesApproveData = {
+    body?: PayrollSalaryDecision;
+    path: {
+        change_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/salary-changes/{change_id}/approve';
+};
+
+export type PayrollSalaryChangesApproveErrors = {
+    /**
+     * OWN_SALARY
+     */
+    403: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * SAME_PERSON or STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollSalaryChangesApproveError = PayrollSalaryChangesApproveErrors[keyof PayrollSalaryChangesApproveErrors];
+
+export type PayrollSalaryChangesApproveResponses = {
+    200: PayrollSalaryChange;
+};
+
+export type PayrollSalaryChangesApproveResponse = PayrollSalaryChangesApproveResponses[keyof PayrollSalaryChangesApproveResponses];
+
+export type PayrollSalaryChangesCancelData = {
+    body?: never;
+    path: {
+        change_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/salary-changes/{change_id}/cancel';
+};
+
+export type PayrollSalaryChangesCancelErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollSalaryChangesCancelError = PayrollSalaryChangesCancelErrors[keyof PayrollSalaryChangesCancelErrors];
+
+export type PayrollSalaryChangesCancelResponses = {
+    200: PayrollSalaryChange;
+};
+
+export type PayrollSalaryChangesCancelResponse = PayrollSalaryChangesCancelResponses[keyof PayrollSalaryChangesCancelResponses];
+
+export type PayrollSalaryChangesRejectData = {
+    body?: PayrollSalaryDecision;
+    path: {
+        change_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/salary-changes/{change_id}/reject';
+};
+
+export type PayrollSalaryChangesRejectErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * SAME_PERSON or STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollSalaryChangesRejectError = PayrollSalaryChangesRejectErrors[keyof PayrollSalaryChangesRejectErrors];
+
+export type PayrollSalaryChangesRejectResponses = {
+    200: PayrollSalaryChange;
+};
+
+export type PayrollSalaryChangesRejectResponse = PayrollSalaryChangesRejectResponses[keyof PayrollSalaryChangesRejectResponses];
 
 export type PayrollStructuresListData = {
     body?: never;

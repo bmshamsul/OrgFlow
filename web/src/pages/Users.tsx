@@ -75,6 +75,7 @@ import {
   useBranches,
   useDepartments,
   useRoles,
+  useSensitiveLevels,
 } from "../data";
 import { formatDateTime } from "../format";
 import { OWNER_KEY, can, isOwner } from "../permissions";
@@ -294,6 +295,7 @@ export function Assignments({ userId, self }: { userId: string; self: boolean })
     queryFn: () => call(roleAssignmentsList({ query: { user: userId, page_size: 100 } })),
   });
   const roles = useRoles(manage);
+  const lockedLevels = useSensitiveLevels(roles.data, owner);
   const departments = useDepartments();
   const branches = useBranches();
   const [roleId, setRoleId] = useState("");
@@ -517,7 +519,7 @@ export function Assignments({ userId, self }: { userId: string; self: boolean })
             label={t("accessLevelPick")}
             value={roleId}
             onChange={setRoleId}
-            options={roleOptions(roles.data, owner)}
+            options={roleOptions(roles.data, owner, lockedLevels)}
             placeholder={t("choose")}
           />
           <Button kind="primary" type="submit" icon={Plus} disabled={!roleId}>

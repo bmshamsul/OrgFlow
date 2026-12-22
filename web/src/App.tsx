@@ -53,6 +53,7 @@ import { MessagesPage, ReportedMessagesPage } from "./pages/Messages";
 import { PayrollHome } from "./pages/PayrollHome";
 import { PayrollImports } from "./pages/PayrollImports";
 import { PayrollInputs } from "./pages/PayrollInputs";
+import { PayrollSalaryChanges } from "./pages/PayrollSalaryChanges";
 import { PayrollReports } from "./pages/PayrollReports";
 import { PayrollRunPage, PayrollRuns } from "./pages/PayrollRuns";
 import { PayrollSettings } from "./pages/PayrollSettings";
@@ -117,6 +118,7 @@ function AppRoutes() {
         <Route path="payroll" element={<PayrollHome />} />
         <Route path="payroll/inputs" element={<PayrollInputs />} />
         <Route path="payroll/imports" element={<PayrollImports />} />
+        <Route path="payroll/salary-changes" element={<PayrollSalaryChanges />} />
         <Route path="payroll/runs" element={<PayrollRuns />} />
         <Route path="payroll/runs/:id" element={<PayrollRunPage />} />
         <Route path="payroll/reports" element={<PayrollReports />} />

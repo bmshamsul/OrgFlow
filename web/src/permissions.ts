@@ -70,7 +70,6 @@ export const MANAGEMENT_PERMISSIONS: readonly string[] = [
   "accounts.role.manage",
   "accounts.user.assign_role",
   "accounts.admin_role.assign",
-  "accounts.role.grant_sensitive",
   "accounts.sensitive_access.view",
   "modules.config.manage",
   "approvals.workflow.manage",

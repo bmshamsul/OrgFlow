@@ -378,10 +378,11 @@ def test_no_module_writes_a_secret_into_the_audit_log() -> None:
             "structure_id": str(c.target["pay_structure"].pk),
             "basic": "7777777.77",
             "effective_from": "2033-01-01",
+            "reason": "Review",
         },
         format="json",
     )
-    assert r.status_code == 201, r.content
+    assert r.status_code == 202, r.content
     secrets["basic salary"] = "7777777.77"
     run = pay_runs.create_run(2031, 4)
     pay_runs.add_adjustment(

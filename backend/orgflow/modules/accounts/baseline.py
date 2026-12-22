@@ -37,12 +37,11 @@ ADMINISTRATOR_BASELINE: tuple[str, ...] = (
     "accounts.user.reset_password",
     "accounts.user.link_employee",
     "accounts.session.revoke",
-    # Roles (f2: grant_sensitive is in the baseline)
+    # Roles (PO decision 2026-12-22: sensitive levels are Owner-only; grant_sensitive is not here)
     "accounts.role.view",
     "accounts.role.manage",
     "accounts.user.assign_role",
     "accounts.admin_role.assign",
-    "accounts.role.grant_sensitive",
     "accounts.sensitive_access.view",
     # Module configuration
     "modules.config.manage",
@@ -58,7 +57,11 @@ ADMINISTRATOR_BASELINE: tuple[str, ...] = (
 )
 
 # Permissions that may carry category "management". Same list as the baseline in Phase 1.
-MANAGEMENT_PERMISSIONS: frozenset[str] = frozenset(ADMINISTRATOR_BASELINE)
+# ``accounts.role.grant_sensitive`` stays a reviewed management permission but only the Owner
+# level holds it (access step 1, 2026-12-22).
+MANAGEMENT_PERMISSIONS: frozenset[str] = frozenset(ADMINISTRATOR_BASELINE) | {
+    "accounts.role.grant_sensitive"
+}
 
 # Holding one of these is required to put it into a role or assign a role that contains it, so
 # custom roles cannot spread the right to grant privileged access.
@@ -88,6 +91,7 @@ ORGANIZATION_ONLY: frozenset[str] = frozenset(
         "payroll.structure.manage",
         "payroll.run.process",
         "payroll.run.finalize",
+        "payroll.salary.approve",
         "payroll.import.manage",
         "requisitions.type.manage",
         "finance.category.manage",

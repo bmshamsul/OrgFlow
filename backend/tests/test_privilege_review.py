@@ -18,7 +18,7 @@ from orgflow.modules.modules.interface import (
     override,
 )
 from orgflow.modules.organization import interface as org
-from tests.authz_world import World, build_world, give, make_role
+from tests.authz_world import World, add_owner, build_world, give, make_role
 from tests.dummy_modules.manifests import AUTHZ_MANIFESTS
 
 pytestmark = pytest.mark.django_db
@@ -91,9 +91,11 @@ def test_helpdesk_cannot_act_on_a_holder_of_sensitive_permissions(w: World, busi
     give(w.users["alice"], make_role("Helpdesk", *HELPDESK))
     response = as_user(w.users["alice"]).post(f"{V}users/{w.users['carol'].pk}/reset-password")
     assert response.status_code == 403
-    # An administrator holds grant_sensitive and may.
+    # An administrator may not either: a level with sensitive rights is Owner-only, also here.
     admin = as_user(w.users["dan"])
-    assert admin.post(f"{V}users/{w.users['carol'].pk}/reset-password").status_code == 200
+    assert admin.post(f"{V}users/{w.users['carol'].pk}/reset-password").status_code == 403
+    owner = as_user(add_owner())
+    assert owner.post(f"{V}users/{w.users['carol'].pk}/reset-password").status_code == 200
 
 
 def test_a_holder_of_a_role_cannot_widen_it_but_may_narrow_it(w: World) -> None:

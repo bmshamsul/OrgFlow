@@ -45,6 +45,11 @@ RolePermission.objects.create(role=reader, permission=Permission.objects.get(cod
 password = hash_password(os.environ['E2E_PASSWORD'])
 operator = User.objects.create(email='operator@example.invalid', display_name='E2E Operator', password=password)
 UserRole.objects.create(user=operator, role=operator_role)
+# The built-in Owner level (access step 1): the only account that gives sensitive rights and the
+# second person who approves salary changes and finalizes payroll runs (the operator calculates).
+owner = User.objects.create(email='owner@example.invalid', display_name='E2E Owner', password=password)
+from orgflow.modules.accounts.roles import assign_owner_as_system
+assign_owner_as_system('owner@example.invalid')
 for email in ('revoked@example.invalid', 'deactivated@example.invalid', 'target@example.invalid'):
     user = User.objects.create(email=email, display_name=email.split('@')[0].title(), password=password)
     UserRole.objects.create(user=user, role=reader)
@@ -190,7 +195,7 @@ for email, name, levels, kind in (
 from orgflow.common import clock
 from orgflow.modules.jobs.models import Job
 Job.objects.create(task='files.purge_unlinked', module='files', status='failed', attempts=2, max_attempts=2, last_error='OperationalError: seeded failure for the journey', finished_at=clock.now())
-print('users: operator, revoked, deactivated, target, forced, deep, employee, manager, hr, hrrecords')
+print('users: operator, owner, revoked, deactivated, target, forced, deep, employee, manager, hr, hrrecords')
 "
 
 echo "== backend on :$API_PORT"

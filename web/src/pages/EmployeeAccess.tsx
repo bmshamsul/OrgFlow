@@ -31,7 +31,7 @@ import {
   TextField,
   fieldError,
 } from "../components/ui";
-import { roleOptions, useRoles } from "../data";
+import { roleOptions, useRoles, useSensitiveLevels } from "../data";
 import { can, isOwner } from "../permissions";
 import { useSession } from "../session";
 import { t } from "../strings";
@@ -41,7 +41,8 @@ import { Assignments } from "./Users";
 function LevelPicker({ value, onChange }: { value: string[]; onChange: (ids: string[]) => void }) {
   const { me } = useSession();
   const roles = useRoles();
-  const options = roleOptions(roles.data, isOwner(me));
+  const lockedLevels = useSensitiveLevels(roles.data, isOwner(me));
+  const options = roleOptions(roles.data, isOwner(me), lockedLevels);
   const names = new Map(options.map((o) => [o.value, o.label]));
   return (
     <div className="level-picker">

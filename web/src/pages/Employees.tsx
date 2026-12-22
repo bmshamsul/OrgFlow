@@ -99,6 +99,7 @@ import {
   useDepartments,
   useReferenceData,
   useRoles,
+  useSensitiveLevels,
 } from "../data";
 import { formatDate } from "../format";
 import {
@@ -346,6 +347,7 @@ function CreateFlow({ onAnother }: { onAnother: () => void }) {
   const queryClient = useQueryClient();
   const mayGiveAccess = can(me, "accounts.user.create") && can(me, "accounts.user.assign_role");
   const roles = useRoles(mayGiveAccess);
+  const lockedLevels = useSensitiveLevels(roles.data, isOwner(me));
   const hrFieldsOn = hrAllowed(me, "profiles", "hr.profile.update");
   const onboardingFields = useOnboardingFields(hrFieldsOn);
   const personalGroups = bySection(onboardingFields.data, "personal");
@@ -809,7 +811,7 @@ function CreateFlow({ onAnother }: { onAnother: () => void }) {
                     label={t("accessLevelPick")}
                     value={chosenRole}
                     onChange={setRoleId}
-                    options={roleOptions(roleList, isOwner(me))}
+                    options={roleOptions(roleList, isOwner(me), lockedLevels)}
                     placeholder={t("choose")}
                     hint={t("accessLevelPickHelp")}
                     error={problem.access_role}

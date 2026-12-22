@@ -21,6 +21,7 @@ import {
 } from "./fixtures";
 
 const OPERATOR = "operator@example.invalid";
+const OWNER = "owner@example.invalid";
 const run = Date.now().toString(36);
 
 test.describe.configure({ mode: "serial" });
@@ -2126,16 +2127,42 @@ test("salaries are assigned to two employees on their Pay tab", async ({ browser
     await dialog.getByLabel("Structure", { exact: true }).selectOption({ label: `Staff ${run}` });
     await dialog.getByLabel("Basic salary").fill(basic);
     await dialog.getByLabel("Effective from").fill("2020-01-01");
+    await dialog.getByLabel("Reason for the change").fill("First salary");
     await expectAccessible(page);
     await dialog.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(page.getByText("Salary saved")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Change salary" })).toBeVisible();
-    await expect(
-      page.getByText(new RegExp(`${Number(basic).toLocaleString("en")}\\.00`)).first(),
-    ).toBeVisible();
+    await expect(page.getByText(/Sent for approval/)).toBeVisible();
+    // Nothing counts yet: a second person approves it first.
+    await expect(page.getByText(/A salary change is waiting for approval/)).toBeVisible();
+    await expect(page.getByText("No salary yet").first()).toBeVisible();
     await expectAccessible(page);
   }
   await page.context().close();
+
+  // The Owner is the second person.
+  const approver = await signedInPage(browser, OWNER, problems);
+  await approver.goto("/payroll/salary-changes");
+  await expect(approver.getByRole("heading", { name: "Salary changes", level: 1 })).toBeVisible();
+  for (const who of [payA, payB]) {
+    await approver
+      .getByRole("button", { name: `Approve the salary change for ${who.name}` })
+      .click();
+    await expect(approver.getByText("Salary change approved").first()).toBeVisible();
+  }
+  await expectAccessible(approver);
+  await approver.context().close();
+
+  const check = await signedInPage(browser, OPERATOR, problems);
+  for (const [who, basic] of [
+    [payA, "60000"],
+    [payB, "40000"],
+  ] as const) {
+    await check.goto(`/employees/${who.id}?tab=pay`);
+    await expect(check.getByRole("button", { name: "Change salary" })).toBeVisible();
+    await expect(
+      check.getByText(new RegExp(`${Number(basic).toLocaleString("en")}\\.00`)).first(),
+    ).toBeVisible();
+  }
+  await check.context().close();
 });
 
 test("a manual unpaid day is entered on the inputs page", async ({ browser, problems }) => {
@@ -2270,23 +2297,29 @@ test("a run is calculated, reviewed, adjusted with a bonus and finalized", async
   await page.getByRole("tab", { name: "Pay lines" }).click();
   await expect(page.getByRole("row", { name: new RegExp(payA.name) })).toContainText("89,000.00");
 
-  // Finalizing asks first, then locks the run.
-  await page.getByRole("button", { name: "Finalize run" }).click();
-  const confirm = page.getByRole("dialog");
+  // The person who calculated a run cannot finalize it: the Owner does, asked first.
+  await page.context().close();
+  const finalizer = await signedInPage(browser, OWNER, problems);
+  await finalizer.goto(payRunUrl);
+  await finalizer.getByRole("button", { name: "Finalize run" }).click();
+  const confirm = finalizer.getByRole("dialog");
   await expect(confirm.getByText(/Finalizing locks this run/)).toBeVisible();
-  await expectAccessible(page);
+  await expectAccessible(finalizer);
   await confirm.getByRole("button", { name: "Finalize run" }).click();
-  await expect(page.getByText("Run finalized")).toBeVisible();
-  await expect(page.getByText(/Payslips are not published yet/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Recalculate" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Discard run" })).toHaveCount(0);
-  await expectAccessible(page);
+  await expect(finalizer.getByText("Run finalized")).toBeVisible();
+  await expect(finalizer.getByText(/Payslips are not published yet/)).toBeVisible();
+  await expect(finalizer.getByRole("button", { name: "Recalculate" })).toHaveCount(0);
+  await expect(finalizer.getByRole("button", { name: "Discard run" })).toHaveCount(0);
+  await expectAccessible(finalizer);
+
+  await finalizer.context().close();
+  const page2 = await signedInPage(browser, OPERATOR, problems);
 
   // A final month cannot take inputs any more.
-  await goTo(page, "Payroll inputs");
-  await page.getByRole("button", { name: "Previous month" }).click();
-  await expect(page.getByText(/This month is finalized/)).toBeVisible();
-  await page.context().close();
+  await goTo(page2, "Payroll inputs");
+  await page2.getByRole("button", { name: "Previous month" }).click();
+  await expect(page2.getByText(/This month is finalized/)).toBeVisible();
+  await page2.context().close();
 });
 
 test("the payslips are published and the employee downloads hers", async ({

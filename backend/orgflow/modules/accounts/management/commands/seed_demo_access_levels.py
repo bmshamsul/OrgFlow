@@ -6,6 +6,8 @@ reads the levels and accounts of ``seed_demo_company`` and adds, for permissions
 ``--prefix`` (default ``sales.``), what is missing: levels that do not exist, their grants, and the
 level assignments of existing demo accounts. Nothing is removed or changed; running it twice changes
 nothing the second time. The Administrator is never given business permissions.
+``payroll.salary.approve`` is in no demo level (only the Owner holds it), so
+``--prefix payroll.salary.`` adds nothing for it.
 """
 
 from typing import Any

@@ -547,11 +547,15 @@ describe("access levels: personal contact right", () => {
     );
     renderApp("/roles/new");
     fireEvent.click(await screen.findByLabelText(/^HR officer/));
-    expect(screen.getByLabelText("See personal contact details")).toHaveProperty("checked", true);
+    // Not an Owner: the right is locked with a note, and the server decides.
+    const box = screen.getByLabelText(/See personal contact details/);
+    expect(box).toHaveProperty("checked", true);
+    expect(box).toHaveProperty("disabled", true);
+    expect(screen.getByText(/Only an Owner can give this/)).toBeTruthy();
     expect(screen.getByRole("status").textContent).toContain("see their personal email and phone");
     fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "HR" } });
     fireEvent.click(screen.getByRole("button", { name: "Create access level" }));
-    expect(await screen.findByText(/not allowed to give sensitive rights/)).toBeTruthy();
+    expect(await screen.findByText(/Only an Owner can give rights to payroll/)).toBeTruthy();
     expect(body!.grants).toContainEqual({
       permission: "people.employee.view_personal",
       scope: "organization",

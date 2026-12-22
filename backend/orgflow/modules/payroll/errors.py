@@ -30,3 +30,13 @@ class SelfPayroll(PermissionDenied):
     default_message = (
         "This run contains your own salary. Confirm explicitly that you finalize it knowingly."
     )
+
+
+class OwnSalary(PermissionDenied):
+    code = "OWN_SALARY"
+    default_message = "Nobody can ask for or approve a change to their own salary."
+
+
+class SamePerson(Conflict):
+    code = "SAME_PERSON"
+    default_message = "A second person must do this step."

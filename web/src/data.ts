@@ -237,10 +237,45 @@ export function timezoneOptions(zones: string[] | undefined): ComboOption[] {
 }
 
 /** The Owner level is offered only to an Owner (``allowOwner``); the server enforces it too. */
-export const roleOptions = (roles: Role[] | undefined, allowOwner = false): ComboOption[] =>
+export const roleOptions = (
+  roles: Role[] | undefined,
+  allowOwner = false,
+  /** Level ids that hold a sensitive right: only an Owner may give them (the server decides). */
+  sensitiveLevels: ReadonlySet<string> = new Set(),
+): ComboOption[] =>
   (roles ?? [])
     .filter((r) => r.is_active && (allowOwner || r.system_key !== "owner"))
-    .map((r) => ({ value: r.id, label: r.name, detail: r.description || undefined }));
+    .map((r) => {
+      const locked = !allowOwner && sensitiveLevels.has(r.id);
+      return {
+        value: r.id,
+        label: r.name,
+        detail: locked ? t("ownerOnlyGive") : r.description || undefined,
+        disabled: locked,
+      };
+    });
+
+/** Ids of the levels that hold at least one sensitive permission. */
+export function sensitiveLevelIds(
+  roles: Role[] | undefined,
+  permissions: readonly Permission[] | undefined,
+): Set<string> {
+  const sensitive = new Set((permissions ?? []).filter((p) => p.sensitive).map((p) => p.code));
+  return new Set(
+    (roles ?? []).filter((r) => r.grants.some((g) => sensitive.has(g.permission))).map((r) => r.id),
+  );
+}
+
+/** Loads the permission list once for the lock notes (only needed by someone who is not an Owner). */
+export function useSensitiveLevels(roles: Role[] | undefined, owner: boolean): Set<string> {
+  const permissions = useQuery({
+    enabled: !owner,
+    queryKey: ["permissions"],
+    queryFn: loadAllPermissions,
+    staleTime: 5 * 60_000,
+  });
+  return useMemo(() => sensitiveLevelIds(roles, permissions.data), [roles, permissions.data]);
+}
 
 export const branchOptions = (branches: Branch[] | undefined): ComboOption[] =>
   (branches ?? [])

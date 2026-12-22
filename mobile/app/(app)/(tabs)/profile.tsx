@@ -39,6 +39,7 @@ import {
   SlidersHorizontal,
   UserCog,
   Users,
+  Wallet,
 } from "lucide-react-native";
 import { router } from "expo-router";
 import { StyleSheet, View } from "react-native";
@@ -347,6 +348,15 @@ export default function Profile() {
                 subtitle={t("payStructuresHint")}
                 onPress={() => router.push("/payroll/structures")}
                 testID="open-payroll-structures"
+              />
+            ) : null}
+            {payroll.salaryChanges ? (
+              <ListRow
+                icon={Wallet}
+                title={t("payScEntry")}
+                subtitle={t("payScEntryHint")}
+                onPress={() => router.push("/payroll/salary-changes")}
+                testID="open-payroll-salary-changes"
               />
             ) : null}
             {payroll.imports ? (

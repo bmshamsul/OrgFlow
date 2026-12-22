@@ -1322,9 +1322,24 @@ MATRIX: dict[tuple[str, str], Spec] = {
             "structure_id": str(c.target["pay_structure"].pk),
             "basic": "1000",
             "effective_from": "2032-01-01",
+            "reason": "Matrix check",
         },
-        ok=201,
+        ok=202,
         writes=True,
+    ),
+    ("GET", "api/v1/payroll/salary-changes"): Spec(
+        "authenticated", path=lambda c, i: V + "payroll/salary-changes"
+    ),
+    ("POST", "api/v1/payroll/salary-changes/<str:change_id>/approve"): Spec(
+        "skip",
+        reason="needs a pending change and a second person; tests/test_salary_changes.py covers "
+        "the matrix (permission, scope, requester, own salary)",
+    ),
+    ("POST", "api/v1/payroll/salary-changes/<str:change_id>/reject"): Spec(
+        "skip", reason="see the approve route: tests/test_salary_changes.py"
+    ),
+    ("POST", "api/v1/payroll/salary-changes/<str:change_id>/cancel"): Spec(
+        "skip", reason="only the requester may withdraw: tests/test_salary_changes.py"
     ),
     ("GET", "api/v1/payroll/runs"): Spec(
         "org", "payroll.run.view", path=lambda c, i: V + "payroll/runs"

@@ -17,7 +17,7 @@ export const PEOPLE_ACTIONS = [
   { code: "people.employee.update", label: "canEditEmployees" },
   { code: "people.employee.transfer", label: "canTransferEmployees" },
   { code: "people.employee.deactivate", label: "canDeactivateEmployees" },
-  // Sensitive: the server lets only holders of accounts.role.grant_sensitive give it.
+  // Sensitive: the server lets only an Owner give it.
   { code: "people.employee.view_personal", label: "canSeePersonalContact" },
 ] as const satisfies readonly { code: string; label: MessageKey }[];
 

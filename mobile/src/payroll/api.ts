@@ -11,6 +11,7 @@ import {
   payrollRunLines,
   payrollRunsGet,
   payrollRunsList,
+  payrollSalaryChangesList,
   payrollStructuresList,
 } from "@orgflow/api-client";
 
@@ -25,6 +26,7 @@ import type {
   Payslip,
   Run,
   Salary,
+  SalaryChange,
   Structure,
 } from "./model";
 
@@ -50,6 +52,18 @@ export const loadEmployeePayslips = (employeeId: string, page: number) =>
 
 export const loadRuns = (page: number) =>
   payCall<Page<Run>>(payrollRunsList({ query: { page, page_size: PAGE_SIZE } }));
+
+export const loadSalaryChanges = (status: string, page: number, employeeId?: string) =>
+  payCall<Page<SalaryChange>>(
+    payrollSalaryChangesList({
+      query: {
+        status,
+        page,
+        page_size: PAGE_SIZE,
+        ...(employeeId ? { employee: employeeId } : {}),
+      },
+    }),
+  );
 
 export const loadRun = (runId: string) => payCall<Run>(payrollRunsGet({ path: { run_id: runId } }));
 

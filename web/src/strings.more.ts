@@ -350,6 +350,8 @@ export const more = {
   canSeePersonalContact: "See personal contact details",
   summarySeePersonal: "see their personal email and phone",
   sensitiveGrantRefused:
-    'You are not allowed to give sensitive rights such as "See personal contact details". Ask an administrator, or untick it.',
+    'Only an Owner can give rights to payroll, private HR or finance data, such as "See personal contact details". Ask an Owner, or untick it.',
+  ownerOnlyGive: "Only an Owner can give this.",
+  "error.OWNER_REQUIRED": "Only an Owner can give rights to payroll, private HR or finance data.",
   "error.FORBIDDEN": "You do not have permission to do this.",
 } as const;

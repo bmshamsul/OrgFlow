@@ -40,7 +40,7 @@ from orgflow.modules.modules.interface import (
 )
 from orgflow.modules.organization import interface as org
 from orgflow.modules.people import interface as people
-from tests.authz_world import World, build_world, give, ids, make_role
+from tests.authz_world import World, add_owner, build_world, give, ids, make_role
 from tests.dummy_modules.manifests import AUTHZ_MANIFESTS
 
 pytestmark = pytest.mark.django_db
@@ -533,7 +533,7 @@ def test_sensitive_grants_need_grant_sensitive(w: World) -> None:
         ("accounts.user.assign_role", "organization"),
     )
     give(w.users["bob"], manager)
-    with pytest.raises(PermissionDenied, match="grant_sensitive"):
+    with pytest.raises(PermissionDenied, match="Only an Owner"):
         svc.create_role(
             {"name": "Payroll", "grants": [{"permission": PAY, "scope": "organization"}]},
             actor=w.fresh("bob"),
@@ -548,14 +548,23 @@ def test_sensitive_grants_need_grant_sensitive(w: World) -> None:
             {"grants": [{"permission": PAY, "scope": "organization"}]},
             actor=w.fresh("bob"),
         )
+    # The Administrator cannot give sensitive rights either; only an Owner can.
+    with pytest.raises(PermissionDenied, match="Only an Owner"):
+        svc.create_role(
+            {"name": "Payroll Officer", "grants": [{"permission": PAY, "scope": "organization"}]},
+            actor=w.fresh("dan"),
+        )
+    owner = add_owner()
     payroll = svc.create_role(
         {"name": "Payroll Officer", "grants": [{"permission": PAY, "scope": "organization"}]},
-        actor=w.fresh("dan"),
+        actor=owner,
     )
     with pytest.raises(PermissionDenied):
         svc.assign_role(w.users["carol"].pk, payroll.pk, actor=w.fresh("bob"))
+    with pytest.raises(PermissionDenied, match="Only an Owner"):
+        svc.assign_role(w.users["carol"].pk, payroll.pk, actor=w.fresh("dan"))
     before = security_entries().count()
-    svc.assign_role(w.users["carol"].pk, payroll.pk, actor=w.fresh("dan"))
+    svc.assign_role(w.users["carol"].pk, payroll.pk, actor=owner)
     assert security_entries().count() == before + 1
     assert security_entries().filter(action="role.create").count() == 1
 
@@ -576,14 +585,16 @@ def test_privileged_permissions_need_to_be_held(w: World) -> None:
 
 
 def test_second_admin_assigns_business_role_union_and_removal(w: World) -> None:
+    owner = add_owner()
     payroll = svc.create_role(
         {"name": "Payroll Officer", "grants": [{"permission": PAY, "scope": "organization"}]},
-        actor=w.fresh("dan"),
+        actor=owner,
     )
     with pytest.raises(PermissionDenied):
         svc.assign_role(w.users["dan"].pk, payroll.pk, actor=w.fresh("dan"))
-    assignment = svc.assign_role(w.users["dan"].pk, payroll.pk, actor=w.fresh("fay"))
+    assignment = svc.assign_role(w.users["dan"].pk, payroll.pk, actor=owner)
     assert w.scope("dan", PAY).all and w.scope("dan", "accounts.user.create").all
+    # Taking a sensitive level away narrows: an administrator may do it.
     svc.remove_assignment(assignment.pk, actor=w.fresh("fay"))
     assert w.scope("dan", PAY).empty and w.scope("dan", "accounts.user.create").all
 
@@ -638,7 +649,11 @@ def test_management_permission_must_be_on_the_reviewed_list() -> None:
         "rogue.thing.manage is marked management but is not on the reviewed management list"
     ]
     assert management_problems(current().registry) == []
-    assert MANAGEMENT_PERMISSIONS == frozenset(ADMINISTRATOR_BASELINE)
+    # grant_sensitive stays a reviewed management permission, but only the Owner level holds it.
+    assert MANAGEMENT_PERMISSIONS == frozenset(ADMINISTRATOR_BASELINE) | {
+        "accounts.role.grant_sensitive"
+    }
+    assert "accounts.role.grant_sensitive" not in ADMINISTRATOR_BASELINE
 
 
 def test_startup_fails_with_a_bad_management_permission() -> None:

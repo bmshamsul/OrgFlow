@@ -263,6 +263,8 @@ LEVELS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             ("attendance.report.view", "organization"),
         ),
     ),
+    # payroll.salary.approve is deliberately in no level: the Owner holds it automatically (access
+    # step 1, 2026-12-22), so a salary asked for by the Payroll Officer is approved by an Owner.
     "Payroll Officer": (
         "Runs payroll for the whole organization: salaries, inputs, imports, runs and reports.",
         (

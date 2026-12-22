@@ -41,6 +41,11 @@ MANIFEST = ModuleManifest(
             sensitive=True,
         ),
         PermissionSpec(
+            "payroll.salary.approve",
+            "Approve or reject salary changes asked for by someone else.",
+            sensitive=True,
+        ),
+        PermissionSpec(
             "payroll.input.manage",
             "Enter and review attendance inputs (days, absences, overtime) for payroll.",
             sensitive=True,

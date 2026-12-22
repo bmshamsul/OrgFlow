@@ -124,6 +124,28 @@ export const inputRow = (code: string, name: string, extra: Json = {}): Json => 
   ...extra,
 });
 
+export const salaryChange = (id: string, extra: Json = {}): Json => ({
+  id,
+  employee: { id: "e5", employee_code: "E00005", full_name: "Nadia Islam" },
+  status: "pending",
+  effective_from: "2026-12-01",
+  reason: "Annual review",
+  requested_by: { id: "u2", name: "Mina Hr" },
+  requested_at: "2026-11-20T08:00:00Z",
+  decided_by: null,
+  decided_at: null,
+  decision_note: "",
+  current: { structure: { id: "st1", name: "Staff" }, basic: "50000.00" },
+  proposed: {
+    structure: { id: "st1", name: "Staff" },
+    basic: "55000.00",
+    effective_from: "2026-12-01",
+    overrides: [],
+  },
+  can: { approve: true, reject: true, cancel: false },
+  ...extra,
+});
+
 export const salary = (id: string, extra: Json = {}): Json => ({
   id,
   employee_id: "e5",
@@ -145,6 +167,7 @@ export type PayrollFake = {
   /** Status of the month the inputs belong to. */
   period: string;
   salaryHistory: Json[];
+  salaryChanges: Json[];
   components: Json[];
   structures: Json[];
   imports: Json[];
@@ -163,6 +186,7 @@ export function installPayroll(server: FakeServer): PayrollFake {
     inputs: [],
     period: "open",
     salaryHistory: [],
+    salaryChanges: [],
     components: [],
     structures: [],
     imports: [],
@@ -195,6 +219,7 @@ export function installPayroll(server: FakeServer): PayrollFake {
         return { status: 200, body: page(fake.employeePayslips) };
       if (parts[0] === "employees" && parts[2] === "salary")
         return { status: 200, body: fake.salaryHistory };
+      if (url === "salary-changes") return { status: 200, body: page(fake.salaryChanges) };
       if (parts[0] === "payslips" && parts[2] === "download")
         return { status: 200, body: "%PDF-1.4" };
       if (parts[0] === "payslips") {
@@ -266,7 +291,16 @@ export function installPayroll(server: FakeServer): PayrollFake {
         return { status: 202, body: fake.runDetail };
       if (parts[0] === "employees" && parts[2] === "salary") {
         counter += 1;
-        return { status: 201, body: salary(`new-${counter}`, { basic: body.basic }) };
+        return {
+          status: 202,
+          body: salaryChange(`change-${counter}`, { reason: body.reason }),
+        };
+      }
+      if (parts[0] === "salary-changes") {
+        const status = { approve: "approved", reject: "rejected", cancel: "cancelled" }[
+          parts[2] ?? ""
+        ];
+        return { status: 200, body: salaryChange(String(parts[1]), { status }) };
       }
       if (url === "components") {
         counter += 1;

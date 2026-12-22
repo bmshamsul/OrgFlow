@@ -56,7 +56,8 @@ import {
 } from "../ui";
 import { call, errorText, fieldErrors, useLoad, type Outcome } from "./api";
 import { branchOptions, departmentOptions, useBranches, useDepartments, useRoles } from "./data";
-import { OWNER_KEY, adminAccess, isOwner, offerableLevels } from "./permissions";
+import { levelOptions, useSensitiveLevels } from "./levels";
+import { OWNER_KEY, adminAccess, isOwner } from "./permissions";
 import { FormSheet } from "./QuickCreate";
 
 export function AccessTab({
@@ -83,6 +84,7 @@ export function AccessTab({
   const [issued, setIssued] = useState<{ title: string; password: string } | null>(null);
   const [pending, setPending] = useState<"reset" | "deactivate" | null>(null);
   const roles = useRoles(access.assignLevel || access.viewAccess);
+  const lockedLevels = useSensitiveLevels(roles.data, me);
   const account = useLoad(
     () => call(usersGet({ path: { user_id: userId ?? "" } })),
     `user-${userId}`,
@@ -210,9 +212,7 @@ export function AccessTab({
             <Picker
               visible={pickLevel}
               title={t("accessLevelPick")}
-              options={offerableLevels(roles.data, me)
-                .filter((r) => !levels.includes(r.id))
-                .map((r) => ({ key: r.id, label: r.name, detail: r.description || undefined }))}
+              options={levelOptions(roles.data, me, lockedLevels, levels)}
               selected={null}
               onClose={() => setPickLevel(false)}
               onSelect={(key) => {
@@ -351,6 +351,7 @@ export function Assignments({
     return result.ok ? { ok: true as const, data: result.data.results } : result;
   }, `assignments-${userId}`);
   const roles = useRoles(manage);
+  const lockedLevels = useSensitiveLevels(roles.data, me);
   const departments = useDepartments(manage);
   const branches = useBranches(manage);
   const [pickLevel, setPickLevel] = useState(false);
@@ -480,11 +481,7 @@ export function Assignments({
       <Picker
         visible={pickLevel}
         title={t("accessLevelPick")}
-        options={offerableLevels(roles.data, me).map((r) => ({
-          key: r.id,
-          label: r.name,
-          detail: r.description || undefined,
-        }))}
+        options={levelOptions(roles.data, me, lockedLevels)}
         selected={null}
         onClose={() => setPickLevel(false)}
         onSelect={(key) => {

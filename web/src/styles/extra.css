@@ -69,6 +69,10 @@
 .combo-option-active {
   background: var(--surface-muted);
 }
+.combo-option-disabled {
+  color: var(--text-secondary);
+  cursor: not-allowed;
+}
 .combo-option-selected {
   color: var(--primary-hover);
   font-weight: 600;

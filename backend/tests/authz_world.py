@@ -78,6 +78,15 @@ def build_world() -> World:
     return World(d, b, e, users)
 
 
+def add_owner(email: str = "owen@example.invalid") -> User:
+    """An account holding the built-in Owner level (the only one who gives sensitive rights)."""
+    from orgflow.modules.accounts.authorization import owner_role
+
+    user = User.objects.create(email=email, password=hash_password("x" * 20))
+    UserRole.objects.create(user=user, role=owner_role())
+    return user
+
+
 def make_role(name: str, *grants: tuple[str, str]) -> Role:
     role = Role.objects.create(name=name)
     for code, scope in grants:

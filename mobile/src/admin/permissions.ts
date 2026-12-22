@@ -31,6 +31,17 @@ export function offerableLevels(roles: Role[] | null | undefined, me: Me | null)
   return (roles ?? []).filter((r) => r.is_active && (owner || r.system_key !== OWNER_KEY));
 }
 
+/** Ids of the levels that hold a sensitive right: only an Owner may give those (usability only). */
+export function sensitiveLevelIds(
+  roles: Role[] | null | undefined,
+  permissions: readonly { code: string; sensitive: boolean }[] | null | undefined,
+): Set<string> {
+  const sensitive = new Set((permissions ?? []).filter((p) => p.sensitive).map((p) => p.code));
+  return new Set(
+    (roles ?? []).filter((r) => r.grants.some((g) => sensitive.has(g.permission))).map((r) => r.id),
+  );
+}
+
 export function canEverywhere(me: Me | null, permission: string): boolean {
   return Boolean(me?.permissions[permission]?.includes("organization"));
 }
@@ -131,7 +142,6 @@ export const MANAGEMENT_PERMISSIONS: readonly string[] = [
   "accounts.role.manage",
   "accounts.user.assign_role",
   "accounts.admin_role.assign",
-  "accounts.role.grant_sensitive",
   "accounts.sensitive_access.view",
   "modules.config.manage",
   "approvals.workflow.manage",

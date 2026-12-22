@@ -164,6 +164,26 @@ export type Salary = {
   overrides: SalaryOverride[];
 };
 
+export type SalaryChange = {
+  id: string;
+  employee: { id: string; employee_code: string; full_name: string };
+  status: "pending" | "approved" | "rejected" | "cancelled";
+  effective_from: string;
+  reason: string;
+  requested_by: { id: string; name: string };
+  requested_at: string;
+  decided_by: { id: string; name: string } | null;
+  decision_note: string;
+  current: { structure?: { id: string; name: string }; basic?: string };
+  proposed: {
+    structure: { id: string; name: string } | null;
+    basic: string;
+    effective_from: string;
+    overrides: SalaryOverride[];
+  };
+  can: { approve: boolean; reject: boolean; cancel: boolean };
+};
+
 export type InputField =
   "present_days" | "absent_days" | "unpaid_leave_days" | "overtime_hours" | "late_count";
 

@@ -53,7 +53,15 @@ from orgflow.modules.modules.interface import AUTHENTICATED, DeclaredAPIView, Re
 from orgflow.modules.organization.interface import branch as find_branch
 from orgflow.modules.organization.interface import department as find_department
 from orgflow.modules.organization.interface import organization_today, subtree_ids
-from orgflow.modules.payroll import config, importing, inputs, payslips, reports, runs
+from orgflow.modules.payroll import (
+    config,
+    importing,
+    inputs,
+    payslips,
+    reports,
+    runs,
+    salary_changes,
+)
 from orgflow.modules.payroll.models import (
     EmployeeSalary,
     ImportBatch,
@@ -63,6 +71,7 @@ from orgflow.modules.payroll.models import (
     Payslip,
     RunAdjustment,
     RunLine,
+    SalaryChange,
     SalaryComponent,
     SalaryStructure,
 )
@@ -75,6 +84,7 @@ COMPONENT_MANAGE = "payroll.component.manage"
 STRUCTURE_MANAGE = "payroll.structure.manage"
 SALARY_VIEW = "payroll.salary.view"
 SALARY_MANAGE = "payroll.salary.manage"
+SALARY_APPROVE = "payroll.salary.approve"
 INPUT_MANAGE = "payroll.input.manage"
 IMPORT_MANAGE = "payroll.import.manage"
 RUN_VIEW = "payroll.run.view"
@@ -152,8 +162,26 @@ _SalaryWrite = _shape(
     structure_id=serializers.UUIDField(),
     basic=serializers.CharField(),
     effective_from=serializers.DateField(),
+    reason=serializers.CharField(),
     overrides=serializers.ListField(child=serializers.DictField(), required=False),
 )
+_SalaryChange = _shape(
+    "PayrollSalaryChange",
+    id=serializers.UUIDField(),
+    employee=serializers.DictField(),
+    status=serializers.CharField(),
+    effective_from=serializers.DateField(),
+    reason=serializers.CharField(),
+    requested_by=serializers.DictField(),
+    requested_at=serializers.DateTimeField(),
+    decided_by=serializers.DictField(allow_null=True),
+    decided_at=serializers.DateTimeField(allow_null=True),
+    decision_note=serializers.CharField(),
+    current=serializers.DictField(),
+    proposed=serializers.DictField(),
+    can=serializers.DictField(),
+)
+_SalaryDecision = _shape("PayrollSalaryDecision", note=serializers.CharField(required=False))
 _SalaryRow = _shape(
     "PayrollSalaryRow", employee=_Obj, salary=serializers.DictField(allow_null=True)
 )
@@ -937,21 +965,220 @@ class EmployeeSalaryView(_Structures):
 
     @extend_schema(
         operation_id="payrollEmployeeSalaryAssign",
-        summary="Give an employee a salary from a date (the open one ends the day before)",
+        summary="Ask for a salary from a date; a second person approves it before it counts",
         request=_SalaryWrite,
         responses={
-            201: _Salary,
+            202: _SalaryChange,
             400: error_response("VALIDATION_ERROR"),
+            403: error_response("OWN_SALARY"),
             404: error_response("NOT_FOUND"),
+            409: error_response("CONFLICT"),
         },
     )
     def post(self, request: Request, employee_id: str) -> Response:
         employee = _employee_in_scope(scope(request, SALARY_MANAGE), employee_id)
-        created = config.assign_salary(
+        change = salary_changes.request_change(
             employee.pk, body(request), user=request.user, actor=actor(request)
         )
-        fresh = config.salary_history(employee.pk).get(pk=created.pk)
-        return Response(plain(salary_body(fresh)), status=201)
+        return Response(
+            plain(_change_body(_reload(change), request, scope(request, SALARY_APPROVE))),
+            status=202,
+        )
+
+
+def _account(user_id: Any, user: Any) -> dict[str, Any]:
+    return {"id": user_id, "name": (user.display_name or user.email) if user else ""}
+
+
+def _reload(change: SalaryChange) -> SalaryChange:
+    fresh = salary_changes.get_change(change.pk)
+    if fresh is None:
+        raise NotFound("Salary change not found.")
+    return fresh
+
+
+def _change_body(c: SalaryChange, request: Request, approve_scope: ScopeSet) -> dict[str, Any]:
+    names = {
+        str(k): (n, code)
+        for k, n, code in SalaryComponent.objects.filter(
+            pk__in=[o["component_id"] for o in c.proposed.get("overrides", [])]
+        ).values_list("pk", "name", "code")
+    }
+    structure = SalaryStructure.objects.filter(pk=c.proposed.get("structure_id")).first()
+    pending = c.status == SalaryChange.Status.PENDING
+    own = config.is_own(request.user, c.employee_id)
+    user_id = request.user.pk
+    return {
+        "id": c.pk,
+        "employee": _employee_summary(c.employee),
+        "status": c.status,
+        "effective_from": c.effective_from,
+        "reason": c.reason,
+        "requested_by": _account(c.requested_by_id, c.requested_by),
+        "requested_at": c.created_at,
+        "decided_by": _account(c.decided_by_id, c.decided_by) if c.decided_by_id else None,
+        "decided_at": c.decided_at,
+        "decision_note": c.decision_note,
+        "current": c.current,
+        "proposed": {
+            "structure": {"id": c.proposed.get("structure_id"), "name": structure.name}
+            if structure
+            else None,
+            "basic": c.proposed.get("basic"),
+            "effective_from": c.proposed.get("effective_from"),
+            "overrides": [
+                {
+                    "component": {
+                        "id": o["component_id"],
+                        "name": names.get(o["component_id"], ("", ""))[0],
+                        "code": names.get(o["component_id"], ("", ""))[1],
+                    },
+                    "amount": o.get("amount"),
+                    "percent": o.get("percent"),
+                }
+                for o in c.proposed.get("overrides", [])
+            ],
+        },
+        "can": {
+            "approve": pending
+            and not own
+            and c.requested_by_id != user_id
+            and approve_scope.contains_employee(c.employee),
+            "reject": pending
+            and c.requested_by_id != user_id
+            and approve_scope.contains_employee(c.employee),
+            "cancel": pending and c.requested_by_id == user_id,
+        },
+    }
+
+
+class SalaryChangeListView(_Structures):
+    access = AUTHENTICATED
+
+    @extend_schema(
+        operation_id="payrollSalaryChangesList",
+        summary="Salary changes you asked for, or may approve or see",
+        parameters=[
+            *PAGE_DOC,
+            *params(
+                ("status", str, "pending (default), approved, rejected, cancelled or all"),
+                ("employee", str, "Employee ID"),
+                ("mine", bool, "Only the changes you asked for"),
+            ),
+        ],
+        responses={200: paged("PayrollSalaryChangePage", _SalaryChange)},
+    )
+    def get(self, request: Request) -> Response:
+        found = query(request, {*PAGE_PARAMS, "status", "employee", "mine"})
+        status = choice_param(
+            found, "status", ["pending", "approved", "rejected", "cancelled", "all"], "pending"
+        )
+        approve_scope = scope(request, SALARY_APPROVE)
+        view_scope = scope(request, SALARY_VIEW)
+        visible = Q(requested_by=request.user)
+        if not bool_param(found, "mine"):
+            for held in (approve_scope, view_scope):
+                if held.all:
+                    visible |= Q(pk__isnull=False)
+                elif not held.empty:
+                    visible |= held.employee_q("employee__")
+        queryset = salary_changes.changes_queryset().filter(visible)
+        if status != "all":
+            queryset = queryset.filter(status=status)
+        employee = uuid_param(found, "employee")
+        if employee is not None:
+            queryset = queryset.filter(employee_id=employee)
+        return page(
+            request,
+            self,
+            queryset.order_by("-created_at", "id"),
+            lambda c: plain(_change_body(c, request, approve_scope)),
+        )
+
+
+class SalaryChangeDecisionView(_Structures):
+    """Shared plumbing: the change is looked up inside the caller's approval scope (404 outside)."""
+
+    def _change(self, request: Request, change_id: str) -> SalaryChange:
+        found = salary_changes.get_change(change_id)
+        if found is None:
+            raise NotFound("Salary change not found.")
+        in_scope_or_404(
+            scope(request, SALARY_APPROVE).contains_employee(found.employee),
+            "Salary change not found.",
+        )
+        return found
+
+    def _respond(self, request: Request, change: SalaryChange) -> Response:
+        return Response(
+            plain(_change_body(_reload(change), request, scope(request, SALARY_APPROVE)))
+        )
+
+
+class SalaryChangeApproveView(SalaryChangeDecisionView):
+    access = RequiresPermission(SALARY_APPROVE)
+
+    @extend_schema(
+        operation_id="payrollSalaryChangesApprove",
+        summary="Approve a salary change (applies it)",
+        request=_SalaryDecision,
+        responses={
+            200: _SalaryChange,
+            403: error_response("OWN_SALARY"),
+            404: error_response("NOT_FOUND"),
+            409: error_response("SAME_PERSON or STATE_INVALID"),
+        },
+    )
+    def post(self, request: Request, change_id: str) -> Response:
+        found = self._change(request, change_id)
+        data = body(request)
+        config.unknown_fields(data, {"note"})
+        change = salary_changes.approve(
+            found.pk, user=request.user, note=data.get("note") or "", actor=actor(request)
+        )
+        return self._respond(request, change)
+
+
+class SalaryChangeRejectView(SalaryChangeDecisionView):
+    access = RequiresPermission(SALARY_APPROVE)
+
+    @extend_schema(
+        operation_id="payrollSalaryChangesReject",
+        summary="Reject a salary change (a note is required)",
+        request=_SalaryDecision,
+        responses={
+            200: _SalaryChange,
+            400: error_response("VALIDATION_ERROR"),
+            404: error_response("NOT_FOUND"),
+            409: error_response("SAME_PERSON or STATE_INVALID"),
+        },
+    )
+    def post(self, request: Request, change_id: str) -> Response:
+        found = self._change(request, change_id)
+        data = body(request)
+        config.unknown_fields(data, {"note"})
+        change = salary_changes.reject(
+            found.pk, user=request.user, note=data.get("note") or "", actor=actor(request)
+        )
+        return self._respond(request, change)
+
+
+class SalaryChangeCancelView(SalaryChangeDecisionView):
+    access = AUTHENTICATED
+
+    @extend_schema(
+        operation_id="payrollSalaryChangesCancel",
+        summary="Withdraw a salary change you asked for",
+        request=None,
+        responses={
+            200: _SalaryChange,
+            404: error_response("NOT_FOUND"),
+            409: error_response("STATE_INVALID"),
+        },
+    )
+    def post(self, request: Request, change_id: str) -> Response:
+        change = salary_changes.cancel(change_id, user=request.user, actor=actor(request))
+        return self._respond(request, change)
 
 
 # --- runs ---------------------------------------------------------------------------------------

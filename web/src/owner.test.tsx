@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 import type { Me } from "@orgflow/api-client";
@@ -92,6 +92,7 @@ describe("the built-in Owner access level", () => {
   };
   const userHandlers = [
     http.get("*/api/v1/auth/csrf", () => HttpResponse.json({ csrf_token: "t" })),
+    http.get("*/api/v1/permissions", () => HttpResponse.json({ count: 0, results: [] })),
     http.get("*/api/v1/users/u9", () => HttpResponse.json(user)),
     http.get("*/api/v1/roles", () => HttpResponse.json({ count: 2, results: [OWNER, EMPLOYEE] })),
     http.get("*/api/v1/departments", () => HttpResponse.json({ count: 0, results: [] })),
@@ -160,5 +161,70 @@ describe("the built-in Owner access level", () => {
     renderApp("/users/u9");
     await screen.findByText("Administrator");
     expect(screen.getAllByRole("button", { name: "Add target" })).toHaveLength(1);
+  });
+
+  describe("sensitive levels", () => {
+    const PAYROLL = role({
+      id: "r-pay",
+      name: "Payroll Officer",
+      grants: [{ permission: "payroll.salary.view", scope: "organization" }],
+    });
+    const permissions = [
+      { code: "payroll.salary.view", sensitive: true, module: "payroll", description: "" },
+      { code: "people.employee.view_personal", sensitive: true, module: "people", description: "" },
+      { code: "people.employee.view", sensitive: false, module: "people", description: "" },
+    ];
+    const common = [
+      http.get("*/api/v1/auth/csrf", () => HttpResponse.json({ csrf_token: "t" })),
+      http.get("*/api/v1/permissions", () =>
+        HttpResponse.json({ count: permissions.length, results: permissions }),
+      ),
+      http.get("*/api/v1/roles", () =>
+        HttpResponse.json({ count: 2, results: [PAYROLL, EMPLOYEE] }),
+      ),
+      http.get("*/api/v1/departments", () => HttpResponse.json({ count: 0, results: [] })),
+      http.get("*/api/v1/branches", () => HttpResponse.json({ count: 0, results: [] })),
+      http.get("*/api/v1/role-assignments", () => HttpResponse.json({ count: 0, results: [] })),
+      http.get("*/api/v1/users/u9", () =>
+        HttpResponse.json({
+          id: "u9",
+          email: "x@example.invalid",
+          display_name: "Xavier",
+          is_active: true,
+          must_change_password: false,
+          employee: null,
+          last_login_at: null,
+        }),
+      ),
+    ];
+
+    it("locks a sensitive level for someone who is not an Owner and opens it for an Owner", async () => {
+      server.use(meHandler(assigner), ...common);
+      const first = renderApp("/users/u9");
+      fireEvent.focus(await screen.findByRole("combobox", { name: "Access level" }));
+      const locked = await screen.findByRole("option", { name: /Payroll Officer/ });
+      expect(locked.getAttribute("aria-disabled")).toBe("true");
+      expect(within(locked).getByText("Only an Owner can give this.")).toBeTruthy();
+      expect(
+        screen.getByRole("option", { name: /Employee/ }).getAttribute("aria-disabled"),
+      ).toBeNull();
+      first.unmount();
+
+      server.use(meHandler(owner));
+      renderApp("/users/u9");
+      fireEvent.focus(await screen.findByRole("combobox", { name: "Access level" }));
+      const open = await screen.findByRole("option", { name: /Payroll Officer/ });
+      expect(open.getAttribute("aria-disabled")).toBeNull();
+    });
+
+    it("locks sensitive rights in the level editor for someone who is not an Owner", async () => {
+      server.use(meHandler(assigner), ...common);
+      renderApp("/roles/new");
+      const box = await screen.findByLabelText(/See personal contact details/);
+      await waitFor(() => expect((box as HTMLInputElement).disabled).toBe(true));
+      expect(screen.getByText(/Only an Owner can give this/)).toBeTruthy();
+      const ordinary = screen.getByLabelText("Edit employees") as HTMLInputElement;
+      expect(ordinary.disabled).toBe(true); // no reach chosen yet; not locked for being sensitive
+    });
   });
 });

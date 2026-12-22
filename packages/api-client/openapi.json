@@ -19404,7 +19404,7 @@
             "post": {
                 "operationId": "payrollEmployeeSalaryAssign",
                 "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
-                "summary": "Give an employee a salary from a date (the open one ends the day before)",
+                "summary": "Ask for a salary from a date; a second person approves it before it counts",
                 "parameters": [
                     {
                         "in": "path",
@@ -19437,11 +19437,11 @@
                     }
                 ],
                 "responses": {
-                    "201": {
+                    "202": {
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/PayrollSalary"
+                                    "$ref": "#/components/schemas/PayrollSalaryChange"
                                 }
                             }
                         },
@@ -19457,6 +19457,16 @@
                         },
                         "description": "VALIDATION_ERROR"
                     },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "OWN_SALARY"
+                    },
                     "404": {
                         "content": {
                             "application/json": {
@@ -19466,6 +19476,16 @@
                             }
                         },
                         "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "CONFLICT"
                     }
                 },
                 "x-orgflow-module": "payroll",
@@ -21767,6 +21787,308 @@
                 "x-orgflow-module": "payroll",
                 "x-orgflow-feature": "payroll.structures",
                 "x-orgflow-access": "permission:payroll.salary.view"
+            }
+        },
+        "/api/v1/payroll/salary-changes": {
+            "get": {
+                "operationId": "payrollSalaryChangesList",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Salary changes you asked for, or may approve or see",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "employee",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Employee ID"
+                    },
+                    {
+                        "in": "query",
+                        "name": "mine",
+                        "schema": {
+                            "type": "boolean"
+                        },
+                        "description": "Only the changes you asked for"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page number"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page_size",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page size (max 100)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "status",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "pending (default), approved, rejected, cancelled or all"
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollSalaryChangePage"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "authenticated"
+            }
+        },
+        "/api/v1/payroll/salary-changes/{change_id}/approve": {
+            "post": {
+                "operationId": "payrollSalaryChangesApprove",
+                "description": "Shared plumbing: the change is looked up inside the caller's approval scope (404 outside).",
+                "summary": "Approve a salary change (applies it)",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "change_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PayrollSalaryDecision"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollSalaryChange"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "OWN_SALARY"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "SAME_PERSON or STATE_INVALID"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "permission:payroll.salary.approve"
+            }
+        },
+        "/api/v1/payroll/salary-changes/{change_id}/cancel": {
+            "post": {
+                "operationId": "payrollSalaryChangesCancel",
+                "description": "Shared plumbing: the change is looked up inside the caller's approval scope (404 outside).",
+                "summary": "Withdraw a salary change you asked for",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "change_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollSalaryChange"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "STATE_INVALID"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "authenticated"
+            }
+        },
+        "/api/v1/payroll/salary-changes/{change_id}/reject": {
+            "post": {
+                "operationId": "payrollSalaryChangesReject",
+                "description": "Shared plumbing: the change is looked up inside the caller's approval scope (404 outside).",
+                "summary": "Reject a salary change (a note is required)",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "change_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PayrollSalaryDecision"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollSalaryChange"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "SAME_PERSON or STATE_INVALID"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "permission:payroll.salary.approve"
             }
         },
         "/api/v1/payroll/structures": {
@@ -42188,6 +42510,111 @@
                     "structure"
                 ]
             },
+            "PayrollSalaryChange": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "employee": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "effective_from": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "reason": {
+                        "type": "string"
+                    },
+                    "requested_by": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "requested_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "decided_by": {
+                        "type": "object",
+                        "additionalProperties": {},
+                        "nullable": true
+                    },
+                    "decided_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "decision_note": {
+                        "type": "string"
+                    },
+                    "current": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "proposed": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "can": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    }
+                },
+                "required": [
+                    "can",
+                    "current",
+                    "decided_at",
+                    "decided_by",
+                    "decision_note",
+                    "effective_from",
+                    "employee",
+                    "id",
+                    "proposed",
+                    "reason",
+                    "requested_at",
+                    "requested_by",
+                    "status"
+                ]
+            },
+            "PayrollSalaryChangePage": {
+                "type": "object",
+                "properties": {
+                    "count": {
+                        "type": "integer"
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "page_size": {
+                        "type": "integer"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PayrollSalaryChange"
+                        }
+                    }
+                },
+                "required": [
+                    "count",
+                    "page",
+                    "page_size",
+                    "results"
+                ]
+            },
+            "PayrollSalaryDecision": {
+                "type": "object",
+                "properties": {
+                    "note": {
+                        "type": "string"
+                    }
+                }
+            },
             "PayrollSalaryPage": {
                 "type": "object",
                 "properties": {
@@ -42246,6 +42673,9 @@
                         "type": "string",
                         "format": "date"
                     },
+                    "reason": {
+                        "type": "string"
+                    },
                     "overrides": {
                         "type": "array",
                         "items": {
@@ -42257,6 +42687,7 @@
                 "required": [
                     "basic",
                     "effective_from",
+                    "reason",
                     "structure_id"
                 ]
             },

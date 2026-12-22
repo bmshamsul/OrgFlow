@@ -21,6 +21,8 @@ export type PayrollAccess = {
   /** Salary of an employee. */
   viewSalary: boolean;
   manageSalary: boolean;
+  /** The list of salary changes: those who ask for them and those who approve them. */
+  salaryChanges: boolean;
   /** Components and structures: reading, then changing. */
   viewSetup: boolean;
   manageComponents: boolean;
@@ -53,6 +55,8 @@ export function payrollAccess(me: Me | null): PayrollAccess {
     inputs: runs && can(me, "payroll.input.manage"),
     viewSalary: structures && can(me, "payroll.salary.view"),
     manageSalary: structures && can(me, "payroll.salary.manage") && can(me, "payroll.salary.view"),
+    salaryChanges:
+      structures && (can(me, "payroll.salary.manage") || can(me, "payroll.salary.approve")),
     viewSetup:
       structures &&
       (can(me, "payroll.component.manage") ||
@@ -64,7 +68,7 @@ export function payrollAccess(me: Me | null): PayrollAccess {
     manageStructures: structures && can(me, "payroll.structure.manage"),
     imports: imports && can(me, "payroll.import.manage"),
   };
-  const officer = a.runs || a.inputs || a.viewSetup || a.imports;
+  const officer = a.runs || a.inputs || a.viewSetup || a.imports || a.salaryChanges;
   return {
     ...a,
     officer,

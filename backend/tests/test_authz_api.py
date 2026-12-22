@@ -193,7 +193,7 @@ def test_system_role_is_protected_through_the_api(w: World) -> None:
     clash = client.post(V + "roles", {"name": "Administrator"}, format="json")
     assert clash.status_code == 400 and clash.json()["error"]["details"][0]["code"] == "RESERVED"
     detail = client.get(f"{V}roles/{admin}").json()
-    assert detail["is_system"] and len(detail["grants"]) == 30
+    assert detail["is_system"] and len(detail["grants"]) == 29
 
 
 def test_self_assignment_is_refused_and_audited_through_the_api(w: World) -> None:
@@ -272,6 +272,7 @@ def test_sensitive_access_report(w: World, business: ModuleRegistry) -> None:
             for code in (
                 "salary.view",
                 "salary.manage",
+                "salary.approve",
                 "input.manage",
                 "import.manage",
                 "run.view",

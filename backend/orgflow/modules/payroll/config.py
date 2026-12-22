@@ -105,8 +105,8 @@ def unknown_fields(data: Mapping[str, Any], known: set[str]) -> None:
 
 
 def is_own(user: Any, employee_id: Any) -> bool:
-    """Whether ``employee_id`` is the person ``user`` is. Payroll work on your own pay is allowed
-    (the business rule is open with the Product Owner) but is recorded as a security entry."""
+    """Whether ``employee_id`` is the person ``user`` is. Salary changes for yourself are refused
+    (``salary_changes``); inputs and adjustments are still recorded as security entries."""
     own = getattr(user, "employee_id", None)
     return bool(own) and str(own) == str(employee_id)
 
@@ -510,16 +510,10 @@ def salary_snapshot(s: EmployeeSalary) -> dict[str, Any]:
 _SENSITIVE = ("basic", "overrides")
 
 
-@requires_module(MODULE, STRUCTURES)
-@transaction.atomic
-def assign_salary(
-    employee_id: Any, data: Mapping[str, Any], *, user: Any = None, actor: Actor = SYSTEM_ACTOR
-) -> EmployeeSalary:
-    """Give an employee a salary from ``effective_from``. The open record ends the day before."""
-    unknown_fields(data, {"structure_id", "basic", "effective_from", "overrides"})
-    employee = find_employee(employee_id)
-    if employee is None:
-        raise NotFound("Employee not found.")
+def parse_salary(data: Mapping[str, Any]) -> dict[str, Any]:
+    """Validate the body of a salary (structure, basic, start date, overrides) and return it
+    normalized: ``structure``, ``basic``, ``start`` and ``overrides`` as ``(component, amount,
+    percent)`` rows. Nothing is written."""
     structure = get_structure(data.get("structure_id"))
     if structure is None or not structure.is_active:
         raise bad("structure_id", "INVALID", "Choose an active salary structure.")
@@ -537,6 +531,29 @@ def assign_salary(
         if amount is None and pct is None:
             raise bad(f"lines.{index}.amount", "REQUIRED", "Give an amount or a percentage.")
         parsed.append((component, amount, pct))
+    return {"structure": structure, "basic": basic, "start": start, "overrides": parsed}
+
+
+@requires_module(MODULE, STRUCTURES)
+@transaction.atomic
+def assign_salary(
+    employee_id: Any, data: Mapping[str, Any], *, user: Any = None, actor: Actor = SYSTEM_ACTOR
+) -> EmployeeSalary:
+    """Give an employee a salary from ``effective_from``. The open record ends the day before.
+
+    This is the write itself. People's requests go through ``salary_changes`` (a second person
+    approves them); seeds and the approval call this directly."""
+    unknown_fields(data, {"structure_id", "basic", "effective_from", "overrides"})
+    employee = find_employee(employee_id)
+    if employee is None:
+        raise NotFound("Employee not found.")
+    values = parse_salary(data)
+    structure, basic, start, parsed = (
+        values["structure"],
+        values["basic"],
+        values["start"],
+        values["overrides"],
+    )
     history = list(EmployeeSalary.objects.select_for_update().filter(employee_id=employee.pk))
     latest = max(history, key=lambda s: s.effective_from, default=None)
     if latest is not None and start <= latest.effective_from:
@@ -570,8 +587,6 @@ def assign_salary(
         actor=actor,
         after={"employee": str(employee.pk), **salary_snapshot(salary)},
         sensitive_fields=_SENSITIVE,
-        context={"own_record": True} if is_own(user, employee.pk) else None,
-        security=is_own(user, employee.pk),
     )
     if closed is not None:
         record(
