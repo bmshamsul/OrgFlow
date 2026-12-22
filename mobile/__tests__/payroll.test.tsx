@@ -848,6 +848,32 @@ describe("components and structures", () => {
     expect(screen.getByText("Earning, Percent of basic")).toBeTruthy();
   });
 
+  it("shows how overtime is paid, read only", async () => {
+    await app();
+    await go("/payroll/overtime");
+    expect(await screen.findByTestId("payroll-overtime")).toBeTruthy();
+    expect(
+      screen.getByText(/From the basic salary\. Basic salary \/ 208 hours x 2\.00/),
+    ).toBeTruthy();
+    expect(screen.getByText("Service Engineer")).toBeTruthy();
+    expect(screen.getByText(/200\.00 per hour/)).toBeTruthy();
+    expect(screen.getByText("3.00 x basic rate")).toBeTruthy();
+    expect(
+      screen.queryByText("Overtime is not paid, so these rules and personal rates are ignored."),
+    ).toBeNull();
+  });
+
+  it("says that rules are ignored when overtime is not paid", async () => {
+    fake.paySettings = { ...(fake.paySettings as object), overtime_method: "none" };
+    await app();
+    await go("/payroll/overtime");
+    expect(
+      await screen.findByText(
+        "Overtime is not paid, so these rules and personal rates are ignored.",
+      ),
+    ).toBeTruthy();
+  });
+
   it("creates a component", async () => {
     await app();
     await go("/payroll/component/new");

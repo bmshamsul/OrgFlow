@@ -344,6 +344,15 @@ export default function Profile() {
             {payroll.viewSetup ? (
               <ListRow
                 icon={Layers}
+                title={t("payOvertime")}
+                subtitle={t("payOvertimeHint")}
+                onPress={() => router.push("/payroll/overtime")}
+                testID="open-payroll-overtime"
+              />
+            ) : null}
+            {payroll.viewSetup ? (
+              <ListRow
+                icon={Layers}
                 title={t("payStructures")}
                 subtitle={t("payStructuresHint")}
                 onPress={() => router.push("/payroll/structures")}

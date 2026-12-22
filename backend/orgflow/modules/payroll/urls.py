@@ -9,6 +9,17 @@ urlpatterns = [
         api.ComponentDetailView.as_view(),
         name="payroll-component",
     ),
+    path("payroll/settings", api.PayrollSettingsView.as_view(), name="payroll-settings"),
+    path(
+        "payroll/settings/overtime-rules",
+        api.OvertimeRuleListView.as_view(),
+        name="payroll-overtime-rules",
+    ),
+    path(
+        "payroll/settings/overtime-rules/<str:rule_id>",
+        api.OvertimeRuleDetailView.as_view(),
+        name="payroll-overtime-rule",
+    ),
     path("payroll/structures", api.StructureListView.as_view(), name="payroll-structures"),
     path(
         "payroll/structures/<str:structure_id>",

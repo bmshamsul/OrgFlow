@@ -16,7 +16,7 @@ import pytest
 from orgflow.modules.audit.interface import SYSTEM_ACTOR
 from orgflow.modules.modules import services as module_services
 from orgflow.modules.organization import interface as org
-from orgflow.modules.payroll import config, runs
+from orgflow.modules.payroll import config, overtime, runs
 from orgflow.modules.payroll.models import PayrollRun
 from tests.leave_world import LeaveWorld
 
@@ -105,6 +105,8 @@ def pw(lw: LeaveWorld) -> Iterator[PayWorld]:
                 "order": order,
             }
         )
+    # Overtime is paid at the company's fixed rate (the "OT" component only names the pay item).
+    overtime.update_settings({"overtime_method": "fixed", "overtime_rate": "150"})
     world.structure = config.create_structure(
         {
             "name": "Standard",

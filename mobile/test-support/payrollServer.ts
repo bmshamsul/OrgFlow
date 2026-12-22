@@ -169,6 +169,7 @@ export type PayrollFake = {
   salaryHistory: Json[];
   salaryChanges: Json[];
   components: Json[];
+  paySettings: Json;
   structures: Json[];
   imports: Json[];
   employeePayslips: Json[];
@@ -188,6 +189,22 @@ export function installPayroll(server: FakeServer): PayrollFake {
     salaryHistory: [],
     salaryChanges: [],
     components: [],
+    paySettings: {
+      overtime_method: "basic_ratio",
+      overtime_hours_per_month: 208,
+      overtime_multiplier: "2.00",
+      overtime_rate: "0.00",
+      positions: [
+        {
+          id: "r1",
+          job_title: "Service Engineer",
+          rate: "200.00",
+          multiplier: null,
+          is_active: true,
+        },
+        { id: "r2", job_title: "Accountant", rate: null, multiplier: "3.00", is_active: true },
+      ],
+    },
     structures: [],
     imports: [],
     employeePayslips: [],
@@ -249,6 +266,7 @@ export function installPayroll(server: FakeServer): PayrollFake {
           status: 200,
           body: { ...page(fake.inputs), period: { month: parts[1], status: fake.period } },
         };
+      if (url === "settings") return { status: 200, body: fake.paySettings };
       if (url === "components") return { status: 200, body: fake.components };
       if (parts[0] === "components") {
         const found = fake.components.find((c) => c.id === parts[1]);

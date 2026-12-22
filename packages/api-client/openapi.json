@@ -22091,6 +22091,277 @@
                 "x-orgflow-access": "permission:payroll.salary.approve"
             }
         },
+        "/api/v1/payroll/settings": {
+            "get": {
+                "operationId": "payrollSettingsGet",
+                "description": "Company-wide payroll settings: how overtime is paid and the rules per job title.",
+                "summary": "Payroll settings (how overtime is paid)",
+                "tags": [
+                    "payroll"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollSettings"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "PERMISSION_DENIED"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "authenticated"
+            },
+            "put": {
+                "operationId": "payrollSettingsUpdate",
+                "description": "Company-wide payroll settings: how overtime is paid and the rules per job title.",
+                "summary": "Change how overtime is paid",
+                "tags": [
+                    "payroll"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PayrollSettingsWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollSettings"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "permission:payroll.component.manage"
+            }
+        },
+        "/api/v1/payroll/settings/overtime-rules": {
+            "post": {
+                "operationId": "payrollOvertimeRulesCreate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Add an overtime rule for a job title",
+                "tags": [
+                    "payroll"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PayrollOvertimeRuleWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollOvertimeRule"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "CONFLICT"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "permission:payroll.component.manage"
+            }
+        },
+        "/api/v1/payroll/settings/overtime-rules/{rule_id}": {
+            "patch": {
+                "operationId": "payrollOvertimeRulesUpdate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Change an overtime rule",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "rule_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedPayrollOvertimeRuleWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollOvertimeRule"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "CONFLICT"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "permission:payroll.component.manage"
+            },
+            "delete": {
+                "operationId": "payrollOvertimeRulesDelete",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Remove an overtime rule",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "rule_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "permission:payroll.component.manage"
+            }
+        },
         "/api/v1/payroll/structures": {
             "get": {
                 "operationId": "payrollStructuresList",
@@ -40720,6 +40991,15 @@
                     "results"
                 ]
             },
+            "OvertimeMethodEnum": {
+                "enum": [
+                    "none",
+                    "basic_ratio",
+                    "fixed"
+                ],
+                "type": "string",
+                "description": "* `none` - none\n* `basic_ratio` - basic_ratio\n* `fixed` - fixed"
+            },
             "OwnContact": {
                 "type": "object",
                 "properties": {
@@ -41567,6 +41847,25 @@
                     },
                     "sheet_name": {
                         "type": "string"
+                    }
+                }
+            },
+            "PatchedPayrollOvertimeRuleWrite": {
+                "type": "object",
+                "properties": {
+                    "job_title": {
+                        "type": "string"
+                    },
+                    "rate": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "multiplier": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "is_active": {
+                        "type": "boolean"
                     }
                 }
             },
@@ -42601,6 +42900,55 @@
                     "rows"
                 ]
             },
+            "PayrollOvertimeRule": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "job_title": {
+                        "type": "string"
+                    },
+                    "rate": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "multiplier": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "is_active": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "id",
+                    "is_active",
+                    "job_title",
+                    "multiplier",
+                    "rate"
+                ]
+            },
+            "PayrollOvertimeRuleWrite": {
+                "type": "object",
+                "properties": {
+                    "job_title": {
+                        "type": "string"
+                    },
+                    "rate": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "multiplier": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "is_active": {
+                        "type": "boolean"
+                    }
+                }
+            },
             "PayrollPayslip": {
                 "type": "object",
                 "properties": {
@@ -43128,6 +43476,53 @@
                     "reason",
                     "structure_id"
                 ]
+            },
+            "PayrollSettings": {
+                "type": "object",
+                "properties": {
+                    "overtime_method": {
+                        "$ref": "#/components/schemas/OvertimeMethodEnum"
+                    },
+                    "overtime_hours_per_month": {
+                        "type": "integer"
+                    },
+                    "overtime_multiplier": {
+                        "type": "string"
+                    },
+                    "overtime_rate": {
+                        "type": "string"
+                    },
+                    "positions": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PayrollOvertimeRule"
+                        }
+                    }
+                },
+                "required": [
+                    "overtime_hours_per_month",
+                    "overtime_method",
+                    "overtime_multiplier",
+                    "overtime_rate",
+                    "positions"
+                ]
+            },
+            "PayrollSettingsWrite": {
+                "type": "object",
+                "properties": {
+                    "overtime_method": {
+                        "type": "string"
+                    },
+                    "overtime_hours_per_month": {
+                        "type": "integer"
+                    },
+                    "overtime_multiplier": {
+                        "type": "string"
+                    },
+                    "overtime_rate": {
+                        "type": "string"
+                    }
+                }
             },
             "PayrollStructure": {
                 "type": "object",

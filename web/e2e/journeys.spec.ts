@@ -2175,6 +2175,43 @@ test("an administrator turns Payroll on and sets up components and a structure",
   await page.context().close();
 });
 
+test("the company chooses how overtime is paid", async ({ browser, problems }) => {
+  const page = await signedInPage(browser, OPERATOR, problems);
+  await page.goto("/payroll/settings?tab=overtime");
+  await expect(page.getByRole("heading", { name: "Payroll settings", level: 1 })).toBeVisible();
+  await expect(page.getByRole("radio", { name: /Not paid/ })).toBeChecked();
+  await expect(page.getByText("Different for some positions")).toBeVisible();
+  await expect(
+    page.getByText("Overtime is not paid, so these rules and personal rates are ignored."),
+  ).toBeVisible();
+  await expectAccessible(page);
+
+  await page.getByRole("radio", { name: /From the basic salary/ }).check();
+  await page.getByLabel("Multiplier", { exact: true }).fill("2");
+  await expect(page.getByTestId("overtime-example")).toContainText("288.46 per hour");
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Save overtime method" }).click();
+  await expect(page.getByText("Overtime method saved")).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole("radio", { name: /From the basic salary/ })).toBeChecked();
+  await expect(page.getByLabel("Working hours in a month")).toHaveValue("208");
+  await expect(
+    page.getByText("Overtime is not paid, so these rules and personal rates are ignored."),
+  ).toHaveCount(0);
+
+  // A multiplier outside 1.00 to 5.00 is refused with a message on the field.
+  await page.getByLabel("Multiplier", { exact: true }).fill("9");
+  await page.getByRole("button", { name: "Save overtime method" }).click();
+  await expect(page.getByText("Give a multiplier from 1.00 to 5.00.")).toBeVisible();
+
+  // Later payroll journeys expect that overtime is not paid: put the choice back.
+  await page.getByRole("radio", { name: /Not paid/ }).check();
+  await page.getByRole("button", { name: "Save overtime method" }).click();
+  await expect(page.getByText("Overtime method saved")).toBeVisible();
+  await page.context().close();
+});
+
 test("salaries are assigned to two employees on their Pay tab", async ({ browser, problems }) => {
   const page = await signedInPage(browser, OPERATOR, problems);
   for (const [who, basic] of [

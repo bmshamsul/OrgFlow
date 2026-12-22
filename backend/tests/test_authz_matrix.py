@@ -1306,6 +1306,40 @@ MATRIX: dict[tuple[str, str], Spec] = {
         ok=204,
         writes=True,
     ),
+    ("GET", "api/v1/payroll/settings"): Spec(
+        "org", "payroll.component.manage", path=lambda c, i: V + "payroll/settings"
+    ),
+    ("PUT", "api/v1/payroll/settings"): Spec(
+        "org",
+        "payroll.component.manage",
+        path=lambda c, i: V + "payroll/settings",
+        data=lambda c, i: {"overtime_method": "basic_ratio", "overtime_multiplier": "1.5"},
+        writes=True,
+    ),
+    ("POST", "api/v1/payroll/settings/overtime-rules"): Spec(
+        "org",
+        "payroll.component.manage",
+        path=lambda c, i: V + "payroll/settings/overtime-rules",
+        data=lambda c, i: {"job_title": "New Position", "rate": "120"},
+        ok=201,
+        writes=True,
+    ),
+    ("PATCH", "api/v1/payroll/settings/overtime-rules/<str:rule_id>"): Spec(
+        "org",
+        "payroll.component.manage",
+        path=lambda c, i: f"{V}payroll/settings/overtime-rules/{c.target['pay_overtime_rule'].pk}",
+        data=lambda c, i: {"multiplier": "2"},
+        writes=True,
+    ),
+    ("DELETE", "api/v1/payroll/settings/overtime-rules/<str:rule_id>"): Spec(
+        "org",
+        "payroll.component.manage",
+        path=lambda c, i: (
+            f"{V}payroll/settings/overtime-rules/{c.target['pay_spare_overtime_rule'].pk}"
+        ),
+        ok=204,
+        writes=True,
+    ),
     ("GET", "api/v1/payroll/structures"): Spec(
         "org", "payroll.structure.manage", path=lambda c, i: V + "payroll/structures"
     ),
@@ -3577,6 +3611,14 @@ def _payroll_setup(c: Ctx) -> None:
         }
     )
     c.target["pay_component"] = hra
+    from orgflow.modules.payroll import overtime as pay_overtime
+
+    c.target["pay_overtime_rule"] = pay_overtime.create_rule(
+        {"job_title": "Matrix Engineer", "multiplier": "1.5"}
+    )
+    c.target["pay_spare_overtime_rule"] = pay_overtime.create_rule(
+        {"job_title": "Matrix Spare", "rate": "100"}
+    )
     c.target["pay_spare_component"] = pay_config.create_component(
         {"code": "SPARE", "name": "Spare", "kind": "earning", "calculation": "fixed"}
     )

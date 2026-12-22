@@ -57,6 +57,7 @@ from orgflow.modules.payroll import (
     config,
     importing,
     inputs,
+    overtime,
     payslips,
     reports,
     runs,
@@ -66,8 +67,10 @@ from orgflow.modules.payroll.models import (
     EmployeeSalary,
     ImportBatch,
     ImportTemplate,
+    OvertimePositionRule,
     PayrollPeriod,
     PayrollRun,
+    PayrollSettings,
     Payslip,
     RunAdjustment,
     RunLine,
@@ -131,6 +134,38 @@ _ComponentWrite = _shape(
     taxable=serializers.BooleanField(required=False),
     is_active=serializers.BooleanField(required=False),
     order=serializers.IntegerField(required=False),
+)
+_OvertimeRule = _shape(
+    "PayrollOvertimeRule",
+    id=serializers.UUIDField(),
+    job_title=serializers.CharField(),
+    rate=_money(allow_null=True),
+    multiplier=_money(allow_null=True),
+    is_active=serializers.BooleanField(),
+)
+_OvertimeRuleWrite = _shape(
+    "PayrollOvertimeRuleWrite",
+    job_title=serializers.CharField(required=False),
+    rate=serializers.CharField(required=False, allow_null=True),
+    multiplier=serializers.CharField(required=False, allow_null=True),
+    is_active=serializers.BooleanField(required=False),
+)
+_PayrollSettings = _shape(
+    "PayrollSettings",
+    overtime_method=serializers.ChoiceField(
+        choices=[m for m, _ in PayrollSettings.OvertimeMethod.choices]
+    ),
+    overtime_hours_per_month=serializers.IntegerField(),
+    overtime_multiplier=_money(),
+    overtime_rate=_money(),
+    positions=_OvertimeRule.__class__(many=True),
+)
+_PayrollSettingsWrite = _shape(
+    "PayrollSettingsWrite",
+    overtime_method=serializers.CharField(required=False),
+    overtime_hours_per_month=serializers.IntegerField(required=False),
+    overtime_multiplier=serializers.CharField(required=False),
+    overtime_rate=serializers.CharField(required=False),
 )
 _Structure = _shape(
     "PayrollStructure",
@@ -427,6 +462,26 @@ def _fresh_run(run_id: Any) -> PayrollRun:
 
 
 # --- bodies -------------------------------------------------------------------------------------
+
+
+def overtime_rule_body(r: OvertimePositionRule) -> dict[str, Any]:
+    return {
+        "id": r.pk,
+        "job_title": r.job_title,
+        "rate": r.rate,
+        "multiplier": r.multiplier,
+        "is_active": r.is_active,
+    }
+
+
+def settings_body(s: PayrollSettings) -> dict[str, Any]:
+    return {
+        "overtime_method": s.overtime_method,
+        "overtime_hours_per_month": s.overtime_hours_per_month,
+        "overtime_multiplier": s.overtime_multiplier,
+        "overtime_rate": s.overtime_rate,
+        "positions": [overtime_rule_body(r) for r in overtime.rules()],
+    }
 
 
 def component_body(c: SalaryComponent) -> dict[str, Any]:
@@ -810,6 +865,79 @@ class ComponentDetailView(_Structures):
     )
     def delete(self, request: Request, component_id: str) -> Response:
         config.delete_component(component_id, actor=actor(request))
+        return Response(status=204)
+
+
+class PayrollSettingsView(_Structures):
+    """Company-wide payroll settings: how overtime is paid and the rules per job title."""
+
+    access = {"GET": AUTHENTICATED, "PUT": RequiresPermission(COMPONENT_MANAGE)}
+
+    @extend_schema(
+        operation_id="payrollSettingsGet",
+        summary="Payroll settings (how overtime is paid)",
+        responses={200: _PayrollSettings, 403: error_response("PERMISSION_DENIED")},
+    )
+    def get(self, request: Request) -> Response:
+        _any_scope(request, COMPONENT_MANAGE, STRUCTURE_MANAGE, SALARY_MANAGE, RUN_PROCESS)
+        return Response(plain(settings_body(overtime.get_settings())))
+
+    @extend_schema(
+        operation_id="payrollSettingsUpdate",
+        summary="Change how overtime is paid",
+        request=_PayrollSettingsWrite,
+        responses={200: _PayrollSettings, 400: error_response("VALIDATION_ERROR")},
+    )
+    def put(self, request: Request) -> Response:
+        updated = overtime.update_settings(body(request), actor=actor(request))
+        return Response(plain(settings_body(updated)))
+
+
+class OvertimeRuleListView(_Structures):
+    access = {"POST": RequiresPermission(COMPONENT_MANAGE)}
+
+    @extend_schema(
+        operation_id="payrollOvertimeRulesCreate",
+        summary="Add an overtime rule for a job title",
+        request=_OvertimeRuleWrite,
+        responses={
+            201: _OvertimeRule,
+            400: error_response("VALIDATION_ERROR"),
+            409: error_response("CONFLICT"),
+        },
+    )
+    def post(self, request: Request) -> Response:
+        created = overtime.create_rule(body(request), actor=actor(request))
+        return Response(plain(overtime_rule_body(created)), status=201)
+
+
+class OvertimeRuleDetailView(_Structures):
+    access = {
+        "PATCH": RequiresPermission(COMPONENT_MANAGE),
+        "DELETE": RequiresPermission(COMPONENT_MANAGE),
+    }
+
+    @extend_schema(
+        operation_id="payrollOvertimeRulesUpdate",
+        summary="Change an overtime rule",
+        request=_OvertimeRuleWrite,
+        responses={
+            200: _OvertimeRule,
+            404: error_response("NOT_FOUND"),
+            409: error_response("CONFLICT"),
+        },
+    )
+    def patch(self, request: Request, rule_id: str) -> Response:
+        updated = overtime.update_rule(rule_id, body(request), actor=actor(request))
+        return Response(plain(overtime_rule_body(updated)))
+
+    @extend_schema(
+        operation_id="payrollOvertimeRulesDelete",
+        summary="Remove an overtime rule",
+        responses={204: None, 404: error_response("NOT_FOUND")},
+    )
+    def delete(self, request: Request, rule_id: str) -> Response:
+        overtime.delete_rule(rule_id, actor=actor(request))
         return Response(status=204)
 
 

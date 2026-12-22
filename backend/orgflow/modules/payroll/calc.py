@@ -74,6 +74,31 @@ def scaled_basic(basic: Decimal, employed: int, calendar: int) -> Decimal:
     return basic * employed / calendar if calendar else Decimal(0)
 
 
+def overtime_pay(
+    terms: dict[str, Any], hours: Decimal, basic: Decimal
+) -> tuple[Decimal, str] | None:
+    """The overtime amount and its basis from the terms stored in the snapshot (see
+    ``overtime.py``), or ``None`` when overtime is not paid. The hourly rate is a 2-decimal
+    amount (half up); the amount is hours x that rate, rounded half up once."""
+    kind = terms.get("kind")
+    if kind == "fixed":
+        rate = q2(D(terms["rate"]))
+        how = (
+            f"Personal rate {money(rate)} / h"
+            if terms.get("source") == "person"
+            else f"Fixed {money(rate)} / h"
+        )
+    elif kind == "ratio":
+        multiplier, divisor = D(terms["multiplier"]), D(terms["divisor"])
+        rate = q2(basic / divisor * multiplier)
+        how = f"{money(multiplier)} x basic / {divisor.normalize():f} h"
+    else:
+        return None
+    if terms.get("source") == "position":
+        how = f"Position: {terms.get('position', '')}, {how}"
+    return q2(hours * rate), f"{hours.normalize():f} hours x {money(rate)} ({how})"
+
+
 def compute(snap: dict[str, Any]) -> Result:
     """The pay of one employee for one month from their snapshot."""
     result = Result()
@@ -122,6 +147,8 @@ def compute(snap: dict[str, Any]) -> Result:
     ]
     deductions: list[Item] = []
     has_unpaid_component = False
+    overtime_placed = False
+    overtime_unpaid = False
     for line in sorted(snap.get("components", []), key=lambda c: (c["order"], c["code"])):
         calc, kind = line["calculation"], line["kind"]
         amount = D(line["amount"]) if line.get("amount") is not None else None
@@ -146,6 +173,15 @@ def compute(snap: dict[str, Any]) -> Result:
             what = "unpaid" if calc == "per_unpaid_day" else "absent"
             where = "" if amount is not None else " (daily rate)"
             basis = f"{count.normalize():f} {what} days x {money(q2(rate))}{where}"
+        elif calc == "per_overtime_hour" and "overtime" in snap:
+            # Overtime terms were resolved when the snapshot was built (company method, position
+            # rule or personal rate). The line only marks where the item sits among the others.
+            paid = overtime_pay(snap["overtime"], overtime, basic)
+            if paid is None:
+                overtime_unpaid = True
+                continue
+            value, basis = paid
+            overtime_placed = True
         elif calc == "per_overtime_hour" and amount is not None:
             value, basis = (
                 q2(amount * overtime),
@@ -158,6 +194,15 @@ def compute(snap: dict[str, Any]) -> Result:
             continue
         item = Item(line["code"], line["name"], kind, value, basis)
         (earnings if kind == EARNING else deductions).append(item)
+    terms = snap.get("overtime")
+    if terms is not None and not overtime_placed and not overtime_unpaid and overtime > 0:
+        # No overtime component on this employee's lines: the built-in item.
+        paid = overtime_pay(terms, overtime, basic)
+        if paid is not None and paid[0] != 0:
+            earnings.append(Item(terms["code"], terms["name"], EARNING, *paid))
+        overtime_unpaid = paid is None
+    if terms is not None and overtime_unpaid and overtime > 0:
+        result.warnings.append("overtime_not_paid")
     if unpaid > 0 and not has_unpaid_component:
         deductions.append(
             Item(

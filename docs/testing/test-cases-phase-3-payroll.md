@@ -104,6 +104,36 @@ Prepare `inputs.csv` with a header row `code,unpaid,absent` and three rows: two 
 | F2 | Month over month | December vs November with change in % |
 | F3 | Download CSV | Opens in Excel; no cell starts with `=` formulas |
 
+## G. Overtime (PO decision 2026-12-22 23:28; sign in as `accounts`, web)
+
+How overtime is paid is a company choice in Payroll → Settings → **Overtime**: *Not paid*, *From the basic salary* (basic ÷ hours in a
+month × multiplier) or *Fixed amount per hour*. A job title can have its own rate or multiplier, and a rate on one person's salary beats
+both. The order is: personal rate, then position rule, then company method. When the method is *Not paid*, nobody is paid overtime and
+the rules and personal rates are ignored (shown greyed with a note).
+
+**Set-up for the test database (`orgflow_zoje`).** Apply the payroll migration (`payroll.0005`). It sets the method to *Fixed* with the
+rate of the active "Overtime" component (150.00) when one exists, otherwise to *Not paid*; so the test database starts as **Fixed 150.00**.
+No position rule exists yet (a fresh `seed_demo_payroll` adds the rule "Service Engineer, 200.00 per hour"; an existing database does not
+get it, add it in G5). Use a month with no finalized run (create a new December or January run); give overtime hours through
+Attendance inputs → month → the person.
+
+| # | Steps | Expected |
+|---|---|---|
+| G1 | Settings → Overtime | Method "Fixed amount per hour" selected, amount 150.00; "Different for some positions" is empty ("No position has its own rate.") |
+| G2 | Inputs: give Sohel Rana (`service.engineer`, E00016, basic 48,000) 10 overtime hours, Shirin Akter (E00031) 10 hours. Calculate the run. Open Sohel's line | Overtime line 1,500.00, basis "10 hours x 150.00 (Fixed 150.00 / h)". Shirin's line the same 1,500.00 |
+| G3 | Settings → Overtime → choose "From the basic salary", multiplier 2, hours 208 | The example reads "basic BDT 30,000.00, BDT 30,000.00 / 208 x 2.00 = BDT 288.46 per hour". Save: "Overtime method saved". The run shows "Out of date" |
+| G4 | Recalculate. Open Sohel's line | Rate 48,000 ÷ 208 × 2 = 461.54 an hour; 10 hours = 4,615.40; basis "10 hours x 461.54 (2.00 x basic / 208 h)". The old figures stayed until the recalculation |
+| G5 | Add the rule: job title "Service Engineer" (pick from the list), paid as "Amount per hour", value 200. Recalculate | Sohel (job title Service Engineer): 2,000.00, basis "10 hours x 200.00 (Position: Service Engineer, Fixed 200.00 / h)". Shirin stays on the company method (basic ÷ 208 × 2 × 10). The title matches in any letter case |
+| G6 | Change the rule to a multiplier 3 (remove it and add it again with "Multiplier of the basic rate" 3). Recalculate | Sohel: 48,000 ÷ 208 × 3 = 692.31 an hour; 10 hours = 6,923.10 |
+| G7 | Open Sohel's Pay tab → set a new salary with an override on "Overtime" of 175, a second person approves it (`shamsul`). Recalculate | Sohel: 1,750.00, basis "10 hours x 175.00 (Personal rate 175.00 / h)": the personal rate beats the position rule |
+| G8 | Set the method to "Not paid" and save. Recalculate | No overtime line for anybody. Sohel's line carries the warning "Overtime hours were recorded, but the company does not pay overtime". The rule is shown greyed with "Overtime is not paid, so these rules and personal rates are ignored." |
+| G9 | Add a second rule for "service engineer" (small letters) | Refused: there is already a rule for this job title |
+| G10 | Multiplier 0.99 or 5.01, hours 99 or 301, a negative amount | Each refused with a message on the field |
+| G11 | As `shamsul`, finalize the run. Then change the method to Fixed again | The finalized run and its payslips do not change |
+| G12 | Sign in as `admin`, `hr.head` and `service.engineer` and open /payroll/settings | "Page not found" for all three; the API refuses them too |
+| G13 | As `shamsul` open Administration → Audit log, filter on Payroll | Entries "payroll_settings.update" and "overtime_rule.*" at security level; the amounts and multipliers show as hidden |
+| G14 | Android, as `accounts`: Me → Payroll → Overtime | The method, its rule in words and the positions are shown; nothing can be edited ("Change the method and the rules on the web."). A payslip item shows the same basis line as on the web |
+
 ## Known limits (not bugs)
 
 - Payslips use a plain built-in PDF layout (a nicer layout needs a PDF library, open question DR-17).

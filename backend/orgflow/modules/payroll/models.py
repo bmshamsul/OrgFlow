@@ -215,6 +215,74 @@ class SalaryOverride(BaseModel):
         ]
 
 
+class PayrollSettings(BaseModel):
+    """The one row of company-wide payroll settings (``key`` is always ``main``).
+
+    Overtime (PO decision 2026-12-22): ``overtime_method`` is ``none`` (nobody is paid for
+    overtime), ``basic_ratio`` (hourly rate = basic / ``overtime_hours_per_month`` x
+    ``overtime_multiplier``) or ``fixed`` (``overtime_rate`` per hour).
+    """
+
+    class OvertimeMethod(models.TextChoices):
+        NONE = "none", "Not paid"
+        BASIC_RATIO = "basic_ratio", "From the basic salary"
+        FIXED = "fixed", "Fixed amount per hour"
+
+    key = models.CharField(max_length=10, default="main")
+    overtime_method = models.CharField(
+        max_length=12, choices=OvertimeMethod.choices, default=OvertimeMethod.NONE
+    )
+    overtime_hours_per_month = models.PositiveSmallIntegerField(default=208)
+    overtime_multiplier = models.DecimalField(max_digits=4, decimal_places=2, default="2.00")
+    overtime_rate = models.DecimalField(max_digits=12, decimal_places=2, default="0.00")
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["key"], name="uniq_payrollsettings_key"),
+            models.CheckConstraint(
+                condition=models.Q(overtime_method__in=["none", "basic_ratio", "fixed"]),
+                name="chk_payrollsettings_method",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(overtime_hours_per_month__gte=100)
+                & models.Q(overtime_hours_per_month__lte=300)
+                & models.Q(overtime_multiplier__gte=1)
+                & models.Q(overtime_multiplier__lte=5)
+                & models.Q(overtime_rate__gte=0),
+                name="chk_payrollsettings_values",
+            ),
+        ]
+
+
+class OvertimePositionRule(BaseModel):
+    """A different overtime rate for one job title: a fixed ``rate`` per hour or a ``multiplier``
+    of the basic-salary hourly rate (exactly one of them). The title is matched without regard
+    to case; there is one rule per title."""
+
+    job_title = models.CharField(max_length=100)
+    rate = models.DecimalField(null=True, blank=True, max_digits=12, decimal_places=2)
+    multiplier = models.DecimalField(null=True, blank=True, max_digits=4, decimal_places=2)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ("job_title", "id")
+        constraints = [
+            models.UniqueConstraint(Lower("job_title"), name="uniq_overtimerule_title"),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(rate__isnull=False, multiplier__isnull=True, rate__gte=0)
+                    | models.Q(
+                        rate__isnull=True,
+                        multiplier__isnull=False,
+                        multiplier__gte=1,
+                        multiplier__lte=5,
+                    )
+                ),
+                name="chk_overtimerule_value",
+            ),
+        ]
+
+
 class PayrollPeriod(BaseModel):
     class Status(models.TextChoices):
         OPEN = "open", "Open"

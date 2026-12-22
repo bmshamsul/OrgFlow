@@ -20,7 +20,7 @@ from orgflow.modules.audit.interface import SYSTEM_ACTOR, Actor, record
 from orgflow.modules.jobs.interface import enqueue, has_open_job
 from orgflow.modules.modules.interface import requires_module
 from orgflow.modules.organization.interface import get_organization
-from orgflow.modules.payroll import calc, inputs
+from orgflow.modules.payroll import calc, inputs, overtime
 from orgflow.modules.payroll.config import (
     bad,
     get_component,
@@ -245,6 +245,7 @@ def build_snapshot(run: PayrollRun) -> dict[str, Any]:
     adjustments: dict[Any, list[RunAdjustment]] = {}
     for adjustment in RunAdjustment.objects.filter(run=run).select_related("component"):
         adjustments.setdefault(adjustment.employee_id, []).append(adjustment)
+    policy = overtime.load_policy()
     snapshot_employees: dict[str, Any] = {}
     skipped: list[dict[str, Any]] = []
     for employee in people:
@@ -263,6 +264,11 @@ def build_snapshot(run: PayrollRun) -> dict[str, Any]:
             continue
         salary = picked
         resolved: dict[Any, dict[str, Any]] = {}
+        # Overtime is not a structure amount any more: the company method, a position rule or a
+        # personal rate decide it (overtime.py). An active "per overtime hour" component only
+        # carries the code, name and place of the pay item, and a personal rate on it wins.
+        carrier: SalaryComponent | None = None
+        personal_rate: Decimal | None = None
 
         def put(
             component: SalaryComponent,
@@ -271,7 +277,17 @@ def build_snapshot(run: PayrollRun) -> dict[str, Any]:
             origin: str,
             resolved: dict[Any, dict[str, Any]] = resolved,
         ) -> None:
+            nonlocal carrier, personal_rate
             if not component.is_active:
+                return
+            if component.calculation == SalaryComponent.Calculation.PER_OVERTIME_HOUR:
+                if carrier is None or (component.order, component.code) < (
+                    carrier.order,
+                    carrier.code,
+                ):
+                    carrier = component
+                if origin == "override" and amount is not None:
+                    personal_rate = amount
                 return
             amount, pct = _value(amount, pct, component)
             resolved[component.pk] = {
@@ -290,6 +306,24 @@ def build_snapshot(run: PayrollRun) -> dict[str, Any]:
             put(line.component, line.amount, line.percent, "structure")
         for override in salary.overrides.all():
             put(override.component, override.amount, override.percent, "override")
+        terms = overtime.resolve(
+            policy,
+            employee.job_title,
+            personal_rate=personal_rate,
+            **({"code": carrier.code, "name": carrier.name} if carrier else {}),
+        )
+        if carrier is not None:
+            resolved[carrier.pk] = {
+                "component_id": str(carrier.pk),
+                "code": carrier.code,
+                "name": carrier.name,
+                "kind": carrier.kind,
+                "calculation": carrier.calculation,
+                "amount": None,
+                "percent": None,
+                "order": carrier.order,
+                "from": "overtime",
+            }
         values, sources, overrides = inputs.resolve_fields(stored.get(employee.pk, {}))
         snapshot_employees[str(employee.pk)] = {
             "employee_id": str(employee.pk),
@@ -313,6 +347,7 @@ def build_snapshot(run: PayrollRun) -> dict[str, Any]:
                 "to": window[1].isoformat(),
             },
             "components": sorted(resolved.values(), key=lambda c: (c["order"], c["code"])),
+            "overtime": terms,
             "inputs": {name: str(value) for name, value in values.items()},
             "sources": sources,
             "overrides": overrides,

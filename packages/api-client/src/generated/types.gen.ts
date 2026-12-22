@@ -2524,6 +2524,13 @@ export type OutstandingAdvancePage = {
     results: Array<OutstandingAdvance>;
 };
 
+/**
+ * * `none` - none
+ * * `basic_ratio` - basic_ratio
+ * * `fixed` - fixed
+ */
+export type OvertimeMethodEnum = 'none' | 'basic_ratio' | 'fixed';
+
 export type OwnContact = {
     personal_email: string;
     personal_phone: string;
@@ -2834,6 +2841,13 @@ export type PatchedPayrollImportTemplateWrite = {
     };
     has_header?: boolean;
     sheet_name?: string;
+};
+
+export type PatchedPayrollOvertimeRuleWrite = {
+    job_title?: string;
+    rate?: string | null;
+    multiplier?: string | null;
+    is_active?: boolean;
 };
 
 export type PatchedPayrollStructureWrite = {
@@ -3188,6 +3202,21 @@ export type PayrollInputsWrite = {
     }>;
 };
 
+export type PayrollOvertimeRule = {
+    id: string;
+    job_title: string;
+    rate: string | null;
+    multiplier: string | null;
+    is_active: boolean;
+};
+
+export type PayrollOvertimeRuleWrite = {
+    job_title?: string;
+    rate?: string | null;
+    multiplier?: string | null;
+    is_active?: boolean;
+};
+
 export type PayrollPayslip = {
     /**
      * Employee
@@ -3363,6 +3392,21 @@ export type PayrollSalaryWrite = {
     overrides?: Array<{
         [key: string]: unknown;
     }>;
+};
+
+export type PayrollSettings = {
+    overtime_method: OvertimeMethodEnum;
+    overtime_hours_per_month: number;
+    overtime_multiplier: string;
+    overtime_rate: string;
+    positions: Array<PayrollOvertimeRule>;
+};
+
+export type PayrollSettingsWrite = {
+    overtime_method?: string;
+    overtime_hours_per_month?: number;
+    overtime_multiplier?: string;
+    overtime_rate?: string;
 };
 
 export type PayrollStructure = {
@@ -14368,6 +14412,131 @@ export type PayrollSalaryChangesRejectResponses = {
 };
 
 export type PayrollSalaryChangesRejectResponse = PayrollSalaryChangesRejectResponses[keyof PayrollSalaryChangesRejectResponses];
+
+export type PayrollSettingsGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/payroll/settings';
+};
+
+export type PayrollSettingsGetErrors = {
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+};
+
+export type PayrollSettingsGetError = PayrollSettingsGetErrors[keyof PayrollSettingsGetErrors];
+
+export type PayrollSettingsGetResponses = {
+    200: PayrollSettings;
+};
+
+export type PayrollSettingsGetResponse = PayrollSettingsGetResponses[keyof PayrollSettingsGetResponses];
+
+export type PayrollSettingsUpdateData = {
+    body?: PayrollSettingsWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/payroll/settings';
+};
+
+export type PayrollSettingsUpdateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type PayrollSettingsUpdateError = PayrollSettingsUpdateErrors[keyof PayrollSettingsUpdateErrors];
+
+export type PayrollSettingsUpdateResponses = {
+    200: PayrollSettings;
+};
+
+export type PayrollSettingsUpdateResponse = PayrollSettingsUpdateResponses[keyof PayrollSettingsUpdateResponses];
+
+export type PayrollOvertimeRulesCreateData = {
+    body?: PayrollOvertimeRuleWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/payroll/settings/overtime-rules';
+};
+
+export type PayrollOvertimeRulesCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollOvertimeRulesCreateError = PayrollOvertimeRulesCreateErrors[keyof PayrollOvertimeRulesCreateErrors];
+
+export type PayrollOvertimeRulesCreateResponses = {
+    201: PayrollOvertimeRule;
+};
+
+export type PayrollOvertimeRulesCreateResponse = PayrollOvertimeRulesCreateResponses[keyof PayrollOvertimeRulesCreateResponses];
+
+export type PayrollOvertimeRulesDeleteData = {
+    body?: never;
+    path: {
+        rule_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/settings/overtime-rules/{rule_id}';
+};
+
+export type PayrollOvertimeRulesDeleteErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type PayrollOvertimeRulesDeleteError = PayrollOvertimeRulesDeleteErrors[keyof PayrollOvertimeRulesDeleteErrors];
+
+export type PayrollOvertimeRulesDeleteResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type PayrollOvertimeRulesDeleteResponse = PayrollOvertimeRulesDeleteResponses[keyof PayrollOvertimeRulesDeleteResponses];
+
+export type PayrollOvertimeRulesUpdateData = {
+    body?: PatchedPayrollOvertimeRuleWrite;
+    path: {
+        rule_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/settings/overtime-rules/{rule_id}';
+};
+
+export type PayrollOvertimeRulesUpdateErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollOvertimeRulesUpdateError = PayrollOvertimeRulesUpdateErrors[keyof PayrollOvertimeRulesUpdateErrors];
+
+export type PayrollOvertimeRulesUpdateResponses = {
+    200: PayrollOvertimeRule;
+};
+
+export type PayrollOvertimeRulesUpdateResponse = PayrollOvertimeRulesUpdateResponses[keyof PayrollOvertimeRulesUpdateResponses];
 
 export type PayrollStructuresListData = {
     body?: never;

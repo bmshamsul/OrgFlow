@@ -11,6 +11,7 @@ import {
   payrollRunLines,
   payrollRunsGet,
   payrollRunsList,
+  payrollSettingsGet,
   payrollSalaryChangesList,
   payrollStructuresList,
 } from "@orgflow/api-client";
@@ -23,6 +24,7 @@ import type {
   InputRow,
   Line,
   Page,
+  PaySettings,
   Payslip,
   Run,
   Salary,
@@ -102,6 +104,8 @@ export const loadComponents = (includeInactive = true) =>
   payCall<Component[]>(
     payrollComponentsList({ query: includeInactive ? { include_inactive: true } : {} }),
   );
+
+export const loadPaySettings = () => payCall<PaySettings>(payrollSettingsGet());
 
 export const loadStructures = (includeInactive = true) =>
   payCall<Structure[]>(

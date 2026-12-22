@@ -119,6 +119,24 @@ export const CALCULATIONS: Calculation[] = [
   "per_overtime_hour",
 ];
 
+export type OvertimeMethod = "none" | "basic_ratio" | "fixed";
+
+export type OvertimeRule = {
+  id: string;
+  job_title: string;
+  rate: string | null;
+  multiplier: string | null;
+  is_active: boolean;
+};
+
+export type PaySettings = {
+  overtime_method: OvertimeMethod;
+  overtime_hours_per_month: number;
+  overtime_multiplier: string;
+  overtime_rate: string;
+  positions: OvertimeRule[];
+};
+
 export type Component = {
   id: string;
   code: string;
@@ -346,6 +364,7 @@ const WARNINGS = [
   "absent_days_capped",
   "month_not_finished",
   "no_attendance_records",
+  "overtime_not_paid",
 ];
 
 /** A sentence for a warning code the calculation recorded ("no_amount:HRENT" names a component). */
