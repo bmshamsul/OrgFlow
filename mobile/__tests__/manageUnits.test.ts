@@ -16,6 +16,7 @@ import {
 import { auditSentence, dayLabel, fieldChanges, humanize } from "../src/admin/auditFormat";
 import { timezoneChoices } from "../src/admin/refOptions";
 import { baseEn } from "../src/strings";
+import { accessEn } from "../src/strings.access";
 import { adminEn } from "../src/strings.admin";
 import { attendanceEn } from "../src/strings.attendance";
 import { commEn } from "../src/strings.comm";
@@ -36,6 +37,7 @@ describe("strings", () => {
     const seen = new Map<string, string>();
     const dictionaries = {
       "strings.ts": baseEn,
+      "strings.access.ts": accessEn,
       "strings.admin.ts": adminEn,
       "strings.manage.ts": manageEn,
       "strings.leave.ts": leaveEn,

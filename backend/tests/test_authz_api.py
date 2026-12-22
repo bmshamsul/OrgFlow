@@ -364,20 +364,27 @@ def test_bootstrap_refuses_on_a_non_empty_installation(business: ModuleRegistry)
     assert (User.objects.count(), AuditEntry.objects.count()) == before
 
 
-def test_bootstrap_creates_the_default_roles_unassigned(business: ModuleRegistry) -> None:
-    from orgflow.modules.accounts.baseline import DEFAULT_ROLES
-    from orgflow.modules.accounts.models import Role
+def test_bootstrap_creates_the_plain_ready_made_levels_unassigned(
+    business: ModuleRegistry,
+) -> None:
+    from orgflow.modules.accounts import roles, templates
+    from orgflow.modules.accounts.models import Permission, Role
 
     _bootstrap()
-    for name, _, grants in DEFAULT_ROLES:
-        role = Role.objects.get(name=name)
+    plain, owner_only = roles.split_templates()
+    registered = set(Permission.objects.filter(is_registered=True).values_list("code", flat=True))
+    assert {t.name for t in owner_only} == {"HR Manager", "Payroll Officer"}
+    for template in plain:
+        role = Role.objects.get(name=template.name)
         assert not role.is_system and role.is_active and not role.assignments.exists()
         held = {(g.permission.code, g.scope) for g in role.grants.select_related("permission")}
-        assert held == set(grants)
+        assert held == set(templates.grants_of(template, registered))
         assert not any(g.permission.sensitive for g in role.grants.select_related("permission"))
+    for template in owner_only:
+        assert not Role.objects.filter(name=template.name).exists()
     assert AuditEntry.objects.filter(
         action="role.create", context__reason="bootstrap"
-    ).count() == len(DEFAULT_ROLES)
+    ).count() == len(plain)
 
 
 def test_permission_list_marks_organization_only_permissions(w: World) -> None:

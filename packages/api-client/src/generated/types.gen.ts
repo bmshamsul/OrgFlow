@@ -4,6 +4,27 @@ export type ClientOptions = {
     baseUrl: `${string}://${string}` | (string & {});
 };
 
+export type AccessLimit = {
+    kind: string;
+    id: string;
+    name: string;
+    include_descendants: boolean;
+};
+
+export type AccessOverview = {
+    user_id: string;
+    permissions: Array<HeldPermission>;
+    implicit: Array<ImplicitRight>;
+};
+
+export type AccessSource = {
+    role_id: string;
+    role_name: string;
+    system_key: string | null;
+    scope: string;
+    limits: Array<AccessLimit>;
+};
+
 export type AccessTarget = {
     id: string;
     kind: string;
@@ -1604,6 +1625,22 @@ export type Health = {
     status: string;
 };
 
+export type HeldPermission = {
+    code: string;
+    label: string;
+    description: string;
+    module: string;
+    module_label: string;
+    sensitive: boolean;
+    /**
+     * The widest scope any source gives.
+     */
+    reach: string;
+    module_enabled: boolean;
+    sources: Array<AccessSource>;
+    order: number;
+};
+
 export type Holiday = {
     id: string;
     date: string;
@@ -1983,6 +2020,11 @@ export type HrValuesWrite = {
         [key: string]: unknown;
     };
     onboarding?: boolean;
+};
+
+export type ImplicitRight = {
+    key: string;
+    text: string;
 };
 
 export type JobTitleList = {
@@ -3820,6 +3862,42 @@ export type RoleAssignmentPage = {
     results: Array<RoleAssignment>;
 };
 
+export type RoleCopy = {
+    name?: string;
+};
+
+export type RoleFromTemplate = {
+    template: string;
+    name?: string;
+};
+
+export type RoleHolder = {
+    assignment_id: string;
+    user_id: string;
+    display_name: string;
+    email: string;
+    is_active: boolean;
+    employee: RoleHolderEmployee | null;
+    limits: Array<AccessLimit>;
+    assigned_at: string;
+    assigned_by: string | null;
+};
+
+export type RoleHolderEmployee = {
+    id: string;
+    employee_code: string;
+    full_name: string;
+    branch: string | null;
+    department: string | null;
+};
+
+export type RoleHolderPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<RoleHolder>;
+};
+
 export type RolePage = {
     count: number;
     page: number;
@@ -3832,6 +3910,25 @@ export type RoleRef = {
     name: string;
     is_system: boolean;
     system_key?: string | null;
+};
+
+export type RoleTemplate = {
+    key: string;
+    name: string;
+    description: string;
+    grants: Array<Grant>;
+    /**
+     * Only an Owner can create it.
+     */
+    sensitive: boolean;
+    /**
+     * A level with this name already exists.
+     */
+    exists: boolean;
+};
+
+export type RoleTemplateList = {
+    results: Array<RoleTemplate>;
 };
 
 export type RoleWrite = {
@@ -16176,6 +16273,34 @@ export type RolesUpdateResponses = {
 
 export type RolesUpdateResponse = RolesUpdateResponses[keyof RolesUpdateResponses];
 
+export type RolesCopyData = {
+    body?: RoleCopy;
+    path: {
+        role_id: string;
+    };
+    query?: never;
+    url: '/api/v1/roles/{role_id}/copy';
+};
+
+export type RolesCopyErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * OWNER_REQUIRED
+     */
+    403: ErrorResponse;
+};
+
+export type RolesCopyError = RolesCopyErrors[keyof RolesCopyErrors];
+
+export type RolesCopyResponses = {
+    201: Role;
+};
+
+export type RolesCopyResponse = RolesCopyResponses[keyof RolesCopyResponses];
+
 export type RolesDeactivateData = {
     body?: never;
     path: {
@@ -16191,6 +16316,30 @@ export type RolesDeactivateResponses = {
 
 export type RolesDeactivateResponse = RolesDeactivateResponses[keyof RolesDeactivateResponses];
 
+export type RolesHoldersData = {
+    body?: never;
+    path: {
+        role_id: string;
+    };
+    query?: {
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+    };
+    url: '/api/v1/roles/{role_id}/holders';
+};
+
+export type RolesHoldersResponses = {
+    200: RoleHolderPage;
+};
+
+export type RolesHoldersResponse = RolesHoldersResponses[keyof RolesHoldersResponses];
+
 export type RolesReactivateData = {
     body?: never;
     path: {
@@ -16205,6 +16354,45 @@ export type RolesReactivateResponses = {
 };
 
 export type RolesReactivateResponse = RolesReactivateResponses[keyof RolesReactivateResponses];
+
+export type RolesFromTemplateData = {
+    body: RoleFromTemplate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/roles/from-template';
+};
+
+export type RolesFromTemplateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * OWNER_REQUIRED
+     */
+    403: ErrorResponse;
+};
+
+export type RolesFromTemplateError = RolesFromTemplateErrors[keyof RolesFromTemplateErrors];
+
+export type RolesFromTemplateResponses = {
+    201: Role;
+};
+
+export type RolesFromTemplateResponse = RolesFromTemplateResponses[keyof RolesFromTemplateResponses];
+
+export type RoleTemplatesListData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/roles/templates';
+};
+
+export type RoleTemplatesListResponses = {
+    200: RoleTemplateList;
+};
+
+export type RoleTemplatesListResponse = RoleTemplatesListResponses[keyof RoleTemplatesListResponses];
 
 export type SalesInvoicesListData = {
     body?: never;
@@ -18650,6 +18838,21 @@ export type UsersUpdateResponses = {
 };
 
 export type UsersUpdateResponse = UsersUpdateResponses[keyof UsersUpdateResponses];
+
+export type UsersAccessOverviewData = {
+    body?: never;
+    path: {
+        user_id: string;
+    };
+    query?: never;
+    url: '/api/v1/users/{user_id}/access-overview';
+};
+
+export type UsersAccessOverviewResponses = {
+    200: AccessOverview;
+};
+
+export type UsersAccessOverviewResponse = UsersAccessOverviewResponses[keyof UsersAccessOverviewResponses];
 
 export type UsersActivateData = {
     body?: never;

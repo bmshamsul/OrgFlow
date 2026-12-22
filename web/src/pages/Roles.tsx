@@ -1,4 +1,5 @@
 import {
+  rolesCopy,
   rolesCreate,
   rolesDeactivate,
   rolesDelete,
@@ -11,6 +12,7 @@ import type { Permission } from "@orgflow/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CircleAlert,
+  Copy,
   Ellipsis,
   Lock,
   Plus,
@@ -20,9 +22,10 @@ import {
   ShieldCheck,
   Trash2,
   Users,
+  Sparkles,
 } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
 import {
   TEMPLATES,
@@ -34,7 +37,10 @@ import {
 } from "../access";
 import { ApiError, call } from "../api";
 import { loadAllPermissions } from "../data";
-import { ConfirmDialog } from "../components/Dialog";
+import { ConfirmDialog, Modal } from "../components/Dialog";
+import { LevelHolders } from "../components/LevelHolders";
+import { ReadyMadeLevels } from "../components/ReadyMadeLevels";
+import { Tabs } from "../components/Tabs";
 import { Menu, MenuItem } from "../components/Menu";
 import { PermissionEditor } from "../components/PermissionEditor";
 import { useToast } from "../components/Toast";
@@ -59,6 +65,8 @@ import { NotFound } from "./Status";
 
 export function RoleList() {
   const { me } = useSession();
+  const navigate = useNavigate();
+  const [readyMade, setReadyMade] = useState(false);
   const roles = useQuery({
     queryKey: ["roles"],
     queryFn: () => call(rolesList({ query: { page_size: 100 } })),
@@ -70,12 +78,22 @@ export function RoleList() {
       description={t("rolesDescription")}
       actions={
         can(me, "accounts.role.manage") ? (
-          <ButtonLink kind="primary" icon={Plus} to="/roles/new">
-            {t("newRole")}
-          </ButtonLink>
+          <>
+            <Button icon={Sparkles} onClick={() => setReadyMade(true)}>
+              {t("acxFromTemplate")}
+            </Button>
+            <ButtonLink kind="primary" icon={Plus} to="/roles/new">
+              {t("newRole")}
+            </ButtonLink>
+          </>
         ) : undefined
       }
     >
+      <ReadyMadeLevels
+        open={readyMade}
+        onClose={() => setReadyMade(false)}
+        onCreated={(id) => navigate(`/roles/${id}`)}
+      />
       <ErrorBanner error={roles.error} />
       {roles.isPending ? <Loading /> : null}
       {!roles.isPending && rows.length === 0 ? (
@@ -147,6 +165,25 @@ export function RoleEditor() {
     model: AccessModel;
   } | null>(null);
   const [confirm, setConfirm] = useState<"deactivate" | "delete" | null>(null);
+  const [copying, setCopying] = useState(false);
+  const [copyName, setCopyName] = useState("");
+  const [search, setSearch] = useSearchParams();
+  const tab = search.get("tab") === "people" ? "people" : "rights";
+  const copy = useMutation({
+    mutationFn: () =>
+      call(
+        rolesCopy({
+          path: { role_id: id ?? "" },
+          body: { name: copyName.trim() || undefined },
+        }),
+      ),
+    onSuccess: async (data) => {
+      await queryClient.invalidateQueries({ queryKey: ["roles"] });
+      setCopying(false);
+      toast(t("acxCopied"));
+      navigate(`/roles/${data.id}`);
+    },
+  });
   const [actionError, setActionError] = useState<unknown>(null);
 
   const stored = useMemo(() => (role.data ? fromGrants(role.data.grants) : null), [role.data]);
@@ -227,6 +264,7 @@ export function RoleEditor() {
               </p>
               <p className="muted">{t("ownerLevelOnlyOwners")}</p>
             </SectionCard>
+            {holders > 0 && id ? <LevelHolders roleId={id} /> : null}
           </div>
           <aside className="summary-panel" aria-labelledby="summary-title">
             <h2 id="summary-title" className="card-title">
@@ -241,6 +279,108 @@ export function RoleEditor() {
     );
   }
   const readOnly = system || !can(me, "accounts.role.manage");
+
+  const rightsForm = (
+    <form
+      noValidate
+      className="editor-layout"
+      onSubmit={(e: FormEvent) => {
+        e.preventDefault();
+        save.mutate();
+      }}
+    >
+      <div className="form-sections">
+        {creating ? (
+          <SectionCard title={t("accessLevelTemplate")} description={t("accessLevelTemplateHelp")}>
+            <fieldset className="template-grid">
+              <legend className="sr-only">{t("accessLevelTemplate")}</legend>
+              {TEMPLATES.map((tpl) => (
+                <label
+                  key={tpl.key}
+                  className={`template${template === tpl.key ? " template-on" : ""}`}
+                >
+                  <input
+                    type="radio"
+                    name="template"
+                    value={tpl.key}
+                    checked={template === tpl.key}
+                    onChange={() => {
+                      setTemplate(tpl.key);
+                      setEdits({ ...current, model: modelFromTemplate(tpl.key) });
+                    }}
+                  />
+                  <span className="template-title">{t(tpl.title)}</span>
+                  <span className="template-help">{t(tpl.help)}</span>
+                </label>
+              ))}
+            </fieldset>
+          </SectionCard>
+        ) : null}
+        <SectionCard title={t("roleDetails")}>
+          <div className="form-grid">
+            <TextField
+              label={t("accessLevelName")}
+              value={name}
+              readOnly={readOnly}
+              placeholder={t("accessLevelNameHint")}
+              onChange={(e) => setEdits({ ...current, name: e.target.value })}
+              error={fieldError(save.error, "name")}
+            />
+            <TextField
+              label={t("accessLevelDescription")}
+              value={description}
+              readOnly={readOnly}
+              onChange={(e) => setEdits({ ...current, description: e.target.value })}
+            />
+          </div>
+        </SectionCard>
+        <SectionCard title={t("permissionsQuestion")} description={t("permissionsQuestionHelp")}>
+          <PermissionEditor
+            permissions={permissionList}
+            model={model}
+            readOnly={readOnly}
+            ownerOnly={ownerOnlyRight}
+            stored={stored?.model ?? null}
+            onChange={setModel}
+          />
+        </SectionCard>
+        {system && role.data ? (
+          <details className="technical">
+            <summary>{t("technicalDetails")}</summary>
+            <p className="muted">{t("technicalDetailsHelp")}</p>
+            <ul>
+              {role.data.grants.map((g) => (
+                <li key={g.permission}>
+                  <code>{g.permission}</code> <span className="muted">{g.scope}</span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        ) : null}
+        {!readOnly ? (
+          <div className="save-bar">
+            <Button
+              kind="primary"
+              type="submit"
+              icon={creating ? Plus : Save}
+              busy={save.isPending}
+            >
+              {creating ? t("createAccessLevel") : t("save")}
+            </Button>
+          </div>
+        ) : null}
+      </div>
+      <aside className="summary-panel" aria-labelledby="summary-title">
+        <h2 id="summary-title" className="card-title">
+          {t("summaryTitle")}
+        </h2>
+        <p role="status" className="summary-text">
+          {summarize(model, permissionList)}
+        </p>
+        <p className="perm-note">{t("permTotal", { count: Object.keys(model.grants).length })}</p>
+      </aside>
+    </form>
+  );
 
   return (
     <Page
@@ -267,6 +407,16 @@ export function RoleEditor() {
                 {t("reactivate")}
               </MenuItem>
             )}
+            <MenuItem
+              icon={Copy}
+              onSelect={() => {
+                setCopyName(t("acxCopyDefault", { name: role.data?.name ?? "" }));
+                copy.reset();
+                setCopying(true);
+              }}
+            >
+              {t("acxCopyLevel")}
+            </MenuItem>
             <MenuItem icon={Trash2} danger onSelect={() => setConfirm("delete")}>
               {t("delete")}
             </MenuItem>
@@ -292,108 +442,56 @@ export function RoleEditor() {
       ) : (
         <ErrorBanner error={actionError ?? save.error ?? permissions.error} />
       )}
-      <form
-        noValidate
-        className="editor-layout"
-        onSubmit={(e: FormEvent) => {
-          e.preventDefault();
-          save.mutate();
-        }}
+      {creating ? (
+        rightsForm
+      ) : (
+        <Tabs
+          label={t("acxPeopleTabs")}
+          active={tab}
+          onChange={(key) =>
+            setSearch(key === "people" ? { tab: "people" } : {}, { replace: true })
+          }
+          tabs={[
+            { key: "rights", label: t("acxTabRights"), panel: rightsForm },
+            {
+              key: "people",
+              label: t("acxTabPeople"),
+              panel: id ? <LevelHolders roleId={id} /> : null,
+            },
+          ]}
+        />
+      )}
+      <Modal
+        open={copying}
+        title={t("acxCopyTitle", { name: role.data?.name ?? "" })}
+        onClose={() => setCopying(false)}
       >
-        <div className="form-sections">
-          {creating ? (
-            <SectionCard
-              title={t("accessLevelTemplate")}
-              description={t("accessLevelTemplateHelp")}
-            >
-              <fieldset className="template-grid">
-                <legend className="sr-only">{t("accessLevelTemplate")}</legend>
-                {TEMPLATES.map((tpl) => (
-                  <label
-                    key={tpl.key}
-                    className={`template${template === tpl.key ? " template-on" : ""}`}
-                  >
-                    <input
-                      type="radio"
-                      name="template"
-                      value={tpl.key}
-                      checked={template === tpl.key}
-                      onChange={() => {
-                        setTemplate(tpl.key);
-                        setEdits({ ...current, model: modelFromTemplate(tpl.key) });
-                      }}
-                    />
-                    <span className="template-title">{t(tpl.title)}</span>
-                    <span className="template-help">{t(tpl.help)}</span>
-                  </label>
-                ))}
-              </fieldset>
-            </SectionCard>
-          ) : null}
-          <SectionCard title={t("roleDetails")}>
-            <div className="form-grid">
-              <TextField
-                label={t("accessLevelName")}
-                value={name}
-                readOnly={readOnly}
-                placeholder={t("accessLevelNameHint")}
-                onChange={(e) => setEdits({ ...current, name: e.target.value })}
-                error={fieldError(save.error, "name")}
-              />
-              <TextField
-                label={t("accessLevelDescription")}
-                value={description}
-                readOnly={readOnly}
-                onChange={(e) => setEdits({ ...current, description: e.target.value })}
-              />
-            </div>
-          </SectionCard>
-          <SectionCard title={t("permissionsQuestion")} description={t("permissionsQuestionHelp")}>
-            <PermissionEditor
-              permissions={permissionList}
-              model={model}
-              readOnly={readOnly}
-              ownerOnly={ownerOnlyRight}
-              stored={stored?.model ?? null}
-              onChange={setModel}
-            />
-          </SectionCard>
-          {system && role.data ? (
-            <details className="technical">
-              <summary>{t("technicalDetails")}</summary>
-              <p className="muted">{t("technicalDetailsHelp")}</p>
-              <ul>
-                {role.data.grants.map((g) => (
-                  <li key={g.permission}>
-                    <code>{g.permission}</code> <span className="muted">{g.scope}</span>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          ) : null}
-          {!readOnly ? (
-            <div className="save-bar">
-              <Button
-                kind="primary"
-                type="submit"
-                icon={creating ? Plus : Save}
-                busy={save.isPending}
-              >
-                {creating ? t("createAccessLevel") : t("save")}
-              </Button>
-            </div>
-          ) : null}
-        </div>
-        <aside className="summary-panel" aria-labelledby="summary-title">
-          <h2 id="summary-title" className="card-title">
-            {t("summaryTitle")}
-          </h2>
-          <p role="status" className="summary-text">
-            {summarize(model, permissionList)}
-          </p>
-          <p className="perm-note">{t("permTotal", { count: Object.keys(model.grants).length })}</p>
-        </aside>
-      </form>
+        <form
+          noValidate
+          className="form-stack"
+          onSubmit={(e: FormEvent) => {
+            e.preventDefault();
+            copy.mutate();
+          }}
+        >
+          <p>{t("acxCopyBody")}</p>
+          <TextField
+            label={t("acxCopyName")}
+            value={copyName}
+            onChange={(e) => setCopyName(e.target.value)}
+            error={fieldError(copy.error, "name")}
+          />
+          <ErrorBanner error={copy.error} />
+          <div className="form-actions">
+            <Button type="button" onClick={() => setCopying(false)}>
+              {t("cancel")}
+            </Button>
+            <Button kind="primary" type="submit" icon={Copy} busy={copy.isPending}>
+              {t("acxCopyAction")}
+            </Button>
+          </div>
+        </form>
+      </Modal>
       <ConfirmDialog
         open={confirm === "deactivate"}
         title={t("deactivateRoleTitle", { name: role.data?.name ?? "" })}

@@ -62,6 +62,10 @@ export type AdminFake = {
   loginRows: Json[];
   /** Failed background jobs (GET /jobs/failed; a retry removes the row). */
   failedJobs: Json[];
+  /** Ready-made levels, people with a level (by role id) and the full access of a person. */
+  templates: Json[];
+  holders: Record<string, Json[]>;
+  overview: Record<string, Json>;
   calls: (method: string, pattern: RegExp) => Recorded[];
 };
 
@@ -100,6 +104,9 @@ export function installAdmin(server: FakeServer): AdminFake {
     auditRows: [],
     loginRows: [],
     failedJobs: [],
+    templates: [],
+    holders: {},
+    overview: {},
     calls: (method, pattern) =>
       server.requests.filter((r) => r.method === method && pattern.test(r.path)),
   };
@@ -213,6 +220,19 @@ export function installAdmin(server: FakeServer): AdminFake {
           },
         };
       }
+      if (path === "/api/v1/roles/templates")
+        return { status: 200, body: { results: fake.templates } };
+      const heldBy = /^\/api\/v1\/roles\/([^/]+)\/holders$/.exec(path)?.[1];
+      if (heldBy) {
+        const rows = fake.holders[heldBy] ?? [];
+        return { status: 200, body: { count: rows.length, page: 1, page_size: 20, results: rows } };
+      }
+      const overviewOf = /^\/api\/v1\/users\/([^/]+)\/access-overview$/.exec(path)?.[1];
+      if (overviewOf)
+        return {
+          status: 200,
+          body: fake.overview[overviewOf] ?? { user_id: overviewOf, permissions: [], implicit: [] },
+        };
       const role = /^\/api\/v1\/roles\/([^/]+)$/.exec(path)?.[1];
       if (role) {
         const found = fake.roles.find((x) => x.id === role);
@@ -234,6 +254,36 @@ export function installAdmin(server: FakeServer): AdminFake {
       if (!found) return failure(404, "NOT_FOUND", "Failed job not found.");
       fake.failedJobs = fake.failedJobs.filter((x) => x !== found);
       return { status: 200, body: found };
+    }
+    if (path === "/api/v1/roles/from-template" && r.method === "POST") {
+      const template = fake.templates.find((x) => x.key === body.template);
+      if (!template) return failure(400, "VALIDATION_ERROR", "Invalid.", [{ field: "template" }]);
+      counter += 1;
+      const created = {
+        id: `r-new-${counter}`,
+        name: body.name ?? template.name,
+        description: template.description,
+        is_system: false,
+        is_active: true,
+        grants: template.grants,
+        active_holders: 0,
+      };
+      fake.roles.push(created);
+      return { status: 201, body: created };
+    }
+    const copyOf = /^\/api\/v1\/roles\/([^/]+)\/copy$/.exec(path)?.[1];
+    if (copyOf && r.method === "POST") {
+      const source = fake.roles.find((x) => x.id === copyOf);
+      if (!source) return failure(404, "NOT_FOUND", "Not found");
+      counter += 1;
+      const created = {
+        ...source,
+        id: `r-new-${counter}`,
+        name: body.name ?? `Copy of ${source.name}`,
+        active_holders: 0,
+      };
+      fake.roles.push(created);
+      return { status: 201, body: created };
     }
     if (path === "/api/v1/roles" && r.method === "POST") {
       counter += 1;

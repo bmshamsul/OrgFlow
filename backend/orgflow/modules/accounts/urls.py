@@ -39,13 +39,26 @@ urlpatterns = [
         name="user-revoke-sessions",
     ),
     path(
+        "users/<str:user_id>/access-overview",
+        admin_api.UserAccessOverviewView.as_view(),
+        name="user-access-overview",
+    ),
+    path(
         "users/<str:user_id>/effective-access",
         admin_api.UserEffectiveAccessView.as_view(),
         name="user-effective-access",
     ),
     path("permissions", admin_api.PermissionListView.as_view(), name="permissions"),
     path("roles", admin_api.RoleListView.as_view(), name="roles"),
+    path("roles/templates", admin_api.RoleTemplateListView.as_view(), name="role-templates"),
+    path(
+        "roles/from-template",
+        admin_api.RoleFromTemplateView.as_view(),
+        name="role-from-template",
+    ),
     path("roles/<str:role_id>", admin_api.RoleDetailView.as_view(), name="role-detail"),
+    path("roles/<str:role_id>/copy", admin_api.RoleCopyView.as_view(), name="role-copy"),
+    path("roles/<str:role_id>/holders", admin_api.RoleHoldersView.as_view(), name="role-holders"),
     path(
         "roles/<str:role_id>/deactivate",
         admin_api.RoleDeactivateView.as_view(),

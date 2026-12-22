@@ -2,6 +2,7 @@
  * editor (templates, who they can see, what they can do, areas, a summary sentence). The editor
  * saves the same grants the web editor does (access.ts). */
 import {
+  rolesCopy,
   rolesCreate,
   rolesDeactivate,
   rolesDelete,
@@ -12,7 +13,18 @@ import {
   type Permission,
   type Role,
 } from "@orgflow/api-client";
-import { Lock, Plus, Power, PowerOff, Save, ShieldCheck, Trash2, Users } from "lucide-react-native";
+import {
+  Copy,
+  Lock,
+  Plus,
+  Power,
+  PowerOff,
+  Save,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+  Users,
+} from "lucide-react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
@@ -50,7 +62,9 @@ import { PermissionEditor } from "./PermissionEditor";
 import { call, errorText, fieldErrors, useLoad, type Outcome } from "./api";
 import { loadAllPermissions } from "./data";
 import { flash, takeFlash } from "./flash";
+import { LevelPeople } from "./LevelPeople";
 import { OWNER_KEY, can, isOwner } from "./permissions";
+import { ReadyMadeLevels } from "./ReadyMade";
 
 // --- list ----------------------------------------------------------------------------------------
 
@@ -64,6 +78,7 @@ export function RoleList() {
   const { reload } = loaded;
   const seen = useRef(false);
   const [message, setMessage] = useState("");
+  const [readyMade, setReadyMade] = useState(false);
   useFocusEffect(
     useCallback(() => {
       const saved = takeFlash();
@@ -93,6 +108,16 @@ export function RoleList() {
       <Txt variant="secondary" tone="secondary">
         {t("rolesDescription")}
       </Txt>
+      {can(me, "accounts.role.manage") ? (
+        <Button
+          label={t("acxFromTemplate")}
+          icon={Sparkles}
+          kind="outlined"
+          onPress={() => setReadyMade(true)}
+          testID="add-ready-made"
+        />
+      ) : null}
+      <ReadyMadeLevels visible={readyMade} onClose={() => setReadyMade(false)} />
       {loaded.loading && !loaded.data ? (
         <>
           <Skeleton height={96} />
@@ -206,7 +231,8 @@ function RoleForm({
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<Outcome<unknown> | null>(null);
   const [message, setMessage] = useState("");
-  const [confirm, setConfirm] = useState<"deactivate" | "delete" | null>(null);
+  const [confirm, setConfirm] = useState<"deactivate" | "delete" | "copy" | null>(null);
+  const [copyName, setCopyName] = useState("");
   const system = Boolean(role?.is_system);
   const readOnly = system || !can(me, "accounts.role.manage");
   const grants = toGrants(model);
@@ -267,6 +293,23 @@ function RoleForm({
     }
   }
 
+  async function copyLevel() {
+    if (!role) return;
+    setBusy(true);
+    setFailure(null);
+    const result = await call(
+      rolesCopy({ path: { role_id: role.id }, body: { name: copyName.trim() || undefined } }),
+    );
+    setBusy(false);
+    if (!result.ok) {
+      setFailure(result);
+      return;
+    }
+    setConfirm(null);
+    flash(t("acxCopied"));
+    router.replace({ pathname: "/admin/role/[id]", params: { id: result.data.id } });
+  }
+
   if (role?.system_key === OWNER_KEY) {
     return (
       <Screen testID="role">
@@ -280,6 +323,7 @@ function RoleForm({
             {t("ownerLevelOnlyOwners")}
           </Txt>
         </SectionCard>
+        {role.active_holders > 0 ? <LevelPeople roleId={role.id} /> : null}
         <SectionCard title={t("summaryTitle")}>
           <Txt variant="body" testID="role-summary">
             {t("ownerLevelSummary")}
@@ -437,6 +481,18 @@ function RoleForm({
               />
             )}
             <Button
+              label={t("acxCopyLevel")}
+              icon={Copy}
+              kind="outlined"
+              fullWidth={false}
+              onPress={() => {
+                setCopyName(t("acxCopyDefault", { name: role.name }));
+                setFailure(null);
+                setConfirm("copy");
+              }}
+              testID="role-copy"
+            />
+            <Button
               label={t("delete")}
               icon={Trash2}
               kind="danger"
@@ -448,6 +504,27 @@ function RoleForm({
         </SectionCard>
       ) : null}
 
+      {!creating && role ? <LevelPeople roleId={role.id} /> : null}
+
+      <ConfirmDialog
+        visible={confirm === "copy"}
+        title={t("acxCopyTitle", { name: role?.name ?? "" })}
+        body={t("acxCopyBody")}
+        confirmLabel={t("acxCopyAction")}
+        busy={busy}
+        error={failure && !failure.ok && !fields.name ? errorText(failure) : undefined}
+        onCancel={() => setConfirm(null)}
+        onConfirm={() => void copyLevel()}
+        testID="confirm-role-copy"
+      >
+        <TextField
+          label={t("acxCopyName")}
+          value={copyName}
+          onChangeText={setCopyName}
+          error={fields.name}
+          testID="copy-name"
+        />
+      </ConfirmDialog>
       <ConfirmDialog
         visible={confirm === "deactivate"}
         title={t("deactivateRoleTitle", { name: role?.name ?? "" })}

@@ -64,6 +64,9 @@ own attendance, own claims and requests, messages, own calendar). The level name
 
 ### The access levels in short
 
+The levels Employee to Management and the Auditor are the **ready-made levels** (`accounts/templates.py`); the demo seed builds them from that one
+definition. Sales Setup is the only demo-only level.
+
 Scopes: **own** (only the person), **reports** (people below in the reporting line, directly or not), **department** (the department and its
 sub-departments, in every office), **branch** (everyone working in the office), **organization** (all). Scopes of several levels combine.
 
@@ -71,16 +74,17 @@ sub-departments, in every office), **branch** (everyone working in the office), 
 |---|---|
 | Employee | own record, own leave, attendance (check in, corrections), own HR record, own claims and advances, requisitions, tasks, form submissions, messages, own calendar, upload documents |
 | Line Manager | reports: people, leave, attendance and correction approval, requisitions, tasks (assign), projects (create, view), form approval, expense claims, advances |
-| Department Head | department scope: the same plus fulfil requisitions, manage tasks and projects, reports (people, organization, leave, requisitions, tasks, projects), budget view, Sales documents (no customers or items), announcements, folders, department calendar |
+| Department Head | department scope: the same plus form submissions of the department, fulfil requisitions, manage tasks and projects, reports (people, organization, leave, requisitions, tasks, projects), budget view, Sales documents (no customers or items), announcements, folders, department calendar |
 | Branch Manager | branch scope: the same without budgets and department calendar; also manages leave applications; customers and vendors for the whole organization (view and manage, no items) |
-| HR Manager | organization: people (including personal contact), leave administration, HR profiles and private data, fields, documents, onboarding, attendance settings and shifts, forms, requisition types, announcements, moderation, folders |
+| HR Manager | organization: people (including personal contact), form submissions, leave administration, HR profiles and private data, fields, documents, onboarding, attendance settings and shifts, forms, requisition types, announcements, moderation, folders |
 | HR Officer | organization: people, leave administration, HR profiles, documents, onboarding, attendance records and shifts |
 | Payroll Officer | organization: payroll in full |
 | Finance Officer | organization: pay claims and advances, categories, budgets, finance reports, invoice view and payments, sales reports |
 | Sales Executive | customers and vendors; own quotations and invoices |
 | Sales Setup | organization: customers and vendors, items, tax rates, sales settings (only `intl.sales`) |
 | Sales Manager | customers and vendors; quotations and invoices of himself and his reports, issuing invoices |
-| Management | organization, read only: people, leave, attendance, reports, claims; announce; organization events |
+| Management | organization, read only: people, leave, attendance, reports; in this demo also claims, announcing and organization events (the ready-made Management level does not hold those three). No HR profiles, no pay, no budgets |
+| Auditor | organization, read only across every area; no pay, no private HR, no personal contact details, no form answers; nothing to change or approve. A ready-made level held by nobody in the demo (give it to a test account to try it) |
 | Owner | every registered permission at organization scope (built in, PO decision 2026-12-19) |
 | Administrator | installation management only (built in) |
 

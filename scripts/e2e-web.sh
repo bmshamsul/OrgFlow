@@ -191,6 +191,10 @@ for email, name, levels, kind in (
         UserRole.objects.create(user=user, role=level_roles[level_name])
     if kind is None:
         UserRole.objects.create(user=user, role=administrator_role())
+# Access step 3 journey: an account linked to an employee that holds no level yet. The journey
+# adds the Auditor level from the ready-made list and gives it to this account.
+audit_person = others.pop(0)
+User.objects.create(email='audit.user@example.invalid', display_name='Audit User', password=password, employee=audit_person)
 # Access levels journey (access step 2): an office of its own with three people, and an HR officer
 # who works elsewhere. The journey gives that officer a level limited to the office.
 from orgflow.modules.organization.models import Branch as _Branch

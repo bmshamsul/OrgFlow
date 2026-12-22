@@ -24,7 +24,7 @@ from orgflow.common.api import (
 )
 from orgflow.common.errors import NotFound, ValidationFailed
 from orgflow.common.schema import error_response
-from orgflow.modules.accounts import roles, services, sessions
+from orgflow.modules.accounts import overview, roles, services, sessions, templates
 from orgflow.modules.accounts.access import acting_user, actor, scope
 from orgflow.modules.accounts.authorization import resolve, users_holding
 from orgflow.modules.accounts.baseline import ORGANIZATION_ONLY
@@ -408,6 +408,76 @@ class UserEffectiveAccessView(_AccountsView):
         return Response({"permission": code, "scope": resolve(target, code).as_dict()})
 
 
+_Limit = inline_serializer(
+    "AccessLimit",
+    {
+        "kind": serializers.CharField(),
+        "id": serializers.UUIDField(),
+        "name": serializers.CharField(),
+        "include_descendants": serializers.BooleanField(),
+    },
+)
+_Source = inline_serializer(
+    "AccessSource",
+    {
+        "role_id": serializers.UUIDField(),
+        "role_name": serializers.CharField(),
+        "system_key": serializers.CharField(allow_null=True),
+        "scope": serializers.CharField(),
+        "limits": _Limit.__class__(many=True),
+    },
+)
+_HeldPermission = inline_serializer(
+    "HeldPermission",
+    {
+        "code": serializers.CharField(),
+        "label": serializers.CharField(),
+        "description": serializers.CharField(),
+        "module": serializers.CharField(),
+        "module_label": serializers.CharField(),
+        "sensitive": serializers.BooleanField(),
+        "reach": serializers.CharField(help_text="The widest scope any source gives."),
+        "module_enabled": serializers.BooleanField(),
+        "sources": _Source.__class__(many=True),
+        "order": serializers.IntegerField(),
+    },
+)
+
+
+class UserAccessOverviewView(_AccountsView):
+    """Every right a person holds, with the levels it comes from (access step 3)."""
+
+    feature = "accounts.roles"
+    access = RequiresPermission("accounts.role.view")
+
+    @extend_schema(
+        operation_id="usersAccessOverview",
+        summary="Everything a person can do, and where each right comes from",
+        responses={
+            200: inline_serializer(
+                "AccessOverview",
+                {
+                    "user_id": serializers.UUIDField(),
+                    "permissions": _HeldPermission.__class__(many=True),
+                    "implicit": inline_serializer(
+                        "ImplicitRight",
+                        {"key": serializers.CharField(), "text": serializers.CharField()},
+                    ).__class__(many=True),
+                },
+            )
+        },
+    )
+    def get(self, request: Request, user_id: str) -> Response:
+        target = _user_or_404(request, "accounts.role.view", user_id)
+        return Response(
+            {
+                "user_id": target.pk,
+                "permissions": overview.permissions_overview(target),
+                "implicit": overview.implicit_rights(target),
+            }
+        )
+
+
 # --- permissions and roles ----------------------------------------------------------------------
 
 _Permission = inline_serializer(
@@ -685,6 +755,176 @@ class RoleReactivateView(_AccountsView):
                 roles.set_role_active(_role_or_404(role_id).pk, True, actor=acting_user(request))
             )
         )
+
+
+_Template = inline_serializer(
+    "RoleTemplate",
+    {
+        "key": serializers.CharField(),
+        "name": serializers.CharField(),
+        "description": serializers.CharField(),
+        "grants": _Grant.__class__(many=True),
+        "sensitive": serializers.BooleanField(help_text="Only an Owner can create it."),
+        "exists": serializers.BooleanField(help_text="A level with this name already exists."),
+    },
+)
+
+
+def template_body(
+    t: templates.Template, registered: set[str], sensitive: set[str], names: set[str]
+) -> dict[str, Any]:
+    return {
+        "key": t.key,
+        "name": t.name,
+        "description": t.description,
+        "grants": [{"permission": c, "scope": s} for c, s in templates.grants_of(t, registered)],
+        "sensitive": templates.sensitive_in(t, sensitive),
+        "exists": t.name.lower() in names,
+    }
+
+
+class RoleTemplateListView(_AccountsView):
+    feature = "accounts.roles"
+    access = RequiresPermission("accounts.role.view")
+
+    @extend_schema(
+        operation_id="roleTemplatesList",
+        summary="Ready-made access levels",
+        responses={
+            200: inline_serializer("RoleTemplateList", {"results": _Template.__class__(many=True)})
+        },
+    )
+    def get(self, request: Request) -> Response:
+        permissions = list(Permission.objects.filter(is_registered=True))
+        registered = {p.code for p in permissions}
+        sensitive = {p.code for p in permissions if p.sensitive}
+        names = {n.lower() for n in Role.objects.values_list("name", flat=True)}
+        return Response(
+            {
+                "results": [
+                    template_body(t, registered, sensitive, names) for t in templates.TEMPLATES
+                ]
+            }
+        )
+
+
+class RoleFromTemplateView(_AccountsView):
+    feature = "accounts.roles"
+    access = RequiresPermission("accounts.role.manage")
+
+    @extend_schema(
+        operation_id="rolesFromTemplate",
+        summary="Create an access level from a ready-made one",
+        request=inline_serializer(
+            "RoleFromTemplate",
+            {"template": serializers.CharField(), "name": serializers.CharField(required=False)},
+        ),
+        responses={
+            201: _Role,
+            400: error_response("VALIDATION_ERROR"),
+            403: error_response("OWNER_REQUIRED"),
+        },
+    )
+    def post(self, request: Request) -> Response:
+        role = roles.create_from_template(body(request), actor=acting_user(request))
+        return Response(role_body(role), status=201)
+
+
+class RoleCopyView(_AccountsView):
+    feature = "accounts.roles"
+    access = RequiresPermission("accounts.role.manage")
+
+    @extend_schema(
+        operation_id="rolesCopy",
+        summary="Copy an access level",
+        request=inline_serializer("RoleCopy", {"name": serializers.CharField(required=False)}),
+        responses={
+            201: _Role,
+            400: error_response("VALIDATION_ERROR"),
+            403: error_response("OWNER_REQUIRED"),
+        },
+    )
+    def post(self, request: Request, role_id: str) -> Response:
+        role = roles.copy_role(_role_or_404(role_id).pk, body(request), actor=acting_user(request))
+        return Response(role_body(role), status=201)
+
+
+_Holder = inline_serializer(
+    "RoleHolder",
+    {
+        "assignment_id": serializers.UUIDField(),
+        "user_id": serializers.UUIDField(),
+        "display_name": serializers.CharField(),
+        "email": serializers.EmailField(),
+        "is_active": serializers.BooleanField(),
+        "employee": inline_serializer(
+            "RoleHolderEmployee",
+            {
+                "id": serializers.UUIDField(),
+                "employee_code": serializers.CharField(),
+                "full_name": serializers.CharField(),
+                "branch": serializers.CharField(allow_null=True),
+                "department": serializers.CharField(allow_null=True),
+            },
+        ).__class__(allow_null=True),
+        "limits": _Limit.__class__(many=True),
+        "assigned_at": serializers.DateTimeField(),
+        "assigned_by": serializers.CharField(allow_null=True),
+    },
+)
+
+
+class RoleHoldersView(_AccountsView):
+    """The people who hold an access level. A person's employee details (code, office,
+    department) are shown only to a viewer whose employee-directory scope reaches that person."""
+
+    feature = "accounts.roles"
+    access = RequiresPermission("accounts.role.view")
+
+    @extend_schema(
+        operation_id="rolesHolders",
+        summary="People with this access level",
+        parameters=PAGE_DOC,
+        responses={200: paged("RoleHolderPage", _Holder)},
+    )
+    def get(self, request: Request, role_id: str) -> Response:
+        query(request, PAGE_PARAMS)
+        role = _role_or_404(role_id)
+        view = scope(request, "people.employee.view")
+        queryset = (
+            UserRole.objects.filter(role=role)
+            .select_related(
+                "user", "user__employee__department", "user__employee__branch", "assigned_by"
+            )
+            .prefetch_related("targets__department", "targets__branch")
+            .order_by("user__display_name", "user__email", "id")
+        )
+
+        def row(a: UserRole) -> dict[str, Any]:
+            employee = a.user.employee
+            visible = employee is not None and view.contains_employee(employee)
+            limits = overview.assignment_limits(a)
+            return {
+                "assignment_id": a.pk,
+                "user_id": a.user_id,
+                "display_name": a.user.display_name,
+                "email": a.user.email,
+                "is_active": a.user.is_active,
+                "employee": None
+                if not visible or employee is None
+                else {
+                    "id": employee.pk,
+                    "employee_code": employee.employee_code,
+                    "full_name": employee.full_name,
+                    "branch": employee.branch.name if employee.branch else None,
+                    "department": employee.department.name if employee.department else None,
+                },
+                "limits": limits,
+                "assigned_at": a.created_at,
+                "assigned_by": a.assigned_by.display_name if a.assigned_by else None,
+            }
+
+        return page(request, self, queryset, row)
 
 
 # --- assignments --------------------------------------------------------------------------------

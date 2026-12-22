@@ -183,6 +183,12 @@ MATRIX: dict[tuple[str, str], Spec] = {
             f"{V}users/{c.w.users['bob'].pk}/effective-access?permission=people.employee.view"
         ),
     ),
+    ("GET", "api/v1/users/<str:user_id>/access-overview"): Spec(
+        "org",
+        "accounts.role.view",
+        extra=("accounts.user.view",),
+        path=lambda c, i: f"{V}users/{c.w.users['bob'].pk}/access-overview",
+    ),
     # roles
     ("GET", "api/v1/permissions"): Spec(
         "org", "accounts.role.view", path=lambda c, i: V + "permissions"
@@ -212,6 +218,30 @@ MATRIX: dict[tuple[str, str], Spec] = {
         path=lambda c, i: f"{V}roles/{c.target['role'].pk}",
         ok=204,
         writes=True,
+    ),
+    ("GET", "api/v1/roles/templates"): Spec(
+        "org", "accounts.role.view", path=lambda c, i: V + "roles/templates"
+    ),
+    ("POST", "api/v1/roles/from-template"): Spec(
+        "org",
+        "accounts.role.manage",
+        path=lambda c, i: V + "roles/from-template",
+        data=lambda c, i: {"template": "employee", "name": "Matrix employee"},
+        ok=201,
+        writes=True,
+    ),
+    ("POST", "api/v1/roles/<str:role_id>/copy"): Spec(
+        "org",
+        "accounts.role.manage",
+        path=lambda c, i: f"{V}roles/{c.target['role'].pk}/copy",
+        data=lambda c, i: {"name": "Matrix copy"},
+        ok=201,
+        writes=True,
+    ),
+    ("GET", "api/v1/roles/<str:role_id>/holders"): Spec(
+        "org",
+        "accounts.role.view",
+        path=lambda c, i: f"{V}roles/{c.target['role'].pk}/holders",
     ),
     ("POST", "api/v1/roles/<str:role_id>/deactivate"): Spec(
         "org",

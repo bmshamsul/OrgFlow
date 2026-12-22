@@ -1,3 +1,4 @@
+import { accessEn } from "./strings.access";
 import { adminEn } from "./strings.admin";
 import { attendanceEn } from "./strings.attendance";
 import { commEn } from "./strings.comm";
@@ -251,6 +252,7 @@ export { base as baseEn };
 const en = {
   ...base,
   ...adminEn,
+  ...accessEn,
   ...manageEn,
   ...leaveEn,
   ...hrEn,

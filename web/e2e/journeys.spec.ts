@@ -540,6 +540,8 @@ test("an Owner gives HR rights for one office, and the person sees only that off
   await expectAccessible(page);
   await page.getByRole("button", { name: "Create access level" }).click();
   await expect(page.getByRole("heading", { name: `HR Manager CTG ${run}` })).toBeVisible();
+  // The saved level opens on its Rights tab with the groups closed (the page has tabs now).
+  await page.locator('details[data-module="people"] > summary').click();
   await expect(page.getByRole("combobox", { name: "Reach of See employees" })).toHaveValue(
     "branch",
   );

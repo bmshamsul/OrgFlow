@@ -48,6 +48,7 @@ import {
 } from "../components/AssignLimit";
 import { Combobox } from "../components/Combobox";
 import { EffectiveAccess } from "../components/EffectiveAccess";
+import { FullAccess } from "../components/FullAccess";
 import { OneTimePassword } from "../components/OneTimePassword";
 import { EmployeePicker, type PersonRef } from "../components/EmployeePicker";
 import { Menu, MenuItem } from "../components/Menu";
@@ -315,7 +316,14 @@ export function Assignments({ userId, self }: { userId: string; self: boolean })
     descendants: boolean;
   } | null>(null);
   const [error, setError] = useState<unknown>(null);
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ["assignments", userId] });
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["assignments", userId] }),
+      // The list of everything the person can do, and the people shown on each level.
+      queryClient.invalidateQueries({ queryKey: ["access-overview", userId] }),
+      queryClient.invalidateQueries({ queryKey: ["role-holders"] }),
+      queryClient.invalidateQueries({ queryKey: ["roles"] }),
+    ]);
   async function run(action: () => Promise<unknown>, message: string) {
     setError(null);
     try {
@@ -798,6 +806,7 @@ export function UserDetail() {
         </SectionCard>
       </div>
       <Assignments userId={u.id} self={self} />
+      {can(me, "accounts.role.view") ? <FullAccess userId={u.id} /> : null}
       {can(me, "accounts.role.view") ? <EffectiveAccess userId={u.id} /> : null}
       <ConfirmDialog
         open={pending === "deactivate"}

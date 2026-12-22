@@ -26502,6 +26502,78 @@
                 "x-orgflow-access": "permission:accounts.role.manage"
             }
         },
+        "/api/v1/roles/{role_id}/copy": {
+            "post": {
+                "operationId": "rolesCopy",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Copy an access level",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "role_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "roles"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RoleCopy"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Role"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "OWNER_REQUIRED"
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.roles",
+                "x-orgflow-access": "permission:accounts.role.manage"
+            }
+        },
         "/api/v1/roles/{role_id}/deactivate": {
             "post": {
                 "operationId": "rolesDeactivate",
@@ -26545,6 +26617,65 @@
                 "x-orgflow-access": "permission:accounts.role.manage"
             }
         },
+        "/api/v1/roles/{role_id}/holders": {
+            "get": {
+                "operationId": "rolesHolders",
+                "description": "The people who hold an access level. A person's employee details (code, office,\ndepartment) are shown only to a viewer whose employee-directory scope reaches that person.",
+                "summary": "People with this access level",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page number"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page_size",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page size (max 100)"
+                    },
+                    {
+                        "in": "path",
+                        "name": "role_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "roles"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RoleHolderPage"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.roles",
+                "x-orgflow-access": "permission:accounts.role.view"
+            }
+        },
         "/api/v1/roles/{role_id}/reactivate": {
             "post": {
                 "operationId": "rolesReactivate",
@@ -26586,6 +26717,102 @@
                 "x-orgflow-module": "accounts",
                 "x-orgflow-feature": "accounts.roles",
                 "x-orgflow-access": "permission:accounts.role.manage"
+            }
+        },
+        "/api/v1/roles/from-template": {
+            "post": {
+                "operationId": "rolesFromTemplate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Create an access level from a ready-made one",
+                "tags": [
+                    "roles"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RoleFromTemplate"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Role"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "OWNER_REQUIRED"
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.roles",
+                "x-orgflow-access": "permission:accounts.role.manage"
+            }
+        },
+        "/api/v1/roles/templates": {
+            "get": {
+                "operationId": "roleTemplatesList",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Ready-made access levels",
+                "tags": [
+                    "roles"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RoleTemplateList"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.roles",
+                "x-orgflow-access": "permission:accounts.role.view"
             }
         },
         "/api/v1/sales/invoices": {
@@ -32073,6 +32300,49 @@
                 "x-orgflow-access": "permission:accounts.user.update"
             }
         },
+        "/api/v1/users/{user_id}/access-overview": {
+            "get": {
+                "operationId": "usersAccessOverview",
+                "description": "Every right a person holds, with the levels it comes from (access step 3).",
+                "summary": "Everything a person can do, and where each right comes from",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "user_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "users"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AccessOverview"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.roles",
+                "x-orgflow-access": "permission:accounts.role.view"
+            }
+        },
         "/api/v1/users/{user_id}/activate": {
             "post": {
                 "operationId": "usersActivate",
@@ -32362,6 +32632,88 @@
     },
     "components": {
         "schemas": {
+            "AccessLimit": {
+                "type": "object",
+                "properties": {
+                    "kind": {
+                        "type": "string"
+                    },
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "include_descendants": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "id",
+                    "include_descendants",
+                    "kind",
+                    "name"
+                ]
+            },
+            "AccessOverview": {
+                "type": "object",
+                "properties": {
+                    "user_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "permissions": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/HeldPermission"
+                        }
+                    },
+                    "implicit": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ImplicitRight"
+                        }
+                    }
+                },
+                "required": [
+                    "implicit",
+                    "permissions",
+                    "user_id"
+                ]
+            },
+            "AccessSource": {
+                "type": "object",
+                "properties": {
+                    "role_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "role_name": {
+                        "type": "string"
+                    },
+                    "system_key": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "scope": {
+                        "type": "string"
+                    },
+                    "limits": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AccessLimit"
+                        }
+                    }
+                },
+                "required": [
+                    "limits",
+                    "role_id",
+                    "role_name",
+                    "scope",
+                    "system_key"
+                ]
+            },
             "AccessTarget": {
                 "type": "object",
                 "properties": {
@@ -37493,6 +37845,57 @@
                     "status"
                 ]
             },
+            "HeldPermission": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    },
+                    "label": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "module": {
+                        "type": "string"
+                    },
+                    "module_label": {
+                        "type": "string"
+                    },
+                    "sensitive": {
+                        "type": "boolean"
+                    },
+                    "reach": {
+                        "type": "string",
+                        "description": "The widest scope any source gives."
+                    },
+                    "module_enabled": {
+                        "type": "boolean"
+                    },
+                    "sources": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AccessSource"
+                        }
+                    },
+                    "order": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "code",
+                    "description",
+                    "label",
+                    "module",
+                    "module_enabled",
+                    "module_label",
+                    "order",
+                    "reach",
+                    "sensitive",
+                    "sources"
+                ]
+            },
             "Holiday": {
                 "type": "object",
                 "properties": {
@@ -38636,6 +39039,21 @@
                 },
                 "required": [
                     "values"
+                ]
+            },
+            "ImplicitRight": {
+                "type": "object",
+                "properties": {
+                    "key": {
+                        "type": "string"
+                    },
+                    "text": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "key",
+                    "text"
                 ]
             },
             "JobTitleList": {
@@ -44252,6 +44670,140 @@
                     "results"
                 ]
             },
+            "RoleCopy": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    }
+                }
+            },
+            "RoleFromTemplate": {
+                "type": "object",
+                "properties": {
+                    "template": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "template"
+                ]
+            },
+            "RoleHolder": {
+                "type": "object",
+                "properties": {
+                    "assignment_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "user_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "display_name": {
+                        "type": "string"
+                    },
+                    "email": {
+                        "type": "string",
+                        "format": "email"
+                    },
+                    "is_active": {
+                        "type": "boolean"
+                    },
+                    "employee": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/RoleHolderEmployee"
+                            }
+                        ],
+                        "nullable": true
+                    },
+                    "limits": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AccessLimit"
+                        }
+                    },
+                    "assigned_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "assigned_by": {
+                        "type": "string",
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "assigned_at",
+                    "assigned_by",
+                    "assignment_id",
+                    "display_name",
+                    "email",
+                    "employee",
+                    "is_active",
+                    "limits",
+                    "user_id"
+                ]
+            },
+            "RoleHolderEmployee": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "employee_code": {
+                        "type": "string"
+                    },
+                    "full_name": {
+                        "type": "string"
+                    },
+                    "branch": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "department": {
+                        "type": "string",
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "branch",
+                    "department",
+                    "employee_code",
+                    "full_name",
+                    "id"
+                ]
+            },
+            "RoleHolderPage": {
+                "type": "object",
+                "properties": {
+                    "count": {
+                        "type": "integer"
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "page_size": {
+                        "type": "integer"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/RoleHolder"
+                        }
+                    }
+                },
+                "required": [
+                    "count",
+                    "page",
+                    "page_size",
+                    "results"
+                ]
+            },
             "RolePage": {
                 "type": "object",
                 "properties": {
@@ -44300,6 +44852,56 @@
                     "id",
                     "is_system",
                     "name"
+                ]
+            },
+            "RoleTemplate": {
+                "type": "object",
+                "properties": {
+                    "key": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "grants": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Grant"
+                        }
+                    },
+                    "sensitive": {
+                        "type": "boolean",
+                        "description": "Only an Owner can create it."
+                    },
+                    "exists": {
+                        "type": "boolean",
+                        "description": "A level with this name already exists."
+                    }
+                },
+                "required": [
+                    "description",
+                    "exists",
+                    "grants",
+                    "key",
+                    "name",
+                    "sensitive"
+                ]
+            },
+            "RoleTemplateList": {
+                "type": "object",
+                "properties": {
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/RoleTemplate"
+                        }
+                    }
+                },
+                "required": [
+                    "results"
                 ]
             },
             "RoleWrite": {

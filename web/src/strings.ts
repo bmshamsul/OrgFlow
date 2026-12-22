@@ -15,6 +15,7 @@ import { reportsStrings } from "./strings.reports";
 import { commStrings } from "./strings.comm";
 import { workStrings } from "./strings.work";
 import { homeStrings } from "./strings.home";
+import { accessStrings } from "./strings.access";
 import { more } from "./strings.more";
 
 const en = {
@@ -514,6 +515,7 @@ const en = {
   ...commStrings,
   ...reportsStrings,
   ...homeStrings,
+  ...accessStrings,
   ...viewerStrings,
 } as const;
 

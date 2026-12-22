@@ -21,6 +21,7 @@ from orgflow.common.errors import (
     StateInvalid,
     ValidationFailed,
 )
+from orgflow.modules.accounts import templates
 from orgflow.modules.accounts.authorization import administrator_role, forget, resolve
 from orgflow.modules.accounts.baseline import (
     ADMINISTRATOR_KEY,
@@ -202,7 +203,11 @@ def _diff(before: set[tuple[str, str]], after: set[tuple[str, str]]) -> dict[str
 
 
 @transaction.atomic
-def create_role(data: Mapping[str, Any], *, actor: User) -> Role:
+def create_role(
+    data: Mapping[str, Any], *, actor: User, source: Mapping[str, Any] | None = None
+) -> Role:
+    """``source`` says where the level came from (``{"template": key}`` or ``{"copy_of": id}``);
+    it is only written to the audit entry."""
     require_org(actor, "accounts.role.manage")
     unknown = sorted(set(data) - {"name", "description", "grants"})
     if unknown:
@@ -222,8 +227,104 @@ def create_role(data: Mapping[str, Any], *, actor: User) -> Role:
         entity_id=role.pk,
         actor=Actor(actor.pk),
         after={"name": role.name, "description": role.description},
-        context={"grants": _diff(set(), grants), "affected_users": 0},
+        context={"grants": _diff(set(), grants), "affected_users": 0, **(source or {})},
         security=sensitive,
+    )
+    return role
+
+
+def _registered_codes() -> set[str]:
+    return set(Permission.objects.filter(is_registered=True).values_list("code", flat=True))
+
+
+def _grant_rows(grants: Iterable[tuple[str, str]]) -> list[dict[str, str]]:
+    return [{"permission": c, "scope": s} for c, s in sorted(grants)]
+
+
+def create_from_template(data: Mapping[str, Any], *, actor: User) -> Role:
+    """A new ordinary level with the grants of a ready-made level. A template that holds a
+    sensitive permission needs an Owner (the same rule as creating such a level by hand)."""
+    unknown = sorted(set(data) - {"template", "name"})
+    if unknown:
+        raise ValidationFailed(
+            details=[_error(n, "UNKNOWN_FIELD", "Unknown field.") for n in unknown]
+        )
+    template = templates.template_for(str(data.get("template") or ""))
+    if template is None:
+        raise ValidationFailed(
+            details=[_error("template", "NOT_FOUND", "Unknown ready-made level.")]
+        )
+    name = data.get("name")
+    return create_role(
+        {
+            "name": template.name if name in (None, "") else name,
+            "description": template.description,
+            "grants": _grant_rows(templates.grants_of(template, _registered_codes())),
+        },
+        actor=actor,
+        source={"template": template.key},
+    )
+
+
+def copy_role(role_id: uuid.UUID | str, data: Mapping[str, Any], *, actor: User) -> Role:
+    """A new ordinary level with the same description and grants as ``role_id``. The built-in
+    levels (Owner, Administrator) cannot be copied. Copying a level that holds a sensitive
+    permission needs an Owner, like creating it."""
+    require_org(actor, "accounts.role.manage")
+    unknown = sorted(set(data) - {"name"})
+    if unknown:
+        raise ValidationFailed(
+            details=[_error(n, "UNKNOWN_FIELD", "Unknown field.") for n in unknown]
+        )
+    role = _role(role_id)
+    if role.is_system:
+        raise ValidationFailed(
+            details=[_error("role", "NOT_COPYABLE", "A built-in level cannot be copied.")]
+        )
+    name = data.get("name")
+    return create_role(
+        {
+            "name": f"Copy of {role.name}"[:100] if name in (None, "") else name,
+            "description": role.description,
+            "grants": _grant_rows(_grant_set(role)),
+        },
+        actor=actor,
+        source={"copy_of": str(role.pk)},
+    )
+
+
+def split_templates() -> tuple[list[templates.Template], list[templates.Template]]:
+    """(templates anyone with role management may create, templates that need an Owner)."""
+    sensitive = set(
+        Permission.objects.filter(is_registered=True, sensitive=True).values_list("code", flat=True)
+    )
+    plain: list[templates.Template] = []
+    owner_only: list[templates.Template] = []
+    for template in templates.TEMPLATES:
+        (owner_only if templates.sensitive_in(template, sensitive) else plain).append(template)
+    return plain, owner_only
+
+
+def create_template_as_system(template: templates.Template, *, reason: str) -> Role:
+    """Bootstrap and ``access_templates``: the level is made by the system, assigned to nobody and
+    audited with ``reason``. Sensitive templates are never made this way."""
+    registered = _registered_codes()
+    grants = templates.grants_of(template, registered)
+    role = Role(name=template.name, description=template.description)
+    _save_role(role)
+    _replace_grants(role, set(grants))
+    record(
+        module=MODULE,
+        action="role.create",
+        entity_type="accounts.role",
+        entity_id=role.pk,
+        actor=SYSTEM_ACTOR,
+        after={"name": role.name, "description": role.description},
+        context={
+            "grants": {"added": sorted(f"{c}:{s}" for c, s in grants), "removed": []},
+            "reason": reason,
+            "template": template.key,
+        },
     )
     return role
 

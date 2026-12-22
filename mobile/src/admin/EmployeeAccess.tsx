@@ -68,7 +68,8 @@ import {
   type Limit,
 } from "./access";
 import { levelOptions, useSensitiveLevels } from "./levels";
-import { OWNER_KEY, adminAccess, isOwner } from "./permissions";
+import { FullAccess } from "./FullAccess";
+import { OWNER_KEY, adminAccess, can, isOwner } from "./permissions";
 import { FormSheet } from "./QuickCreate";
 
 export function AccessTab({
@@ -92,6 +93,7 @@ export function AccessTab({
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<Outcome<unknown> | null>(null);
   const [partial, setPartial] = useState("");
+  const [accessVersion, setAccessVersion] = useState(0);
   const [issued, setIssued] = useState<{ title: string; password: string } | null>(null);
   const [pending, setPending] = useState<"reset" | "deactivate" | null>(null);
   const roles = useRoles(access.assignLevel || access.viewAccess);
@@ -307,7 +309,17 @@ export function AccessTab({
           ) : null}
         </SectionCard>
       ) : null}
-      <Assignments userId={userId} self={self} notify={notify} />
+      <Assignments
+        userId={userId}
+        self={self}
+        notify={(text) => {
+          notify(text);
+          setAccessVersion((v) => v + 1);
+        }}
+      />
+      {can(me, "accounts.role.view") ? (
+        <FullAccess userId={userId} version={accessVersion} />
+      ) : null}
       <ConfirmDialog
         visible={pending === "deactivate"}
         danger

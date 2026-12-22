@@ -35,6 +35,7 @@ import { roleOptions, useRoles, useSensitiveLevels } from "../data";
 import { can, isOwner } from "../permissions";
 import { useSession } from "../session";
 import { t } from "../strings";
+import { FullAccess } from "../components/FullAccess";
 import { Assignments } from "./Users";
 
 /** Several access levels: pick from the list, each becomes a removable chip. */
@@ -276,6 +277,7 @@ export function AccessTab({ employee }: { employee: Employee }) {
         </SectionCard>
       ) : null}
       <Assignments userId={userId} self={self} />
+      {can(me, "accounts.role.view") ? <FullAccess userId={userId} /> : null}
       <ConfirmDialog
         open={pending === "deactivate"}
         danger

@@ -14,6 +14,7 @@ import os
 from orgflow.modules.accounts.baseline import ADMINISTRATOR_BASELINE, ORGANIZATION_ONLY
 from orgflow.modules.accounts.management.commands.seed_demo_company import LEVELS
 from orgflow.modules.accounts.models import SCOPES
+from orgflow.modules.accounts.templates import TEMPLATES
 from orgflow.modules.modules import interface as registry
 
 
@@ -30,6 +31,46 @@ def _holders() -> dict[str, list[str]]:
             f"{name} ({', '.join(sorted(s, key=SCOPES.index))})" for name, s in levels.items()
         ]
     return out
+
+
+def _ready_made() -> list[str]:
+    """The ready-made access levels (``accounts/templates.py``): what a new installation gets and
+    what an Owner can add from the template list."""
+    sensitive = {
+        spec.code
+        for manifest in registry.current().registry
+        for spec in manifest.permissions
+        if spec.sensitive
+    }
+    labels = {
+        spec.code: spec.label
+        for manifest in registry.current().registry
+        for spec in manifest.permissions
+    }
+    lines = [
+        "## Ready-made levels",
+        "",
+        "Defined once in `accounts/templates.py`. A new installation gets the ones that hold no",
+        "sensitive right as ordinary levels; the others (marked Owner only) are created by an",
+        "Owner from the template. `manage.py access_templates --create-missing` adds the missing",
+        "ones to an existing installation. A level made from a template is an ordinary level",
+        "that can be changed.",
+        "",
+    ]
+    for template in TEMPLATES:
+        owner_only = any(code in sensitive for code, _ in template.grants)
+        lines += [
+            f"### {template.name}" + (" (Owner only)" if owner_only else ""),
+            "",
+            template.description,
+            "",
+            "| Right | Reach |",
+            "|---|---|",
+        ]
+        for code, scope in template.grants:
+            lines.append(f"| {labels.get(code, code)} (`{code}`) | {scope} |")
+        lines.append("")
+    return lines
 
 
 def build() -> str:
@@ -64,6 +105,7 @@ def build() -> str:
                 f"{'yes' if spec.sensitive else 'no'} | {'; '.join(holders)} |"
             )
         lines.append("")
+    lines += _ready_made()
     return "\n".join(lines)
 
 
