@@ -566,6 +566,30 @@ describe("salary changes", () => {
     expect(screen.getByRole("button", { name: "Change salary" })).toHaveProperty("disabled", true);
   });
 
+  it("offers no salary change on your own record (the server says OWN_SALARY)", async () => {
+    server.use(
+      meHandler(
+        withPay(["people.employee.view", "payroll.salary.view", "payroll.salary.manage"], {
+          employee: {
+            id: "e9",
+            employee_code: "E00009",
+            full_name: "Nadia Islam",
+            job_title: "Staff",
+          },
+        }),
+      ),
+      csrf,
+      ...background(),
+      http.get("*/api/v1/employees/e9", () => HttpResponse.json(EMPLOYEE)),
+      http.get("*/api/v1/payroll/employees/e9/salary", () => HttpResponse.json([SALARY])),
+      http.get("*/api/v1/payroll/salary-changes", () => page([])),
+    );
+    renderApp("/employees/e9?tab=pay");
+    expect(await screen.findByText("Staff", { selector: "dd" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Change salary" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Assign a salary" })).toBeNull();
+  });
+
   it("lets an approver approve and reject with a note", async () => {
     const decisions: string[] = [];
     server.use(

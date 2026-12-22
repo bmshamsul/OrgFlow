@@ -56,8 +56,8 @@ def organization_body(o: Organization) -> dict[str, Any]:
     }
 
 
-def department_body(d: Department) -> dict[str, Any]:
-    return {
+def department_body(d: Department, *, can_manage: bool | None = None) -> dict[str, Any]:
+    data: dict[str, Any] = {
         "id": d.pk,
         "name": d.name,
         "code": d.code,
@@ -66,10 +66,13 @@ def department_body(d: Department) -> dict[str, Any]:
         "head_id": d.head_id,
         "is_active": d.is_active,
     }
+    if can_manage is not None:
+        data["can_manage"] = can_manage
+    return data
 
 
-def branch_body(b: Branch) -> dict[str, Any]:
-    return {
+def branch_body(b: Branch, *, can_manage: bool | None = None) -> dict[str, Any]:
+    data: dict[str, Any] = {
         "id": b.pk,
         "name": b.name,
         "code": b.code,
@@ -80,6 +83,23 @@ def branch_body(b: Branch) -> dict[str, Any]:
         "head_id": b.head_id,
         "is_active": b.is_active,
     }
+    if can_manage is not None:
+        data["can_manage"] = can_manage
+    return data
+
+
+def _may_manage_department(request: Request, d: Department) -> bool:
+    """The same test as ``_department_or_404(manage=True)``: inactive departments are reached
+    through their parent (or the whole organization for a top-level one)."""
+    allowed = scope(request, MANAGE_DEPARTMENT)
+    reach = d.pk if d.is_active else d.parent_id
+    return allowed.all or (reach is not None and allowed.contains_department(reach))
+
+
+def _may_manage_branch(request: Request, b: Branch) -> bool:
+    """The same test as ``_branch_or_404(manage=True)``."""
+    allowed = scope(request, MANAGE_BRANCH)
+    return allowed.all or (b.is_active and allowed.contains_branch(b.pk))
 
 
 _Organization = inline_serializer(
@@ -128,6 +148,9 @@ _Department = inline_serializer(
         "parent_id": serializers.UUIDField(allow_null=True),
         "head_id": serializers.UUIDField(allow_null=True),
         "is_active": serializers.BooleanField(),
+        "can_manage": serializers.BooleanField(
+            required=False, help_text="The caller may edit, deactivate or reactivate this record."
+        ),
     },
 )
 _DepartmentWrite = inline_serializer(
@@ -152,6 +175,9 @@ _Branch = inline_serializer(
         "phone": serializers.CharField(),
         "head_id": serializers.UUIDField(allow_null=True),
         "is_active": serializers.BooleanField(),
+        "can_manage": serializers.BooleanField(
+            required=False, help_text="The caller may edit, deactivate or reactivate this record."
+        ),
     },
 )
 _BranchWrite = inline_serializer(
@@ -352,7 +378,12 @@ class DepartmentListView(_OrgView):
                 if params["parent"]
                 else queryset.filter(parent__isnull=True)
             )
-        return page(request, self, queryset, department_body)
+        return page(
+            request,
+            self,
+            queryset,
+            lambda d: department_body(d, can_manage=_may_manage_department(request, d)),
+        )
 
     @extend_schema(
         operation_id="departmentsCreate",
@@ -379,7 +410,8 @@ class DepartmentDetailView(_OrgView):
         responses={200: _Department, 404: error_response("NOT_FOUND")},
     )
     def get(self, request: Request, department_id: str) -> Response:
-        return Response(department_body(_department_or_404(request, department_id, manage=False)))
+        found = _department_or_404(request, department_id, manage=False)
+        return Response(department_body(found, can_manage=_may_manage_department(request, found)))
 
     @extend_schema(
         operation_id="departmentsUpdate",
@@ -472,7 +504,7 @@ class BranchListView(_OrgView):
             request,
             self,
             branches(include_inactive=include_inactive).order_by("name", "id"),
-            branch_body,
+            lambda b: branch_body(b, can_manage=_may_manage_branch(request, b)),
         )
 
     @extend_schema(
@@ -499,7 +531,8 @@ class BranchDetailView(_OrgView):
         responses={200: _Branch, 404: error_response("NOT_FOUND")},
     )
     def get(self, request: Request, branch_id: str) -> Response:
-        return Response(branch_body(_branch_or_404(request, branch_id, manage=False)))
+        found = _branch_or_404(request, branch_id, manage=False)
+        return Response(branch_body(found, can_manage=_may_manage_branch(request, found)))
 
     @extend_schema(
         operation_id="branchesUpdate",

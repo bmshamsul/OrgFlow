@@ -378,6 +378,27 @@ describe("users", () => {
     expect(screen.queryByTestId("assign-level")).toBeNull();
   });
 
+  it("does not offer reset, sign out or deactivate on an Owner or sensitive account (can_manage false)", async () => {
+    fake.users.u2 = user("u2", "omar@example.invalid", "Omar Khan", { can_manage: false });
+    fake.userRows = [fake.users.u2];
+    await openArea("admin-users");
+    await fireEvent.press(await screen.findByTestId("user-omar@example.invalid"));
+    await screen.findByTestId("user-email-row");
+    expect(screen.queryByTestId("reset-password")).toBeNull();
+    expect(screen.queryByTestId("revoke-sessions")).toBeNull();
+    expect(screen.queryByTestId("deactivate-user")).toBeNull();
+  });
+
+  it("does not offer link or unlink on the signed-in user's own account", async () => {
+    fake.users.u1 = user("u1", "ana@example.invalid", "Ana");
+    fake.userRows = [fake.users.u1];
+    await openArea("admin-users");
+    await fireEvent.press(await screen.findByTestId("user-ana@example.invalid"));
+    await screen.findByTestId("user-email-row");
+    expect(screen.queryByTestId("link-employee")).toBeNull();
+    expect(screen.queryByTestId("unlink-employee")).toBeNull();
+  });
+
   it("links and unlinks the employee", async () => {
     fake.search = [person("e9", "Eve Nine", "E00009")];
     await openArea("admin-users");

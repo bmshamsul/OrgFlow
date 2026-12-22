@@ -268,8 +268,9 @@ export function sensitiveLevelIds(
 
 /** Loads the permission list once for the lock notes (only needed by someone who is not an Owner). */
 export function useSensitiveLevels(roles: Role[] | undefined, owner: boolean): Set<string> {
+  // The list is only needed once the levels were loaded, which takes accounts.role.view too.
   const permissions = useQuery({
-    enabled: !owner,
+    enabled: !owner && roles !== undefined,
     queryKey: ["permissions"],
     queryFn: loadAllPermissions,
     staleTime: 5 * 60_000,

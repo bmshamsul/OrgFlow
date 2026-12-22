@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* global console, process, URL */
 // Static inventory of ACTION controls for the permission audit (PO 2026-12-22 21:25).
 //
 //   node scripts/permission_audit_inventory.mjs [--out /tmp/perm-inventory.json]
@@ -23,7 +24,9 @@ const outArg = process.argv.indexOf("--out");
 const OUT = outArg > 0 ? process.argv[outArg + 1] : "/tmp/perm-inventory.json";
 
 // ---- server rules ------------------------------------------------------------------------------
-const spec = JSON.parse(fs.readFileSync(path.join(ROOT, "packages/api-client/openapi.json"), "utf8"));
+const spec = JSON.parse(
+  fs.readFileSync(path.join(ROOT, "packages/api-client/openapi.json"), "utf8"),
+);
 const OPS = new Map();
 for (const [p, item] of Object.entries(spec.paths))
   for (const [method, op] of Object.entries(item)) {
@@ -39,7 +42,9 @@ for (const [p, item] of Object.entries(spec.paths))
     });
   }
 
-const SCOPES = fs.existsSync("/tmp/perm-scopes.json") ? JSON.parse(fs.readFileSync("/tmp/perm-scopes.json", "utf8")) : {};
+const SCOPES = fs.existsSync("/tmp/perm-scopes.json")
+  ? JSON.parse(fs.readFileSync("/tmp/perm-scopes.json", "utf8"))
+  : {};
 
 // ---- strings (label resolution) ----------------------------------------------------------------
 const STRINGS = new Map();
@@ -47,7 +52,9 @@ function loadStrings(dir) {
   for (const f of fs.readdirSync(dir)) {
     if (!/^strings.*\.ts$/.test(f)) continue;
     const text = fs.readFileSync(path.join(dir, f), "utf8");
-    for (const m of text.matchAll(/^\s*(?:"([^"]+)"|([A-Za-z0-9_.]+))\s*:\s*(?:"((?:[^"\\]|\\.)*)"|`([^`]*)`)/gm))
+    for (const m of text.matchAll(
+      /^\s*(?:"([^"]+)"|([A-Za-z0-9_.]+))\s*:\s*(?:"((?:[^"\\]|\\.)*)"|`([^`]*)`)/gm,
+    ))
       STRINGS.set(m[1] ?? m[2], m[3] ?? m[4]);
   }
 }
@@ -60,7 +67,8 @@ function walk(dir, out = []) {
     if (e.name === "node_modules" || e.name === "generated" || e.name.startsWith("__")) continue;
     const p = path.join(dir, e.name);
     if (e.isDirectory()) walk(p, out);
-    else if (/\.tsx?$/.test(e.name) && !/\.test\./.test(e.name) && !/\.d\.ts$/.test(e.name)) out.push(p);
+    else if (/\.tsx?$/.test(e.name) && !/\.test\./.test(e.name) && !/\.d\.ts$/.test(e.name))
+      out.push(p);
   }
   return out;
 }
@@ -73,14 +81,33 @@ const parsed = new Map();
 function parse(file) {
   if (!parsed.has(file)) {
     const text = fs.readFileSync(file, "utf8");
-    parsed.set(file, { text, sf: ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX) });
+    parsed.set(file, {
+      text,
+      sf: ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX),
+    });
   }
   return parsed.get(file);
 }
 
-const ACTION_TAGS = new Set(["Button", "ButtonLink", "IconButton", "MenuItem", "MenuLink", "Fab", "button", "FilterChip", "SwitchRow", "StepActions", "ConfirmDialog", "ListRow", "Pressable", "PrimaryAction"]);
+const ACTION_TAGS = new Set([
+  "Button",
+  "ButtonLink",
+  "IconButton",
+  "MenuItem",
+  "MenuLink",
+  "Fab",
+  "button",
+  "FilterChip",
+  "SwitchRow",
+  "StepActions",
+  "ConfirmDialog",
+  "ListRow",
+  "Pressable",
+  "PrimaryAction",
+]);
 const COND_WRAPPERS = new Set(["Guard", "Allow", "Can", "Gate", "RequirePermission"]);
-const HELPERS = /\b(can|canFor|canEverywhere|moduleOn|featureOn|reachesOthers|reachBeyondOwn|isOwner|heldWith)\b/;
+const HELPERS =
+  /\b(can|canFor|canEverywhere|moduleOn|featureOn|reachesOthers|reachBeyondOwn|isOwner|heldWith)\b/;
 
 function ids(node) {
   const out = new Set();
@@ -95,7 +122,8 @@ function ids(node) {
 function declarations(sf) {
   const map = new Map(); // name -> node
   (function visit(n, depth) {
-    if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer) map.set(n.name.text, n.initializer);
+    if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer)
+      map.set(n.name.text, n.initializer);
     if (ts.isFunctionDeclaration(n) && n.name) map.set(n.name.text, n);
     if (ts.isPropertyAssignment(n) && ts.isIdentifier(n.name) && n.initializer && depth > 0) {
       /* object members are not resolved */
@@ -114,7 +142,8 @@ function buildGlobal(files) {
       if (/^[A-Z]/.test(name)) continue;
       const found = new Set();
       for (const id of ids(node)) if (OPS.has(id)) found.add(id);
-      if (found.size && found.size <= 2 && name !== "me") GLOBAL.set(clientOf(file) + ":" + name, found);
+      if (found.size && found.size <= 2 && name !== "me")
+        GLOBAL.set(clientOf(file) + ":" + name, found);
     }
   }
 }
@@ -125,10 +154,16 @@ function buildProps(files) {
   for (const file of files) {
     const { sf } = parse(file);
     (function visit(n) {
-      if ((ts.isPropertyAssignment(n) || ts.isShorthandPropertyAssignment(n)) && n.name && ts.isIdentifier(n.name)) {
+      if (
+        (ts.isPropertyAssignment(n) || ts.isShorthandPropertyAssignment(n)) &&
+        n.name &&
+        ts.isIdentifier(n.name)
+      ) {
         const init = ts.isPropertyAssignment(n) ? n.initializer : null;
         const text = init ? init.getText(sf) : "";
-        const codes = [...text.matchAll(/["'`]([a-z_]+(?:\.[a-z_-]+){2,3})["'`]/g)].map((m) => m[1]);
+        const codes = [...text.matchAll(/["'`]([a-z_]+(?:\.[a-z_-]+){2,3})["'`]/g)].map(
+          (m) => m[1],
+        );
         if (codes.length && HELPERS.test(text) && !ts.isObjectLiteralExpression(init)) {
           const prev = PROPS.get(n.name.text) ?? new Set();
           codes.forEach((c) => prev.add(c));
@@ -149,7 +184,13 @@ function addGuard(file, text) {
 function resolveImport(from, spec) {
   if (!spec.startsWith(".")) return null;
   const base = path.resolve(path.dirname(from), spec);
-  for (const c of [base + ".tsx", base + ".ts", path.join(base, "index.tsx"), path.join(base, "index.ts")]) if (fs.existsSync(c)) return c;
+  for (const c of [
+    base + ".tsx",
+    base + ".ts",
+    path.join(base, "index.tsx"),
+    path.join(base, "index.ts"),
+  ])
+    if (fs.existsSync(c)) return c;
   return null;
 }
 function buildGuards(files) {
@@ -164,7 +205,8 @@ function buildGuards(files) {
         if (!target) continue;
         if (st.importClause.name) imports.set(st.importClause.name.text, target);
         const nb = st.importClause.namedBindings;
-        if (nb && ts.isNamedImports(nb)) nb.elements.forEach((e) => imports.set(e.name.text, target));
+        if (nb && ts.isNamedImports(nb))
+          nb.elements.forEach((e) => imports.set(e.name.text, target));
       }
     (function visit(n, stack) {
       let next = stack;
@@ -175,7 +217,8 @@ function buildGuards(files) {
           const g = `<${tag} ${Object.values(attrText(sf, n, ["permission", "when"])).join(" ")}>`;
           next = [...stack, g];
           addGuard(file, g);
-        } else if (stack.length && imports.has(tag)) for (const g of stack) addGuard(imports.get(tag), g);
+        } else if (stack.length && imports.has(tag))
+          for (const g of stack) addGuard(imports.get(tag), g);
         if (/\/mobile\/app\//.test(file) && imports.has(tag) && !stack.length) {
           /* the route file's own guards apply below */
         }
@@ -199,13 +242,24 @@ function fileIndex(sf) {
     const jsx = [];
     const states = new Map(); // setter -> value name
     (function visit(n) {
-      if (ts.isJsxAttribute(n) && n.initializer && ts.isJsxExpression(n.initializer) && n.initializer.expression) {
+      if (
+        ts.isJsxAttribute(n) &&
+        n.initializer &&
+        ts.isJsxExpression(n.initializer) &&
+        n.initializer.expression
+      ) {
         const list = attrs.get(n.name.text) ?? [];
         list.push(n.initializer.expression);
         attrs.set(n.name.text, list);
       }
       if (ts.isJsxElement(n) || ts.isJsxSelfClosingElement(n)) jsx.push(n);
-      if (ts.isVariableDeclaration(n) && ts.isArrayBindingPattern(n.name) && n.name.elements.length === 2 && n.initializer && /useState|useReducer/.test(n.initializer.getText(sf).slice(0, 12)))
+      if (
+        ts.isVariableDeclaration(n) &&
+        ts.isArrayBindingPattern(n.name) &&
+        n.name.elements.length === 2 &&
+        n.initializer &&
+        /useState|useReducer/.test(n.initializer.getText(sf).slice(0, 12))
+      )
         states.set(n.name.elements[1].getText(sf), n.name.elements[0].getText(sf));
       ts.forEachChild(n, visit);
     })(sf);
@@ -217,9 +271,17 @@ function fileIndex(sf) {
 function opsOf(node, decls, seen = new Set(), depth = 0, sf = null, allowComponents = false) {
   const found = new Set();
   for (const id of ids(node)) {
-    if (!OPS.has(id) && sf && depth < 4 && !seen.has("p:" + id) && /^on[A-Z]/.test(id) && !decls.has(id)) {
+    if (
+      !OPS.has(id) &&
+      sf &&
+      depth < 4 &&
+      !seen.has("p:" + id) &&
+      /^on[A-Z]/.test(id) &&
+      !decls.has(id)
+    ) {
       seen.add("p:" + id);
-      for (const expr of fileIndex(sf).attrs.get(id) ?? []) for (const o of opsOf(expr, decls, seen, depth + 1, sf)) found.add(o);
+      for (const expr of fileIndex(sf).attrs.get(id) ?? [])
+        for (const o of opsOf(expr, decls, seen, depth + 1, sf)) found.add(o);
     }
     if (!OPS.has(id) && sf && depth < 3 && !seen.has("s:" + id) && fileIndex(sf).states.has(id)) {
       // setX(...) opens whatever is rendered under x.
@@ -227,8 +289,18 @@ function opsOf(node, decls, seen = new Set(), depth = 0, sf = null, allowCompone
       const value = fileIndex(sf).states.get(id);
       for (const el of fileIndex(sf).jsx) {
         const open = el.openingElement ?? el;
-        const hay = open.attributes.getText(sf) + " " + (el.parent && ts.isBinaryExpression(el.parent) ? el.parent.left.getText(sf) : "") + " " + (el.parent && ts.isConditionalExpression(el.parent) ? el.parent.condition.getText(sf) : "");
-        if (new RegExp("\\b" + value + "\\b").test(hay) && /Dialog|Sheet|Modal|Form|Editor|Picker|Panel/.test(open.tagName.getText(sf)))
+        const hay =
+          open.attributes.getText(sf) +
+          " " +
+          (el.parent && ts.isBinaryExpression(el.parent) ? el.parent.left.getText(sf) : "") +
+          " " +
+          (el.parent && ts.isConditionalExpression(el.parent)
+            ? el.parent.condition.getText(sf)
+            : "");
+        if (
+          new RegExp("\\b" + value + "\\b").test(hay) &&
+          /Dialog|Sheet|Modal|Form|Editor|Picker|Panel/.test(open.tagName.getText(sf))
+        )
           for (const o of opsOf(el, decls, seen, depth + 1, sf, true)) found.add(o);
       }
     }
@@ -237,23 +309,10 @@ function opsOf(node, decls, seen = new Set(), depth = 0, sf = null, allowCompone
     else if (depth < 4 && !seen.has(id)) {
       if (decls.has(id) && (allowComponents || !/^[A-Z]/.test(id))) {
         seen.add(id);
-        for (const o of opsOf(decls.get(id), decls, seen, depth + 1, sf, allowComponents)) found.add(o);
-      } else if (sf && GLOBAL.has(clientOf(sf.fileName) + ":" + id)) for (const o of GLOBAL.get(clientOf(sf.fileName) + ":" + id)) found.add(o);
-    }
-  }
-  return found;
-}
-
-function opsOfOld(node, decls, seen = new Set(), depth = 0) {
-  const found = new Set();
-  for (const id of ids(node)) {
-    if (id === "me") continue;
-    if (OPS.has(id)) found.add(id);
-    else if (depth < 4 && !seen.has(id)) {
-      if (decls.has(id) && !/^[A-Z]/.test(id)) {
-        seen.add(id);
-        for (const o of opsOf(decls.get(id), decls, seen, depth + 1)) found.add(o);
-      } else if (sf && GLOBAL.has(clientOf(sf.fileName) + ":" + id)) for (const o of GLOBAL.get(clientOf(sf.fileName) + ":" + id)) found.add(o);
+        for (const o of opsOf(decls.get(id), decls, seen, depth + 1, sf, allowComponents))
+          found.add(o);
+      } else if (sf && GLOBAL.has(clientOf(sf.fileName) + ":" + id))
+        for (const o of GLOBAL.get(clientOf(sf.fileName) + ":" + id)) found.add(o);
     }
   }
   return found;
@@ -263,17 +322,23 @@ function textOf(sf, node, max = 200) {
   return node.getText(sf).replace(/\s+/g, " ").slice(0, max);
 }
 
-function labelOf(sf, el, text) {
+function labelOf(sf, el) {
   const attrs = el.openingElement?.attributes ?? el.attributes;
   for (const a of attrs?.properties ?? []) {
-    if (ts.isJsxAttribute(a) && ["label", "aria-label", "title", "accessibilityLabel"].includes(a.name.text) && a.initializer) {
+    if (
+      ts.isJsxAttribute(a) &&
+      ["label", "aria-label", "title", "accessibilityLabel"].includes(a.name.text) &&
+      a.initializer
+    ) {
       const v = textOf(sf, a.initializer);
       const key = /t\(\s*["'`]([^"'`]+)["'`]/.exec(v)?.[1];
       return key ? (STRINGS.get(key) ?? key) : v.replace(/^["{]|["}]$/g, "");
     }
   }
   const body = ts.isJsxElement(el) ? el.children.map((c) => textOf(sf, c)).join(" ") : "";
-  const keys = [...body.matchAll(/t\(\s*["'`]([^"'`]+)["'`]/g)].map((m) => STRINGS.get(m[1]) ?? m[1]);
+  const keys = [...body.matchAll(/t\(\s*["'`]([^"'`]+)["'`]/g)].map(
+    (m) => STRINGS.get(m[1]) ?? m[1],
+  );
   if (keys.length) return keys.join(" / ");
   return body.replace(/[{}]/g, "").trim().slice(0, 60);
 }
@@ -281,7 +346,9 @@ function labelOf(sf, el, text) {
 function attrText(sf, el, names) {
   const attrs = (el.openingElement ?? el).attributes.properties;
   const out = {};
-  for (const a of attrs) if (ts.isJsxAttribute(a) && names.includes(a.name.text) && a.initializer) out[a.name.text] = textOf(sf, a.initializer, 300);
+  for (const a of attrs)
+    if (ts.isJsxAttribute(a) && names.includes(a.name.text) && a.initializer)
+      out[a.name.text] = textOf(sf, a.initializer, 300);
   return out;
 }
 
@@ -290,17 +357,32 @@ function conditions(sf, el) {
   const conds = [];
   let child = el;
   for (let n = el.parent; n; child = n, n = n.parent) {
-    if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken && n.right === child) conds.push(textOf(sf, n.left, 300));
+    if (
+      ts.isBinaryExpression(n) &&
+      n.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken &&
+      n.right === child
+    )
+      conds.push(textOf(sf, n.left, 300));
     else if (ts.isConditionalExpression(n) && (n.whenTrue === child || n.whenFalse === child))
       conds.push((n.whenTrue === child ? "" : "!") + textOf(sf, n.condition, 300));
-    else if (ts.isIfStatement(n) && (n.thenStatement === child || n.elseStatement === child)) conds.push((n.thenStatement === child ? "" : "!") + textOf(sf, n.expression, 300));
-    else if ((ts.isJsxElement(n) || ts.isJsxSelfClosingElement(n)) && COND_WRAPPERS.has((n.openingElement ?? n).tagName.getText(sf)))
-      conds.push(`<${(n.openingElement ?? n).tagName.getText(sf)} ${Object.values(attrText(sf, n, ["permission", "when"])).join(" ")}>`);
+    else if (ts.isIfStatement(n) && (n.thenStatement === child || n.elseStatement === child))
+      conds.push((n.thenStatement === child ? "" : "!") + textOf(sf, n.expression, 300));
+    else if (
+      (ts.isJsxElement(n) || ts.isJsxSelfClosingElement(n)) &&
+      COND_WRAPPERS.has((n.openingElement ?? n).tagName.getText(sf))
+    )
+      conds.push(
+        `<${(n.openingElement ?? n).tagName.getText(sf)} ${Object.values(attrText(sf, n, ["permission", "when"])).join(" ")}>`,
+      );
     if (ts.isFunctionLike(n) && n.body && ts.isBlock(n.body)) {
       // Early returns before the element in this function body (a guard of the whole screen).
       for (const st of n.body.statements) {
         if (st.getEnd() > el.getStart()) break;
-        if (ts.isIfStatement(st) && /return|NotFound|Forbidden/.test(st.thenStatement.getText(sf).slice(0, 120)) && !/isLoading|isPending|\.error\b|skeleton/i.test(st.expression.getText(sf)))
+        if (
+          ts.isIfStatement(st) &&
+          /return|NotFound|Forbidden/.test(st.thenStatement.getText(sf).slice(0, 120)) &&
+          !/isLoading|isPending|\.error\b|skeleton/i.test(st.expression.getText(sf))
+        )
           conds.push("early-return unless !(" + textOf(sf, st.expression, 300) + ")");
       }
     }
@@ -314,9 +396,21 @@ function constMap(sf) {
     const m = new Map();
     const attrsByName = new Map();
     (function visit(n) {
-      if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer && !ts.isFunctionLike(n.initializer)) m.set(n.name.text, textOf(sf, n.initializer, 400));
-      if (ts.isVariableDeclaration(n) && ts.isObjectBindingPattern(n.name) && n.initializer) for (const e of n.name.elements) m.set(e.name.getText(sf), textOf(sf, n.initializer, 400));
-      if (ts.isJsxAttribute(n) && n.initializer && ts.isJsxExpression(n.initializer) && n.initializer.expression) {
+      if (
+        ts.isVariableDeclaration(n) &&
+        ts.isIdentifier(n.name) &&
+        n.initializer &&
+        !ts.isFunctionLike(n.initializer)
+      )
+        m.set(n.name.text, textOf(sf, n.initializer, 400));
+      if (ts.isVariableDeclaration(n) && ts.isObjectBindingPattern(n.name) && n.initializer)
+        for (const e of n.name.elements) m.set(e.name.getText(sf), textOf(sf, n.initializer, 400));
+      if (
+        ts.isJsxAttribute(n) &&
+        n.initializer &&
+        ts.isJsxExpression(n.initializer) &&
+        n.initializer.expression
+      ) {
         const prev = attrsByName.get(n.name.text) ?? [];
         prev.push(textOf(sf, n.initializer.expression, 300));
         attrsByName.set(n.name.text, prev);
@@ -345,12 +439,19 @@ function expand(sf, conds, file) {
     }
   }
   for (const g of FILE_GUARDS.get(file) ?? []) text += " ## file-guard " + g;
-  for (const m of text.matchAll(/\.([A-Za-z_][A-Za-z0-9_]*)/g)) if (PROPS.has(m[1]) && (clientOf(file) === "mobile" || /^(can|may|has|show|is|allow)[A-Z]/.test(m[1]))) text += " ## prop " + m[1] + "=" + [...PROPS.get(m[1])].map((c) => `"${c}"`).join(",");
+  for (const m of text.matchAll(/\.([A-Za-z_][A-Za-z0-9_]*)/g))
+    if (
+      PROPS.has(m[1]) &&
+      (clientOf(file) === "mobile" || /^(can|may|has|show|is|allow)[A-Z]/.test(m[1]))
+    )
+      text += " ## prop " + m[1] + "=" + [...PROPS.get(m[1])].map((c) => `"${c}"`).join(",");
   return text;
 }
 
 function summarize(condText) {
-  const codes = new Set([...condText.matchAll(/["'`]([a-z_]+(?:\.[a-z_-]+){2,3})["'`]/g)].map((m) => m[1]));
+  const codes = new Set(
+    [...condText.matchAll(/["'`]([a-z_]+(?:\.[a-z_-]+){2,3})["'`]/g)].map((m) => m[1]),
+  );
   const flags = new Set([...condText.matchAll(/\bcan_[a-z_]+/g)].map((m) => m[0]));
   const scoped = /canFor\(|canEverywhere\(|reachesOthers\(|isOwner\(/.test(condText);
   const modules = /moduleOn\(|featureOn\(|\.modules\b|features\b|\bon\b/.test(condText);
@@ -364,8 +465,10 @@ function classify(rec) {
   const rules = ops.map((o) => OPS.get(o));
   const needs = [...new Set(rules.map((r) => r.permission).filter(Boolean))];
   const authOnly = rules.every((r) => !r.permission);
-  const recordScoped = rules.some((r) => /\{[a-z_]*id\}/.test(r.path) && r.permission && !SCOPES[r.permission]?.org_only);
-  if (cond.flags.length) return cond.status && false ? "STATE" : "OK-flag";
+  const recordScoped = rules.some(
+    (r) => /\{[a-z_]*id\}/.test(r.path) && r.permission && !SCOPES[r.permission]?.org_only,
+  );
+  if (cond.flags.length) return "OK-flag";
   const matched = needs.filter((c) => cond.codes.includes(c));
   if (authOnly) return cond.codes.length || cond.modules ? "OK" : rec.hasCond ? "OK" : "OK-auth";
   if (!rec.hasCond) return "MISSING";
@@ -391,17 +494,52 @@ function scan(client, files) {
       if (ts.isJsxElement(n) || ts.isJsxSelfClosingElement(n)) {
         const open = n.openingElement ?? n;
         const tag = open.tagName.getText(sf);
-        const attrs = attrText(sf, n, ["onClick", "onPress", "onSelect", "onSubmit", "to", "href", "disabled", "onValueChange", "onConfirm", "onDrop", "type"]);
-        const handler = ["onClick", "onPress", "onSelect", "onConfirm", "onDrop", "onValueChange", "onSubmit"].map((k) => attrs[k]).find(Boolean);
+        const attrs = attrText(sf, n, [
+          "onClick",
+          "onPress",
+          "onSelect",
+          "onSubmit",
+          "to",
+          "href",
+          "disabled",
+          "onValueChange",
+          "onConfirm",
+          "onDrop",
+          "type",
+        ]);
+        const handler = [
+          "onClick",
+          "onPress",
+          "onSelect",
+          "onConfirm",
+          "onDrop",
+          "onValueChange",
+          "onSubmit",
+        ]
+          .map((k) => attrs[k])
+          .find(Boolean);
         const target = attrs.to ?? attrs.href;
-        const isLink = (tag === "Link" || tag === "a") && target && /(\/new|\/edit|new`|edit`)/.test(target);
+        const isLink =
+          (tag === "Link" || tag === "a") && target && /(\/new|\/edit|new`|edit`)/.test(target);
         const isAction = ACTION_TAGS.has(tag) || isLink;
-        if (isAction && !(tag === "button" && attrs.type?.includes("tab")) && !(tag === "Pressable" && !handler)) {
+        if (
+          isAction &&
+          !(tag === "button" && attrs.type?.includes("tab")) &&
+          !(tag === "Pressable" && !handler)
+        ) {
           const handlerNode = (() => {
-            const a = open.attributes.properties.find((p) => ts.isJsxAttribute(p) && ["onClick", "onPress", "onSelect", "onConfirm", "onDrop", "onSubmit"].includes(p.name.text));
+            const a = open.attributes.properties.find(
+              (p) =>
+                ts.isJsxAttribute(p) &&
+                ["onClick", "onPress", "onSelect", "onConfirm", "onDrop", "onSubmit"].includes(
+                  p.name.text,
+                ),
+            );
             return a?.initializer;
           })();
-          const ops = handlerNode ? [...opsOf(handlerNode, decls, new Set(), 0, sf)].filter((o) => o !== "me") : [];
+          const ops = handlerNode
+            ? [...opsOf(handlerNode, decls, new Set(), 0, sf)].filter((o) => o !== "me")
+            : [];
           const conds = conditions(sf, n);
           const expanded = expand(sf, conds, file);
           const cond = summarize(expanded);
@@ -410,11 +548,14 @@ function scan(client, files) {
             file: rel,
             line: sf.getLineAndCharacterOfPosition(n.getStart()).line + 1,
             tag,
-            label: labelOf(sf, n, sf.text) || (target ? `-> ${target}` : ""),
+            label: labelOf(sf, n) || (target ? `-> ${target}` : ""),
             handler: handler?.slice(0, 80) ?? null,
             link: target ?? null,
             ops,
-            server: ops.map((o) => `${OPS.get(o).method} ${OPS.get(o).path} [${OPS.get(o).access}]${OPS.get(o).feature ? " feature=" + OPS.get(o).feature : ""}`),
+            server: ops.map(
+              (o) =>
+                `${OPS.get(o).method} ${OPS.get(o).path} [${OPS.get(o).access}]${OPS.get(o).feature ? " feature=" + OPS.get(o).feature : ""}`,
+            ),
             mutating: mutates(ops),
             hasCond: conds.length > 0,
             conds: conds.slice(-4),
@@ -423,8 +564,18 @@ function scan(client, files) {
           };
           rec.inDialog = (() => {
             for (let a = n.parent; a; a = a.parent) {
-              if ((ts.isJsxElement(a) || ts.isJsxSelfClosingElement(a)) && /^(Dialog|ConfirmDialog|Sheet|Modal|BottomSheet|Picker)$/.test((a.openingElement ?? a).tagName.getText(sf))) return true;
-              if (ts.isFunctionLike(a) && a.parameters.some((p) => /onClose|onDismiss|onCancel/.test(p.getText(sf)))) return true;
+              if (
+                (ts.isJsxElement(a) || ts.isJsxSelfClosingElement(a)) &&
+                /^(Dialog|ConfirmDialog|Sheet|Modal|BottomSheet|Picker)$/.test(
+                  (a.openingElement ?? a).tagName.getText(sf),
+                )
+              )
+                return true;
+              if (
+                ts.isFunctionLike(a) &&
+                a.parameters.some((p) => /onClose|onDismiss|onCancel/.test(p.getText(sf)))
+              )
+                return true;
             }
             return false;
           })();
@@ -446,6 +597,7 @@ buildGuards(ALL);
 const rows = [...scan("web", CLIENTS.web), ...scan("mobile", CLIENTS.mobile)];
 fs.writeFileSync(OUT, JSON.stringify(rows, null, 1));
 const counts = {};
-for (const r of rows) counts[`${r.client} ${r.class}`] = (counts[`${r.client} ${r.class}`] ?? 0) + 1;
+for (const r of rows)
+  counts[`${r.client} ${r.class}`] = (counts[`${r.client} ${r.class}`] ?? 0) + 1;
 console.log(`${rows.length} action controls -> ${OUT}`);
 console.log(JSON.stringify(counts, null, 1));

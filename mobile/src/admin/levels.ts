@@ -12,7 +12,11 @@ import { isOwner, offerableLevels, sensitiveLevelIds } from "./permissions";
 /** The ids of the sensitive levels (empty for an Owner: nothing is locked for them). */
 export function useSensitiveLevels(roles: Role[] | null | undefined, me: Me | null): Set<string> {
   const owner = isOwner(me);
-  const permissions = useLoad(loadAllPermissions, "permissions-for-levels", !owner);
+  const permissions = useLoad(
+    loadAllPermissions,
+    "permissions-for-levels",
+    !owner && Boolean(roles),
+  );
   return useMemo(
     () => (owner ? new Set<string>() : sensitiveLevelIds(roles, permissions.data)),
     [owner, roles, permissions.data],

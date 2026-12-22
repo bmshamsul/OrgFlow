@@ -229,7 +229,7 @@ export function DepartmentPage() {
     <SectionCard
       title={t("tabDetails")}
       actions={
-        manage && d.is_active && !form ? (
+        manage && d.can_manage && d.is_active && !form ? (
           <Button kind="ghost" onClick={startEdit}>
             {t("editDetails")}
           </Button>
@@ -317,7 +317,7 @@ export function DepartmentPage() {
     <SectionCard
       title={t("tabSubDepartments")}
       actions={
-        manage && d.is_active ? (
+        manage && d.can_manage && d.is_active ? (
           <Button
             icon={Plus}
             onClick={() => {
@@ -393,7 +393,7 @@ export function DepartmentPage() {
           </>
         }
         actions={
-          manage ? (
+          manage && d.can_manage ? (
             <Menu label={t("moreActions")} trigger={<Ellipsis size={18} aria-hidden="true" />}>
               {d.is_active ? (
                 <MenuItem icon={PowerOff} danger onSelect={() => void setActive(false)}>
@@ -536,7 +536,7 @@ export function BranchPage() {
     <SectionCard
       title={t("tabDetails")}
       actions={
-        manage && b.is_active && !form ? (
+        manage && b.can_manage && b.is_active && !form ? (
           <Button
             kind="ghost"
             onClick={() => {
@@ -681,7 +681,7 @@ export function BranchPage() {
           </>
         }
         actions={
-          manage ? (
+          manage && b.can_manage ? (
             <Menu label={t("moreActions")} trigger={<Ellipsis size={18} aria-hidden="true" />}>
               {b.is_active ? (
                 <MenuItem icon={PowerOff} danger onSelect={() => void setActive(false)}>

@@ -30,10 +30,11 @@ export function HomePersonal() {
   const detail = useQuery({
     queryKey: ["employee", own?.id],
     queryFn: () => call(employeesGet({ path: { employee_id: own?.id ?? "" } })),
-    enabled: Boolean(own),
+    // The own record is read with people.employee.view; without it the panel uses /me.
+    enabled: Boolean(own) && can(me, "people.employee.view"),
     retry: false,
   });
-  const leaveOn = useLeaveOn("balances");
+  const leaveOn = useLeaveOn("balances") && can(me, "leave.application.apply");
   const balances = useQuery({
     enabled: Boolean(own) && leaveOn,
     queryKey: ["leave", "balances", new Date().getFullYear()],

@@ -23,6 +23,7 @@ const sales = {
   parent_id: null,
   head_id: null,
   is_active: true,
+  can_manage: true,
 };
 const dhaka = {
   id: "b1",
@@ -34,6 +35,7 @@ const dhaka = {
   phone: "",
   head_id: null,
   is_active: true,
+  can_manage: true,
 };
 const chittagong = { ...dhaka, id: "b2", name: "Chittagong", city: "Chittagong" };
 
@@ -63,6 +65,9 @@ const employee = (over: Record<string, unknown> = {}) => ({
   joined_on: null,
   left_on: null,
   reports_count: 0,
+  can_update: true,
+  can_transfer: true,
+  can_deactivate: true,
   ...over,
 });
 

@@ -363,10 +363,13 @@ function UserPage({
   const self = me?.user.id === u.id;
   const title = accountName(u);
   const canUpdate = can(me, "accounts.user.update");
-  const canActivate = access.activateAccount && !self;
-  const canReset = access.resetPassword && !self;
-  const canRevoke = can(me, "accounts.session.revoke");
-  const canLink = can(me, "accounts.user.link_employee");
+  // ``can_manage``: the Owner, sensitive-level and Administrator rules allow acting on this account.
+  const manageable = u.can_manage === true;
+  const canActivate = access.activateAccount && !self && manageable;
+  const canReset = access.resetPassword && !self && manageable;
+  const canRevoke = can(me, "accounts.session.revoke") && manageable;
+  // Nobody changes the employee their own account is linked to.
+  const canLink = can(me, "accounts.user.link_employee") && !self;
   const [name, setName] = useState<string | null>(null);
   const [accessVersion, setAccessVersion] = useState(0);
   const [pending, setPending] = useState<Pending>(null);

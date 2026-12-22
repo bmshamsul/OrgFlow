@@ -319,3 +319,51 @@ describe("everything a person can do", () => {
     ).toBeTruthy();
   });
 });
+
+describe("copying a level that holds a sensitive right", () => {
+  const SENSITIVE = {
+    ...ROLE,
+    id: "r5",
+    name: "Payroll Officer",
+    grants: [{ permission: "payroll.run.view", scope: "organization" }],
+  };
+  const right = {
+    code: "payroll.run.view",
+    module: "payroll",
+    module_label: "Payroll",
+    label: "See payroll runs",
+    description: "See payroll runs.",
+    category: "business",
+    sensitive: true,
+    organization_only: false,
+    allowed_scopes: ["own", "organization"],
+    group: "Payroll",
+    order: 1,
+  };
+  const open = (me: Me) => [
+    meHandler(me),
+    csrf,
+    http.get("*/api/v1/permissions", () =>
+      HttpResponse.json({ count: 1, page: 1, page_size: 100, results: [right] }),
+    ),
+    http.get("*/api/v1/roles/r5", () => HttpResponse.json(SENSITIVE)),
+    http.get("*/api/v1/roles/r5/holders", () =>
+      HttpResponse.json({ count: 0, page: 1, page_size: 20, results: [] }),
+    ),
+  ];
+
+  it("offers no copy to someone who is not an Owner (the server says OWNER_REQUIRED)", async () => {
+    server.use(...open(manager));
+    renderApp("/roles/r5");
+    fireEvent.click(await screen.findByRole("button", { name: "More actions" }));
+    await screen.findByRole("menuitem", { name: "Delete" });
+    expect(screen.queryByRole("menuitem", { name: "Copy this level" })).toBeNull();
+  });
+
+  it("offers it to an Owner", async () => {
+    server.use(...open(owner));
+    renderApp("/roles/r5");
+    fireEvent.click(await screen.findByRole("button", { name: "More actions" }));
+    expect(await screen.findByRole("menuitem", { name: "Copy this level" })).toBeTruthy();
+  });
+});

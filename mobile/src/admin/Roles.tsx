@@ -247,6 +247,10 @@ function RoleForm({
     permissions.some((p) => p.sensitive && model.grants[p.code] !== undefined);
 
   const ownerOnlyRight = (p: Permission) => !isOwner(me) && p.sensitive;
+  // A copy of a level with a sensitive right is Owner-only (the server answers OWNER_REQUIRED).
+  const sensitiveCodes = new Set(permissions.filter((p) => p.sensitive).map((p) => p.code));
+  const mayCopy =
+    isOwner(me) || !(role?.grants ?? []).some((g) => sensitiveCodes.has(g.permission));
 
   async function save() {
     if (!name.trim()) {
@@ -480,18 +484,20 @@ function RoleForm({
                 testID="role-reactivate"
               />
             )}
-            <Button
-              label={t("acxCopyLevel")}
-              icon={Copy}
-              kind="outlined"
-              fullWidth={false}
-              onPress={() => {
-                setCopyName(t("acxCopyDefault", { name: role.name }));
-                setFailure(null);
-                setConfirm("copy");
-              }}
-              testID="role-copy"
-            />
+            {mayCopy ? (
+              <Button
+                label={t("acxCopyLevel")}
+                icon={Copy}
+                kind="outlined"
+                fullWidth={false}
+                onPress={() => {
+                  setCopyName(t("acxCopyDefault", { name: role.name }));
+                  setFailure(null);
+                  setConfirm("copy");
+                }}
+                testID="role-copy"
+              />
+            ) : null}
             <Button
               label={t("delete")}
               icon={Trash2}

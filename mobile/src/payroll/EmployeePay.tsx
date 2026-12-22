@@ -7,6 +7,7 @@ import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { errorText, fieldErrors, useLoad, type Outcome } from "../admin/api";
+import { canFor } from "../admin/permissions";
 import { FormSheet } from "../admin/QuickCreate";
 import { useSession } from "../SessionContext";
 import { t } from "../strings";
@@ -100,7 +101,11 @@ export function EmployeePay({
               })}\n${changeLines(waiting, currency).filter(Boolean).join("\n")}`}
             </Notice>
           ) : null}
-          {access.manageSalary && history.data && !waiting ? (
+          {access.manageSalary &&
+          canFor(me, "payroll.salary.manage", employeeId) &&
+          me?.employee?.id !== employeeId && // OWN_SALARY: nobody asks for their own salary
+          history.data &&
+          !waiting ? (
             <Button
               label={current ? t("paySalaryChange") : t("paySalaryAssign")}
               icon={Plus}

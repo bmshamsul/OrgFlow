@@ -197,6 +197,10 @@ export function RoleEditor() {
   const permissionList = permissions.data ?? [];
   // A sensitive right can be given only by an Owner; taking one away is always allowed.
   const ownerOnlyRight = (p: Permission) => !isOwner(me) && p.sensitive;
+  // A copy of a level with a sensitive right is Owner-only (the server answers OWNER_REQUIRED).
+  const sensitiveCodes = new Set(permissionList.filter((p) => p.sensitive).map((p) => p.code));
+  const mayCopy =
+    isOwner(me) || !(role.data?.grants ?? []).some((g) => sensitiveCodes.has(g.permission));
   const grants = toGrants(model);
   const save = useMutation({
     mutationFn: () => {
@@ -407,16 +411,18 @@ export function RoleEditor() {
                 {t("reactivate")}
               </MenuItem>
             )}
-            <MenuItem
-              icon={Copy}
-              onSelect={() => {
-                setCopyName(t("acxCopyDefault", { name: role.data?.name ?? "" }));
-                copy.reset();
-                setCopying(true);
-              }}
-            >
-              {t("acxCopyLevel")}
-            </MenuItem>
+            {mayCopy ? (
+              <MenuItem
+                icon={Copy}
+                onSelect={() => {
+                  setCopyName(t("acxCopyDefault", { name: role.data?.name ?? "" }));
+                  copy.reset();
+                  setCopying(true);
+                }}
+              >
+                {t("acxCopyLevel")}
+              </MenuItem>
+            ) : null}
             <MenuItem icon={Trash2} danger onSelect={() => setConfirm("delete")}>
               {t("delete")}
             </MenuItem>

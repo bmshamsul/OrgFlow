@@ -205,8 +205,9 @@ export function AccessTab({ employee }: { employee: Employee }) {
   }
 
   const u = account.data;
-  const canReset = can(me, "accounts.user.reset_password") && !self;
-  const canActivate = can(me, "accounts.user.activate") && !self;
+  // ``can_manage`` (server): the Owner, sensitive-level and Administrator rules allow this.
+  const canReset = can(me, "accounts.user.reset_password") && !self && u?.can_manage === true;
+  const canActivate = can(me, "accounts.user.activate") && !self && u?.can_manage === true;
   return (
     <div className="tab-stack">
       {callout}

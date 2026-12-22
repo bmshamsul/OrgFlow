@@ -1055,14 +1055,15 @@ export function EmployeeDetail() {
   if (!query.data) return <ErrorBanner error={query.error} />;
   const e = query.data;
   const active = e.status === "active";
-  const canEdit = active && can(me, "people.employee.update");
-  const canTransfer = active && can(me, "people.employee.transfer");
-  const canStatus = can(me, "people.employee.deactivate");
+  // The server says what the caller may do with this person (same scope test as the write).
+  const canEdit = active && e.can_update === true;
+  const canTransfer = active && e.can_transfer === true;
+  const canStatus = e.can_deactivate === true;
   const hasPersonal = e.personal_email !== undefined || e.personal_phone !== undefined;
   const showAccess = can(me, "accounts.user.view");
   const isSelf = me?.employee?.id === e.id;
   const hrProfiles = hrAllowed(me, "profiles") && canFor(me, "hr.profile.view", e.id);
-  const hrCanUpdate = can(me, "hr.profile.update");
+  const hrCanUpdate = canFor(me, "hr.profile.update", e.id);
   const isOwn = me?.employee?.id === e.id;
   // Your own profile is edited through the self-service route unless you may edit it as HR.
   const hrWho = isOwn && !hrCanUpdate ? "me" : e.id;
@@ -1482,7 +1483,10 @@ export function EmployeeDetail() {
               <div className="tab-stack">
                 <MissingDocuments completion={completionData?.completion} />
                 {canFor(me, "hr.document.view", e.id) ? (
-                  <DocumentsPanel who={e.id} canManage={can(me, "hr.document.manage") && active} />
+                  <DocumentsPanel
+                    who={e.id}
+                    canManage={canFor(me, "hr.document.manage", e.id) && active}
+                  />
                 ) : (
                   <DocumentsPanel who="me" canManage={false} />
                 )}
@@ -1529,7 +1533,7 @@ export function EmployeeDetail() {
             key: "history",
             label: t("hrTabHistory"),
             panel: canFor(me, "hr.history.view", e.id) ? (
-              <HistoryPanel who={e.id} canManage={can(me, "hr.history.manage")} />
+              <HistoryPanel who={e.id} canManage={canFor(me, "hr.history.manage", e.id)} />
             ) : (
               <HistoryPanel who="me" canManage={false} />
             ),

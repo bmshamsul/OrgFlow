@@ -378,6 +378,12 @@ def test_a_run_through_the_api_from_creation_to_finalization(pw: PayWorld) -> No
     same = post(clerk, f"payroll/runs/{run['id']}/finalize")
     assert same.status_code == 409 and same.json()["error"]["code"] == "SAME_PERSON"
     second, _ = outsider(pw, email="second.clerk@example.invalid", code="C2")
+    # The screens show Finalize from this flag: false for the person who calculated, true for the
+    # second person (same answer as the 409 above).
+    assert clerk.get(f"{V}payroll/runs/{run['id']}").json()["can"]["finalize"] is False
+    assert second.get(f"{V}payroll/runs/{run['id']}").json()["can"]["finalize"] is True
+    listed = {r["id"]: r for r in clerk.get(f"{V}payroll/runs?page_size=10").json()["results"]}
+    assert listed[run["id"]]["can"]["finalize"] is False
     final = post(second, f"payroll/runs/{run['id']}/finalize")
     assert final.status_code == 200 and final.json()["status"] == "finalized"
     assert final.json()["finalized_at"] and final.json()["can"]["calculate"] is False

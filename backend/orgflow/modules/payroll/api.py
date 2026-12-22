@@ -577,6 +577,7 @@ def run_body(
     *,
     extras: Mapping[str, Mapping[Any, Any]] | None = None,
     snapshot: Mapping[str, Any] | None = None,
+    viewer_id: Any = None,
 ) -> dict[str, Any]:
     """The run with totals over the people ``scope_set`` reaches (everyone when ``None``/all).
     ``extras`` (from ``run_extras``) saves the per-run queries when listing many runs.
@@ -626,7 +627,10 @@ def run_body(
         ),
         "can": {
             "calculate": open_run,
-            "finalize": run.status == PayrollRun.Status.CALCULATED and not run.stale,
+            # the person who calculated a run cannot finalize it (SAME_PERSON, ``runs.finalize``)
+            "finalize": run.status == PayrollRun.Status.CALCULATED
+            and not run.stale
+            and not (viewer_id is not None and run.calculated_by_id == viewer_id),
             "publish": final,
             "discard": open_run,
         },
@@ -1221,6 +1225,7 @@ class RunListView(_Runs):
                 run_body(
                     r,
                     scope_set,
+                    viewer_id=request.user.pk,
                     extras=extras,
                     snapshot={
                         "warnings": r.snap_warnings or [],
@@ -1249,7 +1254,9 @@ class RunListView(_Runs):
         created = runs.create_run(
             data.get("year"), data.get("month"), user=request.user, actor=actor(request)
         )
-        return Response(plain(run_body(_fresh_run(created.pk))), status=201)
+        return Response(
+            plain(run_body(_fresh_run(created.pk), viewer_id=request.user.pk)), status=201
+        )
 
 
 class RunDetailView(_Runs):
@@ -1262,7 +1269,7 @@ class RunDetailView(_Runs):
     )
     def get(self, request: Request, run_id: str) -> Response:
         scope_set = _any_scope(request, RUN_VIEW, RUN_PROCESS, RUN_FINALIZE)
-        return Response(plain(run_body(_run_or_404(run_id), scope_set)))
+        return Response(plain(run_body(_run_or_404(run_id), scope_set, viewer_id=request.user.pk)))
 
     @extend_schema(
         operation_id="payrollRunsDiscard",
@@ -1299,7 +1306,7 @@ class RunCalculateView(_Runs):
         run = runs.request_calculation(run_id, user=request.user, actor=actor(request))
         fresh = _fresh_run(run.pk)
         code = 202 if fresh.status == PayrollRun.Status.CALCULATING else 200
-        return Response(plain(run_body(fresh)), status=code)
+        return Response(plain(run_body(fresh, viewer_id=request.user.pk)), status=code)
 
 
 class RunFinalizeView(_Runs):
@@ -1334,7 +1341,7 @@ class RunFinalizeView(_Runs):
         run = runs.finalize_run(
             run_id, user=request.user, confirm_own_line=confirm, actor=actor(request)
         )
-        return Response(plain(run_body(_fresh_run(run.pk))))
+        return Response(plain(run_body(_fresh_run(run.pk), viewer_id=request.user.pk)))
 
 
 class RunPublishView(_Payslips):
@@ -1353,7 +1360,7 @@ class RunPublishView(_Payslips):
     def post(self, request: Request, run_id: str) -> Response:
         _require_all(request, RUN_FINALIZE)
         run = runs.request_publish(run_id, user=request.user, actor=actor(request))
-        return Response(plain(run_body(_fresh_run(run.pk))), status=202)
+        return Response(plain(run_body(_fresh_run(run.pk), viewer_id=request.user.pk)), status=202)
 
 
 class RunLinesView(_Runs):

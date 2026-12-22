@@ -40,7 +40,7 @@ import {
   type PaySalaryChange,
   type PayslipRow,
 } from "../payrollData";
-import { can } from "../permissions";
+import { canFor } from "../permissions";
 import { useSession } from "../session";
 import { t } from "../strings";
 
@@ -256,8 +256,12 @@ export function PayTab({ employee, active }: { employee: Employee; active: boole
   const [assigning, setAssigning] = useState(false);
   const structuresOn = usePayrollOn("structures");
   const payslipsOn = usePayrollOn("payslips");
-  const seesSalary = structuresOn && can(me, "payroll.salary.view");
-  const mayManage = can(me, "payroll.salary.manage") && employee.status === "active";
+  const seesSalary = structuresOn && canFor(me, "payroll.salary.view", employee.id);
+  // Nobody asks for a change to their own salary (the server answers 403 OWN_SALARY).
+  const mayManage =
+    canFor(me, "payroll.salary.manage", employee.id) &&
+    employee.status === "active" &&
+    me?.employee?.id !== employee.id;
   const history = useQuery({
     enabled: seesSalary && active,
     queryKey: ["payroll", "salary-history", employee.id],
@@ -268,7 +272,7 @@ export function PayTab({ employee, active }: { employee: Employee; active: boole
     retry: false,
   });
   const slips = useQuery({
-    enabled: payslipsOn && active && can(me, "payroll.payslip.view"),
+    enabled: payslipsOn && active && canFor(me, "payroll.payslip.view", employee.id),
     queryKey: ["payroll", "employee-payslips", employee.id],
     queryFn: () =>
       call(

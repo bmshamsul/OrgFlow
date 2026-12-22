@@ -479,6 +479,20 @@ describe("employee profile actions", () => {
     expect(await screen.findByText("Employee transferred")).toBeTruthy();
   });
 
+  it("offers no edit, transfer or deactivate when the server says the person is out of reach", async () => {
+    await openProfile({ can_update: false, can_transfer: false, can_deactivate: false });
+    expect(screen.queryByTestId("edit-job")).toBeNull();
+    expect(screen.queryByTestId("transfer")).toBeNull();
+    expect(screen.queryByTestId("deactivate-employee")).toBeNull();
+  });
+
+  it("offers only the actions the server allows", async () => {
+    await openProfile({ can_transfer: false, can_deactivate: false });
+    expect(await screen.findByTestId("edit-job")).toBeTruthy();
+    expect(screen.queryByTestId("transfer")).toBeNull();
+    expect(screen.queryByTestId("deactivate-employee")).toBeNull();
+  });
+
   it("deactivates with a leaving date, asking for a replacement manager when there are reports", async () => {
     await openProfile({ reports_count: 2 });
     await fireEvent.press(await screen.findByTestId("deactivate-employee"));

@@ -241,8 +241,8 @@ export function AccessTab({
   }
 
   const u = account.data;
-  const canReset = access.resetPassword && !self;
-  const canActivate = access.activateAccount && !self;
+  const canReset = access.resetPassword && !self && u?.can_manage === true;
+  const canActivate = access.activateAccount && !self && u?.can_manage === true;
   return (
     <View style={styles.stack} testID="access-tab">
       {secret}

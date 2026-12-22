@@ -50,9 +50,10 @@ class _AccountsView(DeclaredAPIView):
 # --- users --------------------------------------------------------------------------------------
 
 
-def user_body(u: User) -> dict[str, Any]:
+def user_body(u: User, *, viewer: User | None = None) -> dict[str, Any]:
+    """``viewer`` adds ``can_manage`` (single-account responses only: it costs queries)."""
     employee = u.employee
-    return {
+    data: dict[str, Any] = {
         "id": u.pk,
         "email": u.email,
         "display_name": u.display_name,
@@ -68,6 +69,9 @@ def user_body(u: User) -> dict[str, Any]:
         "last_login_at": u.last_login_at,
         "created_at": u.created_at,
     }
+    if viewer is not None:
+        data["can_manage"] = roles.can_act_on(viewer, u)
+    return data
 
 
 _EmployeeRef = inline_serializer(
@@ -89,6 +93,11 @@ _User = inline_serializer(
         "employee": _EmployeeRef.__class__(allow_null=True),
         "last_login_at": serializers.DateTimeField(allow_null=True),
         "created_at": serializers.DateTimeField(),
+        "can_manage": serializers.BooleanField(
+            required=False,
+            help_text="Single-account responses: the Owner, sensitive-level and Administrator "
+            "rules would let the caller reset the password, sign out or deactivate this account.",
+        ),
     },
 )
 _UserCreate = inline_serializer(
@@ -223,7 +232,11 @@ class UserDetailView(_AccountsView):
         responses={200: _User, 404: error_response("NOT_FOUND")},
     )
     def get(self, request: Request, user_id: str) -> Response:
-        return Response(user_body(_user_or_404(request, "accounts.user.view", user_id)))
+        return Response(
+            user_body(
+                _user_or_404(request, "accounts.user.view", user_id), viewer=acting_user(request)
+            )
+        )
 
     @extend_schema(
         operation_id="usersUpdate",
@@ -256,7 +269,12 @@ class UserDetailView(_AccountsView):
                 before=before,
                 after={"display_name": locked.display_name},
             )
-        return Response(user_body(User.objects.select_related("employee").get(pk=target.pk)))
+        return Response(
+            user_body(
+                User.objects.select_related("employee").get(pk=target.pk),
+                viewer=acting_user(request),
+            )
+        )
 
 
 class _UserAction(_AccountsView):
@@ -279,7 +297,12 @@ class UserDeactivateView(_UserAction):
         target = self.target(request, "accounts.user.activate", user_id)
         with roles.manageable_target(acting_user(request), target, "user.deactivate"):
             services.deactivate_user(target.pk, actor=actor(request))
-        return Response(user_body(User.objects.select_related("employee").get(pk=target.pk)))
+        return Response(
+            user_body(
+                User.objects.select_related("employee").get(pk=target.pk),
+                viewer=acting_user(request),
+            )
+        )
 
 
 class UserActivateView(_UserAction):
@@ -295,7 +318,12 @@ class UserActivateView(_UserAction):
         target = self.target(request, "accounts.user.activate", user_id)
         with roles.manageable_target(acting_user(request), target, "user.activate"):
             services.reactivate_user(target.pk, actor=actor(request))
-        return Response(user_body(User.objects.select_related("employee").get(pk=target.pk)))
+        return Response(
+            user_body(
+                User.objects.select_related("employee").get(pk=target.pk),
+                viewer=acting_user(request),
+            )
+        )
 
 
 class UserResetPasswordView(_UserAction):
@@ -313,7 +341,10 @@ class UserResetPasswordView(_UserAction):
             result = services.admin_reset_password(target.pk, actor=actor(request))
         user = User.objects.select_related("employee").get(pk=target.pk)
         return Response(
-            {"user": user_body(user), "temporary_password": result.temporary_password},
+            {
+                "user": user_body(user, viewer=acting_user(request)),
+                "temporary_password": result.temporary_password,
+            },
             headers=NO_STORE,
         )
 
@@ -335,7 +366,12 @@ class UserLinkEmployeeView(_UserAction):
         employee_id = body(request).get("employee_id")
         _check_employee_ref(request, employee_id)
         services.link_employee(target.pk, employee_id, actor=actor(request))
-        return Response(user_body(User.objects.select_related("employee").get(pk=target.pk)))
+        return Response(
+            user_body(
+                User.objects.select_related("employee").get(pk=target.pk),
+                viewer=acting_user(request),
+            )
+        )
 
 
 class UserRevokeSessionsView(_UserAction):

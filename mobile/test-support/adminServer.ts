@@ -239,7 +239,8 @@ export function installAdmin(server: FakeServer): AdminFake {
         return found ? { status: 200, body: found } : failure(404, "NOT_FOUND", "Not found");
       }
       const user = /^\/api\/v1\/users\/([^/]+)$/.exec(path)?.[1];
-      if (user && fake.users[user]) return { status: 200, body: fake.users[user] };
+      if (user && fake.users[user])
+        return { status: 200, body: { can_manage: true, ...fake.users[user] } };
       if (path === "/api/v1/employees" && r.path.includes("q="))
         return { status: 200, body: page(fake.search) };
       return undefined;

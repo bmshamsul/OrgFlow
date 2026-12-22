@@ -141,7 +141,7 @@ function BranchView({ id }: { id: string }) {
       </PageHeader>
 
       <ErrorText testID="branch-action-error">{actionError}</ErrorText>
-      {admin.manageBranches && branch.is_active ? (
+      {admin.manageBranches && branch.can_manage === true && branch.is_active ? (
         <Button
           label={t("edit")}
           icon={Pencil}
@@ -188,7 +188,7 @@ function BranchView({ id }: { id: string }) {
       ) : (
         <Notice>{t("peopleHidden")}</Notice>
       )}
-      {admin.manageBranches ? (
+      {admin.manageBranches && branch.can_manage === true ? (
         <SectionCard padded={false}>
           {branch.is_active ? (
             <ListRow

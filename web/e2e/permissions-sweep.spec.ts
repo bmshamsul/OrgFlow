@@ -6,13 +6,17 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 
 import { enableAllModules, signInOk } from "./fixtures";
 
-// Permission sweep (audit tooling, PO 2026-12-22 21:25). For one account per role it visits every
-// menu entry, the first detail page and the first "new" page found on each list, and records
+// Permission sweep (PO 2026-12-22 21:25, kept as a permanent journey after the fixes). For one
+// account per role it visits every menu entry, the first detail page and the first "new" page
+// found on each list, and records
 //  (a) every GET answered 401/403/404/500 while that page was open (a page must not fetch what
 //      the person may not see), and
 //  (b) the visible action controls (buttons, links that look like buttons, items of menus, tabs).
-// It never clicks a mutating control. The result is written to PERM_SWEEP_OUT (default
-// /tmp/perm-sweep.json). Findings do not fail the test: the report reads the artifact.
+// It never clicks a mutating control. The test FAILS when
+//  - any such GET failed on a reachable page, for any role, or
+//  - a role shows an action whose label is on its deny list (derived from what the role's
+//    permissions do not include), or the role's menu offers a page it must not reach.
+// The record is written to PERM_SWEEP_OUT (default /tmp/perm-sweep.json) for the audit report.
 
 const OUT = process.env.PERM_SWEEP_OUT ?? "/tmp/perm-sweep.json";
 
@@ -30,6 +34,39 @@ const ACCOUNTS: Array<[string, string]> = [
   ["auditor", "audit.user"],
   ["owner", "owner"],
 ];
+
+/** Actions a role must never see, by label (start of the control's name). The roles are the demo
+ * levels of scripts/e2e-web.sh; a level that does not hold the permission never gets the control. */
+const DENY: Record<string, RegExp> = {
+  // Reads everything, changes nothing.
+  auditor:
+    /^(Edit|Delete|Approve|Reject|Pay\b|Transfer|Deactivate|Reactivate|Give access|Reset password|Sign out everywhere|Finalize|Publish|Calculate|Adjust|Assign|Change salary|Unlink|Link\b|Add |New |Create|Upload|Request)/,
+  // Own-record work only.
+  staff:
+    /^(Transfer|Deactivate|Reactivate|Give access|Reset password|Sign out everywhere|Approve|Reject|Pay\b|Finalize|Publish|Calculate|Adjust|Change salary|Assign a salary|Unlink|Add employee|New user|Add level|Copy this level|Add department|Add branch|New department|New branch)/,
+  // Installation management only: no business action (Administrator is not a data viewer).
+  administrator:
+    /^(Approve|Reject|Pay\b|Finalize|Publish|Calculate|Adjust|Change salary|Assign a salary|Request leave|New claim|New requisition|New quotation|New invoice|New customer)/,
+};
+/** Everybody who does not run payroll: nobody else changes a salary or closes a run. */
+const NO_PAYROLL = /^(Change salary|Assign a salary|Finalize|Publish payslips|Calculate)/;
+const NOT_PAYROLL = [
+  "line manager",
+  "department head",
+  "branch manager",
+  "hr",
+  "finance",
+  "sales",
+  "auditor",
+  "administrator",
+  "staff",
+];
+/** Pages a role's menu must not offer. */
+const NO_PAGES: Record<string, RegExp> = {
+  staff:
+    /^\/(employees|users|roles|organization|departments|branches|org-chart|audit|modules|reports|settings|login-history)(\/|$)|\/(team|report)(\/|$)/,
+  administrator: /^\/(payroll\/(runs|inputs|imports|settings)|finance|sales|settings\/hr)(\/|$)/,
+};
 
 type Failure = { status: number; url: string };
 type PageRecord = {
@@ -154,7 +191,7 @@ async function openDrawer(page: Page): Promise<void> {
   if (await open.isVisible()) await open.click();
 }
 
-async function sweep(browser: Browser, role: string, email: string): Promise<void> {
+async function sweep(browser: Browser, role: string, email: string): Promise<string[]> {
   const context = await browser.newContext({ viewport: { width: 1366, height: 900 } });
   const page = await context.newPage();
   page.setDefaultTimeout(15_000);
@@ -174,6 +211,11 @@ async function sweep(browser: Browser, role: string, email: string): Promise<voi
   const nav = [...new Set(await hrefs(page, 'nav[aria-label="Main navigation"] a'))];
   expect(nav.length, `${role} has a navigation`).toBeGreaterThan(0);
   recording = true;
+  const problems: string[] = [];
+  const noPages = NO_PAGES[role];
+  if (noPages) {
+    for (const href of nav) if (noPages.test(href)) problems.push(`menu offers ${href}`);
+  }
 
   const visit = async (path: string): Promise<PageRecord | null> => {
     failures = [];
@@ -208,13 +250,26 @@ async function sweep(browser: Browser, role: string, email: string): Promise<voi
     }
   }
   await context.close();
+  const deny = [DENY[role], NOT_PAYROLL.includes(role) ? NO_PAYROLL : undefined];
+  for (const entry of records.filter((r) => r.role === role)) {
+    for (const f of entry.failures)
+      problems.push(`${entry.path}: GET ${f.url} answered ${f.status}`);
+    for (const label of [...entry.actions, ...entry.menuItems])
+      for (const rule of deny)
+        if (rule?.test(label)) problems.push(`${entry.path}: shows "${label}"`);
+  }
+  return problems;
 }
 
 test.describe("permission sweep", () => {
   test.setTimeout(900_000);
   for (const [role, email] of ACCOUNTS) {
     test(`permission sweep: ${role}`, async ({ browser }) => {
-      await sweep(browser, role, email);
+      const problems = await sweep(browser, role, email);
+      expect(
+        problems,
+        `${role}: pages fetch only what they may and show only allowed actions`,
+      ).toEqual([]);
     });
   }
 });

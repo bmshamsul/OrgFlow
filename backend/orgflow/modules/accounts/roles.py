@@ -471,7 +471,7 @@ def deny_self_link(actor: User, user: User) -> None:
         raise PermissionDenied("You cannot change which employee your own account is linked to.")
 
 
-def _target_refusal(actor: User, target: User) -> tuple[str, str] | None:
+def _target_refusal(actor: User, target: User, *, lock: bool = True) -> tuple[str, str] | None:
     """The reason code and message when ``actor`` may not act on ``target``'s account, else None.
     Must run inside a transaction: an Owner target is locked with the other Owner changes and the
     actor's own level is read again, so an Owner who lost it while waiting cannot act."""
@@ -479,7 +479,8 @@ def _target_refusal(actor: User, target: User) -> tuple[str, str] | None:
         return None
     held = UserRole.objects.filter(user=target, role__is_active=True)
     if held.filter(role__system_key=OWNER_KEY).exists():
-        lock_owners()
+        if lock:
+            lock_owners()
         if not holds_owner(actor):
             return (
                 "owner_target",
@@ -501,6 +502,13 @@ def _target_refusal(actor: User, target: User) -> tuple[str, str] | None:
                 "accounts.admin_role.assign.",
             )
     return None
+
+
+def can_act_on(actor: User, target: User) -> bool:
+    """Whether the account-level rule would let ``actor`` act on ``target`` (reset password, sign
+    out, deactivate). A read-only answer for screens: the same test as ``manageable_target``
+    without the Owner lock, so it never replaces the check made when the action runs."""
+    return _target_refusal(actor, target, lock=False) is None
 
 
 @contextmanager

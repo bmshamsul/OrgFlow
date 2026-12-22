@@ -695,6 +695,10 @@ export type Branch = {
     phone: string;
     head_id: string | null;
     is_active: boolean;
+    /**
+     * The caller may edit, deactivate or reactivate this record.
+     */
+    can_manage?: boolean;
 };
 
 export type BranchPage = {
@@ -1030,6 +1034,10 @@ export type Department = {
     parent_id: string | null;
     head_id: string | null;
     is_active: boolean;
+    /**
+     * The caller may edit, deactivate or reactivate this record.
+     */
+    can_manage?: boolean;
 };
 
 export type DepartmentFigure = {
@@ -1213,6 +1221,18 @@ export type Employee = {
      * Only for holders of accounts.user.view at organization scope.
      */
     user_id?: string | null;
+    /**
+     * Detail only: the caller may edit this person.
+     */
+    can_update?: boolean;
+    /**
+     * Detail only: the caller may transfer this person.
+     */
+    can_transfer?: boolean;
+    /**
+     * Detail only: the caller may deactivate or reactivate this person.
+     */
+    can_deactivate?: boolean;
 };
 
 export type EmployeeDeactivate = {
@@ -4537,6 +4557,10 @@ export type User = {
     employee: UserEmployeeRef | null;
     last_login_at: string | null;
     created_at: string;
+    /**
+     * Single-account responses: the Owner, sensitive-level and Administrator rules would let the caller reset the password, sign out or deactivate this account.
+     */
+    can_manage?: boolean;
 };
 
 export type UserCreate = {

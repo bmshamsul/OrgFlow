@@ -618,9 +618,12 @@ export function UserDetail() {
   const u = query.data;
   const self = me?.user.id === u.id;
   const title = accountName(u);
-  const canActivate = can(me, "accounts.user.activate") && !self;
-  const canReset = can(me, "accounts.user.reset_password") && !self;
-  const canRevoke = can(me, "accounts.session.revoke");
+  // ``can_manage``: the Owner, sensitive-level and Administrator rules allow the action on this
+  // account (the server refuses it otherwise).
+  const manageable = u.can_manage === true;
+  const canActivate = can(me, "accounts.user.activate") && !self && manageable;
+  const canReset = can(me, "accounts.user.reset_password") && !self && manageable;
+  const canRevoke = can(me, "accounts.session.revoke") && manageable;
   return (
     <section className="page" aria-labelledby="page-title">
       <Link className="back-link" to="/users">
@@ -749,7 +752,7 @@ export function UserDetail() {
           title={t("linkedEmployee")}
           description={t("linkedEmployeeHelp")}
           actions={
-            can(me, "accounts.user.link_employee") && u.employee ? (
+            can(me, "accounts.user.link_employee") && !self && u.employee ? (
               <Button
                 kind="ghost"
                 icon={Unlink}
@@ -796,7 +799,7 @@ export function UserDetail() {
           ) : (
             <div className="empty-inline">
               <p className="muted">{t("noLinkedEmployee")}</p>
-              {can(me, "accounts.user.link_employee") ? (
+              {can(me, "accounts.user.link_employee") && !self ? (
                 <Button icon={Link2} onClick={() => setLinking(true)}>
                   {t("link")}
                 </Button>

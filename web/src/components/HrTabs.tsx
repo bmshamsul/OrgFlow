@@ -45,7 +45,7 @@ import {
 } from "../hrData";
 import { formatDate } from "../format";
 import { isoDate } from "../leaveData";
-import { can } from "../permissions";
+import { can, canFor } from "../permissions";
 import { useSession } from "../session";
 import { t } from "../strings";
 import { Combobox } from "./Combobox";
@@ -763,7 +763,7 @@ function TaskEvidence({
             <span className="muted hr-task-auto">
               {label ? t("hrTaskAutoEquipmentNamed", { kind: label }) : t("hrTaskAutoEquipment")}
             </span>
-            {can(me, "hr.equipment.manage") ? (
+            {canFor(me, "hr.equipment.manage", employeeId) ? (
               <Button icon={Plus} onClick={() => setRecording(true)}>
                 {label ? t("hrRecordEquipment", { kind: label }) : t("hrRecordEquipmentAny")}
                 <span className="sr-only"> {task.title}</span>
@@ -819,13 +819,13 @@ function TaskEvidence({
                 ? t("hrTaskAutoDocumentNamed", { type: task.document_type.name })
                 : t("hrTaskAutoDocument")}
             </span>
-            {can(me, "hr.document.manage") ? (
+            {canFor(me, "hr.document.manage", employeeId) ? (
               <Button icon={FilePlus} onClick={() => setUploading(true)}>
                 {t("hrUploadDocument")}
                 <span className="sr-only"> {task.title}</span>
               </Button>
             ) : null}
-            {can(me, "hr.profile.update") && task.document_type ? (
+            {canFor(me, "hr.profile.update", employeeId) && task.document_type ? (
               <RequestDocumentButton task={task} employeeId={employeeId} />
             ) : null}
           </>
@@ -871,7 +871,8 @@ function TaskRow({
   const [closing, setClosing] = useState(false);
   const waived = task.not_needed ?? null;
   const mayWaive =
-    can(me, "hr.onboarding.manage") && (task.kind === "equipment" || task.kind === "account");
+    canFor(me, "hr.onboarding.manage", employeeId) &&
+    (task.kind === "equipment" || task.kind === "account");
   async function confirm(note: string, fileId?: string) {
     setSending(true);
     setMarkError(null);
@@ -1005,7 +1006,7 @@ export function OnboardingPanel({ employeeId, active }: { employeeId: string; ac
   const { me } = useSession();
   const toast = useToast();
   const queryClient = useQueryClient();
-  const manages = can(me, "hr.onboarding.manage");
+  const manages = canFor(me, "hr.onboarding.manage", employeeId);
   const toggle = useTaskToggle();
   const [starting, setStarting] = useState(false);
   const [templateId, setTemplateId] = useState("");

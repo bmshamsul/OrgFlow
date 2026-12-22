@@ -180,7 +180,7 @@ export function DepartmentsPage() {
                   <PersonCell name={head} seed={d.head_id} size={24} secondary={t("head")} />
                 ) : null}
               </span>
-              {manage ? (
+              {manage && d.can_manage ? (
                 <Menu
                   label={t("actionsFor", { name: d.name })}
                   trigger={<Ellipsis size={18} aria-hidden="true" />}
@@ -434,42 +434,44 @@ export function BranchesPage() {
                   </td>
                   {manage ? (
                     <td className="col-actions">
-                      <Menu
-                        label={t("actionsFor", { name: b.name })}
-                        trigger={<Ellipsis size={18} aria-hidden="true" />}
-                      >
-                        {b.is_active ? (
-                          <>
-                            <MenuItem
-                              icon={Pencil}
-                              onSelect={() =>
-                                setForm({
-                                  id: b.id,
-                                  name: b.name,
-                                  code: b.code,
-                                  city: b.city,
-                                  country: b.country,
-                                  address: b.address,
-                                  phone: b.phone,
-                                })
-                              }
-                            >
-                              {t("edit")}
+                      {b.can_manage ? (
+                        <Menu
+                          label={t("actionsFor", { name: b.name })}
+                          trigger={<Ellipsis size={18} aria-hidden="true" />}
+                        >
+                          {b.is_active ? (
+                            <>
+                              <MenuItem
+                                icon={Pencil}
+                                onSelect={() =>
+                                  setForm({
+                                    id: b.id,
+                                    name: b.name,
+                                    code: b.code,
+                                    city: b.city,
+                                    country: b.country,
+                                    address: b.address,
+                                    phone: b.phone,
+                                  })
+                                }
+                              >
+                                {t("edit")}
+                              </MenuItem>
+                              <MenuItem
+                                icon={PowerOff}
+                                danger
+                                onSelect={() => void setActive(b, false)}
+                              >
+                                {t("deactivate")}
+                              </MenuItem>
+                            </>
+                          ) : (
+                            <MenuItem icon={Power} onSelect={() => void setActive(b, true)}>
+                              {t("reactivate")}
                             </MenuItem>
-                            <MenuItem
-                              icon={PowerOff}
-                              danger
-                              onSelect={() => void setActive(b, false)}
-                            >
-                              {t("deactivate")}
-                            </MenuItem>
-                          </>
-                        ) : (
-                          <MenuItem icon={Power} onSelect={() => void setActive(b, true)}>
-                            {t("reactivate")}
-                          </MenuItem>
-                        )}
-                      </Menu>
+                          )}
+                        </Menu>
+                      ) : null}
                     </td>
                   ) : null}
                 </tr>
