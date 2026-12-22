@@ -4,6 +4,10 @@ import { FileBarChart } from "lucide-react-native";
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
 
+import { OverviewView } from "../overview/Overview";
+import { mayOpenOverview } from "../overview/model";
+import { useSession } from "../SessionContext";
+
 import { useLoad } from "../admin/api";
 import { t } from "../strings";
 import {
@@ -13,6 +17,7 @@ import {
   ListRow,
   Screen,
   SearchField,
+  SegmentedControl,
   SectionCard,
   SkeletonRows,
   Button,
@@ -21,6 +26,33 @@ import { loadReports } from "./api";
 import { MOBILE_ROUTES, type ReportDescriptor } from "./model";
 
 export function ReportsHub() {
+  const [tab, setTab] = useState<"overview" | "all">("overview");
+  const { me } = useSession();
+  const [refused, setDenied] = useState(false);
+  const denied = refused || !mayOpenOverview(me);
+  const showing = denied ? "all" : tab;
+  return (
+    <Screen
+      testID={showing === "all" ? "reports-hub" : "reports-overview"}
+      header={
+        denied ? undefined : (
+          <SegmentedControl
+            segments={[
+              { key: "overview", label: t("ovTabOverview"), testID: "reports-tab-overview" },
+              { key: "all", label: t("ovTabAll"), testID: "reports-tab-all" },
+            ]}
+            value={tab}
+            onChange={(key) => setTab(key as "overview" | "all")}
+          />
+        )
+      }
+    >
+      {showing === "overview" ? <OverviewView onDenied={() => setDenied(true)} /> : <ReportList />}
+    </Screen>
+  );
+}
+
+function ReportList() {
   const loaded = useLoad(loadReports, "reports");
   const [search, setSearch] = useState("");
   const groups = useMemo(() => {
@@ -39,7 +71,7 @@ export function ReportsHub() {
   }, [loaded.data, search]);
 
   return (
-    <Screen testID="reports-hub" refreshing={false} onRefresh={loaded.reload}>
+    <>
       {loaded.loading && !loaded.data ? (
         <SkeletonRows count={4} />
       ) : loaded.failed && !loaded.data ? (
@@ -83,6 +115,6 @@ export function ReportsHub() {
           )}
         </>
       )}
-    </Screen>
+    </>
   );
 }

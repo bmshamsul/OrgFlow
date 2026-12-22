@@ -941,6 +941,7 @@ export type CompanyOverview = {
     period: OverviewPeriod;
     previous_period: OverviewPreviousPeriod;
     filters_applied: OverviewFilters;
+    filter_choices: OverviewFilterChoices;
     cards: Array<OverviewCard>;
     sections: Array<OverviewSection>;
     unavailable: Array<string>;
@@ -2591,9 +2592,20 @@ export type OverviewChart = {
     series: Array<OverviewSeries>;
 };
 
+export type OverviewDepartmentChoice = {
+    id: string;
+    name: string;
+    parent_id: string | null;
+};
+
 export type OverviewFilter = {
     id: string;
     name: string;
+};
+
+export type OverviewFilterChoices = {
+    branches: Array<OverviewFilter>;
+    departments: Array<OverviewDepartmentChoice>;
 };
 
 export type OverviewFilters = {

@@ -73,6 +73,15 @@ const DESCRIPTORS = [
   },
 ];
 
+/** The overview is not open to this person, so the Reports page shows the list only. */
+const noOverview = () =>
+  http.get("*/api/v1/reports/overview", () =>
+    HttpResponse.json(
+      { error: { code: "PERMISSION_DENIED", message: "x", details: [], request_id: "r" } },
+      { status: 403 },
+    ),
+  );
+
 const hub = (results = DESCRIPTORS) =>
   http.get("*/api/v1/reports", () => HttpResponse.json({ results }));
 
@@ -103,6 +112,7 @@ describe("the Reports hub", () => {
       meHandler(person(["people.report.view", "organization.report.view"])),
       ...background(),
       hub(),
+      noOverview(),
     );
     renderApp("/reports");
     expect(await screen.findByRole("heading", { name: "People" })).toBeTruthy();
@@ -122,7 +132,7 @@ describe("the Reports hub", () => {
   });
 
   it("says so when nothing is open to the person", async () => {
-    server.use(meHandler(person(["people.report.view"])), ...background(), hub([]));
+    server.use(meHandler(person(["people.report.view"])), ...background(), hub([]), noOverview());
     renderApp("/reports");
     expect(await screen.findByText("No reports for you yet")).toBeTruthy();
   });

@@ -3,6 +3,7 @@
 import type { Me } from "@orgflow/api-client";
 
 import { can } from "../session";
+import { reportCodes } from "../overview/model";
 import { t } from "../strings";
 
 export type ReportDescriptor = {
@@ -80,9 +81,7 @@ export const MOBILE_ROUTES: Record<string, string> = {
 
 /** Whether to offer the Reports entry: some report permission is held (the hub filters further). */
 export function mayOpenReportsHub(me: Me | null): boolean {
-  return Object.keys(me?.permissions ?? {}).some(
-    (code) => code.endsWith(".report.view") && can(me, code),
-  );
+  return reportCodes(me).some((code) => can(me, code));
 }
 
 export const mayEmployeeReport = (me: Me | null): boolean => can(me, "people.report.view");

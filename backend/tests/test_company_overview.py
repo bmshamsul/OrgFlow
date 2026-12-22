@@ -563,3 +563,20 @@ def test_query_count_does_not_grow_with_people(finance: PayWorld) -> None:
     # About one query per working day of the window (Attendance asks Leave day by day) and a
     # few dozen aggregates; none per person.
     assert before < 450, before
+
+
+def test_filter_choices_list_only_what_the_viewer_reaches(world: PayWorld) -> None:
+    lw = world.lw
+    lw.grant("bob", PEOPLE)
+    lw.grant("alice", ("people.report.view", "department"))
+    everything = get(world, "bob").json()["filter_choices"]
+    assert {b["name"] for b in everything["branches"]} == set(lw.w.branches)
+    assert {d["name"] for d in everything["departments"]} == set(lw.w.departments)
+    narrow = get(world, "alice").json()["filter_choices"]
+    names = {d["name"] for d in narrow["departments"]}
+    assert "Engineering" in names and "Finance" not in names
+    # Every choice offered is accepted by the filter itself.
+    for item in narrow["departments"]:
+        assert get(world, "alice", f"department={item['id']}").status_code == 200
+    for item in narrow["branches"]:
+        assert get(world, "alice", f"branch={item['id']}").status_code == 200

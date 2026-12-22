@@ -789,6 +789,20 @@ _Overview = inline_serializer(
                 "department": _OverviewFilter.__class__(allow_null=True),
             },
         ),
+        "filter_choices": inline_serializer(
+            "OverviewFilterChoices",
+            {
+                "branches": _OverviewFilter.__class__(many=True),
+                "departments": inline_serializer(
+                    "OverviewDepartmentChoice",
+                    {
+                        "id": serializers.UUIDField(),
+                        "name": serializers.CharField(),
+                        "parent_id": serializers.UUIDField(allow_null=True),
+                    },
+                ).__class__(many=True),
+            },
+        ),
         "cards": _OverviewCard.__class__(many=True),
         "sections": _OverviewSection.__class__(many=True),
         "unavailable": serializers.ListField(child=serializers.CharField()),

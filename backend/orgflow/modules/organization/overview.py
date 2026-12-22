@@ -117,6 +117,24 @@ def _reachable_department_ids(reaches: list[Any]) -> set[uuid.UUID] | None:
     return found
 
 
+def _choices(reaches: list[Any]) -> dict[str, Any]:
+    """The offices and departments the viewer may filter by (the same reach the filters check)."""
+    allowed_branches = _reachable_branch_ids(reaches)
+    allowed_departments = _reachable_department_ids(reaches)
+    office_rows = branches().order_by("name", "id")
+    if allowed_branches is not None:
+        office_rows = office_rows.filter(pk__in=allowed_branches)
+    department_rows = departments().order_by("name", "id")
+    if allowed_departments is not None:
+        department_rows = department_rows.filter(pk__in=allowed_departments)
+    return {
+        "branches": [{"id": b.pk, "name": b.name} for b in office_rows],
+        "departments": [
+            {"id": d.pk, "name": d.name, "parent_id": d.parent_id} for d in department_rows
+        ],
+    }
+
+
 def build(
     viewer: Any,
     query: Mapping[str, str],
@@ -171,5 +189,6 @@ def build(
                 None if department is None else {"id": department.pk, "name": department.name}
             ),
         },
+        "filter_choices": _choices(reaches),
         **built,
     }

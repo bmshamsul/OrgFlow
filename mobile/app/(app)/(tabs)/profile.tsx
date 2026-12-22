@@ -55,6 +55,7 @@ import { CommunicationSection } from "../../../src/comm/MenuSection";
 import { financeAccess } from "../../../src/finance/access";
 import { salesAccess } from "../../../src/sales/access";
 import { hrAccess } from "../../../src/hr/access";
+import { reportCodes } from "../../../src/overview/model";
 import { mayOpenReportsHub } from "../../../src/reports/model";
 import { payrollAccess } from "../../../src/payroll/access";
 import { workAccess } from "../../../src/work/access";
@@ -102,13 +103,7 @@ export default function Profile() {
   const work = narrowWork(workAccess(me), me);
   const finance = narrowFinance(financeAccess(me), me);
   const sales = narrowSales(salesAccess(me), me);
-  const reports =
-    mayOpenReportsHub(me) &&
-    (!short ||
-      reachesOthers(
-        me,
-        ...Object.keys(me?.permissions ?? {}).filter((code) => code.endsWith(".report.view")),
-      ));
+  const reports = mayOpenReportsHub(me) && (!short || reachesOthers(me, ...reportCodes(me)));
   const workflows = !short && canManageWorkflows(me);
   const name = fullNameOf(me);
   const employee = me?.employee;

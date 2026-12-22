@@ -36039,6 +36039,9 @@
                     "filters_applied": {
                         "$ref": "#/components/schemas/OverviewFilters"
                     },
+                    "filter_choices": {
+                        "$ref": "#/components/schemas/OverviewFilterChoices"
+                    },
                     "cards": {
                         "type": "array",
                         "items": {
@@ -36060,6 +36063,7 @@
                 },
                 "required": [
                     "cards",
+                    "filter_choices",
                     "filters_applied",
                     "period",
                     "previous_period",
@@ -41258,6 +41262,28 @@
                     "unit"
                 ]
             },
+            "OverviewDepartmentChoice": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "parent_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "id",
+                    "name",
+                    "parent_id"
+                ]
+            },
             "OverviewFilter": {
                 "type": "object",
                 "properties": {
@@ -41272,6 +41298,27 @@
                 "required": [
                     "id",
                     "name"
+                ]
+            },
+            "OverviewFilterChoices": {
+                "type": "object",
+                "properties": {
+                    "branches": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/OverviewFilter"
+                        }
+                    },
+                    "departments": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/OverviewDepartmentChoice"
+                        }
+                    }
+                },
+                "required": [
+                    "branches",
+                    "departments"
                 ]
             },
             "OverviewFilters": {

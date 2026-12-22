@@ -106,5 +106,32 @@ export function heldWith(me: Me | null | undefined, prefix: string): string[] {
 
 /** Held report permissions (the Reports entry of the hub). */
 export function reportCodes(me: Me | null | undefined): string[] {
-  return Object.keys(me?.permissions ?? {}).filter((code) => code.endsWith(".report.view"));
+  return Object.keys(me?.permissions ?? {}).filter(
+    (code) =>
+      code.endsWith(".report.view") ||
+      code === "payroll.cost.view" ||
+      code === "finance.budget_summary.view",
+  );
+}
+
+/** The rights that feed the company overview (one per provider; keep in step with the modules'
+ * `register_overview_provider(permissions=...)`). */
+export const OVERVIEW_CODES = [
+  "people.report.view",
+  "attendance.report.view",
+  "leave.report.view",
+  "requisitions.report.view",
+  "tasks.report.view",
+  "sales.report.view",
+  "organization.report.view",
+  "finance.report.view",
+  "finance.budget.view",
+  "finance.budget_summary.view",
+  "payroll.cost.view",
+] as const;
+
+/** Whether the overview has anything for this person (the server decides what; this only avoids
+ * asking when no right feeds it). */
+export function mayOpenOverview(me: Me | null | undefined): boolean {
+  return OVERVIEW_CODES.some((code) => (me?.permissions[code]?.length ?? 0) > 0);
 }

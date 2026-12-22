@@ -128,6 +128,8 @@ export const DEPARTMENT_REPORT = {
 };
 
 export type ReportsFake = {
+  /** The company overview answer; null answers 403 (the overview is not open to this person). */
+  overview: ((query: URLSearchParams) => Json) | null;
   descriptors: Json[];
   employee: Json;
   department: Json;
@@ -138,6 +140,7 @@ export type ReportsFake = {
 
 export function installReports(server: FakeServer): ReportsFake {
   const fake: ReportsFake = {
+    overview: null,
     descriptors: DESCRIPTORS,
     employee: EMPLOYEE_REPORT,
     department: DEPARTMENT_REPORT,
@@ -150,6 +153,16 @@ export function installReports(server: FakeServer): ReportsFake {
   server.override = (r) => {
     const path = r.path.split("?")[0] ?? "";
     if (!path.startsWith("/api/v1/reports")) return previous?.(r);
+    if (path === "/api/v1/reports/overview") {
+      if (!fake.overview)
+        return {
+          status: 403,
+          body: {
+            error: { code: "PERMISSION_DENIED", message: "x", details: [], request_id: "r" },
+          },
+        };
+      return { status: 200, body: fake.overview(new URLSearchParams(r.path.split("?")[1] ?? "")) };
+    }
     const failed = fake.fail.get(path);
     if (failed) return failed;
     if (path === "/api/v1/reports") return { status: 200, body: { results: fake.descriptors } };

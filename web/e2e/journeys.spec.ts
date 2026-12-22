@@ -4091,6 +4091,9 @@ test("a department head finds the reports hub, the employee report and the depar
   const head = await signedInPage(browser, MANAGER, problems);
   await goTo(head, "Reports");
   await expect(head.getByRole("heading", { name: "Reports", level: 1 })).toBeVisible();
+  // The page opens on the company overview; the list of reports is its second tab.
+  await expect(head.getByRole("tab", { name: "Company overview", selected: true })).toBeVisible();
+  await head.getByRole("tab", { name: "All reports" }).click();
   // Reports of modules that are off or whose permission is not held are not listed.
   await expect(head.getByRole("link", { name: "Open Employees" })).toBeVisible();
   await expect(head.getByRole("link", { name: "Open Department report" })).toBeVisible();
@@ -4113,6 +4116,7 @@ test("a department head finds the reports hub, the employee report and the depar
 
   // The department report: opens the one department in reach; People is always there.
   await goTo(head, "Reports");
+  await head.getByRole("tab", { name: "All reports" }).click();
   await head.getByRole("link", { name: "Open Department report" }).click();
   await expect(head.getByRole("heading", { name: "Department report", level: 1 })).toBeVisible();
   await expect(head.getByRole("heading", { name: "People", level: 2 })).toBeVisible();
