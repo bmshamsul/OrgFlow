@@ -389,7 +389,10 @@ def test_bootstrap_creates_the_plain_ready_made_levels_unassigned(
 
 def test_permission_list_marks_organization_only_permissions(w: World) -> None:
     give(w.users["alice"], make_role("Roles", ("accounts.role.view", "organization")))
-    rows = as_user(w.users["alice"]).get(V + "permissions?page_size=100").json()["results"]
+    client = as_user(w.users["alice"])
+    rows: list[dict] = []  # type: ignore[type-arg]
+    for page in (1, 2):  # more than 100 permissions are registered
+        rows += client.get(V + f"permissions?page_size=100&page={page}").json()["results"]
     flags = {row["code"]: row["organization_only"] for row in rows}
     assert flags["accounts.role.manage"] is True
     assert flags["people.employee.view"] is False
