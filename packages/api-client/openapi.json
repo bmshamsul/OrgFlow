@@ -3941,6 +3941,16 @@
                         },
                         "description": "Signed in"
                     },
+                    "202": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TwoStepChallenge"
+                                }
+                            }
+                        },
+                        "description": "Second step required: send auth/two-step/verify"
+                    },
                     "401": {
                         "content": {
                             "application/json": {
@@ -4197,6 +4207,16 @@
                         },
                         "description": ""
                     },
+                    "202": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TwoStepChallenge"
+                                }
+                            }
+                        },
+                        "description": "Second step required: send auth/two-step/verify"
+                    },
                     "401": {
                         "content": {
                             "application/json": {
@@ -4261,6 +4281,329 @@
                             }
                         },
                         "description": "NOT_AUTHENTICATED or SESSION_REVOKED"
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.auth",
+                "x-orgflow-access": "public"
+            }
+        },
+        "/api/v1/auth/two-step": {
+            "get": {
+                "operationId": "twoStepStatus",
+                "description": "Acts on the signed-in person's own account; usable while the setup is still pending.",
+                "summary": "Two-step sign-in status",
+                "tags": [
+                    "auth"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TwoStepStatus"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.auth",
+                "x-orgflow-access": "authenticated"
+            }
+        },
+        "/api/v1/auth/two-step/confirm": {
+            "post": {
+                "operationId": "twoStepConfirm",
+                "description": "Acts on the signed-in person's own account; usable while the setup is still pending.",
+                "summary": "Check the first code, switch two-step on and return the recovery codes (once)",
+                "tags": [
+                    "auth"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TwoStepConfirm"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TwoStepRecoveryCodes"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR (wrong code)"
+                    },
+                    "429": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "RATE_LIMITED"
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.auth",
+                "x-orgflow-access": "authenticated"
+            }
+        },
+        "/api/v1/auth/two-step/disable": {
+            "post": {
+                "operationId": "twoStepDisable",
+                "description": "Acts on the signed-in person's own account; usable while the setup is still pending.",
+                "summary": "Switch two-step off (needs the password and a code or a recovery code)",
+                "tags": [
+                    "auth"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TwoStepDisable"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR (wrong password or code)"
+                    },
+                    "429": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "RATE_LIMITED"
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.auth",
+                "x-orgflow-access": "authenticated"
+            }
+        },
+        "/api/v1/auth/two-step/recovery-codes": {
+            "post": {
+                "operationId": "twoStepRecoveryCodes",
+                "description": "Acts on the signed-in person's own account; usable while the setup is still pending.",
+                "summary": "Make ten new recovery codes (the old ones stop working)",
+                "tags": [
+                    "auth"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TwoStepRenew"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TwoStepRecoveryCodes"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR (wrong password or code)"
+                    },
+                    "429": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "RATE_LIMITED"
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.auth",
+                "x-orgflow-access": "authenticated"
+            }
+        },
+        "/api/v1/auth/two-step/start": {
+            "post": {
+                "operationId": "twoStepStart",
+                "description": "Acts on the signed-in person's own account; usable while the setup is still pending.",
+                "summary": "Start the setup: a new key and its otpauth address (replaces an unfinished one)",
+                "tags": [
+                    "auth"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TwoStepSetup"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "STATE_INVALID (already on)"
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.auth",
+                "x-orgflow-access": "authenticated"
+            }
+        },
+        "/api/v1/auth/two-step/verify": {
+            "post": {
+                "operationId": "twoStepVerify",
+                "description": "The second sign-in step. The challenge decides the client type, so the same route finishes\na web session (cookie, CSRF required) or issues the mobile tokens.",
+                "summary": "Finish a sign-in with a code or a recovery code",
+                "tags": [
+                    "auth"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TwoStepVerify"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TwoStepVerified"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "INVALID_TWO_STEP_CODE or TWO_STEP_CHALLENGE_INVALID"
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "CSRF_FAILED"
+                    },
+                    "429": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "RATE_LIMITED"
                     }
                 },
                 "x-orgflow-module": "accounts",
@@ -33003,6 +33346,62 @@
                 "x-orgflow-feature": "accounts.users",
                 "x-orgflow-access": "permission:accounts.session.revoke"
             }
+        },
+        "/api/v1/users/{user_id}/two-step/reset": {
+            "post": {
+                "operationId": "usersTwoStepReset",
+                "description": "An Owner removes another person's two-step sign-in (lost phone). Nobody else can.",
+                "summary": "Owner only: remove a person's two-step sign-in; their sessions end",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "user_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "users"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "PERMISSION_DENIED"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.users",
+                "x-orgflow-access": "authenticated"
+            }
         }
     },
     "components": {
@@ -40220,6 +40619,9 @@
                     },
                     "files_max_bytes": {
                         "type": "integer"
+                    },
+                    "two_step": {
+                        "$ref": "#/components/schemas/MeTwoStep"
                     }
                 },
                 "required": [
@@ -40230,6 +40632,7 @@
                     "organization",
                     "permissions",
                     "roles",
+                    "two_step",
                     "user"
                 ]
             },
@@ -40303,6 +40706,18 @@
                     "id",
                     "is_system",
                     "name"
+                ]
+            },
+            "MeTwoStep": {
+                "type": "object",
+                "properties": {
+                    "setup_required": {
+                        "type": "boolean",
+                        "description": "The organization requires two-step sign-in and it is not set up."
+                    }
+                },
+                "required": [
+                    "setup_required"
                 ]
             },
             "Message": {
@@ -41027,6 +41442,9 @@
                             "type": "string"
                         }
                     },
+                    "require_two_step": {
+                        "type": "boolean"
+                    },
                     "updated_at": {
                         "type": "string",
                         "format": "date-time"
@@ -41042,6 +41460,7 @@
                     "legal_name",
                     "name",
                     "phone",
+                    "require_two_step",
                     "timezone",
                     "updated_at",
                     "website",
@@ -42241,6 +42660,9 @@
                         "items": {
                             "type": "string"
                         }
+                    },
+                    "require_two_step": {
+                        "type": "boolean"
                     }
                 }
             },
@@ -47601,6 +48023,152 @@
                 "required": [
                     "email",
                     "password"
+                ]
+            },
+            "TwoStepChallenge": {
+                "type": "object",
+                "properties": {
+                    "two_step_required": {
+                        "type": "boolean"
+                    },
+                    "challenge": {
+                        "type": "string"
+                    },
+                    "expires_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "challenge",
+                    "expires_at",
+                    "two_step_required"
+                ]
+            },
+            "TwoStepConfirm": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "code"
+                ]
+            },
+            "TwoStepDisable": {
+                "type": "object",
+                "properties": {
+                    "password": {
+                        "type": "string"
+                    },
+                    "code": {
+                        "type": "string"
+                    },
+                    "recovery_code": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "password"
+                ]
+            },
+            "TwoStepRecoveryCodes": {
+                "type": "object",
+                "properties": {
+                    "recovery_codes": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "required": [
+                    "recovery_codes"
+                ]
+            },
+            "TwoStepRenew": {
+                "type": "object",
+                "properties": {
+                    "password": {
+                        "type": "string"
+                    },
+                    "code": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "code",
+                    "password"
+                ]
+            },
+            "TwoStepSetup": {
+                "type": "object",
+                "properties": {
+                    "secret": {
+                        "type": "string",
+                        "description": "Base32 key, shown once."
+                    },
+                    "uri": {
+                        "type": "string",
+                        "description": "otpauth:// address for authenticator apps."
+                    }
+                },
+                "required": [
+                    "secret",
+                    "uri"
+                ]
+            },
+            "TwoStepStatus": {
+                "type": "object",
+                "properties": {
+                    "enabled": {
+                        "type": "boolean"
+                    },
+                    "enabled_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "recovery_codes_left": {
+                        "type": "integer"
+                    },
+                    "setup_required": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "enabled",
+                    "enabled_at",
+                    "recovery_codes_left",
+                    "setup_required"
+                ]
+            },
+            "TwoStepVerified": {
+                "oneOf": [
+                    {
+                        "$ref": "#/components/schemas/UserSummary"
+                    },
+                    {
+                        "$ref": "#/components/schemas/TokenPair"
+                    }
+                ]
+            },
+            "TwoStepVerify": {
+                "type": "object",
+                "properties": {
+                    "challenge": {
+                        "type": "string"
+                    },
+                    "code": {
+                        "type": "string"
+                    },
+                    "recovery_code": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "challenge"
                 ]
             },
             "TypeEnum": {

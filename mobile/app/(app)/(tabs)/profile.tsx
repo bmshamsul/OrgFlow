@@ -739,6 +739,13 @@ export default function Profile() {
             testID="open-password"
           />
           <ListRow
+            icon={ShieldCheck}
+            title={t("tsTitle")}
+            subtitle={t("tsHint")}
+            onPress={() => router.push("/two-step")}
+            testID="open-two-step"
+          />
+          <ListRow
             icon={Smartphone}
             title={t("signOutEverywhere")}
             subtitle={t("signOutEverywhereHint")}

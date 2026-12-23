@@ -13,6 +13,7 @@ import { jobsEn } from "./strings.jobs";
 import { manageEn } from "./strings.manage";
 import { payrollEn } from "./strings.payroll";
 import { pushEn } from "./strings.push";
+import { twoStepEn } from "./strings.twostep";
 import { workEn } from "./strings.work";
 
 /**
@@ -260,6 +261,7 @@ const en = {
   ...attendanceEn,
   ...jobsEn,
   ...pushEn,
+  ...twoStepEn,
   ...payrollEn,
   ...workEn,
   ...financeEn,

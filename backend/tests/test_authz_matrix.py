@@ -111,8 +111,24 @@ MATRIX: dict[tuple[str, str], Spec] = {
             ("POST", "auth/password/change"),
             ("POST", "auth/password/reset-request"),
             ("POST", "auth/password/reset-confirm"),
+            ("POST", "auth/two-step/verify"),
         )
     },
+    **{
+        (m, f"api/v1/{p}"): Spec(
+            "skip", reason="own account only, any signed-in person: tests/test_two_step.py"
+        )
+        for m, p in (
+            ("GET", "auth/two-step"),
+            ("POST", "auth/two-step/start"),
+            ("POST", "auth/two-step/confirm"),
+            ("POST", "auth/two-step/disable"),
+            ("POST", "auth/two-step/recovery-codes"),
+        )
+    },
+    ("POST", "api/v1/users/<str:user_id>/two-step/reset"): Spec(
+        "skip", reason="Owner-only check in the handler: tests/test_two_step.py"
+    ),
     ("GET", "api/v1/me"): Spec("authenticated", path=lambda c, i: V + "me"),
     # users
     ("GET", "api/v1/users"): Spec("org", "accounts.user.view", path=lambda c, i: V + "users"),

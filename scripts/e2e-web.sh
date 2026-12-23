@@ -54,6 +54,8 @@ for email in ('revoked@example.invalid', 'deactivated@example.invalid', 'target@
     user = User.objects.create(email=email, display_name=email.split('@')[0].title(), password=password)
     UserRole.objects.create(user=user, role=reader)
 User.objects.create(email='forced@example.invalid', display_name='Forced', password=password, must_change_password=True)
+twostep_user = User.objects.create(email='twostep@example.invalid', display_name='Two Step', password=password)
+UserRole.objects.create(user=twostep_user, role=reader)
 
 # Leave journeys (P2-A): an employee with a line manager, the manager, and an HR officer, each
 # linked to an employee record. The Leave module itself is enabled by the journey through the UI.

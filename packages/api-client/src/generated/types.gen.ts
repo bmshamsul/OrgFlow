@@ -2273,6 +2273,7 @@ export type Me = {
     organization: MeOrganization | null;
     minimum_app_version: string;
     files_max_bytes: number;
+    two_step: MeTwoStep;
 };
 
 export type MeModule = {
@@ -2293,6 +2294,13 @@ export type MeRole = {
     name: string;
     is_system: boolean;
     system_key?: string | null;
+};
+
+export type MeTwoStep = {
+    /**
+     * The organization requires two-step sign-in and it is not set up.
+     */
+    setup_required: boolean;
 };
 
 export type Message = {
@@ -2514,6 +2522,7 @@ export type Organization = {
     timezone: string;
     language: string;
     weekly_off_days: Array<string>;
+    require_two_step: boolean;
     updated_at: string;
 };
 
@@ -2939,6 +2948,7 @@ export type PatchedOrganizationUpdate = {
     timezone?: string;
     language?: string;
     weekly_off_days?: Array<string>;
+    require_two_step?: boolean;
 };
 
 export type PatchedOwnContact = {
@@ -4680,6 +4690,57 @@ export type TokenRequest = {
     email: string;
     password: string;
     device_label?: string;
+};
+
+export type TwoStepChallenge = {
+    two_step_required: boolean;
+    challenge: string;
+    expires_at: string;
+};
+
+export type TwoStepConfirm = {
+    code: string;
+};
+
+export type TwoStepDisable = {
+    password: string;
+    code?: string;
+    recovery_code?: string;
+};
+
+export type TwoStepRecoveryCodes = {
+    recovery_codes: Array<string>;
+};
+
+export type TwoStepRenew = {
+    password: string;
+    code: string;
+};
+
+export type TwoStepSetup = {
+    /**
+     * Base32 key, shown once.
+     */
+    secret: string;
+    /**
+     * otpauth:// address for authenticator apps.
+     */
+    uri: string;
+};
+
+export type TwoStepStatus = {
+    enabled: boolean;
+    enabled_at: string | null;
+    recovery_codes_left: number;
+    setup_required: boolean;
+};
+
+export type TwoStepVerified = UserSummary | TokenPair;
+
+export type TwoStepVerify = {
+    challenge: string;
+    code?: string;
+    recovery_code?: string;
 };
 
 /**
@@ -6576,6 +6637,10 @@ export type AuthLoginResponses = {
      * Signed in
      */
     200: UserSummary;
+    /**
+     * Second step required: send auth/two-step/verify
+     */
+    202: TwoStepChallenge;
 };
 
 export type AuthLoginResponse = AuthLoginResponses[keyof AuthLoginResponses];
@@ -6708,6 +6773,10 @@ export type AuthTokenError = AuthTokenErrors[keyof AuthTokenErrors];
 
 export type AuthTokenResponses = {
     200: TokenPair;
+    /**
+     * Second step required: send auth/two-step/verify
+     */
+    202: TwoStepChallenge;
 };
 
 export type AuthTokenResponse = AuthTokenResponses[keyof AuthTokenResponses];
@@ -6733,6 +6802,152 @@ export type AuthTokenRefreshResponses = {
 };
 
 export type AuthTokenRefreshResponse = AuthTokenRefreshResponses[keyof AuthTokenRefreshResponses];
+
+export type TwoStepStatusData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/two-step';
+};
+
+export type TwoStepStatusResponses = {
+    200: TwoStepStatus;
+};
+
+export type TwoStepStatusResponse = TwoStepStatusResponses[keyof TwoStepStatusResponses];
+
+export type TwoStepConfirmData = {
+    body: TwoStepConfirm;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/two-step/confirm';
+};
+
+export type TwoStepConfirmErrors = {
+    /**
+     * VALIDATION_ERROR (wrong code)
+     */
+    400: ErrorResponse;
+    /**
+     * RATE_LIMITED
+     */
+    429: ErrorResponse;
+};
+
+export type TwoStepConfirmError = TwoStepConfirmErrors[keyof TwoStepConfirmErrors];
+
+export type TwoStepConfirmResponses = {
+    200: TwoStepRecoveryCodes;
+};
+
+export type TwoStepConfirmResponse = TwoStepConfirmResponses[keyof TwoStepConfirmResponses];
+
+export type TwoStepDisableData = {
+    body: TwoStepDisable;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/two-step/disable';
+};
+
+export type TwoStepDisableErrors = {
+    /**
+     * VALIDATION_ERROR (wrong password or code)
+     */
+    400: ErrorResponse;
+    /**
+     * RATE_LIMITED
+     */
+    429: ErrorResponse;
+};
+
+export type TwoStepDisableError = TwoStepDisableErrors[keyof TwoStepDisableErrors];
+
+export type TwoStepDisableResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type TwoStepDisableResponse = TwoStepDisableResponses[keyof TwoStepDisableResponses];
+
+export type TwoStepRecoveryCodesData = {
+    body: TwoStepRenew;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/two-step/recovery-codes';
+};
+
+export type TwoStepRecoveryCodesErrors = {
+    /**
+     * VALIDATION_ERROR (wrong password or code)
+     */
+    400: ErrorResponse;
+    /**
+     * RATE_LIMITED
+     */
+    429: ErrorResponse;
+};
+
+export type TwoStepRecoveryCodesError = TwoStepRecoveryCodesErrors[keyof TwoStepRecoveryCodesErrors];
+
+export type TwoStepRecoveryCodesResponses = {
+    200: TwoStepRecoveryCodes;
+};
+
+export type TwoStepRecoveryCodesResponse = TwoStepRecoveryCodesResponses[keyof TwoStepRecoveryCodesResponses];
+
+export type TwoStepStartData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/two-step/start';
+};
+
+export type TwoStepStartErrors = {
+    /**
+     * STATE_INVALID (already on)
+     */
+    409: ErrorResponse;
+};
+
+export type TwoStepStartError = TwoStepStartErrors[keyof TwoStepStartErrors];
+
+export type TwoStepStartResponses = {
+    200: TwoStepSetup;
+};
+
+export type TwoStepStartResponse = TwoStepStartResponses[keyof TwoStepStartResponses];
+
+export type TwoStepVerifyData = {
+    body: TwoStepVerify;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/two-step/verify';
+};
+
+export type TwoStepVerifyErrors = {
+    /**
+     * INVALID_TWO_STEP_CODE or TWO_STEP_CHALLENGE_INVALID
+     */
+    401: ErrorResponse;
+    /**
+     * CSRF_FAILED
+     */
+    403: ErrorResponse;
+    /**
+     * RATE_LIMITED
+     */
+    429: ErrorResponse;
+};
+
+export type TwoStepVerifyError = TwoStepVerifyErrors[keyof TwoStepVerifyErrors];
+
+export type TwoStepVerifyResponses = {
+    200: TwoStepVerified;
+};
+
+export type TwoStepVerifyResponse = TwoStepVerifyResponses[keyof TwoStepVerifyResponses];
 
 export type BranchesListData = {
     body?: never;
@@ -19335,3 +19550,34 @@ export type UsersRevokeSessionsResponses = {
 };
 
 export type UsersRevokeSessionsResponse = UsersRevokeSessionsResponses[keyof UsersRevokeSessionsResponses];
+
+export type UsersTwoStepResetData = {
+    body?: never;
+    path: {
+        user_id: string;
+    };
+    query?: never;
+    url: '/api/v1/users/{user_id}/two-step/reset';
+};
+
+export type UsersTwoStepResetErrors = {
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type UsersTwoStepResetError = UsersTwoStepResetErrors[keyof UsersTwoStepResetErrors];
+
+export type UsersTwoStepResetResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type UsersTwoStepResetResponse = UsersTwoStepResetResponses[keyof UsersTwoStepResetResponses];

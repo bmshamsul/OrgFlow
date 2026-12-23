@@ -3,6 +3,7 @@
 import uuid
 from typing import Any
 
+from django.db import transaction
 from django.http import HttpResponse
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema, inline_serializer
@@ -24,7 +25,16 @@ from orgflow.common.api import (
 )
 from orgflow.common.errors import NotFound, PermissionDenied, ValidationFailed
 from orgflow.common.schema import error_response
-from orgflow.modules.accounts.interface import actor, has, in_scope_or_404, require_all, scope
+from orgflow.modules.accounts.interface import (
+    acting_user,
+    actor,
+    apply_two_step_policy,
+    has,
+    holds_owner,
+    in_scope_or_404,
+    require_all,
+    scope,
+)
 from orgflow.modules.modules.interface import (
     AUTHENTICATED,
     DeclaredAPIView,
@@ -57,6 +67,7 @@ def organization_body(o: Organization) -> dict[str, Any]:
         "timezone": o.timezone,
         "language": o.language,
         "weekly_off_days": o.weekly_off_days,
+        "require_two_step": o.require_two_step,
         "updated_at": o.updated_at,
     }
 
@@ -122,6 +133,7 @@ _Organization = inline_serializer(
         "timezone": serializers.CharField(),
         "language": serializers.CharField(),
         "weekly_off_days": serializers.ListField(child=serializers.CharField()),
+        "require_two_step": serializers.BooleanField(),
         "updated_at": serializers.DateTimeField(),
     },
 )
@@ -140,6 +152,7 @@ _OrganizationUpdate = inline_serializer(
             "timezone": serializers.CharField(required=False),
             "language": serializers.CharField(required=False),
             "weekly_off_days": serializers.ListField(child=serializers.CharField(), required=False),
+            "require_two_step": serializers.BooleanField(required=False),
         }
     ),
 )
@@ -279,7 +292,13 @@ class OrganizationView(_OrgView):
         data = body(request)
         if set(data) & set(services.SETTINGS_FIELDS):
             require_all(request, "organization.settings.manage")
-        return Response(organization_body(services.update_organization(data, actor=actor(request))))
+        if "require_two_step" in data and not holds_owner(acting_user(request)):
+            raise PermissionDenied("Only an Owner can change the two-step sign-in policy.")
+        with transaction.atomic():
+            updated = services.update_organization(data, actor=actor(request))
+            if "require_two_step" in data:
+                apply_two_step_policy()
+        return Response(organization_body(updated))
 
 
 # --- departments --------------------------------------------------------------------------------

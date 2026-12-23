@@ -76,3 +76,22 @@ def retry_after(identifier_hash: str, ip: str | None) -> int | None:
                 ).total_seconds()
                 return max(1, int(remaining + 0.999))
     return None
+
+
+def second_step_retry_after(user_id: Any) -> int | None:
+    """Seconds to wait after wrong two-step codes of one account (never a lock-out). Counted over
+    the login window since the last completed second step; a correct password does not clear it,
+    so an attacker who knows the password cannot reset the count by signing in again."""
+    now = clock.now()
+    window_start = now - dt.timedelta(seconds=settings.ORGFLOW_LOGIN_WINDOW_SECONDS)
+    events = LoginEvent.objects.filter(user_id=user_id, at__gte=window_start)
+    last_ok = (
+        events.filter(outcome=LoginEvent.Outcome.SUCCESS, reason="second_step")
+        .order_by("-at")
+        .values_list("at", flat=True)
+        .first()
+    )
+    failures = events.filter(outcome=LoginEvent.Outcome.FAILURE, reason="wrong_second_step")
+    if last_ok is not None:
+        failures = failures.filter(at__gt=last_ok)
+    return _growing_delay(failures, settings.ORGFLOW_TWO_STEP_FAILURE_LIMIT, now)

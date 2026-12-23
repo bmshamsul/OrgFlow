@@ -20,7 +20,12 @@ from typing import TYPE_CHECKING, Any, ParamSpec, TypeVar
 from rest_framework import exceptions as drf
 from rest_framework.permissions import BasePermission
 
-from orgflow.common.errors import FeatureDisabled, ModuleDisabled, PasswordChangeRequired
+from orgflow.common.errors import (
+    FeatureDisabled,
+    ModuleDisabled,
+    PasswordChangeRequired,
+    TwoStepSetupRequired,
+)
 from orgflow.modules.modules import runtime
 
 if TYPE_CHECKING:
@@ -155,6 +160,12 @@ class GatePermission(BasePermission):
                 view, "allowed_with_pending_password_change", False
             ):
                 raise PasswordChangeRequired()
+            # A holder of a sensitive level without two-step sign-in may only set it up when the
+            # organization requires it (the flag is on the session, set at sign-in).
+            if getattr(request.auth, "two_step_required", False) and not getattr(
+                view, "allowed_with_pending_two_step", False
+            ):
+                raise TwoStepSetupRequired()
         ensure_enabled(declaration.module, declaration.feature)
         if isinstance(access, RequiresPermission):
             checker = runtime.current().permissions

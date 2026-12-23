@@ -8,7 +8,13 @@ import { can } from "./permissions";
 import { AuditLog, LoginHistory } from "./pages/Audit";
 import { JobsPage } from "./pages/Jobs";
 import { PrintDesignsPage } from "./pages/PrintDesigns";
-import { ForcedPasswordChange, ForgotPassword, Login, ResetPassword } from "./pages/Auth";
+import {
+  ForcedPasswordChange,
+  ForcedTwoStepSetup,
+  ForgotPassword,
+  Login,
+  ResetPassword,
+} from "./pages/Auth";
 import { EmployeeCreate, EmployeeDetail, EmployeeList } from "./pages/Employees";
 import { ApprovalDetail, ApprovalsPage } from "./pages/Approvals";
 import { ApprovalWorkflowsPage } from "./pages/ApprovalWorkflows";
@@ -91,6 +97,7 @@ function AppRoutes() {
     );
   if (!me) return <Login />;
   if (me.user.must_change_password) return <ForcedPasswordChange />;
+  if (me.two_step.setup_required) return <ForcedTwoStepSetup />;
   return (
     <Routes>
       <Route element={<Layout />}>

@@ -58,6 +58,9 @@ class AuthSession(BaseModel):
     absolute_expires_at = models.DateTimeField()
     revoked_at = models.DateTimeField(null=True, blank=True)
     revoked_reason = models.CharField(max_length=40, blank=True, default="")
+    # Set at sign-in (and when the organization turns the policy on) for a holder of a sensitive
+    # level who has no two-step sign-in yet: the API gate then allows only the setup endpoints.
+    two_step_required = models.BooleanField(default=False, db_default=False)
 
     class Meta:
         indexes = [models.Index(fields=["user", "revoked_at"], name="idx_authsession_user")]
@@ -275,3 +278,49 @@ class RoleAssignmentTarget(BaseModel):
 
     def __str__(self) -> str:
         return f"{self.kind} target of {self.assignment_id}"
+
+
+class TwoStepSecret(BaseModel):
+    """The TOTP secret of one account (RFC 6238). Private to ``accounts``: never returned after
+    setup, never logged or audited. ``confirmed_at`` stays empty until the first code is checked, so
+    an abandoned setup does not switch two-step on. ``last_step`` is the newest time step already
+    used, so one code is accepted once."""
+
+    user = models.OneToOneField(User, on_delete=models.PROTECT, related_name="two_step")
+    secret = models.CharField(max_length=64)  # base32, 160 random bits
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+    last_step = models.BigIntegerField(default=0, db_default=0)
+
+    def __str__(self) -> str:
+        return f"two-step of {self.user_id}"
+
+
+class TwoStepRecoveryCode(BaseModel):
+    """One-time recovery code, stored only as a hash."""
+
+    user = models.ForeignKey(User, on_delete=models.PROTECT, related_name="recovery_codes")
+    code_hash = models.CharField(max_length=64, unique=True)
+    used_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["user", "used_at"], name="idx_recoverycode_user")]
+
+    def __str__(self) -> str:
+        return f"recovery code of {self.user_id}"
+
+
+class TwoStepChallenge(BaseModel):
+    """The step between a correct password and a session: short-lived, single use, bound to the
+    account and to the client type. Only its hash is stored."""
+
+    user = models.ForeignKey(User, on_delete=models.PROTECT, related_name="two_step_challenges")
+    token_hash = models.CharField(max_length=64, unique=True)
+    channel = models.CharField(max_length=10)
+    device_label = models.CharField(max_length=100, blank=True, default="")
+    user_agent = models.CharField(max_length=200, blank=True, default="")
+    expires_at = models.DateTimeField()
+    used_at = models.DateTimeField(null=True, blank=True)
+    attempts = models.PositiveSmallIntegerField(default=0, db_default=0)
+
+    def __str__(self) -> str:
+        return f"two-step challenge of {self.user_id}"

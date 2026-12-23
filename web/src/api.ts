@@ -8,7 +8,7 @@ import { client } from "@orgflow/api-client";
 import { hasMessage, t } from "./strings";
 
 const UNSAFE = new Set(["POST", "PUT", "PATCH", "DELETE"]);
-const AUTH_PATHS = /\/api\/v1\/(auth\/(login|csrf)|me)$/;
+const AUTH_PATHS = /\/api\/v1\/(auth\/(login|csrf|two-step\/verify)|me)$/;
 
 export type FieldError = { field: string | null; code: string; message: string };
 

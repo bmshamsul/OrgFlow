@@ -108,6 +108,12 @@ class PasswordChangeRequired(DomainError):
     default_message = "Change your password to continue."
 
 
+class TwoStepSetupRequired(DomainError):
+    status_code = 403
+    code = "TWO_STEP_SETUP_REQUIRED"
+    default_message = "Set up two-step sign-in to continue."
+
+
 class ModuleDisabled(DomainError):
     status_code = 403
     code = "MODULE_DISABLED"

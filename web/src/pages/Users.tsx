@@ -11,6 +11,7 @@ import {
   usersLinkEmployee,
   usersList,
   usersResetPassword,
+  usersTwoStepReset,
   usersRevokeSessions,
   usersUpdate,
   type RoleAssignment,
@@ -20,6 +21,7 @@ import {
   ChevronLeft,
   Ellipsis,
   KeyRound,
+  ShieldOff,
   Link2,
   LogOut,
   Pencil,
@@ -578,7 +580,7 @@ export function Assignments({ userId, self }: { userId: string; self: boolean })
   );
 }
 
-type PendingAction = "deactivate" | "reset" | null;
+type PendingAction = "deactivate" | "reset" | "two-step" | null;
 
 export function UserDetail() {
   const { id = "" } = useParams();
@@ -624,6 +626,7 @@ export function UserDetail() {
   const canActivate = can(me, "accounts.user.activate") && !self && manageable;
   const canReset = can(me, "accounts.user.reset_password") && !self && manageable;
   const canRevoke = can(me, "accounts.session.revoke") && manageable;
+  const canResetTwoStep = isOwner(me) && !self && manageable;
   return (
     <section className="page" aria-labelledby="page-title">
       <Link className="back-link" to="/users">
@@ -651,11 +654,16 @@ export function UserDetail() {
                 {t("edit")}
               </Button>
             ) : null}
-            {canActivate || canReset || canRevoke ? (
+            {canActivate || canReset || canRevoke || canResetTwoStep ? (
               <Menu label={t("moreActions")} trigger={<Ellipsis size={18} aria-hidden="true" />}>
                 {canReset ? (
                   <MenuItem icon={KeyRound} onSelect={() => setPending("reset")}>
                     {t("resetPassword")}
+                  </MenuItem>
+                ) : null}
+                {canResetTwoStep ? (
+                  <MenuItem icon={ShieldOff} onSelect={() => setPending("two-step")}>
+                    {t("tsReset")}
                   </MenuItem>
                 ) : null}
                 {canRevoke ? (
@@ -824,6 +832,24 @@ export function UserDetail() {
             async () => {
               await call(usersDeactivate({ path: { user_id: u.id } }));
               return t("userDeactivated");
+            },
+            () => setPending(null),
+          )
+        }
+      />
+      <ConfirmDialog
+        open={pending === "two-step"}
+        title={t("tsResetTitle", { name: title })}
+        body={t("tsResetBody")}
+        confirmLabel={t("tsReset")}
+        danger
+        busy={busy}
+        onCancel={() => setPending(null)}
+        onConfirm={() =>
+          void run(
+            async () => {
+              await call(usersTwoStepReset({ path: { user_id: u.id } }));
+              return t("tsResetDone");
             },
             () => setPending(null),
           )

@@ -16,6 +16,7 @@ import { reportsStrings } from "./strings.reports";
 import { commStrings } from "./strings.comm";
 import { workStrings } from "./strings.work";
 import { homeStrings } from "./strings.home";
+import { twoStepStrings } from "./strings.twostep";
 import { accessStrings } from "./strings.access";
 import { more } from "./strings.more";
 
@@ -517,6 +518,7 @@ const en = {
   ...reportsStrings,
   ...overviewStrings,
   ...homeStrings,
+  ...twoStepStrings,
   ...accessStrings,
   ...viewerStrings,
 } as const;

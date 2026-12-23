@@ -206,6 +206,10 @@ ORGFLOW_LOGIN_IP_LIMIT = 30
 ORGFLOW_LOGIN_ACCOUNT_LIMIT = 20
 ORGFLOW_LOGIN_WINDOW_SECONDS = 15 * 60
 ORGFLOW_LOGIN_DELAYS = (30, 60, 300, 900)
+# Two-step sign-in: a challenge lives 5 minutes; wrong codes slow the account after this many.
+ORGFLOW_TWO_STEP_CHALLENGE_SECONDS = 5 * 60
+ORGFLOW_TWO_STEP_FAILURE_LIMIT = 5
+ORGFLOW_TWO_STEP_CHALLENGE_ATTEMPTS = 5
 
 # Optional SMTP (DR-18): self-service password reset is offered only when configured.
 ORGFLOW_EMAIL_CONFIGURED = CONFIG.email_configured

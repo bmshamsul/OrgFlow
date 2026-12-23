@@ -46,6 +46,7 @@ export default function SignedInLayout() {
           <Stack.Screen name="admin/audit" options={{ title: t("adminAudit") }} />
           <Stack.Screen name="admin/logins" options={{ title: t("adminLogins") }} />
           <Stack.Screen name="password" options={{ title: t("changePassword") }} />
+          <Stack.Screen name="two-step" options={{ title: t("tsTitle") }} />
           <Stack.Screen name="notifications" options={{ title: t("notifications") }} />
           <Stack.Screen name="approvals" options={{ title: t("approvals") }} />
           <Stack.Screen name="approval/[id]" options={{ title: t("approvalDetail") }} />
