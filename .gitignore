@@ -52,6 +52,7 @@ web/playwright-report/
 Firebase/*
 
 # Uploaded files in development (platform service files)
+backend/var/
 # Build credentials (mobile/credentials/README.md)
 mobile/credentials/*
 !mobile/credentials/README.md

@@ -1,12 +1,20 @@
 """Test settings: the test environment, run as the migrator role (pytest-django creates the test
 database), with a throwaway secret key. Values already in the environment win."""
 
+import atexit
 import os
 import secrets
+import shutil
+import tempfile
 
 os.environ.setdefault("ORGFLOW_SECRET_KEY", secrets.token_urlsafe(50))
 os.environ.setdefault("ORGFLOW_ENV", "test")
 os.environ.setdefault("ORGFLOW_DB_USER", "orgflow_migrator")
+# Stored files go to a temporary folder for this run, removed at the end (never backend/var).
+if not os.environ.get("ORGFLOW_FILES_DIR"):
+    _files = tempfile.mkdtemp(prefix="orgflow-test-files-")
+    os.environ["ORGFLOW_FILES_DIR"] = _files
+    atexit.register(shutil.rmtree, _files, True)
 # Tests read module state on every call (no cross-test staleness).
 os.environ.setdefault("ORGFLOW_MODULE_STATE_TTL_SECONDS", "0")
 

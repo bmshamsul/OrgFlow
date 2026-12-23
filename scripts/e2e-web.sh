@@ -19,7 +19,9 @@ for port in $API_PORT $WEB_PORT; do
   if lsof -nP -iTCP:$port -sTCP:LISTEN >/dev/null 2>&1; then echo "port $port is in use" >&2; exit 2; fi
 done
 LOGS="$(mktemp -d)"; PID=""
-cleanup() { [ -n "$PID" ] && { pkill -P "$PID" 2>/dev/null; kill "$PID" 2>/dev/null; }; echo "logs: $LOGS"; }
+# Stored files go to a temporary folder for this run (removed on exit, never backend/var).
+export ORGFLOW_FILES_DIR="$(mktemp -d)"; E2E_FILES="$ORGFLOW_FILES_DIR"
+cleanup() { [ -n "$PID" ] && { pkill -P "$PID" 2>/dev/null; kill "$PID" 2>/dev/null; }; rm -rf "$E2E_FILES"; echo "logs: $LOGS"; }
 trap cleanup EXIT
 manage() { (cd "$ROOT/backend" && uv run python manage.py "$@"); }
 
