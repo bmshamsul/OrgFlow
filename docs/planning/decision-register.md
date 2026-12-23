@@ -48,7 +48,7 @@ Document layout:
 | DR-36 | **APPROVED (PO, 2026-12-12, recommendation)** First-administrator bootstrap | CLI command on the server | Yes (P1-F) |
 | DR-03 | Background jobs | PostgreSQL-backed queue behind `JobQueue`, after a spike | No (before Phase 2) |
 | DR-04 | Redis | Not in baseline | No |
-| DR-07 | Push delivery | Expo Push Service with minimal payloads, if DR-06 is a shared app | No (before Phase 2) |
+| DR-07 | **Settled by PO, Part H 2026-12-15 16:24 (see row)** Push delivery | Expo Push Service with minimal payloads, if DR-06 is a shared app | No (before Phase 2) |
 | DR-08 | Mobile build pipeline | Local builds first, EAS later | No |
 | DR-13 | Server OS | Ubuntu 24.04 LTS primary; 26.04 after validation | No (P1-K assumes 24.04) |
 | DR-14 | Reverse proxy | nginx | No |
@@ -76,10 +76,10 @@ Document layout:
 | DR-27 | Attendance details: GPS, selfie, geofence, offline, web check-in | No (Phase 2) |
 | DR-28 | Who provides off-server backup storage and key custody | No (P1-K) |
 | DR-43 | **Proposed entry:** responsibility for client-server installation, upgrades, maintenance and support (Part F) | No (not for P1-A; needed before P1-K documentation is final and before any client go-live) |
-| DR-29 | Which features must exist on mobile | No |
+| DR-29 | **Settled by PO, Part H 2026-12-14 (see row "Onboarding contact, add-new ... Android admin parity")** Which features must exist on mobile | No |
 | DR-31 | Are advances recovered through payroll? | No |
 | DR-32 | Does unpaid leave reduce salary automatically? | No (Phase 3) |
-| DR-33 | Confirm phase order | No |
+| DR-33 | **Settled by PO, Part H 2026-12-18 00:25 (see row)** Confirm phase order | No |
 | DR-35 | Data retention and deletion/anonymization policy | No (before Phase 2) |
 
 ## Part D. Deferrable decisions and when they are needed
