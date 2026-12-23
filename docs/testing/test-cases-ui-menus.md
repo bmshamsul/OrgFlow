@@ -18,7 +18,7 @@ What changed (UI plan part 1, PO decisions of 2026-12-19 and 2026-12-20, decisio
   Android app bar of the tabs).
 - **Announcements in the bell.** A published announcement also arrives as a notification labelled "Announcement".
 
-Before testing, sign in as `admin` or `shamsul` and switch on, under Settings > Modules (web) or Me > Administration > Modules (Android),
+Before testing, sign in as `admin` or `owner` and switch on, under Settings > Modules (web) or Me > Administration > Modules (Android),
 every module the table names (Leave, Attendance, HR, Payroll, Requisitions, Tasks, Projects, Forms, Finance, Sales, Announcements,
 Messaging, Documents, Calendar). A module that is off hides its entries for everyone.
 
@@ -43,9 +43,9 @@ the Me tab.
 | `hr.head` (HR) | full | People, Org chart, Departments, Branches, Reports; Team leave, Leave report, Leave settings; Attendance team, report and settings; Requisition types, Manage forms; **Settings** HR settings | M, A, N, S | Home, People, Organization, Me | as staff, plus Reports and Administration (HR fields, document types, onboarding templates) |
 | `chairman` (management) | full | People, Org chart, Departments, Branches, Reports; Team leave, Leave report, Team attendance, Attendance report and the other reports of the Management level. No Settings group | M, A, N, S | Home, People, Organization, Me | as staff, plus Reports. No Administration |
 | `admin` (Administrator) | full | People, Org chart, Departments, Branches; **Settings** Organization, Users, Access levels, Modules, Approval workflows, Audit log, Background jobs, Login history. No business entries (no Payroll, Finance or Sales pages) | A (if Announcements is on), N, S. No Messages (no messaging right) | Home, People, Organization, Me | Account, Administration, Security, Server |
-| `shamsul` (Owner) | full | every entry of every module that is on, with the full Settings group | M, A, N, S | Home, People, Organization, Me | every section |
+| `owner` (Owner) | full | every entry of every module that is on, with the full Settings group | M, A, N, S | Home, People, Organization, Me | every section |
 
-Notes. `admin` and `shamsul` have no employee record, so "My" entries that need one (My payslips, My HR record) do not show. An entry
+Notes. `admin` and `owner` have no employee record, so "My" entries that need one (My payslips, My HR record) do not show. An entry
 also needs its module and feature on; the table assumes all are on.
 
 ## Cases

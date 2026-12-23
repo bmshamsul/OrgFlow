@@ -15,3 +15,7 @@ from orgflow.settings import *  # noqa: E402, F403
 # Faster Argon2 in tests; the production parameters are asserted in test_accounts_passwords.
 PASSWORD_HASHERS = ["tests.hashers.FastArgon2Hasher"]
 MAILERS = {"default": {"BACKEND": "django.core.mail.backends.locmem.EmailBackend"}}
+
+# Production uses the shared database cache (orgflow.settings.CACHES); tests keep a per-process
+# cache for speed. tests/test_config.py proves the production value and the cache table.
+CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}

@@ -20,6 +20,11 @@ _RANGE = re.compile(r"^bytes=(\d*)-(\d*)$")
 
 # A PDF is shown by the browser's own viewer, which does not work inside a sandbox. Every other
 # preview type is a plain image or media element, so the sandbox applies.
+#
+# ACCEPTED EXCEPTION (security review 2026-12-23, N5; security-architecture.md section 6): only
+# ``application/pdf`` gets the relaxed policy (inline styles for the viewer, no scripts, no
+# network, no framing by others). It is chosen by the stored, sniffed content type, never by the
+# file name or the request, and tests/test_file_viewer.py proves no other previewable type gets it.
 _PDF_POLICY = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'self'"
 _MEDIA_POLICY = (
     "default-src 'none'; img-src 'self'; media-src 'self'; sandbox; frame-ancestors 'self'"

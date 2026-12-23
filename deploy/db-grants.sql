@@ -21,6 +21,9 @@ ALTER DEFAULT PRIVILEGES FOR ROLE orgflow_migrator IN SCHEMA public
 ALTER DEFAULT PRIVILEGES FOR ROLE orgflow_migrator IN SCHEMA public
   GRANT USAGE, SELECT ON SEQUENCES TO :"app_role";
 
+-- Shared cache table (modules.0004): throttle counters, read and written by every worker.
+GRANT SELECT, INSERT, UPDATE, DELETE ON orgflow_cache TO :"app_role";
+
 -- Append-only audit (BR-96): SELECT and INSERT only.
 REVOKE UPDATE, DELETE, TRUNCATE ON audit_auditentry FROM :"app_role";
 GRANT SELECT, INSERT ON audit_auditentry TO :"app_role";

@@ -214,3 +214,17 @@ def test_files_limit_defaults_to_100_mb_and_may_be_raised_to_500_mb() -> None:
     assert load_config(PRODUCTION).files_unattached_max_bytes == 500 * 1024**2
     raised = {**PRODUCTION, "ORGFLOW_FILES_MAX_BYTES": str(500 * 1024**2)}
     assert load_config(raised).files_max_bytes == 500 * 1024**2
+
+
+def test_nginx_hsts_covers_subdomains_without_preload() -> None:
+    root = Path(__file__).resolve().parents[2] / "deploy" / "nginx"
+    for name in ("orgflow-security-headers.conf", "orgflow.conf.template"):
+        lines = [
+            line
+            for line in (root / name).read_text().splitlines()
+            if "Strict-Transport-Security" in line
+        ]
+        assert lines, name
+        for line in lines:
+            assert "max-age=31536000; includeSubDomains" in line
+            assert "preload" not in line

@@ -15,7 +15,7 @@ Office and Chittagong Sales Office) have a salary, so a run has **27 lines**. Pa
 | Account | Person | Payroll rights | Can | Cannot |
 |---|---|---|---|---|
 | `accounts` | Ruma Begum, Accountant (Dhaka) | Payroll Officer: everything in Payroll | set up components and structures, change salaries, enter inputs, import, calculate, finalize, publish, reports | change Leave, HR or user settings |
-| `shamsul` | Owner (no employee record) | everything, as the Owner level holds every permission | everything `accounts` can | see "My payslips" (no employee record) |
+| `owner` | Owner (no employee record) | everything, as the Owner level holds every permission | everything `accounts` can | see "My payslips" (no employee record) |
 | `ctg.sales`, `dhaka.sales`, `store`, `service.engineer` | Shirin Akter (E00031), Mitu Das (E00010), Kamrul Islam (E00021), Sohel Rana (E00016) | own payslips only | see and download their own published payslips | see anyone's salary, see runs, see other payslips |
 | `ctg.manager`, `country.manager`, `sales.head`, `service.manager`, `warehouse` | managers | none | nothing in Payroll (no Payroll menu) | see salaries or payslips of their team |
 | `hr.head`, `hr.officer`, `finance` | HR and finance | none (payroll data is given only by a payroll access level) | nothing in Payroll | see salaries |
@@ -44,7 +44,7 @@ Office and Chittagong Sales Office) have a salary, so a run has **27 lines**. Pa
 | B4 | Recalculate, open Shirin's line | "Unpaid leave" deduction = basic ÷ working days of December, rounded to 2 decimals |
 | B5 | Add an adjustment for Shirin: bonus 3000, note "Year-end" | Line shows the bonus after recalculating; the note says the employee will see it |
 | B6 | The demo has no leave applications. As `dhaka.sales` (Mitu Das) apply for Unpaid leave of 2 days in December; as `sales.head` (Tanvir Ahmed, her manager) approve it; then, as `accounts`, open the December inputs | Mitu's unpaid days appear with a "Leave" source; a manual entry for the same person overrides it and the grid says so |
-| B7 | Finalize the run as `shamsul` (the Owner; `accounts` calculated it, so she cannot finalize it: "A second person must do this step.") | Asks for confirmation; status "Finalized"; no more edits, adjustments or inputs for December |
+| B7 | Finalize the run as `owner` (the Owner; `accounts` calculated it, so she cannot finalize it: "A second person must do this step.") | Asks for confirmation; status "Finalized"; no more edits, adjustments or inputs for December |
 | B8 | Change a component amount after finalizing, open the finalized run again | Numbers unchanged (the finalized run keeps what it used) |
 | B9 | Publish payslips | Progress, then "Published"; the 27 staff get a notification "Your payslip for December 2026 is ready" (no amount in it); the 7 skipped people get none |
 
@@ -94,7 +94,7 @@ Prepare `inputs.csv` with a header row `code,unpaid,absent` and three rows: two 
 | E3 | `admin` | Modules → Payroll; then try the Payroll pages | Can switch the module; sees no runs, salaries or payslips |
 | E4 | `admin` | Audit log, filter Payroll | Entries show "changed" with amounts hidden |
 | E5 | `accounts` | Ask for a change to your own salary (Ruma Begum, E00024) | Refused: "Nobody can ask for or approve a change to their own salary." (access step 1, see test-cases-access-security.md) |
-| E6 | `shamsul` (Owner) | Open Payroll, Runs, Reports | Everything is offered (the Owner holds every permission); there is no "My payslips" because the Owner has no employee record |
+| E6 | `owner` (Owner) | Open Payroll, Runs, Reports | Everything is offered (the Owner holds every permission); there is no "My payslips" because the Owner has no employee record |
 
 ## F. Reports (sign in as `accounts`)
 
@@ -125,13 +125,13 @@ Attendance inputs → month → the person.
 | G4 | Recalculate. Open Sohel's line | Rate 48,000 ÷ 208 × 2 = 461.54 an hour; 10 hours = 4,615.40; basis "10 hours x 461.54 (2.00 x basic / 208 h)". The old figures stayed until the recalculation |
 | G5 | Add the rule: job title "Service Engineer" (pick from the list), paid as "Amount per hour", value 200. Recalculate | Sohel (job title Service Engineer): 2,000.00, basis "10 hours x 200.00 (Position: Service Engineer, Fixed 200.00 / h)". Shirin stays on the company method (basic ÷ 208 × 2 × 10). The title matches in any letter case |
 | G6 | Change the rule to a multiplier 3 (remove it and add it again with "Multiplier of the basic rate" 3). Recalculate | Sohel: 48,000 ÷ 208 × 3 = 692.31 an hour; 10 hours = 6,923.10 |
-| G7 | Open Sohel's Pay tab → set a new salary with an override on "Overtime" of 175, a second person approves it (`shamsul`). Recalculate | Sohel: 1,750.00, basis "10 hours x 175.00 (Personal rate 175.00 / h)": the personal rate beats the position rule |
+| G7 | Open Sohel's Pay tab → set a new salary with an override on "Overtime" of 175, a second person approves it (`owner`). Recalculate | Sohel: 1,750.00, basis "10 hours x 175.00 (Personal rate 175.00 / h)": the personal rate beats the position rule |
 | G8 | Set the method to "Not paid" and save. Recalculate | No overtime line for anybody. Sohel's line carries the warning "Overtime hours were recorded, but the company does not pay overtime". The rule is shown greyed with "Overtime is not paid, so these rules and personal rates are ignored." |
 | G9 | Add a second rule for "service engineer" (small letters) | Refused: there is already a rule for this job title |
 | G10 | Multiplier 0.99 or 5.01, hours 99 or 301, a negative amount | Each refused with a message on the field |
-| G11 | As `shamsul`, finalize the run. Then change the method to Fixed again | The finalized run and its payslips do not change |
+| G11 | As `owner`, finalize the run. Then change the method to Fixed again | The finalized run and its payslips do not change |
 | G12 | Sign in as `admin`, `hr.head` and `service.engineer` and open /payroll/settings | "Page not found" for all three; the API refuses them too |
-| G13 | As `shamsul` open Administration → Audit log, filter on Payroll | Entries "payroll_settings.update" and "overtime_rule.*" at security level; the amounts and multipliers show as hidden |
+| G13 | As `owner` open Administration → Audit log, filter on Payroll | Entries "payroll_settings.update" and "overtime_rule.*" at security level; the amounts and multipliers show as hidden |
 | G14 | Android, as `accounts`: Me → Payroll → Overtime | The method, its rule in words and the positions are shown; nothing can be edited ("Change the method and the rules on the web."). A payslip item shows the same basis line as on the web |
 
 ## Known limits (not bugs)

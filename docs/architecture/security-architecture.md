@@ -194,6 +194,11 @@ record is in scope.
   no execution of uploads, optional antivirus scan via ClamAV as a documented option (not baseline).
 - Access inherits from the owning record (BR-91). Checksums stored for integrity.
 - Image/PDF rendering in clients treats content as untrusted.
+- Accepted exception (security review 2026-12-23, N5): the in-app view route sends a relaxed
+  `Content-Security-Policy` (no `sandbox`, `style-src 'unsafe-inline'`, `default-src 'none'`, `frame-ancestors 'self'`)
+  for `application/pdf` only, because the browser's PDF viewer does not run inside a sandbox. Every other previewable
+  type gets the sandboxed media policy. The type is the stored, sniffed one; a test proves no other type gets the
+  relaxed policy.
 
 ## 7. API protection
 - HTTPS only; HSTS; TLS 1.2+ (nginx).

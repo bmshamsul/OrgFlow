@@ -6,7 +6,7 @@ finance, an assistant), the full Dhaka Office (country manager, sales, technical
 parts and warehouse, finance, HR and admin, IT) and a sales-only Chittagong Sales Office. Access
 levels follow the authority tree: employee (own), line manager (reports), department head
 (department), branch manager (branch), HR (organization), management (organization). The Owner
-(``shamsul``) is not an employee and holds the built-in Owner level.
+(``owner``) is not an employee and holds the built-in Owner level.
 
 Approval escalation (PO, 2026-12-14): Habibur Rahman (Senior Service Engineer, Dhaka) has no
 sign-in account on purpose; the leave of his report Sohel Rana (``service.engineer``) goes to
@@ -208,7 +208,7 @@ PEOPLE: tuple[tuple[str, str, str, str, str, str, str | None, str | None], ...] 
 # A row without a person is not an employee: ``Owner`` makes it the Owner (PO, 2026-12-19, same
 # code path as ``manage.py assign_owner``), no level makes it the Administrator.
 ACCOUNTS: tuple[tuple[str, str | None, tuple[str, ...]], ...] = (
-    ("shamsul", None, ("Owner",)),  # the Product Owner: everything, no employee record
+    ("owner", None, ("Owner",)),  # the Product Owner: everything, no employee record
     ("admin", None, ()),  # installation management only (Administrator)
     ("chairman", "chairman", ("Management",)),
     ("md", "md", ("Management", "Line Manager")),

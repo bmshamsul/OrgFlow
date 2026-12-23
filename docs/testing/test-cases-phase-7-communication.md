@@ -12,10 +12,10 @@ covers what differs on the phone). Every case names the screen action and, in br
 
 A fresh `seed_demo_company` already creates the demo data (steps 2) and the access levels (step 3) for all four modules. Only on a demo
 database made **before** Phase 7 does the person who runs the test server do these steps, in this order, once. All commands run in
-`/Users/shamsul/Developments/OrgFlow/backend`.
+`/Users/owner/Developments/OrgFlow/backend`.
 
 ```
-cd /Users/shamsul/Developments/OrgFlow/backend
+cd /Users/owner/Developments/OrgFlow/backend
 export ORGFLOW_ENV=development ORGFLOW_DB_NAME=orgflow_zoje
 export ORGFLOW_SECRET_KEY="$(cat ~/.cache/orgflow/testenv/secret_key)" ORGFLOW_FILES_DIR=~/.cache/orgflow/testenv/files
 
@@ -36,7 +36,7 @@ done
 
 Step 3 prints `Added N grants and M level assignments.` the first time and `Added 0 grants and 0 level assignments.` when run again. Without
 step 3 the demo accounts have no Communication menu and nearly every case below fails. Then restart the API and the worker, rebuild the web
-app (the phone needs the new APK). Sign in as `admin@zoje.test` (or `shamsul@zoje.test`, the Owner), open Administration > Modules and
+app (the phone needs the new APK). Sign in as `admin@zoje.test` (or `owner@zoje.test`, the Owner), open Administration > Modules and
 switch on **Announcements**, **Messaging**, **Documents** and **Calendar** (all their features are on by default). On the phone sign out
 and in once afterwards so the Me tab reloads.
 
@@ -85,14 +85,14 @@ status is written in words; text typed by people (announcements, messages, event
 
 ## Who can do what
 
-The Administrator (`admin`) holds none of the Phase 7 rights except what is open to everyone. The Owner (`shamsul`) holds all of them but has
+The Administrator (`admin`) holds none of the Phase 7 rights except what is open to everyone. The Owner (`owner`) holds all of them but has
 no employee record. Scopes: **own** = only what concerns the person; **department** = the department and its sub-departments; **branch** =
 everyone working there; **organization** = all.
 
 | Account (email) | Access levels | Announcements | Messaging | Documents | Calendar |
 |---|---|---|---|---|---|
 | `admin` | Administrator only | reads what is aimed at everyone | none (403) | sees the folders open to everyone | sees the organization calendar |
-| `shamsul` | Owner | everything | everything (including moderation) | everything (including administration) | everything |
+| `owner` | Owner | everything | everything (including moderation) | everything (including administration) | everything |
 | `hr.head` | HR Manager, Department Head, Line Manager, Employee | publish, manage, report (organization) | send, groups, **moderation** | create folders (organization), **administration** | organization events, department events (HR & Admin) |
 | `hr.officer` | HR Officer, Employee | none | send | upload | own events |
 | `chairman`, `md` | Management (`md` also Line Manager), Employee | publish, report (organization) | send | upload | organization events |

@@ -934,7 +934,7 @@
         "tasks.task.view": ["reports", "department"]
       }
     },
-    "shamsul": {
+    "owner": {
       "employee": false,
       "permissions": {
         "accounts.admin_role.assign": ["organization"],
