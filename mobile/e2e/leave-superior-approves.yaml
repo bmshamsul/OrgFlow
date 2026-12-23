@@ -12,6 +12,11 @@ appId: dev.orgflow.mobile
     visible:
       id: "home-leave"
     timeout: 20000
+- scrollUntilVisible:
+    element:
+      id: "home-leave-request"
+    direction: DOWN
+    timeout: 20000
 - tapOn:
     id: "home-leave-request"
 - extendedWaitUntil:
@@ -71,7 +76,8 @@ appId: dev.orgflow.mobile
     element:
       id: "sign-out"
     direction: DOWN
-    timeout: 15000
+    speed: 80
+    timeout: 60000
 - tapOn:
     id: "sign-out"
 # The manager's manager is not asked, but sees the request in the team tab.
@@ -130,7 +136,8 @@ appId: dev.orgflow.mobile
     element:
       id: "sign-out"
     direction: DOWN
-    timeout: 15000
+    speed: 80
+    timeout: 60000
 - tapOn:
     id: "sign-out"
 # The employee is told.

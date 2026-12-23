@@ -7,10 +7,13 @@ appId: dev.orgflow.mobile
 - launchApp:
     clearState: true
 - runFlow: connect-and-sign-in.yaml
-- extendedWaitUntil:
-    visible:
+# Home has the personal panel and to-dos above the event cards: scroll to the invitation row.
+- scrollUntilVisible:
+    element:
       id: "home-invitations"
-    timeout: 25000
+    direction: DOWN
+    speed: 60
+    timeout: 60000
 - takeScreenshot: comm-20-home-invitation
 - tapOn:
     id: "home-invitations"
