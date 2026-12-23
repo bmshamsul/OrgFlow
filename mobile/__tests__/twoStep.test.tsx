@@ -1,4 +1,5 @@
 /** Two-step sign-in on the phone: the second sign-in step, the setup, and the forced setup. */
+import { qrPath } from "../src/qrPath";
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { router } from "expo-router";
@@ -170,7 +171,11 @@ describe("setup", () => {
       if (r.path === "/api/v1/auth/two-step/start")
         return {
           status: 200,
-          body: { secret: "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567", uri: "otpauth://totp/OrgFlow%3Aana" },
+          body: {
+            secret: "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",
+            uri: "otpauth://totp/OrgFlow%3Aana",
+            qr: { size: 3, rows: ["110", "010", "101"] },
+          },
         };
       if (r.path === "/api/v1/auth/two-step/confirm") {
         on = (r.body as { code: string }).code === "654321";
@@ -199,6 +204,11 @@ describe("setup", () => {
     expect((await screen.findByTestId("two-step-key")).props.children).toBe(
       "ABCD EFGH IJKL MNOP QRST UVWX YZ23 4567",
     );
+    // The QR code is drawn from the server's matrix (3 modules plus the 4-module quiet zone).
+    const qr = screen.getByTestId("two-step-qr");
+    expect(qr.props.accessibilityLabel).toBe("QR code for your authenticator app");
+    expect(qr.props.viewBox ?? qr.props.vbWidth).toBeTruthy();
+    expect(qrPath(["110", "010", "101"])).toBe("M4 4h2v1h-2zM5 5h1v1h-1zM4 6h1v1h-1zM6 6h1v1h-1z");
     const code = screen.getByTestId("two-step-code");
     expect(code.props.autoComplete).toBe("one-time-code");
     expect(screen.getByTestId("two-step-confirm").props.accessibilityState?.disabled).toBe(true);

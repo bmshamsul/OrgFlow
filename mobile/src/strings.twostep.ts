@@ -14,6 +14,8 @@ export const twoStepEn = {
   tsStep1Help:
     "Open an authenticator app (for example Google Authenticator, Microsoft Authenticator or Aegis), add an account with a setup key and enter the key below. Choose time-based codes.",
   tsOpenApp: "Open in authenticator app",
+  tsQrAlt: "QR code for your authenticator app",
+  tsQrHelp: "Scan this code with another device, or enter the key below by hand.",
   tsKeyLabel: "Setup key",
   tsShareKey: "Copy or share the key",
   tsStep2: "2. Enter the code the app shows",

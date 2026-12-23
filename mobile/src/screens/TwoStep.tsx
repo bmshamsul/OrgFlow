@@ -13,6 +13,7 @@ import { call, errorText, fieldErrors, useLoad, type Outcome } from "../admin/ap
 import { longDay } from "../format";
 import { useSessionManager } from "../SessionContext";
 import { t } from "../strings";
+import { QrCode } from "./QrCode";
 import {
   AuthFrame,
   Button,
@@ -63,7 +64,11 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
 
 /** Key, first code, then the recovery codes. The key is made once when the screen opens. */
 export function TwoStepSetup({ onFinished }: { onFinished: () => void }) {
-  const [setup, setSetup] = useState<{ secret: string; uri: string } | null>(null);
+  const [setup, setSetup] = useState<{
+    secret: string;
+    uri: string;
+    qr: { size: number; rows: string[] };
+  } | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -99,6 +104,12 @@ export function TwoStepSetup({ onFinished }: { onFinished: () => void }) {
       </Txt>
       <Txt variant="secondary" tone="secondary">
         {t("tsStep1Help")}
+      </Txt>
+      <View style={styles.qr}>
+        <QrCode qr={setup.qr} />
+      </View>
+      <Txt variant="secondary" tone="secondary">
+        {t("tsQrHelp")}
       </Txt>
       <Txt variant="label" tone="secondary">
         {t("tsKeyLabel")}
@@ -335,4 +346,8 @@ export function TwoStepScreen() {
   );
 }
 
-const styles = StyleSheet.create({ stack: { gap: 12 }, rows: { marginTop: 8 } });
+const styles = StyleSheet.create({
+  stack: { gap: 12 },
+  rows: { marginTop: 8 },
+  qr: { alignItems: "flex-start" },
+});

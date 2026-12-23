@@ -121,6 +121,7 @@ describe("two-step sign-in on the account page", () => {
         HttpResponse.json({
           secret: "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",
           uri: "otpauth://totp/OrgFlow%3Aadmin?secret=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",
+          qr: { size: 3, rows: ["110", "010", "101"] },
         }),
       ),
       http.post("*/api/v1/auth/two-step/confirm", async ({ request }) => {
@@ -140,6 +141,15 @@ describe("two-step sign-in on the account page", () => {
     const key = await screen.findByTestId("two-step-key");
     expect(key.textContent).toBe("ABCD EFGH IJKL MNOP QRST UVWX YZ23 4567");
     expect(screen.getByText(/^otpauth:\/\/totp\//)).toBeTruthy();
+    // The QR code: an image with alt text, a 3-module matrix plus the 4-module quiet zone
+    // on every side, and one dark run per row segment (5 dark modules).
+    const qr = screen.getByRole("img", { name: "QR code for your authenticator app" });
+    expect(qr.getAttribute("viewBox")).toBe("0 0 11 11");
+    expect(qr.getAttribute("style")).toBeNull();
+    const path = qr.querySelector("path")?.getAttribute("d") ?? "";
+    expect(path).toBe("M4 4h2v1h-2zM5 5h1v1h-1zM4 6h1v1h-1zM6 6h1v1h-1z");
+    const dark = [...path.matchAll(/h(\d+)v1/g)].reduce((n, m) => n + Number(m[1]), 0);
+    expect(dark).toBe(5);
     const input = screen.getByLabelText("Six-digit code");
     expect(input.getAttribute("autocomplete")).toBe("one-time-code");
     const button = screen.getByRole("button", { name: "Switch on" });
@@ -212,7 +222,11 @@ describe("two-step sign-in required by the organization", () => {
       meHandler({ ...ADMIN, two_step: { setup_required: true } }),
       csrf,
       http.post("*/api/v1/auth/two-step/start", () =>
-        HttpResponse.json({ secret: "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567", uri: "otpauth://totp/x" }),
+        HttpResponse.json({
+          secret: "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",
+          uri: "otpauth://totp/x",
+          qr: { size: 1, rows: ["1"] },
+        }),
       ),
     );
     renderApp("/users");

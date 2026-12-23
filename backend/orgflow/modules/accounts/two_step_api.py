@@ -13,6 +13,7 @@ from rest_framework import serializers
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from orgflow.common import qr
 from orgflow.common.errors import NotFound, PermissionDenied
 from orgflow.common.schema import error_response
 from orgflow.modules.accounts import roles, sessions, twostep
@@ -49,6 +50,15 @@ _Setup = inline_serializer(
     {
         "secret": serializers.CharField(help_text="Base32 key, shown once."),
         "uri": serializers.CharField(help_text="otpauth:// address for authenticator apps."),
+        "qr": inline_serializer(
+            "TwoStepQr",
+            {
+                "size": serializers.IntegerField(help_text="Modules per side, no quiet zone."),
+                "rows": serializers.ListField(
+                    child=serializers.CharField(), help_text="One string of 0 and 1 per row."
+                ),
+            },
+        ),
     },
 )
 _Codes = inline_serializer(
@@ -95,7 +105,15 @@ class TwoStepStartView(_SelfView):
     )
     def post(self, request: Request) -> Response:
         result = twostep.start_setup(_user(request))
-        return Response({"secret": result.secret, "uri": result.uri}, headers=NO_STORE)
+        matrix = qr.encode(result.uri)
+        return Response(
+            {
+                "secret": result.secret,
+                "uri": result.uri,
+                "qr": {"size": len(matrix), "rows": qr.to_rows(matrix)},
+            },
+            headers=NO_STORE,
+        )
 
 
 class TwoStepConfirmView(_SelfView):

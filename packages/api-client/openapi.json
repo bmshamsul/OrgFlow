@@ -48073,6 +48073,26 @@
                     "password"
                 ]
             },
+            "TwoStepQr": {
+                "type": "object",
+                "properties": {
+                    "size": {
+                        "type": "integer",
+                        "description": "Modules per side, no quiet zone."
+                    },
+                    "rows": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "One string of 0 and 1 per row."
+                    }
+                },
+                "required": [
+                    "rows",
+                    "size"
+                ]
+            },
             "TwoStepRecoveryCodes": {
                 "type": "object",
                 "properties": {
@@ -48112,9 +48132,13 @@
                     "uri": {
                         "type": "string",
                         "description": "otpauth:// address for authenticator apps."
+                    },
+                    "qr": {
+                        "$ref": "#/components/schemas/TwoStepQr"
                     }
                 },
                 "required": [
+                    "qr",
                     "secret",
                     "uri"
                 ]

@@ -14,6 +14,7 @@ import { formatDate } from "../format";
 import { useSession } from "../session";
 import { t } from "../strings";
 import { ConfirmDialog } from "./Dialog";
+import { QrCode } from "./QrCode";
 import { useToast } from "./Toast";
 import { Button, ErrorBanner, Loading, SectionCard, TextField, fieldError } from "./ui";
 
@@ -134,6 +135,10 @@ export function TwoStepSetup({ onFinished }: { onFinished: () => void }) {
     <form onSubmit={submit} noValidate className="form-stack">
       <h3 className="subheading">{t("tsStep1")}</h3>
       <p className="muted">{t("tsStep1Help")}</p>
+      <div className="qr-box">
+        <QrCode qr={setup.qr} />
+        <p className="muted">{t("tsQrHelp")}</p>
+      </div>
       <div className="callout-secret">
         <span id="ts-key-label" className="callout-label">
           {t("tsKeyLabel")}

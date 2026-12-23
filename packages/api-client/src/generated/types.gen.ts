@@ -4708,6 +4708,17 @@ export type TwoStepDisable = {
     recovery_code?: string;
 };
 
+export type TwoStepQr = {
+    /**
+     * Modules per side, no quiet zone.
+     */
+    size: number;
+    /**
+     * One string of 0 and 1 per row.
+     */
+    rows: Array<string>;
+};
+
 export type TwoStepRecoveryCodes = {
     recovery_codes: Array<string>;
 };
@@ -4726,6 +4737,7 @@ export type TwoStepSetup = {
      * otpauth:// address for authenticator apps.
      */
     uri: string;
+    qr: TwoStepQr;
 };
 
 export type TwoStepStatus = {

@@ -129,6 +129,17 @@ def test_the_otpauth_uri_names_the_issuer_and_the_account() -> None:
     assert "issuer=OrgFlow" in uri and "digits=6" in uri and "period=30" in uri
 
 
+def test_start_also_returns_the_qr_of_the_address() -> None:
+    from orgflow.common import qr
+
+    make_user("ana@example.invalid")
+    client, csrf = web_session()
+    body = post(client, csrf, "auth/two-step/start").json()
+    rows = body["qr"]["rows"]
+    assert body["qr"]["size"] == len(rows) == len(rows[0])
+    assert rows == qr.to_rows(qr.encode(body["uri"]))
+
+
 # --- helpers for the flows ----------------------------------------------------------------------
 
 

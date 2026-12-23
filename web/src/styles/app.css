@@ -2796,3 +2796,16 @@ body.nav-locked {
     transition: margin-left 200ms var(--ease);
   }
 }
+
+.qr-box {
+  display: grid;
+  gap: var(--space-2, 8px);
+  justify-items: start;
+}
+.qr-code {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--border, #d0d5dd);
+  border-radius: 6px;
+}

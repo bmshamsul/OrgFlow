@@ -44,6 +44,10 @@ test("a person sets up two-step sign-in, signs in with a code and with a recover
   const keyText = (await page.getByTestId("two-step-key").textContent()) ?? "";
   const secret = keyText.replace(/\s/g, "");
   expect(secret).toMatch(/^[A-Z2-7]{32}$/);
+  // The QR code is drawn next to the key (the codes below are still computed from the key).
+  const qr = page.getByRole("img", { name: "QR code for your authenticator app" });
+  await expect(qr).toBeVisible();
+  expect(await qr.locator("path").getAttribute("d")).toMatch(/^M\d+ \d+h\d+v1h-\d+z/);
   await expectAccessible(page);
 
   // A wrong code is refused next to the field; the right one switches two-step on.
