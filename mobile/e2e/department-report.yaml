@@ -28,6 +28,13 @@ appId: dev.orgflow.mobile
     timeout: 15000
 - tapOn:
     id: "open-reports"
+# Reports opens on the company overview; the report list is the second tab.
+- extendedWaitUntil:
+    visible:
+      id: "reports-tab-all"
+    timeout: 20000
+- tapOn:
+    id: "reports-tab-all"
 - extendedWaitUntil:
     visible:
       id: "reports-hub"
@@ -59,6 +66,12 @@ appId: dev.orgflow.mobile
     id: "report-section-payroll"
 - takeScreenshot: reports-20-department
 - back
+- extendedWaitUntil:
+    visible:
+      id: "reports-tab-all"
+    timeout: 20000
+- tapOn:
+    id: "reports-tab-all"
 - extendedWaitUntil:
     visible:
       id: "reports-hub"

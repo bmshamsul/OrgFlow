@@ -113,13 +113,20 @@ appId: dev.orgflow.mobile
 # The HR tab shows the value given at onboarding.
 - tapOn:
     id: "tab-hr"
-- extendedWaitUntil:
-    visible:
+# The completion card sits above the sections, so the value is below the fold.
+- scrollUntilVisible:
+    element:
       id: "hr-value-tshirt_size"
-    timeout: 10000
+    direction: DOWN
+    timeout: 20000
 - assertVisible: "M"
 - takeScreenshot: hr-03-hr-tab
 # The default checklist started by itself; mark its HR task done.
+- scrollUntilVisible:
+    element:
+      id: "tab-onboarding"
+    direction: UP
+    timeout: 20000
 - tapOn:
     id: "tab-onboarding"
 - extendedWaitUntil:
@@ -127,6 +134,17 @@ appId: dev.orgflow.mobile
     timeout: 15000
 - assertVisible: "0 of 1 done"
 - tapOn: "Issue laptop"
+# A plain task is marked done with a note.
+- extendedWaitUntil:
+    visible:
+      id: "hr-done-note"
+    timeout: 10000
+- tapOn:
+    id: "hr-done-note"
+- inputText: "Laptop handed over"
+- hideKeyboard
+- tapOn:
+    id: "hr-done-save"
 - extendedWaitUntil:
     visible: "1 of 1 done"
     timeout: 15000

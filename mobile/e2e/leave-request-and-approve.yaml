@@ -15,6 +15,12 @@ appId: dev.orgflow.mobile
     id: "notification-bell"
 - takeScreenshot: leave-01-home
 # Balance of Annual leave on Home, then the request form.
+# The personal panel and to-dos sit above the leave card, so scroll to it first.
+- scrollUntilVisible:
+    element:
+      id: "balance-available-AL"
+    direction: DOWN
+    timeout: 20000
 - assertVisible:
     id: "balance-available-AL"
 - tapOn:
@@ -117,7 +123,8 @@ appId: dev.orgflow.mobile
     element:
       id: "sign-out"
     direction: DOWN
-    timeout: 15000
+    speed: 80
+    timeout: 60000
 - tapOn:
     id: "sign-out"
 - runFlow:
@@ -185,7 +192,8 @@ appId: dev.orgflow.mobile
     element:
       id: "sign-out"
     direction: DOWN
-    timeout: 15000
+    speed: 80
+    timeout: 60000
 - tapOn:
     id: "sign-out"
 - runFlow: sign-in-again.yaml

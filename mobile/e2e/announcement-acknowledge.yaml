@@ -13,6 +13,11 @@ appId: dev.orgflow.mobile
     visible:
       id: "home-announcements"
     timeout: 25000
+# The announcements card sits below the personal panel, to-dos and attendance card.
+- scrollUntilVisible:
+    element: "Needs acknowledgement"
+    direction: DOWN
+    timeout: 30000
 - assertVisible: "Maestro all-hands"
 - assertVisible: "Needs acknowledgement"
 - takeScreenshot: comm-01-announcement-home

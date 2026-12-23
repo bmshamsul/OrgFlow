@@ -150,31 +150,42 @@ printf '%%PDF-1.4\n%% OrgFlow e2e attachment\n' > "$LOGS/orgflow-e2e.pdf"
 # Warm the JS bundle so the first launch does not time out.
 curl -s -o /dev/null "http://127.0.0.1:8081/node_modules/expo-router/entry.bundle?platform=android&dev=true&minify=false" || true
 
+# E2E_FROM=<substring of a flow file name> skips the flows before it (seeding still runs), for quick
+# iteration; the default runs every flow. A skipped flow's data is not created.
+SKIPPING=0; [ -n "${E2E_FROM:-}" ] && SKIPPING=1
+mt() {
+  local last="${*: -1}"
+  if [ "$SKIPPING" = 1 ]; then
+    case "$last" in *"$E2E_FROM"*) SKIPPING=0;; *) echo "-- skipped $last"; return 0;; esac
+  fi
+  "$MAESTRO" --device "$SERIAL" test "$@"
+}
+
 cd "$ROOT/mobile/e2e"
 OUT="${ORGFLOW_E2E_OUT:-$LOGS/screenshots}"; mkdir -p "$OUT"
 ENVS=(-e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$EMAIL" -e PASSWORD="$PASSWORD")
 echo "== flow: smoke (connect, sign in, directory, detail, profile, sign out)"
-"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" "${ENVS[@]}" smoke.yaml
+mt --test-output-dir "$OUT" "${ENVS[@]}" smoke.yaml
 echo "== flow: organization, departments, branches, direct reports (read-only)"
-"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" "${ENVS[@]}" structure.yaml
+mt --test-output-dir "$OUT" "${ENVS[@]}" structure.yaml
 echo "== flow: forced re-login after server-side deactivation"
-"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" "${ENVS[@]}" revoked-1-sign-in.yaml
+mt --test-output-dir "$OUT" "${ENVS[@]}" revoked-1-sign-in.yaml
 ORGFLOW_DB_USER=orgflow_migrator manage shell -v0 -c "
 from orgflow.modules.accounts.interface import User, deactivate_user
 deactivate_user(User.objects.get(email='$EMAIL').pk)
 print('deactivated on the server: $EMAIL')"
-"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" "${ENVS[@]}" revoked-2-after-deactivation.yaml
+mt --test-output-dir "$OUT" "${ENVS[@]}" revoked-2-after-deactivation.yaml
 ADMIN=(-e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$ADMIN_EMAIL" -e PASSWORD="$PASSWORD")
 echo "== flow: administration: add an employee (personal contact, automatic code, reporting line, access)"
-"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" "${ADMIN[@]}" admin-create-employee.yaml
+mt --test-output-dir "$OUT" "${ADMIN[@]}" admin-create-employee.yaml
 echo "== flow: administration: add a department"
-"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" "${ADMIN[@]}" admin-create-department.yaml
+mt --test-output-dir "$OUT" "${ADMIN[@]}" admin-create-department.yaml
 echo "== flow: administration: add a sign-in account"
-"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" "${ADMIN[@]}" -e NEW_EMAIL=new.account@example.invalid admin-create-user.yaml
+mt --test-output-dir "$OUT" "${ADMIN[@]}" -e NEW_EMAIL=new.account@example.invalid admin-create-user.yaml
 echo "== flow: administration: organization settings"
-"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" "${ADMIN[@]}" admin-organization-settings.yaml
+mt --test-output-dir "$OUT" "${ADMIN[@]}" admin-organization-settings.yaml
 echo "== flow: leave: an employee requests leave, the line manager approves it, the employee is told"
-"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e APPROVER_EMAIL="$ADMIN_EMAIL" -e PASSWORD="$PASSWORD" leave-request-and-approve.yaml
+mt --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e APPROVER_EMAIL="$ADMIN_EMAIL" -e PASSWORD="$PASSWORD" leave-request-and-approve.yaml
 # The first leave flow approved a day of leave today for the junior's line manager (E00003). With
 # the default chain of command the junior's request would pass up to the Administrator account and
 # be assigned to it; this flow is about a superior who is not assigned, so the level waits instead.
@@ -183,7 +194,7 @@ from orgflow.modules.approvals.models import ApprovalLevel
 ApprovalLevel.objects.filter(workflow__subject_type='leave.application').update(when_unavailable='wait')
 print('leave approval levels wait for an approver on leave')"
 echo "== flow: leave: a superior two levels up approves from the team tab"
-"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$JUNIOR_EMAIL" -e SUPERIOR_EMAIL="$ADMIN_EMAIL" -e PASSWORD="$PASSWORD" leave-superior-approves.yaml
+mt --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$JUNIOR_EMAIL" -e SUPERIOR_EMAIL="$ADMIN_EMAIL" -e PASSWORD="$PASSWORD" leave-superior-approves.yaml
 # Attendance (P2-D): switched on only now, so the earlier flows run as before. The employee (E00003)
 # may check in and out and ask for corrections; the line manager (the Administrator account, E00001)
 # decides them through Approvals (the line-manager rule needs no extra permission).
@@ -200,7 +211,7 @@ UserRole.objects.create(user=User.objects.get(email='$LEAVE_EMAIL'), role=role)
 print('attendance module on; $LEAVE_EMAIL may check in and ask for corrections')"
 sleep 3  # the API re-reads module state every ORGFLOW_MODULE_STATE_TTL_SECONDS (2 s by default)
 echo "== flow: attendance: check in and out, ask for a correction, the line manager approves it"
-"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e APPROVER_EMAIL="$ADMIN_EMAIL" -e PASSWORD="$PASSWORD" attendance-check-and-correct.yaml
+mt --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e APPROVER_EMAIL="$ADMIN_EMAIL" -e PASSWORD="$PASSWORD" attendance-check-and-correct.yaml
 # HR records (P2-B): switched on only now, so the earlier flows run as before. A required onboarding
 # field, a default onboarding template with one HR task, and an "HR e2e" access level for the
 # Administrator account (the Administrator holds no HR data rights of its own).
@@ -221,14 +232,17 @@ UserRole.objects.create(user=User.objects.get(email='$ADMIN_EMAIL'), role=role)
 print('hr module on; required onboarding field T-shirt size; default template E2E onboarding')"
 sleep 3  # the API re-reads module state every ORGFLOW_MODULE_STATE_TTL_SECONDS (2 s by default)
 echo "== flow: HR: add an employee with a required HR field, then mark an onboarding task done"
-"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" "${ADMIN[@]}" hr-onboarding.yaml
+mt --test-output-dir "$OUT" "${ADMIN[@]}" hr-onboarding.yaml
 # Payroll (Phase 3): switched on only now. Demo components, a structure and a salary for everybody
 # (seed_demo_payroll), a "Payroll e2e" access level for the Administrator account (it holds no pay
 # rights of its own), and last month's run calculated, finalized and published, so that the
 # employee (E00003) has a payslip and a notification. The run is built through the payroll services.
 ORGFLOW_DB_USER=orgflow_migrator manage seed_demo_payroll >/dev/null
-ORGFLOW_DB_USER=orgflow_migrator manage shell -v0 -c "
+ORGFLOW_DB_USER=orgflow_migrator E2E_PASSWORD="$PASSWORD" manage shell -v0 -c "
+import os
 from datetime import datetime, timezone
+from orgflow.modules.accounts.passwords import hash_password
+from orgflow.modules.people.interface import employees
 from orgflow.modules.accounts.interface import User
 from orgflow.modules.accounts.models import Permission, Role, RolePermission, UserRole
 from orgflow.modules.audit.services import SYSTEM_ACTOR
@@ -246,14 +260,20 @@ now = datetime.now(timezone.utc)
 year, month = (now.year, now.month - 1) if now.month > 1 else (now.year - 1, 12)
 run = runs.create_run(year, month, user=officer)
 runs.request_calculation(run.pk, user=officer)
-runs.finalize_run(run.pk, user=officer, confirm_own_line=True)
-made = payslips.publish_pending(runs.get_run(run.pk), officer)
+# The person who calculated a run cannot finalize it: a second account (E00006) does.
+finalizer = User.objects.create(email='e2e-payroll2@example.invalid', password=hash_password(os.environ['E2E_PASSWORD']), employee=employees().get(employee_code='E00006'))
+second = Role.objects.create(name='Payroll e2e finalizer', description='Finalizes and publishes runs')
+for code in ('payroll.run.view', 'payroll.run.finalize', 'payroll.payslip.view', 'people.employee.view'):
+    RolePermission.objects.create(role=second, permission=Permission.objects.get(code=code), scope='organization')
+UserRole.objects.create(user=finalizer, role=second)
+runs.finalize_run(run.pk, user=finalizer, confirm_own_line=True)
+made = payslips.publish_pending(runs.get_run(run.pk), finalizer)
 print(f'payroll module on; run {year}-{month:02d} finalized; {made} payslips published')"
 sleep 3  # the API re-reads module state every ORGFLOW_MODULE_STATE_TTL_SECONDS (2 s by default)
 echo "== flow: payroll: an employee opens a published payslip from the notification and from Me"
-"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e PASSWORD="$PASSWORD" payroll-payslip.yaml
+mt --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e PASSWORD="$PASSWORD" payroll-payslip.yaml
 echo "== flow: payroll: an officer reviews the finalized run and one pay line"
-"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" "${ADMIN[@]}" -e EMPLOYEE_CODE=E00003 payroll-run-review.yaml
+mt --test-output-dir "$OUT" "${ADMIN[@]}" -e EMPLOYEE_CODE=E00003 payroll-run-review.yaml
 # Background jobs (P2-E): one failed job for the Administrator to list and queue again.
 ORGFLOW_DB_USER=orgflow_migrator manage shell -v0 -c "
 from orgflow.common import clock
@@ -261,7 +281,7 @@ from orgflow.modules.jobs.models import Job
 Job.objects.create(task='files.purge_unlinked', module='files', status='failed', attempts=2, max_attempts=2, last_error='OperationalError: seeded failure for the flow', finished_at=clock.now())
 print('one failed background job seeded')"
 echo "== flow: background jobs: list a failed job and queue it again"
-"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" "${ADMIN[@]}" admin-failed-jobs.yaml
+mt --test-output-dir "$OUT" "${ADMIN[@]}" admin-failed-jobs.yaml
 # Work (Phase 4): requisitions, tasks, projects and forms are switched on only now. Demo requisition
 # types and forms (seed_demo_requisitions, seed_demo_forms; no tasks, the flows create them). The
 # employee (E00003) may create requisitions and tasks and fill forms; the Administrator account
@@ -286,11 +306,11 @@ UserRole.objects.create(user=User.objects.get(email='$ADMIN_EMAIL'), role=boss)
 print('requisitions, tasks, projects and forms on; demo types and forms seeded')"
 sleep 3  # the API re-reads module state every ORGFLOW_MODULE_STATE_TTL_SECONDS (2 s by default)
 echo "== flow: requisitions: an employee sends a requisition, the line manager approves it"
-"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e PASSWORD="$PASSWORD" -e APPROVER_EMAIL="$ADMIN_EMAIL" requisition-submit-approve.yaml
+mt --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e PASSWORD="$PASSWORD" -e APPROVER_EMAIL="$ADMIN_EMAIL" requisition-submit-approve.yaml
 echo "== flow: tasks: a manager assigns a task, the employee completes it"
-"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" "${ADMIN[@]}" -e EMPLOYEE_EMAIL="$LEAVE_EMAIL" -e EMPLOYEE_CODE=E00003 task-assign-complete.yaml
+mt --test-output-dir "$OUT" "${ADMIN[@]}" -e EMPLOYEE_EMAIL="$LEAVE_EMAIL" -e EMPLOYEE_CODE=E00003 task-assign-complete.yaml
 echo "== flow: forms: an employee fills in and sends a form"
-"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e PASSWORD="$PASSWORD" form-submit.yaml
+mt --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e PASSWORD="$PASSWORD" form-submit.yaml
 # Finance (Phase 5): the module is switched on only now. Two expense categories (Travel needs a receipt
 # above 50). The employee (E00003) may make claims and ask for advances; the Administrator account
 # (E00001, the employee's line manager) gets a "Finance e2e manager" access level to view and approve;
@@ -324,11 +344,11 @@ UserRole.objects.create(user=officer, role=role)
 print('finance on; categories Travel and Meals; officer $FINANCE_EMAIL (E00005)')"
 sleep 3  # the API re-reads module state every ORGFLOW_MODULE_STATE_TTL_SECONDS (2 s by default)
 echo "== flow: finance: an employee makes an expense claim with a receipt, the line manager approves it"
-"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e PASSWORD="$PASSWORD" -e APPROVER_EMAIL="$ADMIN_EMAIL" finance-claim-approve.yaml
+mt --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e PASSWORD="$PASSWORD" -e APPROVER_EMAIL="$ADMIN_EMAIL" finance-claim-approve.yaml
 echo "== flow: finance: an employee asks for an advance, the line manager approves it"
-"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e PASSWORD="$PASSWORD" -e APPROVER_EMAIL="$ADMIN_EMAIL" finance-advance-approve.yaml
+mt --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e PASSWORD="$PASSWORD" -e APPROVER_EMAIL="$ADMIN_EMAIL" finance-advance-approve.yaml
 echo "== flow: finance: the finance officer pays the approved claim and the approved advance"
-"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$FINANCE_EMAIL" -e PASSWORD="$PASSWORD" finance-pay.yaml
+mt --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$FINANCE_EMAIL" -e PASSWORD="$PASSWORD" finance-pay.yaml
 # Sales (Phase 6): the module is switched on only now. One tax rate, one catalogue item and one customer
 # with a contact (currency BDT, as the organization's). The employee (E00003) gets one access level with
 # every sales right for the flows: quotation to invoice and payment. No demo documents: the flows make them.
@@ -350,9 +370,9 @@ UserRole.objects.create(user=seller, role=role)
 print('sales on; tax rate, item and customer Maestro Buyer; seller $LEAVE_EMAIL')"
 sleep 3  # the API re-reads module state every ORGFLOW_MODULE_STATE_TTL_SECONDS (2 s by default)
 echo "== flow: sales: a salesperson makes a quotation with two lines, sends it, converts it to an invoice and issues it"
-"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e PASSWORD="$PASSWORD" sales-quotation-to-invoice.yaml
+mt --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e PASSWORD="$PASSWORD" sales-quotation-to-invoice.yaml
 echo "== flow: sales: the salesperson records a part payment and then the balance"
-"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e PASSWORD="$PASSWORD" sales-payment.yaml
+mt --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e PASSWORD="$PASSWORD" sales-payment.yaml
 # Communication (Phase 7): the four modules are switched on only now. Two accounts write to each other:
 # the employee (E00003) and the Administrator account (E00001), who also holds a "Comm e2e author" level
 # (publish, report, calendar). Both may see each other in the directory (people.employee.view). One
@@ -384,11 +404,11 @@ calendar.create(author, {'title': 'Maestro planning', 'calendar': 'personal', 's
 print('announcements, messaging, documents and calendar on; announcement Maestro all-hands; event Maestro planning with $LEAVE_EMAIL invited')"
 sleep 3  # the API re-reads module state every ORGFLOW_MODULE_STATE_TTL_SECONDS (2 s by default)
 echo "== flow: announcements: an employee acknowledges an announcement, the author reads the report"
-"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e PASSWORD="$PASSWORD" -e AUTHOR_EMAIL="$ADMIN_EMAIL" announcement-acknowledge.yaml
+mt --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e PASSWORD="$PASSWORD" -e AUTHOR_EMAIL="$ADMIN_EMAIL" announcement-acknowledge.yaml
 echo "== flow: messages: two colleagues write to each other, signing out and in"
-"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e PASSWORD="$PASSWORD" -e OTHER_EMAIL="$ADMIN_EMAIL" -e API="http://127.0.0.1:$API_PORT" message-exchange.yaml
+mt --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e PASSWORD="$PASSWORD" -e OTHER_EMAIL="$ADMIN_EMAIL" -e API="http://127.0.0.1:$API_PORT" message-exchange.yaml
 echo "== flow: calendar: an employee accepts an invitation to an event"
-"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e PASSWORD="$PASSWORD" calendar-invitation.yaml
+mt --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e PASSWORD="$PASSWORD" calendar-invitation.yaml
 # Reports (Phase 8): a department head. The employee (E00003) moves into a department of their own (no
 # sub-departments, so the department report opens at once), becomes its head and gets the report
 # levels at department scope. Last on purpose: nothing after it depends on where E00003 works.
@@ -406,16 +426,16 @@ for code in ('organization.report.view', 'people.report.view', 'people.employee.
 UserRole.objects.create(user=head, role=role)
 print('department Maestro Reports Team; head $LEAVE_EMAIL')"
 echo "== flow: reports: a department head opens the reports hub and the department report"
-"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e PASSWORD="$PASSWORD" department-report.yaml
+mt --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e PASSWORD="$PASSWORD" department-report.yaml
 # Home app bar at 360dp width with the largest font (emulator only; both settings reset afterwards).
-"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e PASSWORD="$PASSWORD" home-large-font-sign-in.yaml
+mt --test-output-dir "$OUT" -e SERVER=http://localhost:8000 -e HOST=localhost:8000 -e EMAIL="$LEAVE_EMAIL" -e PASSWORD="$PASSWORD" home-large-font-sign-in.yaml
 WIDTH_PX="$("${ADB[@]}" shell wm size | tr -d '\r' | sed -E 's/.* ([0-9]+)x[0-9]+$/\1/' | tail -1)"
 "${ADB[@]}" shell wm density "$((WIDTH_PX * 160 / 360))"
 LARGE_FONT=1
 "${ADB[@]}" shell settings put system font_scale 2.0
 echo "== flow: Home app bar at 360dp with the largest font"
 LARGE_OK=0
-"$MAESTRO" --device "$SERIAL" test --test-output-dir "$OUT" home-large-font.yaml || LARGE_OK=$?
+mt --test-output-dir "$OUT" home-large-font.yaml || LARGE_OK=$?
 "${ADB[@]}" shell wm density reset
 "${ADB[@]}" shell settings put system font_scale 1.0
 [ "$LARGE_OK" = 0 ] || exit "$LARGE_OK"

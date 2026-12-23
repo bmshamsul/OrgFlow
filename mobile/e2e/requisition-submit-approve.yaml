@@ -106,7 +106,8 @@ appId: dev.orgflow.mobile
     element:
       id: "sign-out"
     direction: DOWN
-    timeout: 15000
+    speed: 80
+    timeout: 60000
 - tapOn:
     id: "sign-out"
 - runFlow:
@@ -156,7 +157,8 @@ appId: dev.orgflow.mobile
     element:
       id: "sign-out"
     direction: DOWN
-    timeout: 15000
+    speed: 80
+    timeout: 60000
 - tapOn:
     id: "sign-out"
 - runFlow: sign-in-again.yaml
