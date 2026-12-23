@@ -201,6 +201,9 @@ export const commStrings = {
   cmSearchingFor: "Searching for “{q}”",
   cmNoDocumentsFound: "No document matches.",
   cmNoDocuments: "No documents in this folder",
+  cmNoReadAccess: "You manage this folder's access",
+  cmNoReadAccessBody:
+    "You can set who may open this folder, but you cannot open its documents yourself.",
   cmNoDocumentsUpload: "Upload the first one.",
   cmDocumentCount: "{count} documents",
   cmUploadDocument: "Upload a document",

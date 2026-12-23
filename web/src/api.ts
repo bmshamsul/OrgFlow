@@ -8,7 +8,7 @@ import { client } from "@orgflow/api-client";
 import { hasMessage, t } from "./strings";
 
 const UNSAFE = new Set(["POST", "PUT", "PATCH", "DELETE"]);
-const AUTH_PATHS = /\/api\/v1\/(auth\/(login|csrf)|me)$/;
+const AUTH_PATHS = /\/api\/v1\/(auth\/(login|csrf|two-step\/verify)|me)$/;
 
 export type FieldError = { field: string | null; code: string; message: string };
 
@@ -52,11 +52,6 @@ export function onApiEvent(handler: Listener): void {
   listener = handler;
 }
 
-function readCookie(name: string): string | null {
-  const match = document.cookie.split("; ").find((part) => part.startsWith(`${name}=`));
-  return match ? decodeURIComponent(match.slice(name.length + 1)) : null;
-}
-
 let csrfToken: string | null = null;
 
 /** Test hook: forget the cached token. */
@@ -69,12 +64,13 @@ async function freshCsrfToken(): Promise<string> {
     credentials: "same-origin",
   });
   const body = (await response.json()) as { csrf_token?: string };
-  csrfToken = readCookie("csrftoken") ?? body.csrf_token ?? "";
+  csrfToken = body.csrf_token ?? "";
   return csrfToken;
 }
 
+// The CSRF cookie is HttpOnly: the token only comes from GET auth/csrf and is kept in memory.
 async function csrf(): Promise<string> {
-  return readCookie("csrftoken") ?? csrfToken ?? (await freshCsrfToken());
+  return csrfToken ?? (await freshCsrfToken());
 }
 
 async function errorCode(response: Response): Promise<string> {
@@ -97,6 +93,10 @@ export async function apiFetch(input: RequestInfo | URL, init?: RequestInit): Pr
   let response = await send(unsafe ? await csrf() : null);
   if (unsafe && response.status === 403 && (await errorCode(response)) === "CSRF_FAILED") {
     response = await send(await freshCsrfToken());
+  }
+  // Signing in or out rotates the CSRF secret: forget the token so the next call asks for a new one.
+  if (unsafe && response.ok && /\/api\/v1\/auth\//.test(new URL(original.url).pathname)) {
+    csrfToken = null;
   }
   if (response.status === 426 || response.status === 503) {
     listener({ status: response.status, code: await errorCode(response) });

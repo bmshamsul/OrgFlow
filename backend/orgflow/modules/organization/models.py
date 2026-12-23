@@ -26,6 +26,8 @@ class Organization(BaseModel):
     timezone = models.CharField(max_length=64, default="UTC")  # IANA name
     language = models.CharField(max_length=16, default="en")
     weekly_off_days = models.JSONField(default=list, blank=True)  # subset of WEEKDAYS
+    # Holders of a sensitive level must use two-step sign-in (only an Owner changes it).
+    require_two_step = models.BooleanField(default=False, db_default=False)
 
     class Meta:
         constraints = [

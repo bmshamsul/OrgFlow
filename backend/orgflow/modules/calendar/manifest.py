@@ -20,14 +20,19 @@ MANIFEST = ModuleManifest(
     ),
     permissions=(
         PermissionSpec(
-            "calendar.event.create", "Make events on your own calendar and invite people to them."
+            "calendar.event.create",
+            "Make events on your own calendar and invite people to them.",
+            label="Make own events",
         ),
         PermissionSpec(
-            "calendar.organization.manage", "Make and change events on the organization calendar."
+            "calendar.organization.manage",
+            "Make and change events on the company calendar.",
+            label="Manage the company calendar",
         ),
         PermissionSpec(
             "calendar.department.manage",
-            "Make and change events on the calendars of the departments in scope.",
+            "Make and change events on the calendars of the departments in reach.",
+            label="Manage department calendars",
         ),
     ),
 )

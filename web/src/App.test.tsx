@@ -332,7 +332,26 @@ describe("accounts", () => {
         ...ADMIN,
         permissions: { ...ADMIN.permissions, "accounts.role.manage": ["organization"] },
       }),
-      http.get("*/api/v1/permissions", () => HttpResponse.json({ count: 0, results: [] })),
+      http.get("*/api/v1/permissions", () =>
+        HttpResponse.json({
+          count: 1,
+          results: [
+            {
+              code: "accounts.user.view",
+              module: "accounts",
+              module_label: "User accounts",
+              label: "See sign-in accounts",
+              description: "See the list of sign-in accounts and their status.",
+              category: "management",
+              sensitive: false,
+              organization_only: false,
+              allowed_scopes: ["own", "reports", "department", "branch", "organization"],
+              group: "User accounts",
+              order: 1,
+            },
+          ],
+        }),
+      ),
       http.get("*/api/v1/roles/:id", () =>
         HttpResponse.json({
           id: "r1",
@@ -347,7 +366,9 @@ describe("accounts", () => {
     );
     renderApp("/roles/r1");
     expect(await screen.findByText(/built in and managed by OrgFlow/)).toBeTruthy();
-    const view = screen.getByLabelText("View accounts") as HTMLInputElement;
+    const view = (await screen.findByLabelText("See sign-in accounts", {
+      selector: "input",
+    })) as HTMLInputElement;
     expect(view.checked).toBe(true);
     expect(view.disabled).toBe(true);
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();

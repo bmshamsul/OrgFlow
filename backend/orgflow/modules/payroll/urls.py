@@ -9,6 +9,17 @@ urlpatterns = [
         api.ComponentDetailView.as_view(),
         name="payroll-component",
     ),
+    path("payroll/settings", api.PayrollSettingsView.as_view(), name="payroll-settings"),
+    path(
+        "payroll/settings/overtime-rules",
+        api.OvertimeRuleListView.as_view(),
+        name="payroll-overtime-rules",
+    ),
+    path(
+        "payroll/settings/overtime-rules/<str:rule_id>",
+        api.OvertimeRuleDetailView.as_view(),
+        name="payroll-overtime-rule",
+    ),
     path("payroll/structures", api.StructureListView.as_view(), name="payroll-structures"),
     path(
         "payroll/structures/<str:structure_id>",
@@ -20,6 +31,24 @@ urlpatterns = [
         "payroll/employees/<str:employee_id>/salary",
         api.EmployeeSalaryView.as_view(),
         name="payroll-employee-salary",
+    ),
+    path(
+        "payroll/salary-changes", api.SalaryChangeListView.as_view(), name="payroll-salary-changes"
+    ),
+    path(
+        "payroll/salary-changes/<str:change_id>/approve",
+        api.SalaryChangeApproveView.as_view(),
+        name="payroll-salary-change-approve",
+    ),
+    path(
+        "payroll/salary-changes/<str:change_id>/reject",
+        api.SalaryChangeRejectView.as_view(),
+        name="payroll-salary-change-reject",
+    ),
+    path(
+        "payroll/salary-changes/<str:change_id>/cancel",
+        api.SalaryChangeCancelView.as_view(),
+        name="payroll-salary-change-cancel",
     ),
     path(
         "payroll/employees/<str:employee_id>/payslips",

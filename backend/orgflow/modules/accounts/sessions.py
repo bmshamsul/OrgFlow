@@ -12,6 +12,7 @@ from django.db import transaction
 from orgflow.common import clock
 from orgflow.common.errors import AuthenticationError
 from orgflow.common.request_context import current_client_ip
+from orgflow.modules.accounts import twostep
 from orgflow.modules.accounts.models import AuthSession, AuthToken, User
 from orgflow.modules.accounts.tokens import digest, new_secret
 from orgflow.modules.audit.interface import Actor, record
@@ -66,6 +67,7 @@ def start_web_session(user: User, *, user_agent: str = "") -> WebLogin:
         idle_expires_at=now + _seconds("ORGFLOW_WEB_IDLE_SECONDS"),
         absolute_expires_at=now + _seconds("ORGFLOW_WEB_ABSOLUTE_SECONDS"),
     )
+    twostep.flag_session(session)
     return WebLogin(session=session, cookie_value=value)
 
 
@@ -103,6 +105,7 @@ def start_token_family(user: User, *, device_label: str = "", user_agent: str = 
         last_seen_at=now,
         absolute_expires_at=now + _seconds("ORGFLOW_MOBILE_ABSOLUTE_SECONDS"),
     )
+    twostep.flag_session(session)
     return _issue(session, now)
 
 

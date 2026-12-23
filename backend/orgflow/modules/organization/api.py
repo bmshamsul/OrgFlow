@@ -3,6 +3,7 @@
 import uuid
 from typing import Any
 
+from django.db import transaction
 from django.http import HttpResponse
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema, inline_serializer
@@ -24,9 +25,23 @@ from orgflow.common.api import (
 )
 from orgflow.common.errors import NotFound, PermissionDenied, ValidationFailed
 from orgflow.common.schema import error_response
-from orgflow.modules.accounts.interface import actor, has, in_scope_or_404, require_all, scope
-from orgflow.modules.modules.interface import AUTHENTICATED, DeclaredAPIView, RequiresPermission
-from orgflow.modules.organization import department_report, services
+from orgflow.modules.accounts.interface import (
+    acting_user,
+    actor,
+    apply_two_step_policy,
+    has,
+    holds_owner,
+    in_scope_or_404,
+    require_all,
+    scope,
+)
+from orgflow.modules.modules.interface import (
+    AUTHENTICATED,
+    DeclaredAPIView,
+    RequiresPermission,
+    contributing_permissions,
+)
+from orgflow.modules.organization import department_report, overview, services
 from orgflow.modules.organization.models import Branch, Department, Organization
 from orgflow.modules.organization.reference import reference
 from orgflow.modules.organization.selectors import branches, departments
@@ -52,12 +67,13 @@ def organization_body(o: Organization) -> dict[str, Any]:
         "timezone": o.timezone,
         "language": o.language,
         "weekly_off_days": o.weekly_off_days,
+        "require_two_step": o.require_two_step,
         "updated_at": o.updated_at,
     }
 
 
-def department_body(d: Department) -> dict[str, Any]:
-    return {
+def department_body(d: Department, *, can_manage: bool | None = None) -> dict[str, Any]:
+    data: dict[str, Any] = {
         "id": d.pk,
         "name": d.name,
         "code": d.code,
@@ -66,10 +82,13 @@ def department_body(d: Department) -> dict[str, Any]:
         "head_id": d.head_id,
         "is_active": d.is_active,
     }
+    if can_manage is not None:
+        data["can_manage"] = can_manage
+    return data
 
 
-def branch_body(b: Branch) -> dict[str, Any]:
-    return {
+def branch_body(b: Branch, *, can_manage: bool | None = None) -> dict[str, Any]:
+    data: dict[str, Any] = {
         "id": b.pk,
         "name": b.name,
         "code": b.code,
@@ -80,6 +99,23 @@ def branch_body(b: Branch) -> dict[str, Any]:
         "head_id": b.head_id,
         "is_active": b.is_active,
     }
+    if can_manage is not None:
+        data["can_manage"] = can_manage
+    return data
+
+
+def _may_manage_department(request: Request, d: Department) -> bool:
+    """The same test as ``_department_or_404(manage=True)``: inactive departments are reached
+    through their parent (or the whole organization for a top-level one)."""
+    allowed = scope(request, MANAGE_DEPARTMENT)
+    reach = d.pk if d.is_active else d.parent_id
+    return allowed.all or (reach is not None and allowed.contains_department(reach))
+
+
+def _may_manage_branch(request: Request, b: Branch) -> bool:
+    """The same test as ``_branch_or_404(manage=True)``."""
+    allowed = scope(request, MANAGE_BRANCH)
+    return allowed.all or (b.is_active and allowed.contains_branch(b.pk))
 
 
 _Organization = inline_serializer(
@@ -97,6 +133,7 @@ _Organization = inline_serializer(
         "timezone": serializers.CharField(),
         "language": serializers.CharField(),
         "weekly_off_days": serializers.ListField(child=serializers.CharField()),
+        "require_two_step": serializers.BooleanField(),
         "updated_at": serializers.DateTimeField(),
     },
 )
@@ -115,6 +152,7 @@ _OrganizationUpdate = inline_serializer(
             "timezone": serializers.CharField(required=False),
             "language": serializers.CharField(required=False),
             "weekly_off_days": serializers.ListField(child=serializers.CharField(), required=False),
+            "require_two_step": serializers.BooleanField(required=False),
         }
     ),
 )
@@ -128,6 +166,9 @@ _Department = inline_serializer(
         "parent_id": serializers.UUIDField(allow_null=True),
         "head_id": serializers.UUIDField(allow_null=True),
         "is_active": serializers.BooleanField(),
+        "can_manage": serializers.BooleanField(
+            required=False, help_text="The caller may edit, deactivate or reactivate this record."
+        ),
     },
 )
 _DepartmentWrite = inline_serializer(
@@ -152,6 +193,9 @@ _Branch = inline_serializer(
         "phone": serializers.CharField(),
         "head_id": serializers.UUIDField(allow_null=True),
         "is_active": serializers.BooleanField(),
+        "can_manage": serializers.BooleanField(
+            required=False, help_text="The caller may edit, deactivate or reactivate this record."
+        ),
     },
 )
 _BranchWrite = inline_serializer(
@@ -248,7 +292,13 @@ class OrganizationView(_OrgView):
         data = body(request)
         if set(data) & set(services.SETTINGS_FIELDS):
             require_all(request, "organization.settings.manage")
-        return Response(organization_body(services.update_organization(data, actor=actor(request))))
+        if "require_two_step" in data and not holds_owner(acting_user(request)):
+            raise PermissionDenied("Only an Owner can change the two-step sign-in policy.")
+        with transaction.atomic():
+            updated = services.update_organization(data, actor=actor(request))
+            if "require_two_step" in data:
+                apply_two_step_policy()
+        return Response(organization_body(updated))
 
 
 # --- departments --------------------------------------------------------------------------------
@@ -352,7 +402,12 @@ class DepartmentListView(_OrgView):
                 if params["parent"]
                 else queryset.filter(parent__isnull=True)
             )
-        return page(request, self, queryset, department_body)
+        return page(
+            request,
+            self,
+            queryset,
+            lambda d: department_body(d, can_manage=_may_manage_department(request, d)),
+        )
 
     @extend_schema(
         operation_id="departmentsCreate",
@@ -379,7 +434,8 @@ class DepartmentDetailView(_OrgView):
         responses={200: _Department, 404: error_response("NOT_FOUND")},
     )
     def get(self, request: Request, department_id: str) -> Response:
-        return Response(department_body(_department_or_404(request, department_id, manage=False)))
+        found = _department_or_404(request, department_id, manage=False)
+        return Response(department_body(found, can_manage=_may_manage_department(request, found)))
 
     @extend_schema(
         operation_id="departmentsUpdate",
@@ -472,7 +528,7 @@ class BranchListView(_OrgView):
             request,
             self,
             branches(include_inactive=include_inactive).order_by("name", "id"),
-            branch_body,
+            lambda b: branch_body(b, can_manage=_may_manage_branch(request, b)),
         )
 
     @extend_schema(
@@ -499,7 +555,8 @@ class BranchDetailView(_OrgView):
         responses={200: _Branch, 404: error_response("NOT_FOUND")},
     )
     def get(self, request: Request, branch_id: str) -> Response:
-        return Response(branch_body(_branch_or_404(request, branch_id, manage=False)))
+        found = _branch_or_404(request, branch_id, manage=False)
+        return Response(branch_body(found, can_manage=_may_manage_branch(request, found)))
 
     @extend_schema(
         operation_id="branchesUpdate",
@@ -670,3 +727,141 @@ class DepartmentReportExportView(_ReportView):
         response["Content-Disposition"] = f'attachment; filename="department-{report["month"]}.csv"'
         response["X-Content-Type-Options"] = "nosniff"
         return response
+
+
+# --- company overview ---------------------------------------------------------------------------
+
+_OverviewCard = inline_serializer(
+    "OverviewCard",
+    {
+        "key": serializers.CharField(),
+        "label": serializers.CharField(),
+        "value": serializers.CharField(allow_null=True, help_text="A number (decimal as text)."),
+        "unit": serializers.CharField(help_text="count, percent or money."),
+        "currency": serializers.CharField(),
+        "previous": serializers.CharField(allow_null=True),
+        "change": serializers.CharField(allow_null=True, help_text="value minus previous."),
+        "change_percent": serializers.CharField(allow_null=True),
+        "of": serializers.CharField(allow_null=True, help_text="The total the value is part of."),
+        "good": serializers.ChoiceField(choices=["up", "down", "none"]),
+        "trend": serializers.ListField(
+            child=serializers.CharField(allow_null=True),
+            allow_null=True,
+            help_text="Twelve monthly values, oldest first; null when the measure has no history.",
+        ),
+        "link": serializers.CharField(help_text="The detailed report, with the same filters."),
+    },
+)
+_OverviewSeries = inline_serializer(
+    "OverviewSeries",
+    {
+        "name": serializers.CharField(),
+        "values": serializers.ListField(child=serializers.FloatField(allow_null=True)),
+    },
+)
+_OverviewChart = inline_serializer(
+    "OverviewChart",
+    {
+        "type": serializers.ChoiceField(
+            choices=["bars", "stacked_bars", "columns", "line", "paired_bars"]
+        ),
+        "unit": serializers.CharField(help_text="count, percent or money."),
+        "currency": serializers.CharField(),
+        "categories": serializers.ListField(child=serializers.CharField()),
+        "series": _OverviewSeries.__class__(many=True),
+    },
+)
+_OverviewSection = inline_serializer(
+    "OverviewSection",
+    {
+        "id": serializers.CharField(),
+        "key": serializers.ChoiceField(choices=["people", "time", "money", "sales", "work"]),
+        "title": serializers.CharField(),
+        "chart": _OverviewChart,
+        "sentence": serializers.CharField(),
+        "link": serializers.CharField(),
+    },
+)
+_OverviewFilter = inline_serializer(
+    "OverviewFilter", {"id": serializers.UUIDField(), "name": serializers.CharField()}
+)
+_Overview = inline_serializer(
+    "CompanyOverview",
+    {
+        "period": inline_serializer(
+            "OverviewPeriod",
+            {
+                "key": serializers.ChoiceField(choices=["month", "quarter", "year", "custom"]),
+                "label": serializers.CharField(),
+                "from": serializers.DateField(),
+                "to": serializers.DateField(),
+            },
+        ),
+        "previous_period": inline_serializer(
+            "OverviewPreviousPeriod",
+            {"from": serializers.DateField(), "to": serializers.DateField()},
+        ),
+        "filters_applied": inline_serializer(
+            "OverviewFilters",
+            {
+                "branch": _OverviewFilter.__class__(allow_null=True),
+                "department": _OverviewFilter.__class__(allow_null=True),
+            },
+        ),
+        "filter_choices": inline_serializer(
+            "OverviewFilterChoices",
+            {
+                "branches": _OverviewFilter.__class__(many=True),
+                "departments": inline_serializer(
+                    "OverviewDepartmentChoice",
+                    {
+                        "id": serializers.UUIDField(),
+                        "name": serializers.CharField(),
+                        "parent_id": serializers.UUIDField(allow_null=True),
+                    },
+                ).__class__(many=True),
+            },
+        ),
+        "cards": _OverviewCard.__class__(many=True),
+        "sections": _OverviewSection.__class__(many=True),
+        "unavailable": serializers.ListField(child=serializers.CharField()),
+    },
+)
+
+
+class CompanyOverviewView(_OrgView):
+    """Key figures and charts for leadership. Open to anyone who holds a report or overview right
+    of a module that is on; what each module adds follows that module's own right and scope."""
+
+    access = AUTHENTICATED
+
+    @extend_schema(
+        operation_id="companyOverview",
+        summary="Company overview: key figures with change and trend, and charts with a sentence",
+        parameters=params(
+            ("period", str, "month, quarter or year (default month)"),
+            ("from", str, "Start date YYYY-MM-DD (use with to; replaces period)"),
+            ("to", str, "End date YYYY-MM-DD"),
+            ("branch", str, "Only this office"),
+            ("department", str, "Only this department and the ones below it"),
+        ),
+        responses={
+            200: _Overview,
+            400: error_response("INVALID_FILTER"),
+            403: error_response("PERMISSION_DENIED"),
+            404: error_response("NOT_FOUND"),
+        },
+    )
+    def get(self, request: Request) -> Response:
+        found = query(request, {"period", "from", "to", "branch", "department"})
+        if not contributing_permissions(request.user):
+            raise PermissionDenied("You cannot open the company overview.")
+        branch_id = uuid_param(found, "branch")
+        department_id = uuid_param(found, "department")
+        return Response(
+            plain(
+                overview.build(
+                    request.user, found, branch_id=branch_id, department_id=department_id
+                )
+            )
+        )

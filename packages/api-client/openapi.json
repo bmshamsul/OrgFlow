@@ -3941,6 +3941,16 @@
                         },
                         "description": "Signed in"
                     },
+                    "202": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TwoStepChallenge"
+                                }
+                            }
+                        },
+                        "description": "Second step required: send auth/two-step/verify"
+                    },
                     "401": {
                         "content": {
                             "application/json": {
@@ -4197,6 +4207,16 @@
                         },
                         "description": ""
                     },
+                    "202": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TwoStepChallenge"
+                                }
+                            }
+                        },
+                        "description": "Second step required: send auth/two-step/verify"
+                    },
                     "401": {
                         "content": {
                             "application/json": {
@@ -4261,6 +4281,329 @@
                             }
                         },
                         "description": "NOT_AUTHENTICATED or SESSION_REVOKED"
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.auth",
+                "x-orgflow-access": "public"
+            }
+        },
+        "/api/v1/auth/two-step": {
+            "get": {
+                "operationId": "twoStepStatus",
+                "description": "Acts on the signed-in person's own account; usable while the setup is still pending.",
+                "summary": "Two-step sign-in status",
+                "tags": [
+                    "auth"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TwoStepStatus"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.auth",
+                "x-orgflow-access": "authenticated"
+            }
+        },
+        "/api/v1/auth/two-step/confirm": {
+            "post": {
+                "operationId": "twoStepConfirm",
+                "description": "Acts on the signed-in person's own account; usable while the setup is still pending.",
+                "summary": "Check the first code, switch two-step on and return the recovery codes (once)",
+                "tags": [
+                    "auth"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TwoStepConfirm"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TwoStepRecoveryCodes"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR (wrong code)"
+                    },
+                    "429": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "RATE_LIMITED"
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.auth",
+                "x-orgflow-access": "authenticated"
+            }
+        },
+        "/api/v1/auth/two-step/disable": {
+            "post": {
+                "operationId": "twoStepDisable",
+                "description": "Acts on the signed-in person's own account; usable while the setup is still pending.",
+                "summary": "Switch two-step off (needs the password and a code or a recovery code)",
+                "tags": [
+                    "auth"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TwoStepDisable"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR (wrong password or code)"
+                    },
+                    "429": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "RATE_LIMITED"
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.auth",
+                "x-orgflow-access": "authenticated"
+            }
+        },
+        "/api/v1/auth/two-step/recovery-codes": {
+            "post": {
+                "operationId": "twoStepRecoveryCodes",
+                "description": "Acts on the signed-in person's own account; usable while the setup is still pending.",
+                "summary": "Make ten new recovery codes (the old ones stop working)",
+                "tags": [
+                    "auth"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TwoStepRenew"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TwoStepRecoveryCodes"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR (wrong password or code)"
+                    },
+                    "429": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "RATE_LIMITED"
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.auth",
+                "x-orgflow-access": "authenticated"
+            }
+        },
+        "/api/v1/auth/two-step/start": {
+            "post": {
+                "operationId": "twoStepStart",
+                "description": "Acts on the signed-in person's own account; usable while the setup is still pending.",
+                "summary": "Start the setup: a new key and its otpauth address (replaces an unfinished one)",
+                "tags": [
+                    "auth"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TwoStepSetup"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "STATE_INVALID (already on)"
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.auth",
+                "x-orgflow-access": "authenticated"
+            }
+        },
+        "/api/v1/auth/two-step/verify": {
+            "post": {
+                "operationId": "twoStepVerify",
+                "description": "The second sign-in step. The challenge decides the client type, so the same route finishes\na web session (cookie, CSRF required) or issues the mobile tokens.",
+                "summary": "Finish a sign-in with a code or a recovery code",
+                "tags": [
+                    "auth"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TwoStepVerify"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TwoStepVerified"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "INVALID_TWO_STEP_CODE or TWO_STEP_CHALLENGE_INVALID"
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "CSRF_FAILED"
+                    },
+                    "429": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "RATE_LIMITED"
                     }
                 },
                 "x-orgflow-module": "accounts",
@@ -19404,7 +19747,7 @@
             "post": {
                 "operationId": "payrollEmployeeSalaryAssign",
                 "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
-                "summary": "Give an employee a salary from a date (the open one ends the day before)",
+                "summary": "Ask for a salary from a date; a second person approves it before it counts",
                 "parameters": [
                     {
                         "in": "path",
@@ -19437,11 +19780,11 @@
                     }
                 ],
                 "responses": {
-                    "201": {
+                    "202": {
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/PayrollSalary"
+                                    "$ref": "#/components/schemas/PayrollSalaryChange"
                                 }
                             }
                         },
@@ -19457,6 +19800,16 @@
                         },
                         "description": "VALIDATION_ERROR"
                     },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "OWN_SALARY"
+                    },
                     "404": {
                         "content": {
                             "application/json": {
@@ -19466,6 +19819,16 @@
                             }
                         },
                         "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "CONFLICT"
                     }
                 },
                 "x-orgflow-module": "payroll",
@@ -21769,6 +22132,579 @@
                 "x-orgflow-access": "permission:payroll.salary.view"
             }
         },
+        "/api/v1/payroll/salary-changes": {
+            "get": {
+                "operationId": "payrollSalaryChangesList",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Salary changes you asked for, or may approve or see",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "employee",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Employee ID"
+                    },
+                    {
+                        "in": "query",
+                        "name": "mine",
+                        "schema": {
+                            "type": "boolean"
+                        },
+                        "description": "Only the changes you asked for"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page number"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page_size",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page size (max 100)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "status",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "pending (default), approved, rejected, cancelled or all"
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollSalaryChangePage"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "authenticated"
+            }
+        },
+        "/api/v1/payroll/salary-changes/{change_id}/approve": {
+            "post": {
+                "operationId": "payrollSalaryChangesApprove",
+                "description": "Shared plumbing: the change is looked up inside the caller's approval scope (404 outside).",
+                "summary": "Approve a salary change (applies it)",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "change_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PayrollSalaryDecision"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollSalaryChange"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "OWN_SALARY"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "SAME_PERSON or STATE_INVALID"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "permission:payroll.salary.approve"
+            }
+        },
+        "/api/v1/payroll/salary-changes/{change_id}/cancel": {
+            "post": {
+                "operationId": "payrollSalaryChangesCancel",
+                "description": "Shared plumbing: the change is looked up inside the caller's approval scope (404 outside).",
+                "summary": "Withdraw a salary change you asked for",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "change_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollSalaryChange"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "STATE_INVALID"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "authenticated"
+            }
+        },
+        "/api/v1/payroll/salary-changes/{change_id}/reject": {
+            "post": {
+                "operationId": "payrollSalaryChangesReject",
+                "description": "Shared plumbing: the change is looked up inside the caller's approval scope (404 outside).",
+                "summary": "Reject a salary change (a note is required)",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "change_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PayrollSalaryDecision"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollSalaryChange"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "SAME_PERSON or STATE_INVALID"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "permission:payroll.salary.approve"
+            }
+        },
+        "/api/v1/payroll/settings": {
+            "get": {
+                "operationId": "payrollSettingsGet",
+                "description": "Company-wide payroll settings: how overtime is paid and the rules per job title.",
+                "summary": "Payroll settings (how overtime is paid)",
+                "tags": [
+                    "payroll"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollSettings"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "PERMISSION_DENIED"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "authenticated"
+            },
+            "put": {
+                "operationId": "payrollSettingsUpdate",
+                "description": "Company-wide payroll settings: how overtime is paid and the rules per job title.",
+                "summary": "Change how overtime is paid",
+                "tags": [
+                    "payroll"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PayrollSettingsWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollSettings"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "permission:payroll.component.manage"
+            }
+        },
+        "/api/v1/payroll/settings/overtime-rules": {
+            "post": {
+                "operationId": "payrollOvertimeRulesCreate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Add an overtime rule for a job title",
+                "tags": [
+                    "payroll"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PayrollOvertimeRuleWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollOvertimeRule"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "CONFLICT"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "permission:payroll.component.manage"
+            }
+        },
+        "/api/v1/payroll/settings/overtime-rules/{rule_id}": {
+            "patch": {
+                "operationId": "payrollOvertimeRulesUpdate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Change an overtime rule",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "rule_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedPayrollOvertimeRuleWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollOvertimeRule"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "CONFLICT"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "permission:payroll.component.manage"
+            },
+            "delete": {
+                "operationId": "payrollOvertimeRulesDelete",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Remove an overtime rule",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "rule_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "permission:payroll.component.manage"
+            }
+        },
         "/api/v1/payroll/structures": {
             "get": {
                 "operationId": "payrollStructuresList",
@@ -24045,6 +24981,110 @@
                 "x-orgflow-access": "permission:people.report.view"
             }
         },
+        "/api/v1/reports/overview": {
+            "get": {
+                "operationId": "companyOverview",
+                "description": "Key figures and charts for leadership. Open to anyone who holds a report or overview right\nof a module that is on; what each module adds follows that module's own right and scope.",
+                "summary": "Company overview: key figures with change and trend, and charts with a sentence",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "branch",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Only this office"
+                    },
+                    {
+                        "in": "query",
+                        "name": "department",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Only this department and the ones below it"
+                    },
+                    {
+                        "in": "query",
+                        "name": "from",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Start date YYYY-MM-DD (use with to; replaces period)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "period",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "month, quarter or year (default month)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "to",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "End date YYYY-MM-DD"
+                    }
+                ],
+                "tags": [
+                    "reports"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CompanyOverview"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "INVALID_FILTER"
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "PERMISSION_DENIED"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "organization",
+                "x-orgflow-access": "authenticated"
+            }
+        },
         "/api/v1/requisitions": {
             "get": {
                 "operationId": "requisitionsList",
@@ -26180,6 +27220,78 @@
                 "x-orgflow-access": "permission:accounts.role.manage"
             }
         },
+        "/api/v1/roles/{role_id}/copy": {
+            "post": {
+                "operationId": "rolesCopy",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Copy an access level",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "role_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "roles"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RoleCopy"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Role"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "OWNER_REQUIRED"
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.roles",
+                "x-orgflow-access": "permission:accounts.role.manage"
+            }
+        },
         "/api/v1/roles/{role_id}/deactivate": {
             "post": {
                 "operationId": "rolesDeactivate",
@@ -26223,6 +27335,65 @@
                 "x-orgflow-access": "permission:accounts.role.manage"
             }
         },
+        "/api/v1/roles/{role_id}/holders": {
+            "get": {
+                "operationId": "rolesHolders",
+                "description": "The people who hold an access level. A person's employee details (code, office,\ndepartment) are shown only to a viewer whose employee-directory scope reaches that person.",
+                "summary": "People with this access level",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page number"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page_size",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page size (max 100)"
+                    },
+                    {
+                        "in": "path",
+                        "name": "role_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "roles"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RoleHolderPage"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.roles",
+                "x-orgflow-access": "permission:accounts.role.view"
+            }
+        },
         "/api/v1/roles/{role_id}/reactivate": {
             "post": {
                 "operationId": "rolesReactivate",
@@ -26264,6 +27435,102 @@
                 "x-orgflow-module": "accounts",
                 "x-orgflow-feature": "accounts.roles",
                 "x-orgflow-access": "permission:accounts.role.manage"
+            }
+        },
+        "/api/v1/roles/from-template": {
+            "post": {
+                "operationId": "rolesFromTemplate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Create an access level from a ready-made one",
+                "tags": [
+                    "roles"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RoleFromTemplate"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Role"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "OWNER_REQUIRED"
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.roles",
+                "x-orgflow-access": "permission:accounts.role.manage"
+            }
+        },
+        "/api/v1/roles/templates": {
+            "get": {
+                "operationId": "roleTemplatesList",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Ready-made access levels",
+                "tags": [
+                    "roles"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RoleTemplateList"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.roles",
+                "x-orgflow-access": "permission:accounts.role.view"
             }
         },
         "/api/v1/sales/invoices": {
@@ -31751,6 +33018,49 @@
                 "x-orgflow-access": "permission:accounts.user.update"
             }
         },
+        "/api/v1/users/{user_id}/access-overview": {
+            "get": {
+                "operationId": "usersAccessOverview",
+                "description": "Every right a person holds, with the levels it comes from (access step 3).",
+                "summary": "Everything a person can do, and where each right comes from",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "user_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "users"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AccessOverview"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.roles",
+                "x-orgflow-access": "permission:accounts.role.view"
+            }
+        },
         "/api/v1/users/{user_id}/activate": {
             "post": {
                 "operationId": "usersActivate",
@@ -32036,10 +33346,148 @@
                 "x-orgflow-feature": "accounts.users",
                 "x-orgflow-access": "permission:accounts.session.revoke"
             }
+        },
+        "/api/v1/users/{user_id}/two-step/reset": {
+            "post": {
+                "operationId": "usersTwoStepReset",
+                "description": "An Owner removes another person's two-step sign-in (lost phone). Nobody else can.",
+                "summary": "Owner only: remove a person's two-step sign-in; their sessions end",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "user_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "users"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "PERMISSION_DENIED"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "accounts",
+                "x-orgflow-feature": "accounts.users",
+                "x-orgflow-access": "authenticated"
+            }
         }
     },
     "components": {
         "schemas": {
+            "AccessLimit": {
+                "type": "object",
+                "properties": {
+                    "kind": {
+                        "type": "string"
+                    },
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "include_descendants": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "id",
+                    "include_descendants",
+                    "kind",
+                    "name"
+                ]
+            },
+            "AccessOverview": {
+                "type": "object",
+                "properties": {
+                    "user_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "permissions": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/HeldPermission"
+                        }
+                    },
+                    "implicit": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ImplicitRight"
+                        }
+                    }
+                },
+                "required": [
+                    "implicit",
+                    "permissions",
+                    "user_id"
+                ]
+            },
+            "AccessSource": {
+                "type": "object",
+                "properties": {
+                    "role_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "role_name": {
+                        "type": "string"
+                    },
+                    "system_key": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "scope": {
+                        "type": "string"
+                    },
+                    "limits": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AccessLimit"
+                        }
+                    }
+                },
+                "required": [
+                    "limits",
+                    "role_id",
+                    "role_name",
+                    "scope",
+                    "system_key"
+                ]
+            },
             "AccessTarget": {
                 "type": "object",
                 "properties": {
@@ -34228,6 +35676,10 @@
                     },
                     "is_active": {
                         "type": "boolean"
+                    },
+                    "can_manage": {
+                        "type": "boolean",
+                        "description": "The caller may edit, deactivate or reactivate this record."
                     }
                 },
                 "required": [
@@ -34974,6 +36426,50 @@
                     "name"
                 ]
             },
+            "CompanyOverview": {
+                "type": "object",
+                "properties": {
+                    "period": {
+                        "$ref": "#/components/schemas/OverviewPeriod"
+                    },
+                    "previous_period": {
+                        "$ref": "#/components/schemas/OverviewPreviousPeriod"
+                    },
+                    "filters_applied": {
+                        "$ref": "#/components/schemas/OverviewFilters"
+                    },
+                    "filter_choices": {
+                        "$ref": "#/components/schemas/OverviewFilterChoices"
+                    },
+                    "cards": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/OverviewCard"
+                        }
+                    },
+                    "sections": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/OverviewSection"
+                        }
+                    },
+                    "unavailable": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "required": [
+                    "cards",
+                    "filter_choices",
+                    "filters_applied",
+                    "period",
+                    "previous_period",
+                    "sections",
+                    "unavailable"
+                ]
+            },
             "Conversation": {
                 "type": "object",
                 "properties": {
@@ -35251,6 +36747,10 @@
                     },
                     "is_active": {
                         "type": "boolean"
+                    },
+                    "can_manage": {
+                        "type": "boolean",
+                        "description": "The caller may edit, deactivate or reactivate this record."
                     }
                 },
                 "required": [
@@ -35840,6 +37340,18 @@
                         "format": "uuid",
                         "nullable": true,
                         "description": "Only for holders of accounts.user.view at organization scope."
+                    },
+                    "can_update": {
+                        "type": "boolean",
+                        "description": "Detail only: the caller may edit this person."
+                    },
+                    "can_transfer": {
+                        "type": "boolean",
+                        "description": "Detail only: the caller may transfer this person."
+                    },
+                    "can_deactivate": {
+                        "type": "boolean",
+                        "description": "Detail only: the caller may deactivate or reactivate this person."
                     }
                 },
                 "required": [
@@ -37145,6 +38657,15 @@
                     }
                 }
             },
+            "GoodEnum": {
+                "enum": [
+                    "up",
+                    "down",
+                    "none"
+                ],
+                "type": "string",
+                "description": "* `up` - up\n* `down` - down\n* `none` - none"
+            },
             "Grant": {
                 "type": "object",
                 "properties": {
@@ -37169,6 +38690,57 @@
                 },
                 "required": [
                     "status"
+                ]
+            },
+            "HeldPermission": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    },
+                    "label": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "module": {
+                        "type": "string"
+                    },
+                    "module_label": {
+                        "type": "string"
+                    },
+                    "sensitive": {
+                        "type": "boolean"
+                    },
+                    "reach": {
+                        "type": "string",
+                        "description": "The widest scope any source gives."
+                    },
+                    "module_enabled": {
+                        "type": "boolean"
+                    },
+                    "sources": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AccessSource"
+                        }
+                    },
+                    "order": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "code",
+                    "description",
+                    "label",
+                    "module",
+                    "module_enabled",
+                    "module_label",
+                    "order",
+                    "reach",
+                    "sensitive",
+                    "sources"
                 ]
             },
             "Holiday": {
@@ -38316,6 +39888,21 @@
                     "values"
                 ]
             },
+            "ImplicitRight": {
+                "type": "object",
+                "properties": {
+                    "key": {
+                        "type": "string"
+                    },
+                    "text": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "key",
+                    "text"
+                ]
+            },
             "JobTitleList": {
                 "type": "object",
                 "properties": {
@@ -39032,6 +40619,9 @@
                     },
                     "files_max_bytes": {
                         "type": "integer"
+                    },
+                    "two_step": {
+                        "$ref": "#/components/schemas/MeTwoStep"
                     }
                 },
                 "required": [
@@ -39042,6 +40632,7 @@
                     "organization",
                     "permissions",
                     "roles",
+                    "two_step",
                     "user"
                 ]
             },
@@ -39115,6 +40706,18 @@
                     "id",
                     "is_system",
                     "name"
+                ]
+            },
+            "MeTwoStep": {
+                "type": "object",
+                "properties": {
+                    "setup_required": {
+                        "type": "boolean",
+                        "description": "The organization requires two-step sign-in and it is not set up."
+                    }
+                },
+                "required": [
+                    "setup_required"
                 ]
             },
             "Message": {
@@ -39839,6 +41442,9 @@
                             "type": "string"
                         }
                     },
+                    "require_two_step": {
+                        "type": "boolean"
+                    },
                     "updated_at": {
                         "type": "string",
                         "format": "date-time"
@@ -39854,6 +41460,7 @@
                     "legal_name",
                     "name",
                     "phone",
+                    "require_two_step",
                     "timezone",
                     "updated_at",
                     "website",
@@ -39958,6 +41565,318 @@
                     "page",
                     "page_size",
                     "results"
+                ]
+            },
+            "OvertimeMethodEnum": {
+                "enum": [
+                    "none",
+                    "basic_ratio",
+                    "fixed"
+                ],
+                "type": "string",
+                "description": "* `none` - none\n* `basic_ratio` - basic_ratio\n* `fixed` - fixed"
+            },
+            "OverviewCard": {
+                "type": "object",
+                "properties": {
+                    "key": {
+                        "type": "string"
+                    },
+                    "label": {
+                        "type": "string"
+                    },
+                    "value": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "A number (decimal as text)."
+                    },
+                    "unit": {
+                        "type": "string",
+                        "description": "count, percent or money."
+                    },
+                    "currency": {
+                        "type": "string"
+                    },
+                    "previous": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "change": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "value minus previous."
+                    },
+                    "change_percent": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "of": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "The total the value is part of."
+                    },
+                    "good": {
+                        "$ref": "#/components/schemas/GoodEnum"
+                    },
+                    "trend": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "nullable": true
+                        },
+                        "nullable": true,
+                        "description": "Twelve monthly values, oldest first; null when the measure has no history."
+                    },
+                    "link": {
+                        "type": "string",
+                        "description": "The detailed report, with the same filters."
+                    }
+                },
+                "required": [
+                    "change",
+                    "change_percent",
+                    "currency",
+                    "good",
+                    "key",
+                    "label",
+                    "link",
+                    "of",
+                    "previous",
+                    "trend",
+                    "unit",
+                    "value"
+                ]
+            },
+            "OverviewChart": {
+                "type": "object",
+                "properties": {
+                    "type": {
+                        "$ref": "#/components/schemas/TypeEnum"
+                    },
+                    "unit": {
+                        "type": "string",
+                        "description": "count, percent or money."
+                    },
+                    "currency": {
+                        "type": "string"
+                    },
+                    "categories": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "series": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/OverviewSeries"
+                        }
+                    }
+                },
+                "required": [
+                    "categories",
+                    "currency",
+                    "series",
+                    "type",
+                    "unit"
+                ]
+            },
+            "OverviewDepartmentChoice": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "parent_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "id",
+                    "name",
+                    "parent_id"
+                ]
+            },
+            "OverviewFilter": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "name"
+                ]
+            },
+            "OverviewFilterChoices": {
+                "type": "object",
+                "properties": {
+                    "branches": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/OverviewFilter"
+                        }
+                    },
+                    "departments": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/OverviewDepartmentChoice"
+                        }
+                    }
+                },
+                "required": [
+                    "branches",
+                    "departments"
+                ]
+            },
+            "OverviewFilters": {
+                "type": "object",
+                "properties": {
+                    "branch": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/OverviewFilter"
+                            }
+                        ],
+                        "nullable": true
+                    },
+                    "department": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/OverviewFilter"
+                            }
+                        ],
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "branch",
+                    "department"
+                ]
+            },
+            "OverviewPeriod": {
+                "type": "object",
+                "properties": {
+                    "key": {
+                        "$ref": "#/components/schemas/OverviewPeriodKeyEnum"
+                    },
+                    "label": {
+                        "type": "string"
+                    },
+                    "from": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "to": {
+                        "type": "string",
+                        "format": "date"
+                    }
+                },
+                "required": [
+                    "from",
+                    "key",
+                    "label",
+                    "to"
+                ]
+            },
+            "OverviewPeriodKeyEnum": {
+                "enum": [
+                    "month",
+                    "quarter",
+                    "year",
+                    "custom"
+                ],
+                "type": "string",
+                "description": "* `month` - month\n* `quarter` - quarter\n* `year` - year\n* `custom` - custom"
+            },
+            "OverviewPreviousPeriod": {
+                "type": "object",
+                "properties": {
+                    "from": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "to": {
+                        "type": "string",
+                        "format": "date"
+                    }
+                },
+                "required": [
+                    "from",
+                    "to"
+                ]
+            },
+            "OverviewSection": {
+                "type": "object",
+                "properties": {
+                    "chart": {
+                        "$ref": "#/components/schemas/OverviewChart"
+                    },
+                    "id": {
+                        "type": "string"
+                    },
+                    "key": {
+                        "$ref": "#/components/schemas/OverviewSectionKeyEnum"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "sentence": {
+                        "type": "string"
+                    },
+                    "link": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "chart",
+                    "id",
+                    "key",
+                    "link",
+                    "sentence",
+                    "title"
+                ]
+            },
+            "OverviewSectionKeyEnum": {
+                "enum": [
+                    "people",
+                    "time",
+                    "money",
+                    "sales",
+                    "work"
+                ],
+                "type": "string",
+                "description": "* `people` - people\n* `time` - time\n* `money` - money\n* `sales` - sales\n* `work` - work"
+            },
+            "OverviewSeries": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "values": {
+                        "type": "array",
+                        "items": {
+                            "type": "number",
+                            "format": "double",
+                            "nullable": true
+                        }
+                    }
+                },
+                "required": [
+                    "name",
+                    "values"
                 ]
             },
             "OwnContact": {
@@ -40741,6 +42660,9 @@
                         "items": {
                             "type": "string"
                         }
+                    },
+                    "require_two_step": {
+                        "type": "boolean"
                     }
                 }
             },
@@ -40807,6 +42729,25 @@
                     },
                     "sheet_name": {
                         "type": "string"
+                    }
+                }
+            },
+            "PatchedPayrollOvertimeRuleWrite": {
+                "type": "object",
+                "properties": {
+                    "job_title": {
+                        "type": "string"
+                    },
+                    "rate": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "multiplier": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "is_active": {
+                        "type": "boolean"
                     }
                 }
             },
@@ -41841,6 +43782,55 @@
                     "rows"
                 ]
             },
+            "PayrollOvertimeRule": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "job_title": {
+                        "type": "string"
+                    },
+                    "rate": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "multiplier": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "is_active": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "id",
+                    "is_active",
+                    "job_title",
+                    "multiplier",
+                    "rate"
+                ]
+            },
+            "PayrollOvertimeRuleWrite": {
+                "type": "object",
+                "properties": {
+                    "job_title": {
+                        "type": "string"
+                    },
+                    "rate": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "multiplier": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "is_active": {
+                        "type": "boolean"
+                    }
+                }
+            },
             "PayrollPayslip": {
                 "type": "object",
                 "properties": {
@@ -42188,6 +44178,111 @@
                     "structure"
                 ]
             },
+            "PayrollSalaryChange": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "employee": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "effective_from": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "reason": {
+                        "type": "string"
+                    },
+                    "requested_by": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "requested_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "decided_by": {
+                        "type": "object",
+                        "additionalProperties": {},
+                        "nullable": true
+                    },
+                    "decided_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "decision_note": {
+                        "type": "string"
+                    },
+                    "current": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "proposed": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "can": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    }
+                },
+                "required": [
+                    "can",
+                    "current",
+                    "decided_at",
+                    "decided_by",
+                    "decision_note",
+                    "effective_from",
+                    "employee",
+                    "id",
+                    "proposed",
+                    "reason",
+                    "requested_at",
+                    "requested_by",
+                    "status"
+                ]
+            },
+            "PayrollSalaryChangePage": {
+                "type": "object",
+                "properties": {
+                    "count": {
+                        "type": "integer"
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "page_size": {
+                        "type": "integer"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PayrollSalaryChange"
+                        }
+                    }
+                },
+                "required": [
+                    "count",
+                    "page",
+                    "page_size",
+                    "results"
+                ]
+            },
+            "PayrollSalaryDecision": {
+                "type": "object",
+                "properties": {
+                    "note": {
+                        "type": "string"
+                    }
+                }
+            },
             "PayrollSalaryPage": {
                 "type": "object",
                 "properties": {
@@ -42246,6 +44341,9 @@
                         "type": "string",
                         "format": "date"
                     },
+                    "reason": {
+                        "type": "string"
+                    },
                     "overrides": {
                         "type": "array",
                         "items": {
@@ -42257,8 +44355,56 @@
                 "required": [
                     "basic",
                     "effective_from",
+                    "reason",
                     "structure_id"
                 ]
+            },
+            "PayrollSettings": {
+                "type": "object",
+                "properties": {
+                    "overtime_method": {
+                        "$ref": "#/components/schemas/OvertimeMethodEnum"
+                    },
+                    "overtime_hours_per_month": {
+                        "type": "integer"
+                    },
+                    "overtime_multiplier": {
+                        "type": "string"
+                    },
+                    "overtime_rate": {
+                        "type": "string"
+                    },
+                    "positions": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PayrollOvertimeRule"
+                        }
+                    }
+                },
+                "required": [
+                    "overtime_hours_per_month",
+                    "overtime_method",
+                    "overtime_multiplier",
+                    "overtime_rate",
+                    "positions"
+                ]
+            },
+            "PayrollSettingsWrite": {
+                "type": "object",
+                "properties": {
+                    "overtime_method": {
+                        "type": "string"
+                    },
+                    "overtime_hours_per_month": {
+                        "type": "integer"
+                    },
+                    "overtime_multiplier": {
+                        "type": "string"
+                    },
+                    "overtime_rate": {
+                        "type": "string"
+                    }
+                }
             },
             "PayrollStructure": {
                 "type": "object",
@@ -42334,13 +44480,40 @@
                     "organization_only": {
                         "type": "boolean",
                         "description": "Only the organization scope may be granted."
+                    },
+                    "label": {
+                        "type": "string",
+                        "description": "Short name shown in the access-level editor."
+                    },
+                    "module_label": {
+                        "type": "string"
+                    },
+                    "allowed_scopes": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "Scopes this right may be granted at."
+                    },
+                    "group": {
+                        "type": "string",
+                        "description": "Group heading (the module's name)."
+                    },
+                    "order": {
+                        "type": "integer",
+                        "description": "Position of the module, then of the right inside it."
                     }
                 },
                 "required": [
+                    "allowed_scopes",
                     "category",
                     "code",
                     "description",
+                    "group",
+                    "label",
                     "module",
+                    "module_label",
+                    "order",
                     "organization_only",
                     "sensitive"
                 ]
@@ -43794,6 +45967,140 @@
                     "results"
                 ]
             },
+            "RoleCopy": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    }
+                }
+            },
+            "RoleFromTemplate": {
+                "type": "object",
+                "properties": {
+                    "template": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "template"
+                ]
+            },
+            "RoleHolder": {
+                "type": "object",
+                "properties": {
+                    "assignment_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "user_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "display_name": {
+                        "type": "string"
+                    },
+                    "email": {
+                        "type": "string",
+                        "format": "email"
+                    },
+                    "is_active": {
+                        "type": "boolean"
+                    },
+                    "employee": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/RoleHolderEmployee"
+                            }
+                        ],
+                        "nullable": true
+                    },
+                    "limits": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AccessLimit"
+                        }
+                    },
+                    "assigned_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "assigned_by": {
+                        "type": "string",
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "assigned_at",
+                    "assigned_by",
+                    "assignment_id",
+                    "display_name",
+                    "email",
+                    "employee",
+                    "is_active",
+                    "limits",
+                    "user_id"
+                ]
+            },
+            "RoleHolderEmployee": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "employee_code": {
+                        "type": "string"
+                    },
+                    "full_name": {
+                        "type": "string"
+                    },
+                    "branch": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "department": {
+                        "type": "string",
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "branch",
+                    "department",
+                    "employee_code",
+                    "full_name",
+                    "id"
+                ]
+            },
+            "RoleHolderPage": {
+                "type": "object",
+                "properties": {
+                    "count": {
+                        "type": "integer"
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "page_size": {
+                        "type": "integer"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/RoleHolder"
+                        }
+                    }
+                },
+                "required": [
+                    "count",
+                    "page",
+                    "page_size",
+                    "results"
+                ]
+            },
             "RolePage": {
                 "type": "object",
                 "properties": {
@@ -43842,6 +46149,56 @@
                     "id",
                     "is_system",
                     "name"
+                ]
+            },
+            "RoleTemplate": {
+                "type": "object",
+                "properties": {
+                    "key": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "grants": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Grant"
+                        }
+                    },
+                    "sensitive": {
+                        "type": "boolean",
+                        "description": "Only an Owner can create it."
+                    },
+                    "exists": {
+                        "type": "boolean",
+                        "description": "A level with this name already exists."
+                    }
+                },
+                "required": [
+                    "description",
+                    "exists",
+                    "grants",
+                    "key",
+                    "name",
+                    "sensitive"
+                ]
+            },
+            "RoleTemplateList": {
+                "type": "object",
+                "properties": {
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/RoleTemplate"
+                        }
+                    }
+                },
+                "required": [
+                    "results"
                 ]
             },
             "RoleWrite": {
@@ -45668,6 +48025,187 @@
                     "password"
                 ]
             },
+            "TwoStepChallenge": {
+                "type": "object",
+                "properties": {
+                    "two_step_required": {
+                        "type": "boolean"
+                    },
+                    "challenge": {
+                        "type": "string"
+                    },
+                    "expires_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "challenge",
+                    "expires_at",
+                    "two_step_required"
+                ]
+            },
+            "TwoStepConfirm": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "code"
+                ]
+            },
+            "TwoStepDisable": {
+                "type": "object",
+                "properties": {
+                    "password": {
+                        "type": "string"
+                    },
+                    "code": {
+                        "type": "string"
+                    },
+                    "recovery_code": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "password"
+                ]
+            },
+            "TwoStepQr": {
+                "type": "object",
+                "properties": {
+                    "size": {
+                        "type": "integer",
+                        "description": "Modules per side, no quiet zone."
+                    },
+                    "rows": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "One string of 0 and 1 per row."
+                    }
+                },
+                "required": [
+                    "rows",
+                    "size"
+                ]
+            },
+            "TwoStepRecoveryCodes": {
+                "type": "object",
+                "properties": {
+                    "recovery_codes": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "required": [
+                    "recovery_codes"
+                ]
+            },
+            "TwoStepRenew": {
+                "type": "object",
+                "properties": {
+                    "password": {
+                        "type": "string"
+                    },
+                    "code": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "code",
+                    "password"
+                ]
+            },
+            "TwoStepSetup": {
+                "type": "object",
+                "properties": {
+                    "secret": {
+                        "type": "string",
+                        "description": "Base32 key, shown once."
+                    },
+                    "uri": {
+                        "type": "string",
+                        "description": "otpauth:// address for authenticator apps."
+                    },
+                    "qr": {
+                        "$ref": "#/components/schemas/TwoStepQr"
+                    }
+                },
+                "required": [
+                    "qr",
+                    "secret",
+                    "uri"
+                ]
+            },
+            "TwoStepStatus": {
+                "type": "object",
+                "properties": {
+                    "enabled": {
+                        "type": "boolean"
+                    },
+                    "enabled_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "recovery_codes_left": {
+                        "type": "integer"
+                    },
+                    "setup_required": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "enabled",
+                    "enabled_at",
+                    "recovery_codes_left",
+                    "setup_required"
+                ]
+            },
+            "TwoStepVerified": {
+                "oneOf": [
+                    {
+                        "$ref": "#/components/schemas/UserSummary"
+                    },
+                    {
+                        "$ref": "#/components/schemas/TokenPair"
+                    }
+                ]
+            },
+            "TwoStepVerify": {
+                "type": "object",
+                "properties": {
+                    "challenge": {
+                        "type": "string"
+                    },
+                    "code": {
+                        "type": "string"
+                    },
+                    "recovery_code": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "challenge"
+                ]
+            },
+            "TypeEnum": {
+                "enum": [
+                    "bars",
+                    "stacked_bars",
+                    "columns",
+                    "line",
+                    "paired_bars"
+                ],
+                "type": "string",
+                "description": "* `bars` - bars\n* `stacked_bars` - stacked_bars\n* `columns` - columns\n* `line` - line\n* `paired_bars` - paired_bars"
+            },
             "UnitEnum": {
                 "enum": [
                     "count",
@@ -45820,6 +48358,10 @@
                     "created_at": {
                         "type": "string",
                         "format": "date-time"
+                    },
+                    "can_manage": {
+                        "type": "boolean",
+                        "description": "Single-account responses: the Owner, sensitive-level and Administrator rules would let the caller reset the password, sign out or deactivate this account."
                     }
                 },
                 "required": [

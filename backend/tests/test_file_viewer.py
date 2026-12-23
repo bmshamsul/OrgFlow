@@ -307,3 +307,45 @@ def test_the_access_editor_accepts_open_only(cw: CommWorld) -> None:
     )
     assert response.status_code == 200
     assert response.json()["entries"][0]["level"] == "view_only"
+
+
+# --- the CSP of the view route (security review 2026-12-23, N5) ---------------------------------
+
+
+def test_only_pdf_gets_the_relaxed_policy_and_every_other_type_is_sandboxed() -> None:
+    import io
+    from types import SimpleNamespace
+    from typing import cast
+
+    from django.test import RequestFactory
+
+    from orgflow.common.preview import PREVIEW_TYPES
+    from orgflow.modules.files import viewing
+
+    class FakeDownload:
+        def __init__(self, content_type: str) -> None:
+            self.file = SimpleNamespace(content_type=content_type, original_name="x.bin")
+
+        def open(self) -> Any:
+            class Handle(io.BytesIO):
+                def fileno(self) -> int:  # unused: size comes from the patched helper
+                    return 0
+
+            return Handle(b"0123456789")
+
+    request = RequestFactory().get("/view")
+    original = viewing._size_of
+    viewing._size_of = lambda download: 10
+    try:
+        for kind in sorted(PREVIEW_TYPES):
+            response = viewing.view_response(
+                request, cast(Any, FakeDownload(kind)), SimpleNamespace()
+            )
+            policy = response["Content-Security-Policy"]
+            assert "frame-ancestors 'self'" in policy and "default-src 'none'" in policy
+            if kind == "application/pdf":
+                assert policy == viewing._PDF_POLICY and "sandbox" not in policy
+            else:
+                assert policy == viewing._MEDIA_POLICY and "sandbox" in policy, kind
+    finally:
+        viewing._size_of = original

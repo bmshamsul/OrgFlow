@@ -49,3 +49,15 @@ class TasksConfig(AppConfig):
             feature="tasks.tasks",
             order=70,
         )
+
+        from orgflow.modules.modules.interface import register_overview_provider
+        from orgflow.modules.tasks import overview
+
+        register_overview_provider(
+            "tasks",
+            "tasks",
+            "tasks.reports",
+            overview.provider,
+            permissions=(overview.PERMISSION,),
+            order=90,
+        )

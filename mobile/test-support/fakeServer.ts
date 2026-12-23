@@ -159,7 +159,16 @@ export class FakeServer {
         : this.error(403, "PERMISSION_DENIED");
     const employeeId = /^\/api\/v1\/employees\/([^/?]+)$/.exec(r.path)?.[1];
     if (employeeId && this.employeeDetails[employeeId])
-      return { status: 200, body: this.employeeDetails[employeeId] };
+      return {
+        status: 200,
+        // The server's per-person action flags; a test sets one to false to take it away.
+        body: {
+          can_update: true,
+          can_transfer: true,
+          can_deactivate: true,
+          ...this.employeeDetails[employeeId],
+        },
+      };
     if (r.path.startsWith("/api/v1/employees")) {
       const rows = this.routes.employees?.(r) ?? [];
       return { status: 200, body: { count: rows.length, page: 1, page_size: 25, results: rows } };
@@ -167,12 +176,16 @@ export class FakeServer {
     const departmentId = /^\/api\/v1\/departments\/([^/?]+)$/.exec(r.path)?.[1];
     if (departmentId) {
       const found = this.departments.find((d) => d.id === departmentId);
-      return found ? { status: 200, body: found } : this.error(404, "NOT_FOUND");
+      return found
+        ? { status: 200, body: { can_manage: true, ...found } }
+        : this.error(404, "NOT_FOUND");
     }
     const branchId = /^\/api\/v1\/branches\/([^/?]+)$/.exec(r.path)?.[1];
     if (branchId) {
       const found = this.branches.find((b) => b.id === branchId);
-      return found ? { status: 200, body: found } : this.error(404, "NOT_FOUND");
+      return found
+        ? { status: 200, body: { can_manage: true, ...found } }
+        : this.error(404, "NOT_FOUND");
     }
     if (r.path.startsWith("/api/v1/departments"))
       return {

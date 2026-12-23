@@ -8,7 +8,13 @@ import { can } from "./permissions";
 import { AuditLog, LoginHistory } from "./pages/Audit";
 import { JobsPage } from "./pages/Jobs";
 import { PrintDesignsPage } from "./pages/PrintDesigns";
-import { ForcedPasswordChange, ForgotPassword, Login, ResetPassword } from "./pages/Auth";
+import {
+  ForcedPasswordChange,
+  ForcedTwoStepSetup,
+  ForgotPassword,
+  Login,
+  ResetPassword,
+} from "./pages/Auth";
 import { EmployeeCreate, EmployeeDetail, EmployeeList } from "./pages/Employees";
 import { ApprovalDetail, ApprovalsPage } from "./pages/Approvals";
 import { ApprovalWorkflowsPage } from "./pages/ApprovalWorkflows";
@@ -53,6 +59,7 @@ import { MessagesPage, ReportedMessagesPage } from "./pages/Messages";
 import { PayrollHome } from "./pages/PayrollHome";
 import { PayrollImports } from "./pages/PayrollImports";
 import { PayrollInputs } from "./pages/PayrollInputs";
+import { PayrollSalaryChanges } from "./pages/PayrollSalaryChanges";
 import { PayrollReports } from "./pages/PayrollReports";
 import { PayrollRunPage, PayrollRuns } from "./pages/PayrollRuns";
 import { PayrollSettings } from "./pages/PayrollSettings";
@@ -90,6 +97,7 @@ function AppRoutes() {
     );
   if (!me) return <Login />;
   if (me.user.must_change_password) return <ForcedPasswordChange />;
+  if (me.two_step.setup_required) return <ForcedTwoStepSetup />;
   return (
     <Routes>
       <Route element={<Layout />}>
@@ -117,6 +125,7 @@ function AppRoutes() {
         <Route path="payroll" element={<PayrollHome />} />
         <Route path="payroll/inputs" element={<PayrollInputs />} />
         <Route path="payroll/imports" element={<PayrollImports />} />
+        <Route path="payroll/salary-changes" element={<PayrollSalaryChanges />} />
         <Route path="payroll/runs" element={<PayrollRuns />} />
         <Route path="payroll/runs/:id" element={<PayrollRunPage />} />
         <Route path="payroll/reports" element={<PayrollReports />} />

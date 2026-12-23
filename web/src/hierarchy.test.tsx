@@ -23,6 +23,7 @@ const sales = {
   parent_id: null,
   head_id: null,
   is_active: true,
+  can_manage: true,
 };
 const dhaka = {
   id: "b1",
@@ -34,6 +35,7 @@ const dhaka = {
   phone: "",
   head_id: null,
   is_active: true,
+  can_manage: true,
 };
 const chittagong = { ...dhaka, id: "b2", name: "Chittagong", city: "Chittagong" };
 
@@ -63,6 +65,9 @@ const employee = (over: Record<string, unknown> = {}) => ({
   joined_on: null,
   left_on: null,
   reports_count: 0,
+  can_update: true,
+  can_transfer: true,
+  can_deactivate: true,
   ...over,
 });
 
@@ -524,6 +529,11 @@ describe("access levels: personal contact right", () => {
     category: "management",
     sensitive,
     organization_only: false,
+    label: code,
+    module_label: "People",
+    allowed_scopes: ["own", "reports", "department", "branch", "organization"],
+    group: "People",
+    order: 1,
   });
 
   it("grants the sensitive right from the HR template and explains a refusal", async () => {
@@ -547,11 +557,15 @@ describe("access levels: personal contact right", () => {
     );
     renderApp("/roles/new");
     fireEvent.click(await screen.findByLabelText(/^HR officer/));
-    expect(screen.getByLabelText("See personal contact details")).toHaveProperty("checked", true);
+    // Not an Owner: the right is locked with a note, and the server decides.
+    const box = await screen.findByRole("checkbox", { name: "people.employee.view_personal" });
+    expect(box).toHaveProperty("checked", true);
+    expect(box).toHaveProperty("disabled", true);
+    expect(screen.getByText(/Only an Owner can give this/)).toBeTruthy();
     expect(screen.getByRole("status").textContent).toContain("see their personal email and phone");
     fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "HR" } });
     fireEvent.click(screen.getByRole("button", { name: "Create access level" }));
-    expect(await screen.findByText(/not allowed to give sensitive rights/)).toBeTruthy();
+    expect(await screen.findByText(/Only an Owner can give rights to payroll/)).toBeTruthy();
     expect(body!.grants).toContainEqual({
       permission: "people.employee.view_personal",
       scope: "organization",

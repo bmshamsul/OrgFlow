@@ -26,38 +26,67 @@ MANIFEST = ModuleManifest(
     ),
     permissions=(
         PermissionSpec(
-            "sales.party.view", "View customers and vendors, their contacts and history."
+            "sales.party.view",
+            "View customers and vendors, their contacts and history.",
+            label="See customers and vendors",
         ),
         PermissionSpec(
             "sales.party.manage",
             "Add and change customers, vendors, contacts, notes and documents.",
+            label="Manage customers and vendors",
         ),
-        PermissionSpec("sales.item.manage", "Manage the catalogue of products and services."),
-        PermissionSpec("sales.tax.manage", "Manage the tax rates used on quotations and invoices."),
-        PermissionSpec("sales.quotation.view", "View the quotations of people in scope."),
+        PermissionSpec(
+            "sales.item.manage",
+            "Manage the catalogue of products and services.",
+            label="Manage products and services",
+        ),
+        PermissionSpec(
+            "sales.tax.manage",
+            "Manage the tax rates used on quotations and invoices.",
+            label="Manage tax rates",
+        ),
+        PermissionSpec(
+            "sales.quotation.view",
+            "See the quotations of the people in reach.",
+            label="See quotations",
+        ),
         PermissionSpec(
             "sales.quotation.manage",
-            "Make, change, send and convert quotations of people in scope.",
-        ),
-        PermissionSpec("sales.invoice.view", "View the invoices of people in scope."),
-        PermissionSpec(
-            "sales.invoice.manage", "Make and change draft invoices of people in scope."
+            "Make, change, send and convert quotations of the people in reach.",
+            label="Manage quotations",
         ),
         PermissionSpec(
-            "sales.invoice.issue", "Issue draft invoices in scope (this gives them their number)."
+            "sales.invoice.view", "See the invoices of the people in reach.", label="See invoices"
         ),
         PermissionSpec(
-            "sales.invoice.void", "Void issued invoices in scope that have no payments."
+            "sales.invoice.manage",
+            "Make and change draft invoices of the people in reach.",
+            label="Manage draft invoices",
         ),
         PermissionSpec(
-            "sales.payment.record", "Record payments on invoices in scope and reverse them."
+            "sales.invoice.issue",
+            "Issue draft invoices in reach. Issuing gives the invoice its number.",
+            label="Issue invoices",
         ),
         PermissionSpec(
-            "sales.report.view", "View quotation and invoice reports for people in scope."
+            "sales.invoice.void",
+            "Void issued invoices in reach that have no payments.",
+            label="Void invoices",
+        ),
+        PermissionSpec(
+            "sales.payment.record",
+            "Record payments on invoices in reach and reverse them.",
+            label="Record payments",
+        ),
+        PermissionSpec(
+            "sales.report.view",
+            "See quotation and invoice reports for the people in reach.",
+            label="See sales reports",
         ),
         PermissionSpec(
             "sales.settings.manage",
             "Set the number formats, default terms and the company details printed on documents.",
+            label="Manage sales settings",
         ),
     ),
 )

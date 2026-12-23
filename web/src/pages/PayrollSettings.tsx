@@ -45,6 +45,7 @@ import {
 import { can } from "../permissions";
 import { useSession } from "../session";
 import { t } from "../strings";
+import { OvertimePanel } from "./PayrollOvertime";
 import { NotFound } from "./Status";
 
 const CALCULATIONS = [
@@ -691,6 +692,9 @@ export function PayrollSettings() {
   const tabs = [
     ...(mayComponents
       ? [{ key: "components", label: t("payComponents"), panel: <ComponentsPanel /> }]
+      : []),
+    ...(mayComponents
+      ? [{ key: "overtime", label: t("payOvertime"), panel: <OvertimePanel /> }]
       : []),
     ...(mayStructures
       ? [{ key: "structures", label: t("payStructures"), panel: <StructuresPanel /> }]

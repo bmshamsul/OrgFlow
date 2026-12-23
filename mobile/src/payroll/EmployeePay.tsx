@@ -7,6 +7,7 @@ import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { errorText, fieldErrors, useLoad, type Outcome } from "../admin/api";
+import { canFor } from "../admin/permissions";
 import { FormSheet } from "../admin/QuickCreate";
 import { useSession } from "../SessionContext";
 import { t } from "../strings";
@@ -28,7 +29,8 @@ import {
   TextField,
 } from "../ui";
 import { payrollAccess } from "./access";
-import { loadSalaryHistory, loadStructures, payCall } from "./api";
+import { loadSalaryChanges, loadSalaryHistory, loadStructures, payCall } from "./api";
+import { changeLines } from "./SalaryChanges";
 import { PayslipRows, usePayslipFeed } from "./Payslips";
 import { amountText, dayText, moneyText, plain, type Salary } from "./model";
 
@@ -47,6 +49,12 @@ export function EmployeePay({
   const currency = me?.organization?.base_currency ?? "";
   const history = useLoad(() => loadSalaryHistory(employeeId), employeeId, access.viewSalary);
   const [editing, setEditing] = useState(false);
+  const pending = useLoad(
+    () => loadSalaryChanges("pending", 1, employeeId),
+    `pending-${employeeId}`,
+    access.viewSalary,
+  );
+  const waiting = pending.data?.results[0] ?? null;
   const current = history.data?.find((s) => s.effective_to === null) ?? null;
   const payslips = usePayslipFeed(employeeId, access.viewPayslips);
   return (
@@ -86,7 +94,18 @@ export function EmployeePay({
               <EmptyState icon={Wallet} title={t("paySalaryNone")} testID="salary-none" />
             )}
           </SectionCard>
-          {access.manageSalary && history.data ? (
+          {waiting ? (
+            <Notice testID="salary-pending">
+              {`${t("paySalaryPendingTitle")}. ${t("paySalaryPendingBody", {
+                name: waiting.requested_by.name,
+              })}\n${changeLines(waiting, currency).filter(Boolean).join("\n")}`}
+            </Notice>
+          ) : null}
+          {access.manageSalary &&
+          canFor(me, "payroll.salary.manage", employeeId) &&
+          me?.employee?.id !== employeeId && // OWN_SALARY: nobody asks for their own salary
+          history.data &&
+          !waiting ? (
             <Button
               label={current ? t("paySalaryChange") : t("paySalaryAssign")}
               icon={Plus}
@@ -138,6 +157,7 @@ export function EmployeePay({
           setEditing(false);
           notify(t("paySalarySaved"));
           history.reload();
+          pending.reload();
         }}
       />
     </View>
@@ -188,6 +208,7 @@ function FormBody({
   const [structureId, setStructureId] = useState<string | null>(current?.structure.id ?? null);
   const [basic, setBasic] = useState(current ? plain(current.basic) : "");
   const [from, setFrom] = useState("");
+  const [reason, setReason] = useState("");
   const [keep, setKeep] = useState(true);
   const [choosing, setChoosing] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -206,6 +227,7 @@ function FormBody({
           structure_id: structureId ?? "",
           basic: basic.trim(),
           effective_from: from,
+          reason: reason.trim(),
           overrides: kept.map((o) => ({
             component_id: o.component.id,
             amount: o.amount,
@@ -250,6 +272,13 @@ function FormBody({
         onChange={setFrom}
         error={fields.effective_from}
         testID="salary-effective"
+      />
+      <TextField
+        label={t("paySalaryReason")}
+        value={reason}
+        onChangeText={setReason}
+        error={fields.reason}
+        testID="salary-reason"
       />
       {current && current.overrides.length > 0 ? (
         <SwitchRow

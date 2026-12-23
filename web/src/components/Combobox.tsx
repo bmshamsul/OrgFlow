@@ -33,6 +33,8 @@ export type ComboOption = {
   seed?: string;
   /** The row that adds the typed text as a new value. */
   isNew?: boolean;
+  /** Shown but cannot be chosen (the reason is in ``detail``). */
+  disabled?: boolean;
 };
 
 const fold = (text: string) =>
@@ -177,6 +179,7 @@ export function Combobox({
   }, [onQueryChange]);
 
   function choose(option: ComboOption) {
+    if (option.disabled) return;
     if (option.isNew && onCreate) {
       close();
       onCreate(option.value);
@@ -338,7 +341,8 @@ export function Combobox({
                 role="option"
                 data-index={index}
                 aria-selected={option.value === value}
-                className={`combo-option${index === active ? " combo-option-active" : ""}${
+                aria-disabled={option.disabled || undefined}
+                className={`combo-option${option.disabled ? " combo-option-disabled" : ""}${index === active ? " combo-option-active" : ""}${
                   option.value === value ? " combo-option-selected" : ""
                 }`}
                 onMouseMove={() => index !== active && setCursor(index)}

@@ -127,6 +127,7 @@ export const ADMIN: Me = {
     "audit.log.view": ["organization"],
     "organization.profile.view": ["organization"],
   },
+  two_step: { setup_required: false },
   modules: [
     { key: "organization", features: [] },
     { key: "accounts", features: [] },

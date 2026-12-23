@@ -119,6 +119,24 @@ export const CALCULATIONS: Calculation[] = [
   "per_overtime_hour",
 ];
 
+export type OvertimeMethod = "none" | "basic_ratio" | "fixed";
+
+export type OvertimeRule = {
+  id: string;
+  job_title: string;
+  rate: string | null;
+  multiplier: string | null;
+  is_active: boolean;
+};
+
+export type PaySettings = {
+  overtime_method: OvertimeMethod;
+  overtime_hours_per_month: number;
+  overtime_multiplier: string;
+  overtime_rate: string;
+  positions: OvertimeRule[];
+};
+
 export type Component = {
   id: string;
   code: string;
@@ -162,6 +180,26 @@ export type Salary = {
   effective_from: string;
   effective_to: string | null;
   overrides: SalaryOverride[];
+};
+
+export type SalaryChange = {
+  id: string;
+  employee: { id: string; employee_code: string; full_name: string };
+  status: "pending" | "approved" | "rejected" | "cancelled";
+  effective_from: string;
+  reason: string;
+  requested_by: { id: string; name: string };
+  requested_at: string;
+  decided_by: { id: string; name: string } | null;
+  decision_note: string;
+  current: { structure?: { id: string; name: string }; basic?: string };
+  proposed: {
+    structure: { id: string; name: string } | null;
+    basic: string;
+    effective_from: string;
+    overrides: SalaryOverride[];
+  };
+  can: { approve: boolean; reject: boolean; cancel: boolean };
 };
 
 export type InputField =
@@ -326,6 +364,7 @@ const WARNINGS = [
   "absent_days_capped",
   "month_not_finished",
   "no_attendance_records",
+  "overtime_not_paid",
 ];
 
 /** A sentence for a warning code the calculation recorded ("no_amount:HRENT" names a component). */

@@ -21,6 +21,7 @@ import {
 } from "./fixtures";
 
 const OPERATOR = "operator@example.invalid";
+const OWNER = "owner@example.invalid";
 const run = Date.now().toString(36);
 
 test.describe.configure({ mode: "serial" });
@@ -514,8 +515,69 @@ test("create an access level and give it to a user with an access target", async
   await pick(row, "Department");
   await row.locator('button[type="submit"]').click();
   await expect(row.getByText(/Department:/)).toBeVisible();
-  await pick(page, "What to check", "View employees in scope");
+  await pick(page, "What to check", "See employees");
   await expect(page.getByRole("status").filter({ hasText: /department/i })).toBeVisible();
+});
+
+test("an Owner gives HR rights for one office, and the person sees only that office", async ({
+  page,
+  browser,
+  problems,
+}) => {
+  await signInOk(page, OWNER);
+  await page.goto("/roles/new");
+  await page.getByRole("textbox", { name: "Name", exact: true }).fill(`HR Manager CTG ${run}`);
+  // Every right the server knows is listed, grouped by module, each with its own reach.
+  await expect(page.locator(".perm-group-title", { hasText: "Payroll" })).toBeVisible();
+  await expect(page.locator(".perm-group-title", { hasText: "Leave" })).toBeVisible();
+  await page.locator('details[data-module="people"] > summary').click();
+  await page
+    .getByLabel("Select every right of People at one reach")
+    .selectOption({ label: "Select all at: Their office (branch)" });
+  await expect(page.getByRole("combobox", { name: "Reach of See employees" })).toHaveValue(
+    "branch",
+  );
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Create access level" }).click();
+  await expect(page.getByRole("heading", { name: `HR Manager CTG ${run}` })).toBeVisible();
+  // The saved level opens on its Rights tab with the groups closed (the page has tabs now).
+  await page.locator('details[data-module="people"] > summary').click();
+  await expect(page.getByRole("combobox", { name: "Reach of See employees" })).toHaveValue(
+    "branch",
+  );
+
+  // Give it to the HR officer, limited to one office.
+  await page.goto("/users");
+  await page.getByLabel("Search", { exact: true }).fill("hr.officer@");
+  await page.getByRole("link", { name: "hr.officer@example.invalid" }).click();
+  await pick(page, "Access level", `HR Manager CTG ${run}`);
+  await page.getByRole("radio", { name: "These offices" }).check();
+  await expect(page.getByRole("button", { name: "Give access level" })).toBeDisabled();
+  await page.getByRole("checkbox", { name: "Chittagong Sales Office" }).check();
+  await expect(
+    page.getByText(`HR Manager CTG ${run} for Chittagong Sales Office only`),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Give access level" }).click();
+  const row = page.getByRole("row", { name: new RegExp(`HR Manager CTG ${run}`) });
+  await expect(row.getByText(/Branch: Chittagong Sales Office/)).toBeVisible();
+
+  // The officer sees the people of that office only.
+  const officer = await signedInPage(browser, "hr.officer@example.invalid", problems);
+  await officer.goto("/employees");
+  const body = officer.getByRole("table").locator("tbody tr");
+  await expect(body.first()).toBeVisible();
+  // Earlier journeys also put people into this office (it sorts first), so count what is shown:
+  // every row belongs to the office, and nobody of another office appears.
+  await expect(officer.getByText("Chitra Sarker")).toBeVisible();
+  await officer.waitForLoadState("networkidle");
+  const shown = await body.count();
+  expect(shown).toBeGreaterThanOrEqual(3);
+  await expect(body.filter({ hasText: "Chittagong Sales Office" })).toHaveCount(shown);
+  await expect(body).toHaveCount(shown);
+  for (const other of ["Head Office", "North Office", "South Office", "Warehouse"])
+    await expect(officer.getByRole("table").getByText(other, { exact: true })).toHaveCount(0);
+  await expect(officer.getByText("Chitra Sarker")).toBeVisible();
+  await officer.context().close();
 });
 
 test("a session ended by an administrator returns the user to sign-in", async ({
@@ -2113,6 +2175,43 @@ test("an administrator turns Payroll on and sets up components and a structure",
   await page.context().close();
 });
 
+test("the company chooses how overtime is paid", async ({ browser, problems }) => {
+  const page = await signedInPage(browser, OPERATOR, problems);
+  await page.goto("/payroll/settings?tab=overtime");
+  await expect(page.getByRole("heading", { name: "Payroll settings", level: 1 })).toBeVisible();
+  await expect(page.getByRole("radio", { name: /Not paid/ })).toBeChecked();
+  await expect(page.getByText("Different for some positions")).toBeVisible();
+  await expect(
+    page.getByText("Overtime is not paid, so these rules and personal rates are ignored."),
+  ).toBeVisible();
+  await expectAccessible(page);
+
+  await page.getByRole("radio", { name: /From the basic salary/ }).check();
+  await page.getByLabel("Multiplier", { exact: true }).fill("2");
+  await expect(page.getByTestId("overtime-example")).toContainText("288.46 per hour");
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Save overtime method" }).click();
+  await expect(page.getByText("Overtime method saved")).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole("radio", { name: /From the basic salary/ })).toBeChecked();
+  await expect(page.getByLabel("Working hours in a month")).toHaveValue("208");
+  await expect(
+    page.getByText("Overtime is not paid, so these rules and personal rates are ignored."),
+  ).toHaveCount(0);
+
+  // A multiplier outside 1.00 to 5.00 is refused with a message on the field.
+  await page.getByLabel("Multiplier", { exact: true }).fill("9");
+  await page.getByRole("button", { name: "Save overtime method" }).click();
+  await expect(page.getByText("Give a multiplier from 1.00 to 5.00.")).toBeVisible();
+
+  // Later payroll journeys expect that overtime is not paid: put the choice back.
+  await page.getByRole("radio", { name: /Not paid/ }).check();
+  await page.getByRole("button", { name: "Save overtime method" }).click();
+  await expect(page.getByText("Overtime method saved")).toBeVisible();
+  await page.context().close();
+});
+
 test("salaries are assigned to two employees on their Pay tab", async ({ browser, problems }) => {
   const page = await signedInPage(browser, OPERATOR, problems);
   for (const [who, basic] of [
@@ -2126,16 +2225,42 @@ test("salaries are assigned to two employees on their Pay tab", async ({ browser
     await dialog.getByLabel("Structure", { exact: true }).selectOption({ label: `Staff ${run}` });
     await dialog.getByLabel("Basic salary").fill(basic);
     await dialog.getByLabel("Effective from").fill("2020-01-01");
+    await dialog.getByLabel("Reason for the change").fill("First salary");
     await expectAccessible(page);
     await dialog.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(page.getByText("Salary saved")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Change salary" })).toBeVisible();
-    await expect(
-      page.getByText(new RegExp(`${Number(basic).toLocaleString("en")}\\.00`)).first(),
-    ).toBeVisible();
+    await expect(page.getByText(/Sent for approval/)).toBeVisible();
+    // Nothing counts yet: a second person approves it first.
+    await expect(page.getByText(/A salary change is waiting for approval/)).toBeVisible();
+    await expect(page.getByText("No salary yet").first()).toBeVisible();
     await expectAccessible(page);
   }
   await page.context().close();
+
+  // The Owner is the second person.
+  const approver = await signedInPage(browser, OWNER, problems);
+  await approver.goto("/payroll/salary-changes");
+  await expect(approver.getByRole("heading", { name: "Salary changes", level: 1 })).toBeVisible();
+  for (const who of [payA, payB]) {
+    await approver
+      .getByRole("button", { name: `Approve the salary change for ${who.name}` })
+      .click();
+    await expect(approver.getByText("Salary change approved").first()).toBeVisible();
+  }
+  await expectAccessible(approver);
+  await approver.context().close();
+
+  const check = await signedInPage(browser, OPERATOR, problems);
+  for (const [who, basic] of [
+    [payA, "60000"],
+    [payB, "40000"],
+  ] as const) {
+    await check.goto(`/employees/${who.id}?tab=pay`);
+    await expect(check.getByRole("button", { name: "Change salary" })).toBeVisible();
+    await expect(
+      check.getByText(new RegExp(`${Number(basic).toLocaleString("en")}\\.00`)).first(),
+    ).toBeVisible();
+  }
+  await check.context().close();
 });
 
 test("a manual unpaid day is entered on the inputs page", async ({ browser, problems }) => {
@@ -2270,23 +2395,29 @@ test("a run is calculated, reviewed, adjusted with a bonus and finalized", async
   await page.getByRole("tab", { name: "Pay lines" }).click();
   await expect(page.getByRole("row", { name: new RegExp(payA.name) })).toContainText("89,000.00");
 
-  // Finalizing asks first, then locks the run.
-  await page.getByRole("button", { name: "Finalize run" }).click();
-  const confirm = page.getByRole("dialog");
+  // The person who calculated a run cannot finalize it: the Owner does, asked first.
+  await page.context().close();
+  const finalizer = await signedInPage(browser, OWNER, problems);
+  await finalizer.goto(payRunUrl);
+  await finalizer.getByRole("button", { name: "Finalize run" }).click();
+  const confirm = finalizer.getByRole("dialog");
   await expect(confirm.getByText(/Finalizing locks this run/)).toBeVisible();
-  await expectAccessible(page);
+  await expectAccessible(finalizer);
   await confirm.getByRole("button", { name: "Finalize run" }).click();
-  await expect(page.getByText("Run finalized")).toBeVisible();
-  await expect(page.getByText(/Payslips are not published yet/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Recalculate" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Discard run" })).toHaveCount(0);
-  await expectAccessible(page);
+  await expect(finalizer.getByText("Run finalized")).toBeVisible();
+  await expect(finalizer.getByText(/Payslips are not published yet/)).toBeVisible();
+  await expect(finalizer.getByRole("button", { name: "Recalculate" })).toHaveCount(0);
+  await expect(finalizer.getByRole("button", { name: "Discard run" })).toHaveCount(0);
+  await expectAccessible(finalizer);
+
+  await finalizer.context().close();
+  const page2 = await signedInPage(browser, OPERATOR, problems);
 
   // A final month cannot take inputs any more.
-  await goTo(page, "Payroll inputs");
-  await page.getByRole("button", { name: "Previous month" }).click();
-  await expect(page.getByText(/This month is finalized/)).toBeVisible();
-  await page.context().close();
+  await goTo(page2, "Payroll inputs");
+  await page2.getByRole("button", { name: "Previous month" }).click();
+  await expect(page2.getByText(/This month is finalized/)).toBeVisible();
+  await page2.context().close();
 });
 
 test("the payslips are published and the employee downloads hers", async ({
@@ -3960,6 +4091,9 @@ test("a department head finds the reports hub, the employee report and the depar
   const head = await signedInPage(browser, MANAGER, problems);
   await goTo(head, "Reports");
   await expect(head.getByRole("heading", { name: "Reports", level: 1 })).toBeVisible();
+  // The page opens on the company overview; the list of reports is its second tab.
+  await expect(head.getByRole("tab", { name: "Company overview", selected: true })).toBeVisible();
+  await head.getByRole("tab", { name: "All reports" }).click();
   // Reports of modules that are off or whose permission is not held are not listed.
   await expect(head.getByRole("link", { name: "Open Employees" })).toBeVisible();
   await expect(head.getByRole("link", { name: "Open Department report" })).toBeVisible();
@@ -3982,6 +4116,7 @@ test("a department head finds the reports hub, the employee report and the depar
 
   // The department report: opens the one department in reach; People is always there.
   await goTo(head, "Reports");
+  await head.getByRole("tab", { name: "All reports" }).click();
   await head.getByRole("link", { name: "Open Department report" }).click();
   await expect(head.getByRole("heading", { name: "Department report", level: 1 })).toBeVisible();
   await expect(head.getByRole("heading", { name: "People", level: 2 })).toBeVisible();

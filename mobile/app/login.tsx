@@ -22,16 +22,36 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [challenge, setChallenge] = useState<string | null>(null);
+  const [factor, setFactor] = useState("");
+  const [useRecovery, setUseRecovery] = useState(false);
 
   async function submit() {
     setBusy(true);
     setError("");
     const result = await manager.login(email, password);
     setBusy(false);
-    if (!result.ok) {
-      setPassword("");
-      setError(messageForCode(result.code, result.retryAfter));
-    }
+    setPassword("");
+    if (!result.ok) setError(messageForCode(result.code, result.retryAfter));
+    else if ("twoStep" in result) setChallenge(result.twoStep.challenge);
+  }
+
+  async function verify() {
+    if (!challenge) return;
+    setBusy(true);
+    setError("");
+    const result = await manager.verifyTwoStep(
+      challenge,
+      useRecovery ? { recoveryCode: factor } : { code: factor },
+    );
+    setBusy(false);
+    if (result.ok) return;
+    setFactor("");
+    if (result.code === "TWO_STEP_CHALLENGE_INVALID") {
+      setChallenge(null); // expired, used up or too many tries: sign in again
+      setError(t("tsExpired"));
+    } else if (result.code === "INVALID_TWO_STEP_CODE") setError(t("tsWrongCode"));
+    else setError(messageForCode(result.code, result.retryAfter));
   }
 
   async function requestReset() {
@@ -51,6 +71,54 @@ export default function Login() {
     }
   }
 
+  if (challenge) {
+    return (
+      <AuthFrame
+        title={t("tsSignInTitle")}
+        subtitle={useRecovery ? t("tsSignInRecoveryHelp") : t("tsSignInHelp")}
+      >
+        <TextField
+          label={useRecovery ? t("tsRecoveryCode") : t("tsCode")}
+          value={factor}
+          onChangeText={setFactor}
+          keyboardType={useRecovery ? "default" : "number-pad"}
+          autoCapitalize="none"
+          autoComplete={useRecovery ? "off" : "one-time-code"}
+          maxLength={useRecovery ? 20 : 7}
+          testID="two-step-factor"
+          onSubmitEditing={() => void verify()}
+        />
+        <ErrorText>{error}</ErrorText>
+        <Button
+          label={t("tsContinue")}
+          busy={busy}
+          disabled={!factor.trim()}
+          onPress={() => void verify()}
+          testID="two-step-continue"
+        />
+        <Button
+          label={useRecovery ? t("tsUseApp") : t("tsUseRecovery")}
+          kind="text"
+          onPress={() => {
+            setUseRecovery(!useRecovery);
+            setFactor("");
+            setError("");
+          }}
+          testID="two-step-switch"
+        />
+        <Button
+          label={t("tsBack")}
+          kind="text"
+          onPress={() => {
+            setChallenge(null);
+            setFactor("");
+            setError("");
+          }}
+          testID="two-step-back"
+        />
+      </AuthFrame>
+    );
+  }
   return (
     <AuthFrame title={t("signInTitle")} subtitle={t("signInTo", { host: serverHost ?? "" })}>
       {notice ? (

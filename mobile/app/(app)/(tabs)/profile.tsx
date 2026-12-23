@@ -39,6 +39,7 @@ import {
   SlidersHorizontal,
   UserCog,
   Users,
+  Wallet,
 } from "lucide-react-native";
 import { router } from "expo-router";
 import { StyleSheet, View } from "react-native";
@@ -54,6 +55,7 @@ import { CommunicationSection } from "../../../src/comm/MenuSection";
 import { financeAccess } from "../../../src/finance/access";
 import { salesAccess } from "../../../src/sales/access";
 import { hrAccess } from "../../../src/hr/access";
+import { reportCodes } from "../../../src/overview/model";
 import { mayOpenReportsHub } from "../../../src/reports/model";
 import { payrollAccess } from "../../../src/payroll/access";
 import { workAccess } from "../../../src/work/access";
@@ -101,13 +103,7 @@ export default function Profile() {
   const work = narrowWork(workAccess(me), me);
   const finance = narrowFinance(financeAccess(me), me);
   const sales = narrowSales(salesAccess(me), me);
-  const reports =
-    mayOpenReportsHub(me) &&
-    (!short ||
-      reachesOthers(
-        me,
-        ...Object.keys(me?.permissions ?? {}).filter((code) => code.endsWith(".report.view")),
-      ));
+  const reports = mayOpenReportsHub(me) && (!short || reachesOthers(me, ...reportCodes(me)));
   const workflows = !short && canManageWorkflows(me);
   const name = fullNameOf(me);
   const employee = me?.employee;
@@ -343,10 +339,28 @@ export default function Profile() {
             {payroll.viewSetup ? (
               <ListRow
                 icon={Layers}
+                title={t("payOvertime")}
+                subtitle={t("payOvertimeHint")}
+                onPress={() => router.push("/payroll/overtime")}
+                testID="open-payroll-overtime"
+              />
+            ) : null}
+            {payroll.viewSetup ? (
+              <ListRow
+                icon={Layers}
                 title={t("payStructures")}
                 subtitle={t("payStructuresHint")}
                 onPress={() => router.push("/payroll/structures")}
                 testID="open-payroll-structures"
+              />
+            ) : null}
+            {payroll.salaryChanges ? (
+              <ListRow
+                icon={Wallet}
+                title={t("payScEntry")}
+                subtitle={t("payScEntryHint")}
+                onPress={() => router.push("/payroll/salary-changes")}
+                testID="open-payroll-salary-changes"
               />
             ) : null}
             {payroll.imports ? (
@@ -723,6 +737,13 @@ export default function Profile() {
             title={t("changePassword")}
             onPress={() => router.push("/password")}
             testID="open-password"
+          />
+          <ListRow
+            icon={ShieldCheck}
+            title={t("tsTitle")}
+            subtitle={t("tsHint")}
+            onPress={() => router.push("/two-step")}
+            testID="open-two-step"
           />
           <ListRow
             icon={Smartphone}

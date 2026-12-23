@@ -111,8 +111,24 @@ MATRIX: dict[tuple[str, str], Spec] = {
             ("POST", "auth/password/change"),
             ("POST", "auth/password/reset-request"),
             ("POST", "auth/password/reset-confirm"),
+            ("POST", "auth/two-step/verify"),
         )
     },
+    **{
+        (m, f"api/v1/{p}"): Spec(
+            "skip", reason="own account only, any signed-in person: tests/test_two_step.py"
+        )
+        for m, p in (
+            ("GET", "auth/two-step"),
+            ("POST", "auth/two-step/start"),
+            ("POST", "auth/two-step/confirm"),
+            ("POST", "auth/two-step/disable"),
+            ("POST", "auth/two-step/recovery-codes"),
+        )
+    },
+    ("POST", "api/v1/users/<str:user_id>/two-step/reset"): Spec(
+        "skip", reason="Owner-only check in the handler: tests/test_two_step.py"
+    ),
     ("GET", "api/v1/me"): Spec("authenticated", path=lambda c, i: V + "me"),
     # users
     ("GET", "api/v1/users"): Spec("org", "accounts.user.view", path=lambda c, i: V + "users"),
@@ -183,6 +199,12 @@ MATRIX: dict[tuple[str, str], Spec] = {
             f"{V}users/{c.w.users['bob'].pk}/effective-access?permission=people.employee.view"
         ),
     ),
+    ("GET", "api/v1/users/<str:user_id>/access-overview"): Spec(
+        "org",
+        "accounts.role.view",
+        extra=("accounts.user.view",),
+        path=lambda c, i: f"{V}users/{c.w.users['bob'].pk}/access-overview",
+    ),
     # roles
     ("GET", "api/v1/permissions"): Spec(
         "org", "accounts.role.view", path=lambda c, i: V + "permissions"
@@ -212,6 +234,30 @@ MATRIX: dict[tuple[str, str], Spec] = {
         path=lambda c, i: f"{V}roles/{c.target['role'].pk}",
         ok=204,
         writes=True,
+    ),
+    ("GET", "api/v1/roles/templates"): Spec(
+        "org", "accounts.role.view", path=lambda c, i: V + "roles/templates"
+    ),
+    ("POST", "api/v1/roles/from-template"): Spec(
+        "org",
+        "accounts.role.manage",
+        path=lambda c, i: V + "roles/from-template",
+        data=lambda c, i: {"template": "employee", "name": "Matrix employee"},
+        ok=201,
+        writes=True,
+    ),
+    ("POST", "api/v1/roles/<str:role_id>/copy"): Spec(
+        "org",
+        "accounts.role.manage",
+        path=lambda c, i: f"{V}roles/{c.target['role'].pk}/copy",
+        data=lambda c, i: {"name": "Matrix copy"},
+        ok=201,
+        writes=True,
+    ),
+    ("GET", "api/v1/roles/<str:role_id>/holders"): Spec(
+        "org",
+        "accounts.role.view",
+        path=lambda c, i: f"{V}roles/{c.target['role'].pk}/holders",
     ),
     ("POST", "api/v1/roles/<str:role_id>/deactivate"): Spec(
         "org",
@@ -354,6 +400,11 @@ MATRIX: dict[tuple[str, str], Spec] = {
         "list", "people.employee.view", path=lambda c, i: V + "employees/summary"
     ),
     ("GET", "api/v1/reports"): Spec("authenticated", path=lambda c, i: V + "reports"),
+    ("GET", "api/v1/reports/overview"): Spec(
+        "skip",
+        reason="open to any holder of a right that feeds the overview (403 for everybody else, "
+        "the Administrator included); tests/test_company_overview.py covers it",
+    ),
     ("GET", "api/v1/reports/employees"): Spec(
         "list", "people.report.view", path=lambda c, i: V + "reports/employees"
     ),
@@ -1276,6 +1327,40 @@ MATRIX: dict[tuple[str, str], Spec] = {
         ok=204,
         writes=True,
     ),
+    ("GET", "api/v1/payroll/settings"): Spec(
+        "org", "payroll.component.manage", path=lambda c, i: V + "payroll/settings"
+    ),
+    ("PUT", "api/v1/payroll/settings"): Spec(
+        "org",
+        "payroll.component.manage",
+        path=lambda c, i: V + "payroll/settings",
+        data=lambda c, i: {"overtime_method": "basic_ratio", "overtime_multiplier": "1.5"},
+        writes=True,
+    ),
+    ("POST", "api/v1/payroll/settings/overtime-rules"): Spec(
+        "org",
+        "payroll.component.manage",
+        path=lambda c, i: V + "payroll/settings/overtime-rules",
+        data=lambda c, i: {"job_title": "New Position", "rate": "120"},
+        ok=201,
+        writes=True,
+    ),
+    ("PATCH", "api/v1/payroll/settings/overtime-rules/<str:rule_id>"): Spec(
+        "org",
+        "payroll.component.manage",
+        path=lambda c, i: f"{V}payroll/settings/overtime-rules/{c.target['pay_overtime_rule'].pk}",
+        data=lambda c, i: {"multiplier": "2"},
+        writes=True,
+    ),
+    ("DELETE", "api/v1/payroll/settings/overtime-rules/<str:rule_id>"): Spec(
+        "org",
+        "payroll.component.manage",
+        path=lambda c, i: (
+            f"{V}payroll/settings/overtime-rules/{c.target['pay_spare_overtime_rule'].pk}"
+        ),
+        ok=204,
+        writes=True,
+    ),
     ("GET", "api/v1/payroll/structures"): Spec(
         "org", "payroll.structure.manage", path=lambda c, i: V + "payroll/structures"
     ),
@@ -1322,9 +1407,24 @@ MATRIX: dict[tuple[str, str], Spec] = {
             "structure_id": str(c.target["pay_structure"].pk),
             "basic": "1000",
             "effective_from": "2032-01-01",
+            "reason": "Matrix check",
         },
-        ok=201,
+        ok=202,
         writes=True,
+    ),
+    ("GET", "api/v1/payroll/salary-changes"): Spec(
+        "authenticated", path=lambda c, i: V + "payroll/salary-changes"
+    ),
+    ("POST", "api/v1/payroll/salary-changes/<str:change_id>/approve"): Spec(
+        "skip",
+        reason="needs a pending change and a second person; tests/test_salary_changes.py covers "
+        "the matrix (permission, scope, requester, own salary)",
+    ),
+    ("POST", "api/v1/payroll/salary-changes/<str:change_id>/reject"): Spec(
+        "skip", reason="see the approve route: tests/test_salary_changes.py"
+    ),
+    ("POST", "api/v1/payroll/salary-changes/<str:change_id>/cancel"): Spec(
+        "skip", reason="only the requester may withdraw: tests/test_salary_changes.py"
     ),
     ("GET", "api/v1/payroll/runs"): Spec(
         "org", "payroll.run.view", path=lambda c, i: V + "payroll/runs"
@@ -3532,6 +3632,14 @@ def _payroll_setup(c: Ctx) -> None:
         }
     )
     c.target["pay_component"] = hra
+    from orgflow.modules.payroll import overtime as pay_overtime
+
+    c.target["pay_overtime_rule"] = pay_overtime.create_rule(
+        {"job_title": "Matrix Engineer", "multiplier": "1.5"}
+    )
+    c.target["pay_spare_overtime_rule"] = pay_overtime.create_rule(
+        {"job_title": "Matrix Spare", "rate": "100"}
+    )
     c.target["pay_spare_component"] = pay_config.create_component(
         {"code": "SPARE", "name": "Spare", "kind": "earning", "calculation": "fixed"}
     )

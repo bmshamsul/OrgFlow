@@ -10,6 +10,7 @@ import {
 import type { ReactNode } from "react";
 
 import { Avatar } from "../components/Avatar";
+import { TwoStepSection } from "../components/TwoStep";
 import { Button, ButtonLink, Chip, DetailList, Page, SectionCard } from "../components/ui";
 import { useSession } from "../session";
 import { t } from "../strings";
@@ -52,6 +53,7 @@ export function Account() {
         />
       </SectionCard>
       <PasswordForm forced={false} />
+      <TwoStepSection />
       <SectionCard title={t("signOutEverywhere")} description={t("signOutEverywhereHelp")}>
         <Button kind="danger" icon={LogOut} onClick={() => void signOutEverywhere()}>
           {t("signOutEverywhere")}

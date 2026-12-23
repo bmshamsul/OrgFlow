@@ -26,13 +26,19 @@ MANIFEST = ModuleManifest(
             "messaging.message.send",
             "Send and receive messages with people you can see in the directory or share a "
             "group with.",
+            label="Send messages",
         ),
-        PermissionSpec("messaging.group.create", "Start group conversations."),
+        PermissionSpec(
+            "messaging.group.create",
+            "Start group conversations.",
+            label="Start group conversations",
+        ),
         PermissionSpec(
             "messaging.admin.moderate",
             "Read and remove messages that people have reported (nothing else in "
             "conversations you are not part of).",
             sensitive=True,
+            label="Moderate reported messages",
         ),
     ),
 )

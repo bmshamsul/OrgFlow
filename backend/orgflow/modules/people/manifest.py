@@ -10,25 +10,46 @@ MANIFEST = ModuleManifest(
     events_published=("people.employee_changed",),
     features=(FeatureSpec("directory", "Employee directory", configurable=False),),
     permissions=(
-        PermissionSpec("people.employee.view", "View employees in scope.", category="management"),
-        PermissionSpec("people.employee.create", "Create employees.", category="management"),
-        PermissionSpec("people.employee.update", "Update employees.", category="management"),
         PermissionSpec(
-            "people.employee.deactivate", "Deactivate employees.", category="management"
+            "people.employee.view",
+            "See employee records (name, job, department, manager) of the people in reach.",
+            category="management",
+            label="See employees",
+        ),
+        PermissionSpec(
+            "people.employee.create",
+            "Add new employees to the company.",
+            category="management",
+            label="Add employees",
+        ),
+        PermissionSpec(
+            "people.employee.update",
+            "Change employee details such as name, job title and work contact.",
+            category="management",
+            label="Edit employees",
+        ),
+        PermissionSpec(
+            "people.employee.deactivate",
+            "Record that an employee has left, or bring them back.",
+            category="management",
+            label="Deactivate employees",
         ),
         PermissionSpec(
             "people.employee.view_personal",
             "View employees' personal email and phone.",
             sensitive=True,
+            label="See personal contact details",
         ),
         PermissionSpec(
             "people.employee.transfer",
-            "Change an employee's department or branch.",
+            "Move an employee to another department or branch.",
             category="management",
+            label="Transfer employees",
         ),
         PermissionSpec(
             "people.report.view",
             "View the employee report (headcount, joiners and leavers) for people in scope.",
+            label="See the employee report",
         ),
     ),
 )

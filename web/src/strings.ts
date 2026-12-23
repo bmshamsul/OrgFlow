@@ -11,10 +11,13 @@ import { viewerStrings } from "./strings.viewer";
 import { payrollStrings } from "./strings.payroll";
 import { financeStrings } from "./strings.finance";
 import { salesStrings } from "./strings.sales";
+import { overviewStrings } from "./strings.overview";
 import { reportsStrings } from "./strings.reports";
 import { commStrings } from "./strings.comm";
 import { workStrings } from "./strings.work";
 import { homeStrings } from "./strings.home";
+import { twoStepStrings } from "./strings.twostep";
+import { accessStrings } from "./strings.access";
 import { more } from "./strings.more";
 
 const en = {
@@ -513,7 +516,10 @@ const en = {
   ...salesStrings,
   ...commStrings,
   ...reportsStrings,
+  ...overviewStrings,
   ...homeStrings,
+  ...twoStepStrings,
+  ...accessStrings,
   ...viewerStrings,
 } as const;
 

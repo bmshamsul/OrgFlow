@@ -228,6 +228,12 @@ function EmployeeView({ id, requestedTab }: { id: string; requestedTab?: string 
   }
 
   const active = employee.status === "active";
+  // What the server allows for this person (same scope test as the write).
+  const may = {
+    edit: admin.editEmployee && employee.can_update === true,
+    transfer: admin.transferEmployee && employee.can_transfer === true,
+    deactivate: admin.deactivateEmployee && employee.can_deactivate === true,
+  };
   const goDepartment = (departmentId: string) =>
     router.push({ pathname: "/department/[id]", params: { id: departmentId } });
   const goBranch = (branchId: string) =>
@@ -374,9 +380,9 @@ function EmployeeView({ id, requestedTab }: { id: string; requestedTab?: string 
             </ListGroup>
           </SectionCard>
 
-          {active && (admin.editEmployee || admin.transferEmployee) ? (
+          {active && (may.edit || may.transfer) ? (
             <View style={styles.actions}>
-              {admin.editEmployee ? (
+              {may.edit ? (
                 <View style={styles.action}>
                   <Button
                     label={t("editJob")}
@@ -387,7 +393,7 @@ function EmployeeView({ id, requestedTab }: { id: string; requestedTab?: string 
                   />
                 </View>
               ) : null}
-              {admin.transferEmployee ? (
+              {may.transfer ? (
                 <View style={styles.action}>
                   <Button
                     label={t("transfer")}
@@ -401,12 +407,12 @@ function EmployeeView({ id, requestedTab }: { id: string; requestedTab?: string 
             </View>
           ) : null}
 
-          {employee.manager || employee.dotted_line_manager || (active && admin.editEmployee) ? (
+          {employee.manager || employee.dotted_line_manager || (active && may.edit) ? (
             <SectionCard
               title={t("reportingLine")}
               padded={false}
               action={
-                active && admin.editEmployee
+                active && may.edit
                   ? {
                       label: t("change"),
                       onPress: () => edit("reporting"),
@@ -480,7 +486,7 @@ function EmployeeView({ id, requestedTab }: { id: string; requestedTab?: string 
             )}
           </SectionCard>
 
-          {admin.deactivateEmployee ? (
+          {may.deactivate ? (
             <SectionCard padded={false}>
               {active ? (
                 <ListRow
@@ -515,7 +521,11 @@ function EmployeeView({ id, requestedTab }: { id: string; requestedTab?: string 
           documentsOn={hr.documents}
         />
       ) : tab === "documents" && shown.documents ? (
-        <HrDocuments employeeId={id} canManage={hr.manageDocuments} notify={setMessage} />
+        <HrDocuments
+          employeeId={id}
+          canManage={hr.manageDocuments && canFor(me, "hr.document.manage", id)}
+          notify={setMessage}
+        />
       ) : tab === "equipment" && (shown.equipment || shown.ownEquipment) ? (
         <EmployeeEquipment
           employeeId={shown.equipment ? id : null}
@@ -523,7 +533,11 @@ function EmployeeView({ id, requestedTab }: { id: string; requestedTab?: string 
           notify={setMessage}
         />
       ) : tab === "history" && shown.history ? (
-        <HrHistory employeeId={id} canManage={hr.manageHistory} notify={setMessage} />
+        <HrHistory
+          employeeId={id}
+          canManage={hr.manageHistory && canFor(me, "hr.history.manage", id)}
+          notify={setMessage}
+        />
       ) : tab === "notes" && shown.notes ? (
         <HrNotes
           employeeId={id}
@@ -532,7 +546,11 @@ function EmployeeView({ id, requestedTab }: { id: string; requestedTab?: string 
           notify={setMessage}
         />
       ) : tab === "onboarding" && shown.onboarding ? (
-        <EmployeeOnboarding employeeId={id} canManage={hr.manageOnboarding} notify={setMessage} />
+        <EmployeeOnboarding
+          employeeId={id}
+          canManage={hr.manageOnboarding && canFor(me, "hr.onboarding.manage", id)}
+          notify={setMessage}
+        />
       ) : tab === "leave" && shown.leave ? (
         <EmployeeLeave employeeId={id} />
       ) : tab === "pay" && shown.pay ? (
@@ -551,7 +569,7 @@ function EmployeeView({ id, requestedTab }: { id: string; requestedTab?: string 
             title={t("personalDetails")}
             padded={false}
             action={
-              active && admin.editEmployee
+              active && may.edit
                 ? { label: t("edit"), onPress: () => edit("personal"), testID: "edit-personal" }
                 : undefined
             }
@@ -593,7 +611,7 @@ function EmployeeView({ id, requestedTab }: { id: string; requestedTab?: string 
             title={t("contactInformation")}
             padded={false}
             action={
-              active && admin.editEmployee
+              active && may.edit
                 ? { label: t("edit"), onPress: () => edit("contact"), testID: "edit-contact" }
                 : undefined
             }

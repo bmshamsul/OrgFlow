@@ -63,7 +63,7 @@ export function EffectiveAccess({ userId }: { userId?: string }) {
           onChange={setPermission}
           options={(permissions.data ?? []).map((p) => ({
             value: p.code,
-            label: permissionTitle(p.description, p.code),
+            label: p.label || permissionTitle(p.description, p.code),
             keywords: p.code,
           }))}
           placeholder={t("choose")}

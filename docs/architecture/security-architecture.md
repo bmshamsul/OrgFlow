@@ -194,6 +194,11 @@ record is in scope.
   no execution of uploads, optional antivirus scan via ClamAV as a documented option (not baseline).
 - Access inherits from the owning record (BR-91). Checksums stored for integrity.
 - Image/PDF rendering in clients treats content as untrusted.
+- Accepted exception (security review 2026-12-23, N5): the in-app view route sends a relaxed
+  `Content-Security-Policy` (no `sandbox`, `style-src 'unsafe-inline'`, `default-src 'none'`, `frame-ancestors 'self'`)
+  for `application/pdf` only, because the browser's PDF viewer does not run inside a sandbox. Every other previewable
+  type gets the sandboxed media policy. The type is the stored, sniffed one; a test proves no other type gets the
+  relaxed policy.
 
 ## 7. API protection
 - HTTPS only; HSTS; TLS 1.2+ (nginx).
@@ -310,3 +315,12 @@ The policy below is approved. *Historical (2026-12-11, before the merge):* the t
 - Static analysis: `bandit`, ESLint security rules, `pip-audit`, `npm audit` in CI.
 - Dynamic: OWASP ZAP baseline scan against a staging install before each release (manual in the initial release).
 - Independent review: security review of auth, RBAC and payroll before each client go-live.
+
+
+## 3a.10 Optional two-step sign-in (PO decision 2026-12-23, item N2)
+
+- TOTP per RFC 6238 with the standard library (HMAC-SHA1, 6 digits, 30 s step; the previous and the next step are accepted; a step is accepted once, `last_step`). `accounts.twostep` holds the code.
+- The 160-bit secret is stored in its own table (`accounts_twostepsecret`), used only by `accounts`, never returned after setup, never logged or audited. It is not encrypted at rest (the repository has no field-encryption helper and no new dependency was allowed); the database and its backups are the protection. Recovery codes are stored as SHA-256 hashes and work once.
+- After a correct password for an account with two-step on, no session is created: `202` with a single-use challenge (5 minutes, bound to the account and to the client type, five wrong codes burn it). `POST auth/two-step/verify` completes the web session or issues the mobile tokens. Wrong codes slow the account (`ORGFLOW_TWO_STEP_FAILURE_LIMIT`, same growing delays, never a lock-out); a correct password does not clear that count.
+- Password reset keeps two-step. Only an Owner resets another person's two-step (security audit; sessions end).
+- Organization setting `require_two_step` (only an Owner changes it): a holder of a sensitive level without two-step gets `two_step_required` on the session and the API gate answers `403 TWO_STEP_SETUP_REQUIRED` to every view except sign-out, `/me`, password change and the setup views. The flag is set at sign-in and when the setting changes; a sensitive level given later applies at the next sign-in.

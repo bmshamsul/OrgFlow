@@ -404,8 +404,30 @@ function profile(permissions: string[], handlers: ReturnType<typeof http.get>[] 
     ...background(),
     http.get("*/api/v1/employees/e9", () => HttpResponse.json(EMPLOYEE)),
     ...handlers,
+    http.get("*/api/v1/payroll/salary-changes", () => page([])),
   );
 }
+
+const CHANGE = {
+  id: "ch1",
+  employee: person({ id: "e9", full_name: "Nadia Islam", employee_code: "E00009" }),
+  status: "pending",
+  effective_from: "2026-12-01",
+  reason: "Annual review",
+  requested_by: { id: "u2", name: "Mina Hr" },
+  requested_at: "2026-11-20T08:00:00Z",
+  decided_by: null,
+  decided_at: null,
+  decision_note: "",
+  current: { structure: { id: "s1", name: "Staff" }, basic: "50000.00" },
+  proposed: {
+    structure: { id: "s1", name: "Staff" },
+    basic: "55000.00",
+    effective_from: "2026-12-01",
+    overrides: [],
+  },
+  can: { approve: true, reject: true, cancel: false },
+};
 
 describe("pay tab", () => {
   it("shows the salary, the history and the payslips", async () => {
@@ -494,7 +516,7 @@ describe("pay tab", () => {
         http.get("*/api/v1/payroll/structures", () => HttpResponse.json([STRUCTURE])),
         http.post("*/api/v1/payroll/employees/e9/salary", async ({ request }) => {
           sent = (await request.json()) as Record<string, unknown>;
-          return HttpResponse.json(SALARY, { status: 201 });
+          return HttpResponse.json(CHANGE, { status: 202 });
         }),
       ],
     );
@@ -510,18 +532,100 @@ describe("pay tab", () => {
     fireEvent.change(within(dialog).getByLabelText("Effective from"), {
       target: { value: "2026-12-01" },
     });
+    fireEvent.change(within(dialog).getByLabelText("Reason for the change"), {
+      target: { value: "Annual review" },
+    });
     fireEvent.click(within(dialog).getByRole("button", { name: "Add an override" }));
     fireEvent.change(within(dialog).getByLabelText("Override value of line 1"), {
       target: { value: "20" },
     });
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
-    expect(await screen.findByText("Salary saved")).toBeTruthy();
+    expect(await screen.findByText(/Sent for approval/)).toBeTruthy();
     expect(sent).toEqual({
       structure_id: "s1",
       basic: "50000",
       effective_from: "2026-12-01",
+      reason: "Annual review",
       overrides: [{ component_id: "c1", amount: null, percent: "20" }],
     });
+  });
+});
+
+describe("salary changes", () => {
+  it("shows a waiting change on the Pay tab and blocks a second request", async () => {
+    profile(
+      ["payroll.salary.view", "payroll.salary.manage"],
+      [
+        http.get("*/api/v1/payroll/employees/e9/salary", () => HttpResponse.json([SALARY])),
+        http.get("*/api/v1/payroll/salary-changes", () => page([CHANGE])),
+      ],
+    );
+    renderApp("/employees/e9?tab=pay");
+    expect(await screen.findByText(/A salary change is waiting for approval/)).toBeTruthy();
+    expect(screen.getByText("Staff · USD 55,000.00", { exact: false })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Change salary" })).toHaveProperty("disabled", true);
+  });
+
+  it("offers no salary change on your own record (the server says OWN_SALARY)", async () => {
+    server.use(
+      meHandler(
+        withPay(["people.employee.view", "payroll.salary.view", "payroll.salary.manage"], {
+          employee: {
+            id: "e9",
+            employee_code: "E00009",
+            full_name: "Nadia Islam",
+            job_title: "Staff",
+          },
+        }),
+      ),
+      csrf,
+      ...background(),
+      http.get("*/api/v1/employees/e9", () => HttpResponse.json(EMPLOYEE)),
+      http.get("*/api/v1/payroll/employees/e9/salary", () => HttpResponse.json([SALARY])),
+      http.get("*/api/v1/payroll/salary-changes", () => page([])),
+    );
+    renderApp("/employees/e9?tab=pay");
+    expect(await screen.findByText("Staff", { selector: "dd" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Change salary" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Assign a salary" })).toBeNull();
+  });
+
+  it("lets an approver approve and reject with a note", async () => {
+    const decisions: string[] = [];
+    server.use(
+      meHandler(withPay(["payroll.salary.approve"])),
+      csrf,
+      ...background(),
+      http.get("*/api/v1/payroll/salary-changes", () => page([CHANGE])),
+      http.post("*/api/v1/payroll/salary-changes/ch1/approve", () => {
+        decisions.push("approve");
+        return HttpResponse.json({ ...CHANGE, status: "approved" });
+      }),
+      http.post("*/api/v1/payroll/salary-changes/ch1/reject", async ({ request }) => {
+        decisions.push(`reject:${((await request.json()) as { note: string }).note}`);
+        return HttpResponse.json({ ...CHANGE, status: "rejected" });
+      }),
+    );
+    renderApp("/payroll/salary-changes");
+    expect(await screen.findByText("Nadia Islam (E00009)")).toBeTruthy();
+    expect(screen.getByText("Asked by Mina Hr", { exact: false })).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Reject the salary change for Nadia Islam" }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Note"), { target: { value: "Over budget" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Reject" }));
+    await waitFor(() => expect(decisions).toEqual(["reject:Over budget"]));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Approve the salary change for Nadia Islam" }),
+    );
+    await waitFor(() => expect(decisions).toEqual(["reject:Over budget", "approve"]));
+  });
+
+  it("is hidden from someone with no salary right", async () => {
+    server.use(meHandler(withPay(["payroll.run.view"])), csrf, ...background());
+    renderApp("/payroll/salary-changes");
+    expect(await screen.findByText(/not found/i)).toBeTruthy();
   });
 });
 

@@ -4,6 +4,27 @@ export type ClientOptions = {
     baseUrl: `${string}://${string}` | (string & {});
 };
 
+export type AccessLimit = {
+    kind: string;
+    id: string;
+    name: string;
+    include_descendants: boolean;
+};
+
+export type AccessOverview = {
+    user_id: string;
+    permissions: Array<HeldPermission>;
+    implicit: Array<ImplicitRight>;
+};
+
+export type AccessSource = {
+    role_id: string;
+    role_name: string;
+    system_key: string | null;
+    scope: string;
+    limits: Array<AccessLimit>;
+};
+
 export type AccessTarget = {
     id: string;
     kind: string;
@@ -674,6 +695,10 @@ export type Branch = {
     phone: string;
     head_id: string | null;
     is_active: boolean;
+    /**
+     * The caller may edit, deactivate or reactivate this record.
+     */
+    can_manage?: boolean;
 };
 
 export type BranchPage = {
@@ -912,6 +937,16 @@ export type CodeName = {
     name: string;
 };
 
+export type CompanyOverview = {
+    period: OverviewPeriod;
+    previous_period: OverviewPreviousPeriod;
+    filters_applied: OverviewFilters;
+    filter_choices: OverviewFilterChoices;
+    cards: Array<OverviewCard>;
+    sections: Array<OverviewSection>;
+    unavailable: Array<string>;
+};
+
 export type Conversation = {
     id: string;
     kind: string;
@@ -1009,6 +1044,10 @@ export type Department = {
     parent_id: string | null;
     head_id: string | null;
     is_active: boolean;
+    /**
+     * The caller may edit, deactivate or reactivate this record.
+     */
+    can_manage?: boolean;
 };
 
 export type DepartmentFigure = {
@@ -1192,6 +1231,18 @@ export type Employee = {
      * Only for holders of accounts.user.view at organization scope.
      */
     user_id?: string | null;
+    /**
+     * Detail only: the caller may edit this person.
+     */
+    can_update?: boolean;
+    /**
+     * Detail only: the caller may transfer this person.
+     */
+    can_transfer?: boolean;
+    /**
+     * Detail only: the caller may deactivate or reactivate this person.
+     */
+    can_deactivate?: boolean;
 };
 
 export type EmployeeDeactivate = {
@@ -1595,6 +1646,13 @@ export type FormWrite = {
     }>;
 };
 
+/**
+ * * `up` - up
+ * * `down` - down
+ * * `none` - none
+ */
+export type GoodEnum = 'up' | 'down' | 'none';
+
 export type Grant = {
     permission: string;
     scope: string;
@@ -1602,6 +1660,22 @@ export type Grant = {
 
 export type Health = {
     status: string;
+};
+
+export type HeldPermission = {
+    code: string;
+    label: string;
+    description: string;
+    module: string;
+    module_label: string;
+    sensitive: boolean;
+    /**
+     * The widest scope any source gives.
+     */
+    reach: string;
+    module_enabled: boolean;
+    sources: Array<AccessSource>;
+    order: number;
 };
 
 export type Holiday = {
@@ -1985,6 +2059,11 @@ export type HrValuesWrite = {
     onboarding?: boolean;
 };
 
+export type ImplicitRight = {
+    key: string;
+    text: string;
+};
+
 export type JobTitleList = {
     results: Array<string>;
 };
@@ -2194,6 +2273,7 @@ export type Me = {
     organization: MeOrganization | null;
     minimum_app_version: string;
     files_max_bytes: number;
+    two_step: MeTwoStep;
 };
 
 export type MeModule = {
@@ -2214,6 +2294,13 @@ export type MeRole = {
     name: string;
     is_system: boolean;
     system_key?: string | null;
+};
+
+export type MeTwoStep = {
+    /**
+     * The organization requires two-step sign-in and it is not set up.
+     */
+    setup_required: boolean;
 };
 
 export type Message = {
@@ -2435,6 +2522,7 @@ export type Organization = {
     timezone: string;
     language: string;
     weekly_off_days: Array<string>;
+    require_two_step: boolean;
     updated_at: string;
 };
 
@@ -2460,6 +2548,121 @@ export type OutstandingAdvancePage = {
     page: number;
     page_size: number;
     results: Array<OutstandingAdvance>;
+};
+
+/**
+ * * `none` - none
+ * * `basic_ratio` - basic_ratio
+ * * `fixed` - fixed
+ */
+export type OvertimeMethodEnum = 'none' | 'basic_ratio' | 'fixed';
+
+export type OverviewCard = {
+    key: string;
+    label: string;
+    /**
+     * A number (decimal as text).
+     */
+    value: string | null;
+    /**
+     * count, percent or money.
+     */
+    unit: string;
+    currency: string;
+    previous: string | null;
+    /**
+     * value minus previous.
+     */
+    change: string | null;
+    change_percent: string | null;
+    /**
+     * The total the value is part of.
+     */
+    of: string | null;
+    good: GoodEnum;
+    /**
+     * Twelve monthly values, oldest first; null when the measure has no history.
+     */
+    trend: Array<string | null> | null;
+    /**
+     * The detailed report, with the same filters.
+     */
+    link: string;
+};
+
+export type OverviewChart = {
+    type: TypeEnum;
+    /**
+     * count, percent or money.
+     */
+    unit: string;
+    currency: string;
+    categories: Array<string>;
+    series: Array<OverviewSeries>;
+};
+
+export type OverviewDepartmentChoice = {
+    id: string;
+    name: string;
+    parent_id: string | null;
+};
+
+export type OverviewFilter = {
+    id: string;
+    name: string;
+};
+
+export type OverviewFilterChoices = {
+    branches: Array<OverviewFilter>;
+    departments: Array<OverviewDepartmentChoice>;
+};
+
+export type OverviewFilters = {
+    branch: OverviewFilter | null;
+    department: OverviewFilter | null;
+};
+
+export type OverviewPeriod = {
+    key: OverviewPeriodKeyEnum;
+    label: string;
+    from: string;
+    to: string;
+};
+
+/**
+ * * `month` - month
+ * * `quarter` - quarter
+ * * `year` - year
+ * * `custom` - custom
+ */
+export type OverviewPeriodKeyEnum = 'month' | 'quarter' | 'year' | 'custom';
+
+export type OverviewPreviousPeriod = {
+    from: string;
+    to: string;
+};
+
+export type OverviewSection = {
+    chart: OverviewChart;
+    id: string;
+    key: OverviewSectionKeyEnum;
+    title: string;
+    sentence: string;
+    link: string;
+};
+
+/**
+ * * `people` - people
+ * * `time` - time
+ * * `money` - money
+ * * `sales` - sales
+ * * `work` - work
+ */
+export type OverviewSectionKeyEnum = 'people' | 'time' | 'money' | 'sales' | 'work';
+
+export type OverviewSeries = {
+    name: string;
+    values: Array<number | null>;
 };
 
 export type OwnContact = {
@@ -2745,6 +2948,7 @@ export type PatchedOrganizationUpdate = {
     timezone?: string;
     language?: string;
     weekly_off_days?: Array<string>;
+    require_two_step?: boolean;
 };
 
 export type PatchedOwnContact = {
@@ -2772,6 +2976,13 @@ export type PatchedPayrollImportTemplateWrite = {
     };
     has_header?: boolean;
     sheet_name?: string;
+};
+
+export type PatchedPayrollOvertimeRuleWrite = {
+    job_title?: string;
+    rate?: string | null;
+    multiplier?: string | null;
+    is_active?: boolean;
 };
 
 export type PatchedPayrollStructureWrite = {
@@ -3126,6 +3337,21 @@ export type PayrollInputsWrite = {
     }>;
 };
 
+export type PayrollOvertimeRule = {
+    id: string;
+    job_title: string;
+    rate: string | null;
+    multiplier: string | null;
+    is_active: boolean;
+};
+
+export type PayrollOvertimeRuleWrite = {
+    job_title?: string;
+    rate?: string | null;
+    multiplier?: string | null;
+    is_active?: boolean;
+};
+
 export type PayrollPayslip = {
     /**
      * Employee
@@ -3238,6 +3464,45 @@ export type PayrollSalary = {
     effective_to: string | null;
 };
 
+export type PayrollSalaryChange = {
+    id: string;
+    employee: {
+        [key: string]: unknown;
+    };
+    status: string;
+    effective_from: string;
+    reason: string;
+    requested_by: {
+        [key: string]: unknown;
+    };
+    requested_at: string;
+    decided_by: {
+        [key: string]: unknown;
+    } | null;
+    decided_at: string | null;
+    decision_note: string;
+    current: {
+        [key: string]: unknown;
+    };
+    proposed: {
+        [key: string]: unknown;
+    };
+    can: {
+        [key: string]: unknown;
+    };
+};
+
+export type PayrollSalaryChangePage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<PayrollSalaryChange>;
+};
+
+export type PayrollSalaryDecision = {
+    note?: string;
+};
+
 export type PayrollSalaryPage = {
     count: number;
     page: number;
@@ -3258,9 +3523,25 @@ export type PayrollSalaryWrite = {
     structure_id: string;
     basic: string;
     effective_from: string;
+    reason: string;
     overrides?: Array<{
         [key: string]: unknown;
     }>;
+};
+
+export type PayrollSettings = {
+    overtime_method: OvertimeMethodEnum;
+    overtime_hours_per_month: number;
+    overtime_multiplier: string;
+    overtime_rate: string;
+    positions: Array<PayrollOvertimeRule>;
+};
+
+export type PayrollSettingsWrite = {
+    overtime_method?: string;
+    overtime_hours_per_month?: number;
+    overtime_multiplier?: string;
+    overtime_rate?: string;
 };
 
 export type PayrollStructure = {
@@ -3292,6 +3573,23 @@ export type Permission = {
      * Only the organization scope may be granted.
      */
     organization_only: boolean;
+    /**
+     * Short name shown in the access-level editor.
+     */
+    label: string;
+    module_label: string;
+    /**
+     * Scopes this right may be granted at.
+     */
+    allowed_scopes: Array<string>;
+    /**
+     * Group heading (the module's name).
+     */
+    group: string;
+    /**
+     * Position of the module, then of the right inside it.
+     */
+    order: number;
 };
 
 export type PermissionPage = {
@@ -3763,6 +4061,42 @@ export type RoleAssignmentPage = {
     results: Array<RoleAssignment>;
 };
 
+export type RoleCopy = {
+    name?: string;
+};
+
+export type RoleFromTemplate = {
+    template: string;
+    name?: string;
+};
+
+export type RoleHolder = {
+    assignment_id: string;
+    user_id: string;
+    display_name: string;
+    email: string;
+    is_active: boolean;
+    employee: RoleHolderEmployee | null;
+    limits: Array<AccessLimit>;
+    assigned_at: string;
+    assigned_by: string | null;
+};
+
+export type RoleHolderEmployee = {
+    id: string;
+    employee_code: string;
+    full_name: string;
+    branch: string | null;
+    department: string | null;
+};
+
+export type RoleHolderPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<RoleHolder>;
+};
+
 export type RolePage = {
     count: number;
     page: number;
@@ -3775,6 +4109,25 @@ export type RoleRef = {
     name: string;
     is_system: boolean;
     system_key?: string | null;
+};
+
+export type RoleTemplate = {
+    key: string;
+    name: string;
+    description: string;
+    grants: Array<Grant>;
+    /**
+     * Only an Owner can create it.
+     */
+    sensitive: boolean;
+    /**
+     * A level with this name already exists.
+     */
+    exists: boolean;
+};
+
+export type RoleTemplateList = {
+    results: Array<RoleTemplate>;
 };
 
 export type RoleWrite = {
@@ -4339,6 +4692,78 @@ export type TokenRequest = {
     device_label?: string;
 };
 
+export type TwoStepChallenge = {
+    two_step_required: boolean;
+    challenge: string;
+    expires_at: string;
+};
+
+export type TwoStepConfirm = {
+    code: string;
+};
+
+export type TwoStepDisable = {
+    password: string;
+    code?: string;
+    recovery_code?: string;
+};
+
+export type TwoStepQr = {
+    /**
+     * Modules per side, no quiet zone.
+     */
+    size: number;
+    /**
+     * One string of 0 and 1 per row.
+     */
+    rows: Array<string>;
+};
+
+export type TwoStepRecoveryCodes = {
+    recovery_codes: Array<string>;
+};
+
+export type TwoStepRenew = {
+    password: string;
+    code: string;
+};
+
+export type TwoStepSetup = {
+    /**
+     * Base32 key, shown once.
+     */
+    secret: string;
+    /**
+     * otpauth:// address for authenticator apps.
+     */
+    uri: string;
+    qr: TwoStepQr;
+};
+
+export type TwoStepStatus = {
+    enabled: boolean;
+    enabled_at: string | null;
+    recovery_codes_left: number;
+    setup_required: boolean;
+};
+
+export type TwoStepVerified = UserSummary | TokenPair;
+
+export type TwoStepVerify = {
+    challenge: string;
+    code?: string;
+    recovery_code?: string;
+};
+
+/**
+ * * `bars` - bars
+ * * `stacked_bars` - stacked_bars
+ * * `columns` - columns
+ * * `line` - line
+ * * `paired_bars` - paired_bars
+ */
+export type TypeEnum = 'bars' | 'stacked_bars' | 'columns' | 'line' | 'paired_bars';
+
 /**
  * * `count` - count
  * * `days` - days
@@ -4383,6 +4808,10 @@ export type User = {
     employee: UserEmployeeRef | null;
     last_login_at: string | null;
     created_at: string;
+    /**
+     * Single-account responses: the Owner, sensitive-level and Administrator rules would let the caller reset the password, sign out or deactivate this account.
+     */
+    can_manage?: boolean;
 };
 
 export type UserCreate = {
@@ -6220,6 +6649,10 @@ export type AuthLoginResponses = {
      * Signed in
      */
     200: UserSummary;
+    /**
+     * Second step required: send auth/two-step/verify
+     */
+    202: TwoStepChallenge;
 };
 
 export type AuthLoginResponse = AuthLoginResponses[keyof AuthLoginResponses];
@@ -6352,6 +6785,10 @@ export type AuthTokenError = AuthTokenErrors[keyof AuthTokenErrors];
 
 export type AuthTokenResponses = {
     200: TokenPair;
+    /**
+     * Second step required: send auth/two-step/verify
+     */
+    202: TwoStepChallenge;
 };
 
 export type AuthTokenResponse = AuthTokenResponses[keyof AuthTokenResponses];
@@ -6377,6 +6814,152 @@ export type AuthTokenRefreshResponses = {
 };
 
 export type AuthTokenRefreshResponse = AuthTokenRefreshResponses[keyof AuthTokenRefreshResponses];
+
+export type TwoStepStatusData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/two-step';
+};
+
+export type TwoStepStatusResponses = {
+    200: TwoStepStatus;
+};
+
+export type TwoStepStatusResponse = TwoStepStatusResponses[keyof TwoStepStatusResponses];
+
+export type TwoStepConfirmData = {
+    body: TwoStepConfirm;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/two-step/confirm';
+};
+
+export type TwoStepConfirmErrors = {
+    /**
+     * VALIDATION_ERROR (wrong code)
+     */
+    400: ErrorResponse;
+    /**
+     * RATE_LIMITED
+     */
+    429: ErrorResponse;
+};
+
+export type TwoStepConfirmError = TwoStepConfirmErrors[keyof TwoStepConfirmErrors];
+
+export type TwoStepConfirmResponses = {
+    200: TwoStepRecoveryCodes;
+};
+
+export type TwoStepConfirmResponse = TwoStepConfirmResponses[keyof TwoStepConfirmResponses];
+
+export type TwoStepDisableData = {
+    body: TwoStepDisable;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/two-step/disable';
+};
+
+export type TwoStepDisableErrors = {
+    /**
+     * VALIDATION_ERROR (wrong password or code)
+     */
+    400: ErrorResponse;
+    /**
+     * RATE_LIMITED
+     */
+    429: ErrorResponse;
+};
+
+export type TwoStepDisableError = TwoStepDisableErrors[keyof TwoStepDisableErrors];
+
+export type TwoStepDisableResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type TwoStepDisableResponse = TwoStepDisableResponses[keyof TwoStepDisableResponses];
+
+export type TwoStepRecoveryCodesData = {
+    body: TwoStepRenew;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/two-step/recovery-codes';
+};
+
+export type TwoStepRecoveryCodesErrors = {
+    /**
+     * VALIDATION_ERROR (wrong password or code)
+     */
+    400: ErrorResponse;
+    /**
+     * RATE_LIMITED
+     */
+    429: ErrorResponse;
+};
+
+export type TwoStepRecoveryCodesError = TwoStepRecoveryCodesErrors[keyof TwoStepRecoveryCodesErrors];
+
+export type TwoStepRecoveryCodesResponses = {
+    200: TwoStepRecoveryCodes;
+};
+
+export type TwoStepRecoveryCodesResponse = TwoStepRecoveryCodesResponses[keyof TwoStepRecoveryCodesResponses];
+
+export type TwoStepStartData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/two-step/start';
+};
+
+export type TwoStepStartErrors = {
+    /**
+     * STATE_INVALID (already on)
+     */
+    409: ErrorResponse;
+};
+
+export type TwoStepStartError = TwoStepStartErrors[keyof TwoStepStartErrors];
+
+export type TwoStepStartResponses = {
+    200: TwoStepSetup;
+};
+
+export type TwoStepStartResponse = TwoStepStartResponses[keyof TwoStepStartResponses];
+
+export type TwoStepVerifyData = {
+    body: TwoStepVerify;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/two-step/verify';
+};
+
+export type TwoStepVerifyErrors = {
+    /**
+     * INVALID_TWO_STEP_CODE or TWO_STEP_CHALLENGE_INVALID
+     */
+    401: ErrorResponse;
+    /**
+     * CSRF_FAILED
+     */
+    403: ErrorResponse;
+    /**
+     * RATE_LIMITED
+     */
+    429: ErrorResponse;
+};
+
+export type TwoStepVerifyError = TwoStepVerifyErrors[keyof TwoStepVerifyErrors];
+
+export type TwoStepVerifyResponses = {
+    200: TwoStepVerified;
+};
+
+export type TwoStepVerifyResponse = TwoStepVerifyResponses[keyof TwoStepVerifyResponses];
 
 export type BranchesListData = {
     body?: never;
@@ -12998,15 +13581,23 @@ export type PayrollEmployeeSalaryAssignErrors = {
      */
     400: ErrorResponse;
     /**
+     * OWN_SALARY
+     */
+    403: ErrorResponse;
+    /**
      * NOT_FOUND
      */
     404: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
 };
 
 export type PayrollEmployeeSalaryAssignError = PayrollEmployeeSalaryAssignErrors[keyof PayrollEmployeeSalaryAssignErrors];
 
 export type PayrollEmployeeSalaryAssignResponses = {
-    201: PayrollSalary;
+    202: PayrollSalaryChange;
 };
 
 export type PayrollEmployeeSalaryAssignResponse = PayrollEmployeeSalaryAssignResponses[keyof PayrollEmployeeSalaryAssignResponses];
@@ -14057,6 +14648,257 @@ export type PayrollSalariesListResponses = {
 
 export type PayrollSalariesListResponse = PayrollSalariesListResponses[keyof PayrollSalariesListResponses];
 
+export type PayrollSalaryChangesListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Employee ID
+         */
+        employee?: string;
+        /**
+         * Only the changes you asked for
+         */
+        mine?: boolean;
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+        /**
+         * pending (default), approved, rejected, cancelled or all
+         */
+        status?: string;
+    };
+    url: '/api/v1/payroll/salary-changes';
+};
+
+export type PayrollSalaryChangesListResponses = {
+    200: PayrollSalaryChangePage;
+};
+
+export type PayrollSalaryChangesListResponse = PayrollSalaryChangesListResponses[keyof PayrollSalaryChangesListResponses];
+
+export type PayrollSalaryChangesApproveData = {
+    body?: PayrollSalaryDecision;
+    path: {
+        change_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/salary-changes/{change_id}/approve';
+};
+
+export type PayrollSalaryChangesApproveErrors = {
+    /**
+     * OWN_SALARY
+     */
+    403: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * SAME_PERSON or STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollSalaryChangesApproveError = PayrollSalaryChangesApproveErrors[keyof PayrollSalaryChangesApproveErrors];
+
+export type PayrollSalaryChangesApproveResponses = {
+    200: PayrollSalaryChange;
+};
+
+export type PayrollSalaryChangesApproveResponse = PayrollSalaryChangesApproveResponses[keyof PayrollSalaryChangesApproveResponses];
+
+export type PayrollSalaryChangesCancelData = {
+    body?: never;
+    path: {
+        change_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/salary-changes/{change_id}/cancel';
+};
+
+export type PayrollSalaryChangesCancelErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollSalaryChangesCancelError = PayrollSalaryChangesCancelErrors[keyof PayrollSalaryChangesCancelErrors];
+
+export type PayrollSalaryChangesCancelResponses = {
+    200: PayrollSalaryChange;
+};
+
+export type PayrollSalaryChangesCancelResponse = PayrollSalaryChangesCancelResponses[keyof PayrollSalaryChangesCancelResponses];
+
+export type PayrollSalaryChangesRejectData = {
+    body?: PayrollSalaryDecision;
+    path: {
+        change_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/salary-changes/{change_id}/reject';
+};
+
+export type PayrollSalaryChangesRejectErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * SAME_PERSON or STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollSalaryChangesRejectError = PayrollSalaryChangesRejectErrors[keyof PayrollSalaryChangesRejectErrors];
+
+export type PayrollSalaryChangesRejectResponses = {
+    200: PayrollSalaryChange;
+};
+
+export type PayrollSalaryChangesRejectResponse = PayrollSalaryChangesRejectResponses[keyof PayrollSalaryChangesRejectResponses];
+
+export type PayrollSettingsGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/payroll/settings';
+};
+
+export type PayrollSettingsGetErrors = {
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+};
+
+export type PayrollSettingsGetError = PayrollSettingsGetErrors[keyof PayrollSettingsGetErrors];
+
+export type PayrollSettingsGetResponses = {
+    200: PayrollSettings;
+};
+
+export type PayrollSettingsGetResponse = PayrollSettingsGetResponses[keyof PayrollSettingsGetResponses];
+
+export type PayrollSettingsUpdateData = {
+    body?: PayrollSettingsWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/payroll/settings';
+};
+
+export type PayrollSettingsUpdateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type PayrollSettingsUpdateError = PayrollSettingsUpdateErrors[keyof PayrollSettingsUpdateErrors];
+
+export type PayrollSettingsUpdateResponses = {
+    200: PayrollSettings;
+};
+
+export type PayrollSettingsUpdateResponse = PayrollSettingsUpdateResponses[keyof PayrollSettingsUpdateResponses];
+
+export type PayrollOvertimeRulesCreateData = {
+    body?: PayrollOvertimeRuleWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/payroll/settings/overtime-rules';
+};
+
+export type PayrollOvertimeRulesCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollOvertimeRulesCreateError = PayrollOvertimeRulesCreateErrors[keyof PayrollOvertimeRulesCreateErrors];
+
+export type PayrollOvertimeRulesCreateResponses = {
+    201: PayrollOvertimeRule;
+};
+
+export type PayrollOvertimeRulesCreateResponse = PayrollOvertimeRulesCreateResponses[keyof PayrollOvertimeRulesCreateResponses];
+
+export type PayrollOvertimeRulesDeleteData = {
+    body?: never;
+    path: {
+        rule_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/settings/overtime-rules/{rule_id}';
+};
+
+export type PayrollOvertimeRulesDeleteErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type PayrollOvertimeRulesDeleteError = PayrollOvertimeRulesDeleteErrors[keyof PayrollOvertimeRulesDeleteErrors];
+
+export type PayrollOvertimeRulesDeleteResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type PayrollOvertimeRulesDeleteResponse = PayrollOvertimeRulesDeleteResponses[keyof PayrollOvertimeRulesDeleteResponses];
+
+export type PayrollOvertimeRulesUpdateData = {
+    body?: PatchedPayrollOvertimeRuleWrite;
+    path: {
+        rule_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/settings/overtime-rules/{rule_id}';
+};
+
+export type PayrollOvertimeRulesUpdateErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollOvertimeRulesUpdateError = PayrollOvertimeRulesUpdateErrors[keyof PayrollOvertimeRulesUpdateErrors];
+
+export type PayrollOvertimeRulesUpdateResponses = {
+    200: PayrollOvertimeRule;
+};
+
+export type PayrollOvertimeRulesUpdateResponse = PayrollOvertimeRulesUpdateResponses[keyof PayrollOvertimeRulesUpdateResponses];
+
 export type PayrollStructuresListData = {
     body?: never;
     path?: never;
@@ -15057,6 +15899,57 @@ export type PeopleReportEmployeesExportResponses = {
 
 export type PeopleReportEmployeesExportResponse = PeopleReportEmployeesExportResponses[keyof PeopleReportEmployeesExportResponses];
 
+export type CompanyOverviewData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Only this office
+         */
+        branch?: string;
+        /**
+         * Only this department and the ones below it
+         */
+        department?: string;
+        /**
+         * Start date YYYY-MM-DD (use with to; replaces period)
+         */
+        from?: string;
+        /**
+         * month, quarter or year (default month)
+         */
+        period?: string;
+        /**
+         * End date YYYY-MM-DD
+         */
+        to?: string;
+    };
+    url: '/api/v1/reports/overview';
+};
+
+export type CompanyOverviewErrors = {
+    /**
+     * INVALID_FILTER
+     */
+    400: ErrorResponse;
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type CompanyOverviewError = CompanyOverviewErrors[keyof CompanyOverviewErrors];
+
+export type CompanyOverviewResponses = {
+    200: CompanyOverview;
+};
+
+export type CompanyOverviewResponse = CompanyOverviewResponses[keyof CompanyOverviewResponses];
+
 export type RequisitionsListData = {
     body?: never;
     path?: never;
@@ -15985,6 +16878,34 @@ export type RolesUpdateResponses = {
 
 export type RolesUpdateResponse = RolesUpdateResponses[keyof RolesUpdateResponses];
 
+export type RolesCopyData = {
+    body?: RoleCopy;
+    path: {
+        role_id: string;
+    };
+    query?: never;
+    url: '/api/v1/roles/{role_id}/copy';
+};
+
+export type RolesCopyErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * OWNER_REQUIRED
+     */
+    403: ErrorResponse;
+};
+
+export type RolesCopyError = RolesCopyErrors[keyof RolesCopyErrors];
+
+export type RolesCopyResponses = {
+    201: Role;
+};
+
+export type RolesCopyResponse = RolesCopyResponses[keyof RolesCopyResponses];
+
 export type RolesDeactivateData = {
     body?: never;
     path: {
@@ -16000,6 +16921,30 @@ export type RolesDeactivateResponses = {
 
 export type RolesDeactivateResponse = RolesDeactivateResponses[keyof RolesDeactivateResponses];
 
+export type RolesHoldersData = {
+    body?: never;
+    path: {
+        role_id: string;
+    };
+    query?: {
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+    };
+    url: '/api/v1/roles/{role_id}/holders';
+};
+
+export type RolesHoldersResponses = {
+    200: RoleHolderPage;
+};
+
+export type RolesHoldersResponse = RolesHoldersResponses[keyof RolesHoldersResponses];
+
 export type RolesReactivateData = {
     body?: never;
     path: {
@@ -16014,6 +16959,45 @@ export type RolesReactivateResponses = {
 };
 
 export type RolesReactivateResponse = RolesReactivateResponses[keyof RolesReactivateResponses];
+
+export type RolesFromTemplateData = {
+    body: RoleFromTemplate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/roles/from-template';
+};
+
+export type RolesFromTemplateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * OWNER_REQUIRED
+     */
+    403: ErrorResponse;
+};
+
+export type RolesFromTemplateError = RolesFromTemplateErrors[keyof RolesFromTemplateErrors];
+
+export type RolesFromTemplateResponses = {
+    201: Role;
+};
+
+export type RolesFromTemplateResponse = RolesFromTemplateResponses[keyof RolesFromTemplateResponses];
+
+export type RoleTemplatesListData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/roles/templates';
+};
+
+export type RoleTemplatesListResponses = {
+    200: RoleTemplateList;
+};
+
+export type RoleTemplatesListResponse = RoleTemplatesListResponses[keyof RoleTemplatesListResponses];
 
 export type SalesInvoicesListData = {
     body?: never;
@@ -18460,6 +19444,21 @@ export type UsersUpdateResponses = {
 
 export type UsersUpdateResponse = UsersUpdateResponses[keyof UsersUpdateResponses];
 
+export type UsersAccessOverviewData = {
+    body?: never;
+    path: {
+        user_id: string;
+    };
+    query?: never;
+    url: '/api/v1/users/{user_id}/access-overview';
+};
+
+export type UsersAccessOverviewResponses = {
+    200: AccessOverview;
+};
+
+export type UsersAccessOverviewResponse = UsersAccessOverviewResponses[keyof UsersAccessOverviewResponses];
+
 export type UsersActivateData = {
     body?: never;
     path: {
@@ -18563,3 +19562,34 @@ export type UsersRevokeSessionsResponses = {
 };
 
 export type UsersRevokeSessionsResponse = UsersRevokeSessionsResponses[keyof UsersRevokeSessionsResponses];
+
+export type UsersTwoStepResetData = {
+    body?: never;
+    path: {
+        user_id: string;
+    };
+    query?: never;
+    url: '/api/v1/users/{user_id}/two-step/reset';
+};
+
+export type UsersTwoStepResetErrors = {
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type UsersTwoStepResetError = UsersTwoStepResetErrors[keyof UsersTwoStepResetErrors];
+
+export type UsersTwoStepResetResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type UsersTwoStepResetResponse = UsersTwoStepResetResponses[keyof UsersTwoStepResetResponses];

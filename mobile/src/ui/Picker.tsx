@@ -14,6 +14,8 @@ export type PickerOption = {
   key: string;
   label: string;
   detail?: string;
+  /** Shown but cannot be chosen (the reason is in ``detail``). */
+  disabled?: boolean;
   /** A heading shown above the first option of each run with the same group. */
   group?: string;
 };
@@ -193,10 +195,15 @@ function Sheet({
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={item?.detail ? `${label}, ${item.detail}` : label}
-                  accessibilityState={{ selected: active }}
+                  accessibilityState={{ selected: active, disabled: Boolean(item?.disabled) }}
+                  disabled={Boolean(item?.disabled)}
                   onPress={() => onSelect(key)}
                   android_ripple={{ color: theme.ripple }}
-                  style={[styles.row, active && { backgroundColor: theme.primarySubtle }]}
+                  style={[
+                    styles.row,
+                    active && { backgroundColor: theme.primarySubtle },
+                    item?.disabled && { opacity: 0.55 },
+                  ]}
                   testID={`${testID}-option-${key ?? "clear"}`}
                 >
                   <View style={styles.rowText}>

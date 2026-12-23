@@ -26,7 +26,7 @@ Cases are order-dependent within a section. Write the version numbers you see; t
 | # | Account | Steps | Expected |
 |---|---|---|---|
 | A1 | `admin` | Open Settings > Print designs. | The page opens with sections Header, Footer, Watermark, Look, Paper, a Preview pane and a Versions list with one version (Installation, "Default"). |
-| A2 | `shamsul` (Owner) | Open the same page. | Same page. Save a small change (A3 style) works. |
+| A2 | `owner` (Owner) | Open the same page. | Same page. Save a small change (A3 style) works. |
 | A3 | `finance` | Look in Settings. Open `/settings/print` by typing the address. | No "Print designs" entry. The address shows a page that says you may not open it. |
 | A4 | `accounts` | Same as A3. | Same result. |
 | A5 | `sales.head` | Same as A3. | Same result (selling and issuing invoices does not give the right to change the design). |

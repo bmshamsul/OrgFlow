@@ -35,10 +35,10 @@ Rules the cases check:
 ### Setup on an existing demo database
 
 A fresh `seed_demo_company` already has the two new permissions in the access levels. On a demo database made before them the person who runs
-the test server does these steps once, in this order, in `/Users/shamsul/Developments/OrgFlow/backend`:
+the test server does these steps once, in this order, in `/Users/owner/Developments/OrgFlow/backend`:
 
 ```
-cd /Users/shamsul/Developments/OrgFlow/backend
+cd /Users/owner/Developments/OrgFlow/backend
 export ORGFLOW_ENV=development ORGFLOW_DB_NAME=orgflow_zoje
 export ORGFLOW_SECRET_KEY="$(cat ~/.cache/orgflow/testenv/secret_key)" ORGFLOW_FILES_DIR=~/.cache/orgflow/testenv/files
 
@@ -56,7 +56,7 @@ restart the API and rebuild the web app (the phone needs the new APK). Sign out 
 
 For the Payroll and Leave sections, sign in as `admin@zoje.test`, open Administration > Modules and make sure **Leave**, **Attendance**,
 **Finance**, **Requisitions**, **Tasks**, **Projects** and **Payroll** are on, and that Payroll has a calculated run for the month you test
-(Payroll > Runs, as `accounts@` or `shamsul@`; the run covers the 27 Bangladesh people, the 7 China Head Office people have no salary). A module you leave off simply has no section: that is also a case below.
+(Payroll > Runs, as `accounts@` or `owner@`; the run covers the 27 Bangladesh people, the 7 China Head Office people have no salary). A module you leave off simply has no section: that is also a case below.
 
 ### Who is who
 
@@ -67,7 +67,7 @@ Sales 12, Technical Service 6, Spare Parts & Warehouse 3, Finance & Accounts 5, 
 | Account | Level | Reports reach |
 |---|---|---|
 | `admin@` | Administrator | none (not a data viewer) |
-| `shamsul@` | Owner | every report; the Department report for every department, with the Payroll section |
+| `owner@` | Owner | every report; the Department report for every department, with the Payroll section |
 | `chairman@` | Management | Employee report and Department report, whole company |
 | `md@` | Management, Line Manager | the same, whole company |
 | `hr.head@` | HR Manager, Department Head (HR & Admin), Line Manager | Employee report: whole company. Department report: HR & Admin only. No Payroll section (the payroll report right sits with `accounts@` and the Owner) |
@@ -119,7 +119,7 @@ Sales 12, Technical Service 6, Spare Parts & Warehouse 3, Finance & Accounts 5, 
 | C2 | Open **Employees**. | Whole-company figures (HR Manager reaches the organization). |
 | C3 | Open **Department report**. | Only **HR & Admin** in the picker, and it opens at once (one department in reach). |
 | C4 | Read the sections. | People (3 now), Leave, Attendance and so on, as in B11, for HR & Admin only. **No Payroll section**: `hr.head@` holds no payroll report right. |
-| C4a | Sign in as `shamsul@` (Owner) and open the **HR & Admin** department report, then **Sales**. | **A Payroll section is there** (People paid, Gross pay, Net pay, in the organization's currency) when Payroll is on and the chosen month has a calculated run; with no run it reads "No calculated payroll run for this month." People paid is 3 for HR & Admin and 10 for Sales (the 5 Dhaka and 5 Chittagong Sales people; the 2 China Sales people have no salary) |
+| C4a | Sign in as `owner@` (Owner) and open the **HR & Admin** department report, then **Sales**. | **A Payroll section is there** (People paid, Gross pay, Net pay, in the organization's currency) when Payroll is on and the chosen month has a calculated run; with no run it reads "No calculated payroll run for this month." People paid is 3 for HR & Admin and 10 for Sales (the 5 Dhaka and 5 Chittagong Sales people; the 2 China Sales people have no salary) |
 | C5 | In Payroll > Runs (as `accounts@`) open the same month's run and add up Gross for the HR & Admin people. | The Payroll section's Gross pay (C4a) is the same figure. |
 | C6 | As `chairman@` open the **IT** report and copy the id after `department=` in the address bar. As `hr.head@` open `/reports/departments?department=<that id>`. Then, in the same browser, open `/api/v1/reports/departments/<that id>`. | The page ignores the id and opens **HR & Admin** (the only department in reach); nothing about IT is shown. The second address shows a JSON answer with the code `NOT_FOUND`. |
 
@@ -183,7 +183,7 @@ Sales 12, Technical Service 6, Spare Parts & Warehouse 3, Finance & Accounts 5, 
 | I2 | `chairman@` | Open **Employees**. | Totals strip, a Group selector (Department, Branch, Job title; Employment type for `hr.head@`), department and branch filters, From and To dates. The rows read "N now · N joined · N left". |
 | I3 | `chairman@` | Set To before From. | A message says the end date is before the start; nothing is requested. |
 | I4 | `chairman@` | Open **Department report**, choose **Technical Service**, step back one month. | Sections load for that month; the Next month button is disabled in the current month. |
-| I5 | `shamsul@` | Open the department report of HR & Admin. | A Payroll section is listed when a run exists; the figures are in the organization's currency (written `BDT 1,234.00`). `hr.head@` sees none. |
+| I5 | `owner@` | Open the department report of HR & Admin. | A Payroll section is listed when a run exists; the figures are in the organization's currency (written `BDT 1,234.00`). `hr.head@` sees none. |
 | I6 | `intl.sales@` | Open the department report. | No Payroll section. |
 | I7 | any | Open a card that lists a module report (for example **Leave**, **Attendance**, **Tasks**) from the hub. | The module's own report screen opens. |
 
@@ -251,7 +251,7 @@ leave and attendance, 12 payroll runs, 2,000 expense claims, 3,000 invoices, 1,0
 
 | # | Steps | Expected result |
 |---|---|---|
-| N1 | In a terminal: `cd /Users/shamsul/Developments/OrgFlow && scripts/perf.sh` (about 5 minutes; it drops and recreates only `orgflow_perf`). | It prints one table. |
+| N1 | In a terminal: `cd /Users/owner/Developments/OrgFlow && scripts/perf.sh` (about 5 minutes; it drops and recreates only `orgflow_perf`). | It prints one table. |
 | N2 | Look at the second-to-last column of both tables. | Every timed row says `yes` (95 of 100 requests faster than 500 ms). No row says `NO`. A row that was not timed shows `-`. |
 | N3 | Look at the **Note** column (the last column of the second table). | Empty for every list: a list of 30 rows does not ask the database more questions than a list of 3. A line starting `PER-ROW` would be a defect. |
 | N4 | Look at the slowest rows. | The attendance monthly report (500 people, one month) is the slowest, about a quarter of a second. Most rows are under 30 ms. |

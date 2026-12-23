@@ -11,6 +11,7 @@ import {
   usersLinkEmployee,
   usersList,
   usersResetPassword,
+  usersTwoStepReset,
   usersRevokeSessions,
   usersUpdate,
   type RoleAssignment,
@@ -20,6 +21,7 @@ import {
   ChevronLeft,
   Ellipsis,
   KeyRound,
+  ShieldOff,
   Link2,
   LogOut,
   Pencil,
@@ -39,8 +41,16 @@ import { Link, useNavigate, useParams } from "react-router";
 import { ApiError, call } from "../api";
 import { Avatar, PersonCell } from "../components/Avatar";
 import { ConfirmDialog } from "../components/Dialog";
+import {
+  AssignLimit,
+  initialLimit,
+  noLimit,
+  targetsOf,
+  type Limit,
+} from "../components/AssignLimit";
 import { Combobox } from "../components/Combobox";
 import { EffectiveAccess } from "../components/EffectiveAccess";
+import { FullAccess } from "../components/FullAccess";
 import { OneTimePassword } from "../components/OneTimePassword";
 import { EmployeePicker, type PersonRef } from "../components/EmployeePicker";
 import { Menu, MenuItem } from "../components/Menu";
@@ -75,6 +85,7 @@ import {
   useBranches,
   useDepartments,
   useRoles,
+  useSensitiveLevels,
 } from "../data";
 import { formatDateTime } from "../format";
 import { OWNER_KEY, can, isOwner } from "../permissions";
@@ -294,9 +305,12 @@ export function Assignments({ userId, self }: { userId: string; self: boolean })
     queryFn: () => call(roleAssignmentsList({ query: { user: userId, page_size: 100 } })),
   });
   const roles = useRoles(manage);
+  const lockedLevels = useSensitiveLevels(roles.data, owner);
   const departments = useDepartments();
   const branches = useBranches();
   const [roleId, setRoleId] = useState("");
+  const [limit, setLimit] = useState<Limit>(noLimit());
+  const chosenRole = (roles.data ?? []).find((r) => r.id === roleId);
   const [target, setTarget] = useState<{
     assignment: string;
     kind: string;
@@ -304,7 +318,14 @@ export function Assignments({ userId, self }: { userId: string; self: boolean })
     descendants: boolean;
   } | null>(null);
   const [error, setError] = useState<unknown>(null);
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ["assignments", userId] });
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["assignments", userId] }),
+      // The list of everything the person can do, and the people shown on each level.
+      queryClient.invalidateQueries({ queryKey: ["access-overview", userId] }),
+      queryClient.invalidateQueries({ queryKey: ["role-holders"] }),
+      queryClient.invalidateQueries({ queryKey: ["roles"] }),
+    ]);
   async function run(action: () => Promise<unknown>, message: string) {
     setError(null);
     try {
@@ -507,20 +528,50 @@ export function Assignments({ userId, self }: { userId: string; self: boolean })
           className="assign-bar"
           onSubmit={(e: FormEvent) => {
             e.preventDefault();
+            const targets = chosenRole && !chosenRole.is_system ? targetsOf(limit) : [];
             void run(async () => {
-              await call(roleAssignmentsCreate({ body: { user_id: userId, role_id: roleId } }));
+              const made = await call(
+                roleAssignmentsCreate({ body: { user_id: userId, role_id: roleId } }),
+              );
+              if (targets.length)
+                await call(
+                  roleAssignmentTargetsAdd({ path: { assignment_id: made.id }, body: { targets } }),
+                );
               setRoleId("");
+              setLimit(noLimit());
             }, t("roleAssigned"));
           }}
         >
           <Combobox
             label={t("accessLevelPick")}
             value={roleId}
-            onChange={setRoleId}
-            options={roleOptions(roles.data, owner)}
+            onChange={(id) => {
+              setRoleId(id);
+              setLimit(initialLimit((roles.data ?? []).find((r) => r.id === id)));
+            }}
+            options={roleOptions(roles.data, owner, lockedLevels)}
             placeholder={t("choose")}
           />
-          <Button kind="primary" type="submit" icon={Plus} disabled={!roleId}>
+          {chosenRole && !chosenRole.is_system ? (
+            <AssignLimit
+              role={chosenRole}
+              value={limit}
+              onChange={setLimit}
+              branches={branches.data ?? []}
+              departments={departments.data ?? []}
+            />
+          ) : null}
+          <Button
+            kind="primary"
+            type="submit"
+            icon={Plus}
+            disabled={
+              !roleId ||
+              (!chosenRole?.is_system &&
+                ((limit.mode === "branches" && limit.branchIds.length === 0) ||
+                  (limit.mode === "departments" && limit.departmentIds.length === 0)))
+            }
+          >
             {t("assignRole")}
           </Button>
         </form>
@@ -529,7 +580,7 @@ export function Assignments({ userId, self }: { userId: string; self: boolean })
   );
 }
 
-type PendingAction = "deactivate" | "reset" | null;
+type PendingAction = "deactivate" | "reset" | "two-step" | null;
 
 export function UserDetail() {
   const { id = "" } = useParams();
@@ -569,9 +620,13 @@ export function UserDetail() {
   const u = query.data;
   const self = me?.user.id === u.id;
   const title = accountName(u);
-  const canActivate = can(me, "accounts.user.activate") && !self;
-  const canReset = can(me, "accounts.user.reset_password") && !self;
-  const canRevoke = can(me, "accounts.session.revoke");
+  // ``can_manage``: the Owner, sensitive-level and Administrator rules allow the action on this
+  // account (the server refuses it otherwise).
+  const manageable = u.can_manage === true;
+  const canActivate = can(me, "accounts.user.activate") && !self && manageable;
+  const canReset = can(me, "accounts.user.reset_password") && !self && manageable;
+  const canRevoke = can(me, "accounts.session.revoke") && manageable;
+  const canResetTwoStep = isOwner(me) && !self && manageable;
   return (
     <section className="page" aria-labelledby="page-title">
       <Link className="back-link" to="/users">
@@ -599,11 +654,16 @@ export function UserDetail() {
                 {t("edit")}
               </Button>
             ) : null}
-            {canActivate || canReset || canRevoke ? (
+            {canActivate || canReset || canRevoke || canResetTwoStep ? (
               <Menu label={t("moreActions")} trigger={<Ellipsis size={18} aria-hidden="true" />}>
                 {canReset ? (
                   <MenuItem icon={KeyRound} onSelect={() => setPending("reset")}>
                     {t("resetPassword")}
+                  </MenuItem>
+                ) : null}
+                {canResetTwoStep ? (
+                  <MenuItem icon={ShieldOff} onSelect={() => setPending("two-step")}>
+                    {t("tsReset")}
                   </MenuItem>
                 ) : null}
                 {canRevoke ? (
@@ -700,7 +760,7 @@ export function UserDetail() {
           title={t("linkedEmployee")}
           description={t("linkedEmployeeHelp")}
           actions={
-            can(me, "accounts.user.link_employee") && u.employee ? (
+            can(me, "accounts.user.link_employee") && !self && u.employee ? (
               <Button
                 kind="ghost"
                 icon={Unlink}
@@ -747,7 +807,7 @@ export function UserDetail() {
           ) : (
             <div className="empty-inline">
               <p className="muted">{t("noLinkedEmployee")}</p>
-              {can(me, "accounts.user.link_employee") ? (
+              {can(me, "accounts.user.link_employee") && !self ? (
                 <Button icon={Link2} onClick={() => setLinking(true)}>
                   {t("link")}
                 </Button>
@@ -757,6 +817,7 @@ export function UserDetail() {
         </SectionCard>
       </div>
       <Assignments userId={u.id} self={self} />
+      {can(me, "accounts.role.view") ? <FullAccess userId={u.id} /> : null}
       {can(me, "accounts.role.view") ? <EffectiveAccess userId={u.id} /> : null}
       <ConfirmDialog
         open={pending === "deactivate"}
@@ -771,6 +832,24 @@ export function UserDetail() {
             async () => {
               await call(usersDeactivate({ path: { user_id: u.id } }));
               return t("userDeactivated");
+            },
+            () => setPending(null),
+          )
+        }
+      />
+      <ConfirmDialog
+        open={pending === "two-step"}
+        title={t("tsResetTitle", { name: title })}
+        body={t("tsResetBody")}
+        confirmLabel={t("tsReset")}
+        danger
+        busy={busy}
+        onCancel={() => setPending(null)}
+        onConfirm={() =>
+          void run(
+            async () => {
+              await call(usersTwoStepReset({ path: { user_id: u.id } }));
+              return t("tsResetDone");
             },
             () => setPending(null),
           )

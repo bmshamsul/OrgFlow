@@ -23,14 +23,17 @@ MANIFEST = ModuleManifest(
             "announcements.announcement.publish",
             "Write and publish announcements to the people within your scope "
             "(organization scope: to everyone).",
+            label="Publish announcements",
         ),
         PermissionSpec(
             "announcements.announcement.manage",
-            "Change, archive and attach files to announcements written by people in scope.",
+            "Change, archive and attach files to announcements written by the people in reach.",
+            label="Manage announcements",
         ),
         PermissionSpec(
             "announcements.report.view",
             "See who has read and acknowledged announcements written by people in scope.",
+            label="See who read announcements",
         ),
     ),
 )

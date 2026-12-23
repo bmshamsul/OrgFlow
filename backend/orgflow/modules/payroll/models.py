@@ -148,6 +148,49 @@ class EmployeeSalary(BaseModel):
         ]
 
 
+class SalaryChange(BaseModel):
+    """A proposed salary for one employee that a second person approves (maker-checker, access
+    step 1). Until it is approved nothing reads it: no payroll run uses it. ``proposed`` holds the
+    body of ``config.assign_salary`` (amounts as text), ``current`` the salary in force when it was
+    asked for. The amounts are sensitive (BR-56): the audit entries never record them."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Waiting for approval"
+        APPROVED = "approved", "Approved"
+        REJECTED = "rejected", "Rejected"
+        CANCELLED = "cancelled", "Withdrawn"
+
+    employee = models.ForeignKey(
+        "people.Employee", on_delete=models.PROTECT, related_name="salary_changes"
+    )
+    proposed = models.JSONField(default=dict)
+    current = models.JSONField(default=dict, blank=True)
+    effective_from = models.DateField()
+    reason = models.CharField(max_length=300)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    requested_by = models.ForeignKey("accounts.User", on_delete=models.PROTECT, related_name="+")
+    decided_by = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decision_note = models.CharField(max_length=500, blank=True, default="")
+
+    class Meta:
+        ordering = ("-created_at", "id")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["employee"],
+                condition=models.Q(status="pending"),
+                name="uniq_salarychange_one_pending",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status__in=["pending", "approved", "rejected", "cancelled"]),
+                name="chk_salarychange_status",
+            ),
+        ]
+        indexes = [models.Index(fields=["status", "created_at"], name="idx_salarychange_status")]
+
+
 class SalaryOverride(BaseModel):
     """An amount or percent for one employee that replaces the structure's value for a component
     (or adds the component when the structure does not list it)."""
@@ -168,6 +211,74 @@ class SalaryOverride(BaseModel):
                 condition=(models.Q(amount__isnull=True) | models.Q(amount__gte=0))
                 & (models.Q(percent__isnull=True) | models.Q(percent__gte=0, percent__lte=1000)),
                 name="chk_salaryoverride_values",
+            ),
+        ]
+
+
+class PayrollSettings(BaseModel):
+    """The one row of company-wide payroll settings (``key`` is always ``main``).
+
+    Overtime (PO decision 2026-12-22): ``overtime_method`` is ``none`` (nobody is paid for
+    overtime), ``basic_ratio`` (hourly rate = basic / ``overtime_hours_per_month`` x
+    ``overtime_multiplier``) or ``fixed`` (``overtime_rate`` per hour).
+    """
+
+    class OvertimeMethod(models.TextChoices):
+        NONE = "none", "Not paid"
+        BASIC_RATIO = "basic_ratio", "From the basic salary"
+        FIXED = "fixed", "Fixed amount per hour"
+
+    key = models.CharField(max_length=10, default="main")
+    overtime_method = models.CharField(
+        max_length=12, choices=OvertimeMethod.choices, default=OvertimeMethod.NONE
+    )
+    overtime_hours_per_month = models.PositiveSmallIntegerField(default=208)
+    overtime_multiplier = models.DecimalField(max_digits=4, decimal_places=2, default="2.00")
+    overtime_rate = models.DecimalField(max_digits=12, decimal_places=2, default="0.00")
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["key"], name="uniq_payrollsettings_key"),
+            models.CheckConstraint(
+                condition=models.Q(overtime_method__in=["none", "basic_ratio", "fixed"]),
+                name="chk_payrollsettings_method",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(overtime_hours_per_month__gte=100)
+                & models.Q(overtime_hours_per_month__lte=300)
+                & models.Q(overtime_multiplier__gte=1)
+                & models.Q(overtime_multiplier__lte=5)
+                & models.Q(overtime_rate__gte=0),
+                name="chk_payrollsettings_values",
+            ),
+        ]
+
+
+class OvertimePositionRule(BaseModel):
+    """A different overtime rate for one job title: a fixed ``rate`` per hour or a ``multiplier``
+    of the basic-salary hourly rate (exactly one of them). The title is matched without regard
+    to case; there is one rule per title."""
+
+    job_title = models.CharField(max_length=100)
+    rate = models.DecimalField(null=True, blank=True, max_digits=12, decimal_places=2)
+    multiplier = models.DecimalField(null=True, blank=True, max_digits=4, decimal_places=2)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ("job_title", "id")
+        constraints = [
+            models.UniqueConstraint(Lower("job_title"), name="uniq_overtimerule_title"),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(rate__isnull=False, multiplier__isnull=True, rate__gte=0)
+                    | models.Q(
+                        rate__isnull=True,
+                        multiplier__isnull=False,
+                        multiplier__gte=1,
+                        multiplier__lte=5,
+                    )
+                ),
+                name="chk_overtimerule_value",
             ),
         ]
 

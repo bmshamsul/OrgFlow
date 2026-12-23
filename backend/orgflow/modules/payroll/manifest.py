@@ -27,51 +27,79 @@ MANIFEST = ModuleManifest(
     ),
     permissions=(
         PermissionSpec(
-            "payroll.component.manage", "Manage salary components (allowances and deductions)."
+            "payroll.component.manage",
+            "Manage salary components such as allowances and deductions.",
+            label="Manage salary components",
         ),
-        PermissionSpec("payroll.structure.manage", "Manage salary structures."),
+        PermissionSpec(
+            "payroll.structure.manage",
+            "Create and change salary structures.",
+            label="Manage salary structures",
+        ),
         PermissionSpec(
             "payroll.salary.view",
-            "View the salary and salary history of employees in scope.",
+            "See the salary and salary history of the people in reach.",
             sensitive=True,
+            label="See salaries",
         ),
         PermissionSpec(
             "payroll.salary.manage",
-            "Assign and change the salary of employees in scope.",
+            "Assign or change the salary of the people in reach. A second person must approve it.",
             sensitive=True,
+            label="Request salary changes",
+        ),
+        PermissionSpec(
+            "payroll.salary.approve",
+            "Approve or reject salary changes asked for by someone else.",
+            sensitive=True,
+            label="Approve salary changes",
         ),
         PermissionSpec(
             "payroll.input.manage",
             "Enter and review attendance inputs (days, absences, overtime) for payroll.",
             sensitive=True,
+            label="Manage payroll inputs",
         ),
         PermissionSpec(
             "payroll.import.manage",
             "Import payroll inputs from files and manage import templates.",
             sensitive=True,
+            label="Import payroll inputs",
         ),
         PermissionSpec(
             "payroll.run.view",
-            "View payroll runs and the pay lines of employees in scope.",
+            "See payroll runs and the pay lines of the people in reach.",
             sensitive=True,
+            label="See payroll runs",
         ),
         PermissionSpec(
             "payroll.run.process",
             "Create, calculate, adjust and discard payroll runs.",
             sensitive=True,
+            label="Process payroll runs",
         ),
         PermissionSpec(
             "payroll.run.finalize",
             "Finalize payroll runs (locks them) and publish payslips.",
             sensitive=True,
+            label="Finalize payroll runs",
         ),
         PermissionSpec(
             "payroll.payslip.view",
-            "View the payslips of employees in scope (everyone sees their own without it).",
+            "See the payslips of the people in reach. Everyone sees their own without this right.",
             sensitive=True,
+            label="See others' payslips",
         ),
         PermissionSpec(
-            "payroll.report.view", "View payroll reports for employees in scope.", sensitive=True
+            "payroll.report.view",
+            "See payroll reports for the people in reach.",
+            sensitive=True,
+            label="See payroll reports",
+        ),
+        PermissionSpec(
+            "payroll.cost.view",
+            "See total payroll cost by month, office and department; never individual pay.",
+            label="See total payroll cost",
         ),
     ),
 )

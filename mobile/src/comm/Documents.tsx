@@ -50,6 +50,7 @@ import {
   Fab,
   ListGroup,
   ListRow,
+  Notice,
   PageHeader,
   Picker,
   PickerField,
@@ -631,10 +632,12 @@ export function FolderScreen() {
   const key = String(id);
   const folder = useLoad<FolderDetail>(() => loadFolder(key), `folder:${key}`);
   const subs = useLoad<FolderRow[]>(() => loadFolders(key), `subfolders:${key}`);
+  // The administration right shows the folder and its access, never its documents (404).
   const docs = usePageFeed<DocumentRow>(
     (page) => loadFolderDocuments(key, page),
     `folder-docs:${key}`,
     PAGE_SIZE,
+    folder.data?.can_read === true,
   );
   const reloadAll = () => {
     folder.reload();
@@ -752,21 +755,25 @@ export function FolderScreen() {
         </SectionCard>
       ) : null}
       <SectionCard title={t("cmDocumentsList")} padded={false}>
-        <FeedList
-          feed={docs}
-          icon={FileIcon}
-          empty={t("cmNoDocuments")}
-          emptyBody={f.can_upload ? t("cmNoDocumentsUpload") : undefined}
-          testID="folder-documents"
-        >
-          {(rows) => (
-            <ListGroup>
-              {rows.map((d) => (
-                <DocumentItem key={d.id} doc={d} />
-              ))}
-            </ListGroup>
-          )}
-        </FeedList>
+        {!f.can_read ? (
+          <Notice>{`${t("cmNoReadAccess")}. ${t("cmNoReadAccessBody")}`}</Notice>
+        ) : (
+          <FeedList
+            feed={docs}
+            icon={FileIcon}
+            empty={t("cmNoDocuments")}
+            emptyBody={f.can_upload ? t("cmNoDocumentsUpload") : undefined}
+            testID="folder-documents"
+          >
+            {(rows) => (
+              <ListGroup>
+                {rows.map((d) => (
+                  <DocumentItem key={d.id} doc={d} />
+                ))}
+              </ListGroup>
+            )}
+          </FeedList>
+        )}
       </SectionCard>
       <UploadSheet
         key={`up-${sheet === "upload"}`}

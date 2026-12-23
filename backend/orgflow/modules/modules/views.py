@@ -16,4 +16,7 @@ class DeclaredAPIView(APIView):
     feature: ClassVar[str | None] = None
     access: ClassVar[AccessDeclaration]
     allowed_with_pending_password_change: ClassVar[bool] = False
+    # A holder of a sensitive level must set up two-step sign-in first when the organization
+    # requires it; only the views that allow it work until then.
+    allowed_with_pending_two_step: ClassVar[bool] = False
     permission_classes = [GatePermission]

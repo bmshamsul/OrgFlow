@@ -133,6 +133,72 @@ def test_per_ip_ceiling_across_identifiers(settings: Any) -> None:
     assert blocked.status_code == 429
 
 
+def _from_many_addresses(email: str, count: int, offset: int = 0) -> None:
+    for n in range(offset, offset + count):
+        login(email, "wrong", REMOTE_ADDR=f"198.51.100.{n + 1}")
+
+
+def test_failures_from_many_addresses_slow_the_account(settings: Any) -> None:
+    settings.ORGFLOW_LOGIN_ACCOUNT_LIMIT = 8
+    make_user()
+    make_user("bo@example.invalid")
+    _from_many_addresses(EMAIL, 8)  # one failure per address: no pair or address limit is reached
+    blocked = login(REMOTE_ADDR="203.0.113.50")  # a fresh address, even the right password
+    assert blocked.status_code == 429 and code(blocked) == "RATE_LIMITED"
+    assert 0 < int(blocked["Retry-After"]) <= settings.ORGFLOW_LOGIN_DELAYS[0]
+    # Another account from the same addresses is untouched.
+    assert login("bo@example.invalid", REMOTE_ADDR="198.51.100.1").status_code == 200
+
+
+def test_account_delay_grows_and_is_never_a_lockout(
+    settings: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import datetime as dt
+
+    from orgflow.common import clock
+
+    settings.ORGFLOW_LOGIN_ACCOUNT_LIMIT = 4
+    make_user()
+    _from_many_addresses(EMAIL, 4)
+    moved = clock.now() + dt.timedelta(seconds=settings.ORGFLOW_LOGIN_DELAYS[0] + 1)
+    monkeypatch.setattr(clock, "now", lambda: moved)
+    # The delay has passed: an attempt is allowed again (wrong password), then the wait is longer.
+    assert code(login(password="wrong", REMOTE_ADDR="203.0.113.60")) == "INVALID_CREDENTIALS"
+    blocked = login(REMOTE_ADDR="203.0.113.61")
+    assert blocked.status_code == 429
+    assert (
+        settings.ORGFLOW_LOGIN_DELAYS[0]
+        < int(blocked["Retry-After"])
+        <= settings.ORGFLOW_LOGIN_DELAYS[1]
+    )
+    later = moved + dt.timedelta(seconds=settings.ORGFLOW_LOGIN_DELAYS[1] + 1)
+    monkeypatch.setattr(clock, "now", lambda: later)
+    assert login(REMOTE_ADDR="203.0.113.62").status_code == 200  # right password gets in
+
+
+def test_success_clears_the_account_ceiling(settings: Any) -> None:
+    settings.ORGFLOW_LOGIN_ACCOUNT_LIMIT = 4
+    make_user()
+    _from_many_addresses(EMAIL, 3)
+    assert login(REMOTE_ADDR="203.0.113.70").status_code == 200  # success after 3 failures
+    _from_many_addresses(EMAIL, 3, offset=10)  # 3 more: 6 in all, but only 3 since the success
+    assert login(REMOTE_ADDR="203.0.113.71").status_code == 200
+
+
+@pytest.mark.usefixtures("email_on")
+def test_reset_requests_share_the_account_ceiling(settings: Any) -> None:
+    settings.ORGFLOW_LOGIN_ACCOUNT_LIMIT = 4
+    make_user()
+    _from_many_addresses(EMAIL, 4)
+    response = APIClient().post(
+        "/api/v1/auth/password/reset-request",
+        {"email": EMAIL},
+        format="json",
+        REMOTE_ADDR="203.0.113.80",
+    )
+    assert response.status_code == 429
+
+
 def test_spoofed_forwarded_for_from_an_untrusted_source_is_ignored(settings: Any) -> None:
     make_user()
     for n in range(settings.ORGFLOW_LOGIN_PAIR_LIMIT):

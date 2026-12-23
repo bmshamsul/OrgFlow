@@ -67,7 +67,8 @@ import {
   useRoles,
 } from "./data";
 import { EmployeeCodeField, JobTitleField } from "./fields";
-import { adminAccess, offerableLevels } from "./permissions";
+import { levelOptions, useSensitiveLevels } from "./levels";
+import { adminAccess } from "./permissions";
 import { PersonPicker, suggestionsOf, type PersonRef, type Suggestion } from "./PersonPicker";
 import { QuickBranchSheet, QuickDepartmentSheet } from "./QuickCreate";
 
@@ -125,6 +126,7 @@ function Flow({ onAnother }: { onAnother: () => void }) {
   const branches = useBranches();
   const mayGiveAccess = access.createAccount && access.assignLevel;
   const roles = useRoles(mayGiveAccess);
+  const lockedLevels = useSensitiveLevels(roles.data, me);
   const total = mayGiveAccess ? 3 : 2;
   // HR fields marked "ask when adding an employee" (configured by the administrator).
   const hrOn = hrAccess(me).updateProfile;
@@ -690,11 +692,7 @@ function Flow({ onAnother }: { onAnother: () => void }) {
       <Picker
         visible={pick === "role"}
         title={t("accessLevelPick")}
-        options={offerableLevels(roles.data, me).map((r) => ({
-          key: r.id,
-          label: r.name,
-          detail: r.description || undefined,
-        }))}
+        options={levelOptions(roles.data, me, lockedLevels)}
         selected={chosenRole || null}
         onClose={() => setPick(null)}
         onSelect={(key) => {

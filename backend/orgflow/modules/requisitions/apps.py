@@ -59,3 +59,15 @@ class RequisitionsConfig(AppConfig):
             feature="requisitions.requests",
             order=60,
         )
+
+        from orgflow.modules.modules.interface import register_overview_provider
+        from orgflow.modules.requisitions import overview
+
+        register_overview_provider(
+            "requisitions",
+            "requisitions",
+            "requisitions.reports",
+            overview.provider,
+            permissions=(overview.PERMISSION,),
+            order=80,
+        )

@@ -1,6 +1,10 @@
 /** Shapes, loaders and formatting shared by the Payroll screens (Phase 3). Everything here is
  * sensitive pay data: pages show it only when the API returned it (the server decides). */
-import { payrollComponentsList, payrollStructuresList } from "@orgflow/api-client";
+import {
+  payrollComponentsList,
+  payrollSettingsGet,
+  payrollStructuresList,
+} from "@orgflow/api-client";
 import type { Me } from "@orgflow/api-client";
 import { useQuery } from "@tanstack/react-query";
 
@@ -47,6 +51,35 @@ export type PaySalary = {
   effective_from: string;
   effective_to: string | null;
   overrides: PayOverride[];
+};
+export type PaySalaryChange = {
+  id: string;
+  employee: PayPerson;
+  status: "pending" | "approved" | "rejected" | "cancelled";
+  effective_from: string;
+  reason: string;
+  requested_by: { id: string; name: string };
+  requested_at: string;
+  decided_by: { id: string; name: string } | null;
+  decided_at: string | null;
+  decision_note: string;
+  current: {
+    structure?: { id: string; name: string };
+    basic?: string;
+    effective_from?: string;
+    overrides?: {
+      component: { id: string; code: string };
+      amount: string | null;
+      percent: string | null;
+    }[];
+  };
+  proposed: {
+    structure: { id: string; name: string } | null;
+    basic: string;
+    effective_from: string;
+    overrides: PayOverride[];
+  };
+  can: { approve: boolean; reject: boolean; cancel: boolean };
 };
 export type PayPerson = {
   id: string;
@@ -323,4 +356,54 @@ export function usePayStructures(includeInactive: boolean, enabled = true) {
       ),
     retry: false,
   });
+}
+
+// --- overtime (company method, rules per job title) ---------------------------------------------
+
+export type OvertimeMethod = "none" | "basic_ratio" | "fixed";
+
+export type OvertimeRule = {
+  id: string;
+  job_title: string;
+  rate: string | null;
+  multiplier: string | null;
+  is_active: boolean;
+};
+
+export type PaySettings = {
+  overtime_method: OvertimeMethod;
+  overtime_hours_per_month: number;
+  overtime_multiplier: string;
+  overtime_rate: string;
+  positions: OvertimeRule[];
+};
+
+export function usePaySettings(enabled = true) {
+  return useQuery({
+    enabled,
+    queryKey: ["payroll", "settings"],
+    queryFn: () => call(payrollSettingsGet()).then((row) => as<PaySettings>(row)),
+    retry: false,
+  });
+}
+
+/** The hourly rate for the "from the basic salary" method, as the server works it out: basic x
+ * multiplier / hours in a month, rounded half up to 2 decimals (integer arithmetic, no floats).
+ * ``null`` when an input is not a usable number. */
+export function ratioRate(basic: string, multiplier: string, hoursPerMonth: string): string | null {
+  const cents = (value: string): bigint | null => {
+    const m = /^\s*(\d+)(?:\.(\d{1,2}))?\s*$/.exec(value.replace(/,/g, ""));
+    if (!m) return null;
+    return BigInt(m[1]!) * 100n + BigInt((m[2] ?? "").padEnd(2, "0") || "0");
+  };
+  const b = cents(basic);
+  const mult = cents(multiplier);
+  const hours = /^\s*\d+\s*$/.test(hoursPerMonth) ? BigInt(hoursPerMonth.trim()) : null;
+  if (b === null || mult === null || hours === null || hours === 0n) return null;
+  const numerator = b * mult;
+  const denominator = 100n * hours;
+  const rate = (2n * numerator + denominator) / (2n * denominator);
+  const whole = rate / 100n;
+  const fraction = (rate % 100n).toString().padStart(2, "0");
+  return `${whole}.${fraction}`;
 }

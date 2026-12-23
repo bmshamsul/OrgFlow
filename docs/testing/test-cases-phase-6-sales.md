@@ -8,7 +8,7 @@ list is in [test-accounts.md](test-accounts.md). Passwords are not in this repos
 (section J covers what differs on the phone). Every case names the screen action and, in brackets, the API route behind it. A case
 passes only if the *result* matches; the route is a hint, not part of the expectation.
 
-Before testing, sign in as `admin@zoje.test` (or `shamsul@zoje.test`, the Owner), open Administration > Modules and switch on **Sales**
+Before testing, sign in as `admin@zoje.test` (or `owner@zoje.test`, the Owner), open Administration > Modules and switch on **Sales**
 (its four features are on by default). On the phone sign out and in once afterwards so the Me tab reloads. The demo data and the demo
 access levels exist after a fresh `seed_demo_company`. On a demo database made **before** Sales three steps are needed, in this order,
 by the person who runs the test server: (1) migrate (the Sales migrations 0001 to 0003 and the Sales permissions); (2) `manage.py
@@ -88,7 +88,7 @@ Emails end in `@zoje.test`; sections below write only the part before the `@`.
 | `accounts@zoje.test`, `hr.officer@zoje.test` | Ruma Begum, Lima Khatun | none | Nothing in Sales (no menu entry) | Everything |
 | `service.engineer@zoje.test`, `store@zoje.test` | Sohel Rana, Kamrul Islam | none (Employee only) | Nothing in Sales (no menu entry) | Everything |
 | `admin@zoje.test` | (no employee) | Administrator: installation management only | Switch the module and its features on or off | Any Sales page or data (403) |
-| `shamsul@zoje.test` | (Owner, no employee) | every Sales permission | Everything, including issuing, voiding and recording payments | Nothing by permission |
+| `owner@zoje.test` | (Owner, no employee) | every Sales permission | Everything, including issuing, voiding and recording payments | Nothing by permission |
 
 ## A. Sales executive: customers and own quotations (`dhaka.sales`, Mitu Das)
 

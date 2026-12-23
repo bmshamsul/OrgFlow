@@ -26,7 +26,7 @@ import {
   fieldError,
 } from "./ui";
 import { as, formatDays, useLeaveOn, useLeaveTypes, type TypeRef } from "../leaveData";
-import { can } from "../permissions";
+import { canFor } from "../permissions";
 import { useSession } from "../session";
 import { hasMessage, t, type MessageKey } from "../strings";
 
@@ -41,7 +41,7 @@ export function LeaveTab({ employee }: { employee: Employee }) {
   const toast = useToast();
   const queryClient = useQueryClient();
   const maySee = useLeaveOn("balances");
-  const mayAdjust = can(me, "leave.balance.adjust");
+  const mayAdjust = canFor(me, "leave.balance.adjust", employee.id);
   const thisYear = new Date().getFullYear();
   const [year, setYear] = useState(thisYear);
   const [page, setPage] = useState(1);

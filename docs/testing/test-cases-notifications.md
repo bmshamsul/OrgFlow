@@ -22,7 +22,7 @@ Accounts (see `test-accounts.md`; passwords are in your environment file):
 | `ctg.manager` | Mahbub Alam | line manager and branch manager: the approver |
 | `intl.sales` | Haoran Lin | Department Head of Sales: the responsible fulfiller (department scope) |
 | `sales.head` | Tanvir Ahmed | above Shirin only by a dotted line; must hear nothing |
-| `shamsul` | Owner | holds every right; must hear nothing while a narrower holder exists |
+| `owner` | Owner | holds every right; must hear nothing while a narrower holder exists |
 
 Set-up: Requisitions is on; the demo seed has a requisition type such as "Spare parts purchase".
 Read each person's notifications in the bell (web) or Notifications (phone).
@@ -32,13 +32,13 @@ Read each person's notifications in the bell (web) or Notifications (phone).
 1. Sign in as `ctg.sales`, create and send a requisition (any type, any amount).
    Expected: `ctg.sales` has **no** new notification.
 2. Sign in as `ctg.manager`. Expected: one notification "Approval needed" for that requisition.
-3. Check `intl.sales`, `sales.head`, `shamsul`, `hr.head`, `finance`. Expected: **no** new notification
+3. Check `intl.sales`, `sales.head`, `owner`, `hr.head`, `finance`. Expected: **no** new notification
    from the request.
 4. As `ctg.manager`, open the request in Approvals and approve it.
 5. Sign in as `ctg.sales`. Expected: exactly one new notification "Request approved".
 6. Sign in as `intl.sales`. Expected: exactly one notification "A requisition is approved and waits to
    be fulfilled" (the department head is the narrowest holder of the fulfil right for Shirin).
-7. Check `ctg.manager`, `sales.head`, `shamsul`. Expected: nothing new (`ctg.manager` keeps his
+7. Check `ctg.manager`, `sales.head`, `owner`. Expected: nothing new (`ctg.manager` keeps his
    earlier "Approval needed" only).
 
 ## N2 Requisition rejected

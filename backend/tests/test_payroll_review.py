@@ -235,7 +235,7 @@ def test_pay_inputs_are_masked_in_the_audit_log(pw: PayWorld) -> None:
     assert entry.changes["absent_days"]["masked"] is True
 
 
-def test_work_on_your_own_pay_is_recorded_as_a_security_entry(pw: PayWorld) -> None:
+def test_adjustments_on_your_own_pay_are_recorded_as_a_security_entry(pw: PayWorld) -> None:
     clerk, user = outsider(pw)
     own = user.employee
     config.assign_salary(
@@ -264,13 +264,10 @@ def test_work_on_your_own_pay_is_recorded_as_a_security_entry(pw: PayWorld) -> N
         },
         user=user,
     )
-    own_salary = AuditEntry.objects.get(action="employee_salary.assign", context__own_record=True)
-    assert own_salary.severity == "security"
     adds = AuditEntry.objects.filter(action="payroll_adjustment.add")
     assert {a.severity for a in adds} == {"info", "security"}
-    # Work on somebody else's pay stays an ordinary entry.
-    other = AuditEntry.objects.filter(action="employee_salary.assign").exclude(pk=own_salary.pk)
-    assert other.exists() and all(e.severity != "security" for e in other)
+    # A salary is never changed this way: asking for a change to your own salary is refused
+    # (tests/test_salary_changes.py).
 
 
 # --- S14 ----------------------------------------------------------------------------------------

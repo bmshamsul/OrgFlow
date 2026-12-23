@@ -33,6 +33,9 @@ function RootNavigator() {
         <Stack.Protected guard={phase === "password_change"}>
           <Stack.Screen name="change-password" />
         </Stack.Protected>
+        <Stack.Protected guard={phase === "two_step_setup"}>
+          <Stack.Screen name="two-step-setup" />
+        </Stack.Protected>
         <Stack.Protected guard={phase === "update_required"}>
           <Stack.Screen name="update-required" />
         </Stack.Protected>

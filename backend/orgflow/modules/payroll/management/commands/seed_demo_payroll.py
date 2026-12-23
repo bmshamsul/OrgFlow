@@ -17,6 +17,8 @@ from django.db import transaction
 
 from orgflow.modules.payroll.models import (
     EmployeeSalary,
+    OvertimePositionRule,
+    PayrollSettings,
     SalaryComponent,
     SalaryStructure,
     StructureLine,
@@ -82,6 +84,14 @@ class Command(BaseCommand):
                     default_percent=Decimal(percent) if percent else None,
                     order=order,
                 )
+            # Overtime: the company pays a fixed 150.00 an hour; service engineers get 200.00.
+            PayrollSettings.objects.update_or_create(
+                key="main",
+                defaults={"overtime_method": "fixed", "overtime_rate": Decimal("150.00")},
+            )
+            OvertimePositionRule.objects.get_or_create(
+                job_title="Service Engineer", defaults={"rate": Decimal("200.00")}
+            )
             structure = SalaryStructure.objects.create(
                 name="Standard monthly", description="Basic, allowances, provident fund."
             )

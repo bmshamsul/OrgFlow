@@ -13,23 +13,39 @@ MANIFEST = ModuleManifest(
     ),
     permissions=(
         PermissionSpec(
-            "organization.profile.view", "View the organization profile.", category="management"
+            "organization.profile.view",
+            "See the company name, address and basic details.",
+            category="management",
+            label="See the company profile",
         ),
         PermissionSpec(
-            "organization.profile.update", "Update the organization profile.", category="management"
+            "organization.profile.update",
+            "Change the company name, address and basic details.",
+            category="management",
+            label="Edit the company profile",
         ),
         PermissionSpec(
-            "organization.settings.manage", "Manage organization settings.", category="management"
+            "organization.settings.manage",
+            "Change company-wide settings such as time zone, currency, language and working week.",
+            category="management",
+            label="Manage company settings",
         ),
         PermissionSpec(
-            "organization.department.manage", "Create and edit departments.", category="management"
+            "organization.department.manage",
+            "Create, rename, move and deactivate departments and set their heads.",
+            category="management",
+            label="Manage departments",
         ),
         PermissionSpec(
-            "organization.branch.manage", "Create and edit branches.", category="management"
+            "organization.branch.manage",
+            "Create, rename and deactivate branches (offices) and set their heads.",
+            category="management",
+            label="Manage branches",
         ),
         PermissionSpec(
             "organization.report.view",
             "View the department report: figures of each module for the people in scope.",
+            label="See department reports",
         ),
     ),
 )

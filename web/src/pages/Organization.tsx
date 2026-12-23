@@ -24,7 +24,7 @@ import {
   timezoneOptions,
   useReferenceData,
 } from "../data";
-import { can } from "../permissions";
+import { can, isOwner } from "../permissions";
 import { ME_KEY, useSession } from "../session";
 import { t } from "../strings";
 
@@ -33,6 +33,7 @@ const PROFILE = ["name", "legal_name", "email", "phone", "address", "website"] a
 const SETTINGS = ["country", "base_currency", "timezone", "language"] as const;
 type Form = Record<(typeof PROFILE)[number] | (typeof SETTINGS)[number], string> & {
   weekly_off_days: string[];
+  require_two_step: boolean;
 };
 
 const LABELS = {
@@ -68,6 +69,7 @@ function toForm(o: Organization): Form {
     timezone: o.timezone,
     language: o.language,
     weekly_off_days: o.weekly_off_days,
+    require_two_step: o.require_two_step,
   };
 }
 
@@ -90,6 +92,7 @@ export function OrganizationPage() {
   const form = edits ?? (query.data ? toForm(query.data) : null);
   const canEdit = can(me, "organization.profile.update");
   const canSettings = can(me, "organization.settings.manage");
+  const owner = isOwner(me);
   const save = useMutation({
     mutationFn: (body: Partial<Form>) => call(organizationUpdate({ body })),
     onSuccess: async (data) => {
@@ -110,6 +113,10 @@ export function OrganizationPage() {
     if (canSettings) {
       for (const key of SETTINGS) body[key] = form[key];
       body.weekly_off_days = form.weekly_off_days;
+      // Only an Owner may change the two-step policy; the server refuses it from anyone else.
+      if (owner && form.require_two_step !== query.data?.require_two_step) {
+        body.require_two_step = form.require_two_step;
+      }
     }
     save.mutate(body);
   }
@@ -182,6 +189,15 @@ export function OrganizationPage() {
               ))}
             </div>
           </fieldset>
+        </SectionCard>
+        <SectionCard title={t("tsPolicyTitle")} description={t("tsPolicyHelp")}>
+          <Checkbox
+            label={t("tsPolicyLabel")}
+            checked={form.require_two_step}
+            disabled={!canSettings || !owner}
+            onChange={(e) => setForm({ ...form, require_two_step: e.target.checked })}
+          />
+          {owner ? null : <p className="muted">{t("tsPolicyOwnerOnly")}</p>}
         </SectionCard>
         {canEdit ? (
           <div className="form-actions form-actions-end">

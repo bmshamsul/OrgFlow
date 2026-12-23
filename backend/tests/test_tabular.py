@@ -153,6 +153,50 @@ def test_xlsx_in_utf16_cannot_hide_a_doctype() -> None:
         read_table(_replace_sheet(make_xlsx([["z"]]), hostile))
 
 
+_ENTITY_SHEET = (
+    '<?xml version="1.0" encoding="{enc}"?><!DOCTYPE x [<!ENTITY a SYSTEM "file:///etc/passwd">]>'
+    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'
+    '<row r="1"><c r="A1" t="inlineStr"><is><t>&a;</t></is></c></row></sheetData></worksheet>'
+)
+
+
+@pytest.mark.parametrize("codec", ["utf-16", "utf-16-le", "utf-16-be", "utf-32"])
+def test_xlsx_sheet_in_utf16_or_utf32_with_an_entity_is_refused(codec: str) -> None:
+    hostile = _ENTITY_SHEET.format(enc=codec).encode(codec)
+    with pytest.raises(TableError, match="unsupported text encoding"):
+        read_table(_replace_sheet(make_xlsx([["z"]]), hostile))
+
+
+@pytest.mark.parametrize("encoding", ["cp037", "ISO-8859-1", "windows-1252", "utf-16", "x"])
+def test_xlsx_part_with_another_declared_encoding_is_refused(encoding: str) -> None:
+    sheet = _ENTITY_SHEET.format(enc=encoding).replace(
+        '<!DOCTYPE x [<!ENTITY a SYSTEM "file:///etc/passwd">]>', ""
+    )
+    with pytest.raises(TableError, match="unsupported text encoding"):
+        read_table(_replace_sheet(make_xlsx([["z"]]), sheet))
+    workbook = f'<?xml version="1.0" encoding="{encoding}"?><workbook/>'.encode()
+    buffer = io.BytesIO()
+    with (
+        zipfile.ZipFile(io.BytesIO(make_xlsx([["z"]]))) as src,
+        zipfile.ZipFile(buffer, "w") as out,
+    ):
+        for item in src.infolist():
+            out.writestr(item, workbook if item.filename == "xl/workbook.xml" else src.read(item))
+    with pytest.raises(TableError, match="unsupported text encoding"):
+        read_table(buffer.getvalue())
+
+
+@pytest.mark.parametrize("encoding", ["UTF-8", "utf-8", "US-ASCII"])
+def test_xlsx_declared_utf8_or_ascii_still_parses(encoding: str) -> None:
+    plain = (
+        f'<?xml version="1.0" encoding="{encoding}"?><worksheet xmlns="http://schemas.openxmlformats.org/'
+        'spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1"><v>7</v></c></row></sheetData>'
+        "</worksheet>"
+    )
+    assert read_table(_replace_sheet(make_xlsx([["z"]]), plain)).rows == [["7"]]
+    assert read_table(make_xlsx([["a", "b"], ["c", "d"]])).rows == [["a", "b"], ["c", "d"]]
+
+
 def test_xlsx_zip_bomb_is_refused_by_real_size(monkeypatch: pytest.MonkeyPatch) -> None:
     # 12 MB of zeros compresses to a few KB; the reader caps what it actually inflates.
     bomb = b'<?xml version="1.0"?><worksheet>' + b" " * (12 * 1024 * 1024) + b"</worksheet>"

@@ -10,9 +10,10 @@ class PeopleConfig(AppConfig):
         from orgflow.modules.modules.interface import (
             ReportDescriptor,
             register_department_provider,
+            register_overview_provider,
             register_report,
         )
-        from orgflow.modules.people import department_summary
+        from orgflow.modules.people import department_summary, overview
 
         register_report(
             ReportDescriptor(
@@ -30,4 +31,12 @@ class PeopleConfig(AppConfig):
         )
         register_department_provider(
             "people", department_summary.provider, feature="people.directory", order=10
+        )
+        register_overview_provider(
+            "people",
+            "people",
+            "people.directory",
+            overview.provider,
+            permissions=(overview.PERMISSION,),
+            order=10,
         )

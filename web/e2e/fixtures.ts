@@ -254,3 +254,39 @@ export function enableAllModules(): string {
     encoding: "utf8",
   });
 }
+
+/**
+ * A finalized payroll run of THIS month for four people of one department, written directly (the
+ * payroll screens cannot finalize without the second person and a worker, and the overview journey
+ * only needs the totals). Idempotent. Runs after the payroll journeys, so it cannot disturb them.
+ */
+export function seedPayrollCost(): string {
+  const python = [
+    "from decimal import Decimal",
+    "from django.db import transaction",
+    "from orgflow.modules.organization.interface import organization_today",
+    "from orgflow.modules.payroll.models import EmployeeSalary, PayrollPeriod, PayrollRun, RunLine, SalaryStructure",
+    "from orgflow.modules.people.models import Employee",
+    "today = organization_today()",
+    "with transaction.atomic():",
+    "    period, _ = PayrollPeriod.objects.get_or_create(year=today.year, month=today.month)",
+    "    if not PayrollRun.objects.filter(period=period).exists():",
+    "        structure, _ = SalaryStructure.objects.get_or_create(name='E2E overview')",
+    "        run = PayrollRun.objects.create(period=period, status='draft', currency='USD')",
+    "        people = list(Employee.objects.filter(status='active', department__isnull=False).order_by('employee_code')[:4])",
+    "        assert len(people) == 4, len(people)",
+    "        for person in people:",
+    "            salary = EmployeeSalary.objects.filter(employee=person, effective_to__isnull=True).first()",
+    "            if salary is None:",
+    "                salary = EmployeeSalary.objects.create(employee=person, structure=structure, basic=Decimal('50000'), effective_from=today.replace(day=1))",
+    "            RunLine.objects.create(run=run, employee=person, salary=salary, gross=Decimal('60000'), deductions=Decimal('5000'), net=Decimal('55000'), employee_code=person.employee_code, employee_name=person.full_name, department_id=person.department_id, department_name=person.department.name, branch_id=person.branch_id, branch_name=person.branch.name if person.branch_id else '')",
+    "        PayrollRun.objects.filter(pk=run.pk).update(status='finalized', employee_count=4, total_gross=Decimal('240000'), total_deductions=Decimal('20000'), total_net=Decimal('220000'))",
+    "        PayrollPeriod.objects.filter(pk=period.pk).update(status='finalized')",
+    "print('SEEDED')",
+  ].join("\n");
+  return execFileSync("uv", ["run", "python", "manage.py", "shell", "-v0", "-c", python], {
+    cwd: path.resolve(process.cwd(), "../backend"),
+    env: { ...process.env, ORGFLOW_DB_USER: "orgflow_app" },
+    encoding: "utf8",
+  });
+}

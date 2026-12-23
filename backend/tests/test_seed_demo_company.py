@@ -79,23 +79,23 @@ def test_the_demo_company_has_a_chairman_three_offices_and_scoped_access(tmp_pat
     assert sees("ctg.manager@zoje.test") == Employee.objects.filter(branch=ctg).count()
     assert sees("ctg.sales@zoje.test") == 1
     assert sees("md@zoje.test") == len(everyone)
-    assert sees("shamsul@zoje.test") == len(everyone)
+    assert sees("owner@zoje.test") == len(everyone)
     assert not User.objects.get(email="admin@zoje.test").employee_id
-    assert not User.objects.get(email="shamsul@zoje.test").employee_id
+    assert not User.objects.get(email="owner@zoje.test").employee_id
     with pytest.raises(Exception, match="already has data"):
         call_command("seed_demo_company", passwords_file=str(tmp_path / "again.txt"))
 
 
-def test_shamsul_is_the_owner_and_the_chairman_is_someone_else(tmp_path: Path) -> None:
+def test_owner_is_the_owner_and_the_chairman_is_someone_else(tmp_path: Path) -> None:
     call_command("seed_demo_company", passwords_file=str(tmp_path / "accounts.txt"))
-    shamsul = User.objects.get(email="shamsul@zoje.test")
-    assert shamsul.display_name == "Shamsul"
-    assert holds_owner(shamsul)
-    assert [r.role.name for r in shamsul.role_assignments.select_related("role")] == ["Owner"]
+    owner = User.objects.get(email="owner@zoje.test")
+    assert owner.display_name == "Owner"
+    assert holds_owner(owner)
+    assert [r.role.name for r in owner.role_assignments.select_related("role")] == ["Owner"]
     assert not holds_owner(User.objects.get(email="chairman@zoje.test"))
     assert not holds_owner(User.objects.get(email="admin@zoje.test"))
     chairman_user = User.objects.get(email="chairman@zoje.test")
-    assert chairman_user.employee is not None and chairman_user.employee.full_name != "Shamsul"
+    assert chairman_user.employee is not None and chairman_user.employee.full_name != "Owner"
     assert {u.email for u in User.objects.all()} >= {f"{local}@zoje.test" for local, *_ in ACCOUNTS}
 
 

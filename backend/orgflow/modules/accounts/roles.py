@@ -21,6 +21,7 @@ from orgflow.common.errors import (
     StateInvalid,
     ValidationFailed,
 )
+from orgflow.modules.accounts import templates
 from orgflow.modules.accounts.authorization import administrator_role, forget, resolve
 from orgflow.modules.accounts.baseline import (
     ADMINISTRATOR_KEY,
@@ -144,14 +145,17 @@ def _parse_grants(raw: Any) -> set[tuple[str, str]]:
     return grants
 
 
+class OwnerRequired(PermissionDenied):
+    code = "OWNER_REQUIRED"
+    default_message = "Only an Owner can give rights to payroll, private HR or finance data."
+
+
 def _check_grant_rights(actor: User, codes: set[str]) -> bool:
-    """Returns whether a sensitive permission is involved. Sensitive permissions need
-    ``accounts.role.grant_sensitive`` (6a R4); privileged ones need the actor to hold them."""
+    """Returns whether a sensitive permission is involved. Sensitive permissions are given only
+    by an Owner (access step 1, 2026-12-22; 6a R4); privileged ones need the actor to hold them."""
     sensitive = _sensitive_codes(codes)
-    if sensitive and not _holds_org(actor, "accounts.role.grant_sensitive"):
-        raise PermissionDenied(
-            "Granting sensitive permissions requires accounts.role.grant_sensitive."
-        )
+    if sensitive and not holds_owner(actor):
+        raise OwnerRequired()
     for code in codes & PRIVILEGED_PERMISSIONS:
         if not _holds_org(actor, code):
             raise PermissionDenied(f"Only a holder of {code} can grant it.")
@@ -199,7 +203,11 @@ def _diff(before: set[tuple[str, str]], after: set[tuple[str, str]]) -> dict[str
 
 
 @transaction.atomic
-def create_role(data: Mapping[str, Any], *, actor: User) -> Role:
+def create_role(
+    data: Mapping[str, Any], *, actor: User, source: Mapping[str, Any] | None = None
+) -> Role:
+    """``source`` says where the level came from (``{"template": key}`` or ``{"copy_of": id}``);
+    it is only written to the audit entry."""
     require_org(actor, "accounts.role.manage")
     unknown = sorted(set(data) - {"name", "description", "grants"})
     if unknown:
@@ -219,8 +227,104 @@ def create_role(data: Mapping[str, Any], *, actor: User) -> Role:
         entity_id=role.pk,
         actor=Actor(actor.pk),
         after={"name": role.name, "description": role.description},
-        context={"grants": _diff(set(), grants), "affected_users": 0},
+        context={"grants": _diff(set(), grants), "affected_users": 0, **(source or {})},
         security=sensitive,
+    )
+    return role
+
+
+def _registered_codes() -> set[str]:
+    return set(Permission.objects.filter(is_registered=True).values_list("code", flat=True))
+
+
+def _grant_rows(grants: Iterable[tuple[str, str]]) -> list[dict[str, str]]:
+    return [{"permission": c, "scope": s} for c, s in sorted(grants)]
+
+
+def create_from_template(data: Mapping[str, Any], *, actor: User) -> Role:
+    """A new ordinary level with the grants of a ready-made level. A template that holds a
+    sensitive permission needs an Owner (the same rule as creating such a level by hand)."""
+    unknown = sorted(set(data) - {"template", "name"})
+    if unknown:
+        raise ValidationFailed(
+            details=[_error(n, "UNKNOWN_FIELD", "Unknown field.") for n in unknown]
+        )
+    template = templates.template_for(str(data.get("template") or ""))
+    if template is None:
+        raise ValidationFailed(
+            details=[_error("template", "NOT_FOUND", "Unknown ready-made level.")]
+        )
+    name = data.get("name")
+    return create_role(
+        {
+            "name": template.name if name in (None, "") else name,
+            "description": template.description,
+            "grants": _grant_rows(templates.grants_of(template, _registered_codes())),
+        },
+        actor=actor,
+        source={"template": template.key},
+    )
+
+
+def copy_role(role_id: uuid.UUID | str, data: Mapping[str, Any], *, actor: User) -> Role:
+    """A new ordinary level with the same description and grants as ``role_id``. The built-in
+    levels (Owner, Administrator) cannot be copied. Copying a level that holds a sensitive
+    permission needs an Owner, like creating it."""
+    require_org(actor, "accounts.role.manage")
+    unknown = sorted(set(data) - {"name"})
+    if unknown:
+        raise ValidationFailed(
+            details=[_error(n, "UNKNOWN_FIELD", "Unknown field.") for n in unknown]
+        )
+    role = _role(role_id)
+    if role.is_system:
+        raise ValidationFailed(
+            details=[_error("role", "NOT_COPYABLE", "A built-in level cannot be copied.")]
+        )
+    name = data.get("name")
+    return create_role(
+        {
+            "name": f"Copy of {role.name}"[:100] if name in (None, "") else name,
+            "description": role.description,
+            "grants": _grant_rows(_grant_set(role)),
+        },
+        actor=actor,
+        source={"copy_of": str(role.pk)},
+    )
+
+
+def split_templates() -> tuple[list[templates.Template], list[templates.Template]]:
+    """(templates anyone with role management may create, templates that need an Owner)."""
+    sensitive = set(
+        Permission.objects.filter(is_registered=True, sensitive=True).values_list("code", flat=True)
+    )
+    plain: list[templates.Template] = []
+    owner_only: list[templates.Template] = []
+    for template in templates.TEMPLATES:
+        (owner_only if templates.sensitive_in(template, sensitive) else plain).append(template)
+    return plain, owner_only
+
+
+def create_template_as_system(template: templates.Template, *, reason: str) -> Role:
+    """Bootstrap and ``access_templates``: the level is made by the system, assigned to nobody and
+    audited with ``reason``. Sensitive templates are never made this way."""
+    registered = _registered_codes()
+    grants = templates.grants_of(template, registered)
+    role = Role(name=template.name, description=template.description)
+    _save_role(role)
+    _replace_grants(role, set(grants))
+    record(
+        module=MODULE,
+        action="role.create",
+        entity_type="accounts.role",
+        entity_id=role.pk,
+        actor=SYSTEM_ACTOR,
+        after={"name": role.name, "description": role.description},
+        context={
+            "grants": {"added": sorted(f"{c}:{s}" for c, s in grants), "removed": []},
+            "reason": reason,
+            "template": template.key,
+        },
     )
     return role
 
@@ -258,8 +362,13 @@ def _update_role(role_id: uuid.UUID | str, data: Mapping[str, Any], actor: User)
     after_grants = before_grants
     if "grants" in data:
         after_grants = _parse_grants(data["grants"])
-        changed = {c for c, _ in after_grants ^ before_grants}
-        sensitive = _check_grant_rights(actor, changed) if changed else False
+        # Only added grants need the Owner; taking a sensitive permission away narrows.
+        added_codes = {c for c, _ in after_grants - before_grants}
+        sensitive = _check_grant_rights(actor, added_codes) if added_codes else False
+        if {c for c, _ in before_grants - after_grants} & _sensitive_codes(
+            c for c, _ in before_grants
+        ):
+            sensitive = True
         if role.assignments.exists() and _sensitive_codes(
             {c for c, _ in after_grants - before_grants}
         ):
@@ -362,7 +471,7 @@ def deny_self_link(actor: User, user: User) -> None:
         raise PermissionDenied("You cannot change which employee your own account is linked to.")
 
 
-def _target_refusal(actor: User, target: User) -> tuple[str, str] | None:
+def _target_refusal(actor: User, target: User, *, lock: bool = True) -> tuple[str, str] | None:
     """The reason code and message when ``actor`` may not act on ``target``'s account, else None.
     Must run inside a transaction: an Owner target is locked with the other Owner changes and the
     actor's own level is read again, so an Owner who lost it while waiting cannot act."""
@@ -370,23 +479,36 @@ def _target_refusal(actor: User, target: User) -> tuple[str, str] | None:
         return None
     held = UserRole.objects.filter(user=target, role__is_active=True)
     if held.filter(role__system_key=OWNER_KEY).exists():
-        lock_owners()
+        if lock:
+            lock_owners()
         if not holds_owner(actor):
             return (
                 "owner_target",
                 "This account holds the Owner level; only an Owner can act on it.",
             )
-    needed: str | None = None
+    if held.filter(role__grants__permission__sensitive=True).exists():
+        # A sensitive level (payroll, private HR, finance) is Owner-only, also indirectly.
+        if not holds_owner(actor):
+            return (
+                "sensitive_target",
+                "This account holds rights to payroll, private HR or finance data; "
+                "only an Owner can act on it.",
+            )
     if held.filter(role__system_key=ADMINISTRATOR_KEY).exists():
-        needed = "accounts.admin_role.assign"
-    elif held.filter(role__grants__permission__sensitive=True).exists():
-        needed = "accounts.role.grant_sensitive"
-    if needed is not None and not _holds_org(actor, needed):
-        return (
-            "privileged_target",
-            f"This account holds privileged access; acting on it needs {needed}.",
-        )
+        if not _holds_org(actor, "accounts.admin_role.assign"):
+            return (
+                "privileged_target",
+                "This account holds privileged access; acting on it needs "
+                "accounts.admin_role.assign.",
+            )
     return None
+
+
+def can_act_on(actor: User, target: User) -> bool:
+    """Whether the account-level rule would let ``actor`` act on ``target`` (reset password, sign
+    out, deactivate). A read-only answer for screens: the same test as ``manageable_target``
+    without the Owner lock, so it never replaces the check made when the action runs."""
+    return _target_refusal(actor, target, lock=False) is None
 
 
 @contextmanager
@@ -394,8 +516,8 @@ def manageable_target(actor: User, target: User, action: str) -> Iterator[None]:
     """Wrap an action on another account (reset password, deactivate, sign out). Resetting the
     password of, deactivating or signing out a privileged account would let the caller take over
     or lock out that privilege, so it needs the same right as granting it: the Administrator
-    role needs ``accounts.admin_role.assign``, a role with sensitive permissions needs
-    ``accounts.role.grant_sensitive``, the Owner level needs the Owner level. Acting on one's own
+    role needs ``accounts.admin_role.assign``, a role with sensitive permissions and the Owner
+    level need the Owner level. Acting on one's own
     account is not an escalation. The check and the action share one transaction; a refusal is
     audited after it ends, so the entry is kept."""
     refusal = None
@@ -474,8 +596,9 @@ def _create_targets(assignment: UserRole, targets: list[tuple[str, uuid.UUID, bo
             ) from exc
 
 
-def _assignment_rights(actor: User, role: Role) -> bool:
-    """Who may assign or remove ``role`` (6 and 6a). Returns whether it is security-relevant."""
+def _assignment_rights(actor: User, role: Role, *, narrowing: bool = False) -> bool:
+    """Who may assign or remove ``role`` (6 and 6a). Returns whether it is security-relevant.
+    ``narrowing`` (taking a level away) never needs the Owner for a sensitive level."""
     require_org(actor, "accounts.user.assign_role")
     if role.system_key == OWNER_KEY:
         # The Owner level is given and taken away only by an Owner (PO decision 2026-12-19). An
@@ -488,12 +611,11 @@ def _assignment_rights(actor: User, role: Role) -> bool:
             "Assigning the Administrator role requires accounts.admin_role.assign."
         )
     codes = {c for c, _ in _grant_set(role)}
-    sensitive = _check_grant_rights(
-        actor,
-        codes - {"accounts.admin_role.assign", "accounts.role.grant_sensitive"}
-        if role.is_system
-        else codes,
-    )
+    if role.is_system:
+        codes = codes - {"accounts.admin_role.assign", "accounts.role.grant_sensitive"}
+    if narrowing:
+        return bool(_sensitive_codes(codes)) or role.is_system
+    sensitive = _check_grant_rights(actor, codes)
     return sensitive or role.is_system
 
 
@@ -634,11 +756,11 @@ def remove_assignment(assignment_id: uuid.UUID | str, *, actor: User) -> None:
 @transaction.atomic
 def _remove_assignment(assignment_id: uuid.UUID | str, *, actor: User) -> None:
     assignment = _assignment(assignment_id)
-    security = _assignment_rights(actor, assignment.role)
+    security = _assignment_rights(actor, assignment.role, narrowing=True)
     if assignment.role.system_key == OWNER_KEY:
         lock_owners()
         # The actor may have lost the Owner level while this call waited for the lock.
-        _assignment_rights(actor, assignment.role)
+        _assignment_rights(actor, assignment.role, narrowing=True)
         if assignment.user.is_active and active_owner_count(exclude_user=assignment.user_id) == 0:
             raise DependencyViolation(LAST_OWNER_MESSAGE)
     elif assignment.role.is_system:

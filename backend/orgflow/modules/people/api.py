@@ -206,6 +206,16 @@ _Employee = inline_serializer(
             allow_null=True,
             help_text="Only for holders of accounts.user.view at organization scope.",
         ),
+        "can_update": serializers.BooleanField(
+            required=False, help_text="Detail only: the caller may edit this person."
+        ),
+        "can_transfer": serializers.BooleanField(
+            required=False, help_text="Detail only: the caller may transfer this person."
+        ),
+        "can_deactivate": serializers.BooleanField(
+            required=False,
+            help_text="Detail only: the caller may deactivate or reactivate this person.",
+        ),
     },
 )
 _EmployeeWrite = inline_serializer(
@@ -258,12 +268,22 @@ def _detail(request: Request, employee_id: uuid.UUID) -> dict[str, Any]:
     """One employee as a detail response, with personal contact details when the caller may see
     them."""
     e = employees(include_inactive=True).get(pk=employee_id)
-    return employee_body(
+    data = employee_body(
         e,
         show_user=_show_user(request),
         view=scope(request, VIEW),
         personal=may_see_personal(request, e),
     )
+    # What the caller may do with this person, decided by the same scope check as the write
+    # (``_in``): the screens show a button only when the server would accept it.
+    can_view = scope(request, VIEW).contains_employee(e)
+    for flag, code in (
+        ("can_update", UPDATE),
+        ("can_transfer", TRANSFER),
+        ("can_deactivate", DEACTIVATE),
+    ):
+        data[flag] = can_view and scope(request, code).contains_employee(e)
+    return data
 
 
 def _in(request: Request, code: str, employee_id: Any) -> Employee:

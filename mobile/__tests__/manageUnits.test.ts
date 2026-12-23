@@ -3,15 +3,20 @@ import { describe, expect, it } from "@jest/globals";
 import type { AuditEntry } from "@orgflow/api-client";
 
 import {
-  PEOPLE_ACTIONS,
+  canLimit,
   fromGrants,
+  initialLimit,
+  limitModes,
   modelFromTemplate,
+  noLimit,
   summarize,
+  targetsOf,
   toGrants,
 } from "../src/admin/access";
 import { auditSentence, dayLabel, fieldChanges, humanize } from "../src/admin/auditFormat";
 import { timezoneChoices } from "../src/admin/refOptions";
 import { baseEn } from "../src/strings";
+import { accessEn } from "../src/strings.access";
 import { adminEn } from "../src/strings.admin";
 import { attendanceEn } from "../src/strings.attendance";
 import { commEn } from "../src/strings.comm";
@@ -32,6 +37,7 @@ describe("strings", () => {
     const seen = new Map<string, string>();
     const dictionaries = {
       "strings.ts": baseEn,
+      "strings.access.ts": accessEn,
       "strings.admin.ts": adminEn,
       "strings.manage.ts": manageEn,
       "strings.leave.ts": leaveEn,
@@ -57,40 +63,54 @@ describe("strings", () => {
 });
 
 describe("access model", () => {
-  const permissions = [
-    { code: "accounts.role.view", organization_only: true },
-    { code: "people.employee.view", organization_only: false },
-  ] as never;
-
-  it("offers the sensitive personal-contact right with the people actions", () => {
-    expect(PEOPLE_ACTIONS.map((a) => a.code)).toContain("people.employee.view_personal");
-  });
-
-  it("turns the HR template into grants and back", () => {
+  it("turns the HR template into grants and back, each right with its own reach", () => {
     const model = modelFromTemplate("hr");
-    const grants = toGrants(model, permissions);
+    const grants = toGrants(model);
     expect(grants).toContainEqual({ permission: "people.employee.view", scope: "organization" });
     expect(grants).toContainEqual({
       permission: "people.employee.view_personal",
       scope: "organization",
     });
     const back = fromGrants(grants);
-    expect(back.aligned).toBe(false);
-    expect(back.model.reach).toBe("organization");
-    expect([...back.model.rights].sort()).toEqual([...model.rights].sort());
+    expect(back.merged).toBe(0);
+    expect(back.model).toEqual(model);
     expect(summarize(back.model)).toMatch(/see their personal email and phone/);
   });
 
-  it("keeps grants the form does not show", () => {
-    const { model } = fromGrants([
-      { permission: "people.employee.view", scope: "own" },
-      { permission: "payroll.run.view", scope: "organization" },
+  it("round-trips leave at department and payroll at own", () => {
+    const grants = [
+      { permission: "leave.application.view", scope: "department" },
+      { permission: "payroll.payslip.view", scope: "own" },
+    ];
+    expect(toGrants(fromGrants(grants).model)).toEqual(grants);
+  });
+
+  it("shows a right stored at several reaches at the widest and counts it", () => {
+    const { model, merged } = fromGrants([
+      { permission: "leave.application.view", scope: "own" },
+      { permission: "leave.application.view", scope: "branch" },
     ]);
-    expect(model.kept).toEqual([{ permission: "payroll.run.view", scope: "organization" }]);
-    expect(toGrants(model, permissions)).toContainEqual({
-      permission: "payroll.run.view",
-      scope: "organization",
+    expect(model.grants["leave.application.view"]).toBe("branch");
+    expect(merged).toBe(1);
+  });
+
+  it("offers a limit only for levels with office or department rights", () => {
+    const level = (...scopes: string[]) => ({
+      grants: scopes.map((scope) => ({ permission: "x.y.z", scope })),
     });
+    expect(canLimit(level("branch"))).toBe(true);
+    expect(limitModes(level("branch"))).toEqual(["default", "branches"]);
+    expect(limitModes(level("department", "organization"))).toEqual([
+      "default",
+      "departments",
+      "all",
+    ]);
+    expect(canLimit(level("organization", "own"))).toBe(false);
+    expect(initialLimit(level("organization")).mode).toBe("all");
+    expect(targetsOf({ ...noLimit(), mode: "branches", branchIds: ["b1"] })).toEqual([
+      { kind: "branch", id: "b1" },
+    ]);
+    expect(targetsOf({ ...noLimit(), mode: "default", branchIds: ["b1"] })).toEqual([]);
   });
 
   it("describes an access level without any people rights", () => {

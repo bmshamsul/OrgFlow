@@ -16,7 +16,7 @@ from rest_framework.throttling import ScopedRateThrottle
 
 from orgflow.common.errors import ValidationFailed, error_body
 from orgflow.common.schema import error_response
-from orgflow.modules.accounts import services, sessions
+from orgflow.modules.accounts import services, sessions, twostep
 from orgflow.modules.accounts.authentication import enforce_csrf
 from orgflow.modules.accounts.authorization import effective_permissions, role_names
 from orgflow.modules.accounts.models import AuthSession, User
@@ -81,6 +81,14 @@ _UserSummary = inline_serializer(
         "must_change_password": serializers.BooleanField(),
     },
 )
+_Challenge = inline_serializer(
+    "TwoStepChallenge",
+    {
+        "two_step_required": serializers.BooleanField(),
+        "challenge": serializers.CharField(),
+        "expires_at": serializers.DateTimeField(),
+    },
+)
 _TokenPair = inline_serializer(
     "TokenPair",
     {
@@ -140,6 +148,7 @@ class WebLoginView(_PublicCredentialView):
         request=_Credentials,
         responses={
             200: OpenApiResponse(_UserSummary, "Signed in"),
+            202: OpenApiResponse(_Challenge, "Second step required: send auth/two-step/verify"),
             401: error_response("INVALID_CREDENTIALS"),
             403: error_response("CSRF_FAILED"),
             429: error_response("RATE_LIMITED"),
@@ -156,18 +165,39 @@ class WebLoginView(_PublicCredentialView):
             )
         except services.LoginThrottled as exc:
             return _throttled(exc.wait)
-        with transaction.atomic():
-            # Session key rotation at login: a previous session of this browser is revoked.
-            old = request.COOKIES.get(settings.ORGFLOW_SESSION_COOKIE)
-            if old:
-                previous = AuthSession.objects.filter(key_hash=digest(old)).first()
-                if previous is not None:
-                    sessions.revoke_session(previous, reason="replaced_by_login")
-            login = sessions.start_web_session(user, user_agent=_user_agent(request))
-        response = Response(user_summary(user), headers=NO_STORE)
-        _set_session_cookie(response, login.cookie_value)
-        rotate_token(request._request)  # a new CSRF secret together with the new session
-        return response
+        if twostep.is_enabled(user):
+            return _challenge_response(
+                twostep.begin_challenge(user, channel="web", user_agent=_user_agent(request))
+            )
+        return finish_web_login(request, user)
+
+
+def finish_web_login(request: Request, user: User) -> Response:
+    """Start the web session for a person who passed every sign-in step."""
+    with transaction.atomic():
+        # Session key rotation at login: a previous session of this browser is revoked.
+        old = request.COOKIES.get(settings.ORGFLOW_SESSION_COOKIE)
+        if old:
+            previous = AuthSession.objects.filter(key_hash=digest(old)).first()
+            if previous is not None:
+                sessions.revoke_session(previous, reason="replaced_by_login")
+        login = sessions.start_web_session(user, user_agent=_user_agent(request))
+    response = Response(user_summary(user), headers=NO_STORE)
+    _set_session_cookie(response, login.cookie_value)
+    rotate_token(request._request)  # a new CSRF secret together with the new session
+    return response
+
+
+def _challenge_response(challenge: twostep.Challenge) -> Response:
+    return Response(
+        {
+            "two_step_required": True,
+            "challenge": challenge.token,
+            "expires_at": challenge.expires_at,
+        },
+        status=202,
+        headers=NO_STORE,
+    )
 
 
 class TokenObtainView(_PublicCredentialView):
@@ -184,6 +214,7 @@ class TokenObtainView(_PublicCredentialView):
         ),
         responses={
             200: _TokenPair,
+            202: OpenApiResponse(_Challenge, "Second step required: send auth/two-step/verify"),
             401: error_response("INVALID_CREDENTIALS"),
             429: error_response("RATE_LIMITED"),
         },
@@ -198,12 +229,21 @@ class TokenObtainView(_PublicCredentialView):
             )
         except services.LoginThrottled as exc:
             return _throttled(exc.wait)
-        pair = sessions.start_token_family(
-            user,
-            device_label=str(_data(request).get("device_label") or ""),
-            user_agent=_user_agent(request),
-        )
-        return Response(_pair(pair, user), headers=NO_STORE)
+        label = str(_data(request).get("device_label") or "")
+        if twostep.is_enabled(user):
+            return _challenge_response(
+                twostep.begin_challenge(
+                    user, channel="mobile", device_label=label, user_agent=_user_agent(request)
+                )
+            )
+        return finish_token_login(request, user, label)
+
+
+def finish_token_login(request: Request, user: User, device_label: str) -> Response:
+    pair = sessions.start_token_family(
+        user, device_label=device_label, user_agent=_user_agent(request)
+    )
+    return Response(_pair(pair, user), headers=NO_STORE)
 
 
 def _pair(pair: sessions.TokenPair, user: User) -> dict[str, Any]:
@@ -234,6 +274,7 @@ class TokenRefreshView(_PublicCredentialView):
 class LogoutView(_AuthView):
     access = AUTHENTICATED
     allowed_with_pending_password_change = True
+    allowed_with_pending_two_step = True
 
     @extend_schema(
         operation_id="authLogout",
@@ -255,6 +296,7 @@ class LogoutView(_AuthView):
 class LogoutAllView(_AuthView):
     access = AUTHENTICATED
     allowed_with_pending_password_change = True
+    allowed_with_pending_two_step = True
 
     @extend_schema(
         operation_id="authLogoutAll",
@@ -274,6 +316,7 @@ class LogoutAllView(_AuthView):
 class PasswordChangeView(_AuthView):
     access = AUTHENTICATED
     allowed_with_pending_password_change = True
+    allowed_with_pending_two_step = True
 
     @extend_schema(
         operation_id="authPasswordChange",
@@ -392,6 +435,14 @@ _Me = inline_serializer(
         ),
         "minimum_app_version": serializers.CharField(),
         "files_max_bytes": serializers.IntegerField(),
+        "two_step": inline_serializer(
+            "MeTwoStep",
+            {
+                "setup_required": serializers.BooleanField(
+                    help_text="The organization requires two-step sign-in and it is not set up."
+                )
+            },
+        ),
     },
 )
 
@@ -427,6 +478,7 @@ class MeView(_AuthView):
     access = AUTHENTICATED
     feature = None
     allowed_with_pending_password_change = True
+    allowed_with_pending_two_step = True
     throttle_classes: list[Any] = []
 
     @extend_schema(
@@ -454,6 +506,9 @@ class MeView(_AuthView):
                 "organization": _organization_basics(),
                 "minimum_app_version": settings.ORGFLOW_MIN_APP_VERSION,
                 "files_max_bytes": settings.ORGFLOW_FILES_MAX_BYTES,
+                "two_step": {
+                    "setup_required": bool(getattr(_session(request), "two_step_required", False))
+                },
             },
             headers=NO_STORE,
         )

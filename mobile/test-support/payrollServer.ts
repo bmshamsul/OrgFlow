@@ -124,6 +124,28 @@ export const inputRow = (code: string, name: string, extra: Json = {}): Json => 
   ...extra,
 });
 
+export const salaryChange = (id: string, extra: Json = {}): Json => ({
+  id,
+  employee: { id: "e5", employee_code: "E00005", full_name: "Nadia Islam" },
+  status: "pending",
+  effective_from: "2026-12-01",
+  reason: "Annual review",
+  requested_by: { id: "u2", name: "Mina Hr" },
+  requested_at: "2026-11-20T08:00:00Z",
+  decided_by: null,
+  decided_at: null,
+  decision_note: "",
+  current: { structure: { id: "st1", name: "Staff" }, basic: "50000.00" },
+  proposed: {
+    structure: { id: "st1", name: "Staff" },
+    basic: "55000.00",
+    effective_from: "2026-12-01",
+    overrides: [],
+  },
+  can: { approve: true, reject: true, cancel: false },
+  ...extra,
+});
+
 export const salary = (id: string, extra: Json = {}): Json => ({
   id,
   employee_id: "e5",
@@ -145,7 +167,9 @@ export type PayrollFake = {
   /** Status of the month the inputs belong to. */
   period: string;
   salaryHistory: Json[];
+  salaryChanges: Json[];
   components: Json[];
+  paySettings: Json;
   structures: Json[];
   imports: Json[];
   employeePayslips: Json[];
@@ -163,7 +187,24 @@ export function installPayroll(server: FakeServer): PayrollFake {
     inputs: [],
     period: "open",
     salaryHistory: [],
+    salaryChanges: [],
     components: [],
+    paySettings: {
+      overtime_method: "basic_ratio",
+      overtime_hours_per_month: 208,
+      overtime_multiplier: "2.00",
+      overtime_rate: "0.00",
+      positions: [
+        {
+          id: "r1",
+          job_title: "Service Engineer",
+          rate: "200.00",
+          multiplier: null,
+          is_active: true,
+        },
+        { id: "r2", job_title: "Accountant", rate: null, multiplier: "3.00", is_active: true },
+      ],
+    },
     structures: [],
     imports: [],
     employeePayslips: [],
@@ -195,6 +236,7 @@ export function installPayroll(server: FakeServer): PayrollFake {
         return { status: 200, body: page(fake.employeePayslips) };
       if (parts[0] === "employees" && parts[2] === "salary")
         return { status: 200, body: fake.salaryHistory };
+      if (url === "salary-changes") return { status: 200, body: page(fake.salaryChanges) };
       if (parts[0] === "payslips" && parts[2] === "download")
         return { status: 200, body: "%PDF-1.4" };
       if (parts[0] === "payslips") {
@@ -224,6 +266,7 @@ export function installPayroll(server: FakeServer): PayrollFake {
           status: 200,
           body: { ...page(fake.inputs), period: { month: parts[1], status: fake.period } },
         };
+      if (url === "settings") return { status: 200, body: fake.paySettings };
       if (url === "components") return { status: 200, body: fake.components };
       if (parts[0] === "components") {
         const found = fake.components.find((c) => c.id === parts[1]);
@@ -266,7 +309,16 @@ export function installPayroll(server: FakeServer): PayrollFake {
         return { status: 202, body: fake.runDetail };
       if (parts[0] === "employees" && parts[2] === "salary") {
         counter += 1;
-        return { status: 201, body: salary(`new-${counter}`, { basic: body.basic }) };
+        return {
+          status: 202,
+          body: salaryChange(`change-${counter}`, { reason: body.reason }),
+        };
+      }
+      if (parts[0] === "salary-changes") {
+        const status = { approve: "approved", reject: "rejected", cancel: "cancelled" }[
+          parts[2] ?? ""
+        ];
+        return { status: 200, body: salaryChange(String(parts[1]), { status }) };
       }
       if (url === "components") {
         counter += 1;

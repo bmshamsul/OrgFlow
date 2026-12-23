@@ -46,6 +46,7 @@ export default function SignedInLayout() {
           <Stack.Screen name="admin/audit" options={{ title: t("adminAudit") }} />
           <Stack.Screen name="admin/logins" options={{ title: t("adminLogins") }} />
           <Stack.Screen name="password" options={{ title: t("changePassword") }} />
+          <Stack.Screen name="two-step" options={{ title: t("tsTitle") }} />
           <Stack.Screen name="notifications" options={{ title: t("notifications") }} />
           <Stack.Screen name="approvals" options={{ title: t("approvals") }} />
           <Stack.Screen name="approval/[id]" options={{ title: t("approvalDetail") }} />
@@ -93,10 +94,12 @@ export default function SignedInLayout() {
           <Stack.Screen name="payroll/components" options={{ title: t("payComponentsTitle") }} />
           <Stack.Screen name="payroll/component/new" options={{ title: t("payComponentNew") }} />
           <Stack.Screen name="payroll/component/[id]" options={{ title: t("payComponentEdit") }} />
+          <Stack.Screen name="payroll/overtime" options={{ title: t("payOvertimeTitle") }} />
           <Stack.Screen name="payroll/structures" options={{ title: t("payStructuresTitle") }} />
           <Stack.Screen name="payroll/structure/new" options={{ title: t("payStructureNew") }} />
           <Stack.Screen name="payroll/structure/[id]" options={{ title: t("payStructureEdit") }} />
           <Stack.Screen name="payroll/imports" options={{ title: t("payImportsTitle") }} />
+          <Stack.Screen name="payroll/salary-changes" options={{ title: t("payScTitle") }} />
           <Stack.Screen name="reports/index" options={{ title: t("rptMenuTitle") }} />
           <Stack.Screen name="reports/employees" options={{ title: t("rptEmployees") }} />
           <Stack.Screen name="reports/departments" options={{ title: t("rptDepartments") }} />

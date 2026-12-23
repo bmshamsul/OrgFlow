@@ -11,7 +11,7 @@ import { useQuery } from "@tanstack/react-query";
 import { call } from "./api";
 import { formatMoney } from "./payrollData";
 import { t } from "./strings";
-import { can } from "./permissions";
+import { can, reportCodes } from "./permissions";
 import { useSession } from "./session";
 
 export type { ReportDescriptor };
@@ -83,9 +83,7 @@ export function useReports() {
 
 /** Whether to show the Reports entry: some report permission is held (the hub itself filters). */
 export function mayOpenReportsHub(me: ReturnType<typeof useSession>["me"]): boolean {
-  return Object.keys(me?.permissions ?? {}).some(
-    (code) => code.endsWith(".report.view") && can(me, code),
-  );
+  return reportCodes(me).some((code) => can(me, code));
 }
 
 export function useEmployeeReport(query: Record<string, string | undefined>, enabled: boolean) {

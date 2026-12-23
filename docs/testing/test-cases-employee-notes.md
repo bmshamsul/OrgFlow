@@ -60,7 +60,7 @@ Habibur Rahman (Senior Service Engineer) has **no account** on purpose; use him 
 | B12 | `service.manager` | Open Habibur Rahman (no account), tab **Notes** | Allowed (service.manager is above Habibur): the tab is there and notes can be added for a person without access. |
 | B13 | `hr.head` | Open own profile | No Notes tab: nobody reads or writes notes about their own record, not even HR. |
 
-| B14 | `shamsul` (Owner) | Open Sohel Rana, tab **Notes** | The Owner holds every permission, so the notes are there and can be added. |
+| B14 | `owner` (Owner) | Open Sohel Rana, tab **Notes** | The Owner holds every permission, so the notes are there and can be added. |
 
 ## B2. Who can see a note: shared or only me
 
@@ -72,7 +72,7 @@ Existing notes are shared.
 |---|---|---|---|
 | V1 | `hr.head` | Sohel's **Notes** tab: the box shows two choices, "Shared..." selected. Save a note | It is listed with no label. |
 | V2 | `hr.head` | Write another note, choose **Only me**, save | It is listed with a small **Only me** label. The choice is back on Shared for the next note. |
-| V3 | `service.manager`, then `md`, then `shamsul` (Owner) | Open Sohel's **Notes** | Each sees V1's note and **not** V2's. |
+| V3 | `service.manager`, then `md`, then `owner` (Owner) | Open Sohel's **Notes** | Each sees V1's note and **not** V2's. |
 | V4 | `service.manager` | Add a note with **Only me** | Listed for them with the label. `hr.head` and `md` do not see it. |
 | V5 | `hr.head` | Phone (Android): Sohel, **Notes**; add one note shared and one **Only me** | Same as V1 and V2; the private one reads "Only me · <author> ..." under the text. |
 | V6 | `service.engineer` (Sohel) | Open own profile | Still no Notes tab; `GET .../notes` answers 404 whatever the visibility. |

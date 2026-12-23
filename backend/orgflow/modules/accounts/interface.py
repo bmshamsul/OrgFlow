@@ -49,8 +49,10 @@ from orgflow.modules.accounts.sessions import (
     live_mobile_session_ids,
     revoke_all,
 )
+from orgflow.modules.accounts.twostep import apply_policy as apply_two_step_policy
 
 __all__ = [
+    "apply_two_step_policy",
     "LOGIN_OUTCOMES",
     "AdminReset",
     "active_role_choices",

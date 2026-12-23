@@ -171,7 +171,7 @@ function DepartmentView({ id }: { id: string }) {
       </PageHeader>
 
       <ErrorText testID="department-action-error">{actionError}</ErrorText>
-      {admin.manageDepartments ? (
+      {admin.manageDepartments && department.can_manage === true ? (
         <View style={styles.actions}>
           {department.is_active ? (
             <>
@@ -256,7 +256,7 @@ function DepartmentView({ id }: { id: string }) {
       ) : (
         <Notice>{t("peopleHidden")}</Notice>
       )}
-      {admin.manageDepartments ? (
+      {admin.manageDepartments && department.can_manage === true ? (
         <SectionCard padded={false}>
           {department.is_active ? (
             <ListRow

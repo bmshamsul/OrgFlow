@@ -303,6 +303,16 @@ export function navigation(
           visible: payrollOn(me, "imports") && can(me, "payroll.import.manage"),
         },
         {
+          to: "/payroll/salary-changes",
+          wide: true,
+          via: ["payroll.salary.approve", "payroll.salary.manage"],
+          label: "payNavSalaryChanges",
+          icon: WalletCards,
+          visible:
+            payrollOn(me, "structures") &&
+            (can(me, "payroll.salary.approve") || can(me, "payroll.salary.manage")),
+        },
+        {
           to: "/payroll/runs",
           wide: true,
           via: heldWith(me, "payroll."),

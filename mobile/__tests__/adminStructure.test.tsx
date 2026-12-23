@@ -145,6 +145,16 @@ describe("organization actions", () => {
     expect(await screen.findByTestId("add-branch")).toBeTruthy();
   });
 
+  it("offers no edit or deactivate on a department or branch outside the manage scope (can_manage false)", async () => {
+    server.departments = server.departments.map((d) => ({ ...d, can_manage: false }));
+    server.branches = server.branches.map((b) => ({ ...b, can_manage: false }));
+    await openOrganization();
+    await fireEvent.press(await screen.findByTestId("department-ENG"));
+    await screen.findByTestId("department-page");
+    expect(screen.queryByTestId("edit-department")).toBeNull();
+    expect(screen.queryByTestId("deactivate-department")).toBeNull();
+  });
+
   it("offers nothing to a user who cannot manage the structure", async () => {
     server.me = meBody({ modules, permissions: { "audit.log.view": ["organization"] } });
     await openOrganization();

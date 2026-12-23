@@ -4,7 +4,7 @@ Test server: https://relaxed-gelding-ideally.ngrok-free.app (also the Android se
 Company: ZOJE (sewing machinery sales). Every email ends with `@zoje.test`; the account list is in
 [test-accounts.md](test-accounts.md). Passwords are not in this repository: they are in the Product Owner's environment file.
 
-Before testing, sign in as `admin` (or `shamsul`, the Owner), open Administration > Modules and switch on Requisitions, Tasks,
+Before testing, sign in as `admin` (or `owner`, the Owner), open Administration > Modules and switch on Requisitions, Tasks,
 Projects and Forms (Projects needs Tasks). The demo data is already in the database: three requisition types (Spare parts
 purchase, Demo machine for showroom, Training request), 29 personal tasks (one to three per account, dates counted from the day the
 data was made), three projects with 15 project tasks, and two forms. No requisition or form submission exists yet; the tests make
@@ -43,7 +43,7 @@ office; branch = everyone working in the office).
 | `hr.head` | Arif Hossain, HR & Admin Manager | HR Manager (`forms.form.manage`, `requisitions.type.manage`) + Department Head (HR & Admin) + Line Manager | build forms and requisition types; fulfil and approve for HR & Admin people | read form answers (needs a separate form submissions right; only the Owner has it); see other departments' items |
 | `md` | Mingyu Chen, Managing Director (China) | Management (all three reports, company-wide) + Line Manager (reports = everyone below him) | the three reports; approve, view and assign across the company | fulfil requisitions; manage others' tasks; manage types or forms |
 | `chairman` | Jianguo Zhou, Chairman (China) | Management: the three reports, company-wide | the three reports; own tasks | see any individual requisition, submission or project; no Team lists |
-| `shamsul` | the Product Owner (Owner level, no employee record) | every permission | everything in Phase 4, including form answers and every project | make requisitions or fill in forms (no employee record) |
+| `owner` | the Product Owner (Owner level, no employee record) | every permission | everything in Phase 4, including form answers and every project | make requisitions or fill in forms (no employee record) |
 | `admin` | Administrator | none | switch the four modules and their features on or off | see any requisition, task, project, form answer or report (Administrator holds no business data) |
 
 ## A. Requisitions as staff (`dhaka.sales`, Mitu Das; web and phone; her approver is `sales.head`)
@@ -88,7 +88,7 @@ Use the requisition of A3 (sent again if you withdrew it).
 | C4 | `hr.head`, then a Sales person, then `intl.sales` | Precondition: `hr.head` adds a requisition type named `=SUM(1)`; a Sales person (for example `ctg.sales`) sends one requisition of that type. Then `intl.sales` (Department Head of Sales): Requisitions > Requisition report, Group by Type; download the CSV. Also try Group by Department | Counts and amounts for the Sales department only (China, Dhaka and Chittagong). In the Type grouping the CSV shows `=SUM(1)` with a leading apostrophe (so a spreadsheet does not run it); the Department grouping shows only department names |
 | C5 | `chairman` | Requisition report | The whole company; there is no Team requisitions entry |
 | C6 | `ctg.manager` | Requisition report | Chittagong people only |
-| C6a | `shamsul` | Requisition report | The whole company, like `chairman` |
+| C6a | `owner` | Requisition report | The whole company, like `chairman` |
 | C7 | `admin` | Look for Requisitions | No entry; the address shows "not found" |
 
 ## D. Tasks
@@ -109,7 +109,7 @@ Use the requisition of A3 (sent again if you withdrew it).
 | D12 | `ctg.sales` | After the worker ran (the task "Send the revised quotation to Savar Knitwear" is due tomorrow) | Notification "A task is due tomorrow" once. Overdue tasks send "A task is overdue" once a day, at most three times; saving the task without changing its date does not restart them |
 | D13 | `ctg.sales` | Open a task of `dhaka.sales` by its address | "Not found" |
 | D14 | `chairman` | Look for Team tasks | Not offered; Task report is |
-| D14a | `shamsul` | Team tasks and Task report | Both offered; every task opens |
+| D14a | `owner` | Team tasks and Task report | Both offered; every task opens |
 | D15 | `admin` | Look for Tasks | No entry; a task address shows "not found" |
 | D16 | `ctg.sales@zoje.test` | Tasks > My tasks: the filters (views, search, My lists, Clear filters) sit in one row above the tasks, not in a left column; make the window narrow (375 px) | Same filters as before, wrapping onto more lines; nothing missing; "Clear filters" is grey until a filter is used, then returns to Today with an empty search |
 | D17 | `ctg.sales@zoje.test` | My tasks > All my tasks, then the switch List / Board | Board shows columns To do, In progress, Blocked, Done (no Cancelled), each with its count; a card has the title (a link), priority, due date (red with the word Overdue when late), the assignee's avatar and name, and the project if any; the address now ends in `?view=board` |
@@ -159,7 +159,7 @@ Use the requisition of A3 (sent again if you withdrew it).
 | F9 | `hr.head` | Edit IT support request: try to change a question's answer type | Refused; retire the question or a used choice instead |
 | F10 | `hr.head` | Turn off "Accepting submissions" on a form | It disappears from everyone's list |
 | F11 | `hr.head` | Delete a form with submissions | Refused; stop accepting submissions instead. A form without submissions can be deleted |
-| F12 | `hr.head` | Look for Form submissions | Not offered. Managing a form does not show the answers; only a separate right does, and only the Owner (`shamsul`) holds it |
+| F12 | `hr.head` | Look for Form submissions | Not offered. Managing a form does not show the answers; only a separate right does, and only the Owner (`owner`) holds it |
 | F13 | `admin` | Look for Forms | No entry; the fill and manage addresses refuse |
 
 ## D2. Formatted task descriptions (web and phone; `ctg.sales` or any account that can create tasks)
@@ -191,7 +191,7 @@ Descriptions are stored as plain text in a small Markdown subset; nothing is sto
 | G5 | `admin` | Modules: switch Requisitions off, then on | Its menu entries, addresses and reminders stop while off; the data returns when switched on |
 | G6 | `admin` | Administration > Audit log, filter by Tasks, Requisitions, Projects, Forms | Entries `task.*`, `requisition.*`, `project.*`, `form_submission.*` with who and when; form answers do not appear in the log |
 | G7 | `ctg.sales` | Draft a requisition and ask `ctg.manager` to open it by address | "Not found" while it is a draft |
-| G8 | `shamsul` | Open the Phase 4 menu entries, Team requisitions, Team tasks, every project and Form submissions | All offered (the Owner holds every permission); the Owner has no employee record, so no personal requisitions or tasks of his own |
+| G8 | `owner` | Open the Phase 4 menu entries, Team requisitions, Team tasks, every project and Form submissions | All offered (the Owner holds every permission); the Owner has no employee record, so no personal requisitions or tasks of his own |
 
 Note: the overdue and due-tomorrow tasks are counted from the day the data was made; after a few days they are all overdue. For D1 and D12 re-seed, or make your own task due tomorrow.
 

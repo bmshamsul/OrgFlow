@@ -378,6 +378,27 @@ describe("users", () => {
     expect(screen.queryByTestId("assign-level")).toBeNull();
   });
 
+  it("does not offer reset, sign out or deactivate on an Owner or sensitive account (can_manage false)", async () => {
+    fake.users.u2 = user("u2", "omar@example.invalid", "Omar Khan", { can_manage: false });
+    fake.userRows = [fake.users.u2];
+    await openArea("admin-users");
+    await fireEvent.press(await screen.findByTestId("user-omar@example.invalid"));
+    await screen.findByTestId("user-email-row");
+    expect(screen.queryByTestId("reset-password")).toBeNull();
+    expect(screen.queryByTestId("revoke-sessions")).toBeNull();
+    expect(screen.queryByTestId("deactivate-user")).toBeNull();
+  });
+
+  it("does not offer link or unlink on the signed-in user's own account", async () => {
+    fake.users.u1 = user("u1", "ana@example.invalid", "Ana");
+    fake.userRows = [fake.users.u1];
+    await openArea("admin-users");
+    await fireEvent.press(await screen.findByTestId("user-ana@example.invalid"));
+    await screen.findByTestId("user-email-row");
+    expect(screen.queryByTestId("link-employee")).toBeNull();
+    expect(screen.queryByTestId("unlink-employee")).toBeNull();
+  });
+
   it("links and unlinks the employee", async () => {
     fake.search = [person("e9", "Eve Nine", "E00009")];
     await openArea("admin-users");
@@ -442,14 +463,119 @@ describe("users", () => {
   });
 });
 
+const SCOPES = ["own", "reports", "department", "branch", "organization"];
+const right = (
+  code: string,
+  label: string,
+  moduleLabel: string,
+  order: number,
+  over: Record<string, unknown> = {},
+) => ({
+  code,
+  module: code.split(".")[0],
+  module_label: moduleLabel,
+  label,
+  description: `Description of ${label}.`,
+  category: "business",
+  sensitive: false,
+  organization_only: false,
+  allowed_scopes: SCOPES,
+  group: moduleLabel,
+  order,
+  ...over,
+});
+const RIGHTS = [
+  right("people.employee.view", "See employees", "People", 1),
+  right("people.employee.create", "Add employees", "People", 2),
+  right("people.employee.update", "Edit employees", "People", 3),
+  right("people.employee.transfer", "Transfer employees", "People", 4),
+  right("people.employee.view_personal", "See personal contact details", "People", 5, {
+    sensitive: true,
+  }),
+  right("payroll.payslip.view", "See others' payslips", "Payroll", 6, { sensitive: true }),
+  right("leave.application.view", "See leave applications", "Leave", 7),
+  right("audit.log.view", "See the audit log", "Audit", 8, {
+    organization_only: true,
+    allowed_scopes: ["organization"],
+  }),
+];
+
+describe("giving a level with a limit", () => {
+  beforeEach(() => {
+    server.me = meBody({
+      modules,
+      permissions: { "accounts.user.view": all, "accounts.user.assign_role": all },
+    });
+    server.branches = [
+      { id: "b1", name: "Chittagong Sales Office", code: "CTG", city: "", is_active: true },
+      { id: "b2", name: "Dhaka Office", code: "DHK", city: "", is_active: true },
+    ];
+    fake.userRows = [user("u2", "omar@example.invalid", "Omar Khan")];
+    for (const row of fake.userRows) fake.users[String(row.id)] = row;
+    fake.roles = [
+      {
+        id: "r-ctg",
+        name: "HR Manager",
+        description: "",
+        is_system: false,
+        is_active: true,
+        grants: [{ permission: "leave.application.view", scope: "branch" }],
+        active_holders: 0,
+      },
+      {
+        id: "r-co",
+        name: "Auditor",
+        description: "",
+        is_system: false,
+        is_active: true,
+        grants: [{ permission: "audit.log.view", scope: "organization" }],
+        active_holders: 0,
+      },
+    ];
+  });
+
+  it("asks where a branch-scoped level applies and saves the chosen office as a target", async () => {
+    await openArea("admin-users");
+    await fireEvent.press(await screen.findByTestId("user-omar@example.invalid"));
+    await fireEvent.press(await screen.findByTestId("assign-level"));
+    await fireEvent.press(await screen.findByTestId("picker-assign-option-r-ctg"));
+    expect(await screen.findByTestId("limit-line")).toHaveTextContent(
+      "HR Manager for their own office or department",
+    );
+    expect(screen.queryByTestId("limit-all")).toBeNull();
+    await fireEvent.press(screen.getByTestId("limit-branches"));
+    expect(screen.getByTestId("limit-save").props.accessibilityState.disabled).toBe(true);
+    await fireEvent.press(screen.getByTestId("limit-field"));
+    await fireEvent.press(await screen.findByTestId("picker-limit-option-b1"));
+    expect(screen.getByTestId("limit-line")).toHaveTextContent(
+      "HR Manager for Chittagong Sales Office only",
+    );
+    await fireEvent.press(screen.getByTestId("limit-save"));
+    await waitFor(() => expect(fake.calls("POST", /\/targets$/)).toHaveLength(1));
+    expect(fake.calls("POST", /\/role-assignments$/)[0]?.body).toEqual({
+      user_id: "u2",
+      role_id: "r-ctg",
+    });
+    expect(fake.calls("POST", /\/targets$/)[0]?.body).toEqual({
+      targets: [{ kind: "branch", id: "b1" }],
+    });
+  });
+
+  it("gives a company-wide level at once, without a limit", async () => {
+    await openArea("admin-users");
+    await fireEvent.press(await screen.findByTestId("user-omar@example.invalid"));
+    await fireEvent.press(await screen.findByTestId("assign-level"));
+    await fireEvent.press(await screen.findByTestId("picker-assign-option-r-co"));
+    await waitFor(() => expect(fake.calls("POST", /\/role-assignments$/)).toHaveLength(1));
+    expect(fake.calls("POST", /\/targets$/)).toHaveLength(0);
+  });
+});
+
 describe("access levels", () => {
   const perms = { "accounts.role.view": all, "accounts.role.manage": all };
   beforeEach(() => {
     server.me = meBody({ modules, permissions: perms });
-    fake.permissions = [
-      { code: "people.employee.view", organization_only: false },
-      { code: "accounts.role.view", organization_only: true },
-    ];
+    fake.permissions = RIGHTS;
     fake.roles = [
       {
         id: "r-emp",
@@ -526,7 +652,8 @@ describe("access levels", () => {
     await fireEvent.changeText(screen.getByTestId("role-name"), "HR officer");
     await fireEvent.changeText(screen.getByTestId("role-description"), "Looks after people");
     // Add the audit log to the template.
-    await fireEvent.press(screen.getByTestId("right-audit.log.view"));
+    await fireEvent.press(await screen.findByTestId("perm-toggle-audit"));
+    await fireEvent.press(await screen.findByTestId("check-audit.log.view"));
     await fireEvent.press(screen.getByTestId("role-save"));
 
     await waitFor(() => expect(fake.calls("POST", /\/roles$/)).toHaveLength(1));
@@ -537,19 +664,68 @@ describe("access levels", () => {
     };
     expect(body.name).toBe("HR officer");
     expect(body.description).toBe("Looks after people");
-    expect(body.grants).toEqual(
-      expect.arrayContaining([
-        { permission: "people.employee.view", scope: "organization" },
-        { permission: "people.employee.create", scope: "organization" },
-        { permission: "people.employee.update", scope: "organization" },
-        { permission: "people.employee.transfer", scope: "organization" },
-        { permission: "people.employee.view_personal", scope: "organization" },
-        { permission: "audit.log.view", scope: "organization" },
-      ]),
-    );
-    expect(body.grants).toHaveLength(6);
+    expect(body.grants).toEqual([
+      { permission: "audit.log.view", scope: "organization" },
+      { permission: "people.employee.create", scope: "organization" },
+      { permission: "people.employee.transfer", scope: "organization" },
+      { permission: "people.employee.update", scope: "organization" },
+      { permission: "people.employee.view", scope: "organization" },
+      { permission: "people.employee.view_personal", scope: "organization" },
+    ]);
     // The new level opens as its own page.
     expect(await screen.findByDisplayValue("HR officer")).toBeTruthy();
+  });
+
+  it("lists every module and right the server knows, grouped, with a search", async () => {
+    await openArea("admin-roles");
+    await fireEvent.press(await screen.findByTestId("add-role"));
+    for (const key of ["people", "payroll", "leave", "audit"])
+      expect(await screen.findByTestId(`perm-group-${key}`)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("perm-toggle-leave"));
+    expect(screen.getByText("Description of See leave applications.")).toBeTruthy();
+    // Searching opens the matching modules and hides the rest.
+    await fireEvent.changeText(screen.getByTestId("perm-search"), "payslips");
+    expect(screen.getByTestId("check-payroll.payslip.view")).toBeTruthy();
+    expect(screen.queryByTestId("perm-group-people")).toBeNull();
+    await fireEvent.changeText(screen.getByTestId("perm-search"), "zzz");
+    expect(screen.getByText("No right matches your search.")).toBeTruthy();
+  });
+
+  it("saves a reach per right: leave at department, payslips at own", async () => {
+    await openArea("admin-roles");
+    await fireEvent.press(await screen.findByTestId("add-role"));
+    await fireEvent.changeText(await screen.findByTestId("role-name"), "Mixed");
+    await fireEvent.press(screen.getByTestId("perm-toggle-leave"));
+    await fireEvent.press(screen.getByTestId("check-leave.application.view"));
+    await fireEvent.press(screen.getByTestId("reach-leave.application.view"));
+    await fireEvent.press(await screen.findByTestId("picker-reach-option-department"));
+    // A right of the whole company only: one reach, fixed.
+    await fireEvent.press(screen.getByTestId("perm-toggle-audit"));
+    await fireEvent.press(screen.getByTestId("check-audit.log.view"));
+    expect(screen.getByTestId("reach-audit.log.view").props.accessibilityState.disabled).toBe(true);
+    // Select every right of a module at one reach.
+    await fireEvent.press(screen.getByTestId("perm-toggle-people"));
+    await fireEvent.press(screen.getByTestId("perm-bulk-people"));
+    await fireEvent.press(await screen.findByTestId("picker-bulk-option-branch"));
+    await fireEvent.press(screen.getByTestId("role-save"));
+    await waitFor(() => expect(fake.calls("POST", /\/roles$/)).toHaveLength(1));
+    const grants = (fake.calls("POST", /\/roles$/)[0]?.body as { grants: unknown[] }).grants;
+    expect(grants).toContainEqual({ permission: "leave.application.view", scope: "department" });
+    expect(grants).toContainEqual({ permission: "audit.log.view", scope: "organization" });
+    expect(grants).toContainEqual({ permission: "people.employee.update", scope: "branch" });
+    // The sensitive right is locked for a non-Owner, so the bulk action leaves it out.
+    expect(grants).not.toContainEqual(
+      expect.objectContaining({ permission: "people.employee.view_personal" }),
+    );
+  });
+
+  it("locks a sensitive right for someone who is not an Owner", async () => {
+    await openArea("admin-roles");
+    await fireEvent.press(await screen.findByTestId("add-role"));
+    await fireEvent.press(await screen.findByTestId("perm-toggle-payroll"));
+    const box = await screen.findByTestId("check-payroll.payslip.view");
+    await waitFor(() => expect(box.props.accessibilityState.disabled).toBe(true));
+    expect(screen.getByText(/Only an Owner can give this/)).toBeTruthy();
   });
 
   it("explains a refused sensitive right", async () => {
@@ -557,34 +733,35 @@ describe("access levels", () => {
     await fireEvent.press(await screen.findByTestId("add-role"));
     await fireEvent.press(await screen.findByTestId("template-hr"));
     await fireEvent.changeText(screen.getByTestId("role-name"), "HR officer");
-    fake.fail.set("POST /api/v1/roles", failure(403, "PERMISSION_DENIED", "Not allowed"));
+    fake.fail.set("POST /api/v1/roles", failure(403, "OWNER_REQUIRED", "Only an Owner"));
     await fireEvent.press(screen.getByTestId("role-save"));
-    expect(await screen.findByText(/not allowed to give sensitive rights/)).toBeTruthy();
+    expect(await screen.findByText(/Only an Owner can give rights to payroll/)).toBeTruthy();
   });
 
-  it("edits an access level and keeps the rights the form does not show", async () => {
+  it("edits an access level and shows every right it holds", async () => {
     fake.roles[0] = {
       ...(fake.roles[0] as object),
       grants: [
         { permission: "people.employee.view", scope: "own" },
-        { permission: "payroll.run.view", scope: "organization" },
+        { permission: "leave.application.view", scope: "branch" },
       ],
     };
     await openArea("admin-roles");
     await fireEvent.press(await screen.findByTestId("role-Employee"));
     await screen.findByDisplayValue("Employee");
-    expect(screen.getByLabelText("Their department")).toBeTruthy();
-    await fireEvent.press(screen.getByTestId("reach-department"));
-    await fireEvent.press(screen.getByTestId("right-people.employee.update"));
+    await fireEvent.press(screen.getByTestId("perm-toggle-people"));
+    await fireEvent.press(screen.getByTestId("reach-people.employee.view"));
+    await fireEvent.press(await screen.findByTestId("picker-reach-option-department"));
+    await fireEvent.press(screen.getByTestId("check-people.employee.update"));
     await fireEvent.press(screen.getByTestId("role-save"));
     expect(await screen.findByText("Access level saved")).toBeTruthy();
     expect(fake.calls("PATCH", /\/roles\/r-emp$/)[0]?.body).toEqual({
       name: "Employee",
       description: "Sees own record",
       grants: [
-        { permission: "people.employee.view", scope: "department" },
+        { permission: "leave.application.view", scope: "branch" },
         { permission: "people.employee.update", scope: "department" },
-        { permission: "payroll.run.view", scope: "organization" },
+        { permission: "people.employee.view", scope: "department" },
       ],
     });
   });

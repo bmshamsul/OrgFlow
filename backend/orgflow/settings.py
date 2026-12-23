@@ -163,6 +163,15 @@ REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "orgflow.modules.modules.schema.DeclaredAutoSchema",
 }
 
+# Shared cache (throttle counters are the same in every worker process). Table created by
+# migration modules.0002_cache_table; no extra service and no new dependency.
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+        "LOCATION": "orgflow_cache",
+    }
+}
+
 SPECTACULAR_SETTINGS = {
     "TITLE": "OrgFlow API",
     "VERSION": __version__,
@@ -175,6 +184,8 @@ SECURE_REFERRER_POLICY = "same-origin"
 SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin"
 X_FRAME_OPTIONS = "DENY"
 CSRF_COOKIE_SECURE = CONFIG.is_production
+# The web client takes the token from GET auth/csrf and never reads the cookie.
+CSRF_COOKIE_HTTPONLY = True
 CSRF_COOKIE_SAMESITE = "Lax"
 CSRF_TRUSTED_ORIGINS = [CONFIG.public_url]
 CSRF_FAILURE_VIEW = "orgflow.common.errors.csrf_failure"
@@ -192,8 +203,13 @@ ORGFLOW_RESET_TOKEN_SECONDS = 30 * 60
 # Login throttling from LoginEvent (3a.4): pair limit, per-IP ceiling, window and delays.
 ORGFLOW_LOGIN_PAIR_LIMIT = 5
 ORGFLOW_LOGIN_IP_LIMIT = 30
+ORGFLOW_LOGIN_ACCOUNT_LIMIT = 20
 ORGFLOW_LOGIN_WINDOW_SECONDS = 15 * 60
 ORGFLOW_LOGIN_DELAYS = (30, 60, 300, 900)
+# Two-step sign-in: a challenge lives 5 minutes; wrong codes slow the account after this many.
+ORGFLOW_TWO_STEP_CHALLENGE_SECONDS = 5 * 60
+ORGFLOW_TWO_STEP_FAILURE_LIMIT = 5
+ORGFLOW_TWO_STEP_CHALLENGE_ATTEMPTS = 5
 
 # Optional SMTP (DR-18): self-service password reset is offered only when configured.
 ORGFLOW_EMAIL_CONFIGURED = CONFIG.email_configured

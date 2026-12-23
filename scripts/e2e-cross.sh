@@ -28,10 +28,13 @@ for port in 8000 8081 4173; do
   if lsof -nP -iTCP:$port -sTCP:LISTEN >/dev/null 2>&1; then echo "port $port is in use" >&2; exit 2; fi
 done
 LOGS="$(mktemp -d)"; PIDS=(); STATE="$LOGS/shared-web-state.json"
+# Stored files go to a temporary folder for this run (removed on exit, never backend/var).
+export ORGFLOW_FILES_DIR="$(mktemp -d)"; E2E_FILES="$ORGFLOW_FILES_DIR"
 cleanup() {
   for pid in "${PIDS[@]:-}"; do [ -n "$pid" ] || continue; pkill -P "$pid" 2>/dev/null || true; kill "$pid" 2>/dev/null || true; done
   pkill -f "expo start --port 8081" 2>/dev/null || true  # npx starts Metro as a grandchild
   pkill -f netsimd 2>/dev/null || true
+  rm -rf "$E2E_FILES"
   echo "logs: $LOGS"
 }
 trap cleanup EXIT

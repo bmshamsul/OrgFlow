@@ -82,3 +82,15 @@ class PayrollConfig(AppConfig):
             module="payroll",
             feature="payroll.structures",
         )
+
+        from orgflow.modules.modules.interface import register_overview_provider
+        from orgflow.modules.payroll import overview
+
+        register_overview_provider(
+            "payroll",
+            "payroll",
+            "payroll.reports",
+            overview.provider,
+            permissions=(overview.PERMISSION,),
+            order=50,
+        )

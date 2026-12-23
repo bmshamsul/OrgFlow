@@ -16,7 +16,7 @@ Product Owner's environment file outside the repository; the seed command writes
 
 A fresh database is made with `cd backend && ORGFLOW_ENV=development uv run python manage.py seed_demo_company --passwords-file <new file>`
 (it refuses a database that already has people or users). Every module seed runs from that command; the optional modules start **off**:
-sign in as `admin` or `shamsul` and switch on Administration > Modules what a test case needs.
+sign in as `admin` or `owner` and switch on Administration > Modules what a test case needs.
 
 ## The company
 
@@ -41,7 +41,7 @@ own attendance, own claims and requests, messages, own calendar). The level name
 
 | Email | Person (code) | Job | Office | Access levels besides Employee | Can | Cannot |
 |---|---|---|---|---|---|---|
-| `shamsul` | Shamsul, the Product Owner (no employee record) | none | none | **Owner** | everything: every permission at organization scope, in every module; gives and removes the Owner level, resets or deactivates another Owner | have a person's own things (own leave, own payslips, own claims need an employee record); remove the last Owner |
+| `owner` | the Product Owner (no employee record) | none | none | **Owner** | everything: every permission at organization scope, in every module; gives and removes the Owner level, resets or deactivates another Owner | have a person's own things (own leave, own payslips, own claims need an employee record); remove the last Owner |
 | `admin` | Administrator (no employee record) | none | none | **Administrator** (fixed) | users, access levels, modules and features, organization settings, structure and people records, audit log, login history, background jobs | read any business data (pay, leave, HR private data, finance, sales, messages); give any permission or level to itself; give, remove or act on the Owner level or an Owner account (reset, deactivate, reactivate, sign out). It can create a level with business rights and give it to another account (that is why such a level is itself sensitive) |
 | `chairman` | Jianguo Zhou (E00001) | Chairman | China Head Office | Management | read the whole organization: people, leave, attendance, reports (Employees, Department, Leave, Attendance, Requisitions, Tasks, Projects, Finance, Sales); publish announcements; add organization events. Leave is given as a notice, nobody approves it. As the top of the reporting line he may decide any open request below him, and the Management level shows Team leave and the Attendance team board | change records; see pay or private HR data |
 | `md` | Mingyu Chen (E00002) | Managing Director | China Head Office | Management, Line Manager | the same as `chairman`; approve and view for everyone below him (leave, attendance corrections, requisitions, expense claims); Leave given as a notice | pay; see pay; manage types or forms |
@@ -64,6 +64,9 @@ own attendance, own claims and requests, messages, own calendar). The level name
 
 ### The access levels in short
 
+The levels Employee to Management and the Auditor are the **ready-made levels** (`accounts/templates.py`); the demo seed builds them from that one
+definition. Sales Setup is the only demo-only level.
+
 Scopes: **own** (only the person), **reports** (people below in the reporting line, directly or not), **department** (the department and its
 sub-departments, in every office), **branch** (everyone working in the office), **organization** (all). Scopes of several levels combine.
 
@@ -71,16 +74,17 @@ sub-departments, in every office), **branch** (everyone working in the office), 
 |---|---|
 | Employee | own record, own leave, attendance (check in, corrections), own HR record, own claims and advances, requisitions, tasks, form submissions, messages, own calendar, upload documents |
 | Line Manager | reports: people, leave, attendance and correction approval, requisitions, tasks (assign), projects (create, view), form approval, expense claims, advances |
-| Department Head | department scope: the same plus fulfil requisitions, manage tasks and projects, reports (people, organization, leave, requisitions, tasks, projects), budget view, Sales documents (no customers or items), announcements, folders, department calendar |
+| Department Head | department scope: the same plus form submissions of the department, fulfil requisitions, manage tasks and projects, reports (people, organization, leave, requisitions, tasks, projects), budget view, Sales documents (no customers or items), announcements, folders, department calendar |
 | Branch Manager | branch scope: the same without budgets and department calendar; also manages leave applications; customers and vendors for the whole organization (view and manage, no items) |
-| HR Manager | organization: people (including personal contact), leave administration, HR profiles and private data, fields, documents, onboarding, attendance settings and shifts, forms, requisition types, announcements, moderation, folders |
+| HR Manager | organization: people (including personal contact), form submissions, leave administration, HR profiles and private data, fields, documents, onboarding, attendance settings and shifts, forms, requisition types, announcements, moderation, folders |
 | HR Officer | organization: people, leave administration, HR profiles, documents, onboarding, attendance records and shifts |
 | Payroll Officer | organization: payroll in full |
 | Finance Officer | organization: pay claims and advances, categories, budgets, finance reports, invoice view and payments, sales reports |
 | Sales Executive | customers and vendors; own quotations and invoices |
 | Sales Setup | organization: customers and vendors, items, tax rates, sales settings (only `intl.sales`) |
 | Sales Manager | customers and vendors; quotations and invoices of himself and his reports, issuing invoices |
-| Management | organization, read only: people, leave, attendance, reports, claims; announce; organization events |
+| Management | organization, read only: people, leave, attendance, reports; in this demo also claims, announcing and organization events (the ready-made Management level does not hold those three). No HR profiles, no pay, no budgets |
+| Auditor | organization, read only across every area; no pay, no private HR, no personal contact details, no form answers; nothing to change or approve. A ready-made level held by nobody in the demo (give it to a test account to try it) |
 | Owner | every registered permission at organization scope (built in, PO decision 2026-12-19) |
 | Administrator | installation management only (built in) |
 
@@ -140,7 +144,7 @@ Dotted lines (the three Chittagong sales executives work with Tanvir Ahmed on sa
   and claims go up to Habibur's manager, `service.manager`.
 - **Notice instead of approval.** Holders of the Management level (`chairman`, `md`) give leave as a notice; nobody approves it.
 - **Nobody approves, pays or settles their own request.** `finance` pays other people's claims; her own claim is paid by someone else (the Owner).
-- **Administrator and Owner.** `admin` holds installation rights only and never sees pay, private HR data or messages. `shamsul` holds every
+- **Administrator and Owner.** `admin` holds installation rights only and never sees pay, private HR data or messages. `owner` holds every
   permission and has no employee record, so personal pages (my payslips, my leave) are empty for him. Only an Owner gives or removes the Owner
   level; the last Owner can neither lose it nor be deactivated. `manage.py assign_owner --email <address>` gives it on the server.
 - **Payroll** covers the Bangladesh offices only (27 salaries); the 7 China Head Office people are listed as skipped ("no salary").

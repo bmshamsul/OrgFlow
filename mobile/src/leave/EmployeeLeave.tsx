@@ -11,6 +11,7 @@ import { useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { call, errorText, fieldErrors, useLoad, type Outcome } from "../admin/api";
+import { canFor } from "../admin/permissions";
 import { leaveAccess } from "../features";
 import { relativeTime } from "../format";
 import { useSession } from "../SessionContext";
@@ -87,7 +88,7 @@ export function EmployeeLeave({ employeeId }: { employeeId: string }) {
             <Skeleton height={48} />
           </View>
         )}
-        {access.adjust ? (
+        {access.adjust && canFor(me, "leave.balance.adjust", employeeId) ? (
           <View style={styles.pad}>
             <Button
               label={t("leaveAdjust")}

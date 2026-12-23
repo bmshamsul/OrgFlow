@@ -19,7 +19,9 @@ for port in $API_PORT $WEB_PORT; do
   if lsof -nP -iTCP:$port -sTCP:LISTEN >/dev/null 2>&1; then echo "port $port is in use" >&2; exit 2; fi
 done
 LOGS="$(mktemp -d)"; PID=""
-cleanup() { [ -n "$PID" ] && { pkill -P "$PID" 2>/dev/null; kill "$PID" 2>/dev/null; }; echo "logs: $LOGS"; }
+# Stored files go to a temporary folder for this run (removed on exit, never backend/var).
+export ORGFLOW_FILES_DIR="$(mktemp -d)"; E2E_FILES="$ORGFLOW_FILES_DIR"
+cleanup() { [ -n "$PID" ] && { pkill -P "$PID" 2>/dev/null; kill "$PID" 2>/dev/null; }; rm -rf "$E2E_FILES"; echo "logs: $LOGS"; }
 trap cleanup EXIT
 manage() { (cd "$ROOT/backend" && uv run python manage.py "$@"); }
 
@@ -45,10 +47,17 @@ RolePermission.objects.create(role=reader, permission=Permission.objects.get(cod
 password = hash_password(os.environ['E2E_PASSWORD'])
 operator = User.objects.create(email='operator@example.invalid', display_name='E2E Operator', password=password)
 UserRole.objects.create(user=operator, role=operator_role)
+# The built-in Owner level (access step 1): the only account that gives sensitive rights and the
+# second person who approves salary changes and finalizes payroll runs (the operator calculates).
+owner = User.objects.create(email='owner@example.invalid', display_name='E2E Owner', password=password)
+from orgflow.modules.accounts.roles import assign_owner_as_system
+assign_owner_as_system('owner@example.invalid')
 for email in ('revoked@example.invalid', 'deactivated@example.invalid', 'target@example.invalid'):
     user = User.objects.create(email=email, display_name=email.split('@')[0].title(), password=password)
     UserRole.objects.create(user=user, role=reader)
 User.objects.create(email='forced@example.invalid', display_name='Forced', password=password, must_change_password=True)
+twostep_user = User.objects.create(email='twostep@example.invalid', display_name='Two Step', password=password)
+UserRole.objects.create(user=twostep_user, role=reader)
 
 # Leave journeys (P2-A): an employee with a line manager, the manager, and an HR officer, each
 # linked to an employee record. The Leave module itself is enabled by the journey through the UI.
@@ -186,11 +195,26 @@ for email, name, levels, kind in (
         UserRole.objects.create(user=user, role=level_roles[level_name])
     if kind is None:
         UserRole.objects.create(user=user, role=administrator_role())
+# Access step 3 journey: an account linked to an employee that holds no level yet. The journey
+# adds the Auditor level from the ready-made list and gives it to this account.
+audit_person = others.pop(0)
+User.objects.create(email='audit.user@example.invalid', display_name='Audit User', password=password, employee=audit_person)
+# Access levels journey (access step 2): an office of its own with three people, and an HR officer
+# who works elsewhere. The journey gives that officer a level limited to the office.
+from orgflow.modules.organization.models import Branch as _Branch
+ctg = _Branch.objects.create(name='Chittagong Sales Office', code='E2ECTG')
+free2 = list(Employee.objects.filter(status='active', direct_reports__isnull=True, headed_departments__isnull=True, headed_branches__isnull=True).exclude(pk__in=User.objects.exclude(employee=None).values('employee')).order_by('-employee_code')[:4])
+assert len(free2) == 4, 'need four free employees for the access journey'
+for person, (first, last) in zip(free2[:3], (('Chitra', 'Sarker'), ('Chandan', 'Das'), ('Chaity', 'Nath'))):
+    Employee.objects.filter(pk=person.pk).update(branch=ctg, first_name=first, last_name=last)
+officer = free2[3]
+Employee.objects.filter(pk=officer.pk).exclude(branch=ctg).update(first_name='Hasan', last_name='Officer')
+User.objects.create(email='hr.officer@example.invalid', display_name='Hasan Officer', password=password, employee=officer)
 # Background jobs journey (P2-E): one failed job to list and retry (no worker runs in the journeys).
 from orgflow.common import clock
 from orgflow.modules.jobs.models import Job
 Job.objects.create(task='files.purge_unlinked', module='files', status='failed', attempts=2, max_attempts=2, last_error='OperationalError: seeded failure for the journey', finished_at=clock.now())
-print('users: operator, revoked, deactivated, target, forced, deep, employee, manager, hr, hrrecords')
+print('users: operator, owner, revoked, deactivated, target, forced, deep, employee, manager, hr, hrrecords')
 "
 
 echo "== backend on :$API_PORT"

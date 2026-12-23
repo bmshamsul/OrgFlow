@@ -108,16 +108,16 @@ Reporting line in the ZOJE seed: `ctg.manager` (Mahbub Alam) reports to `country
 | F2 | `md` | Same | Both folders listed (two levels above); open and download work |
 | F3 | `chairman` | Same | Both folders listed (three levels above) |
 | F4 | `country.manager`, `md`, `chairman` | In "Showroom plans" look for Upload document, New subfolder, Rename, Access, Delete | None offered; trying the same through a direct request is refused. In the folder list the level reads View |
-| F5 | `country.manager` | Search for "Layout" and "Review notes" | Both found; "Review notes" (confidential) downloads through the audited route, and Settings > Audit log (as `shamsul`) shows the `document.download` entry |
+| F5 | `country.manager` | Search for "Layout" and "Review notes" | Both found; "Review notes" (confidential) downloads through the audited route, and Settings > Audit log (as `owner`) shows the `document.download` entry |
 | F6 | `dhaka.sales` | Documents; search "Layout" | Neither folder is listed, search finds nothing; a link to the folder says not found |
 | F7 | `sales.head` (a peer line, not above Mahbub) | Same | Not listed, not found |
 | F8 | `ctg.sales` (below Mahbub) | Same | Not listed, not found: reach goes upward only |
 | F9 | The Administrator account (any account that holds the Administrator level and not the Owner level) | Documents | Nothing new is listed; the Administrator sees only what an Administrator saw before |
-| F10 | `shamsul` (Owner) | Documents | Every folder in the organization is listed, including "Staff matters" |
-| F11 | `shamsul` | Open "Review notes" in the confidential folder; download it | Opens and downloads; an audit entry is written |
-| F12 | `shamsul` | Rename "Showroom plans" to "Showroom plans 2027"; change its access; add a subfolder; delete an empty subfolder | All allowed (Manage). The Owner's level reads Manage |
+| F10 | `owner` (Owner) | Documents | Every folder in the organization is listed, including "Staff matters" |
+| F11 | `owner` | Open "Review notes" in the confidential folder; download it | Opens and downloads; an audit entry is written |
+| F12 | `owner` | Rename "Showroom plans" to "Showroom plans 2027"; change its access; add a subfolder; delete an empty subfolder | All allowed (Manage). The Owner's level reads Manage |
 | F13 | `ctg.manager` | Moves up: sign in as `country.manager` and make a folder "Dhaka notes" | `ctg.manager` does NOT see it (people above do not give reach downward) |
-| F14 | `shamsul` | Reporting line change: Edit Mahbub's manager to `md`, then sign in as `country.manager` | "Showroom plans" is no longer listed for `country.manager`; `md` still sees it. Change it back afterwards |
+| F14 | `owner` | Reporting line change: Edit Mahbub's manager to `md`, then sign in as `country.manager` | "Showroom plans" is no longer listed for `country.manager`; `md` still sees it. Change it back afterwards |
 
 ## G. Upload types (PO decision 2026-12-21)
 

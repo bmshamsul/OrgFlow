@@ -1,6 +1,8 @@
+import { accessEn } from "./strings.access";
 import { adminEn } from "./strings.admin";
 import { attendanceEn } from "./strings.attendance";
 import { commEn } from "./strings.comm";
+import { overviewEn } from "./strings.overview";
 import { reportsEn } from "./strings.reports";
 import { financeEn } from "./strings.finance";
 import { salesEn } from "./strings.sales";
@@ -11,6 +13,7 @@ import { jobsEn } from "./strings.jobs";
 import { manageEn } from "./strings.manage";
 import { payrollEn } from "./strings.payroll";
 import { pushEn } from "./strings.push";
+import { twoStepEn } from "./strings.twostep";
 import { workEn } from "./strings.work";
 
 /**
@@ -251,12 +254,14 @@ export { base as baseEn };
 const en = {
   ...base,
   ...adminEn,
+  ...accessEn,
   ...manageEn,
   ...leaveEn,
   ...hrEn,
   ...attendanceEn,
   ...jobsEn,
   ...pushEn,
+  ...twoStepEn,
   ...payrollEn,
   ...workEn,
   ...financeEn,
@@ -264,6 +269,7 @@ const en = {
   ...commEn,
   ...viewerEn,
   ...reportsEn,
+  ...overviewEn,
 } as const;
 
 export type MessageKey = keyof typeof en;

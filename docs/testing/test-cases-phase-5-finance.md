@@ -5,7 +5,7 @@ Company: ZOJE (sewing machinery sales). Every email ends with `@zoje.test`; the 
 [test-accounts.md](test-accounts.md). Passwords are not in this repository: they are in the Product Owner's environment file.
 The currency is BDT and amounts are written `BDT 3,200.00` on the web (the phone shows the same figures).
 
-Before testing, sign in as `admin` (or `shamsul`, the Owner), open Administration > Modules and switch on **Finance** (its five
+Before testing, sign in as `admin` (or `owner`, the Owner), open Administration > Modules and switch on **Finance** (its five
 features are on by default). On the phone sign out and in once afterwards so the Me tab reloads. The demo data exists after a fresh
 `seed_demo_company` (or `seed_demo_finance` on an existing demo database; it does nothing when categories already exist).
 Overdue-advance reminders and budget alerts come from the background worker (advances every six hours, budgets every hour).
@@ -40,7 +40,7 @@ Rules to check on every screen (not repeated below):
 | Advances (`ADV-<year>-0000n`) | 1 Mitu Das 20,000 "Advance for the dealer meeting in Chattogram" **partly repaid** (8,000 returned, 12,000 outstanding, settle by in 15 days). 2 Sohel Rana 10,000 "Advance for site supplies at the Gazipur installation" **paid and overdue** (settle date 10 days ago, nothing repaid). 3 Shirin Akter 5,000 "Advance for a customer visit trip" **approved, not paid** |
 | Approval | Claims: the line manager decides; a claim above the large-claim amount also goes to the head of the claimant's department (level "Department head (large claims)"). Advances: the line manager. If the manager has no account the request goes up the line (Habibur Rahman has none, so Sohel Rana's requests go to `service.manager`). Nobody approves their own request |
 | Budget owners | The head of each department. Heads with the Department Head level (`intl.sales`, `service.manager`, `warehouse`, `finance.controller`, `hr.head`, `it`) can read their own department's budget and get alerts with figures. The Chairman owns the Management budget and holds no budget right, so his alerts carry no figures and no link (case F9) |
-| Who pays | Only `finance` (Nasrin Sultana) and the Owner `shamsul` hold the Finance Officer rights. `accounts` (Ruma Begum) is a Payroll Officer and has no Finance right beyond her own claims |
+| Who pays | Only `finance` (Nasrin Sultana) and the Owner `owner` hold the Finance Officer rights. `accounts` (Ruma Begum) is a Payroll Officer and has no Finance right beyond her own claims |
 
 ## Who can do what
 
@@ -51,7 +51,7 @@ there). Nobody pays, settles or records repayments on their own claim or advance
 | Account | Person | Finance rights beyond the Employee set | Can | Cannot |
 |---|---|---|---|---|
 | `admin` | Administrator | none | switch Finance and its features on or off | see any claim, advance, budget, report or approval (no Finance entry at all; addresses answer "not found") |
-| `shamsul` | the Product Owner (Owner, no employee record) | every Finance permission | everything below, including paying claims that `finance` made herself | make own claims (no employee record) |
+| `owner` | the Product Owner (Owner, no employee record) | every Finance permission | everything below, including paying claims that `finance` made herself | make own claims (no employee record) |
 | `chairman` | Jianguo Zhou | Management: reports and claim view, organization | read every claim and report; make own claims (nobody above: waits for an approver); owner of the Management budget (told when a line nears its limit, without figures) | pay, approve, change anything; Pay claims, Budgets (cannot open the Management budget he owns), categories |
 | `md` | Mingyu Chen | Management + Line Manager (reports = everyone below) | read every claim and report; decide requests of those below | pay; budgets; categories |
 | `intl.sales` | Haoran Lin, International Sales Director (China) | Department Head + Line Manager: claims view and approve, advances view for Sales (all offices); **budget view** (department) | decide and list claims and advances of Sales (including Dhaka and Chittagong); read the Sales budget; owner of the Sales budget; the second "large claims" approver of Sales claims | pay; change a budget; see other departments' budgets; reports |
@@ -96,7 +96,7 @@ while a claim is open).
 | B1 | `sales.head` | Menu / Me: **My expenses**, **Team expenses**, **My advances**, **Team advances**, **Approvals** (phone: My expense claims, Expense claims of my people, My advances, Advances of my people) | No Payments, Budgets, Reports or Settings |
 | B2 | `sales.head` | Approvals (phone: bell) > "Expense claim from Mitu Das" (the claim of A5) | Number, claimed by, title, total, one **Expense n** row per expense, the receipt as an attachment, the buttons **Reject** and **Approve**, and a link **Open the expense claim** |
 | B3 | `sales.head` | **Reject** with a comment | `dhaka.sales` is told; the claim is Rejected and offers Apply again |
-| B4 | `sales.head` | After A13 **Approve** the new claim | The claim is **Approved, not paid**; `finance` and `shamsul` (the only holders of the pay right; neither is the claimant) get "An expense claim is approved and waits to be paid"; `dhaka.sales` gets "Request approved" |
+| B4 | `sales.head` | After A13 **Approve** the new claim | The claim is **Approved, not paid**; `finance` and `owner` (the only holders of the pay right; neither is the claimant) get "An expense claim is approved and waits to be paid"; `dhaka.sales` gets "Request approved" |
 | B5 | `sales.head` | Team expenses (phone: Expense claims of my people) | Claims of the people below him (never drafts) with employee and department; filters: search by number or title, status, department, branch, **Only claims over budget** (web). Someone outside his reach is never listed |
 | B6 | `sales.head` | Open a claim of a report | He can read it; no Cancel, no Pay |
 | B7 | `finance` | Finance settings (phone: Expense categories) set the large-claim amount to 1,000. `dhaka.sales` sends a 1,500 Travel claim with a receipt | It goes to `sales.head`, then to `intl.sales` (head of the Sales department): two levels, the second named "Department head (large claims)" |
@@ -108,7 +108,7 @@ while a claim is open).
 | B13 | `admin` | Administration > Approval workflows > Expense claim approval; save it unchanged | Two levels: Line manager and "Department head (large claims)". After saving, a small claim that was waiting for an approver does not gain the head level; a large claim keeps it |
 | B14 | `sales.head` | Send a claim of his own | It goes to his manager `country.manager`, never to himself |
 
-## C. Finance Officer: paying claims (`finance`, then `shamsul`)
+## C. Finance Officer: paying claims (`finance`, then `owner`)
 
 | # | Steps (web / phone) | Expected |
 |---|---|---|
@@ -117,7 +117,7 @@ while a claim is open).
 | C3 | Tick only `...00001` and `...00004` (not the B4 claim), **Pay selected (2)** (phone: **Pay 2 selected (BDT 8,800.00)**), choose bank, reference "TRX-100", date today, **Mark as paid** (phone **Record payment**) | "Payment recorded."; both leave the list; tab **Paid** shows one payment of 8,800.00 with method, reference, paid by and both claim numbers; `dhaka.sales` and `service.manager` get "Your expense claim was paid" |
 | C4 | Pay a claim that was just paid (a second tab or a second device) | Nothing is paid twice. Phone banner: "Claim EXP-... was already paid."; web banner: "This is not possible in the record's current state." |
 | C5 | Open an approved claim of someone else | Button **Pay** (phone **Pay this claim**) opens the same dialog for one claim; an own claim has none |
-| C6 | `finance`: make her own claim (Nasrin Sultana's manager is `country.manager`, who approves it), then try to pay it | Nothing is paid, even in a batch. The checkbox of an own claim is disabled and it has no Pay button, so the banners cannot be reached in the UI; the server also refuses (a direct API call answers 403). Then `shamsul` (Owner) opens Payments and pays it: allowed, because he is not the claimant |
+| C6 | `finance`: make her own claim (Nasrin Sultana's manager is `country.manager`, who approves it), then try to pay it | Nothing is paid, even in a batch. The checkbox of an own claim is disabled and it has no Pay button, so the banners cannot be reached in the UI; the server also refuses (a direct API call answers 403). Then `owner` (Owner) opens Payments and pays it: allowed, because he is not the claimant |
 | C7 | Pay with a future date; with no claim selected | Refused with a message next to the field |
 | C8 | `ctg.manager` opens Payments by address | "Page not found" (no pay right) |
 
@@ -127,7 +127,7 @@ while a claim is open).
 |---|---|---|---|
 | D1 | `dhaka.sales` | My advances > **Ask for an advance**: purpose "Trade fair", 15,000, a date next month, **Send for approval** | "Advance sent for approval."; status Waiting for approval, `ADV-<year>-0000n`; the manager has it in Approvals, with her other outstanding advances (12,000) shown |
 | D2 | `dhaka.sales` | Amount 0, a past date, an empty purpose | Each refused next to its field |
-| D3 | `sales.head` | Approve the advance | `dhaka.sales` is told; `finance` and `shamsul` get "An advance is approved and waits to be paid" |
+| D3 | `sales.head` | Approve the advance | `dhaka.sales` is told; `finance` and `owner` get "An advance is approved and waits to be paid" |
 | D4 | `finance` | Team advances (phone: Advances of my people) > the advance > **Mark as paid** (phone **Pay out the advance**): bank, reference | Status Paid; `dhaka.sales` is told; Still owed (phone Outstanding) 15,000 |
 | D5 | `finance` | **Record a repayment**: the amount starts at what is owed; enter 5,000 cash | "Repayment recorded."; status **Partly repaid**, owed 10,000; the repayments table has a row with your name. 10,000.01 is refused naming the amount still owed |
 | D6 | `finance` | Record the last 10,000 | Settled; no further repayment is accepted |

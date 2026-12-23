@@ -17,8 +17,9 @@ import {
   authTokenRefresh,
   client,
   me as fetchMe,
+  twoStepVerify,
 } from "@orgflow/api-client";
-import type { Me, SystemInfo } from "@orgflow/api-client";
+import type { Me, SystemInfo, TokenPair } from "@orgflow/api-client";
 
 import { compatibility, discover, type Discovery } from "./discovery";
 import { secureStorage, type Storage } from "./secureStorage";
@@ -30,6 +31,7 @@ export type Phase =
   | "no_server"
   | "signed_out"
   | "password_change"
+  | "two_step_setup"
   | "ready"
   | "update_required"
   | "server_too_old";
@@ -51,6 +53,9 @@ export type SessionState = {
 export type FieldError = { field: string | null; code: string; message: string };
 export type ActionResult =
   { ok: true } | { ok: false; code: string; details: FieldError[]; retryAfter?: number };
+
+/** A sign-in that needs a second step carries the challenge to send with the code. */
+export type LoginResult = ActionResult | { ok: true; twoStep: { challenge: string } };
 
 export type ServerCheck =
   | { ok: true; url: string; host: string; info: SystemInfo }
@@ -362,7 +367,7 @@ export class SessionManager {
     });
   }
 
-  async login(email: string, password: string): Promise<ActionResult> {
+  async login(email: string, password: string): Promise<LoginResult> {
     let result: Awaited<ReturnType<typeof authToken>>;
     try {
       result = await authToken({
@@ -376,8 +381,39 @@ export class SessionManager {
       const retryAfter = Number(result.response?.headers.get("Retry-After") ?? "0") || undefined;
       return { ok: false, ...error, retryAfter };
     }
-    await this.deps.storage.setRefreshToken(result.data.refresh_token);
-    this.accessToken = result.data.access_token;
+    if ("challenge" in result.data)
+      return { ok: true, twoStep: { challenge: result.data.challenge } };
+    return this.startSession(result.data);
+  }
+
+  /** The second sign-in step: a code from the authenticator app, or a recovery code. */
+  async verifyTwoStep(
+    challenge: string,
+    factor: { code: string } | { recoveryCode: string },
+  ): Promise<ActionResult> {
+    let result: Awaited<ReturnType<typeof twoStepVerify>>;
+    try {
+      result = await twoStepVerify({
+        body:
+          "code" in factor
+            ? { challenge, code: factor.code }
+            : { challenge, recovery_code: factor.recoveryCode },
+      });
+    } catch {
+      return { ok: false, code: "UNREACHABLE", details: [] };
+    }
+    if (!result.data) {
+      const error = errorOfResult(result);
+      const retryAfter = Number(result.response?.headers.get("Retry-After") ?? "0") || undefined;
+      return { ok: false, ...error, retryAfter };
+    }
+    // A phone's challenge is answered with the token pair (the web variant sets a cookie).
+    return this.startSession(result.data as TokenPair);
+  }
+
+  private async startSession(pair: TokenPair): Promise<ActionResult> {
+    await this.deps.storage.setRefreshToken(pair.refresh_token);
+    this.accessToken = pair.access_token;
     await this.loadMe();
     return { ok: true };
   }
@@ -389,7 +425,11 @@ export class SessionManager {
         this.set({
           me: result.data,
           notice: null,
-          phase: result.data.user.must_change_password ? "password_change" : "ready",
+          phase: result.data.user.must_change_password
+            ? "password_change"
+            : result.data.two_step?.setup_required
+              ? "two_step_setup"
+              : "ready",
         });
       }
     } catch {

@@ -20,5 +20,5 @@ repeat; prints what changed).
 | S10 | `hr.head@zoje.test` | Settings > HR > Fields > Emergency contact name > turn off "The employee can change this at any time", Save. | The setting is saved. |
 | S11 | `service.engineer@zoje.test` | Reload My HR record, Personal section. | Emergency contact name is now read-only. |
 | S12 | `hr.head@zoje.test` | Turn the switch on again. | S5 works again. |
-| S13 | Owner `shamsul` (no employee link) | Open My HR record. | No personal-contact card (not linked to an employee); no error loop. Calling `GET /api/v1/me/contact` returns 400 NO_EMPLOYEE. |
+| S13 | Owner `owner` (no employee link) | Open My HR record. | No personal-contact card (not linked to an employee); no error loop. Calling `GET /api/v1/me/contact` returns 400 NO_EMPLOYEE. |
 | S14 | HR module off | `GET /api/v1/me/contact` still works (People is core); HR fields are not offered. | Contact edit works; the HR sections are not shown. |

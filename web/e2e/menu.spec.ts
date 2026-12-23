@@ -351,3 +351,101 @@ test.describe("the menu by need", () => {
     await page.context().close();
   });
 });
+
+// Access step 3: a ready-made level from the template list, copying a level, and who holds it.
+// Modules are all on here (the beforeAll above), so "payroll is not in the menu" means the
+// Auditor level really holds no payroll right.
+test("an Owner adds the Auditor level, gives it away, and the person can read but not change", async ({
+  browser,
+}) => {
+  const run = Date.now().toString(36);
+  const name = `Auditor ${run}`;
+  const owner = await browser.newContext();
+  const ownerPage = await owner.newPage();
+  await signInOk(ownerPage, "owner@example.invalid");
+  await ownerPage.goto("/roles");
+  await ownerPage.getByRole("button", { name: "Add a ready-made level" }).click();
+  const dialog = ownerPage.getByRole("dialog");
+  await expect(dialog.getByText("Payroll Officer")).toBeVisible();
+  await dialog.getByRole("button", { name: "Add this level: Auditor" }).click();
+  await dialog.getByLabel("Name of the new level").fill(name);
+  await dialog.getByRole("button", { name: "Add this level", exact: true }).click();
+  await expect(ownerPage.getByRole("heading", { name, level: 1 })).toBeVisible();
+
+  // Give it to an account (the whole company: the Auditor reads everywhere).
+  await ownerPage.goto("/users");
+  await ownerPage.getByLabel("Search", { exact: true }).fill("audit.user@");
+  await ownerPage.getByRole("link", { name: "audit.user@example.invalid" }).click();
+  await ownerPage.getByRole("combobox", { name: "Access level", exact: true }).click();
+  await ownerPage
+    .getByRole("listbox", { name: "Access level", exact: true })
+    .getByRole("option", { name })
+    .click();
+  const whole = ownerPage.getByRole("radio", { name: "The whole company" });
+  if (await whole.count()) await whole.check();
+  await ownerPage.getByRole("button", { name: "Give access level" }).click();
+  await expect(ownerPage.getByRole("row", { name: new RegExp(name) })).toBeVisible();
+  // Everything this person can do, listed with the level each right comes from.
+  await expect(ownerPage.getByRole("heading", { name: "Everything they can do" })).toBeVisible();
+  await expect(ownerPage.getByText(`From: ${name} (organization)`).first()).toBeVisible();
+
+  // The level lists its holder.
+  await ownerPage.goto("/roles");
+  await ownerPage.getByRole("link", { name: new RegExp(name) }).click();
+  await ownerPage.getByRole("tab", { name: "People with this level" }).click();
+  await expect(ownerPage.getByText("audit.user@example.invalid")).toBeVisible();
+  await owner.close();
+
+  // The Auditor reads reports and people, and finds nothing to change or approve.
+  const auditor = await browser.newContext();
+  const page = await auditor.newPage();
+  await signInOk(page, "audit.user@example.invalid");
+  const nav = page.locator('nav[aria-label="Main navigation"]');
+  await expect(nav.getByRole("link", { name: "Reports", exact: true })).toBeVisible();
+  await expect(nav.getByRole("link", { name: /payroll/i })).toHaveCount(0);
+  await page.goto("/reports");
+  await expect(page.locator("#main h1").first()).toBeVisible();
+  await expect(page.getByText("Page not found")).toHaveCount(0);
+  await page.goto("/employees");
+  await expect(page.locator("#main table tbody tr").first()).toBeVisible();
+  await expect(page.getByRole("link", { name: /Add employee/ })).toHaveCount(0);
+  await page.locator("#main table a[href^='/employees/']").first().click();
+  await expect(page.locator("#main h1").first()).toBeVisible();
+  for (const label of ["Edit", "Transfer", "Deactivate", "Approve", "Reject"])
+    await expect(page.getByRole("button", { name: label, exact: true })).toHaveCount(0);
+  await page.goto("/payroll");
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+  await auditor.close();
+});
+
+test("an Owner copies a level and sees who holds the original", async ({ browser }) => {
+  const run = Date.now().toString(36);
+  const copy = `Line Manager CTG ${run}`;
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await signInOk(page, "owner@example.invalid");
+  await page.goto("/roles");
+  await page.getByRole("link", { name: /Level Line Manager/ }).click();
+  await expect(page.getByRole("heading", { name: "Level Line Manager", level: 1 })).toBeVisible();
+
+  // Who holds the original: the seeded account, with a link to its access.
+  await page.getByRole("tab", { name: "People with this level" }).click();
+  await expect(page.getByText(/role-linemanager@example\.invalid/)).toBeVisible();
+  await expect(page.locator("#main table tbody a[href*='tab=access']").first()).toBeVisible();
+
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Copy this level" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel("Name of the copy")).toHaveValue("Copy of Level Line Manager");
+  await dialog.getByLabel("Name of the copy").fill(copy);
+  await dialog.getByRole("button", { name: "Make a copy" }).click();
+  await expect(page.getByRole("heading", { name: copy, level: 1 })).toBeVisible();
+  // Same rights, nobody holds the copy yet.
+  await page.locator('details[data-module="people"] > summary').click();
+  await expect(page.getByRole("combobox", { name: "Reach of See employees" })).toHaveValue(
+    "reports",
+  );
+  await page.getByRole("tab", { name: "People with this level" }).click();
+  await expect(page.getByText("Nobody holds this level yet.")).toBeVisible();
+  await context.close();
+});

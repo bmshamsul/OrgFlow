@@ -10,7 +10,17 @@ MANIFEST = ModuleManifest(
     description="Background execution; task execution is gated by the owning module.",
     consumes={"audit": ()},
     permissions=(
-        PermissionSpec("jobs.failed.view", "View failed background jobs.", category="management"),
-        PermissionSpec("jobs.failed.retry", "Retry failed background jobs.", category="management"),
+        PermissionSpec(
+            "jobs.failed.view",
+            "See background tasks (such as reminders and reports) that failed.",
+            category="management",
+            label="See failed background jobs",
+        ),
+        PermissionSpec(
+            "jobs.failed.retry",
+            "Run a failed background task again.",
+            category="management",
+            label="Retry failed background jobs",
+        ),
     ),
 )

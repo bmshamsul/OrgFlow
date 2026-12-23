@@ -34,6 +34,7 @@ import {
   payslip,
   run,
   salary,
+  salaryChange,
   type PayrollFake,
 } from "../test-support/payrollServer";
 
@@ -719,6 +720,7 @@ describe("the Pay tab of a profile", () => {
     await open();
     await fireEvent.press(await screen.findByTestId("salary-change"));
     await fireEvent.changeText(await screen.findByTestId("salary-basic-input"), "55000");
+    await fireEvent.changeText(screen.getByTestId("salary-reason"), "Annual review");
     // The date is chosen in the calendar sheet.
     await fireEvent.press(screen.getByTestId("salary-effective"));
     const days = await screen.findAllByRole("button", { name: /^\d{1,2} / });
@@ -731,8 +733,18 @@ describe("the Pay tab of a profile", () => {
     const sent = fake.calls("POST", /employees\/e5\/salary$/)[0]?.body as Record<string, unknown>;
     expect(sent.structure_id).toBe("st1");
     expect(sent.basic).toBe("55000");
+    expect(sent.reason).toBe("Annual review");
     expect(String(sent.effective_from)).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(sent.overrides).toEqual([{ component_id: "c1", amount: null, percent: "60.00" }]);
+  });
+
+  it("shows a change that waits for approval and offers no second request", async () => {
+    fake.salaryChanges = [salaryChange("ch1")];
+    await open();
+    expect(await screen.findByTestId("salary-pending")).toHaveTextContent(
+      /waiting for approval[\s\S]*Mina Hr/,
+    );
+    expect(screen.queryByTestId("salary-change")).toBeNull();
   });
 
   it("drops the overrides when asked to", async () => {
@@ -761,6 +773,42 @@ describe("the Pay tab of a profile", () => {
     expect((fake.calls("POST", /salary$/)[0]?.body as Record<string, unknown>).overrides).toEqual(
       [],
     );
+  });
+});
+
+// --- salary changes ----------------------------------------------------------------------------
+
+describe("salary changes", () => {
+  it("lets an approver approve, and reject only with a note", async () => {
+    asUser({ "payroll.salary.approve": ALL, "people.employee.view": ALL });
+    fake.salaryChanges = [salaryChange("ch1")];
+    await app();
+    await go("/payroll/salary-changes");
+    expect(await screen.findByTestId("sc-ch1")).toBeTruthy();
+    await fireEvent.press(await screen.findByTestId("sc-reject-ch1"));
+    await fireEvent.changeText(screen.getByTestId("sc-reject-note"), "Over budget");
+    await fireEvent.press(screen.getByTestId("sc-reject-dialog-confirm"));
+    await waitFor(() => expect(fake.calls("POST", /salary-changes\/ch1\/reject$/)).toHaveLength(1));
+    expect((fake.calls("POST", /reject$/)[0]?.body as Record<string, unknown>).note).toBe(
+      "Over budget",
+    );
+    await fireEvent.press(await screen.findByTestId("sc-approve-ch1"));
+    await waitFor(() =>
+      expect(fake.calls("POST", /salary-changes\/ch1\/approve$/)).toHaveLength(1),
+    );
+  });
+
+  it("is not offered without a salary right", () => {
+    const none = meBody({
+      permissions: { "payroll.run.view": ALL },
+      modules: PAY_MODULES,
+    }) as never;
+    expect(payrollAccess(none).salaryChanges).toBe(false);
+    const approver = meBody({
+      permissions: { "payroll.salary.approve": ALL },
+      modules: PAY_MODULES,
+    }) as never;
+    expect(payrollAccess(approver).salaryChanges).toBe(true);
   });
 });
 
@@ -798,6 +846,32 @@ describe("components and structures", () => {
     await go("/payroll/components");
     expect(await screen.findByTestId("component-HRENT")).toBeTruthy();
     expect(screen.getByText("Earning, Percent of basic")).toBeTruthy();
+  });
+
+  it("shows how overtime is paid, read only", async () => {
+    await app();
+    await go("/payroll/overtime");
+    expect(await screen.findByTestId("payroll-overtime")).toBeTruthy();
+    expect(
+      screen.getByText(/From the basic salary\. Basic salary \/ 208 hours x 2\.00/),
+    ).toBeTruthy();
+    expect(screen.getByText("Service Engineer")).toBeTruthy();
+    expect(screen.getByText(/200\.00 per hour/)).toBeTruthy();
+    expect(screen.getByText("3.00 x basic rate")).toBeTruthy();
+    expect(
+      screen.queryByText("Overtime is not paid, so these rules and personal rates are ignored."),
+    ).toBeNull();
+  });
+
+  it("says that rules are ignored when overtime is not paid", async () => {
+    fake.paySettings = { ...(fake.paySettings as object), overtime_method: "none" };
+    await app();
+    await go("/payroll/overtime");
+    expect(
+      await screen.findByText(
+        "Overtime is not paid, so these rules and personal rates are ignored.",
+      ),
+    ).toBeTruthy();
   });
 
   it("creates a component", async () => {

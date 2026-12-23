@@ -59,3 +59,15 @@ class SalesConfig(AppConfig):
                 csv=True,
             )
         )
+
+        from orgflow.modules.modules.interface import register_overview_provider
+        from orgflow.modules.sales import overview
+
+        register_overview_provider(
+            "sales",
+            "sales",
+            None,
+            overview.provider,
+            permissions=(overview.PERMISSION,),
+            order=70,
+        )

@@ -41,12 +41,15 @@ def post(client: Any, path: str, data: Any = None) -> Any:
 
 
 def outsider(
-    pw: PayWorld, *grants: tuple[str, str], email: str = "payroll.clerk@example.invalid"
+    pw: PayWorld,
+    *grants: tuple[str, str],
+    email: str = "payroll.clerk@example.invalid",
+    code: str = "C1",
 ) -> Any:
     """A person with an account but no salary, holding ``grants`` (default: every payroll right)."""
     employee = people.create_employee(
         {
-            "employee_code": "C1",
+            "employee_code": code,
             "first_name": "Clerk",
             "department_id": pw.lw.w.departments["HR"].pk,
             "branch_id": pw.lw.w.branches["HQ"].pk,
@@ -166,11 +169,19 @@ def test_salary_history_assignment_and_scope(pw: PayWorld) -> None:
             "basic": "45000.5",
             "effective_from": "2031-04-01",
             "overrides": [{"component_id": str(pw.components["MED"].pk), "amount": "2500"}],
+            "reason": "Promotion",
         },
     )
-    assert response.status_code == 201, response.content
-    new = response.json()
-    assert new["basic"] == "45000.50" and new["overrides"][0]["amount"] == "2500.00"
+    # A salary is only asked for; a second person approves it before it counts.
+    assert response.status_code == 202, response.content
+    change = response.json()
+    assert change["status"] == "pending" and change["proposed"]["basic"] == "45000.50"
+    assert [h["basic"] for h in officer.get(f"{V}payroll/employees/{dina}/salary").json()] == [
+        "40000.00"
+    ]
+    approver = pw.client("carol", ("payroll.salary.approve", "organization"))
+    done = post(approver, f"payroll/salary-changes/{change['id']}/approve")
+    assert done.status_code == 200 and done.json()["status"] == "approved", done.content
     history = officer.get(f"{V}payroll/employees/{dina}/salary").json()
     assert [(h["basic"], h["effective_from"], h["effective_to"]) for h in history] == [
         ("45000.50", "2031-04-01", None),
@@ -199,6 +210,7 @@ def test_salary_history_assignment_and_scope(pw: PayWorld) -> None:
             "x": 1,
         },
     ):
+        bad = {**bad, "reason": "Check"}
         assert post(officer, f"payroll/employees/{dina}/salary", bad).status_code == 400, bad
     # Scopes: Alice sees salaries of her reports only; seeing is not changing.
     alice = pw.client("alice", ("payroll.salary.view", "reports"))
@@ -254,6 +266,7 @@ def test_the_permissions_are_sensitive_where_they_reach_pay_data() -> None:
         for code in (
             "salary.view",
             "salary.manage",
+            "salary.approve",
             "input.manage",
             "import.manage",
             "run.view",
@@ -270,6 +283,7 @@ def test_the_permissions_are_sensitive_where_they_reach_pay_data() -> None:
         "payroll.structure.manage",
         "payroll.run.process",
         "payroll.run.finalize",
+        "payroll.salary.approve",
         "payroll.import.manage",
     } <= ORGANIZATION_ONLY
 
@@ -360,7 +374,17 @@ def test_a_run_through_the_api_from_creation_to_finalization(pw: PayWorld) -> No
     assert clerk.get(f"{V}payroll/runs/{run['id']}").json()["stale"] is True
     assert post(clerk, f"payroll/runs/{run['id']}/finalize").json()["error"]["code"] == "RUN_STALE"
     post(clerk, f"payroll/runs/{run['id']}/calculate")
-    final = post(clerk, f"payroll/runs/{run['id']}/finalize")
+    # The person who calculated a run cannot finalize it; a second holder of the right does.
+    same = post(clerk, f"payroll/runs/{run['id']}/finalize")
+    assert same.status_code == 409 and same.json()["error"]["code"] == "SAME_PERSON"
+    second, _ = outsider(pw, email="second.clerk@example.invalid", code="C2")
+    # The screens show Finalize from this flag: false for the person who calculated, true for the
+    # second person (same answer as the 409 above).
+    assert clerk.get(f"{V}payroll/runs/{run['id']}").json()["can"]["finalize"] is False
+    assert second.get(f"{V}payroll/runs/{run['id']}").json()["can"]["finalize"] is True
+    listed = {r["id"]: r for r in clerk.get(f"{V}payroll/runs?page_size=10").json()["results"]}
+    assert listed[run["id"]]["can"]["finalize"] is False
+    final = post(second, f"payroll/runs/{run['id']}/finalize")
     assert final.status_code == 200 and final.json()["status"] == "finalized"
     assert final.json()["finalized_at"] and final.json()["can"]["calculate"] is False
     # Locked: every change is refused with one code.
@@ -379,18 +403,20 @@ def test_a_run_through_the_api_from_creation_to_finalization(pw: PayWorld) -> No
     assert clerk.get(f"{V}payroll/runs?page_size=10").json()["results"][0]["status"] == "finalized"
 
 
-def test_the_person_who_calculated_may_finalize_but_not_a_run_with_their_own_salary(
+def test_the_person_who_calculated_cannot_finalize_and_an_own_line_needs_confirmation(
     pw: PayWorld,
 ) -> None:
-    clerk, user = outsider(pw)
+    clerk, _ = outsider(pw)
     run = post(clerk, "payroll/runs", {"year": 2031, "month": 2}).json()
     post(clerk, f"payroll/runs/{run['id']}/calculate")
-    assert (
-        post(clerk, f"payroll/runs/{run['id']}/finalize").status_code == 200
-    )  # calculated by them
+    refused = post(clerk, f"payroll/runs/{run['id']}/finalize")
+    assert refused.status_code == 409 and refused.json()["error"]["code"] == "SAME_PERSON"
+    assert PayrollRun.objects.get(pk=run["id"]).status == "calculated"
+    second, second_user = outsider(pw, email="second.clerk@example.invalid", code="C2")
+    assert post(second, f"payroll/runs/{run['id']}/finalize").status_code == 200
     entry = AuditEntry.objects.get(action="payroll_run.finalize")
-    assert entry.severity == "security" and entry.actor_user_id == user.pk
-    assert entry.context == {"own_line_confirmed": False, "self_calculated": True}
+    assert entry.severity == "security" and entry.actor_user_id == second_user.pk
+    assert entry.context == {"own_line_confirmed": False, "self_calculated": False}
     # Bob has a salary line in the run: finalizing it himself needs the explicit second flag.
     other = pw.new_run(2031, 3)
     bob = pw.officer("bob")
@@ -599,14 +625,23 @@ def test_audit_records_every_write_and_masks_pay_amounts(pw: PayWorld) -> None:
             "note": "private",
         },
     ).json()
-    post(
+    asked = post(
         clerk,
         f"payroll/employees/{pw.emp('fin').pk}/salary",
-        {"structure_id": str(pw.structure.pk), "basic": "77777", "effective_from": "2031-06-01"},
+        {
+            "structure_id": str(pw.structure.pk),
+            "basic": "77777",
+            "effective_from": "2031-06-01",
+            "reason": "Annual review",
+        },
     )
+    assert asked.status_code == 202
+    approver = pw.client("carol", ("payroll.salary.approve", "organization"))
+    assert post(approver, f"payroll/salary-changes/{asked.json()['id']}/approve").status_code == 200
     clerk.delete(f"{V}payroll/runs/{run['id']}/adjustments/{adjusted['id']}")
     post(clerk, f"payroll/runs/{run['id']}/calculate")
-    post(clerk, f"payroll/runs/{run['id']}/finalize")
+    second, second_user = outsider(pw, email="second.clerk@example.invalid", code="C2")
+    assert post(second, f"payroll/runs/{run['id']}/finalize").status_code == 200
     actions = set(AuditEntry.objects.filter(module="payroll").values_list("action", flat=True))
     assert {
         "payroll_run.create",
@@ -616,14 +651,22 @@ def test_audit_records_every_write_and_masks_pay_amounts(pw: PayWorld) -> None:
         "payroll_adjustment.remove",
         "employee_salary.assign",
         "employee_salary.close",
+        "salary_change.request",
+        "salary_change.approve",
     } <= actions
     assert all(
         e.actor_user_id == user.pk
         for e in AuditEntry.objects.filter(
-            action__in=["payroll_run.create", "payroll_run.finalize", "payroll_adjustment.add"]
+            action__in=["payroll_run.create", "payroll_adjustment.add", "salary_change.request"]
         )
     )
-    salary = AuditEntry.objects.get(action="employee_salary.assign", actor_user_id=user.pk)
+    assert AuditEntry.objects.get(action="payroll_run.finalize").actor_user_id == second_user.pk
+    request_entry = AuditEntry.objects.get(action="salary_change.request")
+    assert request_entry.severity == "security"
+    assert request_entry.changes["basic"] == {"old": None, "new": "***", "masked": True}
+    salary = AuditEntry.objects.get(
+        action="employee_salary.assign", actor_user_id=pw.user("carol").pk
+    )
     assert salary.changes["basic"] == {"old": None, "new": "***", "masked": True}
     assert salary.changes["structure"]["new"] == "Standard"
     everything = json.dumps(
@@ -631,6 +674,8 @@ def test_audit_records_every_write_and_masks_pay_amounts(pw: PayWorld) -> None:
             [e.changes, e.context]
             for e in AuditEntry.objects.filter(
                 action__in=[
+                    "salary_change.request",
+                    "salary_change.approve",
                     "employee_salary.assign",
                     "employee_salary.close",
                     "payroll_adjustment.add",

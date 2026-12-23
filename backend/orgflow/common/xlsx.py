@@ -37,6 +37,10 @@ _MAIN = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 _REL = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
 _PKG_REL = "{http://schemas.openxmlformats.org/package/2006/relationships}"
 _DANGEROUS = re.compile(rb"<!\s*(DOCTYPE|ENTITY)", re.IGNORECASE)
+_DECLARED_ENCODING = re.compile(
+    rb"^[\s\xef\xbb\xbf]*<\?xml[^>]{0,300}?encoding\s*=\s*[\"']([^\"']*)[\"']", re.IGNORECASE
+)
+_ALLOWED_ENCODINGS = frozenset({b"utf-8", b"us-ascii", b"ascii"})
 _CELL_REF = re.compile(r"^([A-Z]{1,3})([0-9]{1,7})$")
 
 
@@ -81,7 +85,16 @@ class _Reader:
 
 
 def _check_xml_bytes(data: bytes) -> None:
-    if data[:2] in (b"\xff\xfe", b"\xfe\xff") or b"\x00" in data[:200]:
+    # Only UTF-8 and ASCII are read: the DOCTYPE/ENTITY scan below looks at ASCII bytes, so a part
+    # in another encoding (UTF-16/32, EBCDIC, ...) could hide a declaration from it.
+    if (
+        data[:2] in (b"\xff\xfe", b"\xfe\xff")
+        or data[:4] == b"\x00\x00\xfe\xff"
+        or b"\x00" in data[:200]
+    ):
+        raise XlsxError("This Excel file uses an unsupported text encoding.")
+    declared = _DECLARED_ENCODING.match(data[:400])
+    if declared is not None and declared.group(1).strip().lower() not in _ALLOWED_ENCODINGS:
         raise XlsxError("This Excel file uses an unsupported text encoding.")
     if _DANGEROUS.search(data):
         raise XlsxError("This Excel file contains unsafe XML and was not read.")

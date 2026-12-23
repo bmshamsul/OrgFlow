@@ -12,3 +12,15 @@ class ApprovalsConfig(AppConfig):
 
         subscribe("accounts.user_deactivated", module="approvals")(on_user_deactivated)
         subscribe("leave.application_approved", module="approvals")(on_leave_approved)
+
+        from orgflow.modules.approvals import overview
+        from orgflow.modules.modules.interface import register_overview_provider
+
+        register_overview_provider(
+            "approvals",
+            "approvals",
+            None,
+            overview.provider,
+            permissions=(overview.PERMISSION,),
+            order=95,
+        )

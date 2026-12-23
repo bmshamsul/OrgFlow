@@ -1,0 +1,315 @@
+"""Salary changes with a second person's approval (maker-checker; access step 1, 2026-12-22).
+
+Nobody writes a salary directly. A change is saved as a pending ``SalaryChange``; no payroll run
+reads it. A different person who holds ``payroll.salary.approve`` for the employee approves it
+and the change is applied through ``config.assign_salary`` in the same transaction, or rejects it
+and the salary stays as it was. Nobody asks for or approves a change to their own salary. Salary
+amounts are sensitive (BR-56): the audit entries say that a change happened, never the numbers.
+"""
+
+from collections.abc import Mapping
+from decimal import Decimal
+from typing import Any
+
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import IntegrityError, transaction
+
+from orgflow.common import clock
+from orgflow.common.errors import (
+    Conflict,
+    FeatureDisabled,
+    ModuleDisabled,
+    NotFound,
+    StateInvalid,
+)
+from orgflow.modules.accounts.interface import responsible_holders
+from orgflow.modules.audit.interface import SYSTEM_ACTOR, Actor, record
+from orgflow.modules.modules.interface import requires_module
+from orgflow.modules.notifications.interface import notify
+from orgflow.modules.payroll import config
+from orgflow.modules.payroll.errors import OwnSalary, SamePerson
+from orgflow.modules.payroll.models import EmployeeSalary, SalaryChange
+from orgflow.modules.people.interface import employee as find_employee
+
+MODULE = "payroll"
+STRUCTURES = "payroll.structures"
+SALARY_APPROVE = "payroll.salary.approve"
+LINK = "/payroll/salary-changes"
+_SENSITIVE = ("basic", "overrides", "current_basic", "current_overrides")
+_FIELDS = {"structure_id", "basic", "effective_from", "overrides", "reason"}
+
+
+def _text(value: Decimal | None) -> str | None:
+    return None if value is None else format(value, "f")
+
+
+def _current_snapshot(employee_id: Any) -> dict[str, Any]:
+    salary = (
+        EmployeeSalary.objects.filter(employee_id=employee_id)
+        .select_related("structure")
+        .prefetch_related("overrides__component")
+        .order_by("-effective_from")
+        .first()
+    )
+    if salary is None:
+        return {}
+    return {
+        "structure": {"id": str(salary.structure_id), "name": salary.structure.name},
+        "basic": _text(salary.basic),
+        "effective_from": salary.effective_from.isoformat(),
+        "overrides": [
+            {
+                "component": {"id": str(o.component_id), "code": o.component.code},
+                "amount": _text(o.amount),
+                "percent": _text(o.percent),
+            }
+            for o in salary.overrides.all()
+        ],
+    }
+
+
+def _notify(recipients: Any, change: SalaryChange, *, kind: str, title: str) -> None:
+    """Best effort: the in-app switch may be off (BR-98); the change itself is what matters."""
+    try:
+        notify(
+            recipients,
+            source_module=MODULE,
+            kind=kind,
+            title=title,
+            link=LINK,
+            subject_type="payroll.salary_change",
+            subject_id=change.pk,
+        )
+    except (ModuleDisabled, FeatureDisabled):
+        pass
+
+
+@requires_module(MODULE, STRUCTURES)
+@transaction.atomic
+def request_change(
+    employee_id: Any, data: Mapping[str, Any], *, user: Any, actor: Actor = SYSTEM_ACTOR
+) -> SalaryChange:
+    """Save a proposed salary for approval. The same checks as the write itself run now, so a
+    request that could never be applied is refused at once."""
+    config.unknown_fields(data, _FIELDS)
+    employee = find_employee(employee_id)
+    if employee is None:
+        raise NotFound("Employee not found.")
+    if config.is_own(user, employee.pk):
+        raise OwnSalary()
+    reason = config.text(data.get("reason"), "reason", maximum=300)
+    values = config.parse_salary(data)
+    latest = (
+        EmployeeSalary.objects.filter(employee_id=employee.pk).order_by("-effective_from").first()
+    )
+    if latest is not None and values["start"] <= latest.effective_from:
+        raise config.bad(
+            "effective_from",
+            "DATE_ORDER",
+            f"The new salary must start after {latest.effective_from.isoformat()}.",
+        )
+    proposed = {
+        "structure_id": str(values["structure"].pk),
+        "basic": _text(values["basic"]),
+        "effective_from": values["start"].isoformat(),
+        "overrides": [
+            {"component_id": str(c.pk), "amount": _text(a), "percent": _text(p)}
+            for c, a, p in values["overrides"]
+        ],
+    }
+    try:
+        with transaction.atomic():
+            change = SalaryChange.objects.create(
+                employee=employee,
+                proposed=proposed,
+                current=_current_snapshot(employee.pk),
+                effective_from=values["start"],
+                reason=reason,
+                requested_by=user,
+            )
+    except IntegrityError:
+        raise Conflict("A salary change for this employee is already waiting.") from None
+    record(
+        module=MODULE,
+        action="salary_change.request",
+        entity_type="salary_change",
+        entity_id=change.pk,
+        actor=actor,
+        after={
+            "employee": str(employee.pk),
+            "effective_from": proposed["effective_from"],
+            "reason": reason,
+            "basic": proposed["basic"],
+            "overrides": proposed["overrides"],
+            "current_basic": change.current.get("basic"),
+            "current_overrides": change.current.get("overrides"),
+        },
+        sensitive_fields=_SENSITIVE,
+        security=True,
+    )
+    approvers = responsible_holders(SALARY_APPROVE, employee, exclude=[user.pk])
+    if approvers:
+        _notify(
+            approvers,
+            change,
+            kind="payroll.salary_change_waiting",
+            title="Salary change waiting for approval",
+        )
+    return change
+
+
+def _locked(change_id: Any) -> SalaryChange:
+    try:
+        found = (
+            SalaryChange.objects.select_for_update(of=("self",))
+            .select_related("employee", "requested_by")
+            .filter(pk=change_id)
+            .first()
+        )
+    except (ValueError, TypeError, DjangoValidationError):
+        found = None
+    if found is None:
+        raise NotFound("Salary change not found.")
+    return found
+
+
+def get_change(change_id: Any) -> SalaryChange | None:
+    try:
+        return (
+            SalaryChange.objects.select_related("employee", "requested_by", "decided_by")
+            .filter(pk=change_id)
+            .first()
+        )
+    except (ValueError, TypeError, DjangoValidationError):
+        return None
+
+
+def _pending(change: SalaryChange) -> None:
+    if change.status != SalaryChange.Status.PENDING:
+        raise StateInvalid("This salary change is no longer waiting for a decision.")
+
+
+def _override_rows(proposed: Mapping[str, Any]) -> list[dict[str, Any]]:
+    rows = []
+    for o in proposed.get("overrides", []):
+        row: dict[str, Any] = {"component_id": o["component_id"]}
+        if o.get("amount") is not None:
+            row["amount"] = o["amount"]
+        if o.get("percent") is not None:
+            row["percent"] = o["percent"]
+        rows.append(row)
+    return rows
+
+
+@requires_module(MODULE, STRUCTURES)
+@transaction.atomic
+def approve(
+    change_id: Any, *, user: Any, note: str = "", actor: Actor = SYSTEM_ACTOR
+) -> SalaryChange:
+    change = _locked(change_id)
+    _pending(change)
+    if config.is_own(user, change.employee_id):
+        raise OwnSalary()
+    if change.requested_by_id == user.pk:
+        raise SamePerson("You asked for this change; a second person must approve it.")
+    cleaned = config.text(note, "note", maximum=500, required=False)
+    proposed = change.proposed
+    salary = config.assign_salary(
+        change.employee_id,
+        {
+            "structure_id": proposed["structure_id"],
+            "basic": proposed["basic"],
+            "effective_from": proposed["effective_from"],
+            "overrides": _override_rows(proposed),
+        },
+        user=change.requested_by,
+        actor=actor,
+    )
+    change.status = SalaryChange.Status.APPROVED
+    change.decided_by = user
+    change.decided_at = clock.now()
+    change.decision_note = cleaned
+    change.save()
+    record(
+        module=MODULE,
+        action="salary_change.approve",
+        entity_type="salary_change",
+        entity_id=change.pk,
+        actor=actor,
+        after={
+            "employee": str(change.employee_id),
+            "effective_from": proposed["effective_from"],
+            "salary": str(salary.pk),
+            "basic": proposed["basic"],
+        },
+        sensitive_fields=_SENSITIVE,
+        context={"requested_by": str(change.requested_by_id)},
+        security=True,
+    )
+    _notify(
+        [change.requested_by_id],
+        change,
+        kind="payroll.salary_change_decided",
+        title="Salary change approved",
+    )
+    return change
+
+
+@requires_module(MODULE, STRUCTURES)
+@transaction.atomic
+def reject(change_id: Any, *, user: Any, note: str, actor: Actor = SYSTEM_ACTOR) -> SalaryChange:
+    change = _locked(change_id)
+    _pending(change)
+    if change.requested_by_id == user.pk:
+        raise SamePerson("You asked for this change; withdraw it instead.")
+    cleaned = config.text(note, "note", maximum=500)
+    change.status = SalaryChange.Status.REJECTED
+    change.decided_by = user
+    change.decided_at = clock.now()
+    change.decision_note = cleaned
+    change.save()
+    record(
+        module=MODULE,
+        action="salary_change.reject",
+        entity_type="salary_change",
+        entity_id=change.pk,
+        actor=actor,
+        after={"employee": str(change.employee_id), "effective_from": str(change.effective_from)},
+        context={"requested_by": str(change.requested_by_id)},
+        security=True,
+    )
+    _notify(
+        [change.requested_by_id],
+        change,
+        kind="payroll.salary_change_decided",
+        title="Salary change rejected",
+    )
+    return change
+
+
+@requires_module(MODULE, STRUCTURES)
+@transaction.atomic
+def cancel(change_id: Any, *, user: Any, actor: Actor = SYSTEM_ACTOR) -> SalaryChange:
+    """The requester withdraws their own pending change."""
+    change = _locked(change_id)
+    if change.requested_by_id != user.pk:
+        raise NotFound("Salary change not found.")
+    _pending(change)
+    change.status = SalaryChange.Status.CANCELLED
+    change.decided_by = user
+    change.decided_at = clock.now()
+    change.save()
+    record(
+        module=MODULE,
+        action="salary_change.cancel",
+        entity_type="salary_change",
+        entity_id=change.pk,
+        actor=actor,
+        after={"employee": str(change.employee_id)},
+        security=True,
+    )
+    return change
+
+
+def changes_queryset() -> Any:
+    return SalaryChange.objects.select_related("employee", "requested_by", "decided_by")

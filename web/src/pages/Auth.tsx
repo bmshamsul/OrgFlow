@@ -4,17 +4,19 @@ import {
   authPasswordResetConfirm,
   authPasswordResetRequest,
   systemInfo,
+  twoStepVerify,
 } from "@orgflow/api-client";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, CircleCheck, KeyRound, LogIn, Mail } from "lucide-react";
+import { ArrowLeft, CircleCheck, KeyRound, LogIn, Mail, ShieldCheck } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router";
 
-import { call } from "../api";
+import { ApiError, call } from "../api";
 import markImage from "../assets/brand/mark-512.png";
 import wordmark from "../assets/brand/wordmark.png";
 import wordmarkDark from "../assets/brand/wordmark-dark.png";
 import { useToast } from "../components/Toast";
+import { TwoStepSetup } from "../components/TwoStep";
 import { Button, ErrorBanner, Notice, SectionCard, TextField, fieldError } from "../components/ui";
 import { useSession } from "../session";
 import { t } from "../strings";
@@ -72,6 +74,7 @@ export function Login() {
   const resetByEmail = useResetByEmail();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [challenge, setChallenge] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
@@ -80,7 +83,12 @@ export function Login() {
     setBusy(true);
     setError(null);
     try {
-      await call(authLogin({ body: { email, password } }));
+      const result = await call(authLogin({ body: { email, password } }));
+      setPassword("");
+      if ("challenge" in result) {
+        setChallenge(result.challenge); // the password was right; a code is the second step
+        return;
+      }
       clearNotice();
       await refresh();
     } catch (caught) {
@@ -91,6 +99,18 @@ export function Login() {
     }
   }
 
+  if (challenge) {
+    return (
+      <SecondStep
+        challenge={challenge}
+        onSignedIn={async () => {
+          clearNotice();
+          await refresh();
+        }}
+        onBack={() => setChallenge(null)}
+      />
+    );
+  }
   return (
     <AuthFrame title={t("signInTitle")} subtitle={t("signInSubtitle")}>
       {notice === "sessionEnded" ? <Notice>{t("sessionEnded")}</Notice> : null}
@@ -130,6 +150,105 @@ export function Login() {
       ) : (
         <p className="auth-footnote muted">{t("forgotPassword")}</p>
       )}
+    </AuthFrame>
+  );
+}
+
+/** The second sign-in step: the six-digit code, or a recovery code. */
+function SecondStep({
+  challenge,
+  onSignedIn,
+  onBack,
+}: {
+  challenge: string;
+  onSignedIn: () => Promise<void>;
+  onBack: () => void;
+}) {
+  const [code, setCode] = useState("");
+  const [useRecovery, setUseRecovery] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await call(
+        twoStepVerify({
+          body: useRecovery ? { challenge, recovery_code: code } : { challenge, code },
+        }),
+      );
+      await onSignedIn();
+    } catch (caught) {
+      setCode("");
+      setError(caught);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const expired = error instanceof ApiError && error.code === "TWO_STEP_CHALLENGE_INVALID";
+  return (
+    <AuthFrame
+      title={t("tsSignInTitle")}
+      subtitle={useRecovery ? t("tsSignInRecoveryHelp") : t("tsSignInHelp")}
+    >
+      <ErrorBanner error={error} />
+      {expired ? null : (
+        <form onSubmit={(e) => void submit(e)} noValidate className="form-stack">
+          <TextField
+            label={useRecovery ? t("tsRecoveryCode") : t("tsCode")}
+            inputMode={useRecovery ? "text" : "numeric"}
+            autoComplete={useRecovery ? "off" : "one-time-code"}
+            maxLength={useRecovery ? 20 : 7}
+            autoFocus
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            required
+          />
+          <Button
+            kind="primary"
+            type="submit"
+            icon={ShieldCheck}
+            className="button-block"
+            busy={busy}
+            disabled={!code.trim()}
+          >
+            {t("tsContinue")}
+          </Button>
+          <Button
+            kind="ghost"
+            onClick={() => {
+              setUseRecovery(!useRecovery);
+              setCode("");
+              setError(null);
+            }}
+          >
+            {useRecovery ? t("tsUseApp") : t("tsUseRecovery")}
+          </Button>
+        </form>
+      )}
+      <p className="auth-footnote">
+        <Button kind="ghost" icon={ArrowLeft} onClick={onBack}>
+          {t("tsBack")}
+        </Button>
+      </p>
+    </AuthFrame>
+  );
+}
+
+/** A holder of a sensitive level whose organization requires two-step: set it up first. */
+export function ForcedTwoStepSetup() {
+  const { signOut, refresh } = useSession();
+  return (
+    <AuthFrame title={t("tsRequiredTitle")} subtitle={t("tsRequiredHelp")}>
+      <TwoStepSetup onFinished={() => void refresh()} />
+      <p className="auth-footnote">
+        <Button kind="ghost" onClick={() => void signOut()}>
+          {t("signOut")}
+        </Button>
+      </p>
     </AuthFrame>
   );
 }

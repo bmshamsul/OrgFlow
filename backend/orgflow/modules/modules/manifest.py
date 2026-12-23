@@ -9,8 +9,9 @@ MANIFEST = ModuleManifest(
     permissions=(
         PermissionSpec(
             "modules.config.manage",
-            "Configure enabled modules and features.",
+            "Turn optional modules and their features on or off for the whole installation.",
             category="management",
+            label="Turn modules on or off",
         ),
     ),
 )

@@ -29,41 +29,85 @@ MANIFEST = ModuleManifest(
         FeatureSpec("onboarding", "Onboarding"),
     ),
     permissions=(
-        PermissionSpec("hr.profile.view", "View HR profile fields of employees in scope."),
-        PermissionSpec("hr.profile.update", "Change HR profile fields of employees in scope."),
+        PermissionSpec(
+            "hr.profile.view",
+            "See the HR profile fields of the people in reach.",
+            label="See HR profiles",
+        ),
+        PermissionSpec(
+            "hr.profile.update",
+            "Change the HR profile fields of the people in reach.",
+            label="Edit HR profiles",
+        ),
         PermissionSpec(
             "hr.private.view",
             "View private HR profile fields (for example date of birth and national ID).",
             sensitive=True,
+            label="See private HR details",
         ),
-        PermissionSpec("hr.private.update", "Change private HR profile fields.", sensitive=True),
+        PermissionSpec(
+            "hr.private.update",
+            "Change private HR profile fields.",
+            sensitive=True,
+            label="Edit private HR details",
+        ),
         PermissionSpec(
             "hr.field.manage",
             "Configure HR fields, sections, document types and onboarding templates, including"
             " which of them are private.",
             sensitive=True,
+            label="Set up HR fields",
         ),
-        PermissionSpec("hr.document.view", "View employee documents (not the private types)."),
-        PermissionSpec("hr.document.manage", "Add, change and remove employee documents."),
+        PermissionSpec(
+            "hr.document.view",
+            "See employee documents (not the private types).",
+            label="See employee documents",
+        ),
+        PermissionSpec(
+            "hr.document.manage",
+            "Add, change and remove employee documents.",
+            label="Manage employee documents",
+        ),
         PermissionSpec(
             "hr.document_private.view",
             "View and manage employee documents of private types (contracts, ID copies).",
             sensitive=True,
+            label="See private employee documents",
         ),
         PermissionSpec(
-            "hr.equipment.view", "View the equipment issued to employees (laptops, phones, cards)."
+            "hr.equipment.view",
+            "View the equipment issued to employees (laptops, phones, cards).",
+            label="See issued equipment",
         ),
         PermissionSpec(
-            "hr.equipment.manage", "Record equipment issued to employees and its return."
+            "hr.equipment.manage",
+            "Record equipment issued to employees and its return.",
+            label="Manage issued equipment",
         ),
         PermissionSpec(
             "hr.note.manage",
-            "Read and add notes about employees in scope (the people above an employee in the"
-            " reporting line can do so without it).",
+            "Read and add notes about the people in reach (managers above them can without this).",
+            label="Read and add employee notes",
         ),
-        PermissionSpec("hr.history.view", "View employment history."),
-        PermissionSpec("hr.history.manage", "Add notes and confirmations to employment history."),
-        PermissionSpec("hr.onboarding.view", "View onboarding checklists."),
-        PermissionSpec("hr.onboarding.manage", "Start and manage onboarding checklists."),
+        PermissionSpec(
+            "hr.history.view",
+            "See an employee's job history: joining, transfers, promotions.",
+            label="See employment history",
+        ),
+        PermissionSpec(
+            "hr.history.manage",
+            "Add notes and confirmations to an employee's job history.",
+            label="Add to employment history",
+        ),
+        PermissionSpec(
+            "hr.onboarding.view",
+            "See onboarding checklists and their tasks.",
+            label="See onboarding checklists",
+        ),
+        PermissionSpec(
+            "hr.onboarding.manage",
+            "Start onboarding checklists and complete or change their tasks.",
+            label="Manage onboarding",
+        ),
     ),
 )

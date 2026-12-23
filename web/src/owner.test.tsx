@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 import type { Me } from "@orgflow/api-client";
@@ -92,6 +92,7 @@ describe("the built-in Owner access level", () => {
   };
   const userHandlers = [
     http.get("*/api/v1/auth/csrf", () => HttpResponse.json({ csrf_token: "t" })),
+    http.get("*/api/v1/permissions", () => HttpResponse.json({ count: 0, results: [] })),
     http.get("*/api/v1/users/u9", () => HttpResponse.json(user)),
     http.get("*/api/v1/roles", () => HttpResponse.json({ count: 2, results: [OWNER, EMPLOYEE] })),
     http.get("*/api/v1/departments", () => HttpResponse.json({ count: 0, results: [] })),
@@ -160,5 +161,87 @@ describe("the built-in Owner access level", () => {
     renderApp("/users/u9");
     await screen.findByText("Administrator");
     expect(screen.getAllByRole("button", { name: "Add target" })).toHaveLength(1);
+  });
+
+  describe("sensitive levels", () => {
+    const PAYROLL = role({
+      id: "r-pay",
+      name: "Payroll Officer",
+      grants: [{ permission: "payroll.salary.view", scope: "organization" }],
+    });
+    const full = (code: string, sensitive: boolean, order: number) => ({
+      code,
+      sensitive,
+      module: code.split(".")[0],
+      module_label: code.split(".")[0] === "payroll" ? "Payroll" : "People",
+      description: "Something this right allows people to do.",
+      label: code,
+      category: "business",
+      organization_only: false,
+      allowed_scopes: ["own", "reports", "department", "branch", "organization"],
+      group: "",
+      order,
+    });
+    const permissions = [
+      full("people.employee.view", false, 1),
+      full("people.employee.view_personal", true, 2),
+      full("payroll.salary.view", true, 3),
+    ];
+    const common = [
+      http.get("*/api/v1/auth/csrf", () => HttpResponse.json({ csrf_token: "t" })),
+      http.get("*/api/v1/permissions", () =>
+        HttpResponse.json({ count: permissions.length, results: permissions }),
+      ),
+      http.get("*/api/v1/roles", () =>
+        HttpResponse.json({ count: 2, results: [PAYROLL, EMPLOYEE] }),
+      ),
+      http.get("*/api/v1/departments", () => HttpResponse.json({ count: 0, results: [] })),
+      http.get("*/api/v1/branches", () => HttpResponse.json({ count: 0, results: [] })),
+      http.get("*/api/v1/role-assignments", () => HttpResponse.json({ count: 0, results: [] })),
+      http.get("*/api/v1/users/u9", () =>
+        HttpResponse.json({
+          id: "u9",
+          email: "x@example.invalid",
+          display_name: "Xavier",
+          is_active: true,
+          must_change_password: false,
+          employee: null,
+          last_login_at: null,
+        }),
+      ),
+    ];
+
+    it("locks a sensitive level for someone who is not an Owner and opens it for an Owner", async () => {
+      server.use(meHandler(assigner), ...common);
+      const first = renderApp("/users/u9");
+      fireEvent.focus(await screen.findByRole("combobox", { name: "Access level" }));
+      const locked = await screen.findByRole("option", { name: /Payroll Officer/ });
+      expect(locked.getAttribute("aria-disabled")).toBe("true");
+      expect(within(locked).getByText("Only an Owner can give this.")).toBeTruthy();
+      expect(
+        screen.getByRole("option", { name: /Employee/ }).getAttribute("aria-disabled"),
+      ).toBeNull();
+      first.unmount();
+
+      server.use(meHandler(owner));
+      renderApp("/users/u9");
+      fireEvent.focus(await screen.findByRole("combobox", { name: "Access level" }));
+      const open = await screen.findByRole("option", { name: /Payroll Officer/ });
+      expect(open.getAttribute("aria-disabled")).toBeNull();
+    });
+
+    it("locks sensitive rights in the level editor for someone who is not an Owner", async () => {
+      server.use(meHandler(assigner), ...common);
+      renderApp("/roles/new");
+      const box = await screen.findByLabelText("people.employee.view_personal", {
+        selector: "input",
+      });
+      await waitFor(() => expect((box as HTMLInputElement).disabled).toBe(true));
+      expect(screen.getAllByText(/Only an Owner can give this/).length).toBeGreaterThan(0);
+      const ordinary = screen.getByLabelText("people.employee.view", {
+        selector: "input",
+      }) as HTMLInputElement;
+      expect(ordinary.disabled).toBe(false); // not sensitive, so not locked
+    });
   });
 });

@@ -23,27 +23,43 @@ MANIFEST = ModuleManifest(
         FeatureSpec("reports", "Reports"),
     ),
     permissions=(
-        PermissionSpec("attendance.record.checkin", "Check in and out for yourself."),
+        PermissionSpec(
+            "attendance.record.checkin", "Check in and out for yourself.", label="Check in and out"
+        ),
         PermissionSpec(
             "attendance.record.view",
-            "View attendance records and the daily board of people in scope.",
+            "See attendance records and the daily board of the people in reach.",
+            label="See attendance",
         ),
         PermissionSpec(
             "attendance.record.manage",
             "Record attendance on behalf of people in scope and request corrections for them.",
+            label="Record attendance for others",
         ),
         PermissionSpec(
-            "attendance.correction.request", "Request a correction of your own attendance."
+            "attendance.correction.request",
+            "Ask for a correction of your own attendance.",
+            label="Request attendance corrections",
         ),
         PermissionSpec(
             "attendance.correction.approve",
             "Be named as an approver of attendance corrections (by person or by access level).",
+            label="Approve attendance corrections",
         ),
-        PermissionSpec("attendance.shift.manage", "Manage shifts and assign them to employees."),
+        PermissionSpec(
+            "attendance.shift.manage",
+            "Create shifts and assign them to employees.",
+            label="Manage shifts",
+        ),
         PermissionSpec(
             "attendance.settings.manage",
             "Change attendance settings and the check-in area (geofence) of branches.",
+            label="Change attendance settings",
         ),
-        PermissionSpec("attendance.report.view", "View attendance reports and monthly inputs."),
+        PermissionSpec(
+            "attendance.report.view",
+            "See attendance reports and the monthly inputs.",
+            label="See attendance reports",
+        ),
     ),
 )

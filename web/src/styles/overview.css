@@ -1,0 +1,354 @@
+/* Company overview: filters, key figure cards, sections and the hand-written SVG charts.
+   Chart colours come from the chart tokens; series 1 and 2 are blue and orange (distinct for
+   colour-blind readers), and every value is also written as text. */
+main > .page:has(.ov) {
+  max-width: 1560px;
+}
+.ov {
+  display: grid;
+  gap: 20px;
+  --ov-on-0: #ffffff;
+  --ov-on-1: #0f1b33;
+  --ov-on-2: #0f1b33;
+  --ov-on-3: #ffffff;
+  --ov-on-4: #0f1b33;
+  --ov-on-5: #0f1b33;
+}
+@media (prefers-color-scheme: dark) {
+  .ov {
+    --ov-on-0: #0a1120;
+    --ov-on-1: #0a1120;
+    --ov-on-2: #0a1120;
+    --ov-on-3: #0a1120;
+    --ov-on-4: #0a1120;
+    --ov-on-5: #0a1120;
+  }
+}
+
+/* filters */
+.ov-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+}
+.ov-filters .field {
+  margin: 0;
+}
+.ov-date input {
+  min-width: 150px;
+}
+.ov-select {
+  flex: 0 1 230px;
+  min-width: 180px;
+}
+.ov-note {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-small);
+}
+.ov-loading {
+  display: grid;
+  gap: 12px;
+}
+
+/* key figures */
+.ov-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 12px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ov-card,
+.ov-section {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  transition: border-color var(--duration) var(--ease);
+}
+.ov-card:hover,
+.ov-section:hover {
+  border-color: var(--border-strong);
+}
+.ov-card-label {
+  margin: 0;
+  font-size: var(--text-small);
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.ov-card-label a {
+  color: inherit;
+  text-decoration: none;
+}
+.ov-stretch::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-card);
+}
+.ov-stretch:focus-visible {
+  outline: none;
+}
+.ov-stretch:focus-visible::after {
+  box-shadow: var(--focus-ring);
+}
+.ov-card-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+  font-size: 28px;
+  line-height: 1.15;
+  font-weight: 700;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.ov-card-of {
+  font-size: var(--text-small);
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+.ov-change {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  font-size: var(--text-small);
+  color: var(--text-secondary);
+}
+.ov-marker {
+  flex: none;
+}
+.ov-tone-good {
+  color: var(--success);
+}
+.ov-tone-bad {
+  color: var(--danger);
+}
+.ov-tone-neutral {
+  color: var(--text-secondary);
+}
+.ov-spark {
+  margin-top: 4px;
+}
+.ov-spark-svg {
+  display: block;
+  width: 100%;
+  max-width: 160px;
+  height: auto;
+}
+
+/* sections */
+.ov-group {
+  display: grid;
+  gap: 12px;
+}
+.ov-group-title {
+  margin: 0;
+  font-size: var(--text-section);
+  font-weight: 650;
+}
+.ov-sections {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ov-section {
+  gap: 10px;
+}
+.ov-section h3 {
+  margin: 0;
+  font-size: var(--text-card);
+  font-weight: 650;
+}
+.ov-sentence {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--text-body);
+}
+.ov-more {
+  justify-self: start;
+  color: var(--link);
+  font-size: var(--text-small);
+  font-weight: 600;
+  text-decoration: none;
+}
+.ov-more:hover {
+  text-decoration: underline;
+}
+.ov-empty {
+  margin: 0;
+  padding: 24px 0;
+  color: var(--text-secondary);
+  font-size: var(--text-small);
+}
+@media (min-width: 768px) {
+  .ov-sections {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1600px) {
+  .ov-sections {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 520px) {
+  .ov-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .ov-card {
+    padding: 12px;
+  }
+  .ov-card-value {
+    font-size: 22px;
+  }
+  .ov-select,
+  .ov-filters .segmented {
+    flex: 1 1 100%;
+  }
+}
+
+/* charts */
+.ov-chart {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.ov-svg {
+  display: block;
+  width: 100%;
+  max-width: 520px;
+  height: auto;
+  overflow: visible;
+}
+.ov-text {
+  font: 400 13px var(--font);
+  fill: var(--text-secondary);
+}
+.ov-value {
+  font: 600 13px var(--font);
+  fill: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.ov-inside {
+  font: 600 11px var(--font);
+}
+.ov-small {
+  font-size: 12px;
+}
+.ov-axis {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+.ov-grid {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+.ov-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-caption);
+  color: var(--text-secondary);
+}
+.ov-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ov-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+/* series 1 blue, 2 orange, 3 teal, 4 navy, 5 green, 6 sky */
+.ov-f0 {
+  fill: var(--chart-1);
+}
+.ov-f1 {
+  fill: var(--chart-5);
+}
+.ov-f2 {
+  fill: var(--chart-6);
+}
+.ov-f3 {
+  fill: var(--chart-3);
+}
+.ov-f4 {
+  fill: var(--chart-4);
+}
+.ov-f5 {
+  fill: var(--chart-2);
+}
+.ov-s0 {
+  stroke: var(--chart-1);
+}
+.ov-s1 {
+  stroke: var(--chart-5);
+}
+.ov-s2 {
+  stroke: var(--chart-6);
+}
+.ov-s3 {
+  stroke: var(--chart-3);
+}
+.ov-s4 {
+  stroke: var(--chart-4);
+}
+.ov-s5 {
+  stroke: var(--chart-2);
+}
+.ov-sw0 {
+  background: var(--chart-1);
+}
+.ov-sw1 {
+  background: var(--chart-5);
+}
+.ov-sw2 {
+  background: var(--chart-6);
+}
+.ov-sw3 {
+  background: var(--chart-3);
+}
+.ov-sw4 {
+  background: var(--chart-4);
+}
+.ov-sw5 {
+  background: var(--chart-2);
+}
+.ov-on0 {
+  fill: var(--ov-on-0);
+}
+.ov-on1 {
+  fill: var(--ov-on-1);
+}
+.ov-on2 {
+  fill: var(--ov-on-2);
+}
+.ov-on3 {
+  fill: var(--ov-on-3);
+}
+.ov-on4 {
+  fill: var(--ov-on-4);
+}
+.ov-on5 {
+  fill: var(--ov-on-5);
+}

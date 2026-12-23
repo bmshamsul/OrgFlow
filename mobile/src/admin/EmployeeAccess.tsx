@@ -13,6 +13,7 @@ import {
   usersGet,
   usersResetPassword,
   type Employee,
+  type Role,
   type RoleAssignment,
 } from "@orgflow/api-client";
 import {
@@ -46,6 +47,7 @@ import {
   OneTimePassword,
   Picker,
   PickerField,
+  RadioRow,
   SectionCard,
   SegmentedControl,
   Skeleton,
@@ -56,7 +58,18 @@ import {
 } from "../ui";
 import { call, errorText, fieldErrors, useLoad, type Outcome } from "./api";
 import { branchOptions, departmentOptions, useBranches, useDepartments, useRoles } from "./data";
-import { OWNER_KEY, adminAccess, isOwner, offerableLevels } from "./permissions";
+import {
+  canLimit,
+  initialLimit,
+  limitLine,
+  limitModes,
+  reachesOf,
+  targetsOf,
+  type Limit,
+} from "./access";
+import { levelOptions, useSensitiveLevels } from "./levels";
+import { FullAccess } from "./FullAccess";
+import { OWNER_KEY, adminAccess, can, isOwner } from "./permissions";
 import { FormSheet } from "./QuickCreate";
 
 export function AccessTab({
@@ -80,9 +93,11 @@ export function AccessTab({
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<Outcome<unknown> | null>(null);
   const [partial, setPartial] = useState("");
+  const [accessVersion, setAccessVersion] = useState(0);
   const [issued, setIssued] = useState<{ title: string; password: string } | null>(null);
   const [pending, setPending] = useState<"reset" | "deactivate" | null>(null);
   const roles = useRoles(access.assignLevel || access.viewAccess);
+  const lockedLevels = useSensitiveLevels(roles.data, me);
   const account = useLoad(
     () => call(usersGet({ path: { user_id: userId ?? "" } })),
     `user-${userId}`,
@@ -210,9 +225,7 @@ export function AccessTab({
             <Picker
               visible={pickLevel}
               title={t("accessLevelPick")}
-              options={offerableLevels(roles.data, me)
-                .filter((r) => !levels.includes(r.id))
-                .map((r) => ({ key: r.id, label: r.name, detail: r.description || undefined }))}
+              options={levelOptions(roles.data, me, lockedLevels, levels)}
               selected={null}
               onClose={() => setPickLevel(false)}
               onSelect={(key) => {
@@ -228,8 +241,8 @@ export function AccessTab({
   }
 
   const u = account.data;
-  const canReset = access.resetPassword && !self;
-  const canActivate = access.activateAccount && !self;
+  const canReset = access.resetPassword && !self && u?.can_manage === true;
+  const canActivate = access.activateAccount && !self && u?.can_manage === true;
   return (
     <View style={styles.stack} testID="access-tab">
       {secret}
@@ -296,7 +309,17 @@ export function AccessTab({
           ) : null}
         </SectionCard>
       ) : null}
-      <Assignments userId={userId} self={self} notify={notify} />
+      <Assignments
+        userId={userId}
+        self={self}
+        notify={(text) => {
+          notify(text);
+          setAccessVersion((v) => v + 1);
+        }}
+      />
+      {can(me, "accounts.role.view") ? (
+        <FullAccess userId={userId} version={accessVersion} />
+      ) : null}
       <ConfirmDialog
         visible={pending === "deactivate"}
         danger
@@ -351,9 +374,11 @@ export function Assignments({
     return result.ok ? { ok: true as const, data: result.data.results } : result;
   }, `assignments-${userId}`);
   const roles = useRoles(manage);
+  const lockedLevels = useSensitiveLevels(roles.data, me);
   const departments = useDepartments(manage);
   const branches = useBranches(manage);
   const [pickLevel, setPickLevel] = useState(false);
+  const [limitFor, setLimitFor] = useState<Role | null>(null);
   const [targetFor, setTargetFor] = useState<RoleAssignment | null>(null);
   const [failure, setFailure] = useState<Outcome<unknown> | null>(null);
   const names = new Map([
@@ -480,22 +505,48 @@ export function Assignments({
       <Picker
         visible={pickLevel}
         title={t("accessLevelPick")}
-        options={offerableLevels(roles.data, me).map((r) => ({
-          key: r.id,
-          label: r.name,
-          detail: r.description || undefined,
-        }))}
+        options={levelOptions(roles.data, me, lockedLevels)}
         selected={null}
         onClose={() => setPickLevel(false)}
         onSelect={(key) => {
           setPickLevel(false);
-          if (key)
+          const level = (roles.data ?? []).find((r) => r.id === key);
+          // A level with office or department rights can be limited: ask where it applies first.
+          if (level && !level.is_system && canLimit(level)) setLimitFor(level);
+          else if (key)
             void run(
               () => call(roleAssignmentsCreate({ body: { user_id: userId, role_id: key } })),
               t("roleAssigned"),
             );
         }}
         testID="picker-assign"
+      />
+      <LimitSheet
+        role={limitFor}
+        departments={departmentOptions(departments.data)}
+        branches={branchOptions(branches.data)}
+        onClose={() => setLimitFor(null)}
+        onGive={async (level, targets) => {
+          const made = await call(
+            roleAssignmentsCreate({ body: { user_id: userId, role_id: level.id } }),
+          );
+          if (!made.ok) {
+            setFailure(made);
+            return;
+          }
+          if (targets.length) {
+            const added = await call(
+              roleAssignmentTargetsAdd({
+                path: { assignment_id: made.data.id },
+                body: { targets },
+              }),
+            );
+            if (!added.ok) setFailure(added);
+          }
+          notify(t("roleAssigned"));
+          assignments.reload();
+          setLimitFor(null);
+        }}
       />
       <TargetSheet
         assignment={targetFor}
@@ -518,6 +569,144 @@ export function Assignments({
         }}
       />
     </SectionCard>
+  );
+}
+
+function LimitSheet({
+  role,
+  departments,
+  branches,
+  onGive,
+  onClose,
+}: {
+  role: Role | null;
+  departments: { key: string; label: string; detail?: string }[];
+  branches: { key: string; label: string; detail?: string }[];
+  onGive: (role: Role, targets: ReturnType<typeof targetsOf>) => Promise<void>;
+  onClose: () => void;
+}) {
+  return (
+    <FormSheet visible={role !== null} title={t("limitTo")} onClose={onClose} testID="limit-sheet">
+      {role ? (
+        <LimitForm
+          key={role.id}
+          role={role}
+          departments={departments}
+          branches={branches}
+          onGive={onGive}
+          onClose={onClose}
+        />
+      ) : null}
+    </FormSheet>
+  );
+}
+
+const MODE_LABEL = {
+  default: "limitDefault",
+  branches: "limitBranches",
+  departments: "limitDepartments",
+  all: "limitAll",
+} as const;
+
+function LimitForm({
+  role,
+  departments,
+  branches,
+  onGive,
+  onClose,
+}: {
+  role: Role;
+  departments: { key: string; label: string; detail?: string }[];
+  branches: { key: string; label: string; detail?: string }[];
+  onGive: (role: Role, targets: ReturnType<typeof targetsOf>) => Promise<void>;
+  onClose: () => void;
+}) {
+  const [limit, setLimit] = useState<Limit>(initialLimit(role));
+  const [busy, setBusy] = useState(false);
+  const [pick, setPick] = useState(false);
+  const found = reachesOf(role.grants);
+  const chosen = limit.mode === "branches" ? limit.branchIds : limit.departmentIds;
+  const options = limit.mode === "branches" ? branches : departments;
+  const names = options.filter((o) => chosen.includes(o.key)).map((o) => o.label);
+  const needsOne =
+    (limit.mode === "branches" || limit.mode === "departments") && chosen.length === 0;
+  const toggle = (id: string) => {
+    const next = chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id];
+    setLimit(
+      limit.mode === "branches" ? { ...limit, branchIds: next } : { ...limit, departmentIds: next },
+    );
+  };
+  return (
+    <>
+      <Txt variant="secondary" tone="secondary">
+        {t("limitCovers", {
+          branch: role.grants.filter((g) => g.scope === "branch").length,
+          department: role.grants.filter((g) => g.scope === "department").length,
+          organization: role.grants.filter((g) => g.scope === "organization").length,
+        })}
+      </Txt>
+      {limitModes(role).map((mode) => (
+        <RadioRow
+          key={mode}
+          label={t(MODE_LABEL[mode])}
+          checked={limit.mode === mode}
+          onChange={() => setLimit({ ...limit, mode })}
+          testID={`limit-${mode}`}
+        />
+      ))}
+      {limit.mode === "branches" || limit.mode === "departments" ? (
+        <PickerField
+          label={limit.mode === "branches" ? t("limitBranches") : t("limitDepartments")}
+          value={names.join(", ")}
+          placeholder={t(limit.mode === "branches" ? "selectBranch" : "selectDepartment")}
+          onPress={() => setPick(true)}
+          testID="limit-field"
+        />
+      ) : null}
+      {limit.mode === "departments" ? (
+        <SwitchRow
+          label={t("includeDescendants")}
+          value={limit.descendants}
+          onChange={(descendants) => setLimit({ ...limit, descendants })}
+          testID="limit-descendants"
+        />
+      ) : null}
+      {found.organization && limit.mode !== "all" ? (
+        <Txt variant="secondary" tone="muted">
+          {t("limitOrgStays")}
+        </Txt>
+      ) : null}
+      <Txt variant="body" accessibilityLiveRegion="polite" testID="limit-line">
+        {limitLine(role, limit, names)}
+      </Txt>
+      <View style={styles.actions}>
+        <Button label={t("cancel")} kind="text" fullWidth={false} onPress={onClose} />
+        <Button
+          label={t("limitGive")}
+          fullWidth={false}
+          busy={busy}
+          disabled={needsOne}
+          onPress={() => {
+            setBusy(true);
+            void onGive(role, targetsOf(limit)).finally(() => setBusy(false));
+          }}
+          testID="limit-save"
+        />
+      </View>
+      <Picker
+        visible={pick}
+        title={limit.mode === "branches" ? t("limitBranches") : t("limitDepartments")}
+        options={options}
+        selected={null}
+        searchable
+        onClose={() => setPick(false)}
+        onSelect={(key) => {
+          if (key) toggle(key);
+          setPick(false);
+        }}
+        testID="picker-limit"
+      />
+    </>
   );
 }
 

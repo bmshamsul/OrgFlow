@@ -31,17 +31,19 @@ import {
   TextField,
   fieldError,
 } from "../components/ui";
-import { roleOptions, useRoles } from "../data";
+import { roleOptions, useRoles, useSensitiveLevels } from "../data";
 import { can, isOwner } from "../permissions";
 import { useSession } from "../session";
 import { t } from "../strings";
+import { FullAccess } from "../components/FullAccess";
 import { Assignments } from "./Users";
 
 /** Several access levels: pick from the list, each becomes a removable chip. */
 function LevelPicker({ value, onChange }: { value: string[]; onChange: (ids: string[]) => void }) {
   const { me } = useSession();
   const roles = useRoles();
-  const options = roleOptions(roles.data, isOwner(me));
+  const lockedLevels = useSensitiveLevels(roles.data, isOwner(me));
+  const options = roleOptions(roles.data, isOwner(me), lockedLevels);
   const names = new Map(options.map((o) => [o.value, o.label]));
   return (
     <div className="level-picker">
@@ -203,8 +205,9 @@ export function AccessTab({ employee }: { employee: Employee }) {
   }
 
   const u = account.data;
-  const canReset = can(me, "accounts.user.reset_password") && !self;
-  const canActivate = can(me, "accounts.user.activate") && !self;
+  // ``can_manage`` (server): the Owner, sensitive-level and Administrator rules allow this.
+  const canReset = can(me, "accounts.user.reset_password") && !self && u?.can_manage === true;
+  const canActivate = can(me, "accounts.user.activate") && !self && u?.can_manage === true;
   return (
     <div className="tab-stack">
       {callout}
@@ -275,6 +278,7 @@ export function AccessTab({ employee }: { employee: Employee }) {
         </SectionCard>
       ) : null}
       <Assignments userId={userId} self={self} />
+      {can(me, "accounts.role.view") ? <FullAccess userId={userId} /> : null}
       <ConfirmDialog
         open={pending === "deactivate"}
         danger

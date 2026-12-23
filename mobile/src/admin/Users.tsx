@@ -56,6 +56,7 @@ import {
 import { call, errorText, fieldErrors, useLoad, type Outcome } from "./api";
 import { formatDateTime } from "./auditFormat";
 import { EffectiveAccess } from "./EffectiveAccess";
+import { FullAccess } from "./FullAccess";
 import { Assignments } from "./EmployeeAccess";
 import { takeFlash, flash } from "./flash";
 import { useFeed } from "./paging";
@@ -362,11 +363,15 @@ function UserPage({
   const self = me?.user.id === u.id;
   const title = accountName(u);
   const canUpdate = can(me, "accounts.user.update");
-  const canActivate = access.activateAccount && !self;
-  const canReset = access.resetPassword && !self;
-  const canRevoke = can(me, "accounts.session.revoke");
-  const canLink = can(me, "accounts.user.link_employee");
+  // ``can_manage``: the Owner, sensitive-level and Administrator rules allow acting on this account.
+  const manageable = u.can_manage === true;
+  const canActivate = access.activateAccount && !self && manageable;
+  const canReset = access.resetPassword && !self && manageable;
+  const canRevoke = can(me, "accounts.session.revoke") && manageable;
+  // Nobody changes the employee their own account is linked to.
+  const canLink = can(me, "accounts.user.link_employee") && !self;
   const [name, setName] = useState<string | null>(null);
+  const [accessVersion, setAccessVersion] = useState(0);
   const [pending, setPending] = useState<Pending>(null);
   const [issued, setIssued] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -616,7 +621,15 @@ function UserPage({
         </View>
       </SectionCard>
 
-      <Assignments userId={u.id} self={self} notify={setMessage} />
+      <Assignments
+        userId={u.id}
+        self={self}
+        notify={(text) => {
+          setMessage(text);
+          setAccessVersion((v) => v + 1);
+        }}
+      />
+      {can(me, "accounts.role.view") ? <FullAccess userId={u.id} version={accessVersion} /> : null}
       {can(me, "accounts.role.view") ? <EffectiveAccess userId={u.id} /> : null}
 
       <ConfirmDialog
