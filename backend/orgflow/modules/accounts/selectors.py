@@ -32,6 +32,16 @@ def active_user_for_employee(employee_id: uuid.UUID | None) -> User | None:
     return User.objects.filter(employee_id=employee_id, is_active=True).first()
 
 
+def an_owner() -> User | None:
+    """The oldest active account that holds the built-in Owner level, or ``None`` (the demo history
+    seed acts as this person)."""
+    return (
+        User.objects.filter(is_active=True, role_assignments__role__system_key="owner")
+        .order_by("created_at")
+        .first()
+    )
+
+
 def active_users_for_employees(employee_ids: Iterable[uuid.UUID]) -> list[User]:
     """Active accounts linked to any of the employees."""
     return list(User.objects.filter(employee_id__in=list(employee_ids), is_active=True))

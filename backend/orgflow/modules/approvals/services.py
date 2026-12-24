@@ -1633,3 +1633,103 @@ def notice_request_ids(request_ids: Iterable[Any]) -> frozenset[uuid.UUID]:
 
 def team_count(user: Any) -> int:
     return team_inbox(user).count()
+
+
+# --- demo history (development and test only) ---------------------------------------------------
+
+
+def line_approver_for(employee_id: Any) -> tuple[Any, Any]:
+    """The first active account up the reporting line of an employee, and the employee the level
+    first pointed at when that person had no account (``(user, escalated_from)``). ``(None, None)``
+    when nobody above has an account."""
+    first: Any = None
+    for manager_id in manager_chain(employee_id):
+        user = active_user_for_employee(manager_id)
+        if user is not None:
+            return user, first
+        first = first or manager_id
+    return None, None
+
+
+def write_history_request(
+    subject_type: str,
+    subject_id: Any,
+    *,
+    requested_by: Any,
+    requester_employee_id: Any,
+    outcome: str,
+    approver: Any,
+    submitted_at: Any,
+    decided_at: Any = None,
+    comment: str = "",
+    escalated_from: Any = None,
+) -> ApprovalRequest:
+    """Write a request that was submitted and decided in the past, through the subject's own handler
+    for its title and the workflow snapshot (every level is decided by ``approver``). ``outcome``:
+    ``approved``, ``rejected``, ``cancelled`` or ``pending`` (the first level waits for
+    ``approver``). Writes no audit entry and sends nothing: it is for the demo history seed, which
+    runs only in development and test."""
+    if settings.ORGFLOW_ENV not in ("development", "test"):
+        raise StateInvalid("Demo history can be written only in development and test.")
+    if outcome not in ("approved", "rejected", "cancelled", "pending"):
+        raise ValueError(outcome)
+    handler = consume_subject(subject_type)
+    workflow = ensure_workflow(subject_type)
+    snapshot = _snapshot_of(workflow)
+    adjust = getattr(handler, "adjust_levels", None)
+    if adjust is not None:
+        kept = adjust(str(subject_id), [dict(level) for level in snapshot["levels"]])
+        snapshot["levels"] = [{**level, "order": i} for i, level in enumerate(kept, start=1)]
+    levels = snapshot["levels"]
+    info = handler.summary(str(subject_id))
+    with clock.frozen(submitted_at):
+        request = ApprovalRequest.objects.create(
+            subject_module=handler.module,
+            subject_type=subject_type,
+            subject_id=str(subject_id),
+            title=info.title[:200],
+            summary=info.summary[:300],
+            requested_by_id=requested_by.pk,
+            requester_id=requester_employee_id,
+            workflow=snapshot,
+        )
+    steps: list[ApprovalStep] = []
+    status = ApprovalRequest.Status(outcome)
+    end = decided_at or submitted_at
+    if outcome == "cancelled":
+        request.current_level = 1
+    elif outcome == "pending":
+        request.current_level = 1
+        steps.append(
+            ApprovalStep(
+                request=request,
+                level_order=1,
+                approver=approver,
+                escalated_from_id=escalated_from,
+                escalation_reason="no_account" if escalated_from else "",
+            )
+        )
+    else:
+        stop = len(levels) if outcome == "approved" else 1
+        gap = (end - submitted_at) / max(stop, 1)
+        for n in range(1, stop + 1):
+            steps.append(
+                ApprovalStep(
+                    request=request,
+                    level_order=n,
+                    approver=approver,
+                    escalated_from_id=escalated_from if n == 1 else None,
+                    escalation_reason="no_account" if escalated_from and n == 1 else "",
+                    decision="approved" if outcome == "approved" else "rejected",
+                    comment=comment if n == stop else "",
+                    decided_at=submitted_at + gap * n,
+                    created_at=submitted_at + gap * (n - 1),
+                )
+            )
+        request.current_level = stop
+    ApprovalStep.objects.bulk_create(steps)
+    request.status = status
+    request.decided_at = None if outcome == "pending" else end
+    with clock.frozen(end if outcome != "pending" else submitted_at):
+        request.save()
+    return request
