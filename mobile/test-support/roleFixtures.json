@@ -48,6 +48,7 @@
       "features": [
         "attendance.checkin",
         "attendance.corrections",
+        "attendance.explanations",
         "attendance.shifts",
         "attendance.reports"
       ],
