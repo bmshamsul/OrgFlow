@@ -333,7 +333,13 @@ describe("settings", () => {
       calculation: "percent_of_basic",
       default_amount: null,
       default_percent: "40",
+      // A new pay item starts as not taxable (PO 2026-12-24); payroll ticks it when it is.
+      taxable: false,
     });
+    expect(
+      (within(dialog).queryByRole("checkbox", { name: /Taxable/ }) as HTMLInputElement | null)
+        ?.checked ?? false,
+    ).toBe(false);
   });
 
   it("shows a field error from the server", async () => {

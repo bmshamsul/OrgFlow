@@ -81,7 +81,8 @@ const blankComponent: ComponentForm = {
   calculation: "fixed",
   default_amount: "",
   default_percent: "",
-  taxable: true,
+  // A new pay item starts as not taxable; payroll marks it taxable when it is (PO 2026-12-24).
+  taxable: false,
   is_active: true,
 };
 
