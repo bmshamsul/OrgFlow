@@ -326,6 +326,7 @@ TEMPLATES: tuple[Template, ...] = (
             ("payroll.run.view", "organization"),
             ("payroll.run.process", "organization"),
             ("payroll.run.finalize", "organization"),
+            ("payroll.payment_file.export", "organization"),
             ("payroll.payslip.view", "organization"),
             ("payroll.report.view", "organization"),
         ),

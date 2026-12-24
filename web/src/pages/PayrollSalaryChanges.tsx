@@ -38,6 +38,7 @@ import {
 import { can } from "../permissions";
 import { useSession } from "../session";
 import { t } from "../strings";
+import { PaymentChangesSection } from "../components/PaymentMethodCard";
 import { NotFound } from "./Status";
 
 const PAGE = 20;
@@ -239,6 +240,7 @@ export function PayrollSalaryChanges() {
           <Pager page={page} pageSize={PAGE} count={list.data.count} onPage={setPage} />
         </TableWrap>
       ) : null}
+      {filter === "pending" ? <PaymentChangesSection /> : null}
       <Modal
         open={rejecting !== null}
         title={t("payScRejectTitle")}

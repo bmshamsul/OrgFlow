@@ -698,3 +698,162 @@ class Payslip(BaseModel):
     file_id = models.UUIDField(null=True, blank=True)
     published_at = models.DateTimeField(null=True, blank=True)
     notified_at = models.DateTimeField(null=True, blank=True)
+
+
+# --- salary payment (delivery B, PO decision 2026-12-24) ----------------------------------------
+
+
+class PaymentInstitution(BaseModel):
+    """A bank or a mobile wallet provider that salaries can be paid through. Set up by payroll
+    managers; nothing is built in (the seeds and the example command only suggest names)."""
+
+    class Kind(models.TextChoices):
+        BANK = "bank", "Bank"
+        WALLET = "wallet", "Mobile wallet provider"
+
+    kind = models.CharField(max_length=6, choices=Kind.choices)
+    name = models.CharField(max_length=100)
+    routing_number = models.CharField(max_length=20, blank=True, default="")
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ("kind", "name", "id")
+        constraints = [
+            models.UniqueConstraint(Lower("name"), "kind", name="uniq_paymentinstitution_name"),
+            models.CheckConstraint(
+                condition=models.Q(kind__in=["bank", "wallet"]), name="chk_paymentinstitution_kind"
+            ),
+        ]
+
+
+class EmployeePaymentMethod(BaseModel):
+    """How one employee is paid for a period of time. History does not overlap: a new method
+    closes the open one the day before it starts. Account and wallet numbers are sensitive: lists
+    show the last four characters, the audit never records them (BR-56)."""
+
+    class Kind(models.TextChoices):
+        BANK = "bank", "Bank account"
+        MOBILE_WALLET = "mobile_wallet", "Mobile wallet"
+        CASH = "cash", "Cash"
+        CHEQUE = "cheque", "Cheque"
+
+    employee = models.ForeignKey(
+        "people.Employee", on_delete=models.PROTECT, related_name="payment_methods"
+    )
+    kind = models.CharField(max_length=14, choices=Kind.choices)
+    institution = models.ForeignKey(
+        PaymentInstitution, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    branch_name = models.CharField(max_length=100, blank=True, default="")
+    routing_number = models.CharField(max_length=20, blank=True, default="")
+    account_name = models.CharField(max_length=150, blank=True, default="")
+    account_number = models.CharField(max_length=40, blank=True, default="")
+    wallet_number = models.CharField(max_length=16, blank=True, default="")
+    effective_from = models.DateField()
+    effective_to = models.DateField(null=True, blank=True)
+
+    class Meta:
+        ordering = ("-effective_from", "id")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["employee", "effective_from"], name="uniq_paymentmethod_start"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(effective_to__isnull=True)
+                | models.Q(effective_to__gte=models.F("effective_from")),
+                name="chk_paymentmethod_dates",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(kind__in=["bank", "mobile_wallet", "cash", "cheque"]),
+                name="chk_paymentmethod_kind",
+            ),
+        ]
+
+
+class PaymentMethodChange(BaseModel):
+    """A proposed payment method that a second person approves (the same rule as a salary
+    change). ``proposed`` holds the body of ``payment_methods.parse``; the numbers inside are
+    never written to the audit log."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Waiting for approval"
+        APPROVED = "approved", "Approved"
+        REJECTED = "rejected", "Rejected"
+        CANCELLED = "cancelled", "Withdrawn"
+
+    employee = models.ForeignKey(
+        "people.Employee", on_delete=models.PROTECT, related_name="payment_method_changes"
+    )
+    proposed = models.JSONField(default=dict)
+    effective_from = models.DateField()
+    reason = models.CharField(max_length=300)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    requested_by = models.ForeignKey("accounts.User", on_delete=models.PROTECT, related_name="+")
+    decided_by = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decision_note = models.CharField(max_length=500, blank=True, default="")
+
+    class Meta:
+        ordering = ("-created_at", "id")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["employee"],
+                condition=models.Q(status="pending"),
+                name="uniq_paymentchange_one_pending",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status__in=["pending", "approved", "rejected", "cancelled"]),
+                name="chk_paymentchange_status",
+            ),
+        ]
+
+
+class PaymentFileLayout(BaseModel):
+    """How a salary payment file is written (name, file type, columns, formats, filter). The
+    whole layout is data: nothing about any bank is built in. ``spec`` is validated by
+    ``payment_layouts``."""
+
+    class AppliesTo(models.TextChoices):
+        BANK = "bank", "Bank accounts"
+        MOBILE_WALLET = "mobile_wallet", "Mobile wallets"
+        ANY = "any", "Any"
+
+    name = models.CharField(max_length=100)
+    applies_to = models.CharField(max_length=14, choices=AppliesTo.choices)
+    spec = models.JSONField(default=dict)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ("name", "id")
+        constraints = [
+            models.UniqueConstraint(Lower("name"), name="uniq_paymentfilelayout_name"),
+            models.CheckConstraint(
+                condition=models.Q(applies_to__in=["bank", "mobile_wallet", "any"]),
+                name="chk_paymentfilelayout_applies",
+            ),
+        ]
+
+
+class PaymentFileExport(BaseModel):
+    """One generated payment file of a finalized run. The file is kept by the files service
+    (purpose ``payroll.payment_file``) so it can be downloaded again; this row keeps the summary."""
+
+    run = models.ForeignKey(PayrollRun, on_delete=models.PROTECT, related_name="payment_files")
+    layout = models.ForeignKey(
+        PaymentFileLayout, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    layout_name = models.CharField(max_length=100)
+    file_id = models.UUIDField(null=True, blank=True)
+    filename = models.CharField(max_length=150)
+    included_count = models.PositiveIntegerField(default=0)
+    total = models.DecimalField(max_digits=16, decimal_places=2, default=0)
+    currency = models.CharField(max_length=3, blank=True, default="")
+    excluded = models.JSONField(default=list, blank=True)
+    created_by = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+
+    class Meta:
+        ordering = ("-created_at", "id")

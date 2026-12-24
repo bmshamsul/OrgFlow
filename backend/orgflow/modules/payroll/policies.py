@@ -3,11 +3,12 @@
 from typing import Any
 
 from orgflow.modules.accounts.interface import resolve
-from orgflow.modules.payroll.models import ImportBatch, Payslip
+from orgflow.modules.payroll.models import ImportBatch, PaymentFileExport, Payslip
 
 PAYSLIP_VIEW = "payroll.payslip.view"
 RUN_FINALIZE = "payroll.run.finalize"
 IMPORT_MANAGE = "payroll.import.manage"
+PAYMENT_FILE_EXPORT = "payroll.payment_file.export"
 
 
 def _payslip(owner_id: str) -> Payslip | None:
@@ -51,3 +52,20 @@ def can_read_import(user: Any, owner_type: str, owner_id: str) -> bool:
 def can_attach_import(user: Any, owner_type: str, owner_id: str) -> bool:
     batch = _batch(owner_id)
     return batch is not None and batch.uploaded_by_id == user.pk
+
+
+def _export(owner_id: str) -> PaymentFileExport | None:
+    try:
+        return PaymentFileExport.objects.filter(pk=owner_id).first()
+    except Exception:
+        return None
+
+
+def can_read_payment_file(user: Any, owner_type: str, owner_id: str) -> bool:
+    """A payment file holds account numbers: only the export right, organization wide."""
+    return _export(owner_id) is not None and resolve(user, PAYMENT_FILE_EXPORT).all
+
+
+def can_attach_payment_file(user: Any, owner_type: str, owner_id: str) -> bool:
+    made = _export(owner_id)
+    return made is not None and made.created_by_id == user.pk

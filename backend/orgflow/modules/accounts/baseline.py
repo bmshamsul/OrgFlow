@@ -92,6 +92,7 @@ ORGANIZATION_ONLY: frozenset[str] = frozenset(
         "payroll.run.process",
         "payroll.run.finalize",
         "payroll.salary.approve",
+        "payroll.payment_file.export",
         "payroll.import.manage",
         "requisitions.type.manage",
         "finance.category.manage",

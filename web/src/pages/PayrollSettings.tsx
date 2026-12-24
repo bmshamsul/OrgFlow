@@ -47,6 +47,7 @@ import { useSession } from "../session";
 import { t } from "../strings";
 import { OvertimePanel } from "./PayrollOvertime";
 import { BonusPanel, GratuityPanel, PfPanel, TaxPanel } from "./PayrollStatutory";
+import { BanksPanel, LayoutsPanel } from "./PayrollPaymentSetup";
 import { NotFound } from "./Status";
 
 const CALCULATIONS = [
@@ -703,6 +704,12 @@ export function PayrollSettings() {
           { key: "pf", label: t("payTabPf"), panel: <PfPanel /> },
           { key: "gratuity", label: t("payTabGratuity"), panel: <GratuityPanel /> },
           { key: "bonuses", label: t("payTabBonuses"), panel: <BonusPanel /> },
+        ]
+      : []),
+    ...(mayComponents
+      ? [
+          { key: "banks", label: t("pfTabBanks"), panel: <BanksPanel /> },
+          { key: "payment-files", label: t("pfTabLayouts"), panel: <LayoutsPanel /> },
         ]
       : []),
     ...(mayStructures

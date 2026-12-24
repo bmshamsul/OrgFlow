@@ -94,6 +94,7 @@ def test_the_payroll_officer_account_and_level(tmp_path: Path) -> None:
             "run.view",
             "run.process",
             "run.finalize",
+            "payment_file.export",
             "payslip.view",
             "report.view",
         )
@@ -168,3 +169,39 @@ def test_the_statutory_defaults_are_off_and_inactive_so_the_demo_pay_is_unchange
     assert "left as it is" in out.getvalue()
     call_command("payroll_statutory_defaults", mark_earnings_taxable=True, stdout=StringIO())
     assert SalaryComponent.objects.filter(kind="earning", taxable=True).count() == 4
+
+
+def test_the_demo_company_has_fake_payment_methods_and_the_example_layouts(
+    tmp_path: Path,
+) -> None:
+    from orgflow.modules.payroll.models import (
+        EmployeePaymentMethod,
+        PaymentFileLayout,
+        PaymentInstitution,
+    )
+
+    seeded(tmp_path)
+    on_payroll = EmployeeSalary.objects.values("employee").distinct().count()
+    assert EmployeePaymentMethod.objects.count() == on_payroll > 0
+    kinds = set(EmployeePaymentMethod.objects.values_list("kind", flat=True))
+    assert {"bank", "mobile_wallet", "cash"} <= kinds
+    for method in EmployeePaymentMethod.objects.exclude(account_number=""):
+        assert method.account_number.startswith("0000-DEMO-")
+    for method in EmployeePaymentMethod.objects.exclude(wallet_number=""):
+        assert method.wallet_number.startswith("+880170000")
+    assert set(PaymentInstitution.objects.filter(kind="wallet").values_list("name", flat=True)) == {
+        "bKash",
+        "Nagad",
+        "Rocket",
+        "Upay",
+    }
+    layouts = PaymentFileLayout.objects.all()
+    assert layouts.count() == 4 and all(layout.name.startswith("Example:") for layout in layouts)
+    # Running the seed again, or the examples command, adds nothing.
+    call_command("seed_demo_payroll", stdout=StringIO())
+    call_command("payroll_payment_file_examples", stdout=StringIO())
+    assert PaymentFileLayout.objects.count() == 4
+    assert EmployeePaymentMethod.objects.count() == on_payroll
+    # The Payroll Officer level may make the files.
+    role = Role.objects.get(name="Payroll Officer")
+    assert role.grants.filter(permission__code="payroll.payment_file.export").exists()

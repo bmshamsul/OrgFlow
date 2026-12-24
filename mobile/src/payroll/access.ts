@@ -18,6 +18,8 @@ export type PayrollAccess = {
   /** Finalize and publish. */
   finalize: boolean;
   inputs: boolean;
+  /** Payment files of finalized runs. */
+  paymentFiles: boolean;
   /** Salary of an employee. */
   viewSalary: boolean;
   manageSalary: boolean;
@@ -53,6 +55,7 @@ export function payrollAccess(me: Me | null): PayrollAccess {
     process: runs && can(me, "payroll.run.process"),
     finalize: runs && can(me, "payroll.run.finalize"),
     inputs: runs && can(me, "payroll.input.manage"),
+    paymentFiles: runs && can(me, "payroll.payment_file.export"),
     viewSalary: structures && can(me, "payroll.salary.view"),
     manageSalary: structures && can(me, "payroll.salary.manage") && can(me, "payroll.salary.view"),
     salaryChanges:

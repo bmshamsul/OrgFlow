@@ -40,3 +40,13 @@ class OwnSalary(PermissionDenied):
 class SamePerson(Conflict):
     code = "SAME_PERSON"
     default_message = "A second person must do this step."
+
+
+class OwnPaymentMethod(PermissionDenied):
+    code = "OWN_PAYMENT_METHOD"
+    default_message = "Nobody can ask for or approve a change to their own payment method."
+
+
+class RunNotFinalized(Conflict):
+    code = "RUN_NOT_FINALIZED"
+    default_message = "Finalize the payroll run before making a payment file."

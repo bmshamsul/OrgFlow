@@ -8,6 +8,7 @@ import { jobStrings } from "./strings.jobs";
 import { printingStrings } from "./strings.printing";
 import { leaveStrings } from "./strings.leave";
 import { viewerStrings } from "./strings.viewer";
+import { paymentFileStrings } from "./strings.payfile";
 import { payrollStrings } from "./strings.payroll";
 import { financeStrings } from "./strings.finance";
 import { salesStrings } from "./strings.sales";
@@ -511,6 +512,7 @@ const en = {
   ...jobStrings,
   ...printingStrings,
   ...payrollStrings,
+  ...paymentFileStrings,
   ...workStrings,
   ...financeStrings,
   ...salesStrings,

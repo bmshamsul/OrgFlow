@@ -33,6 +33,18 @@ class PayrollConfig(AppConfig):
             ),
         )
 
+        register_policy(
+            "payroll.payment_file",
+            FileAccessPolicy(
+                module="payroll",
+                feature="payroll.runs",
+                attach_permission="payroll.payment_file.export",
+                can_read=policies.can_read_payment_file,
+                can_attach_to=policies.can_attach_payment_file,
+                allow_media=False,
+            ),
+        )
+
         from orgflow.modules.payroll import payslips
         from orgflow.modules.printing.interface import register_kind
 

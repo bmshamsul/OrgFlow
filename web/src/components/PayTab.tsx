@@ -28,6 +28,7 @@ import {
 } from "./ui";
 import { downloadFrom } from "./LeaveBits";
 import { ChangeCompare } from "../pages/PayrollSalaryChanges";
+import { PaymentMethodCard } from "./PaymentMethodCard";
 import { GratuityCard, PfBalanceCard, TaxDeclarationCard } from "./PayStatutory";
 import { formatDate } from "../format";
 import {
@@ -350,6 +351,7 @@ export function PayTab({ employee, active }: { employee: Employee; active: boole
           )}
         </SectionCard>
       ) : null}
+      {structuresOn ? <PaymentMethodCard employee={employee} active={active} /> : null}
       {rows.length > 0 ? (
         <SectionCard title={t("paySalaryHistory")} flush>
           <TableWrap label={t("paySalaryHistory")}>

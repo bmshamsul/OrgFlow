@@ -176,6 +176,10 @@ export type PayrollFake = {
   structures: Json[];
   imports: Json[];
   employeePayslips: Json[];
+  /** The signed-in person's own payment method (numbers masked by the server). */
+  myMethod: Json;
+  /** Payment files made from the run. */
+  paymentFiles: Json[];
   fail: Map<string, Reply>;
   calls: (method: string, pattern: RegExp) => Recorded[];
 };
@@ -245,6 +249,8 @@ export function installPayroll(server: FakeServer): PayrollFake {
     structures: [],
     imports: [],
     employeePayslips: [],
+    myMethod: { employee: {}, current: null, history: [], pending: null, can_see_full: false },
+    paymentFiles: [],
     fail: new Map(),
     calls: (method, pattern) =>
       server.requests.filter((r) => r.method === method && pattern.test(r.path)),
@@ -269,6 +275,11 @@ export function installPayroll(server: FakeServer): PayrollFake {
 
     if (r.method === "GET") {
       if (url === "me/payslips") return { status: 200, body: page(fake.myPayslips) };
+      if (url === "me/payment-method") return { status: 200, body: fake.myMethod };
+      if (parts[0] === "runs" && parts[2] === "payment-files" && parts[4] === "download")
+        return { status: 200, body: "Wallet number,Amount\r\n01700000001,100.00\r\n" };
+      if (parts[0] === "runs" && parts[2] === "payment-files")
+        return { status: 200, body: fake.paymentFiles };
       if (parts[0] === "employees" && parts[2] === "payslips")
         return { status: 200, body: page(fake.employeePayslips) };
       if (parts[0] === "employees" && parts[2] === "salary")

@@ -142,6 +142,7 @@ Administrator only the installation-management baseline) and the demo levels of
 | `payroll.run.finalize` | Finalize payroll runs | Finalize payroll runs (locks them) and publish payslips. | organization | yes | Owner; Payroll Officer (organization) |
 | `payroll.payslip.view` | See others' payslips | See the payslips of the people in reach. Everyone sees their own without this right. | any | yes | Owner; Payroll Officer (organization) |
 | `payroll.report.view` | See payroll reports | See payroll reports for the people in reach. | any | yes | Owner; Payroll Officer (organization) |
+| `payroll.payment_file.export` | Make salary payment files | Make salary payment files (bank and mobile wallet uploads) from finalized payroll runs and download them again. The files hold account numbers. | organization | yes | Owner; Payroll Officer (organization) |
 | `payroll.cost.view` | See total payroll cost | See total payroll cost by month, office and department; never individual pay. | any | no | Owner; Management (organization) |
 
 ## Requisitions (`requisitions`)
@@ -500,6 +501,7 @@ Runs payroll for the whole organization: salaries, inputs, imports, runs, paysli
 | See payroll runs (`payroll.run.view`) | organization |
 | Process payroll runs (`payroll.run.process`) | organization |
 | Finalize payroll runs (`payroll.run.finalize`) | organization |
+| Make salary payment files (`payroll.payment_file.export`) | organization |
 | See others' payslips (`payroll.payslip.view`) | organization |
 | See payroll reports (`payroll.report.view`) | organization |
 

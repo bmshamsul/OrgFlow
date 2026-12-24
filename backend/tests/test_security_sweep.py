@@ -511,6 +511,7 @@ PURPOSES = sorted(
         "leave.attachment",
         "messaging.attachment",
         "payroll.import",
+        "payroll.payment_file",
         "payroll.payslip",
         "requisitions.attachment",
         "sales.invoice_document",

@@ -290,3 +290,31 @@ export function seedPayrollCost(): string {
     encoding: "utf8",
   });
 }
+
+/**
+ * Records a payment method for two people, written directly (the screens ask for a second person's
+ * approval and the journeys only need the result): ``wallet`` is paid through the bKash provider,
+ * ``bank`` through a bank. Both providers are made by the journey through the settings screen.
+ */
+export function seedPaymentMethods(walletEmployeeId: string, bankEmployeeId: string): string {
+  const python = [
+    "import os, datetime as dt",
+    "from orgflow.modules.payroll.models import EmployeePaymentMethod, PaymentInstitution",
+    "wallet = PaymentInstitution.objects.get(kind='wallet', name='bKash')",
+    "bank, _ = PaymentInstitution.objects.get_or_create(kind='bank', name='E2E Bank')",
+    "start = dt.date(2020, 1, 1)",
+    "EmployeePaymentMethod.objects.get_or_create(employee_id=os.environ['E2E_WALLET'], defaults=dict(kind='mobile_wallet', institution=wallet, wallet_number='+8801700000001', account_name='E2E Wallet', effective_from=start))",
+    "EmployeePaymentMethod.objects.get_or_create(employee_id=os.environ['E2E_BANK'], defaults=dict(kind='bank', institution=bank, account_name='E2E Bank holder', account_number='0000-DEMO-2222', effective_from=start))",
+    "print('SEEDED')",
+  ].join("\n");
+  return execFileSync("uv", ["run", "python", "manage.py", "shell", "-v0", "-c", python], {
+    cwd: path.resolve(process.cwd(), "../backend"),
+    env: {
+      ...process.env,
+      ORGFLOW_DB_USER: "orgflow_app",
+      E2E_WALLET: walletEmployeeId,
+      E2E_BANK: bankEmployeeId,
+    },
+    encoding: "utf8",
+  });
+}

@@ -63,6 +63,7 @@ import {
 import { formatDateTime } from "../format";
 import { useOrgZone } from "../attendanceData";
 import { can } from "../permissions";
+import { PaymentFilesSection } from "../components/PaymentFilesSection";
 import { useSession } from "../session";
 import { t } from "../strings";
 import { NotFound } from "./Status";
@@ -966,6 +967,9 @@ export function PayrollRunPage() {
           },
         ]}
       />
+      {data.status === "finalized" && can(me, "payroll.payment_file.export") ? (
+        <PaymentFilesSection runId={data.id} />
+      ) : null}
       <FinalizeDialog run={data} open={finalizing} onClose={() => setFinalizing(false)} />
       <ConfirmDialog
         open={discarding}

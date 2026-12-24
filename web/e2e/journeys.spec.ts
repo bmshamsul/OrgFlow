@@ -11,6 +11,7 @@ import {
   issueInThePast,
   pick,
   runQueuedJobs,
+  seedPaymentMethods,
   signedInPage,
   openNavigation,
   signIn,
@@ -2477,6 +2478,79 @@ test("the payslips are published and the employee downloads hers", async ({
   await expect(junior.getByText("55,500.00").first()).toBeVisible();
   await expect(junior.getByText("89,000.00")).toHaveCount(0);
   await junior.context().close();
+});
+
+// --- Payroll: salary payment files (delivery B) ------------------------------------------------
+// The finalized run above is turned into a bKash upload file: the provider and the example layouts
+// are set up on the settings screens, two people get a payment method, and only the one paid by
+// bKash is in the file. The other is listed as left out.
+
+test("a payroll officer makes the bKash payment file of a finalized run", async ({
+  browser,
+  problems,
+}) => {
+  const page = await signedInPage(browser, OPERATOR, problems);
+  await page.goto("/payroll/settings?tab=banks");
+  await page.getByRole("button", { name: "Add a bank or provider" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Type").selectOption("wallet");
+  await dialog.getByLabel("Name").fill("bKash");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Added")).toBeVisible();
+  await expectAccessible(page);
+
+  await page.goto("/payroll/settings?tab=payment-files");
+  await page.getByRole("button", { name: "Add the example layouts" }).click();
+  await expect(page.getByText("4 example layouts added")).toBeVisible();
+  await expect(page.getByText(/Example: generic bKash bulk CSV/)).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole("button", { name: /^Edit Example: generic bKash/ }).click();
+  const editor = page.getByRole("dialog");
+  await expect(editor.getByTestId("pf-preview")).toContainText("Wallet number,Amount,Reference");
+  await editor.getByRole("button", { name: "Cancel" }).click();
+
+  seedPaymentMethods(payA.id, payB.id);
+
+  // What payA is paid this month, as the server worked it out (the file must say the same).
+  const linesBody = (await (
+    await page.request.get(`${payRunUrl.replace("/payroll/runs/", "/api/v1/payroll/runs/")}/lines`)
+  ).json()) as { results: { employee: { id: string }; net: string }[] };
+  const net = linesBody.results.find((l) => l.employee.id === payA.id)?.net ?? "";
+  expect(net).toMatch(/^\d+\.\d{2}$/);
+  const grouped = Number(net).toLocaleString("en-US", { minimumFractionDigits: 2 });
+
+  await page.goto(payRunUrl);
+  await expect(page.getByRole("heading", { name: "Payment files" })).toBeVisible();
+  await page
+    .getByLabel("Layout")
+    .selectOption({ label: "Example: generic bKash bulk CSV (check with bKash)" });
+  await page.getByRole("button", { name: "Make file" }).click();
+  await expect(page.getByTestId("pf-included")).toHaveText("1");
+  await expect(page.getByTestId("pf-total")).toContainText(grouped);
+  await expect(
+    page.getByText(new RegExp(`${payB.code}\\): Paid by a different kind`)),
+  ).toBeVisible();
+  await expectAccessible(page);
+
+  const download = page.waitForEvent("download");
+  await page
+    .getByRole("button", { name: /^Download payment-.*\.csv$/ })
+    .first()
+    .click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/^payment-.*\.csv$/);
+  const chunks: Buffer[] = [];
+  for await (const chunk of (await file.createReadStream()) ?? []) chunks.push(chunk as Buffer);
+  const lines = Buffer.concat(chunks).toString("utf8").split("\r\n");
+  expect(lines[0]).toBe("Wallet number,Amount,Reference");
+  expect(lines[1]).toBe(`01700000001,${net},Salary ${payMonth}`);
+  await page.context().close();
+
+  // Without the export right the section is not offered.
+  const employee = await signedInPage(browser, EMPLOYEE, problems);
+  await employee.goto(payRunUrl);
+  await expect(employee.getByText("Page not found")).toBeVisible();
+  await employee.context().close();
 });
 
 // --- Payroll: income tax and a bonus (statutory delivery A) -------------------------------------

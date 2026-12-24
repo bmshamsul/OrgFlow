@@ -1037,3 +1037,75 @@ describe("import history", () => {
     expect(screen.getByText(/Attendance inputs, November 2026: 29 of 30 rows valid/)).toBeTruthy();
   });
 });
+
+// --- salary payment (delivery B) ----------------------------------------------------------------
+
+describe("payment method and payment files", () => {
+  const FILE_ID = "0194c4a2-8b1e-7f00-8a3c-0000000000c1";
+
+  it("shows the person's own payment method with the numbers masked", async () => {
+    asUser({});
+    fake.myMethod = {
+      employee: {},
+      current: {
+        kind: "bank",
+        institution: { name: "Demo Bank" },
+        branch_name: "Main",
+        account_name: "Ana Silva",
+        account_number: "****1111",
+        wallet_number: "",
+        effective_from: "2026-01-01",
+      },
+      history: [],
+      pending: null,
+      can_see_full: false,
+    };
+    await app();
+    await go("/payroll/payslips");
+    expect((await screen.findByTestId("pf-account-number")).props.children).toBeTruthy();
+    expect(screen.getByText("****1111")).toBeTruthy();
+    expect(screen.getByText("Demo Bank")).toBeTruthy();
+    expect(screen.queryByTestId("pf-wallet-number")).toBeNull();
+  });
+
+  it("says so when no payment method is recorded", async () => {
+    asUser({});
+    await app();
+    await go("/payroll/payslips");
+    expect(await screen.findByTestId("pf-none")).toBeTruthy();
+  });
+
+  it("lists the payment files of a finalized run and shares one", async () => {
+    asUser({ ...OFFICER, "payroll.payment_file.export": ALL });
+    fake.runDetail = run({ status: "finalized", finalized_at: "2026-12-16T08:00:00Z", can: {} });
+    fake.paymentFiles = [
+      {
+        id: FILE_ID,
+        layout: { id: "l1", name: "bKash CSV" },
+        filename: "payment-2026-11-bkash-csv.csv",
+        included_count: 2,
+        total: "90000.50",
+        currency: "BDT",
+        excluded: [{}],
+        created_at: "2026-12-17T08:00:00Z",
+      },
+    ];
+    await app();
+    await go(`/payroll/run/${RUN_ID}`);
+    expect(await screen.findByTestId(`pf-file-${FILE_ID}`)).toBeTruthy();
+    expect(screen.getByText("2 people · BDT 90,000.50")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId(`pf-share-${FILE_ID}`));
+    await waitFor(() => expect(Sharing.shareAsync).toHaveBeenCalledTimes(1));
+    expect(fake.calls("GET", /payment-files\/[^/]+\/download$/)).toHaveLength(1);
+    expect(mockWritten.at(-1)?.uri).toContain("payment-2026-11-bkash-csv.csv");
+  });
+
+  it("shows no payment files without the export right", async () => {
+    asUser(OFFICER);
+    fake.runDetail = run({ status: "finalized", finalized_at: "2026-12-16T08:00:00Z", can: {} });
+    await app();
+    await go(`/payroll/run/${RUN_ID}`);
+    expect(await screen.findByTestId("run-month")).toBeTruthy();
+    expect(screen.queryByTestId("run-payment-files")).toBeNull();
+  });
+});

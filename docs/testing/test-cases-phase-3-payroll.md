@@ -184,6 +184,58 @@ structure before testing H5 so the fund is not deducted twice. Use a month with 
 **After the PO confirms the real values**, edit them in Settings; nothing else changes. A tax year, bonus type or fund setting changed while a run is
 open marks the run "Out of date" until it is calculated again.
 
+## I. Salary payment files: banks, bKash, Nagad, Rocket (PO decision 2026-12-24, delivery B; sign in as `accounts` unless stated, web)
+
+Nothing about any bank is built in. HR or payroll sets up the banks and wallet providers, the **layouts** (how the file is written) and each
+person's **payment method**; a finalized run is then turned into the file to upload. The example layouts are marked "Example, check with your
+bank" and are starting points only.
+
+How it works:
+
+- **Payment method** (per person, history kept): bank account (bank, branch, routing number, account holder, account number), mobile wallet
+  (provider, Bangladesh mobile number, holder), cash or cheque. A change is **asked for** by someone with the salary right and **approved by a
+  second person** who holds `payroll.salary.approve` (only `owner` in the demo); nobody changes or approves their own. Lists show the last four
+  characters (`****1111`); the whole number is shown only to holders of the salary manage right for that person, and is written to the file.
+- **Which method counts**: the one in force on the **last day of the run's month**, so a method that starts later never changes a past month and
+  a file made again gives the same result.
+- **Who is left out**: no payment method, paid by cash or cheque, paid by another kind of method or bank than the layout covers, or nothing to pay.
+  They are listed with the reason in the summary; the file holds only the others.
+- Only a **finalized** run can be exported. Each file is kept, listed under "Earlier files" and can be downloaded again. The audit entry (security
+  level) holds who, run, layout, counts and total, never an account number.
+
+**Set-up for an existing test database (`orgflow_zoje`).** After migrating (`payroll.0007`), once:
+`cd backend && ORGFLOW_ENV=development uv run python manage.py payroll_payment_file_examples` (adds the four example layouts) and
+`manage.py seed_demo_access_levels --prefix payroll.payment_file.` (gives the Payroll Officer level the export right; `owner` has it already).
+`manage.py seed_demo_payroll` on a database that already has payroll data only adds the demo payment methods (accounts `0000-DEMO-nnnn`, wallets
+`+880170000nnnn`, all fake) and the examples. Use a month whose run is **finalized** (finalize it as `owner` first).
+
+| # | Steps | Expected |
+|---|---|---|
+| I1 | Settings → Banks and wallets | The demo banks and the providers bKash, Nagad, Rocket and Upay are listed. Add a bank "Test Bank" with routing number 123456789: it appears. Adding "test bank" again is refused (a bank or provider with this name exists). A routing number with letters is refused. A wallet provider has no routing number field |
+| I2 | Settings → Payment files → "Add the example layouts" (skip if the four exist) | Four layouts marked "Example, check with your bank": generic bank CSV, bKash bulk CSV, Nagad bulk CSV, fixed-width bank file. A second click adds none |
+| I3 | Open "Example: generic bKash bulk CSV" | The preview shows three lines from fictional people: `Wallet number,Amount,Reference` and rows such as `01700000001,45250.50,Salary 2031-02`. Nothing real appears in the preview |
+| I4 | Copy the bank CSV layout (Copy), name it "My bank", add a column "Routing number", move it to the first place, remove "Account name", set the file type to Fixed width | In fixed width each column asks for a width (a column without one is refused with a message on it). The preview follows every change. Save: "Layout added" |
+| I5 | Set a column width of 3 for "Employee name" in a fixed-width layout and save; then make a payment file with it (I9) | The layout saves. The file is **not** made: the page lists each person whose name does not fit ("Is 14 characters; the column holds 3."). Nothing is cut or changed silently |
+| I6 | In a layout type {nope} in "Lines before the data" and Save | Refused: "{nope} is not known here" with the allowed placeholders ({company}, {run_period}, {date}, {count}, {total}, {debit_account}, {currency}) |
+| I7 | Open Sohel Rana's Pay tab (`service.engineer`, E00016) → Payment method | A bank account with `****` and four characters; the routing number whole. `accounts` (salary manage) sees the whole account number; a viewer with only the salary view right sees the note "You see only the last four characters." |
+| I8 | As `accounts` choose "Change payment method" on Sohel: Mobile wallet, provider bKash, number `01712345678`, reason "New wallet", Send for approval. Then try to ask again | "Sent for approval". The card says a change is waiting and the button is disabled. Nothing changed yet. The number `12345` is refused (Bangladesh mobile number such as 01712345678). `accounts` cannot approve it. Sign in as `owner`: Payroll → Salary changes shows "Payment method changes" with Approve, Reject, Withdraw. Approve: Sohel's card now shows the wallet `****5678` and the old bank account under "Earlier methods" with an end date. Rejecting needs a note |
+| I9 | Open a **finalized** run as `accounts`: section "Payment files". Choose "Example: generic bKash bulk CSV", Make file | A summary: how many people are in the file and the total, and "Left out of this file" with names and reasons (people paid by bank are "Paid by a different kind of method than this layout"; cash: "Paid by cash or cheque"; none recorded: "No payment method recorded"). Download saves `payment-<month>-….csv`. First line `Wallet number,Amount,Reference`; every following line `01…,<net>,Salary <month>`, net with two decimals and no thousands mark |
+| I10 | Choose the bank CSV layout and make a file | Only people with a bank account are in the file; their account numbers are whole in the file. The total equals the sum of those people's net pay on the Pay lines tab |
+| I11 | Make the same file twice; look at "Earlier files" | Two entries with time, layout, people and total; each downloads the same content again |
+| I12 | Open a run that is **not** finalized | No "Payment files" section. The API answers "Finalize the payroll run before making a payment file" (409) |
+| I13 | Sohel's wallet was approved with a start date after the run's month (or approve a bank change starting next month) and make the file for that older month | The file still uses the method in force on the last day of that month, not the new one |
+| I14 | A layout filtered to one bank ("Only people paid through") | Only people of that bank are in the file; people of the other bank are left out as "Paid through a bank or provider this layout does not include" |
+| I15 | A name that starts with `=` (edit an employee's name for the test) in a CSV layout | The file shows it with a leading apostrophe so a spreadsheet cannot run it as a formula; account and wallet numbers are never changed |
+| I16 | Sign in as `finance`, `hr.head`, `service.engineer`, `admin` and open the same run and /payroll/settings | None sees Payment files or the Banks and wallets and Payment files tabs ("Page not found"); the API answers 403/404. `hr.head` has no payroll right. `admin` never sees pay data. The export right belongs to the Payroll Officer level and `owner` only |
+| I17 | As `owner` open Administration → Audit log, filter on Payroll | `payment_file.export` (security level, with period, layout, count, excluded count and total; no account numbers), `payment_method_change.*` and `payment_layout.*` entries. Account and wallet numbers show nowhere, not even hidden in the log |
+| I18 | Android, as `service.engineer` (or any person with a method): Me → Payroll → My payslips | A card "How you are paid" with the kind, bank or provider and the number as `****1111` or `+880…` last four, and the line that only the last four characters are shown. A person with none sees "No payment method is recorded for you yet." |
+| I19 | Android, as `accounts`: Me → Payroll → Payroll runs → a finalized run | Section "Payment files" lists the files already made (people, total, layout, date, how many were left out) with "Share file": the system share sheet opens with the CSV. Making a file and editing layouts are done on the web. Without the export right the section is absent |
+| I20 | Company overview and reports as `owner` | Unchanged: payment files add no figures there |
+
+**Assumptions to confirm with the PO** (also in the delivery note): an approver sees the last four characters of a new number (the full number
+is for holders of the salary manage right); routing numbers are shown whole; one payment method is in force at a time (no split pay); the file is
+made on demand and kept, no "paid" marking; a layout never calls a bank by name, so the examples are generic.
+
 ## Known limits (not bugs)
 
 - Payslips use a plain built-in PDF layout (a nicer layout needs a PDF library, open question DR-17).

@@ -25,6 +25,7 @@ import { financeEn } from "../src/strings.finance";
 import { hrEn } from "../src/strings.hr";
 import { leaveEn } from "../src/strings.leave";
 import { manageEn } from "../src/strings.manage";
+import { payfileEn } from "../src/strings.payfile";
 import { payrollEn } from "../src/strings.payroll";
 import { pushEn } from "../src/strings.push";
 import { reportsEn } from "../src/strings.reports";
@@ -46,6 +47,7 @@ describe("strings", () => {
       "strings.jobs.ts": jobsEn,
       "strings.push.ts": pushEn,
       "strings.payroll.ts": payrollEn,
+      "strings.payfile.ts": payfileEn,
       "strings.work.ts": workEn,
       "strings.finance.ts": financeEn,
       "strings.sales.ts": salesEn,

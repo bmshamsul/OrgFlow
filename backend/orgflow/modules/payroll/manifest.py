@@ -12,7 +12,7 @@ MANIFEST = ModuleManifest(
     requires=("people",),
     optional=("attendance", "leave"),
     consumes={
-        "files": ("payroll.payslip", "payroll.import"),
+        "files": ("payroll.payslip", "payroll.import", "payroll.payment_file"),
         "printing": ("payroll.payslip_pdf",),
         "notifications": (),
         "jobs": (),
@@ -95,6 +95,13 @@ MANIFEST = ModuleManifest(
             "See payroll reports for the people in reach.",
             sensitive=True,
             label="See payroll reports",
+        ),
+        PermissionSpec(
+            "payroll.payment_file.export",
+            "Make salary payment files (bank and mobile wallet uploads) from finalized payroll "
+            "runs and download them again. The files hold account numbers.",
+            sensitive=True,
+            label="Make salary payment files",
         ),
         PermissionSpec(
             "payroll.cost.view",
