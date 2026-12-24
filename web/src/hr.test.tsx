@@ -834,8 +834,33 @@ describe("add employee with HR fields", () => {
       meHandler(creator),
       csrf,
       http.get("*/api/v1/hr/fields", () => HttpResponse.json({ sections, fields })),
-      http.get("*/api/v1/departments", () => page([])),
-      http.get("*/api/v1/branches", () => page([])),
+      http.get("*/api/v1/departments", () =>
+        page([
+          {
+            id: "d1",
+            name: "Engineering",
+            code: "",
+            description: "",
+            parent_id: null,
+            head_id: null,
+            is_active: true,
+          },
+        ]),
+      ),
+      http.get("*/api/v1/branches", () =>
+        page([
+          {
+            id: "b1",
+            name: "Dhaka HQ",
+            code: "",
+            city: "Dhaka",
+            country: "BD",
+            address: "",
+            phone: "",
+            is_active: true,
+          },
+        ]),
+      ),
       http.get("*/api/v1/employees", () => page([])),
       http.post("*/api/v1/hr/values/validate", async ({ request }) => {
         calls.push({ path: "validate", body: await request.json() });
@@ -858,6 +883,13 @@ describe("add employee with HR fields", () => {
     fireEvent.change(screen.getByLabelText("Last name"), { target: { value: "Rahman" } });
   }
   const next = () => fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  /** Step 2 needs a department and a branch (the server requires both). */
+  async function place() {
+    fireEvent.click(await screen.findByRole("combobox", { name: "Department" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Engineering" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Branch" }));
+    fireEvent.click(await screen.findByRole("option", { name: /Dhaka HQ/ }));
+  }
 
   it("asks the personal fields in step 1 and the employment fields in step 2", async () => {
     arrange();
@@ -891,6 +923,7 @@ describe("add employee with HR fields", () => {
     ).toHaveLength(3);
     next();
     await screen.findByLabelText("Probation end date");
+    await place();
     next();
     expect(await screen.findByLabelText("Allergies")).toBeTruthy();
     expect(screen.getByRole("heading", { name: /Health/ })).toBeTruthy();
@@ -903,6 +936,7 @@ describe("add employee with HR fields", () => {
     fireEvent.change(screen.getByLabelText("Hobby"), { target: { value: "Chess" } });
     next();
     await screen.findByLabelText("Probation end date");
+    await place();
     fireEvent.click(screen.getByRole("button", { name: "Add employee" }));
     expect(await screen.findByText("Asha Rahman was added")).toBeTruthy();
     expect(calls.map((c) => c.path)).toEqual(["validate", "employees", "values"]);
@@ -926,6 +960,7 @@ describe("add employee with HR fields", () => {
     fireEvent.click(await screen.findByRole("radio", { name: "A+" }));
     next();
     await screen.findByLabelText("Probation end date");
+    await place();
     fireEvent.click(screen.getByRole("button", { name: "Add employee" }));
     expect(await screen.findByText("Choose one of the options.")).toBeTruthy();
     expect(screen.getByRole("group", { name: "Blood group" })).toBeTruthy();
@@ -938,6 +973,7 @@ describe("add employee with HR fields", () => {
     fireEvent.click(await screen.findByRole("radio", { name: "A+" }));
     next();
     await screen.findByLabelText("Probation end date");
+    await place();
     fireEvent.click(screen.getByRole("button", { name: "Add employee" }));
     expect(await screen.findByText("Asha Rahman was added")).toBeTruthy();
     expect(screen.getByText(/HR details not saved/)).toBeTruthy();

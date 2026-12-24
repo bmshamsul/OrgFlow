@@ -58,10 +58,13 @@ export function TextArea({
     .join(" ");
   return (
     <div className="field">
-      <label htmlFor={id}>{label}</label>
+      <label htmlFor={id} data-required={area.required ? "true" : undefined}>
+        {label}
+      </label>
       <textarea
         id={id}
         rows={3}
+        aria-required={area.required || undefined}
         aria-invalid={error ? true : undefined}
         aria-describedby={described || undefined}
         {...area}

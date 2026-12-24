@@ -428,8 +428,8 @@ describe("add employee with access", () => {
     server.use(
       meHandler(admin),
       http.get("*/api/v1/auth/csrf", () => HttpResponse.json({ csrf_token: "t" })),
-      http.get("*/api/v1/departments", () => page([])),
-      http.get("*/api/v1/branches", () => page([])),
+      http.get("*/api/v1/departments", () => page([department])),
+      http.get("*/api/v1/branches", () => page([branch])),
       http.get("*/api/v1/roles", () => page([role({ id: "r-emp", name: "Employee" })])),
       http.post("*/api/v1/employees", () => HttpResponse.json(person, { status: 201 })),
       http.post("*/api/v1/users", () =>
@@ -446,6 +446,10 @@ describe("add employee with access", () => {
       target: { value: "asha@example.invalid" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(await screen.findByRole("combobox", { name: "Department" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Engineering" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Branch" }));
+    fireEvent.click(await screen.findByRole("option", { name: /Dhaka HQ/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
     await screen.findByLabelText("Sign-in email");
     await waitFor(() =>

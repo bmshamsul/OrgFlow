@@ -326,6 +326,17 @@ describe("departments", () => {
 });
 
 describe("branches", () => {
+  it("does not create a branch with a phone number that has no country code", async () => {
+    await openOrganization("branches");
+    await fireEvent.press(await screen.findByTestId("add-branch"));
+    await fireEvent.changeText(await screen.findByTestId("branch-name"), "Rajshahi");
+    await fireEvent.press(screen.getByTestId("step-next"));
+    await fireEvent.changeText(await screen.findByTestId("branch-phone"), "12");
+    await fireEvent.press(screen.getByTestId("step-finish"));
+    expect(await screen.findByText(/country code/)).toBeTruthy();
+    expect(fake.calls("POST", /\/branches$/)).toHaveLength(0);
+  });
+
   it("creates a branch in two steps with a country code on the phone and a head", async () => {
     await openOrganization("branches");
     await fireEvent.press(await screen.findByTestId("add-branch"));

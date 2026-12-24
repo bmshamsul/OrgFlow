@@ -195,10 +195,13 @@ export function TextField({ label, error, hint, id, className, ...input }: Field
     .join(" ");
   return (
     <div className={`field${className ? ` ${className}` : ""}`}>
-      <label htmlFor={fieldId}>{label}</label>
+      <label htmlFor={fieldId} data-required={input.required ? "true" : undefined}>
+        {label}
+      </label>
       <input
         id={fieldId}
         aria-invalid={error ? true : undefined}
+        aria-required={input.required || undefined}
         aria-describedby={describedBy || undefined}
         {...defaults}
         {...input}
@@ -228,7 +231,9 @@ export function SelectField({ label, error, options, id, className, ...select }:
   const fieldId = id ?? generated;
   return (
     <div className={`field${className ? ` ${className}` : ""}`}>
-      <label htmlFor={fieldId}>{label}</label>
+      <label htmlFor={fieldId} data-required={select.required ? "true" : undefined}>
+        {label}
+      </label>
       <select
         id={fieldId}
         aria-invalid={error ? true : undefined}

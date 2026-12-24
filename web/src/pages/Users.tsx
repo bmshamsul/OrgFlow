@@ -322,6 +322,7 @@ export function Assignments({ userId, self }: { userId: string; self: boolean })
     descendants: boolean;
   } | null>(null);
   const [error, setError] = useState<unknown>(null);
+  const [working, setWorking] = useState(false);
   const refresh = () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: ["assignments", userId] }),
@@ -332,12 +333,15 @@ export function Assignments({ userId, self }: { userId: string; self: boolean })
     ]);
   async function run(action: () => Promise<unknown>, message: string) {
     setError(null);
+    setWorking(true);
     try {
       await action();
       await refresh();
       toast(message);
     } catch (caught) {
       setError(caught);
+    } finally {
+      setWorking(false);
     }
   }
   const names = new Map([
@@ -479,7 +483,7 @@ export function Assignments({ userId, self }: { userId: string; self: boolean })
                         ) : null}
                         <FormProblem problem={formGuard.problem} />
                         <div className="inline-form-actions">
-                          <Button kind="primary" type="submit">
+                          <Button kind="primary" type="submit" busy={working}>
                             {t("addTarget")}
                           </Button>
                           <Button kind="ghost" onClick={() => setTarget(null)}>
@@ -579,7 +583,7 @@ export function Assignments({ userId, self }: { userId: string; self: boolean })
             />
           ) : null}
           <FormProblem problem={assignGuard.problem} />
-          <Button kind="primary" type="submit" icon={Plus}>
+          <Button kind="primary" type="submit" icon={Plus} busy={working}>
             {t("assignRole")}
           </Button>
         </form>

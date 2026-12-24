@@ -27,7 +27,7 @@ import {
   UserX,
   Users,
 } from "lucide-react";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
 import { ApiError, call } from "../api";
@@ -46,6 +46,14 @@ import { BranchSelect, DepartmentSelect } from "../components/OrgChoice";
 import { OwnContactCard } from "../components/OwnContact";
 import { PhoneField } from "../components/PhoneField";
 import { Stepper } from "../components/Stepper";
+import { focusFirstError } from "../components/formFocus";
+import {
+  reachableStep,
+  validateAccess,
+  validateJob,
+  validatePersonal,
+  type Issues,
+} from "../stepValidation";
 import { Menu, MenuItem } from "../components/Menu";
 import { OneTimePassword } from "../components/OneTimePassword";
 import { LeaveTab } from "../components/LeaveTab";
@@ -365,6 +373,8 @@ function CreateFlow({ onAnother }: { onAnother: () => void }) {
   const [hrDraft, setHrDraft] = useState<HrDraft>({});
   const [hrProblem, setHrProblem] = useState<Record<string, string>>({});
   const [step, setStep] = useState(1);
+  const [reached, setReached] = useState(1);
+  const formRef = useRef<HTMLFormElement>(null);
   const currentStep = stepKeys[step - 1] ?? "personal";
   const [draft, setDraft] = useState<Draft>({
     first_name: "",
@@ -402,7 +412,17 @@ function CreateFlow({ onAnother }: { onAnother: () => void }) {
   const defaultRole = roleList?.find((r) => r.is_active && r.name.toLowerCase() === "employee");
   const chosenRole = roleId || defaultRole?.id || "";
   const email = accessEmail ?? (draft.work_email || draft.personal_email);
-  const set = (key: keyof Draft, value: string) => setDraft((d) => ({ ...d, [key]: value }));
+  const set = (key: keyof Draft, value: string) => {
+    setDraft((d) => ({ ...d, [key]: value }));
+    clearProblem(key);
+  };
+  const clearProblem = (...keys: string[]) =>
+    setProblem((p) => {
+      if (!keys.some((k) => k in p)) return p;
+      const rest = { ...p };
+      for (const k of keys) delete rest[k];
+      return rest;
+    });
   const stepLabel: Record<string, string> = {
     personal: t("stepPersonal"),
     job: t("stepJob"),
@@ -444,32 +464,112 @@ function CreateFlow({ onAnother }: { onAnother: () => void }) {
   };
   const fieldMsg = (field: string) => problem[field] ?? fieldError(error, field);
 
-  function next() {
-    const issues: Record<string, string> = {};
-    if (currentStep === "personal") {
-      if (!draft.first_name.trim()) issues.first_name = t("firstNameRequired");
-      if (!draft.last_name.trim()) issues.last_name = t("lastNameRequired");
-    }
-    const hrIssues: Record<string, string> = {};
-    for (const field of hrFieldsOf(currentStep))
+  /** What is missing or malformed on one step: the server's rules for its fields. */
+  function issuesFor(key: string): { issues: Issues; hr: Issues } {
+    const hr: Issues = {};
+    for (const field of hrFieldsOf(key))
       if (field.required && isBlank(payloadValue(field, hrDraft[field.key])))
-        hrIssues[`values.${field.key}`] = t("hrRequiredHere");
-    setHrProblem((p) => ({ ...p, ...hrIssues }));
-    setProblem(issues);
-    if (Object.keys(issues).length === 0 && Object.keys(hrIssues).length === 0) {
+        hr[`values.${field.key}`] = t("hrRequiredHere");
+    let issues: Issues = {};
+    if (key === "personal") issues = validatePersonal(draft);
+    else if (key === "job") issues = validateJob(draft, { department, branch, manualCode });
+    else if (key === "access")
+      issues = validateAccess({ give: mayGiveAccess && giveAccess, email, roleId: chosenRole });
+    return { issues, hr };
+  }
+  const stepValid = stepKeys.map((key) => {
+    const { issues, hr } = issuesFor(key);
+    return Object.keys(issues).length === 0 && Object.keys(hr).length === 0;
+  });
+
+  function showIssues(key: string, extra: Issues = {}) {
+    const { issues, hr } = issuesFor(key);
+    setProblem({ ...issues, ...extra });
+    setHrProblem((p) => ({ ...p, ...hr }));
+    return Object.keys(issues).length + Object.keys(hr).length + Object.keys(extra).length === 0;
+  }
+
+  function focusSoon() {
+    window.setTimeout(() => {
+      if (formRef.current) focusFirstError(formRef.current);
+    }, 60);
+  }
+
+  function moveTo(target: number) {
+    setStep(target);
+    setReached((r) => Math.max(r, target));
+  }
+
+  /** The code of an employee typed by hand must not be in use (also among former employees). */
+  async function codeTaken(): Promise<boolean> {
+    const code = draft.employee_code.trim().toLowerCase();
+    try {
+      const found = await call(employeesList({ query: { q: code, status: "all", page_size: 10 } }));
+      return found.results.some((e) => e.employee_code.toLowerCase() === code);
+    } catch {
+      return false; // the server still refuses a duplicate when the employee is saved
+    }
+  }
+
+  /** Extra check on the job step: a code typed by hand must not be in use already. */
+  async function jobExtras(): Promise<Issues> {
+    const early = issuesFor("job");
+    if (
+      manualCode &&
+      draft.employee_code.trim() &&
+      !early.issues.employee_code &&
+      (await codeTaken())
+    )
+      return { employee_code: t("codeInUse") };
+    return {};
+  }
+
+  async function next() {
+    const key = currentStep;
+    const extra = key === "job" ? await jobExtras() : {};
+    if (showIssues(key, extra)) {
       setError(null);
-      setStep(step + 1);
+      moveTo(step + 1);
+    } else if (Object.keys(extra).length > 0) {
+      focusSoon();
+    }
+  }
+
+  /** The step list: forward only up to the first step that is not valid yet. */
+  function goTo(target: number) {
+    if (target === step) return;
+    if (target < step) {
+      setProblem({});
+      setStep(target);
+      return;
+    }
+    const dest = reachableStep(target, stepValid);
+    moveTo(dest);
+    if (dest < target) {
+      showIssues(stepKeys[dest - 1] ?? "personal");
+      focusSoon();
+    } else {
+      setProblem({});
     }
   }
 
   async function submit() {
-    const issues: Record<string, string> = {};
-    if (mayGiveAccess && giveAccess) {
-      if (!email.trim()) issues.access_email = t("emailRequired");
-      if (!chosenRole) issues.access_role = t("accessLevelRequired");
+    // Every step must still be valid (a step may have been changed after it was passed).
+    const bad = stepValid.findIndex((ok) => !ok);
+    if (bad >= 0) {
+      moveTo(bad + 1);
+      showIssues(stepKeys[bad] ?? "personal");
+      focusSoon();
+      return;
     }
-    setProblem(issues);
-    if (Object.keys(issues).length > 0) return;
+    const extra = await jobExtras();
+    if (Object.keys(extra).length > 0) {
+      moveTo(stepKeys.indexOf("job") + 1);
+      showIssues("job", extra);
+      focusSoon();
+      return;
+    }
+    setProblem({});
     setBusy(true);
     setError(null);
     const hrToSave = hrValues();
@@ -482,7 +582,10 @@ function CreateFlow({ onAnother }: { onAnother: () => void }) {
           const found = caught.fieldErrors();
           setHrProblem(found);
           const first = Object.keys(found).map(stepOfHrField).filter(Boolean).sort()[0];
-          if (first) setStep(first);
+          if (first) {
+            moveTo(first);
+            focusSoon();
+          }
         } else {
           setError(caught);
         }
@@ -514,7 +617,10 @@ function CreateFlow({ onAnother }: { onAnother: () => void }) {
       if (caught instanceof ApiError) {
         const fields = Object.keys(caught.fieldErrors());
         const hit = [1, 2].find((s) => fields.some((f) => STEP_FIELDS[s]?.includes(f)));
-        if (hit) setStep(hit);
+        if (hit) {
+          moveTo(hit);
+          focusSoon();
+        }
       }
       setBusy(false);
       return;
@@ -641,13 +747,14 @@ function CreateFlow({ onAnother }: { onAnother: () => void }) {
       description={t("newEmployeeDescription")}
       back={{ to: "/employees", label: t("people") }}
     >
-      <Stepper step={step} labels={labels} />
+      <Stepper step={step} labels={labels} valid={stepValid} reached={reached} onSelect={goTo} />
       <form
+        ref={formRef}
         noValidate
         className="form-sections"
         onSubmit={(e: FormEvent) => {
           e.preventDefault();
-          if (step < total) next();
+          if (step < total) void next();
           else void submit();
         }}
       >
@@ -659,6 +766,7 @@ function CreateFlow({ onAnother }: { onAnother: () => void }) {
               <div className="form-grid">
                 <TextField
                   label={t("firstName")}
+                  required
                   value={draft.first_name}
                   onChange={(e) => set("first_name", e.target.value)}
                   error={fieldMsg("first_name")}
@@ -735,14 +843,22 @@ function CreateFlow({ onAnother }: { onAnother: () => void }) {
               <div className="form-grid">
                 <BranchSelect
                   label={t("branch")}
+                  required
                   value={branch}
-                  onChange={setBranch}
+                  onChange={(value) => {
+                    setBranch(value);
+                    clearProblem("branch_id");
+                  }}
                   error={fieldMsg("branch_id")}
                 />
                 <DepartmentSelect
                   label={t("department")}
+                  required
                   value={department}
-                  onChange={setDepartment}
+                  onChange={(value) => {
+                    setDepartment(value);
+                    clearProblem("department_id");
+                  }}
                   error={fieldMsg("department_id")}
                 />
                 <ManagerPicker
@@ -804,15 +920,23 @@ function CreateFlow({ onAnother }: { onAnother: () => void }) {
                   <TextField
                     label={t("accountEmail")}
                     type="email"
+                    required
                     value={email}
                     hint={t("accessEmailHint")}
-                    onChange={(e) => setAccessEmail(e.target.value)}
+                    onChange={(e) => {
+                      setAccessEmail(e.target.value);
+                      clearProblem("access_email");
+                    }}
                     error={problem.access_email ?? fieldError(error, "email")}
                   />
                   <Combobox
                     label={t("accessLevelPick")}
                     value={chosenRole}
-                    onChange={setRoleId}
+                    required
+                    onChange={(value) => {
+                      setRoleId(value);
+                      clearProblem("access_role");
+                    }}
                     options={roleOptions(roleList, isOwner(me), lockedLevels)}
                     placeholder={t("choose")}
                     hint={t("accessLevelPickHelp")}

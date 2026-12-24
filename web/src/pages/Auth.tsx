@@ -50,12 +50,16 @@ export function AuthFrame({
             <img
               src={wordmark}
               alt={t("appName")}
+              width={900}
+              height={221}
               className="auth-lockup-wordmark wordmark-light"
             />
             <img
               src={wordmarkDark}
               alt=""
               aria-hidden="true"
+              width={900}
+              height={221}
               className="auth-lockup-wordmark wordmark-dark"
             />
             <p className="auth-tagline">{t("tagline")}</p>

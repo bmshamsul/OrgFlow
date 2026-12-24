@@ -1275,6 +1275,10 @@ main > .skeleton-page {
   background: var(--border-strong);
   color: var(--text);
 }
+.chip-remove:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
 
 .avatar {
   display: inline-grid;

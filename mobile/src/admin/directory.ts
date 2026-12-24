@@ -5,7 +5,9 @@ import { useMemo } from "react";
 import { call, useLoad, type Loaded } from "./api";
 import { useBranches, useDepartments } from "./data";
 
-const MAX_PAGES = 5;
+/** 20 pages of 100: names for up to 2,000 people or accounts. Beyond that the audit log shows
+ * "Some user" for an account and the raw value for a person (UI review M14). */
+const MAX_PAGES = 20;
 
 /** Accounts by id, so entries can say who acted (only for holders of accounts.user.view). */
 export function useAccountDirectory(enabled: boolean): Loaded<Map<string, User>> {

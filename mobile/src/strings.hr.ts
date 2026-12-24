@@ -23,6 +23,7 @@ export const hrEn = {
   // shared words
   hrPrivate: "Private",
   hrRequiredMark: "(required)",
+  hrRequiredHere: "This field is required.",
   hrRetiredMark: "(retired)",
   hrInactiveMark: "(inactive)",
   hrNoAnswer: "No answer",

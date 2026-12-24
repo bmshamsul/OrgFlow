@@ -27,15 +27,32 @@ export function formatDate(value: string | null | undefined): string {
   return new Intl.DateTimeFormat(locale(), { dateStyle: "medium" }).format(date);
 }
 
+/** Times are shown in the organization's time zone (UI review L11), set once /me is known; the
+ * browser's zone applies until then and when the organization has none. */
+let displayZone: string | undefined;
+
+export function setDisplayZone(zone: string | null | undefined): void {
+  try {
+    if (zone) new Intl.DateTimeFormat("en", { timeZone: zone });
+    displayZone = zone || undefined;
+  } catch {
+    displayZone = undefined;
+  }
+}
+
 export function formatDateTime(value: string | Date | null | undefined): string {
   if (!value || Number.isNaN(new Date(value).getTime())) return "—";
-  return new Intl.DateTimeFormat(locale(), { dateStyle: "medium", timeStyle: "short" }).format(
-    new Date(value),
-  );
+  return new Intl.DateTimeFormat(locale(), {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: displayZone,
+  }).format(new Date(value));
 }
 
 export function formatTime(value: string): string {
-  return new Intl.DateTimeFormat(locale(), { timeStyle: "short" }).format(new Date(value));
+  return new Intl.DateTimeFormat(locale(), { timeStyle: "short", timeZone: displayZone }).format(
+    new Date(value),
+  );
 }
 
 export function formatLongDate(date: Date): string {

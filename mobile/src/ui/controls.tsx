@@ -17,6 +17,24 @@ import { t } from "../strings";
 import { fonts, radius, space, touch, useTheme } from "../theme";
 import { Txt } from "./text";
 
+/** The label of a field. A required field shows a red asterisk beside it (the field itself says
+ * "required" to a screen reader through its hint). */
+export function FieldLabel({ label, required = false }: { label: string; required?: boolean }) {
+  const theme = useTheme();
+  return (
+    <View style={styles.labelRow}>
+      <Txt variant="label" tone="secondary">
+        {label}
+      </Txt>
+      {required ? (
+        <Txt variant="label" style={{ color: theme.danger }} accessibilityElementsHidden>
+          *
+        </Txt>
+      ) : null}
+    </View>
+  );
+}
+
 export type ButtonKind = "filled" | "tonal" | "outlined" | "text" | "danger";
 
 export function Button({
@@ -120,12 +138,14 @@ export function TextField({
   errorTestID,
   helper,
   secureTextEntry,
+  required = false,
   ...input
 }: {
   label: string;
   error?: string;
   errorTestID?: string;
   helper?: string;
+  required?: boolean;
 } & TextInputProps) {
   const theme = useTheme();
   const [focused, setFocused] = useState(false);
@@ -147,9 +167,7 @@ export function TextField({
   const borderColor = error ? theme.danger : focused ? theme.primary : theme.borderStrong;
   return (
     <View style={styles.field}>
-      <Txt variant="label" tone="secondary">
-        {label}
-      </Txt>
+      <FieldLabel label={label} required={required} />
       <View
         style={[
           styles.inputBox,
@@ -159,6 +177,7 @@ export function TextField({
       >
         <TextInput
           accessibilityLabel={label}
+          accessibilityHint={required ? t("requiredWord") : undefined}
           placeholderTextColor={theme.textMuted}
           autoCorrect={false}
           spellCheck={false}
@@ -426,6 +445,7 @@ export function FilterChip({
 }
 
 const styles = StyleSheet.create({
+  labelRow: { flexDirection: "row", alignItems: "center", gap: 4 },
   button: {
     minHeight: touch,
     borderRadius: radius.control,

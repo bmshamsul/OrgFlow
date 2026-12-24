@@ -86,8 +86,12 @@ export async function expectAccessible(page: Page): Promise<void> {
       .filter((a) => a.effect?.getTiming().iterations !== Infinity)
       .every((a) => a.playState !== "running"),
   );
+  // E2E_AXE_STRICT=1 adds WCAG 2.2 AA and the best-practice rules (UI review M15). They are off by
+  // default because they report findings that the journeys do not yet fix (for example the
+  // 24 px target size of small icon buttons); the dark-mode journeys run through here too.
+  const strict = process.env.E2E_AXE_STRICT === "1" ? ["wcag22aa", "best-practice"] : [];
   const results = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", ...strict])
     .analyze();
   expect(
     results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`),

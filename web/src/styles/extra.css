@@ -1093,3 +1093,52 @@
   color: var(--text-secondary);
   font-size: var(--text-small);
 }
+
+/* ---------------------------------------------------------------- required marks and steps */
+
+/* A required field: the asterisk is drawn by CSS with empty alternative text, so it is not part of
+ * the accessible name (the field itself carries aria-required). */
+[data-required="true"]::after {
+  content: " *" / "";
+  color: var(--danger);
+  font-weight: 600;
+}
+button.step-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: inherit;
+  cursor: pointer;
+  min-height: 32px;
+}
+button.step-button:hover .step-label {
+  text-decoration: underline;
+}
+.step-todo .step-dot {
+  border-color: var(--border-strong);
+}
+
+/* Scrolling inside a dialog, menu or list does not scroll the page behind it (UI review L6), and
+ * controls respond to a tap at once (no double-tap zoom delay). */
+.dialog,
+.menu,
+.bell-panel,
+.combo-list {
+  overscroll-behavior: contain;
+}
+button,
+a,
+[role="button"],
+[role="tab"],
+[role="option"],
+[role="menuitem"],
+input,
+select,
+summary {
+  touch-action: manipulation;
+}

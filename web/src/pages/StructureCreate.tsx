@@ -16,6 +16,15 @@ import { DepartmentSelect } from "../components/OrgChoice";
 import { EmployeePicker, type PersonRef, type SuggestionGroup } from "../components/EmployeePicker";
 import { PhoneField } from "../components/PhoneField";
 import { Stepper } from "../components/Stepper";
+import { focusFirstError } from "../components/formFocus";
+import {
+  reachableStep,
+  validateBranchBasics,
+  validateBranchLocation,
+  validateDepartmentBasics,
+  validateDepartmentPlacement,
+  type Issues,
+} from "../stepValidation";
 import { useToast } from "../components/Toast";
 import {
   Button,
@@ -41,6 +50,61 @@ function stepOfField(fields: Record<string, number>, error: unknown): number | n
     .map((f) => fields[f])
     .filter((s): s is number => s !== undefined);
   return steps.length ? Math.min(...steps) : null;
+}
+
+/** Shared step handling: which steps are valid, jumping forward only up to the first invalid
+ * one, and moving focus to the first problem (the form's submit already does that for Next). */
+function useSteps(
+  total: number,
+  issuesOf: (step: number) => Issues,
+  setProblem: (issues: Issues) => void,
+) {
+  const [step, setStep] = useState(1);
+  const [reached, setReached] = useState(1);
+  const valid = Array.from({ length: total }, (_, i) => Object.keys(issuesOf(i + 1)).length === 0);
+  const focusSoon = () =>
+    window.setTimeout(() => {
+      const form = document.querySelector("form.form-sections");
+      if (form) focusFirstError(form);
+    }, 60);
+  const moveTo = (target: number) => {
+    setStep(target);
+    setReached((r) => Math.max(r, target));
+  };
+  /** Continue: stays on the step and shows its problems, or moves on. */
+  const next = (): boolean => {
+    const issues = issuesOf(step);
+    setProblem(issues);
+    if (Object.keys(issues).length > 0) return false;
+    moveTo(step + 1);
+    return true;
+  };
+  const goTo = (target: number) => {
+    if (target === step) return;
+    if (target < step) {
+      setProblem({});
+      setStep(target);
+      return;
+    }
+    const dest = reachableStep(target, valid);
+    moveTo(dest);
+    if (dest < target) {
+      setProblem(issuesOf(dest));
+      focusSoon();
+    } else {
+      setProblem({});
+    }
+  };
+  /** Before the final save: the first step that is no longer valid, shown with its problems. */
+  const firstBad = (): boolean => {
+    const bad = valid.findIndex((ok) => !ok);
+    if (bad < 0) return false;
+    moveTo(bad + 1);
+    setProblem(issuesOf(bad + 1));
+    focusSoon();
+    return true;
+  };
+  return { step, setStep, reached, valid, next, goTo, firstBad, focusSoon, moveTo };
 }
 
 function Navigation({
@@ -100,7 +164,6 @@ function DepartmentFlow({ onAnother }: { onAnother: () => void }) {
   const departments = useDepartments();
   const mayTop = canEverywhere(me, "organization.department.manage");
   const mayPickHead = moduleOn(me, "people") && can(me, "people.employee.view");
-  const [step, setStep] = useState(1);
   const [draft, setDraft] = useState({ name: "", code: "", description: "" });
   const [parent, setParent] = useState("");
   const [head, setHead] = useState<PersonRef | null>(null);
@@ -109,6 +172,17 @@ function DepartmentFlow({ onAnother }: { onAnother: () => void }) {
   const [error, setError] = useState<unknown>(null);
   const [created, setCreated] = useState<Department | null>(null);
   const total = 3;
+  const steps = useSteps(
+    total,
+    (n) =>
+      n === 1
+        ? validateDepartmentBasics(draft)
+        : n === 2
+          ? validateDepartmentPlacement(parent)
+          : {},
+    setProblem,
+  );
+  const { step, setStep } = steps;
   const fieldMsg = (field: string) => problem[field] ?? fieldError(error, field);
 
   const parentId = parent === TOP ? "" : parent;
@@ -137,17 +211,11 @@ function DepartmentFlow({ onAnother }: { onAnother: () => void }) {
   );
 
   function next() {
-    const issues: Record<string, string> = {};
-    if (step === 1 && !draft.name.trim()) issues.name = t("departmentNameRequired");
-    if (step === 2 && !parent) issues.parent_id = t("parentRequired");
-    setProblem(issues);
-    if (Object.keys(issues).length === 0) {
-      setError(null);
-      setStep(step + 1);
-    }
+    if (steps.next()) setError(null);
   }
 
   async function submit() {
+    if (steps.firstBad()) return;
     setBusy(true);
     setError(null);
     try {
@@ -168,7 +236,10 @@ function DepartmentFlow({ onAnother }: { onAnother: () => void }) {
     } catch (caught) {
       setError(caught);
       const back = stepOfField(DEPARTMENT_STEP, caught);
-      if (back) setStep(back);
+      if (back) {
+        steps.moveTo(back);
+        steps.focusSoon();
+      }
     }
     setBusy(false);
   }
@@ -204,7 +275,13 @@ function DepartmentFlow({ onAnother }: { onAnother: () => void }) {
       description={t("newDepartmentDescription")}
       back={{ to: "/departments", label: t("departments") }}
     >
-      <Stepper step={step} labels={[t("stepBasics"), t("stepPlacement"), t("stepHeadReview")]} />
+      <Stepper
+        step={step}
+        labels={[t("stepBasics"), t("stepPlacement"), t("stepHeadReview")]}
+        valid={steps.valid}
+        reached={steps.reached}
+        onSelect={steps.goTo}
+      />
       <form
         noValidate
         className="form-sections"
@@ -221,8 +298,16 @@ function DepartmentFlow({ onAnother }: { onAnother: () => void }) {
             <div className="form-grid">
               <TextField
                 label={t("name")}
+                required
                 value={draft.name}
-                onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                onChange={(e) => {
+                  setDraft({ ...draft, name: e.target.value });
+                  setProblem((p) => {
+                    const rest = { ...p };
+                    delete rest.name;
+                    return rest;
+                  });
+                }}
                 error={fieldMsg("name")}
               />
               <TextField
@@ -246,6 +331,7 @@ function DepartmentFlow({ onAnother }: { onAnother: () => void }) {
             <div className="form-grid">
               <DepartmentSelect
                 label={t("parent")}
+                required
                 value={parent}
                 onChange={(value) => {
                   setParent(value);
@@ -325,7 +411,6 @@ function BranchFlow({ onAnother }: { onAnother: () => void }) {
   const toast = useToast();
   const queryClient = useQueryClient();
   const reference = useReferenceData();
-  const [step, setStep] = useState(1);
   const [draft, setDraft] = useState({
     name: "",
     code: "",
@@ -342,19 +427,20 @@ function BranchFlow({ onAnother }: { onAnother: () => void }) {
   const [error, setError] = useState<unknown>(null);
   const [created, setCreated] = useState<Branch | null>(null);
   const total = 2;
+  const steps = useSteps(
+    total,
+    (n) => (n === 1 ? validateBranchBasics(draft) : validateBranchLocation(draft)),
+    setProblem,
+  );
+  const { step, setStep } = steps;
   const fieldMsg = (field: string) => problem[field] ?? fieldError(error, field);
 
   function next() {
-    const issues: Record<string, string> = {};
-    if (!draft.name.trim()) issues.name = t("branchNameRequired");
-    setProblem(issues);
-    if (Object.keys(issues).length === 0) {
-      setError(null);
-      setStep(2);
-    }
+    if (steps.next()) setError(null);
   }
 
   async function submit() {
+    if (steps.firstBad()) return;
     setBusy(true);
     setError(null);
     try {
@@ -374,7 +460,10 @@ function BranchFlow({ onAnother }: { onAnother: () => void }) {
     } catch (caught) {
       setError(caught);
       const back = stepOfField(BRANCH_STEP, caught);
-      if (back) setStep(back);
+      if (back) {
+        steps.moveTo(back);
+        steps.focusSoon();
+      }
     }
     setBusy(false);
   }
@@ -410,7 +499,13 @@ function BranchFlow({ onAnother }: { onAnother: () => void }) {
       description={t("newBranchDescription")}
       back={{ to: "/branches", label: t("branches") }}
     >
-      <Stepper step={step} labels={[t("stepBasics"), t("stepLocation")]} />
+      <Stepper
+        step={step}
+        labels={[t("stepBasics"), t("stepLocation")]}
+        valid={steps.valid}
+        reached={steps.reached}
+        onSelect={steps.goTo}
+      />
       <form
         noValidate
         className="form-sections"
@@ -427,6 +522,7 @@ function BranchFlow({ onAnother }: { onAnother: () => void }) {
             <div className="form-grid">
               <TextField
                 label={t("name")}
+                required
                 value={draft.name}
                 onChange={(e) => setDraft({ ...draft, name: e.target.value })}
                 error={fieldMsg("name")}

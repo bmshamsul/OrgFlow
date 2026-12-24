@@ -35,6 +35,13 @@ import { call, errorText, fieldErrors, stepOfError, useLoad, type Outcome } from
 import { departmentOptions, useDepartments } from "./data";
 import { adminAccess } from "./permissions";
 import { PersonPicker, type PersonRef, type Suggestion } from "./PersonPicker";
+import { useSteps } from "./steps";
+import {
+  validateBranchBasics,
+  validateBranchLocation,
+  validateDepartmentBasics,
+  validateDepartmentPlacement,
+} from "./stepValidation";
 import { TOP_LEVEL } from "./QuickCreate";
 
 const DEPARTMENT_STEP: Record<number, string[]> = {
@@ -70,12 +77,22 @@ function DepartmentFlow({
   const { me } = useSession();
   const access = adminAccess(me);
   const departments = useDepartments();
-  const [step, setStep] = useState(1);
   const [draft, setDraft] = useState({ name: "", code: "", description: "" });
   const [parent, setParent] = useState(presetParent);
   const [head, setHead] = useState<PersonRef | null>(null);
   const [pickParent, setPickParent] = useState(false);
   const [problem, setProblem] = useState<Record<string, string>>({});
+  const steps = useSteps(
+    3,
+    (n) =>
+      n === 1
+        ? validateDepartmentBasics(draft)
+        : n === 2
+          ? validateDepartmentPlacement(parent)
+          : {},
+    setProblem,
+  );
+  const { step, setStep } = steps;
   const [failure, setFailure] = useState<Outcome<unknown> | null>(null);
   const [busy, setBusy] = useState(false);
   const [created, setCreated] = useState<Department | null>(null);
@@ -113,17 +130,11 @@ function DepartmentFlow({
   }));
 
   function next() {
-    const issues: Record<string, string> = {};
-    if (step === 1 && !draft.name.trim()) issues.name = t("departmentNameRequired");
-    if (step === 2 && !parent) issues.parent_id = t("parentRequired");
-    setProblem(issues);
-    if (Object.keys(issues).length === 0) {
-      setFailure(null);
-      setStep(step + 1);
-    }
+    if (steps.next()) setFailure(null);
   }
 
   async function submit() {
+    if (steps.firstBad()) return;
     setBusy(true);
     setFailure(null);
     const result = await call(
@@ -144,7 +155,7 @@ function DepartmentFlow({
     } else {
       setFailure(result);
       const back = stepOfError(result, DEPARTMENT_STEP);
-      if (back) setStep(back);
+      if (back) steps.moveTo(back);
     }
   }
 
@@ -179,7 +190,13 @@ function DepartmentFlow({
 
   return (
     <Screen testID="department-create">
-      <Stepper step={step} labels={[t("stepBasics"), t("stepPlacement"), t("stepHeadReview")]} />
+      <Stepper
+        step={step}
+        labels={[t("stepBasics"), t("stepPlacement"), t("stepHeadReview")]}
+        valid={steps.valid}
+        reached={steps.reached}
+        onSelect={steps.goTo}
+      />
       {failure && !failure.ok && Object.keys(fields).length === 0 ? (
         <ErrorText testID="create-error">{errorText(failure)}</ErrorText>
       ) : null}
@@ -188,8 +205,16 @@ function DepartmentFlow({
           <View style={styles.form}>
             <TextField
               label={t("name")}
+              required
               value={draft.name}
-              onChangeText={(v) => setDraft({ ...draft, name: v })}
+              onChangeText={(v) => {
+                setDraft({ ...draft, name: v });
+                setProblem((p) => {
+                  const rest = { ...p };
+                  delete rest.name;
+                  return rest;
+                });
+              }}
               autoCapitalize="words"
               error={fieldMsg("name")}
               testID="dept-name"
@@ -217,6 +242,7 @@ function DepartmentFlow({
           <View style={styles.form}>
             <PickerField
               label={t("parentDepartment")}
+              required
               value={options.find((o) => o.key === parent)?.label}
               placeholder={t("selectDepartment")}
               helper={t("parentHelp")}
@@ -301,7 +327,6 @@ function BranchFlow({ onAnother }: { onAnother: () => void }) {
   const { me } = useSession();
   const access = adminAccess(me);
   const reference = useReferenceData();
-  const [step, setStep] = useState(1);
   const [draft, setDraft] = useState({
     name: "",
     code: "",
@@ -317,22 +342,31 @@ function BranchFlow({ onAnother }: { onAnother: () => void }) {
   const [busy, setBusy] = useState(false);
   const [created, setCreated] = useState<Branch | null>(null);
   const [message, setMessage] = useState("");
+  const steps = useSteps(
+    2,
+    (n) => (n === 1 ? validateBranchBasics(draft) : validateBranchLocation(draft)),
+    setProblem,
+  );
+  const { step, setStep } = steps;
   const fields = fieldErrors(failure);
   const fieldMsg = (field: string) => problem[field] ?? fields[field];
   const countries = (reference?.countries ?? []).map((c) => ({ key: c.code, label: c.name }));
-  const set = (key: keyof typeof draft, value: string) => setDraft((d) => ({ ...d, [key]: value }));
+  const set = (key: keyof typeof draft, value: string) => {
+    setDraft((d) => ({ ...d, [key]: value }));
+    setProblem((p) => {
+      if (!(key in p)) return p;
+      const rest = { ...p };
+      delete rest[key];
+      return rest;
+    });
+  };
 
   function next() {
-    const issues: Record<string, string> = {};
-    if (!draft.name.trim()) issues.name = t("branchNameRequired");
-    setProblem(issues);
-    if (Object.keys(issues).length === 0) {
-      setFailure(null);
-      setStep(2);
-    }
+    if (steps.next()) setFailure(null);
   }
 
   async function submit() {
+    if (steps.firstBad()) return;
     setBusy(true);
     setFailure(null);
     const result = await call(
@@ -352,7 +386,7 @@ function BranchFlow({ onAnother }: { onAnother: () => void }) {
     } else {
       setFailure(result);
       const back = stepOfError(result, BRANCH_STEP);
-      if (back) setStep(back);
+      if (back) steps.moveTo(back);
     }
   }
 
@@ -385,7 +419,13 @@ function BranchFlow({ onAnother }: { onAnother: () => void }) {
 
   return (
     <Screen testID="branch-create">
-      <Stepper step={step} labels={[t("stepBasics"), t("stepLocation")]} />
+      <Stepper
+        step={step}
+        labels={[t("stepBasics"), t("stepLocation")]}
+        valid={steps.valid}
+        reached={steps.reached}
+        onSelect={steps.goTo}
+      />
       {failure && !failure.ok && Object.keys(fields).length === 0 ? (
         <ErrorText testID="create-error">{errorText(failure)}</ErrorText>
       ) : null}
@@ -394,6 +434,7 @@ function BranchFlow({ onAnother }: { onAnother: () => void }) {
           <View style={styles.form}>
             <TextField
               label={t("name")}
+              required
               value={draft.name}
               onChangeText={(v) => set("name", v)}
               autoCapitalize="words"

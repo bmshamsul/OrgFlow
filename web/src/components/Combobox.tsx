@@ -37,6 +37,9 @@ export type ComboOption = {
   disabled?: boolean;
 };
 
+/** Rows drawn at once; a longer list says so and asks for more typing. */
+const MAX_ROWS = 100;
+
 const fold = (text: string) =>
   text
     .toLowerCase()
@@ -71,6 +74,8 @@ type Props = {
   hint?: string;
   error?: string;
   clearable?: boolean;
+  /** The field must be filled in before the form can go on (marks the label, sets aria-required). */
+  required?: boolean;
   disabled?: boolean;
   loading?: boolean;
   id?: string;
@@ -98,6 +103,7 @@ export function Combobox({
   hint,
   error,
   clearable = false,
+  required = false,
   disabled = false,
   loading = false,
   id,
@@ -239,9 +245,11 @@ export function Combobox({
   }
 
   // Group headers appear when the group changes between neighbouring rows.
+  // Long lists (every time zone, every country) render the first rows only; typing narrows them.
+  const rendered = Math.min(shown.length, Math.max(MAX_ROWS, active + 1));
   const rows: { option: ComboOption; index: number; header?: string }[] = [];
   let lastGroup: string | undefined;
-  shown.forEach((option, index) => {
+  shown.slice(0, rendered).forEach((option, index) => {
     const header = option.group && option.group !== lastGroup ? option.group : undefined;
     lastGroup = option.group;
     rows.push({ option, index, header });
@@ -253,7 +261,11 @@ export function Combobox({
 
   return (
     <div className={`field combobox${className ? ` ${className}` : ""}`}>
-      <label htmlFor={inputId} className={hideLabel ? "sr-only" : undefined}>
+      <label
+        htmlFor={inputId}
+        className={hideLabel ? "sr-only" : undefined}
+        data-required={required && !hideLabel ? "true" : undefined}
+      >
         {label}
       </label>
       <div className="combo-control" ref={wrap}>
@@ -267,6 +279,7 @@ export function Combobox({
           aria-autocomplete="list"
           aria-activedescendant={open && shown[active] ? `${generated}-opt-${active}` : undefined}
           aria-invalid={error ? true : undefined}
+          aria-required={required || undefined}
           aria-describedby={describedBy || undefined}
           autoComplete="off"
           spellCheck={false}
@@ -363,6 +376,11 @@ export function Combobox({
               </div>
             </div>
           ))}
+          {rendered < shown.length ? (
+            <div role="presentation" className="combo-empty">
+              {t("comboKeepTyping", { shown: rendered, count: shown.length })}
+            </div>
+          ) : null}
           {shown.length === 0 ? (
             <div role="presentation" className="combo-empty">
               {loading ? t("loadingOptions") : (emptyText ?? t("noOptions"))}

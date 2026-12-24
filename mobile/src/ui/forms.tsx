@@ -12,7 +12,7 @@ import { longDay } from "../format";
 import type { ReferenceData } from "@orgflow/api-client";
 import { t } from "../strings";
 import { fonts, radius, space, touch, useTheme } from "../theme";
-import { Button } from "./controls";
+import { Button, FieldLabel } from "./controls";
 import { Picker, type PickerOption } from "./Picker";
 import { Txt } from "./text";
 
@@ -25,6 +25,7 @@ export function PickerField({
   error,
   helper,
   disabled = false,
+  required = false,
   testID,
 }: {
   label: string;
@@ -34,18 +35,18 @@ export function PickerField({
   error?: string;
   helper?: string;
   disabled?: boolean;
+  required?: boolean;
   testID?: string;
 }) {
   const theme = useTheme();
   const shown = value || placeholder || t("choose");
   return (
     <View style={styles.field}>
-      <Txt variant="label" tone="secondary">
-        {label}
-      </Txt>
+      <FieldLabel label={label} required={required} />
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${value || placeholder || t("choose")}`}
+        accessibilityHint={required ? t("requiredWord") : undefined}
         accessibilityState={{ disabled }}
         disabled={disabled}
         onPress={onPress}
@@ -83,43 +84,78 @@ export function PickerField({
   );
 }
 
-/** Step indicator: numbered circles with the name of the current step. */
-export function Stepper({ step, labels }: { step: number; labels: string[] }) {
+/**
+ * Step indicator: numbered circles with the name of the current step. ``valid`` says which steps
+ * are complete (a check shows only for a reached, valid step). With ``onSelect`` the circles are
+ * buttons; the form decides which jumps are allowed (up to the first invalid step).
+ */
+export function Stepper({
+  step,
+  labels,
+  valid,
+  reached,
+  onSelect,
+}: {
+  step: number;
+  labels: string[];
+  valid?: boolean[];
+  reached?: number;
+  onSelect?: (step: number) => void;
+}) {
   const theme = useTheme();
   return (
     <View
       style={styles.stepper}
-      accessible
-      accessibilityLabel={t("stepOf", { step, total: labels.length })}
+      accessible={onSelect ? undefined : true}
+      accessibilityLabel={onSelect ? undefined : t("stepOf", { step, total: labels.length })}
       testID="stepper"
     >
       <View style={styles.stepRow}>
         {labels.map((label, index) => {
           const number = index + 1;
-          const done = number < step;
           const current = number === step;
+          const done =
+            !current &&
+            number <= (reached ?? step) &&
+            (valid ? valid[index] === true : number < step);
+          const dot = (
+            <View
+              style={[
+                styles.stepDot,
+                {
+                  backgroundColor: done || current ? theme.primary : theme.surface,
+                  borderColor: done || current ? theme.primary : theme.borderStrong,
+                },
+              ]}
+            >
+              {done ? (
+                <Check size={14} strokeWidth={2.5} color={theme.onPrimary} />
+              ) : (
+                <Txt
+                  variant="caption"
+                  style={{ color: current ? theme.onPrimary : theme.textSecondary }}
+                >
+                  {String(number)}
+                </Txt>
+              )}
+            </View>
+          );
           return (
             <View key={label} style={styles.stepItem}>
-              <View
-                style={[
-                  styles.stepDot,
-                  {
-                    backgroundColor: done || current ? theme.primary : theme.surface,
-                    borderColor: done || current ? theme.primary : theme.borderStrong,
-                  },
-                ]}
-              >
-                {done ? (
-                  <Check size={14} strokeWidth={2.5} color={theme.onPrimary} />
-                ) : (
-                  <Txt
-                    variant="caption"
-                    style={{ color: current ? theme.onPrimary : theme.textSecondary }}
-                  >
-                    {String(number)}
-                  </Txt>
-                )}
-              </View>
+              {onSelect ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`${t("stepGoTo", { step: number, name: label })}${done ? `, ${t("stepComplete")}` : ""}`}
+                  accessibilityState={{ selected: current }}
+                  hitSlop={10}
+                  onPress={() => onSelect(number)}
+                  testID={`step-dot-${number}`}
+                >
+                  {dot}
+                </Pressable>
+              ) : (
+                dot
+              )}
               {index < labels.length - 1 ? (
                 <View
                   style={[
@@ -338,6 +374,7 @@ export function PhoneField({
   defaultCountry,
   error,
   helper,
+  required = false,
   testID,
 }: {
   label: string;
@@ -348,6 +385,7 @@ export function PhoneField({
   defaultCountry?: string;
   error?: string;
   helper?: string;
+  required?: boolean;
   testID?: string;
 }) {
   const theme = useTheme();
@@ -403,9 +441,7 @@ export function PhoneField({
 
   return (
     <View style={styles.field}>
-      <Txt variant="label" tone="secondary">
-        {label}
-      </Txt>
+      <FieldLabel label={label} required={required} />
       <View style={styles.phoneRow}>
         <Pressable
           accessibilityRole="button"

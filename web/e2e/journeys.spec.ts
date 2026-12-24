@@ -114,12 +114,28 @@ test("directory search, filters and detail", async ({ page }) => {
 test("create an employee in three steps", async ({ page }) => {
   await signInOk(page, OPERATOR);
   const title = `QA lead ${run}`;
-  const fillEmployee = async (first: string, last: string) => {
+  const fillEmployee = async (first: string, last: string, checkSteps = false) => {
     await page.goto("/employees/new");
     await expect(page.getByRole("list", { name: "Steps" }).getByRole("listitem")).toHaveCount(3);
+    if (checkSteps) {
+      // Step 1 is empty: Continue names what is missing, stays and focuses the first field.
+      await page.getByRole("button", { name: "Continue" }).click();
+      await expect(page.getByText("Enter a first name.")).toBeVisible();
+      await expect(page.getByText("Step 1 of 3")).toBeVisible();
+      await expect(page.getByLabel("First name")).toBeFocused();
+      await expect(page.getByLabel("First name")).toHaveAttribute("aria-required", "true");
+    }
     await page.getByLabel("First name").fill(first);
     await page.getByLabel("Last name").fill(last);
     await page.getByRole("button", { name: "Continue" }).click();
+    if (checkSteps) {
+      // Step 2 needs a branch and a department.
+      await expect(page.getByText("Step 2 of 3")).toBeVisible();
+      await page.getByRole("button", { name: "Continue" }).click();
+      await expect(page.getByText("Choose a branch.")).toBeVisible();
+      await expect(page.getByText("Choose a department.")).toBeVisible();
+      await expect(page.getByText("Step 2 of 3")).toBeVisible();
+    }
     await pick(page, "Branch");
     await pick(page, "Department");
   };
@@ -136,12 +152,15 @@ test("create an employee in three steps", async ({ page }) => {
   };
 
   // First employee: the code is automatic and the job title is new to the organization.
-  await fillEmployee("Journey", `Tester ${run}`);
+  await fillEmployee("Journey", `Tester ${run}`, true);
   const first = await nextCode();
   await pick(page, "Job title", `Add "${title}" as a new job title`, title);
   await expect(page.getByRole("combobox", { name: "Job title" })).toHaveValue(title);
   await expectAccessible(page);
   await save();
+  // The save succeeds without any error after the steps were checked one by one.
+  await expect(page.getByText(`Journey Tester ${run} was added`)).toBeVisible();
+  await expect(page.locator(".banner-error")).toHaveCount(0);
   await page.getByRole("link", { name: "Open profile" }).click();
   await expect(page.getByRole("heading", { name: `Journey Tester ${run}` })).toBeVisible();
   await page.getByRole("tab", { name: "Job" }).click();
@@ -167,9 +186,11 @@ test("create an employee in three steps", async ({ page }) => {
   await fillEmployee("Again", "Duplicate");
   await page.getByRole("button", { name: "Enter a code myself" }).click();
   await page.getByLabel("Employee code").fill(first);
-  await save();
-  await expect(page.getByRole("alert").first()).toBeVisible();
-  await expect(page.getByLabel("Employee code")).toBeVisible();
+  // Continue looks the code up: step 2 stays open and names the field.
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByText("This employee code is already in use.")).toBeVisible();
+  await expect(page.getByText("Step 2 of 3")).toBeVisible();
+  await expect(page.getByLabel("Employee code")).toBeFocused();
 });
 
 test("add an employee with access, then sign in as the new user", async ({
@@ -517,7 +538,7 @@ test("create an access level and give it to a user with an access target", async
   await pick(row, "Department");
   await row.locator('button[type="submit"]').click();
   await expect(row.getByText(/Department:/)).toBeVisible();
-  await pick(page, "What to check", "See employees");
+  await pick(page, "What to check", "See employees", "See employees");
   await expect(page.getByRole("status").filter({ hasText: /department/i })).toBeVisible();
 });
 
