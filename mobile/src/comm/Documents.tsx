@@ -25,6 +25,7 @@ import {
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
+import { useParamSearch } from "../paramState";
 import { FormSheet } from "../admin/QuickCreate";
 import { call, errorText, fieldErrors, useLoad } from "../admin/api";
 import {
@@ -557,7 +558,7 @@ function SearchResults({ q }: { q: string }) {
 export function DocumentsHome() {
   const { me } = useSession();
   const access = commAccess(me);
-  const [typed, setTyped] = useState("");
+  const [typed, setTyped] = useParamSearch("q");
   const q = useSettled(typed);
   const folders = useLoad<FolderRow[]>(() => loadFolders(null), "folders:root");
   useRefreshOnFocus(folders.reload);
@@ -603,6 +604,11 @@ export function DocumentsHome() {
               title={t("cmNoFolders")}
               body={t("cmNoFoldersBody")}
               testID="folders-empty"
+              action={
+                access.folderCreate
+                  ? { label: t("cmNewFolder"), onPress: () => setCreating(true) }
+                  : undefined
+              }
             />
           ) : (
             <ListGroup>
@@ -764,6 +770,11 @@ export function FolderScreen() {
             icon={FileIcon}
             empty={t("cmNoDocuments")}
             emptyBody={f.can_upload ? t("cmNoDocumentsUpload") : undefined}
+            emptyAction={
+              f.can_upload
+                ? { label: t("cmUploadDocument"), onPress: () => setSheet("upload") }
+                : undefined
+            }
             testID="folder-documents"
           >
             {(rows) => (

@@ -38,7 +38,7 @@ export type ComboOption = {
 };
 
 /** Rows drawn at once; a longer list says so and asks for more typing. */
-const MAX_ROWS = 100;
+const MAX_ROWS = 50;
 
 const fold = (text: string) =>
   text
@@ -378,7 +378,11 @@ export function Combobox({
           ))}
           {rendered < shown.length ? (
             <div role="presentation" className="combo-empty">
-              {t("comboKeepTyping", { shown: rendered, count: shown.length })}
+              {t("comboKeepTyping", {
+                shown: rendered,
+                count: shown.length,
+                more: shown.length - rendered,
+              })}
             </div>
           ) : null}
           {shown.length === 0 ? (

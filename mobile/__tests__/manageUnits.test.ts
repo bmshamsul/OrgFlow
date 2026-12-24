@@ -13,7 +13,15 @@ import {
   targetsOf,
   toGrants,
 } from "../src/admin/access";
-import { auditSentence, dayLabel, fieldChanges, humanize } from "../src/admin/auditFormat";
+import {
+  auditSentence,
+  dayLabel,
+  fieldChanges,
+  formatDateTime,
+  formatTime,
+  humanize,
+  setDisplayZone,
+} from "../src/admin/auditFormat";
 import { timezoneChoices } from "../src/admin/refOptions";
 import { baseEn } from "../src/strings";
 import { accessEn } from "../src/strings.access";
@@ -176,5 +184,19 @@ describe("time zones", () => {
       "Europe/London",
       "Other/UTC",
     ]);
+  });
+});
+
+describe("audit times follow the organization's zone (L11)", () => {
+  const instant = "2026-12-24T22:00:00Z"; // 04:00 on the 25th in Dhaka, 14:00 on the 24th in Los Angeles
+  it("shows the time and day in the set zone", () => {
+    setDisplayZone("Asia/Dhaka");
+    expect(formatTime(instant)).toBe("04:00");
+    expect(formatDateTime(instant)).toBe("25 Dec 2026, 04:00");
+    expect(dayLabel(instant, new Date("2026-12-25T01:00:00Z"))).toBe("Today");
+    setDisplayZone("America/Los_Angeles");
+    expect(formatTime(instant)).toBe("14:00");
+    expect(formatDateTime(instant)).toBe("24 Dec 2026, 14:00");
+    setDisplayZone(undefined);
   });
 });

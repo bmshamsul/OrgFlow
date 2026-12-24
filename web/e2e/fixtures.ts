@@ -76,8 +76,9 @@ export async function signedInPage(
 }
 
 export async function expectAccessible(page: Page): Promise<void> {
-  // Playwright's Firefox build crashes inside the axe script (seen with @axe-core/playwright 4.14.1
-  // and Playwright 1.65.2); the accessibility checks run in Chromium and WebKit instead.
+  // Playwright's Firefox build still crashes inside the axe script on the app's pages ("Page
+  // crashed" in frame.evaluate, rechecked 2026-12-24 with Playwright 1.65 and @axe-core/playwright
+  // 4.14; a bare test page does not crash). The checks run in Chromium and WebKit instead.
   if (page.context().browser()?.browserType().name() === "firefox") return;
   // A toast fades in over 200 ms and axe would measure its colours mid-fade: let finite animations end.
   await page.waitForFunction(() =>
@@ -86,16 +87,34 @@ export async function expectAccessible(page: Page): Promise<void> {
       .filter((a) => a.effect?.getTiming().iterations !== Infinity)
       .every((a) => a.playState !== "running"),
   );
-  // E2E_AXE_STRICT=1 adds WCAG 2.2 AA and the best-practice rules (UI review M15). They are off by
-  // default because they report findings that the journeys do not yet fix (for example the
-  // 24 px target size of small icon buttons); the dark-mode journeys run through here too.
-  const strict = process.env.E2E_AXE_STRICT === "1" ? ["wcag22aa", "best-practice"] : [];
+  // The target-size rule counts a control as "obscured" when the page is scrolled so that the sticky
+  // top bar covers part of it; that is scrolling, not a small target. Check from the top of the page
+  // (axe still reads everything below the fold).
+  await page.evaluate(() => window.scrollTo(0, 0));
+  // WCAG 2.2 AA is always on (UI review M15; it adds the 24 px target size rule). E2E_AXE_STRICT=1
+  // adds the best-practice rules on top.
+  const strict = process.env.E2E_AXE_STRICT === "1" ? ["best-practice"] : [];
   const results = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21aa", ...strict])
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa", ...strict])
     .analyze();
-  expect(
-    results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`),
-  ).toEqual([]);
+  const found = results.violations.map(
+    (v) =>
+      `${v.id}: ${v.nodes.map((n) => `${n.target.join(" ")} (${n.failureSummary ?? ""})`).join(", ")}`,
+  );
+  // E2E_AXE_COLLECT=<file> writes every finding there and does not fail: used once to list what a
+  // new rule set reports across all journeys before fixing it.
+  const collect = process.env.E2E_AXE_COLLECT;
+  if (collect) {
+    const { appendFileSync } = await import("node:fs");
+    for (const v of results.violations)
+      for (const n of v.nodes)
+        appendFileSync(
+          collect,
+          `${JSON.stringify({ url: new URL(page.url()).pathname, id: v.id, target: n.target.join(" "), html: n.html.slice(0, 160), why: n.failureSummary })}\n`,
+        );
+    return;
+  }
+  expect(found).toEqual([]);
 }
 
 /** Opens the drawer first when the layout is narrow. */

@@ -269,7 +269,7 @@ export function TeamAdvances() {
   const { me } = useSession();
   const [status, setStatus] = useState("");
   const [overdue, setOverdue] = useState(false);
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useQueryPage("team.");
   const allowed = on && can(me, "finance.advance.view");
   const list = useQuery({
     enabled: allowed,

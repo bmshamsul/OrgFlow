@@ -209,4 +209,56 @@ describe("combobox (M6)", () => {
     fireEvent.change(input, { target: { value: "zzz" } });
     expect(screen.getByRole("status").textContent).toBe("0 matches");
   });
+  it("draws at most 50 options and says how many more there are (M13)", () => {
+    const many: ComboOption[] = Array.from({ length: 120 }, (_, n) => ({
+      value: `v${n}`,
+      label: `Zone ${n}`,
+    }));
+    render(<Combobox label="Zone" options={many} value="" onChange={() => {}} />);
+    const input = screen.getByRole("combobox", { name: "Zone" });
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(screen.getAllByRole("option")).toHaveLength(50);
+    expect(screen.getByText("Keep typing to narrow the list (70 more).")).toBeTruthy();
+    fireEvent.change(input, { target: { value: "Zone 11" } });
+    expect(screen.queryByText(/Keep typing/)).toBeNull();
+  });
+});
+
+describe("number fields (L4)", () => {
+  function Amount({ max }: { max?: number }) {
+    const [value, setValue] = useState("");
+    return (
+      <TextField
+        label="Amount"
+        type="number"
+        min="0"
+        max={max}
+        step="0.01"
+        value={value}
+        onChange={(event) => setValue(event.target.value)}
+      />
+    );
+  }
+  it("is a text field with a decimal keyboard that refuses letters, e and a minus sign", () => {
+    render(<Amount />);
+    const input = screen.getByRole("textbox", { name: "Amount" }) as HTMLInputElement;
+    expect(input.type).toBe("text");
+    expect(input.inputMode).toBe("decimal");
+    fireEvent.change(input, { target: { value: "12.5" } });
+    expect(input.value).toBe("12.5");
+    fireEvent.change(input, { target: { value: "12.5e3" } });
+    expect(input.value).toBe("12.5");
+    fireEvent.change(input, { target: { value: "-3" } });
+    expect(input.value).toBe("12.5");
+    const prevented = !fireEvent.keyDown(input, { key: "e" });
+    expect(prevented).toBe(true);
+  });
+  it("says what is wrong with a number out of range after the person leaves the field", () => {
+    render(<Amount max={100} />);
+    const input = screen.getByRole("textbox", { name: "Amount" });
+    fireEvent.change(input, { target: { value: "250" } });
+    expect(screen.queryByText("Enter a number from 0 to 100.")).toBeNull();
+    fireEvent.blur(input);
+    expect(screen.getByText("Enter a number from 0 to 100.")).toBeTruthy();
+  });
 });

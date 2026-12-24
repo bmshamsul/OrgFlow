@@ -223,6 +223,7 @@ const base = {
   // dashboard, org chart, pickers, department and branch pages (revision 2)
   close: "Close",
   noMatches: "No matches.",
+  keepTyping: "Keep typing to narrow the list ({more} more).",
   allDepartments: "All departments",
   allBranches: "All branches",
   searchDepartments: "Search departments",

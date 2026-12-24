@@ -1,55 +1,82 @@
-/** Names for the ids in audit entries and login events, from lists the user may already load. */
-import { employeesList, usersList, type Employee, type User } from "@orgflow/api-client";
-import { useMemo } from "react";
+/** Names for the ids in audit entries and login events. Only the ids on screen are looked up, one
+ * request each, never a preload of the whole directory (UI review M14). */
+import { employeesGet, usersGet, type User } from "@orgflow/api-client";
+import { useEffect, useMemo, useState } from "react";
 
-import { call, useLoad, type Loaded } from "./api";
+import { call } from "./api";
 import { useBranches, useDepartments } from "./data";
 
-/** 20 pages of 100: names for up to 2,000 people or accounts. Beyond that the audit log shows
- * "Some user" for an account and the raw value for a person (UI review M14). */
-const MAX_PAGES = 20;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** At most this many lookups per screen, so a long feed cannot start hundreds of requests. */
+const MAX_LOOKUPS = 60;
 
-/** Accounts by id, so entries can say who acted (only for holders of accounts.user.view). */
-export function useAccountDirectory(enabled: boolean): Loaded<Map<string, User>> {
-  return useLoad(
-    async () => {
-      const rows: User[] = [];
-      for (let page = 1; page <= MAX_PAGES; page += 1) {
-        const result = await call(usersList({ query: { page, page_size: 100 } }));
-        if (!result.ok) return result;
-        rows.push(...result.data.results);
-        if (rows.length >= result.data.count || result.data.results.length === 0) break;
-      }
-      return { ok: true as const, data: new Map(rows.map((u) => [u.id, u] as const)) };
-    },
-    "users-directory",
-    enabled,
-  );
+/** Ids worth a lookup. Values that are known to be ids (``known``) are taken as they are; for any
+ * other value (a changed field) only a UUID counts. */
+export function idsIn(values: Iterable<unknown>, known = false): string[] {
+  const found = new Set<string>();
+  for (const v of values) {
+    if (typeof v === "string" && v && (known || UUID.test(v))) found.add(v);
+  }
+  return [...found];
 }
 
-/** Department, branch and employee names by id. Employees are loaded only when ``people`` is true. */
-export function useKnownNames(people: boolean): Map<string, string> {
+/** Looks up ids it has not seen; a failed lookup is remembered as missing and not repeated. */
+function useById<T>(ids: string[], enabled: boolean, fetchOne: (id: string) => Promise<T | null>) {
+  const [known, setKnown] = useState<Map<string, T | null>>(new Map());
+  const key = ids.join(",");
+  useEffect(() => {
+    if (!enabled) return undefined;
+    const missing = ids.filter((id) => !known.has(id)).slice(0, MAX_LOOKUPS);
+    if (missing.length === 0) return undefined;
+    let active = true;
+    void Promise.all(missing.map(async (id) => [id, await fetchOne(id)] as const)).then((rows) => {
+      if (!active) return;
+      setKnown((previous) => {
+        const next = new Map(previous);
+        for (const [id, value] of rows) next.set(id, value);
+        return next;
+      });
+    });
+    return () => {
+      active = false;
+    };
+    // `ids` is represented by `key`; `known` only grows from this effect.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, enabled]);
+  return known;
+}
+
+/** Accounts by id, so entries can say who acted (only for holders of accounts.user.view). */
+export function useAccountDirectory(
+  enabled: boolean,
+  ids: string[],
+): { data: Map<string, User> | null } {
+  const known = useById<User>(ids, enabled, async (id) => {
+    const result = await call(usersGet({ path: { user_id: id } }));
+    return result.ok ? result.data : null;
+  });
+  return useMemo(() => {
+    if (!enabled) return { data: null };
+    const map = new Map<string, User>();
+    for (const [id, user] of known) if (user) map.set(id, user);
+    return { data: map };
+  }, [known, enabled]);
+}
+
+/** Department, branch and employee names by id. People are looked up only when ``people`` is true
+ * and only for the ids given. */
+export function useKnownNames(people: boolean, ids: string[]): Map<string, string> {
   const departments = useDepartments(true);
   const branches = useBranches(true);
-  const employees = useLoad(
-    async () => {
-      const rows: Employee[] = [];
-      for (let page = 1; page <= MAX_PAGES; page += 1) {
-        const result = await call(employeesList({ query: { page, page_size: 100 } }));
-        if (!result.ok) return result;
-        rows.push(...result.data.results);
-        if (rows.length >= result.data.count || result.data.results.length === 0) break;
-      }
-      return { ok: true as const, data: rows };
-    },
-    "employees-directory",
-    people,
-  );
+  const known = useById<string>(ids, people, async (id) => {
+    const result = await call(employeesGet({ path: { employee_id: id } }));
+    return result.ok ? result.data.full_name : null;
+  });
   return useMemo(() => {
     const map = new Map<string, string>();
     for (const d of departments.data ?? []) map.set(d.id, d.name);
     for (const b of branches.data ?? []) map.set(b.id, b.name);
-    for (const e of employees.data ?? []) map.set(e.id, e.full_name);
+    for (const [id, name] of known) if (name) map.set(id, name);
     return map;
-  }, [departments.data, branches.data, employees.data]);
+  }, [departments.data, branches.data, known]);
 }

@@ -1128,6 +1128,7 @@ button.step-button:hover .step-label {
 .dialog,
 .menu,
 .bell-panel,
+.sidebar,
 .combo-list {
   overscroll-behavior: contain;
 }
@@ -1141,4 +1142,13 @@ input,
 select,
 summary {
   touch-action: manipulation;
+}
+
+/* The action column of a wide table stays in view while the rest scrolls sideways, so its button is
+ * never clipped (WCAG 2.5.8 target size, UI review M15). */
+.data-table .sticky-end {
+  position: sticky;
+  right: 0;
+  background: var(--surface);
+  box-shadow: -1px 0 0 var(--border);
 }

@@ -1,6 +1,7 @@
 import { authPasswordResetRequest } from "@orgflow/api-client";
 import { Info, MailCheck, WifiOff } from "lucide-react-native";
-import { useState } from "react";
+import { useRef, useState, type ComponentRef } from "react";
+import type { TextInput } from "react-native";
 
 import { messageForCode } from "../src/messages";
 import { useSession, useSessionManager } from "../src/SessionContext";
@@ -27,6 +28,7 @@ export default function Login() {
   const [useRecovery, setUseRecovery] = useState(false);
   const [tried, setTried] = useState(false);
   const [triedFactor, setTriedFactor] = useState(false);
+  const passwordField = useRef<ComponentRef<typeof TextInput> | null>(null);
 
   async function submit() {
     setTried(true);
@@ -93,6 +95,7 @@ export default function Login() {
           maxLength={useRecovery ? 20 : 7}
           error={triedFactor && !factor.trim() ? t("enterCode") : undefined}
           testID="two-step-factor"
+          returnKeyType="go"
           onSubmitEditing={() => void verify()}
         />
         <ErrorText>{error}</ErrorText>
@@ -146,6 +149,9 @@ export default function Login() {
         autoCapitalize="none"
         keyboardType="email-address"
         autoComplete="email"
+        returnKeyType="next"
+        submitBehavior="submit"
+        onSubmitEditing={() => passwordField.current?.focus()}
         error={tried && !email.trim() ? t("enterEmail") : undefined}
         testID="email"
       />
@@ -155,6 +161,8 @@ export default function Login() {
         onChangeText={setPassword}
         secureTextEntry
         autoComplete="current-password"
+        returnKeyType="go"
+        inputRef={passwordField}
         error={tried && !password ? t("enterPassword") : undefined}
         testID="password"
         onSubmitEditing={() => void submit()}

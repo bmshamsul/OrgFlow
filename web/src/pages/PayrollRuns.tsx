@@ -315,18 +315,21 @@ function LineDetail({ line, currency }: { line: PayLine; currency: string }) {
 }
 
 function LinesPanel({ run }: { run: PayRun }) {
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useQueryPage("lines.");
   const [text, setText] = useState("");
   const [q, setQ] = useState("");
   const [onlyWarnings, setOnlyWarnings] = useState(false);
   const [open, setOpen] = useState<PayLine | null>(null);
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      setQ(text.trim());
-      setPage(1);
+      // Only a changed search goes back to page 1; the page of a shared link stays (M10).
+      if (text.trim() !== q) {
+        setQ(text.trim());
+        setPage(1);
+      }
     }, 250);
     return () => window.clearTimeout(timer);
-  }, [text]);
+  }, [text, q, setPage]);
   const lines = useQuery({
     enabled: run.status === "calculated" || run.status === "finalized",
     queryKey: ["payroll", "run-lines", run.id, page, q, onlyWarnings, run.calculated_at],
@@ -398,7 +401,7 @@ function LinesPanel({ run }: { run: PayRun }) {
                     {t("payDaysPaid")}
                   </th>
                   <th scope="col">{t("paySources")}</th>
-                  <th scope="col">
+                  <th scope="col" className="sticky-end">
                     <span className="sr-only">{t("actions")}</span>
                   </th>
                 </tr>
@@ -422,7 +425,7 @@ function LinesPanel({ run }: { run: PayRun }) {
                     <td>
                       <InputSources sources={line.inputs.sources} />
                     </td>
-                    <td className="cell-end">
+                    <td className="cell-end sticky-end">
                       <Button
                         aria-label={t("payDetailsOf", { name: line.employee.full_name })}
                         onClick={() => setOpen(line)}

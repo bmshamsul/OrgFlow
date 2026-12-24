@@ -20,6 +20,7 @@ import { FileText, Plus, Receipt } from "lucide-react-native";
 import { useCallback, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
+import { useParamSearch, useParamState } from "../paramState";
 import { FormSheet } from "../admin/QuickCreate";
 import { errorText, fieldErrors, useLoad, type Outcome } from "../admin/api";
 import { longDay } from "../format";
@@ -90,8 +91,8 @@ function useRefreshOnFocus(reload: () => void) {
 export function QuotationList() {
   const { me } = useSession();
   const access = salesAccess(me);
-  const [status, setStatus] = useState("");
-  const [text, setText] = useState("");
+  const [status, setStatus] = useParamState("status");
+  const [text, setText] = useParamSearch("q");
   const feed = usePageFeed<Quotation>(
     (page) => loadQuotations(page, status, text.trim()),
     `${status}|${text.trim()}`,
@@ -478,8 +479,8 @@ export function QuotationDetail() {
 export function InvoiceList() {
   const { me } = useSession();
   const access = salesAccess(me);
-  const [status, setStatus] = useState("");
-  const [text, setText] = useState("");
+  const [status, setStatus] = useParamState("status");
+  const [text, setText] = useParamSearch("q");
   const feed = usePageFeed<Invoice>(
     (page) => loadInvoices(page, status, text.trim()),
     `${status}|${text.trim()}`,

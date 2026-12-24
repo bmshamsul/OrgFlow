@@ -596,10 +596,20 @@ function SettingsForm({ data }: { data: SalesSettings }) {
       </SectionCard>
       <SectionCard title={t("salCompany")} description={t("salCompanyHelp")}>
         <div className="form-grid">
-          <TextField label={t("salCompanyName")} maxLength={200} {...field("company_name")} />
+          <TextField
+            label={t("salCompanyName")}
+            maxLength={200}
+            autoComplete="organization"
+            {...field("company_name")}
+          />
           <TextField label={t("salTaxId")} maxLength={50} {...field("company_tax_id")} />
-          <TextField label={t("salEmail")} type="email" {...field("company_email")} />
-          <TextField label={t("salPhone")} {...field("company_phone")} />
+          <TextField
+            label={t("salEmail")}
+            type="email"
+            autoComplete="email"
+            {...field("company_email")}
+          />
+          <TextField label={t("salPhone")} autoComplete="tel" {...field("company_phone")} />
         </div>
         <TextArea label={t("salCompanyAddress")} maxLength={500} {...field("company_address")} />
         <TextArea label={t("salFooter")} maxLength={500} {...field("footer")} />

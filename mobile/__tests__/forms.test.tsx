@@ -8,6 +8,9 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { FormSheet } from "../src/admin/QuickCreate";
 import { Button, TextField } from "../src/ui";
+import { CheckRow, RadioRow } from "../src/ui/choices";
+import { SwitchRow } from "../src/ui/forms";
+import { Picker } from "../src/ui/Picker";
 
 function Demo() {
   const [tried, setTried] = useState(false);
@@ -93,5 +96,81 @@ describe("a button with something missing", () => {
     await fireEvent.press(screen.getByTestId("save"));
     expect(screen.getByTestId("save-missing")).toHaveTextContent("Enter a name.");
     expect(onPress).not.toHaveBeenCalled();
+  });
+});
+
+describe("choices mark a form sheet as edited (M2)", () => {
+  function Holder({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
+    return (
+      <SafeAreaProvider
+        initialMetrics={{
+          frame: { x: 0, y: 0, width: 360, height: 700 },
+          insets: { top: 0, left: 0, right: 0, bottom: 0 },
+        }}
+      >
+        <FormSheet visible title="Add" onClose={onClose} testID="sheet">
+          {children}
+        </FormSheet>
+      </SafeAreaProvider>
+    );
+  }
+  async function askedAfter(children: React.ReactNode, act: () => Promise<void>) {
+    const onClose = jest.fn();
+    await render(<Holder onClose={onClose}>{children}</Holder>);
+    await act();
+    await fireEvent.press(screen.getAllByLabelText("Close")[0]!);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByText("Discard changes?")).toBeTruthy();
+  }
+  it("a switch", async () => {
+    await askedAfter(
+      <SwitchRow label="Active" value={false} onChange={() => undefined} testID="sw" />,
+      async () => {
+        await fireEvent(screen.getByTestId("sw"), "valueChange", true);
+      },
+    );
+  });
+  it("a check row", async () => {
+    await askedAfter(
+      <CheckRow label="Notify" checked={false} onChange={() => undefined} testID="ck" />,
+      async () => {
+        await fireEvent.press(screen.getByTestId("ck"));
+      },
+    );
+  });
+  it("a radio row that was not chosen", async () => {
+    await askedAfter(
+      <RadioRow label="Monthly" checked={false} onChange={() => undefined} testID="rd" />,
+      async () => {
+        await fireEvent.press(screen.getByTestId("rd"));
+      },
+    );
+  });
+  it("a picker choice", async () => {
+    await askedAfter(
+      <Picker
+        visible
+        title="Branch"
+        options={[{ key: "a", label: "Dhaka" }]}
+        selected={null}
+        onSelect={() => undefined}
+        onClose={() => undefined}
+        testID="pk"
+      />,
+      async () => {
+        await fireEvent.press(screen.getByLabelText("Dhaka"));
+      },
+    );
+  });
+  it("does not mark the sheet when the same radio row is pressed again", async () => {
+    const onClose = jest.fn();
+    await render(
+      <Holder onClose={onClose}>
+        <RadioRow label="Monthly" checked onChange={() => undefined} testID="rd" />
+      </Holder>,
+    );
+    await fireEvent.press(screen.getByTestId("rd"));
+    await fireEvent.press(screen.getAllByLabelText("Close")[0]!);
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

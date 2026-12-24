@@ -1,7 +1,7 @@
 /** Phase 7 on Android: the Me tab and Home entries, announcements, messages, documents and the
  * calendar. The server is the fake in test-support; assertions read the requests it received. */
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
-import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import * as DocumentPicker from "expo-document-picker";
 import { router } from "expo-router";
 import { renderRouter } from "expo-router/testing-library";
@@ -862,6 +862,8 @@ describe("documents", () => {
     await app();
     await go("/documents");
     expect(await screen.findByTestId("folders-empty")).toBeTruthy();
+    // The person may create folders, so the empty list offers it (M9).
+    expect(within(screen.getByTestId("folders-empty")).getByText("New folder")).toBeTruthy();
   });
 
   it("searches documents", async () => {

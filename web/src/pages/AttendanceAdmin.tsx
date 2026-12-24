@@ -515,7 +515,23 @@ function ShiftsPanel() {
         {shifts.isPending ? (
           <Loading />
         ) : rows.length === 0 ? (
-          <EmptyState icon={CalendarDays} title={t("attNoShifts")} body={t("attNoShiftsBody")} />
+          <EmptyState
+            icon={CalendarDays}
+            title={t("attNoShifts")}
+            body={t("attNoShiftsBody")}
+            action={
+              <Button
+                kind="primary"
+                icon={Plus}
+                onClick={() => {
+                  save.reset();
+                  setForm(blankShift);
+                }}
+              >
+                {t("attAddShift")}
+              </Button>
+            }
+          />
         ) : (
           <TableWrap label={t("attShifts")}>
             <table className="data-table">

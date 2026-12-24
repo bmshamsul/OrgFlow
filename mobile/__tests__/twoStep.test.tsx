@@ -110,6 +110,23 @@ describe("the second sign-in step", () => {
     expect(m.getState().phase).toBe("ready");
   });
 
+  it("the sign-in keyboard moves from the email to the password and submits from there (L9)", async () => {
+    twoStepServer(() => true);
+    manager();
+    await renderRouter("./app", { initialUrl: "/" });
+    await screen.findByTestId("sign-in");
+    const email = screen.getByTestId("email");
+    const password = screen.getByTestId("password");
+    expect(email.props.returnKeyType).toBe("next");
+    expect(password.props.returnKeyType).toBe("go");
+    await fireEvent(email, "submitEditing"); // moves focus; must not submit with nothing typed
+    expect(server.requests.filter((r) => r.path === "/api/v1/auth/token")).toHaveLength(0);
+    await fireEvent.changeText(email, "ana@example.invalid");
+    await fireEvent.changeText(password, "right password");
+    await fireEvent(password, "submitEditing");
+    expect(await screen.findByTestId("two-step-factor")).toBeTruthy();
+  });
+
   it("the sign-in screen asks for the code, can switch to a recovery code and then signs in", async () => {
     twoStepServer((body) => body.recovery_code === "abcde-fghjk");
     manager();

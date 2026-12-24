@@ -126,6 +126,12 @@ export function Button({
 /** A form sheet provides this so any edit in a field inside it marks the sheet "dirty". */
 export const DirtyContext = createContext<(() => void) | null>(null);
 
+/** Calls the nearest form's "something was edited" mark; does nothing outside a form. */
+export function useMarkDirty(): () => void {
+  const mark = useContext(DirtyContext);
+  return () => mark?.();
+}
+
 /**
  * Only the first field (in tree order) that gets an error in one render pass takes focus; the rest
  * stay quiet. Reset on the next tick so a later failed submit starts over.
@@ -139,6 +145,7 @@ export function TextField({
   helper,
   secureTextEntry,
   required = false,
+  inputRef,
   ...input
 }: {
   label: string;
@@ -146,6 +153,8 @@ export function TextField({
   errorTestID?: string;
   helper?: string;
   required?: boolean;
+  /** Lets a form move focus to this field (sign-in: Next on the email field). */
+  inputRef?: { current: ComponentRef<typeof TextInput> | null };
 } & TextInputProps) {
   const theme = useTheme();
   const [focused, setFocused] = useState(false);
@@ -190,7 +199,10 @@ export function TextField({
           selectionColor={theme.primary}
           cursorColor={theme.primary}
           {...input}
-          ref={field}
+          ref={(node) => {
+            field.current = node;
+            if (inputRef) inputRef.current = node;
+          }}
           accessibilityState={{ ...(error ? { invalid: true } : null) } as never}
           onChangeText={(text) => {
             markDirty?.();
@@ -308,6 +320,7 @@ export function SegmentedControl({
   onChange: (key: string) => void;
 }) {
   const theme = useTheme();
+  const markDirty = useMarkDirty();
   return (
     <View
       accessibilityRole="tablist"
@@ -321,7 +334,10 @@ export function SegmentedControl({
             accessibilityRole="tab"
             accessibilityLabel={segment.label}
             accessibilityState={{ selected }}
-            onPress={() => onChange(segment.key)}
+            onPress={() => {
+              if (segment.key !== value) markDirty();
+              onChange(segment.key);
+            }}
             testID={segment.testID}
             android_ripple={{ color: theme.ripple }}
             style={[

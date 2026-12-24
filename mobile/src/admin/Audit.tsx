@@ -47,7 +47,7 @@ import {
   formatTime,
   humanize,
 } from "./auditFormat";
-import { useAccountDirectory, useKnownNames } from "./directory";
+import { idsIn, useAccountDirectory, useKnownNames } from "./directory";
 import { useFeed } from "./paging";
 import { can, moduleOn } from "./permissions";
 
@@ -214,8 +214,31 @@ export function AuditLog() {
       ? { ok: true, data: { rows: result.data.results, next: result.data.next } }
       : result;
   }, `${action}|${entityType}|${securityOnly}`);
-  const accounts = useAccountDirectory(can(me, "accounts.user.view"));
-  const names = useKnownNames(moduleOn(me, "people") && can(me, "people.employee.view"));
+  const actorIds = useMemo(
+    () =>
+      idsIn(
+        feed.rows.map((e) => e.actor_user_id),
+        true,
+      ),
+    [feed.rows],
+  );
+  const changedIds = useMemo(
+    () =>
+      idsIn(
+        feed.rows.flatMap((e) =>
+          Object.values(e.changes).flatMap((c) => {
+            const v = (c ?? {}) as { old?: unknown; new?: unknown };
+            return [v.old, v.new];
+          }),
+        ),
+      ),
+    [feed.rows],
+  );
+  const accounts = useAccountDirectory(can(me, "accounts.user.view"), actorIds);
+  const names = useKnownNames(
+    moduleOn(me, "people") && can(me, "people.employee.view"),
+    changedIds,
+  );
   const groups = useMemo(() => {
     const map = new Map<string, { label: string; items: AuditEntry[] }>();
     for (const entry of feed.rows) {
@@ -394,7 +417,15 @@ export function LoginHistory() {
       ? { ok: true, data: { rows: result.data.results, next: result.data.next } }
       : result;
   }, outcome);
-  const accounts = useAccountDirectory(can(me, "accounts.user.view"));
+  const loginIds = useMemo(
+    () =>
+      idsIn(
+        feed.rows.map((e) => e.user_id),
+        true,
+      ),
+    [feed.rows],
+  );
+  const accounts = useAccountDirectory(can(me, "accounts.user.view"), loginIds);
   return (
     <Screen testID="logins">
       <Txt variant="secondary" tone="secondary">

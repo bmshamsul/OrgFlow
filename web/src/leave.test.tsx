@@ -164,6 +164,30 @@ describe("notifications", () => {
     expect(read).toContain("n1");
   });
 
+  it("closes the bell panel when focus moves out of it with Tab", async () => {
+    server.use(
+      meHandler(withLeave(APPLY)),
+      csrf,
+      http.get("*/api/v1/notifications/unread-count", () => HttpResponse.json({ count: 1 })),
+      http.get("*/api/v1/approvals/inbox", () => page([])),
+      http.get("*/api/v1/employees", () => page([])),
+      http.get("*/api/v1/notifications", () => page([note()])),
+    );
+    renderApp("/");
+    const bell = await screen.findByRole("button", { name: "Notifications, 1 unread" });
+    fireEvent.click(bell);
+    const panel = await screen.findByRole("region", { name: "Latest notifications" });
+    // Focus moving between the bell and its panel keeps it open.
+    fireEvent.blur(bell, { relatedTarget: within(panel).getAllByRole("button")[0] });
+    expect(screen.getByRole("region", { name: "Latest notifications" })).toBeTruthy();
+    const last =
+      within(panel).getAllByRole("link").at(-1) ?? within(panel).getAllByRole("button").at(-1)!;
+    fireEvent.blur(last, { relatedTarget: document.body });
+    await waitFor(() =>
+      expect(screen.queryByRole("region", { name: "Latest notifications" })).toBeNull(),
+    );
+  });
+
   it("refreshes the unread count when the window comes back into focus", async () => {
     let unread = 0;
     server.use(

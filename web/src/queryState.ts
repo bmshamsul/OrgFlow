@@ -8,6 +8,15 @@ import { useSearchParams } from "react-router";
  */
 const PAGE = "page";
 
+/**
+ * Two lists on one page keep their state under prefixed keys ("pay.status", "pay.page"). A change
+ * to a key resets the page of its own list only: the page key shares the key's prefix.
+ */
+const pageKeyOf = (key: string) => {
+  const dot = key.lastIndexOf(".");
+  return dot < 0 ? PAGE : `${key.slice(0, dot + 1)}${PAGE}`;
+};
+
 // Several writes in one event (a filter, then the page) must build on each other; the router
 // reads the address once per render, so the not yet rendered result is kept until the microtask.
 let pending: URLSearchParams | null = null;
@@ -38,7 +47,8 @@ function write(
   const next = new URLSearchParams(params);
   if (value === fallback || value === "") next.delete(key);
   else next.set(key, value);
-  if (key !== PAGE) next.delete(PAGE);
+  const pageKey = pageKeyOf(key);
+  if (key !== pageKey) next.delete(pageKey);
   return next;
 }
 
@@ -67,9 +77,12 @@ export function useQueryState<T extends string = string>(
   return [value, set];
 }
 
-/** The page number (1 based). Changing the page pushes a history entry. */
-export function useQueryPage(): [number, (page: number | ((current: number) => number)) => void] {
-  const [raw, setRaw] = useQueryState<string>(PAGE, "1");
+/** The page number (1 based). Changing the page pushes a history entry. A list that shares its
+ * page with another on the same page passes a prefix such as "paid.". */
+export function useQueryPage(
+  prefix = "",
+): [number, (page: number | ((current: number) => number)) => void] {
+  const [raw, setRaw] = useQueryState<string>(`${prefix}${PAGE}`, "1");
   const parsed = Number.parseInt(raw, 10);
   const page = Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
   const set = useCallback(

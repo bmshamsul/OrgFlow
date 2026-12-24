@@ -19,6 +19,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Share, StyleSheet, View } from "react-native";
 
+import { useParamFlag, useParamSearch, useParamState } from "../paramState";
 import { call, errorText, fieldErrors, useLoad } from "../admin/api";
 import { FileInput } from "../hr/FileInput";
 import { AttachmentRow } from "../leave/Attachments";
@@ -132,9 +133,9 @@ function TaskRows({ rows, onDone }: { rows: Task[]; onDone: () => void }) {
 }
 
 export function MyTasks({ lists }: { lists: boolean }) {
-  const [view, setView] = useState("today");
+  const [view, setView] = useParamState("view", "today");
   const [listId, setListId] = useState<string | null>(null);
-  const [q, setQ] = useState("");
+  const [q, setQ] = useParamSearch("q");
   const [title, setTitle] = useState("");
   const [due, setDue] = useState("");
   const [busy, setBusy] = useState(false);
@@ -422,8 +423,8 @@ export function MyTasks({ lists }: { lists: boolean }) {
 }
 
 export function TeamTasks() {
-  const [status, setStatus] = useState("");
-  const [overdue, setOverdue] = useState(false);
+  const [status, setStatus] = useParamState("status");
+  const [overdue, setOverdue] = useParamFlag("overdue");
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<LayoutMode>("list");
   const feed = usePageFeed<Task>(

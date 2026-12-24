@@ -1177,7 +1177,7 @@ export function ReportedMessagesPage() {
   const refresh = useRefreshMessaging();
   const toast = useToast();
   const [status, setStatus] = useState("open");
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useQueryPage("rep.");
   const [removing, setRemoving] = useState<Report | null>(null);
   const [reason, setReason] = useState("");
   const list = useQuery({

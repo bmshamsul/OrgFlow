@@ -190,7 +190,7 @@ function Feed() {
 function Managed() {
   const [status, setStatus] = useState("");
   const [mine, setMine] = useState(false);
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useQueryPage("mg.");
   const list = useQuery({
     queryKey: ["announcements", "managed", { status, mine, page }],
     queryFn: () =>
@@ -296,7 +296,7 @@ export function AnnouncementsPage() {
 
 function ReadReport({ id, requiresAck }: { id: string; requiresAck: boolean }) {
   const [which, setWhich] = useState("all");
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useQueryPage("rr.");
   const report = useQuery({
     queryKey: ["announcements", id, "report"],
     queryFn: () =>

@@ -49,6 +49,15 @@ const LABELS = {
   language: "language",
 } as const;
 
+/** What each organization field collects, so a browser can offer the saved value (M4). */
+const AUTOFILL: Partial<Record<keyof typeof LABELS, string>> = {
+  name: "organization",
+  legal_name: "organization",
+  email: "email",
+  address: "street-address",
+  website: "url",
+};
+
 const PLACEHOLDER = {
   country: "selectCountry",
   base_currency: "selectCurrency",
@@ -138,6 +147,7 @@ export function OrganizationPage() {
         label={t(LABELS[key])}
         value={form[key]}
         readOnly={!editable}
+        autoComplete={AUTOFILL[key] ?? "off"}
         onChange={(e) => setForm({ ...form, [key]: e.target.value })}
         error={fieldError(save.error, key)}
       />

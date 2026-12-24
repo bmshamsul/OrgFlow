@@ -66,6 +66,28 @@ describe("list state in the address", () => {
   });
 });
 
+describe("two lists on one page", () => {
+  function useTwo() {
+    return {
+      pay: useQueryPage("pay."),
+      paid: useQueryPage("paid."),
+      status: useQueryState("paid.status", ""),
+      where: useLocation(),
+    };
+  }
+  it("keeps each list's page under its own key and resets only its own page", () => {
+    const { result } = renderHook(useTwo, { wrapper: wrapper("/x?pay.page=2&paid.page=3") });
+    expect(result.current.pay[0]).toBe(2);
+    expect(result.current.paid[0]).toBe(3);
+    act(() => result.current.status[1]("done"));
+    expect(result.current.paid[0]).toBe(1);
+    expect(result.current.pay[0]).toBe(2);
+    expect(result.current.where.search).toBe("?pay.page=2&paid.status=done");
+    act(() => result.current.paid[1](4));
+    expect(result.current.where.search).toBe("?pay.page=2&paid.status=done&paid.page=4");
+  });
+});
+
 describe("history", () => {
   it("adds no entry when nothing changes", () => {
     function useCount() {

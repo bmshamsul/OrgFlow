@@ -74,6 +74,7 @@ import { useSession } from "../session";
 import { t } from "../strings";
 import { NotFound } from "./Status";
 import { FormProblem, useFormGuard } from "../components/formFocus";
+import { useQueryPage } from "../queryState";
 
 const PAGE_SIZE = 10;
 
@@ -159,7 +160,7 @@ function Applications() {
   const toast = useToast();
   const navigate = useNavigate();
   const [status, setStatus] = useState("");
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useQueryPage("apps.");
   const [cancelling, setCancelling] = useState<LeaveApplication | null>(null);
   const list = useQuery({
     queryKey: ["leave", "mine", { status, page }],
@@ -390,7 +391,7 @@ export function LeaveRequest() {
     () => new Set(me?.organization?.weekly_off_days ?? []),
     [me?.organization?.weekly_off_days],
   );
-  const shownYear = start ? Number(start.slice(0, 4)) : new Date().getFullYear();
+  const shownYear = start ? Number(start.slice(0, 4)) : orgYear(me);
   const holidayYears = [shownYear - 1, shownYear, shownYear + 1];
   const holidayLists = [
     useHolidays(holidayYears[0], on),

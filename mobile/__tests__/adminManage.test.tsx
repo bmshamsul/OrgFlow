@@ -147,6 +147,9 @@ describe("organization settings", () => {
   it("saves the profile and the settings chosen from searchable lists", async () => {
     await openArea("admin-organization");
     await screen.findByTestId("org-name");
+    // The organization's own details carry autofill tokens (M4).
+    expect(screen.getByTestId("org-email").props.autoComplete).toBe("email");
+    expect(screen.getByTestId("org-address").props.autoComplete).toBe("street-address");
     await fireEvent.changeText(screen.getByTestId("org-name"), "Example Group");
     await fireEvent.changeText(screen.getByTestId("org-website"), "https://group.example.invalid");
     await fireEvent.changeText(screen.getByTestId("org-phone"), "01712345678");
@@ -929,6 +932,8 @@ describe("audit log and login history", () => {
       },
     });
     fake.userRows = [user("u2", "omar@example.invalid", "Omar Khan")];
+    // Names are looked up by id as the entries appear, not preloaded (M14).
+    fake.users = { u2: user("u2", "omar@example.invalid", "Omar Khan") };
   });
 
   it("shows readable sentences and expands the changes", async () => {
@@ -940,6 +945,16 @@ describe("audit log and login history", () => {
     expect(await screen.findByText("first name: — → Person1")).toBeTruthy();
     await fireEvent.press(row);
     expect(screen.queryByText("first name: — → Person1")).toBeNull();
+  });
+
+  it("looks names up by id for the entries on screen instead of preloading the directory (M14)", async () => {
+    fake.auditRows = [entry(1), entry(2, { action: "employee.update", entity_id: "e2" })];
+    await openArea("admin-audit");
+    await screen.findByText("Omar Khan added employee Person1");
+    const paths = server.requests.map((r) => r.path);
+    expect(paths.filter((p) => p === "/api/v1/users/u2")).toHaveLength(1);
+    expect(paths.some((p) => p.startsWith("/api/v1/users?") || p === "/api/v1/users")).toBe(false);
+    expect(paths.some((p) => p.startsWith("/api/v1/employees"))).toBe(false);
   });
 
   it("filters by record, action and security entries", async () => {

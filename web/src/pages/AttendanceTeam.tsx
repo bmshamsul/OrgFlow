@@ -56,6 +56,7 @@ import { can } from "../permissions";
 import { useSession } from "../session";
 import { t } from "../strings";
 import { NotFound } from "./Status";
+import { useQueryPage } from "../queryState";
 
 const PAGE_SIZE = 20;
 
@@ -68,16 +69,19 @@ function Board() {
   const [branch, setBranch] = useState("");
   const [text, setText] = useState("");
   const [q, setQ] = useState("");
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useQueryPage("board.");
   const departments = useDepartments();
   const branches = useBranches();
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      setQ(text.trim());
-      setPage(1);
+      // Only a changed search goes back to page 1; the page of a shared link stays (M10).
+      if (text.trim() !== q) {
+        setQ(text.trim());
+        setPage(1);
+      }
     }, 250);
     return () => window.clearTimeout(timer);
-  }, [text]);
+  }, [text, q, setPage]);
   const board = useQuery({
     queryKey: ["attendance", "board", { date, status, department, branch, q, page }],
     queryFn: () =>
@@ -278,7 +282,7 @@ function TeamCorrections() {
   const zone = useOrgZone();
   const { me } = useSession();
   const [status, setStatus] = useState("pending");
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useQueryPage("corr.");
   const [withdrawing, setWithdrawing] = useState<AttCorrection | null>(null);
   const list = useQuery({
     queryKey: ["attendance", "team-corrections", { status, page }],
@@ -346,7 +350,7 @@ function TeamExplanations() {
   const { me } = useSession();
   const approvals = approvalsAvailable(me);
   const [status, setStatus] = useState("pending");
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useQueryPage("expl.");
   const list = useQuery({
     queryKey: ["attendance", "team-explanations", { status, page }],
     queryFn: () =>

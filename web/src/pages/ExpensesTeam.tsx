@@ -170,7 +170,7 @@ function daysSince(value: string | null): number {
 function PayableTab() {
   const money = useMoney();
   const toast = useToast();
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useQueryPage("pay.");
   const [chosen, setChosen] = useState<Record<string, Claim>>({});
   const [paying, setPaying] = useState(false);
   const list = useQuery({
@@ -285,7 +285,7 @@ function PayableTab() {
 
 function PaidTab() {
   const money = useMoney();
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useQueryPage("paid.");
   const list = useQuery({
     queryKey: ["finance", "payments", { page }],
     queryFn: () =>

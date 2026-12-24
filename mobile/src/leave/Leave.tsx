@@ -1,5 +1,6 @@
 /** Leave for the signed-in user: balances and own applications, the team calendar (a list by
  * day) and the leave requests of the people in scope. */
+import { useParamState } from "../paramState";
 import { useOrgToday } from "../orgDate";
 import {
   leaveApplicationsList,
@@ -287,7 +288,7 @@ function Calendar() {
 }
 
 function Team() {
-  const [status, setStatus] = useState("pending");
+  const [status, setStatus] = useParamState("status", "pending");
   const feed = useFeed<LeaveApplication, number>(async (page) => {
     const number = page ?? 1;
     const result = await call(

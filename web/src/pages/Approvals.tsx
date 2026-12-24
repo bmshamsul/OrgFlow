@@ -49,6 +49,7 @@ import { can } from "../permissions";
 import { useSession } from "../session";
 import { hasMessage, t, type MessageKey } from "../strings";
 import { NotFound } from "./Status";
+import { useQueryPage } from "../queryState";
 
 const PAGE_SIZE = 20;
 
@@ -118,7 +119,7 @@ function Requests({
 }
 
 function InboxTab() {
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useQueryPage("inbox.");
   const list = useQuery({
     queryKey: ["approvals", "inbox", page],
     queryFn: () => call(approvalsInbox({ query: { page, page_size: PAGE_SIZE } })),

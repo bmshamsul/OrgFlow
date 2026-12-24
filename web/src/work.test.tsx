@@ -402,7 +402,10 @@ describe("tasks", () => {
       csrf,
       http.get("*/api/v1/tasks/lists", () => HttpResponse.json([])),
       http.get("*/api/v1/tasks/me", ({ request }) => {
-        expect(new URL(request.url).searchParams.get("view")).toBe("today");
+        // The Home to-do list also asks for overdue tasks; this card asks for today's.
+        const view = new URL(request.url).searchParams.get("view");
+        if (view === "overdue") return page([]);
+        expect(view).toBe("today");
         return page([TASK]);
       }),
       http.patch("*/api/v1/tasks/k1", async ({ request }) => {
@@ -967,7 +970,10 @@ describe("home cards", () => {
       ...background(),
       csrf,
       http.get("*/api/v1/tasks/me", ({ request }) => {
-        expect(new URL(request.url).searchParams.get("view")).toBe("today");
+        // The Home to-do list also asks for overdue tasks; this card asks for today's.
+        const view = new URL(request.url).searchParams.get("view");
+        if (view === "overdue") return page([]);
+        expect(view).toBe("today");
         return page([TASK]);
       }),
       http.get("*/api/v1/requisitions/me", ({ request }) => {

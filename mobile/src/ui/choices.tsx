@@ -4,6 +4,7 @@ import { Check } from "lucide-react-native";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { space, touch, useTheme } from "../theme";
+import { useMarkDirty } from "./controls";
 import { Txt } from "./text";
 
 type RowProps = {
@@ -17,13 +18,17 @@ type RowProps = {
 
 export function CheckRow({ label, help, checked, onChange, disabled = false, testID }: RowProps) {
   const theme = useTheme();
+  const markDirty = useMarkDirty();
   return (
     <Pressable
       accessibilityRole="checkbox"
       accessibilityLabel={label}
       accessibilityState={{ checked, disabled }}
       disabled={disabled}
-      onPress={() => onChange(!checked)}
+      onPress={() => {
+        markDirty();
+        onChange(!checked);
+      }}
       android_ripple={{ color: theme.ripple }}
       testID={testID}
       style={[styles.row, disabled && styles.disabled]}
@@ -60,6 +65,7 @@ export function RadioRow({
   testID,
 }: Omit<RowProps, "onChange"> & { onChange: () => void }) {
   const theme = useTheme();
+  const markDirty = useMarkDirty();
   return (
     <Pressable
       accessibilityRole="radio"
@@ -67,7 +73,10 @@ export function RadioRow({
       accessibilityHint={help}
       accessibilityState={{ checked, disabled }}
       disabled={disabled}
-      onPress={onChange}
+      onPress={() => {
+        if (!checked) markDirty();
+        onChange();
+      }}
       android_ripple={{ color: theme.ripple }}
       testID={testID}
       style={[styles.row, disabled && styles.disabled]}

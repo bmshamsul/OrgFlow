@@ -195,6 +195,7 @@ function SettingsForm({ organization }: { organization: Organization }) {
               onChangeText={(v) => set("email", v)}
               keyboardType="email-address"
               autoCapitalize="none"
+              autoComplete="email"
               error={fields.email}
               testID="org-email"
             />
@@ -212,6 +213,7 @@ function SettingsForm({ organization }: { organization: Organization }) {
               value={form.address}
               onChangeText={(v) => set("address", v)}
               multiline
+              autoComplete="street-address"
               error={fields.address}
               testID="org-address"
             />

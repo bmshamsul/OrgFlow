@@ -365,7 +365,7 @@ function BudgetsReport() {
 function AdvancesReport() {
   const money = useMoney();
   const [overdue, setOverdue] = useState(false);
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useQueryPage("adv.");
   const report = useQuery({
     queryKey: ["finance", "report", "advances", { overdue, page }],
     queryFn: () =>

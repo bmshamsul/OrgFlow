@@ -323,7 +323,7 @@ export function SubmissionsPage() {
   const { me } = useSession();
   const [form, setForm] = useState("");
   const [status, setStatus] = useState("");
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useQueryPage("subs.");
   const forms = useQuery({
     enabled: on && can(me, "forms.form.manage"),
     queryKey: ["forms", "all"],

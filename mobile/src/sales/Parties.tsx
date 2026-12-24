@@ -13,6 +13,7 @@ import { Building2, FileText, Plus, Receipt, Trash2 } from "lucide-react-native"
 import { useCallback, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
+import { useParamSearch, useParamState } from "../paramState";
 import { FormSheet } from "../admin/QuickCreate";
 import { errorText, fieldErrors, useLoad, type Outcome } from "../admin/api";
 import { countryChoices, currencyChoices, labelOf } from "../admin/refOptions";
@@ -76,9 +77,9 @@ const kindText = (p: { is_customer: boolean; is_vendor: boolean }): string =>
 export function Parties() {
   const { me } = useSession();
   const access = salesAccess(me);
-  const [text, setText] = useState("");
-  const [role, setRole] = useState("");
-  const [state, setState] = useState("active");
+  const [text, setText] = useParamSearch("q");
+  const [role, setRole] = useParamState("role");
+  const [state, setState] = useParamState("state", "active");
   const [pickRole, setPickRole] = useState(false);
   const [pickState, setPickState] = useState(false);
   const feed = usePageFeed<Party>(

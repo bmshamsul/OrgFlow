@@ -1,6 +1,7 @@
 /** Expense claims on the phone: my claims, a new one with items and receipts, one in detail (items,
  * history, the actions the server allows), the claims of the people I may see and paying approved
  * claims. */
+import { useParamSearch, useParamState } from "../paramState";
 import { useOrgToday } from "../orgDate";
 import {
   financeExpensesMyCancel,
@@ -109,7 +110,7 @@ function ClaimRows({ rows, showEmployee }: { rows: Claim[]; showEmployee?: boole
 }
 
 export function MyClaims() {
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useParamState("status");
   const feed = usePageFeed<Claim>((page) => loadMyClaims(page, status), status, PAGE_SIZE);
   const reload = feed.reload;
   const seen = useRef(false);
@@ -146,8 +147,8 @@ export function MyClaims() {
 }
 
 export function TeamClaims() {
-  const [status, setStatus] = useState("");
-  const [text, setText] = useState("");
+  const [status, setStatus] = useParamState("status");
+  const [text, setText] = useParamSearch("q");
   const feed = usePageFeed<Claim>(
     (page) => loadTeamClaims(page, status, text.trim()),
     `${status}|${text.trim()}`,

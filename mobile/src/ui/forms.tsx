@@ -12,7 +12,7 @@ import { longDay } from "../format";
 import type { ReferenceData } from "@orgflow/api-client";
 import { t } from "../strings";
 import { fonts, radius, space, touch, useTheme } from "../theme";
-import { Button, FieldLabel } from "./controls";
+import { Button, FieldLabel, useMarkDirty } from "./controls";
 import { Picker, type PickerOption } from "./Picker";
 import { Txt } from "./text";
 
@@ -283,6 +283,7 @@ export function SwitchRow({
   testID?: string;
 }) {
   const theme = useTheme();
+  const markDirty = useMarkDirty();
   return (
     <View style={styles.switchRow}>
       <View style={styles.boxText}>
@@ -295,7 +296,10 @@ export function SwitchRow({
       </View>
       <Switch
         value={value}
-        onValueChange={onChange}
+        onValueChange={(next) => {
+          markDirty();
+          onChange(next);
+        }}
         accessibilityLabel={label}
         testID={testID}
         trackColor={{ false: theme.borderStrong, true: theme.primary }}
@@ -556,6 +560,7 @@ export function DateField({
   testID?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const markDirty = useMarkDirty();
   return (
     <>
       <PickerField
@@ -582,6 +587,7 @@ export function DateField({
             onClose={() => setOpen(false)}
             onPick={(next) => {
               setOpen(false);
+              if (next !== value) markDirty();
               onChange(next);
             }}
           />

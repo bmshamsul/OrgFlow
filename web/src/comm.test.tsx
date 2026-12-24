@@ -1197,6 +1197,25 @@ describe("documents", () => {
     expect(screen.queryByRole("button", { name: "Manage access" })).toBeNull();
   });
 
+  it("offers the next step in an empty list when the person may add to it (M9)", async () => {
+    server.use(
+      meHandler(withComm(["documents.folder.create", "documents.document.upload"])),
+      ...quiet(),
+      folders([]),
+    );
+    renderApp("/documents");
+    const empty = await screen.findByText("No folders yet");
+    const box = empty.closest(".empty") as HTMLElement;
+    expect(within(box).getByRole("button", { name: "New folder" })).toBeTruthy();
+  });
+
+  it("shows an empty folder list without a button when the person may not create folders", async () => {
+    server.use(meHandler(withComm([])), ...quiet(), folders([]));
+    renderApp("/documents");
+    const empty = await screen.findByText("No folders yet");
+    expect(within(empty.closest(".empty") as HTMLElement).queryByRole("button")).toBeNull();
+  });
+
   it("does not ask for the documents of a folder the person only administers (can_read false)", async () => {
     const asked: string[] = [];
     server.use(

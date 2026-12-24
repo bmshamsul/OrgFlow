@@ -1828,7 +1828,8 @@ test("an administrator turns Attendance on, allows web check-in and sets up a sh
 
   // A shift, assigned to the employee.
   await page.getByRole("tab", { name: "Shifts", exact: true }).click();
-  await page.getByRole("button", { name: "Add a shift" }).click();
+  // An empty list shows the action twice (page header and empty state): either opens the form.
+  await page.getByRole("button", { name: "Add a shift" }).first().click();
   const shift = page.getByRole("dialog");
   await shift.getByLabel("Name", { exact: true }).fill(`General ${run}`);
   await expectAccessible(page);
@@ -4116,7 +4117,7 @@ test("a folder tied to a department shows to its members only, and a new version
   folderName = `Alpha handbook ${run}`;
   const hr = await signedInPage(browser, COMMHR, problems);
   await goTo(hr, "Documents");
-  await hr.getByRole("button", { name: "New folder" }).click();
+  await hr.getByRole("button", { name: "New folder" }).first().click();
   const dialog = hr.getByRole("dialog");
   await dialog.getByLabel("Folder name").fill(folderName);
   await pick(dialog, "Department", "E2E Alpha");
@@ -4125,7 +4126,7 @@ test("a folder tied to a department shows to its members only, and a new version
   folderUrl = hr.url();
   await expect(hr.getByText("No documents in this folder")).toBeVisible();
 
-  await hr.getByRole("button", { name: "Upload a document" }).click();
+  await hr.getByRole("button", { name: "Upload a document" }).first().click();
   const upload = hr.getByRole("dialog");
   await upload.getByLabel("File", { exact: true }).setInputFiles(PDF);
   await upload.getByLabel("Title").fill("Safety rules");
@@ -4198,13 +4199,13 @@ test("a folder shared as open only is opened in the viewer with a watermark and 
   const name = `Open only ${run}`;
   const hr = await signedInPage(browser, COMMHR, problems);
   await goTo(hr, "Documents");
-  await hr.getByRole("button", { name: "New folder" }).click();
+  await hr.getByRole("button", { name: "New folder" }).first().click();
   const dialog = hr.getByRole("dialog");
   await dialog.getByLabel("Folder name").fill(name);
   await pick(dialog, "Department", "E2E Alpha");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(hr.getByRole("heading", { name: name, level: 1 })).toBeVisible();
-  await hr.getByRole("button", { name: "Upload a document" }).click();
+  await hr.getByRole("button", { name: "Upload a document" }).first().click();
   const upload = hr.getByRole("dialog");
   await upload.getByLabel("File", { exact: true }).setInputFiles(PDF);
   await upload.getByLabel("Title").fill("Price list");
