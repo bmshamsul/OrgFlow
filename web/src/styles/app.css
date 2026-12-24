@@ -2821,3 +2821,11 @@ body.nav-locked {
   border: 1px solid var(--border, #d0d5dd);
   border-radius: 6px;
 }
+
+/* Dialog content stays mounted (and keeps its input) while "Discard changes?" is shown. */
+.dialog-content {
+  display: contents;
+}
+.dialog-content[hidden] {
+  display: none;
+}

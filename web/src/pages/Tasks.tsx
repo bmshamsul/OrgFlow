@@ -54,12 +54,14 @@ import { useSession } from "../session";
 import { t } from "../strings";
 import { PRIORITIES, as, useOn, type Page as PageOf, type Person, type Task } from "../workData";
 import { NotFound } from "./Status";
+import { FormProblem, useFormGuard } from "../components/formFocus";
 
 const VIEWS = ["today", "upcoming", "overdue", "all", "assigned_by_me", "watching"] as const;
 const PAGE_SIZE = 25;
 
 /** My tasks: today, upcoming, overdue, everything, assigned by me, watching, and my own lists. */
 export function MyTasks() {
+  const formGuard = useFormGuard();
   const on = useOn("tasks", "tasks");
   const lists = useOn("tasks", "personal-lists");
   const { me } = useSession();
@@ -173,6 +175,7 @@ export function MyTasks() {
           className="task-quick"
           onSubmit={(e: FormEvent) => {
             e.preventDefault();
+            if (!formGuard.check([[!!title.trim(), t("needTitle")]])) return;
             if (title.trim()) add.mutate();
           }}
         >
@@ -189,13 +192,8 @@ export function MyTasks() {
             value={due}
             onChange={(e) => setDue(e.target.value)}
           />
-          <Button
-            kind="primary"
-            icon={Plus}
-            type="submit"
-            busy={add.isPending}
-            disabled={!title.trim()}
-          >
+          <FormProblem problem={formGuard.problem} />
+          <Button kind="primary" icon={Plus} type="submit" busy={add.isPending}>
             {t("tskAdd")}
           </Button>
         </form>

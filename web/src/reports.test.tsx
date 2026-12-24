@@ -312,7 +312,7 @@ describe("the department report", () => {
     );
     renderApp("/reports/departments");
     expect(await screen.findByText("Choose a department to see its report.")).toBeTruthy();
-    fireEvent.focus(screen.getByRole("combobox", { name: "Choose a department" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Choose a department" }));
     fireEvent.click(await screen.findByRole("option", { name: /Engineering/ }));
     await waitFor(() => expect(screen.getByRole("heading", { name: "Engineering" })).toBeTruthy());
   });

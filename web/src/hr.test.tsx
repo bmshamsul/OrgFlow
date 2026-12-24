@@ -233,7 +233,7 @@ describe("DynamicField", () => {
   it("shows more than seven choices as a searchable list", () => {
     inProviders(<Harness f={field({ options: many(9), label: "Pick" })} />);
     const box = screen.getByRole("combobox", { name: "Pick" });
-    fireEvent.focus(box);
+    fireEvent.click(box);
     fireEvent.change(box, { target: { value: "Option 8" } });
     fireEvent.click(screen.getByRole("option", { name: "Option 8" }));
     expect(shown()).toBe('"o8"');
@@ -286,7 +286,7 @@ describe("DynamicField", () => {
       <Harness f={field({ field_type: "country", label: "Nationality", options: [] })} />,
     );
     const box = screen.getByRole("combobox", { name: "Nationality" });
-    fireEvent.focus(box);
+    fireEvent.click(box);
     fireEvent.click(await screen.findByRole("option", { name: "India" }));
     expect(shown()).toBe('"IN"');
   });
@@ -1250,7 +1250,7 @@ describe("documents tab", () => {
     const dialog = await screen.findByRole("dialog", { name: "Add document" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     expect(await within(dialog).findByText("Choose a document type.")).toBeTruthy();
-    fireEvent.focus(within(dialog).getByRole("combobox", { name: "Document type" }));
+    fireEvent.click(within(dialog).getByRole("combobox", { name: "Document type" }));
     fireEvent.click(await screen.findByRole("option", { name: /Contract/ }));
     fireEvent.change(within(dialog).getByLabelText("Title"), {
       target: { value: "Employment contract" },
@@ -1552,7 +1552,7 @@ describe("onboarding tab", () => {
     expect(await screen.findByText("No onboarding checklist")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Start checklist" }));
     const dialog = await screen.findByRole("dialog", { name: "Start from template" });
-    fireEvent.focus(within(dialog).getByRole("combobox", { name: "Template" }));
+    fireEvent.click(within(dialog).getByRole("combobox", { name: "Template" }));
     fireEvent.click(await screen.findByRole("option", { name: "Standard onboarding" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Start checklist" }));
     await waitFor(() => expect(calls).toHaveLength(1));

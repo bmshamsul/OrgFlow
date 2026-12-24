@@ -474,9 +474,12 @@ describe("my attendance", () => {
     const open = await screen.findAllByRole("button", { name: "Request a correction" });
     fireEvent.click(open[0]!);
     const dialog = await screen.findByRole("dialog");
+    const send = within(dialog).getByRole("button", { name: "Send request" });
+    expect(send.hasAttribute("disabled")).toBe(false);
+    fireEvent.click(send);
     expect(
-      within(dialog).getByRole("button", { name: "Send request" }).hasAttribute("disabled"),
-    ).toBe(true);
+      await within(dialog).findByText("Fill in the date, the times and the reason."),
+    ).toBeTruthy();
   });
 
   it("lists requests with their status and withdraws a pending one", async () => {
@@ -866,9 +869,8 @@ describe("employee profile", () => {
     fireEvent.change(within(dialog).getByLabelText("Check-out (optional)"), {
       target: { value: "17:30" },
     });
-    expect(
-      within(dialog).getByRole("button", { name: "Save record" }).hasAttribute("disabled"),
-    ).toBe(true);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save record" }));
+    expect(await within(dialog).findByText("Enter a note.")).toBeTruthy();
     fireEvent.change(within(dialog).getByLabelText("Reason"), {
       target: { value: "Phone was broken" },
     });
@@ -1245,7 +1247,9 @@ describe("late arrival and early leave", () => {
     fireEvent.click(within(rules).getByRole("button", { name: "Explain late arrival" }));
     const dialog = await screen.findByRole("dialog");
     const send = within(dialog).getByRole("button", { name: "Send explanation" });
-    expect(send.hasAttribute("disabled")).toBe(true);
+    expect(send.hasAttribute("disabled")).toBe(false);
+    fireEvent.click(send);
+    expect(await within(dialog).findByText("Enter a reason.")).toBeTruthy();
     fireEvent.change(within(dialog).getByLabelText("What happened"), {
       target: { value: "The bus broke down" },
     });

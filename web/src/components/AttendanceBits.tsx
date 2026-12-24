@@ -45,6 +45,7 @@ import { ConfirmDialog, Modal } from "./Dialog";
 import { TextArea } from "./LeaveBits";
 import { useToast } from "./Toast";
 import { Button, Checkbox, Chip, ErrorBanner, StatusPill, TextField, fieldError } from "./ui";
+import { FormProblem, useFormGuard } from "./formFocus";
 
 // --- status ---------------------------------------------------------------------------------------
 
@@ -368,6 +369,7 @@ export function ExplainDialog({
   deadline: string | null;
   onClose: () => void;
 }) {
+  const formGuard = useFormGuard();
   const toast = useToast();
   const queryClient = useQueryClient();
   const [reason, setReason] = useState("");
@@ -401,6 +403,7 @@ export function ExplainDialog({
         className="form-stack"
         onSubmit={(event: FormEvent) => {
           event.preventDefault();
+          if (!formGuard.check([[!!reason.trim(), t("needReason")]])) return;
           send.mutate();
         }}
       >
@@ -425,7 +428,8 @@ export function ExplainDialog({
         />
         <div className="dialog-actions">
           <Button onClick={onClose}>{t("cancel")}</Button>
-          <Button kind="primary" type="submit" busy={send.isPending} disabled={!reason.trim()}>
+          <FormProblem problem={formGuard.problem} />
+          <Button kind="primary" type="submit" busy={send.isPending}>
             {t("attExplainSend")}
           </Button>
         </div>
@@ -525,6 +529,7 @@ export function CorrectionDialog({
   /** The day being corrected, when one is selected. */
   day?: AttDay | null;
 }) {
+  const formGuard = useFormGuard();
   const toast = useToast();
   const queryClient = useQueryClient();
   const first = day?.records.find((r) => !r.superseded) ?? day?.records[0];
@@ -574,6 +579,7 @@ export function CorrectionDialog({
           className="form-stack"
           onSubmit={(event: FormEvent) => {
             event.preventDefault();
+            if (!formGuard.check([[complete, t("needCorrectionFields")]])) return;
             send.mutate();
           }}
         >
@@ -621,7 +627,8 @@ export function CorrectionDialog({
           />
           <div className="dialog-actions">
             <Button onClick={onClose}>{t("cancel")}</Button>
-            <Button kind="primary" type="submit" busy={send.isPending} disabled={!complete}>
+            <FormProblem problem={formGuard.problem} />
+            <Button kind="primary" type="submit" busy={send.isPending}>
               {t("attSendRequest")}
             </Button>
           </div>

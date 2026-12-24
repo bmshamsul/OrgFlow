@@ -125,7 +125,7 @@ describe("manager picker", () => {
         exclude="self"
       />,
     );
-    fireEvent.focus(screen.getByRole("combobox", { name: "Reports to" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Reports to" }));
     await screen.findByRole("option", { name: /Chitra Head/ });
     const list = screen.getByRole("listbox", { name: "Reports to" });
     expect(within(list).getByText("Branch head, Chittagong")).toBeTruthy();
@@ -170,7 +170,7 @@ describe("add employee: reporting line", () => {
     );
   }
   const pick = async (name: string, option: RegExp) => {
-    fireEvent.focus(screen.getByRole("combobox", { name }));
+    fireEvent.click(screen.getByRole("combobox", { name }));
     fireEvent.click(await screen.findByRole("option", { name: option }));
   };
   const valueOf = (name: string) =>
@@ -276,7 +276,7 @@ describe("add new department or branch inline", () => {
   }
   const type = (name: string, text: string) => {
     const box = screen.getByRole("combobox", { name });
-    fireEvent.focus(box);
+    fireEvent.click(box);
     fireEvent.change(box, { target: { value: text } });
   };
 
@@ -308,7 +308,7 @@ describe("add new department or branch inline", () => {
       await screen.findByRole("option", { name: 'Add "Retail" as a new department' }),
     );
     const dialog = await screen.findByRole("dialog", { name: "New department" });
-    fireEvent.focus(within(dialog).getByRole("combobox", { name: "Parent department (optional)" }));
+    fireEvent.click(within(dialog).getByRole("combobox", { name: "Parent department (optional)" }));
     fireEvent.click(await screen.findByRole("option", { name: "Sales" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Add and use" }));
     await waitFor(() => expect(calls).toHaveLength(1));
@@ -399,7 +399,7 @@ describe("branch head", () => {
     fireEvent.click(screen.getByRole("button", { name: "Edit details" }));
     const picker = await screen.findByRole("combobox", { name: "Branch head" });
     await waitFor(() => expect((picker as HTMLInputElement).value).toBe("Chitra Head"));
-    fireEvent.focus(picker);
+    fireEvent.click(picker);
     fireEvent.click(await screen.findByRole("option", { name: /Tariq Lead/ }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(bodies).toHaveLength(1));
@@ -423,7 +423,7 @@ describe("branch head", () => {
     fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "Sylhet" } });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     const picker = await screen.findByRole("combobox", { name: "Branch head" });
-    fireEvent.focus(picker);
+    fireEvent.click(picker);
     fireEvent.click(await screen.findByRole("option", { name: /Tariq Lead/ }));
     fireEvent.click(screen.getByRole("button", { name: "Create branch" }));
     await screen.findByRole("heading", { name: "Branch created" });

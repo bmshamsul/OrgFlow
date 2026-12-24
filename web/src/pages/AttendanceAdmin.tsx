@@ -63,6 +63,7 @@ import { useSession } from "../session";
 import { t } from "../strings";
 import { NotFound } from "./Status";
 import { useSearchParams } from "react-router";
+import { FormProblem, useFormGuard } from "../components/formFocus";
 
 type Settings = {
   web_checkin_enabled: boolean;
@@ -450,6 +451,7 @@ function fromShift(shift: AttShift): ShiftForm {
 }
 
 function ShiftsPanel() {
+  const formGuard = useFormGuard();
   const toast = useToast();
   const queryClient = useQueryClient();
   const [form, setForm] = useState<ShiftForm | null>(null);
@@ -587,6 +589,14 @@ function ShiftsPanel() {
             className="form-stack"
             onSubmit={(event: FormEvent) => {
               event.preventDefault();
+              if (
+                !formGuard.check([
+                  [!!form.name.trim(), t("needName")],
+                  [!!form.start, t("needStart")],
+                  [!!form.end, t("needEnd")],
+                ])
+              )
+                return;
               save.mutate(form);
             }}
           >
@@ -662,12 +672,8 @@ function ShiftsPanel() {
             ) : null}
             <div className="dialog-actions">
               <Button onClick={() => setForm(null)}>{t("cancel")}</Button>
-              <Button
-                kind="primary"
-                type="submit"
-                busy={save.isPending}
-                disabled={!form.name.trim() || !form.start || !form.end}
-              >
+              <FormProblem problem={formGuard.problem} />
+              <Button kind="primary" type="submit" busy={save.isPending}>
                 {t("save")}
               </Button>
             </div>
@@ -694,6 +700,7 @@ function ShiftsPanel() {
 const ASSIGN_PAGE = 20;
 
 function AssignmentsPanel({ shifts }: { shifts: AttShift[] }) {
+  const formGuard = useFormGuard();
   const toast = useToast();
   const queryClient = useQueryClient();
   const zone = useOrgZone();
@@ -848,6 +855,14 @@ function AssignmentsPanel({ shifts }: { shifts: AttShift[] }) {
             className="form-stack"
             onSubmit={(event: FormEvent) => {
               event.preventDefault();
+              if (
+                !formGuard.check([
+                  [people.length > 0, t("needPeople")],
+                  [!!shiftId, t("needShift")],
+                  [!!from, t("needFrom")],
+                ])
+              )
+                return;
               assign.mutate();
             }}
           >
@@ -910,12 +925,8 @@ function AssignmentsPanel({ shifts }: { shifts: AttShift[] }) {
             </div>
             <div className="dialog-actions">
               <Button onClick={() => setAssigning(false)}>{t("cancel")}</Button>
-              <Button
-                kind="primary"
-                type="submit"
-                busy={assign.isPending}
-                disabled={people.length === 0 || !shiftId || !from}
-              >
+              <FormProblem problem={formGuard.problem} />
+              <Button kind="primary" type="submit" busy={assign.isPending}>
                 {t("attAssignShift")}
               </Button>
             </div>
@@ -929,6 +940,7 @@ function AssignmentsPanel({ shifts }: { shifts: AttShift[] }) {
             className="form-stack"
             onSubmit={(event: FormEvent) => {
               event.preventDefault();
+              if (!formGuard.check([[!!lastDay, t("needLastDay")]])) return;
               end.mutate(ending);
             }}
           >
@@ -944,7 +956,8 @@ function AssignmentsPanel({ shifts }: { shifts: AttShift[] }) {
             />
             <div className="dialog-actions">
               <Button onClick={() => setEnding(null)}>{t("cancel")}</Button>
-              <Button kind="primary" type="submit" busy={end.isPending} disabled={!lastDay}>
+              <FormProblem problem={formGuard.problem} />
+              <Button kind="primary" type="submit" busy={end.isPending}>
                 {t("attEndAssignment")}
               </Button>
             </div>
@@ -968,6 +981,7 @@ function AssignmentsPanel({ shifts }: { shifts: AttShift[] }) {
 // --- check-in areas -------------------------------------------------------------------------------
 
 function AreasPanel() {
+  const formGuard = useFormGuard();
   const toast = useToast();
   const queryClient = useQueryClient();
   const branches = useBranches();
@@ -1097,6 +1111,14 @@ function AreasPanel() {
             className="form-stack"
             onSubmit={(event: FormEvent) => {
               event.preventDefault();
+              if (
+                !formGuard.check([
+                  [!!form.latitude, t("needLatitude")],
+                  [!!form.longitude, t("needLongitude")],
+                  [!!form.radius, t("needRadius")],
+                ])
+              )
+                return;
               save.mutate(editing);
             }}
           >
@@ -1138,12 +1160,8 @@ function AreasPanel() {
             />
             <div className="dialog-actions">
               <Button onClick={() => setEditing(null)}>{t("cancel")}</Button>
-              <Button
-                kind="primary"
-                type="submit"
-                busy={save.isPending}
-                disabled={!form.latitude || !form.longitude || !form.radius}
-              >
+              <FormProblem problem={formGuard.problem} />
+              <Button kind="primary" type="submit" busy={save.isPending}>
                 {t("save")}
               </Button>
             </div>

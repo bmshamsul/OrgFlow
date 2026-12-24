@@ -59,6 +59,7 @@ import {
   type StoredFile,
 } from "../workData";
 import { NotFound } from "./Status";
+import { FormProblem, useFormGuard } from "../components/formFocus";
 
 const PAGE_SIZE = 20;
 
@@ -192,6 +193,7 @@ type Form = {
 
 /** A new requisition, or a draft being edited (``/requisitions/new``, ``/requisitions/:id/edit``). */
 export function RequisitionEdit() {
+  const formGuard = useFormGuard();
   const { id } = useParams();
   const on = useOn("requisitions", "requests");
   const { me } = useSession();
@@ -278,6 +280,7 @@ export function RequisitionEdit() {
   const errors = save.error instanceof ApiError ? save.error.fieldErrors() : {};
   const submitNow = (event: FormEvent) => {
     event.preventDefault();
+    if (!formGuard.check([[!!kind, t("needKind")]])) return;
     save.mutate(true);
   };
   return (
@@ -355,8 +358,9 @@ export function RequisitionEdit() {
             </>
           ) : null}
           <ErrorBanner error={save.error} />
+          <FormProblem problem={formGuard.problem} />
           <div className="form-actions">
-            <Button kind="primary" icon={Send} type="submit" busy={save.isPending} disabled={!kind}>
+            <Button kind="primary" icon={Send} type="submit" busy={save.isPending}>
               {t("reqSend")}
             </Button>
             <Button disabled={!kind} busy={save.isPending} onClick={() => save.mutate(false)}>

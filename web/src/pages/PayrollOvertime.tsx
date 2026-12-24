@@ -35,6 +35,7 @@ import {
   type PaySettings,
 } from "../payrollData";
 import { t } from "../strings";
+import { FormProblem, useFormGuard } from "../components/formFocus";
 
 const METHODS: { value: OvertimeMethod; label: string; help: string }[] = [
   { value: "none", label: t("payOtNone"), help: t("payOtNoneHelp") },
@@ -207,6 +208,7 @@ function PositionRules({
   currency: string;
   onChanged: () => void;
 }) {
+  const formGuard = useFormGuard();
   const toast = useToast();
   const off = method === "none";
   const titles = useQuery({
@@ -284,6 +286,13 @@ function PositionRules({
           className="form-grid ot-add"
           onSubmit={(event) => {
             event.preventDefault();
+            if (
+              !formGuard.check([
+                [!!title, t("needTitle")],
+                [!!value.trim(), t("needValue")],
+              ])
+            )
+              return;
             add.mutate();
           }}
           noValidate
@@ -322,12 +331,8 @@ function PositionRules({
             error={fieldError(add.error, pays) ?? fieldError(add.error, "rate")}
           />
           <div className="ot-add-action">
-            <Button
-              type="submit"
-              icon={Plus}
-              busy={add.isPending}
-              disabled={off || !title || !value.trim()}
-            >
+            <FormProblem problem={formGuard.problem} />
+            <Button type="submit" icon={Plus} busy={add.isPending} disabled={off}>
               {t("payOtAddRule")}
             </Button>
           </div>

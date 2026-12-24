@@ -408,7 +408,7 @@ export function ErrorBanner({ error }: { error: unknown }) {
   if (!error) return null;
   const text = error instanceof ApiError ? error.text : t("error.UNKNOWN");
   return (
-    <div role="alert" className="banner banner-error">
+    <div role="alert" tabIndex={-1} className="banner banner-error">
       <CircleAlert size={18} aria-hidden="true" />
       <span>{text}</span>
     </div>

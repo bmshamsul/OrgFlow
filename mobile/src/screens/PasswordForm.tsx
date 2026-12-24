@@ -15,8 +15,11 @@ export function PasswordForm({ forced, onDone }: { forced: boolean; onDone?: () 
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<FieldError[]>([]);
   const [done, setDone] = useState(false);
+  const [tried, setTried] = useState(false);
 
   async function submit() {
+    setTried(true);
+    if (!current || !next || !repeat) return;
     if (next !== repeat) {
       setErrors([{ field: "confirm", code: "MISMATCH", message: t("passwordMismatch") }]);
       return;
@@ -48,6 +51,7 @@ export function PasswordForm({ forced, onDone }: { forced: boolean; onDone?: () 
         onChangeText={setCurrent}
         secureTextEntry
         autoComplete="current-password"
+        error={tried && !current ? t("enterCurrentPassword") : undefined}
         testID="current-password"
       />
       <TextField
@@ -56,6 +60,7 @@ export function PasswordForm({ forced, onDone }: { forced: boolean; onDone?: () 
         onChangeText={setNext}
         secureTextEntry
         autoComplete="new-password"
+        error={tried && !next ? t("enterNewPassword") : undefined}
         testID="new-password"
       />
       <TextField
@@ -64,13 +69,13 @@ export function PasswordForm({ forced, onDone }: { forced: boolean; onDone?: () 
         onChangeText={setRepeat}
         secureTextEntry
         autoComplete="new-password"
+        error={tried && !repeat ? t("enterRepeatPassword") : undefined}
         testID="repeat-password"
       />
       <ErrorText>{errors.map((e) => e.message).join("\n")}</ErrorText>
       <Button
         label={busy ? t("saving") : t("save")}
         busy={busy}
-        disabled={!current || !next || !repeat}
         onPress={() => void submit()}
         testID="save-password"
       />

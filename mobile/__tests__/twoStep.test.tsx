@@ -211,7 +211,10 @@ describe("setup", () => {
     expect(qrPath(["110", "010", "101"])).toBe("M4 4h2v1h-2zM5 5h1v1h-1zM4 6h1v1h-1zM6 6h1v1h-1z");
     const code = screen.getByTestId("two-step-code");
     expect(code.props.autoComplete).toBe("one-time-code");
-    expect(screen.getByTestId("two-step-confirm").props.accessibilityState?.disabled).toBe(true);
+    // The button stays enabled; pressing with no code names what is missing.
+    expect(screen.getByTestId("two-step-confirm").props.accessibilityState?.disabled).toBe(false);
+    await fireEvent.press(screen.getByTestId("two-step-confirm"));
+    expect(await screen.findByText("Enter the 6-digit code.")).toBeTruthy();
     await fireEvent.changeText(code, "000000");
     await fireEvent.press(screen.getByTestId("two-step-confirm"));
     expect(await screen.findByTestId("error")).toHaveTextContent(/That code is not correct/);

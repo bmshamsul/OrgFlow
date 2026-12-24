@@ -408,7 +408,7 @@ describe("the Company overview page", () => {
     renderApp("/reports");
     await screen.findByTestId("ov-card-headcount");
     const office = screen.getByRole("combobox", { name: "Office" });
-    fireEvent.focus(office);
+    fireEvent.click(office);
     const names = (await screen.findAllByRole("option")).map((o) => o.textContent);
     expect(names).toEqual(["Dhaka Office", "China Head Office"]);
     fireEvent.click(screen.getByRole("option", { name: "Dhaka Office" }));

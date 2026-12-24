@@ -554,7 +554,12 @@ test("an Owner gives HR rights for one office, and the person sees only that off
   await page.getByRole("link", { name: "hr.officer@example.invalid" }).click();
   await pick(page, "Access level", `HR Manager CTG ${run}`);
   await page.getByRole("radio", { name: "These offices" }).check();
-  await expect(page.getByRole("button", { name: "Give access level" })).toBeDisabled();
+  // The button stays enabled; pressing it names what is missing and puts focus on the message.
+  await expect(page.getByRole("button", { name: "Give access level" })).toBeEnabled();
+  await page.getByRole("button", { name: "Give access level" }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Choose at least one office or department" }),
+  ).toBeVisible();
   await page.getByRole("checkbox", { name: "Chittagong Sales Office" }).check();
   await expect(
     page.getByText(`HR Manager CTG ${run} for Chittagong Sales Office only`),
@@ -4618,4 +4623,16 @@ test("a person without the print design right does not see the page", async ({
   await expect(hr.getByRole("heading", { name: "Print designs", level: 1 })).toHaveCount(0);
   await expect(hr.getByRole("link", { name: "Print designs" })).toHaveCount(0);
   await hr.context().close();
+});
+
+test("a failed sign-in shows what is missing, keeps the button enabled and focuses the first error", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const button = page.getByRole("button", { name: "Sign in" });
+  await expect(button).toBeEnabled();
+  await button.click();
+  await expect(page.getByText("Enter your email.")).toBeVisible();
+  await expect(page.getByLabel("Email")).toBeFocused();
+  await expect(page.getByLabel("Email")).toHaveAttribute("aria-invalid", "true");
 });

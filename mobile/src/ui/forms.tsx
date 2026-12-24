@@ -148,6 +148,7 @@ export function ConfirmDialog({
   busy = false,
   error,
   confirmDisabled = false,
+  cancelLabel,
   onConfirm,
   onCancel,
   children,
@@ -161,6 +162,7 @@ export function ConfirmDialog({
   busy?: boolean;
   error?: string;
   confirmDisabled?: boolean;
+  cancelLabel?: string;
   onConfirm: () => void;
   onCancel: () => void;
   children?: ReactNode;
@@ -207,7 +209,7 @@ export function ConfirmDialog({
           ) : null}
           <View style={styles.dialogActions}>
             <Button
-              label={t("cancel")}
+              label={cancelLabel ?? t("cancel")}
               kind="text"
               fullWidth={false}
               onPress={onCancel}

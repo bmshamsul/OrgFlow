@@ -37,6 +37,7 @@ import { useSession } from "../session";
 import { t } from "../strings";
 import { FullAccess } from "../components/FullAccess";
 import { Assignments } from "./Users";
+import { FormProblem, useFormGuard } from "../components/formFocus";
 
 /** Several access levels: pick from the list, each becomes a removable chip. */
 function LevelPicker({ value, onChange }: { value: string[]; onChange: (ids: string[]) => void }) {
@@ -78,6 +79,7 @@ function LevelPicker({ value, onChange }: { value: string[]; onChange: (ids: str
 
 /** The Access tab of an employee profile: can this person sign in, and with what access. */
 export function AccessTab({ employee }: { employee: Employee }) {
+  const formGuard = useFormGuard();
   const { me } = useSession();
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -108,6 +110,13 @@ export function AccessTab({ employee }: { employee: Employee }) {
 
   async function createAccount(event: FormEvent) {
     event.preventDefault();
+    if (
+      !formGuard.check([
+        [!!email.trim(), t("needEmail")],
+        [!canAssign || levels.length > 0, t("needLevel")],
+      ])
+    )
+      return;
     setBusy(true);
     setError(null);
     setPartial(null);
@@ -186,14 +195,9 @@ export function AccessTab({ employee }: { employee: Employee }) {
                 />
                 {canAssign ? <LevelPicker value={levels} onChange={setLevels} /> : null}
               </div>
+              <FormProblem problem={formGuard.problem} />
               <div className="form-actions form-actions-end">
-                <Button
-                  kind="primary"
-                  type="submit"
-                  icon={UserPlus}
-                  busy={busy}
-                  disabled={!email.trim() || (canAssign && levels.length === 0)}
-                >
+                <Button kind="primary" type="submit" icon={UserPlus} busy={busy}>
                   {t("giveAccess")}
                 </Button>
               </div>

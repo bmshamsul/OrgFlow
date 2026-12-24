@@ -280,8 +280,9 @@ export function Combobox({
             setOpen(true);
           }}
           onFocus={(event) => {
+            // Tabbing through a form must not open a popup at each field: open on click, typing
+            // or ArrowDown (UI review M6). The options are still fetched for remote lists.
             event.target.select();
-            setOpen(true);
             onOpen?.();
           }}
           onClick={() => {
@@ -312,6 +313,13 @@ export function Combobox({
           </button>
         ) : null}
         <ChevronDown size={16} className="combo-caret" aria-hidden="true" />
+        <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+          {open && !loading
+            ? shown.length === 1
+              ? t("comboOneMatch")
+              : t("comboMatches", { count: shown.length })
+            : ""}
+        </span>
         <div
           id={listId}
           ref={list}

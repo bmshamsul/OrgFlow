@@ -67,6 +67,7 @@ import { useSession } from "../session";
 import { t } from "../strings";
 import { useOrgZone } from "../attendanceData";
 import { NotFound } from "./Status";
+import { FormProblem, useFormGuard } from "../components/formFocus";
 
 const PAGE_SIZE = 20;
 const STATUS_TONE = {
@@ -763,6 +764,7 @@ function AttachmentsEditor({ detail }: { detail: AnnouncementDetail }) {
 }
 
 function Editor({ existing }: { existing: AnnouncementDetail | null }) {
+  const formGuard = useFormGuard();
   const { me } = useSession();
   const zone = useOrgZone();
   const navigate = useNavigate();
@@ -849,6 +851,7 @@ function Editor({ existing }: { existing: AnnouncementDetail | null }) {
 
   function submit(event: FormEvent) {
     event.preventDefault();
+    if (!formGuard.check([[!!title.trim(), t("needTitle")]])) return;
     save.mutate(false);
   }
   const unlocked = !live;
@@ -1031,11 +1034,8 @@ function Editor({ existing }: { existing: AnnouncementDetail | null }) {
           <ButtonLink to={existing ? `/announcements/${existing.id}` : "/announcements"}>
             {t("cancel")}
           </ButtonLink>
-          <Button
-            type="submit"
-            busy={save.isPending && !save.variables}
-            disabled={save.isPending || !title.trim()}
-          >
+          <FormProblem problem={formGuard.problem} />
+          <Button type="submit" busy={save.isPending && !save.variables}>
             {live ? t("save") : t("cmSaveDraft")}
           </Button>
           {!live ? (

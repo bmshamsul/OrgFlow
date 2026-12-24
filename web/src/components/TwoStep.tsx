@@ -92,6 +92,7 @@ export function TwoStepSetup({ onFinished }: { onFinished: () => void }) {
   const { refresh } = useSession();
   const toast = useToast();
   const [code, setCode] = useState("");
+  const [tried, setTried] = useState(false);
   const start = useMutation({ mutationFn: () => call(twoStepStart()) });
   // The key is made once, when the screen opens; a second key would invalidate the first.
   const started = useRef(false);
@@ -129,6 +130,8 @@ export function TwoStepSetup({ onFinished }: { onFinished: () => void }) {
   const setup = start.data;
   function submit(event: FormEvent) {
     event.preventDefault();
+    setTried(true);
+    if (code.replace(/\s/g, "").length !== 6) return;
     confirm.mutate(code);
   }
   return (
@@ -168,16 +171,13 @@ export function TwoStepSetup({ onFinished }: { onFinished: () => void }) {
         maxLength={7}
         value={code}
         onChange={(e) => setCode(e.target.value)}
-        error={fieldError(confirm.error, "code")}
+        error={
+          fieldError(confirm.error, "code") ??
+          (tried && code.replace(/\s/g, "").length !== 6 ? t("enterSixDigitCode") : undefined)
+        }
       />
       <div className="form-actions">
-        <Button
-          kind="primary"
-          type="submit"
-          icon={ShieldCheck}
-          busy={confirm.isPending}
-          disabled={code.replace(/\s/g, "").length !== 6}
-        >
+        <Button kind="primary" type="submit" icon={ShieldCheck} busy={confirm.isPending}>
           {t("tsTurnOn")}
         </Button>
       </div>

@@ -23,7 +23,7 @@ import {
 import { canFor } from "../permissions";
 import { useSession } from "../session";
 import { t } from "../strings";
-import { Modal } from "./Dialog";
+import { ConfirmDialog, Modal } from "./Dialog";
 import { useToast } from "./Toast";
 import {
   Button,
@@ -329,6 +329,7 @@ export function PaymentChangesSection() {
   const toast = useToast();
   const queryClient = useQueryClient();
   const [rejecting, setRejecting] = useState<MethodChange | null>(null);
+  const [withdrawing, setWithdrawing] = useState<MethodChange | null>(null);
   const [note, setNote] = useState("");
   const list = useQuery({
     queryKey: ["payroll", "payment-method-changes", "pending"],
@@ -390,7 +391,7 @@ export function PaymentChangesSection() {
                 <Button
                   icon={Undo2}
                   aria-label={t("pfChangeWithdrawFor", { name: change.employee.full_name })}
-                  onClick={() => withdraw.mutate(change.id)}
+                  onClick={() => setWithdrawing(change)}
                 >
                   {t("pfChangeWithdraw")}
                 </Button>
@@ -419,6 +420,18 @@ export function PaymentChangesSection() {
           </div>
         ))}
       </div>
+      <ConfirmDialog
+        open={withdrawing !== null}
+        title={t("cfmWithdrawTitle", { name: withdrawing?.employee.full_name ?? "" })}
+        body={t("cfmWithdrawBody")}
+        confirmLabel={t("pfChangeWithdraw")}
+        busy={withdraw.isPending}
+        onConfirm={() => {
+          if (withdrawing)
+            withdraw.mutate(withdrawing.id, { onSettled: () => setWithdrawing(null) });
+        }}
+        onCancel={() => setWithdrawing(null)}
+      />
       <Modal
         open={rejecting !== null}
         title={t("pfRejectTitle")}

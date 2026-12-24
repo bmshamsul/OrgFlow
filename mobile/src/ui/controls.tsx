@@ -1,13 +1,14 @@
 /** Material 3 controls themed with the OrgFlow palette: buttons, text fields, search, segmented control. */
 import type { LucideIcon } from "lucide-react-native";
 import { ChevronDown, Eye, EyeOff, Search, X } from "lucide-react-native";
-import { useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ComponentRef } from "react";
 import {
   ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
   TextInput,
+  AccessibilityInfo,
   View,
   type TextInputProps,
 } from "react-native";
@@ -80,6 +81,15 @@ export function Button({
   );
 }
 
+/** A form sheet provides this so any edit in a field inside it marks the sheet "dirty". */
+export const DirtyContext = createContext<(() => void) | null>(null);
+
+/**
+ * Only the first field (in tree order) that gets an error in one render pass takes focus; the rest
+ * stay quiet. Reset on the next tick so a later failed submit starts over.
+ */
+let focusClaimed = false;
+
 export function TextField({
   label,
   error,
@@ -97,6 +107,19 @@ export function TextField({
   const [focused, setFocused] = useState(false);
   const [revealed, setRevealed] = useState(false);
   const hidden = Boolean(secureTextEntry) && !revealed;
+  const field = useRef<ComponentRef<typeof TextInput>>(null);
+  const markDirty = useContext(DirtyContext);
+  // After a failed submit the first field with an error takes focus and the error is read aloud.
+  useEffect(() => {
+    if (!error) return;
+    if (focusClaimed) return;
+    focusClaimed = true;
+    setTimeout(() => {
+      focusClaimed = false;
+    }, 0);
+    field.current?.focus();
+    AccessibilityInfo.announceForAccessibility(`${label}. ${error}`);
+  }, [error, label]);
   const borderColor = error ? theme.danger : focused ? theme.primary : theme.borderStrong;
   return (
     <View style={styles.field}>
@@ -124,6 +147,12 @@ export function TextField({
           selectionColor={theme.primary}
           cursorColor={theme.primary}
           {...input}
+          ref={field}
+          accessibilityState={{ ...(error ? { invalid: true } : null) } as never}
+          onChangeText={(text) => {
+            markDirty?.();
+            input.onChangeText?.(text);
+          }}
           secureTextEntry={hidden}
           onFocus={(e) => {
             setFocused(true);

@@ -153,7 +153,10 @@ describe("two-step sign-in on the account page", () => {
     const input = screen.getByLabelText("Six-digit code");
     expect(input.getAttribute("autocomplete")).toBe("one-time-code");
     const button = screen.getByRole("button", { name: "Switch on" });
-    expect((button as HTMLButtonElement).disabled).toBe(true);
+    expect((button as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(button);
+    expect(await screen.findByText("Enter the 6-digit code.")).toBeTruthy();
+    expect(sent).toBe("");
     fireEvent.change(input, { target: { value: "654 321" } });
     fireEvent.click(button);
     const list = await screen.findByRole("list", { name: "Recovery codes" });

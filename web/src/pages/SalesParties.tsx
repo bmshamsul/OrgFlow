@@ -19,7 +19,7 @@ import { Link, useNavigate, useParams } from "react-router";
 
 import { ApiError, call } from "../api";
 import { Combobox } from "../components/Combobox";
-import { Modal } from "../components/Dialog";
+import { ConfirmDialog, Modal } from "../components/Dialog";
 import { TextArea } from "../components/LeaveBits";
 import { PhoneField } from "../components/PhoneField";
 import {
@@ -475,10 +475,14 @@ function ContactsPanel({ party, canManage }: { party: Party; canManage: boolean 
       setEditing(null);
     },
   });
+  const [removing, setRemoving] = useState<Contact | null>(null);
   const remove = useMutation({
     mutationFn: (contact: Contact) =>
       call(salesContactsDelete({ path: { party_id: party.id, contact_id: contact.id } })),
-    onSuccess: () => void refresh(),
+    onSuccess: () => {
+      setRemoving(null);
+      void refresh();
+    },
   });
   const errors = save.error instanceof ApiError ? save.error.fieldErrors() : {};
   const contacts = party.contacts ?? [];
@@ -528,7 +532,7 @@ function ContactsPanel({ party, canManage }: { party: Party; canManage: boolean 
                     {t("salEdit")}
                     <span className="sr-only"> {c.name}</span>
                   </Button>
-                  <Button kind="ghost" icon={Trash2} onClick={() => remove.mutate(c)}>
+                  <Button kind="ghost" icon={Trash2} onClick={() => setRemoving(c)}>
                     {t("salRemove")}
                     <span className="sr-only"> {c.name}</span>
                   </Button>
@@ -538,6 +542,20 @@ function ContactsPanel({ party, canManage }: { party: Party; canManage: boolean 
           ))}
         </ul>
       )}
+      <ConfirmDialog
+        open={removing !== null}
+        title={t("cfmRemoveContactTitle", { name: removing?.name ?? "" })}
+        body={t("cfmRemoveContactBody")}
+        confirmLabel={t("salRemove")}
+        danger
+        busy={remove.isPending}
+        error={<ErrorBanner error={remove.error} />}
+        onConfirm={() => removing && remove.mutate(removing)}
+        onCancel={() => {
+          remove.reset();
+          setRemoving(null);
+        }}
+      />
       <Modal
         open={editing !== null}
         title={editing === "new" ? t("salAddContact") : t("salEditContact")}

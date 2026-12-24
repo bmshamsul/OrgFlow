@@ -25,8 +25,12 @@ export default function Login() {
   const [challenge, setChallenge] = useState<string | null>(null);
   const [factor, setFactor] = useState("");
   const [useRecovery, setUseRecovery] = useState(false);
+  const [tried, setTried] = useState(false);
+  const [triedFactor, setTriedFactor] = useState(false);
 
   async function submit() {
+    setTried(true);
+    if (!email.trim() || !password) return;
     setBusy(true);
     setError("");
     const result = await manager.login(email, password);
@@ -38,6 +42,8 @@ export default function Login() {
 
   async function verify() {
     if (!challenge) return;
+    setTriedFactor(true);
+    if (!factor.trim()) return;
     setBusy(true);
     setError("");
     const result = await manager.verifyTwoStep(
@@ -85,6 +91,7 @@ export default function Login() {
           autoCapitalize="none"
           autoComplete={useRecovery ? "off" : "one-time-code"}
           maxLength={useRecovery ? 20 : 7}
+          error={triedFactor && !factor.trim() ? t("enterCode") : undefined}
           testID="two-step-factor"
           onSubmitEditing={() => void verify()}
         />
@@ -92,7 +99,6 @@ export default function Login() {
         <Button
           label={t("tsContinue")}
           busy={busy}
-          disabled={!factor.trim()}
           onPress={() => void verify()}
           testID="two-step-continue"
         />
@@ -140,6 +146,7 @@ export default function Login() {
         autoCapitalize="none"
         keyboardType="email-address"
         autoComplete="email"
+        error={tried && !email.trim() ? t("enterEmail") : undefined}
         testID="email"
       />
       <TextField
@@ -148,6 +155,7 @@ export default function Login() {
         onChangeText={setPassword}
         secureTextEntry
         autoComplete="current-password"
+        error={tried && !password ? t("enterPassword") : undefined}
         testID="password"
         onSubmitEditing={() => void submit()}
       />
@@ -155,7 +163,6 @@ export default function Login() {
       <Button
         label={busy ? t("signingIn") : t("signIn")}
         busy={busy}
-        disabled={!email || !password}
         onPress={() => void submit()}
         testID="sign-in"
       />

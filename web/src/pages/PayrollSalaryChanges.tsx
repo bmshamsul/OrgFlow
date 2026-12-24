@@ -10,7 +10,7 @@ import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 
 import { call } from "../api";
-import { Modal } from "../components/Dialog";
+import { ConfirmDialog, Modal } from "../components/Dialog";
 import { useToast } from "../components/Toast";
 import {
   Button,
@@ -113,6 +113,7 @@ export function PayrollSalaryChanges() {
   const [filter, setFilter] = useState<Filter>("pending");
   const [page, setPage] = useState(1);
   const [rejecting, setRejecting] = useState<PaySalaryChange | null>(null);
+  const [withdrawing, setWithdrawing] = useState<PaySalaryChange | null>(null);
   const [note, setNote] = useState("");
   const list = useQuery({
     enabled: on,
@@ -205,7 +206,7 @@ export function PayrollSalaryChanges() {
                   <Button
                     icon={Undo2}
                     aria-label={t("payScWithdrawFor", { name: change.employee.full_name })}
-                    onClick={() => withdraw.mutate(change.id)}
+                    onClick={() => setWithdrawing(change)}
                   >
                     {t("payScWithdraw")}
                   </Button>
@@ -241,6 +242,18 @@ export function PayrollSalaryChanges() {
         </TableWrap>
       ) : null}
       {filter === "pending" ? <PaymentChangesSection /> : null}
+      <ConfirmDialog
+        open={withdrawing !== null}
+        title={t("cfmWithdrawTitle", { name: withdrawing?.employee.full_name ?? "" })}
+        body={t("cfmWithdrawBody")}
+        confirmLabel={t("payScWithdraw")}
+        busy={withdraw.isPending}
+        onConfirm={() => {
+          if (withdrawing)
+            withdraw.mutate(withdrawing.id, { onSettled: () => setWithdrawing(null) });
+        }}
+        onCancel={() => setWithdrawing(null)}
+      />
       <Modal
         open={rejecting !== null}
         title={t("payScRejectTitle")}

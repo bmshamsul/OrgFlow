@@ -527,7 +527,7 @@ describe("approval workflow settings", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add level" }));
     fireEvent.change(screen.getByLabelText("Who approves level 2"), { target: { value: "role" } });
     const choose = await screen.findByRole("combobox", { name: "Access level for level 2" });
-    fireEvent.focus(choose);
+    fireEvent.click(choose);
     fireEvent.click(await screen.findByRole("option", { name: "HR Officer" }));
     fireEvent.click(screen.getByRole("button", { name: "Move level 2 up" }));
     fireEvent.click(screen.getByRole("button", { name: "Save workflow" }));
@@ -632,13 +632,13 @@ describe("approval workflow settings", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Add level" }));
     fireEvent.change(screen.getByLabelText("Who approves level 2"), { target: { value: "user" } });
     const people = await screen.findByRole("combobox", { name: "Person for level 2" });
-    fireEvent.focus(people);
+    fireEvent.click(people);
     expect(await screen.findByRole("option", { name: "Karim" })).toBeTruthy();
     expect(screen.queryByRole("option", { name: "Asha" })).toBeNull();
     expect(screen.queryByRole("option", { name: "Gone" })).toBeNull();
     fireEvent.change(screen.getByLabelText("Who approves level 2"), { target: { value: "role" } });
     const levels = await screen.findByRole("combobox", { name: "Access level for level 2" });
-    fireEvent.focus(levels);
+    fireEvent.click(levels);
     expect(await screen.findByRole("option", { name: "Leave approvers" })).toBeTruthy();
     expect(screen.queryByRole("option", { name: "Administrator" })).toBeNull();
   });
@@ -680,7 +680,7 @@ describe("approval workflow settings", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Add level" }));
     fireEvent.change(screen.getByLabelText("Who approves level 2"), { target: { value: "user" } });
     const people = await screen.findByRole("combobox", { name: "Person for level 2" });
-    fireEvent.focus(people);
+    fireEvent.click(people);
     fireEvent.click(await screen.findByRole("option", { name: "Karim" }));
     fireEvent.click(screen.getByRole("button", { name: "Save workflow" }));
     expect(
@@ -897,7 +897,7 @@ describe("request leave", () => {
     );
     renderApp("/leave/request");
     const type = await screen.findByRole("combobox", { name: "Leave type" });
-    fireEvent.focus(type);
+    fireEvent.click(type);
     fireEvent.click(await screen.findByRole("option", { name: "Annual" }));
     await pickDays("2027-03-03", "2027-03-04");
     expect(await screen.findByText("2 working days")).toBeTruthy();
@@ -927,7 +927,7 @@ describe("request leave", () => {
       ),
     );
     renderApp("/leave/request");
-    fireEvent.focus(await screen.findByRole("combobox", { name: "Leave type" }));
+    fireEvent.click(await screen.findByRole("combobox", { name: "Leave type" }));
     fireEvent.click(await screen.findByRole("option", { name: "Annual" }));
     await pickDays("2027-03-03", "2027-03-04");
     expect(screen.queryByLabelText("Half day")).toBeNull();
@@ -965,7 +965,7 @@ describe("request leave", () => {
       ),
     );
     renderApp("/leave/request");
-    fireEvent.focus(await screen.findByRole("combobox", { name: "Leave type" }));
+    fireEvent.click(await screen.findByRole("combobox", { name: "Leave type" }));
     fireEvent.click(await screen.findByRole("option", { name: "Annual" }));
     await showMonthOf("2027-03-01");
     await waitFor(() =>
@@ -1007,7 +1007,7 @@ describe("request leave", () => {
       ),
     );
     renderApp("/leave/request");
-    fireEvent.focus(await screen.findByRole("combobox", { name: "Leave type" }));
+    fireEvent.click(await screen.findByRole("combobox", { name: "Leave type" }));
     fireEvent.click(await screen.findByRole("option", { name: "Annual" }));
     await pickDays("2027-03-03");
     expect(await screen.findByText("Wed 3 Mar")).toBeTruthy();
@@ -1035,15 +1035,20 @@ describe("request leave", () => {
       ),
     );
     renderApp("/leave/request");
-    fireEvent.focus(await screen.findByRole("combobox", { name: "Leave type" }));
+    fireEvent.click(await screen.findByRole("combobox", { name: "Leave type" }));
     fireEvent.click(await screen.findByRole("option", { name: "Annual" }));
     await pickDays("2027-03-03", "2027-03-07");
     expect(
       (await screen.findAllByText("You already have leave on some of these dates.")).length,
     ).toBeGreaterThan(0);
+    const send = screen.getByRole("button", { name: "Send request" }) as HTMLButtonElement;
+    expect(send.disabled).toBe(false);
+    fireEvent.click(send);
     expect(
-      (screen.getByRole("button", { name: "Send request" }) as HTMLButtonElement).disabled,
-    ).toBe(true);
+      await screen.findByText(
+        "The request cannot be sent yet. Check the dates and the notes above.",
+      ),
+    ).toBeTruthy();
   });
 
   it("uploads the attachment before sending and requires it when the type does", async () => {
@@ -1077,12 +1082,14 @@ describe("request leave", () => {
       http.get("*/api/v1/leave/me/applications", () => page([])),
     );
     renderApp("/leave/request");
-    fireEvent.focus(await screen.findByRole("combobox", { name: "Leave type" }));
+    fireEvent.click(await screen.findByRole("combobox", { name: "Leave type" }));
     fireEvent.click(await screen.findByRole("option", { name: "Sick" }));
     await pickDays("2027-03-03", "2027-03-04");
     await screen.findByText("2 working days");
     const send = screen.getByRole("button", { name: "Send request" }) as HTMLButtonElement;
-    expect(send.disabled).toBe(true);
+    expect(send.disabled).toBe(false);
+    fireEvent.click(send);
+    expect(await screen.findByText("Add the attachment this leave type requires.")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Attachment (required)"), {
       target: { files: [new File(["%PDF-1.4"], "note.pdf", { type: "application/pdf" })] },
     });
@@ -1110,7 +1117,7 @@ describe("the attachment limit", () => {
       }),
     );
     renderApp("/leave/request");
-    fireEvent.focus(await screen.findByRole("combobox", { name: "Leave type" }));
+    fireEvent.click(await screen.findByRole("combobox", { name: "Leave type" }));
     fireEvent.click(await screen.findByRole("option", { name: "Sick" }));
     expect(await screen.findByText(/video or audio file, up to 100 MB\./)).toBeTruthy();
     const big = new File(["x"], "big.pdf", { type: "application/pdf" });
@@ -1557,8 +1564,10 @@ describe("employee leave tab", () => {
     const save = within(dialog).getByRole("button", {
       name: "Save adjustment",
     }) as HTMLButtonElement;
-    expect(save.disabled).toBe(true);
-    fireEvent.focus(within(dialog).getByRole("combobox", { name: "Leave type" }));
+    expect(save.disabled).toBe(false);
+    fireEvent.click(save);
+    expect(await within(dialog).findByText("Choose a type.")).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("combobox", { name: "Leave type" }));
     fireEvent.click(await screen.findByRole("option", { name: "Annual" }));
     fireEvent.change(within(dialog).getByLabelText(/Days to add or remove/), {
       target: { value: "2" },
@@ -1919,7 +1928,7 @@ describe("superiors and notices", () => {
       );
       renderApp("/leave/request");
       const type = await screen.findByRole("combobox", { name: "Leave type" });
-      fireEvent.focus(type);
+      fireEvent.click(type);
       fireEvent.click(await screen.findByRole("option", { name: "Annual" }));
       await pickDays("2027-03-03", "2027-03-04");
       expect(
@@ -1945,7 +1954,7 @@ describe("superiors and notices", () => {
         ),
       );
       renderApp("/leave/request");
-      fireEvent.focus(await screen.findByRole("combobox", { name: "Leave type" }));
+      fireEvent.click(await screen.findByRole("combobox", { name: "Leave type" }));
       fireEvent.click(await screen.findByRole("option", { name: "Annual" }));
       await pickDays("2027-03-03", "2027-03-04");
       expect(await screen.findByText("2 working days")).toBeTruthy();
@@ -2014,7 +2023,7 @@ describe("superiors and notices", () => {
       renderApp("/settings/approvals");
       expect(await screen.findByText("Management")).toBeTruthy();
       expect(screen.getByText(/2 people/)).toBeTruthy();
-      fireEvent.focus(await screen.findByRole("combobox", { name: "Add an access level" }));
+      fireEvent.click(await screen.findByRole("combobox", { name: "Add an access level" }));
       expect(screen.queryByRole("option", { name: "Administrator" })).toBeNull();
       expect(screen.queryByRole("option", { name: "Management" })).toBeNull(); // already listed
       fireEvent.click(await screen.findByRole("option", { name: "Board" }));

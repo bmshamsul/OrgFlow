@@ -1902,7 +1902,7 @@ describe("calendar", () => {
     );
     renderApp("/calendar/events/new?date=2026-12-21");
     fireEvent.change(await screen.findByLabelText("Title"), { target: { value: "Sales retreat" } });
-    expect(screen.getByRole("button", { name: "Save" })).toHaveProperty("disabled", true);
+    expect(screen.getByRole("button", { name: "Save" })).toHaveProperty("disabled", false);
     fireEvent.click(screen.getByRole("combobox", { name: "Department" }));
     fireEvent.click(await screen.findByRole("option", { name: "Sales" }));
     fireEvent.click(screen.getByRole("switch", { name: "All day" }));

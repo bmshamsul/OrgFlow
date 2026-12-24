@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { t } from "../strings";
 import { Button } from "./ui";
@@ -14,6 +14,7 @@ export function Modal({
   children,
   wide = false,
   viewer = false,
+  dirty,
 }: {
   open: boolean;
   title: string;
@@ -22,9 +23,37 @@ export function Modal({
   wide?: boolean;
   /** Large, for opening a file. */
   viewer?: boolean;
+  /**
+   * Unsaved input. Left out, the dialog notices typing in its own fields (not in search boxes) and
+   * asks "Discard changes?" before Escape or a click on the backdrop closes it. Pass ``false`` for
+   * dialogs that never hold work worth keeping.
+   */
+  dirty?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const [touched, setTouched] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const isDirty = dirty ?? (viewer ? false : touched);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (wasOpen !== open) {
+    setWasOpen(open);
+    if (!open) {
+      setTouched(false);
+      setAsking(false);
+    }
+  }
+  const requestClose = useCallback(() => {
+    if (isDirty) setAsking(true);
+    else onClose();
+  }, [isDirty, onClose]);
+  const noticeEdit = (event: { target: EventTarget }) => {
+    const el = event.target as HTMLElement;
+    if (!(el instanceof HTMLElement)) return;
+    if (el.closest("[data-discard-ignore]") || el.matches('[role="combobox"], [type="search"]'))
+      return;
+    setTouched(true);
+  };
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
@@ -43,18 +72,39 @@ export function Modal({
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();
-        onClose();
+        if (asking) setAsking(false);
+        else requestClose();
       }}
       onMouseDown={(event) => {
-        if (event.target === ref.current) onClose(); // click on the backdrop
+        if (event.target === ref.current && !asking) requestClose(); // click on the backdrop
       }}
+      onInput={noticeEdit}
+      onChange={noticeEdit}
     >
       {open ? (
         <div className="dialog-body">
           <h2 id={titleId} className="dialog-title">
             {title}
           </h2>
-          {children}
+          {asking ? (
+            <div role="alertdialog" aria-labelledby={`${titleId}-discard`} data-discard-ignore="">
+              <h3 id={`${titleId}-discard`} className="dialog-title">
+                {t("discardTitle")}
+              </h3>
+              <p className="dialog-text">{t("discardBody")}</p>
+              <div className="dialog-actions">
+                <Button kind="secondary" autoFocus onClick={() => setAsking(false)}>
+                  {t("discardKeep")}
+                </Button>
+                <Button kind="danger" onClick={onClose}>
+                  {t("discardConfirm")}
+                </Button>
+              </div>
+            </div>
+          ) : null}
+          <div className="dialog-content" hidden={asking}>
+            {children}
+          </div>
         </div>
       ) : null}
     </dialog>
@@ -86,7 +136,7 @@ export function ConfirmDialog({
   children?: ReactNode;
 }) {
   return (
-    <Modal open={open} title={title} onClose={onCancel}>
+    <Modal open={open} title={title} onClose={onCancel} dirty={false}>
       {body ? <p className="dialog-text">{body}</p> : null}
       {children}
       {error}

@@ -641,7 +641,7 @@ describe("quotations", () => {
     server.use(meHandler(editor), ...common);
     renderApp("/sales/quotations/new?party=p1");
     const first = await screen.findByRole("group", { name: "Line 1" });
-    fireEvent.focus(within(first).getByRole("combobox", { name: "Item" }));
+    fireEvent.click(within(first).getByRole("combobox", { name: "Item" }));
     fireEvent.click(await screen.findByRole("option", { name: /Consulting day/ }));
     await waitFor(() =>
       expect((within(first).getByLabelText("Description") as HTMLInputElement).value).toBe(
@@ -1354,5 +1354,34 @@ describe("home cards", () => {
     renderApp("/");
     await findNav();
     expect(screen.queryByRole("heading", { name: "Overdue invoices" })).toBeNull();
+  });
+});
+
+describe("removing a customer contact", () => {
+  it("asks first, names the contact, and deletes only after confirming", async () => {
+    let deleted = 0;
+    server.use(
+      meHandler(withSales(["sales.party.view", "sales.party.manage"])),
+      ...background(),
+      csrf,
+      http.get("*/api/v1/sales/parties/p1", () => HttpResponse.json(PARTY)),
+      http.delete("*/api/v1/sales/parties/p1/contacts/c1", () => {
+        deleted += 1;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    renderApp("/sales/customers/p1");
+    fireEvent.click(await screen.findByRole("button", { name: /Remove\s*Mr Karim/ }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Remove contact Mr Karim?")).toBeTruthy();
+    expect(deleted).toBe(0);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(deleted).toBe(0);
+    fireEvent.click(screen.getByRole("button", { name: /Remove\s*Mr Karim/ }));
+    fireEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Remove" }),
+    );
+    await waitFor(() => expect(deleted).toBe(1));
   });
 });

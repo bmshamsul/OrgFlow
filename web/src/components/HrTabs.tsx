@@ -69,6 +69,7 @@ import {
   TextField,
   fieldError,
 } from "./ui";
+import { FormProblem, useFormGuard } from "./formFocus";
 
 const PAGE_SIZE = 10;
 
@@ -1003,6 +1004,7 @@ function mayAct(
 }
 
 export function OnboardingPanel({ employeeId, active }: { employeeId: string; active: boolean }) {
+  const formGuard = useFormGuard();
   const { me } = useSession();
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -1135,6 +1137,7 @@ export function OnboardingPanel({ employeeId, active }: { employeeId: string; ac
           className="form-stack"
           onSubmit={(event) => {
             event.preventDefault();
+            if (!formGuard.check([[!!templateId, t("needTemplate")]])) return;
             if (templateId) start.mutate();
           }}
         >
@@ -1152,7 +1155,8 @@ export function OnboardingPanel({ employeeId, active }: { employeeId: string; ac
           )}
           <div className="dialog-actions">
             <Button onClick={() => setStarting(false)}>{t("cancel")}</Button>
-            <Button kind="primary" type="submit" busy={start.isPending} disabled={!templateId}>
+            <FormProblem problem={formGuard.problem} />
+            <Button kind="primary" type="submit" busy={start.isPending}>
               {t("hrStartChecklist")}
             </Button>
           </div>

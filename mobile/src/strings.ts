@@ -26,6 +26,17 @@ const base = {
   loading: "Loading…",
   retry: "Try again",
   cancel: "Cancel",
+  discardTitle: "Discard changes?",
+  discardBody: "What you entered here has not been saved.",
+  discardKeep: "Keep editing",
+  discardConfirm: "Discard",
+  enterEmail: "Enter your email.",
+  enterPassword: "Enter your password.",
+  enterCode: "Enter the code.",
+  enterSixDigitCode: "Enter the 6-digit code.",
+  enterCurrentPassword: "Enter your current password.",
+  enterNewPassword: "Enter a new password.",
+  enterRepeatPassword: "Repeat the new password.",
   // connect
   connectTitle: "Connect to your organization",
   connectHelp:

@@ -34,6 +34,7 @@ import {
 import { can } from "../permissions";
 import { useSession } from "../session";
 import { t } from "../strings";
+import { FormProblem, useFormGuard } from "./formFocus";
 
 function AddRecordDialog({
   employee,
@@ -46,6 +47,7 @@ function AddRecordDialog({
   today: string;
   onClose: () => void;
 }) {
+  const formGuard = useFormGuard();
   const toast = useToast();
   const queryClient = useQueryClient();
   const [form, setForm] = useState({
@@ -86,6 +88,14 @@ function AddRecordDialog({
         className="form-stack"
         onSubmit={(event: FormEvent) => {
           event.preventDefault();
+          if (
+            !formGuard.check([
+              [!!form.date, t("needDate")],
+              [!!form.checkIn, t("needCheckIn")],
+              [!!form.note.trim(), t("needNote")],
+            ])
+          )
+            return;
           save.mutate();
         }}
       >
@@ -128,12 +138,8 @@ function AddRecordDialog({
         />
         <div className="dialog-actions">
           <Button onClick={onClose}>{t("cancel")}</Button>
-          <Button
-            kind="primary"
-            type="submit"
-            busy={save.isPending}
-            disabled={!form.date || !form.checkIn || !form.note.trim()}
-          >
+          <FormProblem problem={formGuard.problem} />
+          <Button kind="primary" type="submit" busy={save.isPending}>
             {t("attSave")}
           </Button>
         </div>

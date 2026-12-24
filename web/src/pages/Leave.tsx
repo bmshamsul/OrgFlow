@@ -72,6 +72,7 @@ import { can } from "../permissions";
 import { useSession } from "../session";
 import { t } from "../strings";
 import { NotFound } from "./Status";
+import { FormProblem, useFormGuard } from "../components/formFocus";
 
 const PAGE_SIZE = 10;
 
@@ -328,6 +329,7 @@ export function MyLeave() {
 const ALLOWED = ".pdf,.png,.jpg,.jpeg,.webp,.gif,.docx,.xlsx,.txt,.mp4,.webm,.mp3,.m4a,.ogg,.wav";
 
 export function LeaveRequest() {
+  const formGuard = useFormGuard();
   const on = useLeaveOn("applications");
   const { me } = useSession();
   const limit = me?.files_max_bytes ?? 0;
@@ -485,6 +487,14 @@ export function LeaveRequest() {
         className="card leave-form"
         onSubmit={(event) => {
           event.preventDefault();
+          if (
+            !formGuard.check([
+              [!!range, t("needDates")],
+              [!attachmentMissing, t("needAttachment")],
+              [!!preview.data?.ok, t("needValidRequest")],
+            ])
+          )
+            return;
           submit.mutate();
         }}
         noValidate
@@ -620,16 +630,10 @@ export function LeaveRequest() {
           ) : null}
         </div>
 
+        <FormProblem problem={formGuard.problem} />
         <div className="form-actions form-actions-end">
           <ButtonLink to="/leave">{t("cancel")}</ButtonLink>
-          <Button
-            type="submit"
-            kind="primary"
-            busy={submit.isPending}
-            disabled={
-              !range || !preview.data?.ok || attachmentMissing || uploading || submit.isPending
-            }
-          >
+          <Button type="submit" kind="primary" busy={submit.isPending} disabled={uploading}>
             {notice ? t("submitNotice") : t("submitRequest")}
           </Button>
         </div>
