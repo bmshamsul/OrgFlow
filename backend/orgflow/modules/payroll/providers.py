@@ -11,12 +11,17 @@ and imports. This is the same pattern as the approvals availability providers.
   ``policy_absent_days`` is accepted and ignored).
 * unpaid leave source: ``provider(employee_ids, start, end)`` -> ``{employee_id: days}``.
 * holiday source: ``provider(start, end)`` -> the holiday dates between the two dates.
+* leave deduction source (lates taken from leave first): a ``LeaveDeductionSource`` of three
+  functions. ``types()`` lists the leave types a company may choose, ``available(employee_ids,
+  leave_type_id, year)`` says how many days each person can still give, and ``record(deductions)``
+  writes them (idempotent per ``ref``) and returns the employees whose balance no longer covers
+  the days (nothing is recorded then). Payroll asks at calculation and records at finalize.
 """
 
 import datetime as dt
 import logging
 import uuid
-from collections.abc import Callable, Collection, Mapping
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
@@ -33,6 +38,25 @@ HolidaySource = Callable[[dt.date, dt.date], set[dt.date]]
 
 
 @dataclass(frozen=True)
+class LeaveDeduction:
+    """Days of one leave type to take from one person for the lates of a payroll month."""
+
+    employee_id: uuid.UUID
+    leave_type_id: uuid.UUID
+    days: Decimal
+    year: int
+    ref: str
+    note: str
+
+
+@dataclass(frozen=True)
+class LeaveDeductionSource:
+    types: Callable[[], list[tuple[uuid.UUID, str]]]
+    available: Callable[[Collection[uuid.UUID], uuid.UUID, int], Mapping[uuid.UUID, Decimal]]
+    record: Callable[[Sequence[LeaveDeduction]], list[uuid.UUID]]
+
+
+@dataclass(frozen=True)
 class _Registered:
     module: str
     feature: str | None
@@ -42,6 +66,7 @@ class _Registered:
 _attendance: dict[str, _Registered] = {}
 _unpaid_leave: dict[str, _Registered] = {}
 _holidays: dict[str, _Registered] = {}
+_leave_deduction: dict[str, _Registered] = {}
 
 
 def _register(
@@ -69,6 +94,13 @@ def register_holiday_source(
     module: str, provider: HolidaySource, *, feature: str | None = None
 ) -> None:
     _register(_holidays, module, provider, feature)
+
+
+def register_leave_deduction_provider(
+    module: str, source: LeaveDeductionSource, *, feature: str | None = None
+) -> None:
+    """One per module. Asked only while the module (and feature) is enabled."""
+    _register(_leave_deduction, module, source, feature)
 
 
 def _enabled(entry: _Registered) -> bool:
@@ -132,3 +164,52 @@ def holidays_between(start: dt.date, end: dt.date) -> set[dt.date]:
         except Exception:
             logger.exception("payroll holiday source failed", extra={"module_key": entry.module})
     return found
+
+
+def _leave_source() -> LeaveDeductionSource | None:
+    for entry in _each(_leave_deduction):
+        source: LeaveDeductionSource = entry.provider  # type: ignore[assignment]
+        return source
+    return None
+
+
+def leave_deduction_available() -> bool:
+    return _leave_source() is not None
+
+
+def leave_types() -> list[dict[str, Any]]:
+    """The leave types lates can be taken from (empty while no source is enabled)."""
+    source = _leave_source()
+    if source is None:
+        return []
+    try:
+        return [{"id": type_id, "name": name} for type_id, name in source.types()]
+    except Exception:
+        logger.exception("payroll leave source failed")
+        return []
+
+
+def leave_available(
+    employee_ids: Collection[uuid.UUID], leave_type_id: uuid.UUID, year: int
+) -> dict[uuid.UUID, Decimal] | None:
+    """Days each person can give, or ``None`` when no source can answer."""
+    source = _leave_source()
+    if source is None:
+        return None
+    try:
+        return {
+            k: Decimal(v)
+            for k, v in source.available(set(employee_ids), leave_type_id, year).items()
+        }
+    except Exception:
+        logger.exception("payroll leave source failed")
+        return None
+
+
+def record_leave_deductions(deductions: Sequence[LeaveDeduction]) -> list[uuid.UUID] | None:
+    """Record the days; the employees that could not cover them, or ``None`` with no source.
+    Not caught: a failure must stop the finalize that asked."""
+    source = _leave_source()
+    if source is None:
+        return None
+    return list(source.record(deductions))

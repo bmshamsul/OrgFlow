@@ -275,6 +275,8 @@ def compute(snap: dict[str, Any]) -> Result:
                 Item(charge.code, charge.name, DEDUCTION, charge.amount, charge.basis)
             )
             reducers += charge.amount
+        if (att.get("late") or {}).get("leave_fallback"):
+            result.warnings.append("leave_first_unavailable")
         if replaced_absence and (
             raw_absent > 0 or D(inputs.get("absent_unapproved_days") or 0) > 0
         ):

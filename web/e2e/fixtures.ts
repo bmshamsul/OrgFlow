@@ -76,9 +76,12 @@ export async function signedInPage(
 }
 
 export async function expectAccessible(page: Page): Promise<void> {
-  // Playwright's Firefox build still crashes inside the axe script on the app's pages ("Page
-  // crashed" in frame.evaluate, rechecked 2026-12-24 with Playwright 1.65 and @axe-core/playwright
-  // 4.14; a bare test page does not crash). The checks run in Chromium and WebKit instead.
+  // Playwright's Firefox build (159.0, Playwright 1.65.2) cannot run axe on every state of the app:
+  // its content process dies with SIGSEGV ("Page crashed") once a key was typed into a search field
+  // of the page and axe runs afterwards (People search; the two-step set-up page crashes on the next
+  // fill). Not a rule, a viewport, a CSS or a DOM problem; a reload of the page clears it. Details
+  // and the 2026-12-25 investigation: docs/planning/ui-review-2026-12-24.md (M15). The checks run in
+  // Chromium and WebKit instead.
   if (page.context().browser()?.browserType().name() === "firefox") return;
   // A toast fades in over 200 ms and axe would measure its colours mid-fade: let finite animations end.
   await page.waitForFunction(() =>

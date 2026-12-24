@@ -32,6 +32,7 @@ type Draft = {
   free: string;
   everyN: string;
   leftover: AttendanceEffects["late"]["leftover"];
+  leaveType: string;
   amount: string;
   half: boolean;
   absence: boolean;
@@ -48,6 +49,7 @@ function draftOf(a: AttendanceEffects): Draft {
     free: String(a.late.free),
     everyN: String(a.late.every_n),
     leftover: a.late.leftover,
+    leaveType: a.late.leave_type_id ?? "",
     amount: a.late.amount,
     half: a.half_day.enabled,
     absence: a.absence.enabled,
@@ -65,6 +67,7 @@ function bodyOf(d: Draft) {
       every_n: d.everyN.trim(),
       leftover: d.leftover,
       amount: d.amount.trim(),
+      ...(d.method === "leave_first" ? { leave_type_id: d.leaveType || null } : {}),
     },
     half_day: { enabled: d.half },
     absence: { enabled: d.absence },
@@ -114,6 +117,7 @@ function EffectsForm({ settings }: { settings: AttendanceEffects }) {
       free: Number(draft.free) || 0,
       every_n: Math.max(Number(draft.everyN) || 3, 1),
       leftover: draft.leftover,
+      leave_type_id: draft.leaveType || null,
       amount: draft.amount || "0",
     },
   };
@@ -128,7 +132,7 @@ function EffectsForm({ settings }: { settings: AttendanceEffects }) {
         day: formatMoney(result.day.replace(/,/g, ""), currency),
       }),
     );
-    if (draft.method === "every_n" && result.late !== null) {
+    if ((draft.method === "every_n" || draft.method === "leave_first") && result.late !== null) {
       lines.push(
         t("payAttExampleEvery", {
           lates: String(count),
@@ -199,6 +203,9 @@ function EffectsForm({ settings }: { settings: AttendanceEffects }) {
               { value: "off", label: t("payAttLateOff") },
               { value: "every_n", label: t("payAttLateEvery") },
               { value: "per_late", label: t("payAttLatePer") },
+              ...(settings.from_leave.available || draft.method === "leave_first"
+                ? [{ value: "leave_first", label: t("payAttLateLeaveFirst") }]
+                : []),
             ]}
           />
           {draft.method !== "off" && (
@@ -211,7 +218,7 @@ function EffectsForm({ settings }: { settings: AttendanceEffects }) {
                 onChange={(e) => set("free", e.target.value)}
                 error={fieldError(save.error, "late.free")}
               />
-              {draft.method === "every_n" && (
+              {(draft.method === "every_n" || draft.method === "leave_first") && (
                 <>
                   <TextField
                     label={t("payAttLateEveryN")}
@@ -220,6 +227,24 @@ function EffectsForm({ settings }: { settings: AttendanceEffects }) {
                     onChange={(e) => set("everyN", e.target.value)}
                     error={fieldError(save.error, "late.every_n")}
                   />
+                  {draft.method === "leave_first" && (
+                    <>
+                      <SelectField
+                        label={t("payAttLeaveType")}
+                        value={draft.leaveType}
+                        onChange={(e) => set("leaveType", e.target.value)}
+                        error={fieldError(save.error, "late.leave_type_id")}
+                        options={[
+                          { value: "", label: t("payAttLeaveTypeChoose") },
+                          ...settings.from_leave.leave_types.map((x) => ({
+                            value: x.id,
+                            label: x.name,
+                          })),
+                        ]}
+                      />
+                      <p className="muted">{t("payAttLeaveTypeHelp")}</p>
+                    </>
+                  )}
                   <SelectField
                     label={t("payAttLateLeftover")}
                     value={draft.leftover}
@@ -243,7 +268,9 @@ function EffectsForm({ settings }: { settings: AttendanceEffects }) {
             </div>
           )}
           <h3>{t("payAttFromLeaveTitle")}</h3>
-          <Notice>{settings.from_leave.built ? "" : t("payAttFromLeave")}</Notice>
+          <Notice>
+            {settings.from_leave.available ? t("payAttFromLeaveOn") : t("payAttFromLeave")}
+          </Notice>
         </div>
       </SectionCard>
       <SectionCard title={t("payAttHalfTitle")}>

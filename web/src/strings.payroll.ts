@@ -84,6 +84,8 @@ export const payrollStrings = {
     "The OrgFlow modules found no attendance for this person, so every working day counts as absent. Check before finalizing.",
   "payWarning.overtime_not_paid":
     "Overtime hours were recorded, but the company does not pay overtime, so none was added.",
+  "payWarning.leave_first_unavailable":
+    "Lates were meant to come off leave first, but Leave is off or the leave type is gone, so they were charged as pay.",
   "payWarning.no_tax_year":
     "Income tax is on, but no active tax year covers this month, so no tax was withheld.",
   "payWarning.no_joining_date":
@@ -481,6 +483,11 @@ export const payrollStrings = {
   payAttLateOff: "No effect on pay",
   payAttLateEvery: "Every few lates cost one day's pay",
   payAttLatePer: "A fixed amount for each late",
+  payAttLateLeaveFirst: "From leave first, then pay",
+  payAttLeaveType: "Leave type to take from",
+  payAttLeaveTypeHelp:
+    "Every set of lates makes one day. It comes off this leave type while the person has whole days left; only the days the balance cannot cover cost pay. The days are taken when the run is finalized.",
+  payAttLeaveTypeChoose: "Choose a leave type",
   payAttLateFree: "Free lates each month",
   payAttLateFreeHelp: "These come off before the rule is applied.",
   payAttLateEveryN: "Lates that make one day",
@@ -499,7 +506,8 @@ export const payrollStrings = {
   payAttGratuitySwitch: "Take unapproved absence days off the years of service for gratuity",
   payAttFromLeaveTitle: "Taking lates from leave first",
   payAttFromLeave:
-    "Not built. Payroll cannot change leave balances because it never reads the Leave module. Use the pay rules here, or deduct leave in the Leave module.",
+    "Needs the Leave module with its balances switched on. Without it, lates cost pay as 'every few lates cost one day's pay', and each payslip line says so.",
+  payAttFromLeaveOn: 'Available: Leave is on. Choose it under "When someone is late".',
   payAttExampleTitle: "Example",
   payAttExampleSalary: "Salary for the example",
   payAttExampleLates: "Lates in the month",

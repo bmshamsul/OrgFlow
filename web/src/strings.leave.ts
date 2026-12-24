@@ -301,6 +301,7 @@ export const leaveStrings = {
   adjustmentSaved: "Balance adjusted",
   "ledger.entitlement": "Yearly entitlement",
   "ledger.carry_forward": "Carried forward",
+  "ledger.payroll_lates": "Taken for lates in payroll",
   "ledger.taken": "Leave taken or requested",
   "ledger.cancelled": "Leave cancelled or rejected",
   "ledger.adjustment": "Adjustment",

@@ -37,12 +37,19 @@ const withPay = (permissions: string[]): Me => ({
 
 const OFF: AttendanceEffects = {
   day: { basis: "basic", divisor: "fixed", fixed_days: 30 },
-  late: { method: "off", free: 0, every_n: 3, leftover: "carry", amount: "0.00" },
+  late: {
+    method: "off",
+    leave_type_id: null,
+    free: 0,
+    every_n: 3,
+    leftover: "carry",
+    amount: "0.00",
+  },
   half_day: { enabled: false },
   absence: { enabled: false },
   pf_after_deductions: false,
   gratuity_reduces: false,
-  from_leave: { built: false, reason: "Not built" },
+  from_leave: { built: true, available: false, leave_types: [], reason: "Needs Leave" },
 };
 
 function mocks(settings: AttendanceEffects) {
@@ -99,6 +106,36 @@ describe("attendance example helper", () => {
 });
 
 describe("attendance effects settings", () => {
+  it("offers leave first while Leave is on and sends the chosen leave type", async () => {
+    let sent: { late?: Record<string, unknown> } | null = null;
+    const on: AttendanceEffects = {
+      ...OFF,
+      from_leave: {
+        built: true,
+        available: true,
+        leave_types: [{ id: "lt-1", name: "Casual" }],
+        reason: "",
+      },
+    };
+    server.use(
+      ...mocks(on),
+      http.put("*/api/v1/payroll/settings/attendance-effects", async ({ request }) => {
+        sent = (await request.json()) as { late?: Record<string, unknown> };
+        return HttpResponse.json(on);
+      }),
+    );
+    renderApp("/payroll/settings?tab=attendance-effects");
+    fireEvent.change(await screen.findByLabelText("When someone is late"), {
+      target: { value: "leave_first" },
+    });
+    fireEvent.change(screen.getByLabelText("Leave type to take from"), {
+      target: { value: "lt-1" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText(/Saved\. Open payroll runs/)).toBeTruthy();
+    expect(sent!.late).toMatchObject({ method: "leave_first", leave_type_id: "lt-1" });
+  });
+
   it("starts with everything off", async () => {
     server.use(...mocks(OFF));
     renderApp("/payroll/settings?tab=attendance-effects");
@@ -107,7 +144,8 @@ describe("attendance effects settings", () => {
     expect((screen.getByLabelText(/A half day costs half/) as HTMLInputElement).checked).toBe(
       false,
     );
-    expect(screen.getByText(/Not built\. Payroll cannot change leave balances/)).toBeTruthy();
+    expect(screen.getByText(/Needs the Leave module with its balances switched on/)).toBeTruthy();
+    expect(screen.queryByRole("option", { name: "From leave first, then pay" })).toBeNull();
     expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
   });
 

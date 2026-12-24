@@ -565,7 +565,12 @@ def _employee_summary(e: Any) -> dict[str, Any]:
 
 
 def _line_employee(line: Any) -> dict[str, Any]:
-    """Who the person was in the run's month (copied onto the line), not who they are today."""
+    """Who the person was in the run's month (copied onto the line), not who they are today.
+
+    A line stored before the month's placement was kept (nothing copied: no code and no name) falls
+    back to the person's current details."""
+    if not line.employee_code and not line.employee_name:
+        return _employee_summary(line.employee)
     return {
         "id": line.employee_id,
         "employee_code": line.employee_code,

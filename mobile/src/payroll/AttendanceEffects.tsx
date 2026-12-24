@@ -41,6 +41,15 @@ function lateText(a: AttendanceEffects, currency: string): string {
       }) + free
     );
   }
+  if (a.late.method === "leave_first") {
+    const type = a.from_leave.leave_types.find((x) => x.id === a.late.leave_type_id)?.name;
+    const base = t("payAttLateLeaveFirst", {
+      n: String(a.late.every_n),
+      type: type ?? t("payAttLeaveUnavailable"),
+      left: a.late.leftover === "carry" ? t("payAttLeftCarry") : t("payAttLeftDrop"),
+    });
+    return (a.from_leave.available ? base : `${base} ${t("payAttLeaveUnavailable")}`) + free;
+  }
   if (a.late.method === "per_late") {
     return t("payAttLatePer", { amount: moneyText(a.late.amount, currency) }) + free;
   }
@@ -116,7 +125,7 @@ export function AttendanceEffectsSettings() {
             </SectionCard>
           ) : null}
           <View style={styles.pad}>
-            <Notice>{t("payAttFromLeave")}</Notice>
+            {!a.from_leave.available && <Notice>{t("payAttFromLeave")}</Notice>}
             <Notice>{t("payAttWebOnly")}</Notice>
           </View>
         </>

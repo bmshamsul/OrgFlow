@@ -471,15 +471,18 @@ def test_settings_are_validated(pw: PayWorld) -> None:
         {"pf_after_deductions": 1},
         {"unknown": True},
         {"late": {"method": "from_leave"}},
+        {"late": {"method": "leave_first"}},  # needs a leave type
+        {"late": {"method": "leave_first", "leave_type_id": "not-a-uuid"}},
     ):
         with pytest.raises(ValidationFailed):
             attendance_pay.update(bad)
     assert attendance_pay.policy(attendance_pay.get_settings()) is None
 
 
-def test_the_leave_first_rule_is_recorded_as_not_built(pw: PayWorld) -> None:
+def test_the_leave_first_rule_lists_the_leave_types_while_leave_is_on(pw: PayWorld) -> None:
     info = attendance_pay.body(attendance_pay.get_settings())["from_leave"]
-    assert info["built"] is False and "Leave" in info["reason"]
+    assert info["available"] is True and info["reason"] == ""
+    assert {t["name"] for t in info["leave_types"]} == {"Annual", "Sick"}  # paid types only
 
 
 def test_a_settings_change_is_a_security_entry_without_counts_or_amounts(pw: PayWorld) -> None:

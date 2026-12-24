@@ -20,9 +20,17 @@ class LeaveConfig(AppConfig):
         )
         from orgflow.modules.calendar.interface import register_leave_provider
         from orgflow.modules.files.interface import FileAccessPolicy, register_policy
-        from orgflow.modules.leave import calendar_source, payroll_source, policies, services
+        from orgflow.modules.leave import (
+            calendar_source,
+            payroll_deduction,
+            payroll_source,
+            policies,
+            services,
+        )
         from orgflow.modules.payroll.interface import (
+            LeaveDeductionSource,
             register_holiday_source,
+            register_leave_deduction_provider,
             register_unpaid_leave_source,
         )
 
@@ -42,6 +50,16 @@ class LeaveConfig(AppConfig):
             "leave", payroll_source.unpaid_leave_days, feature="leave.applications"
         )
         register_holiday_source("leave", services.holidays_between)
+        # Lates taken from leave first (Payroll never imports Leave).
+        register_leave_deduction_provider(
+            "leave",
+            LeaveDeductionSource(
+                types=payroll_deduction.types,
+                available=payroll_deduction.available,
+                record=payroll_deduction.record_deductions,
+            ),
+            feature="leave.balances",
+        )
         # Calendar shows holidays and approved leave; it never imports Leave.
         calendar_holidays("leave", calendar_source.holidays)
         register_leave_provider("leave", calendar_source.team_leave, feature="leave.applications")

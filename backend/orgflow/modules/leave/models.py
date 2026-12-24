@@ -57,6 +57,7 @@ class LeaveLedgerEntry(BaseModel):
         TAKEN = "taken", "Leave taken or requested"
         CANCELLED = "cancelled", "Leave cancelled or rejected"
         ADJUSTMENT = "adjustment", "Adjustment"
+        PAYROLL_LATES = "payroll_lates", "Taken for lates in payroll"
 
     employee = models.ForeignKey(
         "people.Employee", on_delete=models.PROTECT, related_name="leave_ledger"
@@ -80,7 +81,14 @@ class LeaveLedgerEntry(BaseModel):
         constraints = [
             models.CheckConstraint(
                 condition=models.Q(
-                    reason__in=["entitlement", "carry_forward", "taken", "cancelled", "adjustment"]
+                    reason__in=[
+                        "entitlement",
+                        "carry_forward",
+                        "taken",
+                        "cancelled",
+                        "adjustment",
+                        "payroll_lates",
+                    ]
                 ),
                 name="chk_leaveledger_reason",
             ),
@@ -90,6 +98,12 @@ class LeaveLedgerEntry(BaseModel):
                 fields=["employee", "leave_type", "year", "reason"],
                 condition=models.Q(reason="entitlement"),
                 name="uniq_leaveledger_grant",
+            ),
+            # One deduction per payroll run line: a repeated finalize step cannot take days twice.
+            models.UniqueConstraint(
+                fields=["ref"],
+                condition=models.Q(reason="payroll_lates"),
+                name="uniq_leaveledger_payroll_lates",
             ),
         ]
 

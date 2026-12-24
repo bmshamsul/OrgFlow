@@ -278,6 +278,7 @@ class PayrollSettings(BaseModel):
         OFF = "off", "No pay effect"
         EVERY_N = "every_n", "Every N lates cost one day's pay"
         PER_LATE = "per_late", "A fixed amount per late"
+        LEAVE_FIRST = "leave_first", "From leave first, then pay"
 
     class LateLeftover(models.TextChoices):
         CARRY = "carry", "Carry to next month"
@@ -286,7 +287,9 @@ class PayrollSettings(BaseModel):
     att_day_basis = models.CharField(max_length=5, choices=DayBasis.choices, default="basic")
     att_day_divisor = models.CharField(max_length=8, choices=DayDivisor.choices, default="fixed")
     att_day_divisor_fixed = models.PositiveSmallIntegerField(default=30)
-    att_late_method = models.CharField(max_length=8, choices=LateMethod.choices, default="off")
+    att_late_method = models.CharField(max_length=12, choices=LateMethod.choices, default="off")
+    # The leave type (an id in the Leave module, no foreign key) that "from leave first" draws on.
+    att_late_leave_type = models.UUIDField(null=True, blank=True)
     att_late_free = models.PositiveSmallIntegerField(default=0)
     att_late_every_n = models.PositiveSmallIntegerField(default=3)
     att_late_leftover = models.CharField(
@@ -304,7 +307,7 @@ class PayrollSettings(BaseModel):
             models.CheckConstraint(
                 condition=models.Q(att_day_basis__in=["basic", "gross"])
                 & models.Q(att_day_divisor__in=["calendar", "working", "fixed"])
-                & models.Q(att_late_method__in=["off", "every_n", "per_late"])
+                & models.Q(att_late_method__in=["off", "every_n", "per_late", "leave_first"])
                 & models.Q(att_late_leftover__in=["carry", "drop"])
                 & models.Q(att_day_divisor_fixed__gte=1)
                 & models.Q(att_day_divisor_fixed__lte=31)
