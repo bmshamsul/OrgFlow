@@ -172,7 +172,7 @@ describe("setup", () => {
         return {
           status: 200,
           body: {
-            secret: "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",
+            secret: "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567", // secret-scan: allow (dummy test key)
             uri: "otpauth://totp/OrgFlow%3Aana",
             qr: { size: 3, rows: ["110", "010", "101"] },
           },

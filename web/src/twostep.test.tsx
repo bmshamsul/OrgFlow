@@ -119,7 +119,7 @@ describe("two-step sign-in on the account page", () => {
       ),
       http.post("*/api/v1/auth/two-step/start", () =>
         HttpResponse.json({
-          secret: "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",
+          secret: "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567", // secret-scan: allow (dummy test key)
           uri: "otpauth://totp/OrgFlow%3Aadmin?secret=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",
           qr: { size: 3, rows: ["110", "010", "101"] },
         }),
@@ -223,7 +223,7 @@ describe("two-step sign-in required by the organization", () => {
       csrf,
       http.post("*/api/v1/auth/two-step/start", () =>
         HttpResponse.json({
-          secret: "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",
+          secret: "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567", // secret-scan: allow (dummy test key)
           uri: "otpauth://totp/x",
           qr: { size: 1, rows: ["1"] },
         }),
