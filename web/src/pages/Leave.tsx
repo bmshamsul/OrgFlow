@@ -1,3 +1,4 @@
+import { orgYear } from "../orgDate";
 import {
   filesUpload,
   leaveApplicationsCancel,
@@ -92,7 +93,8 @@ function useRefreshLeave() {
 // --- my leave -----------------------------------------------------------------------------------
 
 function Balances() {
-  const thisYear = new Date().getFullYear();
+  const { me } = useSession();
+  const thisYear = orgYear(me);
   const [year, setYear] = useState(thisYear);
   const list = useQuery({
     queryKey: ["leave", "balances", year],

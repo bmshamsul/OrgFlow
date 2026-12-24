@@ -202,6 +202,17 @@ export function installWork(server: FakeServer): WorkFake {
       server.requests.filter((r) => r.method === method && pattern.test(r.path)),
   };
   const page = (rows: unknown[]) => ({ count: rows.length, page: 1, page_size: 25, results: rows });
+  // A board column asks for one status, a page at a time: count is the total, results the slice.
+  const tasksPage = (rows: Json[], path: string) => {
+    const query = new URLSearchParams(path.split("?")[1] ?? "");
+    const want = query.get("status");
+    const found = want ? rows.filter((row) => (row as { status?: string }).status === want) : rows;
+    const size = Number(query.get("page_size") ?? 0);
+    const no = Number(query.get("page") ?? 1);
+    // The plain list keeps its old behaviour (all rows); only a sized read is sliced.
+    const results = size && size <= 50 ? found.slice((no - 1) * size, no * size) : found;
+    return { count: found.length, page: no, page_size: size || 25, results };
+  };
   const previous = server.override;
 
   server.override = (r) => {
@@ -250,10 +261,10 @@ export function installWork(server: FakeServer): WorkFake {
 
     if (area === "tasks") {
       if (r.method === "GET") {
-        if (url === "me") return { status: 200, body: page(fake.myTasks) };
+        if (url === "me") return { status: 200, body: tasksPage(fake.myTasks, r.path) };
         if (url === "lists") return { status: 200, body: fake.lists };
         if (url === "assignable") return { status: 200, body: [person("e1", "Ana Silva")] };
-        if (url === "") return { status: 200, body: page(fake.teamTasks) };
+        if (url === "") return { status: 200, body: tasksPage(fake.teamTasks, r.path) };
         if (url.startsWith("reports/summary/export"))
           return { status: 200, body: "Status,Tasks\n" };
         if (url.startsWith("reports/summary"))

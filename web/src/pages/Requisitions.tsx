@@ -1,3 +1,4 @@
+import { useQueryPage, useQueryState } from "../queryState";
 import {
   requisitionTypesList,
   requisitionsComment,
@@ -78,8 +79,8 @@ export function useRequisitionTypes(includeInactive = false, enabled = true) {
 export function MyRequisitions() {
   const on = useOn("requisitions", "requests");
   const { me } = useSession();
-  const [status, setStatus] = useState("");
-  const [page, setPage] = useState(1);
+  const [status, setStatus] = useQueryState("status", "");
+  const [page, setPage] = useQueryPage();
   const list = useQuery({
     enabled: on,
     queryKey: ["requisitions", "mine", { status, page }],

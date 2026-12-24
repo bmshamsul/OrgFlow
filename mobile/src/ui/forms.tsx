@@ -1,5 +1,6 @@
 /** Form building blocks for the administration screens: picker field, phone and date fields, step
  * indicator, confirm dialog, switch row and the one-time password. Material 3, light and dark. */
+import { dayAsDate, useOrgTodayOrLocal } from "../orgDate";
 import type { LucideIcon } from "lucide-react-native";
 import { Check, ChevronDown, ChevronLeft, ChevronRight, KeyRound } from "lucide-react-native";
 import { useEffect, useEffectEvent, useMemo, useState, type ReactNode } from "react";
@@ -569,7 +570,7 @@ function Calendar({
 }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const today = new Date();
+  const today = dayAsDate(useOrgTodayOrLocal());
   const start = /^\d{4}-\d{2}-\d{2}$/.test(value)
     ? { y: Number(value.slice(0, 4)), m: Number(value.slice(5, 7)) - 1 }
     : { y: today.getFullYear(), m: today.getMonth() };

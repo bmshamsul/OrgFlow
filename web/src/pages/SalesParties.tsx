@@ -1,3 +1,4 @@
+import { useQueryPage, useQuerySearch } from "../queryState";
 import {
   salesContactsCreate,
   salesContactsDelete,
@@ -305,10 +306,10 @@ function PartyForm({
 export function PartiesPage() {
   const { me } = useSession();
   const navigate = useNavigate();
-  const [q, setQ] = useState("");
+  const [q, setQ] = useQuerySearch("q");
   const [role, setRole] = useState("");
   const [state, setState] = useState("active");
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useQueryPage();
   const [creating, setCreating] = useState(false);
   const search = useDebounced(q);
   const allowed = mayParties(me);

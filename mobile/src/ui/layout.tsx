@@ -1,4 +1,5 @@
 /** Screen frames: the safe-area aware Screen, the top app bar, the auth frame and loading views. */
+import { t } from "../strings";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
@@ -201,7 +202,7 @@ export function BrandedLoading() {
         resizeMode="contain"
         accessibilityLabel="OrgFlow"
       />
-      <ActivityIndicator color={theme.primary} accessibilityLabel="Loading" />
+      <ActivityIndicator color={theme.primary} accessibilityLabel={t("loading")} />
     </View>
   );
 }
@@ -211,7 +212,7 @@ export function Loading() {
   const theme = useTheme();
   return (
     <View style={[styles.fill, styles.loading, { backgroundColor: theme.canvas }]}>
-      <ActivityIndicator size="large" color={theme.primary} accessibilityLabel="Loading" />
+      <ActivityIndicator size="large" color={theme.primary} accessibilityLabel={t("loading")} />
     </View>
   );
 }

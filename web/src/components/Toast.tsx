@@ -12,8 +12,9 @@ import {
 
 import { t } from "../strings";
 
-type Toast = { id: number; message: string; tone: "success" | "error" };
-type Push = (message: string, tone?: Toast["tone"]) => void;
+type ToastAction = { label: string; onAction: () => void };
+type Toast = { id: number; message: string; tone: "success" | "error"; action?: ToastAction };
+type Push = (message: string, tone?: Toast["tone"], action?: ToastAction) => void;
 
 const Context = createContext<Push>(() => undefined);
 
@@ -25,10 +26,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     (id: number) => setToasts((list) => list.filter((toast) => toast.id !== id)),
     [],
   );
-  const push = useCallback<Push>((message, tone = "success") => {
+  const push = useCallback<Push>((message, tone = "success", action) => {
     counter.current += 1;
     const id = counter.current;
-    setToasts((list) => [...list.slice(-3), { id, message, tone }]);
+    setToasts((list) => [...list.slice(-3), { id, message, tone, action }]);
   }, []);
   const value = useMemo(() => push, [push]);
   return (
@@ -74,6 +75,18 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: number)
     >
       <Icon size={18} aria-hidden="true" />
       <span>{toast.message}</span>
+      {toast.action ? (
+        <button
+          type="button"
+          className="toast-action"
+          onClick={() => {
+            toast.action?.onAction();
+            onDismiss(toast.id);
+          }}
+        >
+          {toast.action.label}
+        </button>
+      ) : null}
       <button
         type="button"
         className="icon-button icon-button-small"

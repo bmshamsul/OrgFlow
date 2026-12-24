@@ -679,7 +679,7 @@ export function AnnouncementDetailScreen() {
         <Button
           label={t("cmSchedule")}
           busy={busy}
-          disabled={!day}
+          missing={!day ? t("missingDate") : null}
           onPress={() => void schedule()}
           testID="schedule-confirm"
         />
@@ -1077,8 +1077,14 @@ function EditorForm({
         label={live ? t("save") : t("cmSaveDraft")}
         kind={live ? "filled" : "outlined"}
         busy={busy}
-        disabled={
-          !title.trim() || !body.trim() || (audience === "targeted" && nothingChosen && !live)
+        missing={
+          !title.trim()
+            ? t("missingTitle")
+            : !body.trim()
+              ? t("missingBody")
+              : audience === "targeted" && nothingChosen && !live
+                ? t("missingAudience")
+                : null
         }
         onPress={() => void save(false)}
         testID="announcement-save"
@@ -1087,7 +1093,15 @@ function EditorForm({
         <Button
           label={mode === "later" ? t("cmSchedule") : t("cmPublish")}
           busy={busy}
-          disabled={!title.trim() || !body.trim() || nothingChosen}
+          missing={
+            !title.trim()
+              ? t("missingTitle")
+              : !body.trim()
+                ? t("missingBody")
+                : nothingChosen
+                  ? t("missingAudience")
+                  : null
+          }
           onPress={() => void save(true)}
           testID="announcement-publish-now"
         />

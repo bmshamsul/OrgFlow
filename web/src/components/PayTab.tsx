@@ -1,3 +1,4 @@
+import { orgToday } from "../orgDate";
 import {
   payrollEmployeePayslips,
   payrollEmployeeSalaryAssign,
@@ -48,15 +49,14 @@ import { t } from "../strings";
 
 type OverrideForm = { component_id: string; value: string };
 
-const today = () => new Date().toISOString().slice(0, 10);
-
 function SalaryForm({ employee, onClose }: { employee: Employee; onClose: () => void }) {
+  const { me } = useSession();
   const toast = useToast();
   const queryClient = useQueryClient();
   const structures = usePayStructures(false);
   const [structureId, setStructureId] = useState("");
   const [basic, setBasic] = useState("");
-  const [from, setFrom] = useState(today());
+  const [from, setFrom] = useState(orgToday(me));
   const [reason, setReason] = useState("");
   const [overrides, setOverrides] = useState<OverrideForm[]>([]);
   const structure = (structures.data ?? []).find((s) => s.id === structureId);

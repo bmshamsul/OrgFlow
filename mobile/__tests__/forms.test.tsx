@@ -83,3 +83,15 @@ describe("a form sheet", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("a button with something missing", () => {
+  it("stays enabled, names what is missing on press and does not run the action", async () => {
+    const onPress = jest.fn();
+    await render(<Button label="Save" missing="Enter a name." onPress={onPress} testID="save" />);
+    expect(screen.getByTestId("save").props.accessibilityState.disabled).toBe(false);
+    expect(screen.queryByTestId("save-missing")).toBeNull();
+    await fireEvent.press(screen.getByTestId("save"));
+    expect(screen.getByTestId("save-missing")).toHaveTextContent("Enter a name.");
+    expect(onPress).not.toHaveBeenCalled();
+  });
+});

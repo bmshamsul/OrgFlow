@@ -1013,6 +1013,7 @@ function EventForm({ existing, date }: { existing: CalendarEvent | null; date: s
               label={t("cmChosenInvitees")}
               items={people}
               onRemove={(id) => setPeople((all) => all.filter((p) => p.id !== id))}
+              onRestore={(item) => setPeople((all) => [...all, item])}
             />
           </div>
         ) : null}

@@ -452,10 +452,35 @@ describe("tasks", () => {
       expect(screen.getByText("To do (2)")).toBeTruthy();
       expect(screen.getByText("Blocked (1)")).toBeTruthy();
       expect(screen.getByText("Done (0)")).toBeTruthy();
-      expect(fake.calls("GET", /tasks\/me\?.*page_size=100/).length).toBeGreaterThan(0);
+      expect(fake.calls("GET", /tasks\/me\?.*page_size=50/).length).toBeGreaterThan(0);
       await fireEvent.press(screen.getByTestId("task-layout-list"));
       await screen.findByTestId("task-k1");
       expect(screen.queryByTestId("task-board")).toBeNull();
+    });
+
+    it("loads a column 50 cards at a time and keeps the server's total in the header", async () => {
+      asUser({ "tasks.task.create": OWN });
+      fake.myTasks = Array.from({ length: 60 }, (_, i) =>
+        task({ id: `m${i}`, title: `Card ${i}`, status: "todo" }),
+      );
+      await app();
+      await go("/tasks");
+      await screen.findByTestId("task-m0");
+      await fireEvent.press(screen.getByTestId("task-layout-board"));
+      await screen.findByTestId("task-board");
+      expect(await screen.findByText("To do (60)")).toBeTruthy();
+      expect(
+        fake.calls("GET", /tasks\/me\?(?=.*status=todo)(?=.*[?&]page=1&)/).length,
+      ).toBeGreaterThan(0);
+      const more = await screen.findByTestId("board-more-todo");
+      await fireEvent.press(more);
+      await waitFor(() =>
+        expect(
+          fake.calls("GET", /tasks\/me\?(?=.*status=todo)(?=.*[?&]page=2&)/).length,
+        ).toBeGreaterThan(0),
+      );
+      await waitFor(() => expect(screen.queryByTestId("board-more-todo")).toBeNull());
+      expect(screen.getByText("To do (60)")).toBeTruthy();
     });
 
     it("moves a card with the Move to sheet and sends the status", async () => {
@@ -490,7 +515,7 @@ describe("tasks", () => {
         expect(
           fake.calls(
             "GET",
-            /tasks\/me\?.*view=all.*page_size=100|tasks\/me\?.*page_size=100.*view=all/,
+            /tasks\/me\?.*view=all.*page_size=50|tasks\/me\?.*page_size=50.*view=all/,
           ).length,
         ).toBeGreaterThan(0),
       );

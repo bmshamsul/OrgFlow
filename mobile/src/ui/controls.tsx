@@ -28,9 +28,12 @@ export function Button({
   icon: Icon,
   testID,
   fullWidth = true,
+  missing = null,
 }: {
   label: string;
   onPress: () => void;
+  /** What is still missing ("Enter a name."). The button stays enabled; pressing it says so. */
+  missing?: string | null;
   disabled?: boolean;
   busy?: boolean;
   kind?: ButtonKind;
@@ -40,6 +43,8 @@ export function Button({
 }) {
   const theme = useTheme();
   const inactive = disabled || busy;
+  const [asked, setAsked] = useState(false);
+  const showMissing = Boolean(missing) && asked;
   const palette = {
     filled: { bg: theme.primary, fg: theme.onPrimary, border: theme.primary },
     tonal: { bg: theme.primarySubtle, fg: theme.primary, border: theme.primarySubtle },
@@ -55,29 +60,48 @@ export function Button({
       : null;
   const fg = disabled && !busy ? theme.textMuted : palette.fg;
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled: inactive, busy }}
-      disabled={inactive}
-      onPress={onPress}
-      testID={testID}
-      android_ripple={{ color: theme.ripple }}
-      style={({ pressed }) => [
-        styles.button,
-        { backgroundColor: palette.bg, borderColor: palette.border },
-        kind === "filled" && pressed && { backgroundColor: theme.primaryPressed },
-        kind !== "filled" && pressed && { backgroundColor: theme.primarySubtle },
-        !fullWidth && styles.inline,
-        disabledStyle,
-      ]}
-    >
-      {busy ? <ActivityIndicator size="small" color={fg} /> : null}
-      {!busy && Icon ? <Icon size={20} strokeWidth={1.75} color={fg} /> : null}
-      <Txt variant="label" style={{ color: fg, fontSize: 15 }} numberOfLines={2}>
-        {label}
-      </Txt>
-    </Pressable>
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ disabled: inactive, busy }}
+        disabled={inactive}
+        onPress={() => {
+          if (missing) {
+            setAsked(true);
+            AccessibilityInfo.announceForAccessibility(missing);
+            return;
+          }
+          onPress();
+        }}
+        testID={testID}
+        android_ripple={{ color: theme.ripple }}
+        style={({ pressed }) => [
+          styles.button,
+          { backgroundColor: palette.bg, borderColor: palette.border },
+          kind === "filled" && pressed && { backgroundColor: theme.primaryPressed },
+          kind !== "filled" && pressed && { backgroundColor: theme.primarySubtle },
+          !fullWidth && styles.inline,
+          disabledStyle,
+        ]}
+      >
+        {busy ? <ActivityIndicator size="small" color={fg} /> : null}
+        {!busy && Icon ? <Icon size={20} strokeWidth={1.75} color={fg} /> : null}
+        <Txt variant="label" style={{ color: fg, fontSize: 15 }} numberOfLines={2}>
+          {label}
+        </Txt>
+      </Pressable>
+      {showMissing ? (
+        <Txt
+          variant="caption"
+          style={{ color: theme.danger }}
+          accessibilityLiveRegion="polite"
+          testID={testID ? `${testID}-missing` : "missing"}
+        >
+          {missing}
+        </Txt>
+      ) : null}
+    </>
   );
 }
 

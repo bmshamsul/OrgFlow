@@ -1,3 +1,4 @@
+import { useQueryPage, useQuerySearch } from "../queryState";
 import {
   taskListsAddTask,
   taskListsCreate,
@@ -30,7 +31,13 @@ import {
   useAssignable,
   useTaskLists,
 } from "../components/TaskBits";
-import { LayoutSwitch, TaskBoard, loadAll, useLayoutMode } from "../components/TaskBoard";
+import {
+  BOARD_STATUSES,
+  LayoutSwitch,
+  TaskBoard,
+  loadColumns,
+  useLayoutMode,
+} from "../components/TaskBoard";
 import { useToast } from "../components/Toast";
 import {
   Button,
@@ -71,8 +78,8 @@ export function MyTasks() {
   // The board shows all your tasks; the list starts on today.
   const [view, setView] = useState<string>(() => (mode === "board" ? "all" : "today"));
   const [listId, setListId] = useState("");
-  const [q, setQ] = useState("");
-  const [page, setPage] = useState(1);
+  const [q, setQ] = useQuerySearch("q");
+  const [page, setPage] = useQueryPage();
   const [title, setTitle] = useState("");
   const [due, setDue] = useState("");
   const [newList, setNewList] = useState("");
@@ -80,13 +87,14 @@ export function MyTasks() {
   const [removeList, setRemoveList] = useState(false);
   const myLists = useTaskLists(on && lists);
   const effective = listId ? "list" : view;
-  const fetchMine = (pageNo: number, size: number) =>
+  const fetchColumn = (status: string, pageNo: number, size: number) =>
     call(
       tasksMyList({
         query: {
           view: effective,
           list: listId || undefined,
           q: q || undefined,
+          status,
           page: pageNo,
           page_size: size,
         },
@@ -96,7 +104,7 @@ export function MyTasks() {
   const board = useQuery({
     enabled: on && mode === "board",
     queryKey: boardKey,
-    queryFn: () => loadAll(fetchMine),
+    queryFn: () => loadColumns(BOARD_STATUSES, fetchColumn),
     retry: false,
   });
   const tasks = useQuery({
@@ -306,7 +314,12 @@ export function MyTasks() {
             <Loading />
           ) : (
             // The board always shows its columns, also when they are empty.
-            <TaskBoard queryKey={boardKey} data={board.data} showCancelled={false} />
+            <TaskBoard
+              queryKey={boardKey}
+              data={board.data}
+              showCancelled={false}
+              fetchColumn={fetchColumn}
+            />
           )
         ) : tasks.isPending ? (
           <Loading />

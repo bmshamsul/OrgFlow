@@ -1,3 +1,4 @@
+import { orgToday } from "../orgDate";
 import {
   payrollEmployeePaymentMethodRequest,
   payrollPaymentMethodChangesApprove,
@@ -39,8 +40,6 @@ import {
   fieldError,
 } from "./ui";
 
-const today = () => new Date().toISOString().slice(0, 10);
-
 function describe(m: {
   kind: string;
   institution: { name: string } | null;
@@ -57,6 +56,7 @@ function describe(m: {
 }
 
 function MethodForm({ employee, onClose }: { employee: Employee; onClose: () => void }) {
+  const { me } = useSession();
   const toast = useToast();
   const queryClient = useQueryClient();
   const institutions = usePaymentInstitutions(true, false);
@@ -66,7 +66,7 @@ function MethodForm({ employee, onClose }: { employee: Employee; onClose: () => 
   const [accountName, setAccountName] = useState(employee.full_name);
   const [accountNumber, setAccountNumber] = useState("");
   const [wallet, setWallet] = useState("");
-  const [from, setFrom] = useState(today());
+  const [from, setFrom] = useState(orgToday(me));
   const [reason, setReason] = useState("");
   const save = useMutation({
     mutationFn: () =>

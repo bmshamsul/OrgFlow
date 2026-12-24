@@ -1,3 +1,4 @@
+import { orgYear } from "../orgDate";
 import { employeesGet, leaveMyBalances, attendanceMyToday, tasksMyList } from "@orgflow/api-client";
 import { useQuery } from "@tanstack/react-query";
 import { CheckCheck } from "lucide-react";
@@ -37,8 +38,8 @@ export function HomePersonal() {
   const leaveOn = useLeaveOn("balances") && can(me, "leave.application.apply");
   const balances = useQuery({
     enabled: Boolean(own) && leaveOn,
-    queryKey: ["leave", "balances", new Date().getFullYear()],
-    queryFn: () => call(leaveMyBalances({ query: { year: new Date().getFullYear() } })),
+    queryKey: ["leave", "balances", orgYear(me)],
+    queryFn: () => call(leaveMyBalances({ query: { year: orgYear(me) } })),
     retry: false,
   });
   const attendanceOn = useAttendanceOn("checkin") && can(me, "attendance.record.checkin");

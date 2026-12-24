@@ -560,6 +560,31 @@ describe("leave", () => {
     await waitFor(() => expect(screen.queryByTestId("leave-half")).toBeNull());
   });
 
+  it('asks "Discard changes?" on back once something was typed, and not before', async () => {
+    await app();
+    await go("/leave/request");
+    await screen.findByTestId("leave-form");
+    // Nothing typed yet: Back leaves at once.
+    await act(async () => {
+      router.back();
+    });
+    await waitFor(() => expect(screen.queryByTestId("leave-form")).toBeNull());
+    await go("/leave/request");
+    await fireEvent.changeText(await screen.findByTestId("leave-reason"), "Trip");
+    await act(async () => {
+      router.back();
+    });
+    expect(await screen.findByText("Discard changes?")).toBeTruthy();
+    expect(screen.getByTestId("leave-form")).toBeTruthy();
+    await fireEvent.press(screen.getByText("Keep editing"));
+    await waitFor(() => expect(screen.queryByText("Discard changes?")).toBeNull());
+    await act(async () => {
+      router.back();
+    });
+    await fireEvent.press(await screen.findByText("Discard"));
+    await waitFor(() => expect(screen.queryByTestId("leave-form")).toBeNull());
+  });
+
   it("chooses the days in one calendar: one tap is one day, two taps a range, a third starts over", async () => {
     await app();
     await go("/leave/request");
@@ -580,7 +605,11 @@ describe("leave", () => {
     expect(await screen.findByTestId("leave-preview-days")).toHaveTextContent(/1 working day/);
     await fireEvent.press(screen.getByTestId(`leave-day-${MONTH}-21`));
     await fireEvent.changeText(screen.getByTestId("leave-reason"), "Trip");
-    await waitFor(() => expect(screen.getByTestId("leave-submit")).toBeEnabled());
+    // The preview for the new days has to come back before the request can be sent.
+    await waitFor(() =>
+      expect(fake.calls("POST", /applications\/preview/).length).toBeGreaterThan(1),
+    );
+    await screen.findByTestId("leave-preview-days");
     await fireEvent.press(screen.getByTestId("leave-submit"));
     await waitFor(() => expect(fake.calls("POST", /me\/applications$/)).toHaveLength(1));
     expect(fake.calls("POST", /me\/applications$/)[0]?.body).toMatchObject({
@@ -650,7 +679,9 @@ describe("leave", () => {
     await fireEvent.press(await screen.findByTestId("leave-type-picker-option-t1"));
     await fireEvent.press(await screen.findByTestId("leave-calendar-today"));
     expect(await screen.findByText("Not enough leave left for these dates.")).toBeTruthy();
-    expect(screen.getByTestId("leave-submit")).toBeDisabled();
+    await fireEvent.press(screen.getByTestId("leave-submit"));
+    expect(await screen.findByTestId("leave-submit-missing")).toBeTruthy();
+    expect(fake.calls("POST", /leave\/applications$/)).toHaveLength(0);
   });
 
   it("lists my applications and cancels one after a confirmation", async () => {
@@ -1392,7 +1423,10 @@ describe("attachments", () => {
     await fillMedicalRequest();
     expect(screen.queryByText(/Attachments can be added on the web/)).toBeNull();
     expect(screen.getByText("Attachment (required)")).toBeTruthy();
-    expect(screen.getByTestId("leave-submit").props.accessibilityState?.disabled).toBe(true);
+    await fireEvent.press(screen.getByTestId("leave-submit"));
+    expect(await screen.findByTestId("leave-submit-missing")).toHaveTextContent(
+      "Choose a file first.",
+    );
     await fireEvent.press(screen.getByTestId("leave-attachment-choose"));
     expect(await screen.findByTestId("leave-attachment-name")).toHaveTextContent("certificate.pdf");
     expect(screen.getByTestId("leave-attachment-size")).toHaveTextContent("2 KB");
@@ -1435,7 +1469,10 @@ describe("attachments", () => {
     await fireEvent.press(screen.getByTestId("leave-attachment-choose"));
     await fireEvent.press(await screen.findByTestId("leave-attachment-remove"));
     expect(screen.queryByTestId("leave-attachment-name")).toBeNull();
-    expect(screen.getByTestId("leave-submit").props.accessibilityState?.disabled).toBe(true);
+    await fireEvent.press(screen.getByTestId("leave-submit"));
+    expect(await screen.findByTestId("leave-submit-missing")).toHaveTextContent(
+      "Choose a file first.",
+    );
   });
 
   it("leaves the form alone when the person backs out of the chooser", async () => {

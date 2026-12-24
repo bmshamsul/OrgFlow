@@ -1,5 +1,6 @@
 /** RPT-01 on the phone: headcount, joiners and leavers by department, branch, job title and
  * employment type, for the people the person's report access covers. */
+import { orgToday } from "../orgDate";
 import { FileBarChart } from "lucide-react-native";
 import { useState } from "react";
 import { Share } from "react-native";
@@ -35,7 +36,7 @@ const LABELS: Record<string, MessageKey> = {
 
 export function EmployeeReport() {
   const { me } = useSession();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = orgToday(me);
   const year = nowMonth(me?.organization?.timezone).slice(0, 4);
   const [from, setFrom] = useState(`${year}-01-01`);
   const [to, setTo] = useState(today);

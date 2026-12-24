@@ -1544,6 +1544,16 @@ main > .skeleton-page {
 .toast span {
   flex: 1;
 }
+.toast-action {
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  font-weight: 600;
+  min-height: 32px;
+  padding: 0 8px;
+  cursor: pointer;
+}
 .toast-success > svg {
   color: var(--success);
 }

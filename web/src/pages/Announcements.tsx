@@ -1,3 +1,4 @@
+import { useQueryPage, useQueryState } from "../queryState";
 import {
   announcementsAcknowledge,
   announcementsArchive,
@@ -128,8 +129,8 @@ function AnnouncementItem({ item, managed }: { item: AnnouncementRow; managed: b
 }
 
 function Feed() {
-  const [filter, setFilter] = useState("all");
-  const [page, setPage] = useState(1);
+  const [filter, setFilter] = useQueryState("filter", "all");
+  const [page, setPage] = useQueryPage();
   const list = useQuery({
     queryKey: ["announcements", "feed", { filter, page }],
     queryFn: () =>
@@ -911,6 +912,7 @@ function Editor({ existing }: { existing: AnnouncementDetail | null }) {
                 label={t("cmChosenDepartments")}
                 items={picked.department}
                 onRemove={(id) => drop("department", id)}
+                onRestore={(item) => add("department", item)}
                 disabled={!unlocked}
               />
               <Combobox
@@ -930,6 +932,7 @@ function Editor({ existing }: { existing: AnnouncementDetail | null }) {
                 label={t("cmChosenBranches")}
                 items={picked.branch}
                 onRemove={(id) => drop("branch", id)}
+                onRestore={(item) => add("branch", item)}
                 disabled={!unlocked}
               />
               {rolesAllowed ? (
@@ -951,6 +954,7 @@ function Editor({ existing }: { existing: AnnouncementDetail | null }) {
                     label={t("cmChosenAccessLevels")}
                     items={picked.role}
                     onRemove={(id) => drop("role", id)}
+                    onRestore={(item) => add("role", item)}
                     disabled={!unlocked}
                   />
                 </>
@@ -968,6 +972,7 @@ function Editor({ existing }: { existing: AnnouncementDetail | null }) {
                     label={t("cmChosenPeople")}
                     items={picked.user}
                     onRemove={(id) => drop("user", id)}
+                    onRestore={(item) => add("user", item)}
                     disabled={!unlocked}
                   />
                 </>

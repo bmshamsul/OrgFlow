@@ -372,7 +372,7 @@ function LineBody({
       <Button
         label={t("save")}
         busy={busy}
-        disabled={!line && !categoryId}
+        missing={!line && !categoryId ? t("missingCategory") : null}
         onPress={() => void save()}
         testID="line-save"
       />

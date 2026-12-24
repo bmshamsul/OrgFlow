@@ -1,3 +1,4 @@
+import { useQueryPage, useQueryState } from "../queryState";
 import {
   payrollRunAdjustmentsAdd,
   payrollRunAdjustmentsList,
@@ -80,10 +81,10 @@ export function PayrollRuns() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const toast = useToast();
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useQueryPage();
   const [starting, setStarting] = useState(false);
   const zone = useOrgZone();
-  const [month, setMonth] = useState(currentMonth(zone));
+  const [month, setMonth] = useQueryState("month", currentMonth(zone));
   const maySee = mayViewRuns(me);
   const mayProcess = can(me, "payroll.run.process");
   const runs = useQuery({

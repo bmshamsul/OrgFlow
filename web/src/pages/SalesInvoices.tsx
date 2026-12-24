@@ -1,3 +1,4 @@
+import { useQueryPage, useQuerySearch, useQueryState } from "../queryState";
 import {
   salesInvoicePaymentsRecord,
   salesInvoicePaymentsReverse,
@@ -67,9 +68,9 @@ const PAGE_SIZE = 20;
 export function InvoicesPage() {
   const { me } = useSession();
   const money = useMoney();
-  const [status, setStatus] = useState("");
-  const [q, setQ] = useState("");
-  const [page, setPage] = useState(1);
+  const [status, setStatus] = useQueryState("status", "");
+  const [q, setQ] = useQuerySearch("q");
+  const [page, setPage] = useQueryPage();
   const search = useDebounced(q);
   const allowed = mayInvoices(me);
   const list = useQuery({

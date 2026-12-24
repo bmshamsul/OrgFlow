@@ -1,3 +1,4 @@
+import { orgToday, orgYear } from "../orgDate";
 import { Download, FileBarChart } from "lucide-react";
 import { useState } from "react";
 
@@ -22,14 +23,12 @@ import { useSession } from "../session";
 import { t, type MessageKey } from "../strings";
 import { NotFound } from "./Status";
 
-const YEAR = new Date().getFullYear();
-
 /** RPT-01: headcount, joiners and leavers by department, branch, job title and employment type. */
 export function EmployeeReport() {
   const { me } = useSession();
   const allowed = can(me, "people.report.view");
-  const [from, setFrom] = useState(`${YEAR}-01-01`);
-  const [to, setTo] = useState(new Date().toISOString().slice(0, 10));
+  const [from, setFrom] = useState(`${orgYear(me)}-01-01`);
+  const [to, setTo] = useState(orgToday(me));
   const [department, setDepartment] = useState("");
   const [branch, setBranch] = useState("");
   const [jobTitle, setJobTitle] = useState("");

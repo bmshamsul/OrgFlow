@@ -890,7 +890,7 @@ function NotesTab({
           <Button
             label={t("salSaveNote")}
             busy={busy}
-            disabled={!body.trim()}
+            missing={!body.trim() ? t("missingNote") : null}
             onPress={() => void save()}
             testID="note-save"
           />

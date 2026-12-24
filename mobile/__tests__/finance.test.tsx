@@ -927,7 +927,11 @@ describe("advances", () => {
     await go("/finance/advance/a1");
     await fireEvent.press(await screen.findByTestId("advance-settle"));
     expect(await screen.findByTestId("settle-none")).toBeTruthy();
-    expect(screen.getByTestId("settle-confirm").props.accessibilityState?.disabled).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("settle-confirm"));
+    expect(await screen.findByTestId("settle-confirm-missing")).toHaveTextContent(
+      "Choose a claim first.",
+    );
+    expect(fake.calls("POST", /settle/)).toHaveLength(0);
   });
 
   it("offers no manager actions on my own advance", async () => {

@@ -337,6 +337,8 @@
   padding: 8px 4px;
 }
 .tboard-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 96px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -468,4 +470,20 @@
 }
 .rich-text a {
   color: var(--link, var(--primary));
+}
+
+.tboard-more {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+}
+.tboard-more:disabled {
+  color: var(--text-secondary);
+  cursor: progress;
 }

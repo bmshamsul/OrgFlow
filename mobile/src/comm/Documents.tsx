@@ -236,7 +236,7 @@ function FolderForm({
       <Button
         label={t("save")}
         busy={busy}
-        disabled={!name.trim()}
+        missing={!name.trim() ? t("missingName") : null}
         onPress={() => void save()}
         testID="folder-save"
       />
@@ -321,7 +321,8 @@ function UploadSheet({
         label={t("cmUploadDocument")}
         icon={Upload}
         busy={busy}
-        disabled={!file || uploading}
+        missing={!file ? t("missingFile") : null}
+        disabled={uploading}
         onPress={() => void send()}
         testID="upload-send"
       />
@@ -1114,7 +1115,8 @@ export function DocumentScreen() {
         <Button
           label={t("cmNewVersion")}
           busy={busy}
-          disabled={!file || uploading}
+          missing={!file ? t("missingFile") : null}
+          disabled={uploading}
           onPress={() => void addVersion()}
           testID="version-send"
         />
@@ -1136,7 +1138,7 @@ export function DocumentScreen() {
         <Button
           label={t("save")}
           busy={busy}
-          disabled={!title.trim()}
+          missing={!title.trim() ? t("missingTitle") : null}
           onPress={() => void rename()}
           testID="rename-save"
         />

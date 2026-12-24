@@ -424,14 +424,16 @@ export function RequisitionForm() {
       <Button
         label={t("reqSend")}
         busy={busy}
-        disabled={!kind || uploading}
+        missing={!kind ? t("missingKind") : null}
+        disabled={uploading}
         onPress={() => void save(true)}
         testID="requisition-send"
       />
       <Button
         label={t("reqSaveDraft")}
         kind="outlined"
-        disabled={!kind || busy || uploading}
+        missing={!kind ? t("missingKind") : null}
+        disabled={busy || uploading}
         onPress={() => void save(false)}
         testID="requisition-save"
       />

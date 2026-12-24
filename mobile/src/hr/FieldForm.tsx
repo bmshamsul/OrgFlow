@@ -322,7 +322,7 @@ function Form({
               label={t("hrAddOption")}
               kind="tonal"
               icon={Plus}
-              disabled={!newOption.trim()}
+              missing={!newOption.trim() ? t("missingOption") : null}
               onPress={addOption}
               testID="hr-add-option"
             />

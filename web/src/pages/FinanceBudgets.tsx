@@ -1,3 +1,4 @@
+import { useQueryPage, useQueryState } from "../queryState";
 import {
   financeBudgetLinesAdd,
   financeBudgetLinesRemove,
@@ -125,8 +126,8 @@ export function BudgetsPage() {
   const toast = useToast();
   const today = useToday();
   const manage = can(me, "finance.budget.manage");
-  const [status, setStatus] = useState("");
-  const [page, setPage] = useState(1);
+  const [status, setStatus] = useQueryState("status", "");
+  const [page, setPage] = useQueryPage();
   const [creating, setCreating] = useState(false);
   const year = Number(today.slice(0, 4));
   const blank: NewBudget = {

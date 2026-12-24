@@ -330,7 +330,8 @@ export function RequestLeave() {
       <Button
         label={current?.notice_only ? t("leaveNoticeSubmit") : t("leaveSubmit")}
         busy={busy}
-        disabled={!current?.ok || (needsFile && !file) || uploading}
+        missing={needsFile && !file ? t("missingFile") : !current?.ok ? t("missingDates") : null}
+        disabled={uploading}
         onPress={() => void submit()}
         testID="leave-submit"
       />

@@ -549,7 +549,11 @@ describe("Access tab", () => {
     await fireEvent.press(await screen.findByTestId("tab-access"));
     expect(await screen.findByTestId("cannot-sign-in")).toBeTruthy();
     expect(screen.getByTestId("access-email")).toHaveProp("value", "ana@example.invalid");
-    expect(screen.getByTestId("give-access")).toBeDisabled();
+    // Not disabled: pressing it names what is missing (H3).
+    await fireEvent.press(screen.getByTestId("give-access"));
+    expect(await screen.findByTestId("give-access-missing")).toHaveTextContent(
+      "Choose an access level.",
+    );
     await fireEvent.press(screen.getByTestId("access-level-add"));
     await fireEvent.press(await screen.findByTestId("picker-level-option-r-hr"));
     await fireEvent.press(screen.getByTestId("give-access"));

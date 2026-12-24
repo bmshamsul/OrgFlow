@@ -7,3 +7,4 @@ export * from "./charts";
 export * from "./Picker";
 export * from "./forms";
 export * from "./choices";
+export * from "./DiscardGuard";

@@ -1,3 +1,4 @@
+import { useQueryPage, useQuerySearch, useQueryState } from "../queryState";
 import {
   employeesCreate,
   hrEmployeeValuesUpdate,
@@ -128,15 +129,16 @@ const PAGE_SIZE = 25;
 export function EmployeeList() {
   const { me } = useSession();
   const navigate = useNavigate();
-  const [params] = useSearchParams();
   const departments = useDepartments();
   const branches = useBranches();
-  const [q, setQ] = useState(params.get("q") ?? "");
-  const [department, setDepartment] = useState("");
-  const [subDepartments, setSubDepartments] = useState(false);
-  const [branch, setBranch] = useState("");
-  const [status, setStatus] = useState("active");
-  const [page, setPage] = useState(1);
+  const [q, setQ] = useQuerySearch("q");
+  const [department, setDepartment] = useQueryState("department", "");
+  const [subDepartmentsText, setSubDepartmentsText] = useQueryState("subs", "");
+  const subDepartments = subDepartmentsText === "1";
+  const setSubDepartments = (on: boolean) => setSubDepartmentsText(on ? "1" : "");
+  const [branch, setBranch] = useQueryState("branch", "");
+  const [status, setStatus] = useQueryState("status", "active");
+  const [page, setPage] = useQueryPage();
   const query = useQuery({
     queryKey: ["employees", { q, department, subDepartments, branch, status, page }],
     queryFn: () =>

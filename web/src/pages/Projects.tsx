@@ -1,3 +1,4 @@
+import { useQueryPage, useQueryState } from "../queryState";
 import {
   projectsBoard,
   projectsCreate,
@@ -98,8 +99,8 @@ export function ProjectsPage() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const toast = useToast();
-  const [status, setStatus] = useState("");
-  const [page, setPage] = useState(1);
+  const [status, setStatus] = useQueryState("status", "");
+  const [page, setPage] = useQueryPage();
   const [form, setForm] = useState<{
     name: string;
     description: string;

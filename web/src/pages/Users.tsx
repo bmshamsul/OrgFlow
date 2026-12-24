@@ -1,3 +1,4 @@
+import { useQueryPage, useQuerySearch, useQueryState } from "../queryState";
 import {
   roleAssignmentsCreate,
   roleAssignmentsDelete,
@@ -101,9 +102,9 @@ const accountName = (u: { display_name: string; email: string }) => u.display_na
 export function UserList() {
   const { me } = useSession();
   const navigate = useNavigate();
-  const [q, setQ] = useState("");
-  const [status, setStatus] = useState("all");
-  const [page, setPage] = useState(1);
+  const [q, setQ] = useQuerySearch("q");
+  const [status, setStatus] = useQueryState("status", "all");
+  const [page, setPage] = useQueryPage();
   const query = useQuery({
     queryKey: ["users", { q, status, page }],
     queryFn: () =>

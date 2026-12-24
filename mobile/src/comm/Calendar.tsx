@@ -1064,7 +1064,13 @@ function EventForm({ existing, date }: { existing: CalendarEvent | null; date: s
       <Button
         label={t("save")}
         busy={busy}
-        disabled={!title.trim() || (kind === "department" && !department)}
+        missing={
+          !title.trim()
+            ? t("missingTitle")
+            : kind === "department" && !department
+              ? t("missingDepartment")
+              : null
+        }
         onPress={() => void save()}
         testID="event-save"
       />

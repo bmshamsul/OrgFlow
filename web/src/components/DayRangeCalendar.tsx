@@ -5,6 +5,7 @@
  * Keyboard: arrow keys move, Enter or Space selects, Shift + arrows extend, PageUp / PageDown change
  * the month. Weekly days off, holidays and days with leave already booked are marked (and say so
  * in their accessible name); they stay selectable because the server decides what counts. */
+import { useTodayOrLocal } from "../financeData";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
@@ -67,7 +68,7 @@ export function DayRangeCalendar({
   invalid?: boolean;
   describedBy?: string;
 }) {
-  const todayKey = isoDate(new Date());
+  const todayKey = useTodayOrLocal();
   const [month, setMonth] = useState(() => {
     const base = parseDay(start || todayKey);
     return new Date(base.getFullYear(), base.getMonth(), 1);

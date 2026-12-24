@@ -1,3 +1,4 @@
+import { orgYear } from "../orgDate";
 import {
   holidaysCreate,
   holidaysDelete,
@@ -337,9 +338,10 @@ function LeaveTypes() {
 type HolidayForm = { id: string | null; date: string; name: string };
 
 function Holidays() {
+  const { me } = useSession();
   const toast = useToast();
   const queryClient = useQueryClient();
-  const [year, setYear] = useState(new Date().getFullYear());
+  const [year, setYear] = useState(orgYear(me));
   const holidays = useHolidays(year);
   const [form, setForm] = useState<HolidayForm | null>(null);
   const [removing, setRemoving] = useState<Holiday | null>(null);

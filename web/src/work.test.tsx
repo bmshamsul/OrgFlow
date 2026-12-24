@@ -498,9 +498,14 @@ describe("task board", () => {
   const mine = (onPatch: (body: unknown) => void = () => undefined) => {
     const moved = new Map<string, string>();
     return [
-      http.get("*/api/v1/tasks/me", () =>
-        page([TASK, SECOND, READONLY].map((t) => ({ ...t, status: moved.get(t.id) ?? t.status }))),
-      ),
+      http.get("*/api/v1/tasks/me", ({ request }) => {
+        const want = new URL(request.url).searchParams.get("status");
+        return page(
+          [TASK, SECOND, READONLY]
+            .map((t) => ({ ...t, status: moved.get(t.id) ?? t.status }))
+            .filter((t) => !want || t.status === want),
+        );
+      }),
       http.patch("*/api/v1/tasks/:id", async ({ request, params }) => {
         const body = (await request.json()) as { status: string };
         onPatch(body);
@@ -517,6 +522,43 @@ describe("task board", () => {
     http.get("*/api/v1/tasks/assignable", () => HttpResponse.json([])),
   ];
   const column = (name: string) => screen.getByRole("region", { name: new RegExp(`^${name}`) });
+
+  it("loads a column 50 cards at a time and keeps the server's total in the header", async () => {
+    window.localStorage.clear();
+    const asked: string[] = [];
+    const many = (n: number, from: number) =>
+      Array.from({ length: n }, (_, i) => ({
+        ...TASK,
+        id: `m${from + i}`,
+        title: `Card ${from + i}`,
+        status: "todo",
+      }));
+    server.use(
+      ...base(),
+      http.get("*/api/v1/tasks/me", ({ request }) => {
+        const q = new URL(request.url).searchParams;
+        if (q.get("status") !== "todo")
+          return HttpResponse.json({ count: 0, next: null, previous: null, results: [] });
+        const no = Number(q.get("page") ?? 1);
+        asked.push(`${q.get("status")}:${no}:${q.get("page_size")}`);
+        return HttpResponse.json({
+          count: 60,
+          next: null,
+          previous: null,
+          results: no === 1 ? many(50, 0) : many(10, 50),
+        });
+      }),
+    );
+    renderApp("/tasks?view=board");
+    const more = await screen.findByRole("button", { name: "Load more in To do (10 more)" });
+    expect(column("To do").querySelector("h3")?.textContent).toMatch(/60$/);
+    expect(column("To do").querySelectorAll(".tboard-card").length).toBe(50);
+    fireEvent.click(more);
+    await waitFor(() => expect(column("To do").querySelectorAll(".tboard-card").length).toBe(60));
+    expect(screen.queryByRole("button", { name: /Load more in To do/ })).toBeNull();
+    expect(asked).toContain("todo:1:50");
+    expect(asked).toContain("todo:2:50");
+  });
 
   it("switches to the board, keeps it in the URL and remembers it per user", async () => {
     window.localStorage.clear();

@@ -1,3 +1,4 @@
+import { useToday } from "../financeData";
 import { approvalsInbox, leaveCalendar } from "@orgflow/api-client";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
@@ -5,13 +6,13 @@ import { Link } from "react-router";
 import { call } from "../api";
 import { RequestStatus, TypeLabel } from "./LeaveBits";
 import { SectionCard } from "./ui";
-import { as, isoDate, useApprovalsAvailable, useLeaveOn, type TypeRef } from "../leaveData";
+import { as, useApprovalsAvailable, useLeaveOn, type TypeRef } from "../leaveData";
 import { can } from "../permissions";
 import { useSession } from "../session";
 import { t } from "../strings";
 
 function AwayToday() {
-  const today = isoDate(new Date());
+  const today = useToday();
   const away = useQuery({
     queryKey: ["leave", "away-today", today],
     queryFn: () => call(leaveCalendar({ query: { from: today, to: today } })),

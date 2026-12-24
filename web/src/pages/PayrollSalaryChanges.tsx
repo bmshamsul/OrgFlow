@@ -1,3 +1,4 @@
+import { useQueryPage, useQueryState } from "../queryState";
 import {
   payrollSalaryChangesApprove,
   payrollSalaryChangesCancel,
@@ -110,8 +111,8 @@ export function PayrollSalaryChanges() {
   const toast = useToast();
   const queryClient = useQueryClient();
   const on = usePayrollOn("structures");
-  const [filter, setFilter] = useState<Filter>("pending");
-  const [page, setPage] = useState(1);
+  const [filter, setFilter] = useQueryState<Filter>("filter", "pending");
+  const [page, setPage] = useQueryPage();
   const [rejecting, setRejecting] = useState<PaySalaryChange | null>(null);
   const [withdrawing, setWithdrawing] = useState<PaySalaryChange | null>(null);
   const [note, setNote] = useState("");

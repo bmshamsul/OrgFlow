@@ -1,3 +1,4 @@
+import { orgYear } from "../orgDate";
 import {
   leaveEmployeeAdjust,
   leaveEmployeeBalances,
@@ -44,7 +45,7 @@ export function LeaveTab({ employee }: { employee: Employee }) {
   const queryClient = useQueryClient();
   const maySee = useLeaveOn("balances");
   const mayAdjust = canFor(me, "leave.balance.adjust", employee.id);
-  const thisYear = new Date().getFullYear();
+  const thisYear = orgYear(me);
   const [year, setYear] = useState(thisYear);
   const [page, setPage] = useState(1);
   const [adjusting, setAdjusting] = useState(false);

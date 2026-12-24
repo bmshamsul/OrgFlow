@@ -6,6 +6,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { call } from "../api";
 import { as, textBlocks, type PersonRef } from "../commData";
 import { t } from "../strings";
+import { useToast } from "./Toast";
 import { Combobox, type ComboOption } from "./Combobox";
 import { FileItem, type FileRef } from "./FileViewer";
 
@@ -35,13 +36,17 @@ export function ChipList({
   label,
   items,
   onRemove,
+  onRestore,
   disabled = false,
 }: {
   label: string;
   items: Choice[];
   onRemove: (id: string) => void;
+  /** Puts a removed chip back; with it, removing shows "Removed <name>. Undo" for 5 seconds. */
+  onRestore?: (item: Choice) => void;
   disabled?: boolean;
 }) {
+  const toast = useToast();
   if (items.length === 0) return null;
   return (
     <ul className="cm-chips" aria-label={label}>
@@ -53,7 +58,14 @@ export function ChipList({
               type="button"
               className="cm-chip-remove"
               aria-label={t("cmRemoveName", { name: item.name })}
-              onClick={() => onRemove(item.id)}
+              onClick={() => {
+                onRemove(item.id);
+                if (onRestore)
+                  toast(t("cmRemovedName", { name: item.name }), "success", {
+                    label: t("cmUndo"),
+                    onAction: () => onRestore(item),
+                  });
+              }}
             >
               <X size={14} aria-hidden="true" />
             </button>

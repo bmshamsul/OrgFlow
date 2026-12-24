@@ -28,7 +28,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
 import { ApiError, call } from "../api";
@@ -453,6 +453,7 @@ function AccessDialog({
   const rolesAllowed = can(me, "accounts.role.view");
   const roles = useRoles(rolesAllowed);
   const [mode, setMode] = useState<"inherit" | "own">(folder.access_mode);
+  const removed = useRef<Draft | null>(null);
   const [entries, setEntries] = useState<Draft[]>(
     (folder.entries ?? []).map((e) => ({ kind: e.kind, id: e.id, name: e.name, level: e.level })),
   );
@@ -520,7 +521,14 @@ function AccessDialog({
           <ChipList
             label={t("cmAccessEntries")}
             items={entries.map((e, i) => ({ id: String(i), name: label(e) }))}
-            onRemove={(i) => setEntries((all) => all.filter((_, at) => String(at) !== i))}
+            onRemove={(i) => {
+              removed.current = entries[Number(i)] ?? null;
+              setEntries((all) => all.filter((_, at) => String(at) !== i));
+            }}
+            onRestore={() => {
+              const back = removed.current;
+              if (back) setEntries((all) => [...all, back]);
+            }}
           />
           <div className="cm-access-add">
             <SelectField
