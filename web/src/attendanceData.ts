@@ -45,8 +45,58 @@ export type AttDay = {
   worked_minutes: number;
   check_in_at: string | null;
   check_out_at: string | null;
+  /** The rules (policy): what the day was, what it means for pay and where explanations stand. */
+  classification: string;
+  outcome: string;
+  late_minutes: number;
+  early_minutes: number;
+  needs_explanation: string[];
+  explain_by: string | null;
+  explanations: AttExplanationBrief[];
   records: AttRecord[];
 };
+export type AttExplanationBrief = {
+  id: string;
+  kind: string;
+  status: string;
+  reason: string;
+  note: string;
+  deadline: string;
+};
+export type AttExplanation = {
+  id: string;
+  work_date: string;
+  kind: string;
+  reason: string;
+  status: string;
+  deadline: string;
+  attachment_file_id: string | null;
+  approval_request_id: string | null;
+  decided_at: string | null;
+  note: string;
+  created_at: string;
+  employee?: { id: string; employee_code: string; full_name: string };
+};
+export type AttRules = {
+  grace_minutes: number;
+  late_limit_minutes: number;
+  very_late_minutes: number;
+  early_leave_minutes: number;
+  explanation_deadline_mode: "next_month_end" | "days";
+  explanation_deadline_days: number;
+  explain_very_late: boolean;
+  explain_early_leave: boolean;
+};
+export type AttPolicyShift = {
+  id: string;
+  name: string;
+  start_time: string;
+  end_time: string;
+  is_active: boolean;
+  overrides: Partial<AttRules>;
+  rules: AttRules;
+};
+export type AttPolicy = { company: AttRules; shifts: AttPolicyShift[] };
 export type AttSummary = {
   days_present: number;
   days_late: number;
@@ -87,6 +137,8 @@ export type AttHistory = {
 export type AttBoardRow = {
   employee: AttPerson;
   status: string;
+  classification: string;
+  outcome: string;
   shift: AttShiftRef;
   late: boolean;
   flagged: boolean;
@@ -306,4 +358,66 @@ export function shiftHours(shift: AttShiftRef | AttShift | null | undefined): st
     start: shift.start_time,
     end: shift.end_time,
   });
+}
+
+// --- the rules ------------------------------------------------------------------------------------
+
+export const CLASS_PROBLEMS = ["late", "very_late", "early_leave", "both", "absent_unapproved"];
+
+export function classLabel(value: string | null | undefined): string {
+  const key = `attClass.${value ?? ""}`;
+  return value && hasMessage(key) ? t(key as MessageKey) : "";
+}
+
+export function outcomeLabel(value: string | null | undefined): string {
+  const key = `attOutcome.${value ?? ""}`;
+  return value && hasMessage(key) ? t(key as MessageKey) : "";
+}
+
+/** A short word for the calendar cell, only for days that cost pay or wait for a reason. */
+export function outcomeCellLabel(day: Pick<AttDay, "outcome" | "classification">): string {
+  if (day.classification === "absent_unapproved") return "";
+  const key = `attOutcomeCell.${day.outcome}`;
+  return hasMessage(key) ? t(key as MessageKey) : "";
+}
+
+export function kindLabel(kind: string): string {
+  const key = `attKind.${kind}`;
+  return hasMessage(key) ? t(key as MessageKey) : kind;
+}
+
+export function explanationStatusLabel(status: string): string {
+  const key = `attExplStatus.${status}`;
+  return hasMessage(key) ? t(key as MessageKey) : status;
+}
+
+/** "09:10" for a start time ("09:00") and minutes after it. A shift past midnight wraps. */
+export function timeAfter(start: string, minutes: number): string {
+  const [h = 0, m = 0] = start.split(":").map(Number);
+  const total = (((h * 60 + m + minutes) % 1440) + 1440) % 1440;
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+}
+
+/** The sentences that show how a day with this shift is counted. */
+export function timelineLines(start: string, end: string, rules: AttRules): string[] {
+  const lines = [
+    t("attTimelineSummary", {
+      start,
+      grace: timeAfter(start, rules.grace_minutes),
+      very: timeAfter(start, rules.very_late_minutes),
+    }),
+    t("attTimelineLate", {
+      from: timeAfter(start, rules.grace_minutes + 1),
+      to: timeAfter(start, rules.very_late_minutes),
+    }),
+    t("attTimelineBand", { limit: timeAfter(start, rules.late_limit_minutes) }),
+    t("attTimelineEarly", { at: timeAfter(end, -rules.early_leave_minutes) }),
+    t("attTimelineBoth"),
+    rules.explanation_deadline_mode === "days"
+      ? t("attTimelineDeadlineDays", { days: rules.explanation_deadline_days })
+      : t("attTimelineDeadlineNextMonth"),
+  ];
+  if (!rules.explain_very_late || !rules.explain_early_leave)
+    lines.push(t("attTimelineNotRequired"));
+  return lines;
 }

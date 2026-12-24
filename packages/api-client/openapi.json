@@ -2383,6 +2383,105 @@
                 "x-orgflow-access": "permission:attendance.record.manage"
             }
         },
+        "/api/v1/attendance/explanations": {
+            "get": {
+                "operationId": "attendanceExplanationsList",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Explanations of the people I may see",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "branch",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Branch ID"
+                    },
+                    {
+                        "in": "query",
+                        "name": "department",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Department ID"
+                    },
+                    {
+                        "in": "query",
+                        "name": "employee",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Employee ID"
+                    },
+                    {
+                        "in": "query",
+                        "name": "from",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Days from (YYYY-MM-DD)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page number"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page_size",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page size (max 100)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "status",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "pending, accepted, rejected or expired"
+                    },
+                    {
+                        "in": "query",
+                        "name": "to",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Days up to (YYYY-MM-DD)"
+                    }
+                ],
+                "tags": [
+                    "attendance"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AttendanceExplanationScopedPage"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "attendance",
+                "x-orgflow-feature": "attendance.explanations",
+                "x-orgflow-access": "permission:attendance.record.view"
+            }
+        },
         "/api/v1/attendance/geofences": {
             "get": {
                 "operationId": "attendanceGeofencesList",
@@ -2878,6 +2977,126 @@
                 "x-orgflow-access": "permission:attendance.correction.request"
             }
         },
+        "/api/v1/attendance/me/explanations": {
+            "get": {
+                "operationId": "attendanceMyExplanationsList",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "My explanations of late arrivals and early leaves",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page number"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page_size",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page size (max 100)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "status",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "pending, accepted, rejected or expired"
+                    }
+                ],
+                "tags": [
+                    "attendance"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AttendanceExplanationPage"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "attendance",
+                "x-orgflow-feature": "attendance.explanations",
+                "x-orgflow-access": "authenticated"
+            },
+            "post": {
+                "operationId": "attendanceMyExplanationsCreate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Explain a very late arrival or an early leave (goes to approval)",
+                "tags": [
+                    "attendance"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AttendanceExplanationWrite"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AttendanceExplanation"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "CONFLICT"
+                    }
+                },
+                "x-orgflow-module": "attendance",
+                "x-orgflow-feature": "attendance.explanations",
+                "x-orgflow-access": "authenticated"
+            }
+        },
         "/api/v1/attendance/me/history": {
             "get": {
                 "operationId": "attendanceMyHistory",
@@ -2972,6 +3191,87 @@
                 "x-orgflow-module": "attendance",
                 "x-orgflow-feature": "attendance.checkin",
                 "x-orgflow-access": "permission:attendance.record.checkin"
+            }
+        },
+        "/api/v1/attendance/policy": {
+            "get": {
+                "operationId": "attendancePolicyGet",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "The attendance rules: the company default and what each shift overrides",
+                "tags": [
+                    "attendance"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AttendancePolicy"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "attendance",
+                "x-orgflow-access": "permission:attendance.settings.manage"
+            },
+            "put": {
+                "operationId": "attendancePolicyUpdate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Change the company default of the attendance rules",
+                "tags": [
+                    "attendance"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AttendancePolicyWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AttendancePolicy"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    }
+                },
+                "x-orgflow-module": "attendance",
+                "x-orgflow-access": "permission:attendance.settings.manage"
             }
         },
         "/api/v1/attendance/reports/monthly": {
@@ -3771,6 +4071,127 @@
                 "x-orgflow-module": "attendance",
                 "x-orgflow-feature": "attendance.shifts",
                 "x-orgflow-access": "permission:attendance.shift.manage"
+            }
+        },
+        "/api/v1/attendance/shifts/{shift_id}/policy": {
+            "get": {
+                "operationId": "attendanceShiftPolicyGet",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "The rules of one shift (what it overrides and what applies)",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "shift_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "attendance"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AttendancePolicyShift"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "attendance",
+                "x-orgflow-access": "permission:attendance.settings.manage"
+            },
+            "put": {
+                "operationId": "attendanceShiftPolicyUpdate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Set the rules a shift overrides (an empty body returns it to the company default)",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "shift_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "attendance"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AttendancePolicyWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AttendancePolicyShift"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "attendance",
+                "x-orgflow-access": "permission:attendance.settings.manage"
             }
         },
         "/api/v1/audit-entries": {
@@ -37111,6 +37532,12 @@
                     "late": {
                         "type": "boolean"
                     },
+                    "classification": {
+                        "type": "string"
+                    },
+                    "outcome": {
+                        "type": "string"
+                    },
                     "flagged": {
                         "type": "boolean"
                     },
@@ -37131,8 +37558,10 @@
                 "required": [
                     "check_in_at",
                     "check_out_at",
+                    "classification",
                     "flagged",
                     "late",
+                    "outcome",
                     "shift",
                     "status",
                     "worked_minutes"
@@ -37325,6 +37754,36 @@
                     "status": {
                         "type": "string"
                     },
+                    "classification": {
+                        "type": "string"
+                    },
+                    "outcome": {
+                        "type": "string"
+                    },
+                    "late_minutes": {
+                        "type": "integer"
+                    },
+                    "early_minutes": {
+                        "type": "integer"
+                    },
+                    "needs_explanation": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "explain_by": {
+                        "type": "string",
+                        "format": "date",
+                        "nullable": true
+                    },
+                    "explanations": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": {}
+                        }
+                    },
                     "late": {
                         "type": "boolean"
                     },
@@ -37371,17 +37830,167 @@
                     "adjusted",
                     "check_in_at",
                     "check_out_at",
+                    "classification",
                     "date",
                     "early_leave",
+                    "early_minutes",
+                    "explain_by",
+                    "explanations",
                     "flagged",
                     "incomplete",
                     "late",
+                    "late_minutes",
+                    "needs_explanation",
                     "off_day_work",
                     "open",
+                    "outcome",
                     "records",
                     "shift",
                     "status",
                     "worked_minutes"
+                ]
+            },
+            "AttendanceExplanation": {
+                "type": "object",
+                "properties": {
+                    "employee": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "work_date": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "kind": {
+                        "type": "string"
+                    },
+                    "reason": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "deadline": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "attachment_file_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    },
+                    "approval_request_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    },
+                    "decided_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "note": {
+                        "type": "string"
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "approval_request_id",
+                    "attachment_file_id",
+                    "created_at",
+                    "deadline",
+                    "decided_at",
+                    "employee",
+                    "id",
+                    "kind",
+                    "note",
+                    "reason",
+                    "status",
+                    "work_date"
+                ]
+            },
+            "AttendanceExplanationPage": {
+                "type": "object",
+                "properties": {
+                    "count": {
+                        "type": "integer"
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "page_size": {
+                        "type": "integer"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AttendanceExplanation"
+                        }
+                    }
+                },
+                "required": [
+                    "count",
+                    "page",
+                    "page_size",
+                    "results"
+                ]
+            },
+            "AttendanceExplanationScopedPage": {
+                "type": "object",
+                "properties": {
+                    "count": {
+                        "type": "integer"
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "page_size": {
+                        "type": "integer"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AttendanceExplanation"
+                        }
+                    }
+                },
+                "required": [
+                    "count",
+                    "page",
+                    "page_size",
+                    "results"
+                ]
+            },
+            "AttendanceExplanationWrite": {
+                "type": "object",
+                "properties": {
+                    "work_date": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "kind": {
+                        "type": "string"
+                    },
+                    "reason": {
+                        "type": "string"
+                    },
+                    "attachment_file_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "kind",
+                    "reason",
+                    "work_date"
                 ]
             },
             "AttendanceGeofence": {
@@ -37500,6 +38109,96 @@
                     "through",
                     "to"
                 ]
+            },
+            "AttendancePolicy": {
+                "type": "object",
+                "properties": {
+                    "company": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "shifts": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AttendancePolicyShift"
+                        }
+                    }
+                },
+                "required": [
+                    "company",
+                    "shifts"
+                ]
+            },
+            "AttendancePolicyShift": {
+                "type": "object",
+                "properties": {
+                    "rules": {
+                        "type": "object",
+                        "additionalProperties": {},
+                        "title": "Overrides"
+                    },
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "start_time": {
+                        "type": "string"
+                    },
+                    "end_time": {
+                        "type": "string"
+                    },
+                    "is_active": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "end_time",
+                    "id",
+                    "is_active",
+                    "name",
+                    "rules",
+                    "start_time"
+                ]
+            },
+            "AttendancePolicyWrite": {
+                "type": "object",
+                "properties": {
+                    "grace_minutes": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "late_limit_minutes": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "very_late_minutes": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "early_leave_minutes": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "explanation_deadline_mode": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "explanation_deadline_days": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "explain_very_late": {
+                        "type": "boolean",
+                        "nullable": true
+                    },
+                    "explain_early_leave": {
+                        "type": "boolean",
+                        "nullable": true
+                    }
+                }
             },
             "AttendanceRecord": {
                 "type": "object",
@@ -37659,8 +38358,29 @@
                     "late_after_minutes": {
                         "type": "integer"
                     },
+                    "grace_minutes": {
+                        "type": "integer"
+                    },
+                    "late_limit_minutes": {
+                        "type": "integer"
+                    },
+                    "very_late_minutes": {
+                        "type": "integer"
+                    },
                     "early_leave_minutes": {
                         "type": "integer"
+                    },
+                    "explanation_deadline_mode": {
+                        "type": "string"
+                    },
+                    "explanation_deadline_days": {
+                        "type": "integer"
+                    },
+                    "explain_very_late": {
+                        "type": "boolean"
+                    },
+                    "explain_early_leave": {
+                        "type": "boolean"
                     },
                     "auto_close_after_hours": {
                         "type": "integer"
@@ -37675,7 +38395,14 @@
                     "auto_close_after_hours",
                     "default_shift_id",
                     "early_leave_minutes",
+                    "explain_early_leave",
+                    "explain_very_late",
+                    "explanation_deadline_days",
+                    "explanation_deadline_mode",
+                    "grace_minutes",
                     "late_after_minutes",
+                    "late_limit_minutes",
+                    "very_late_minutes",
                     "web_checkin_enabled"
                 ]
             },
@@ -44269,8 +44996,29 @@
                     "late_after_minutes": {
                         "type": "integer"
                     },
+                    "grace_minutes": {
+                        "type": "integer"
+                    },
+                    "late_limit_minutes": {
+                        "type": "integer"
+                    },
+                    "very_late_minutes": {
+                        "type": "integer"
+                    },
                     "early_leave_minutes": {
                         "type": "integer"
+                    },
+                    "explanation_deadline_mode": {
+                        "type": "string"
+                    },
+                    "explanation_deadline_days": {
+                        "type": "integer"
+                    },
+                    "explain_very_late": {
+                        "type": "boolean"
+                    },
+                    "explain_early_leave": {
+                        "type": "boolean"
                     },
                     "auto_close_after_hours": {
                         "type": "integer"

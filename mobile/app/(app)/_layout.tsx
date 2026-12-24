@@ -70,6 +70,7 @@ export default function SignedInLayout() {
             name="attendance/correction/[id]"
             options={{ title: t("attCorrectionTitle") }}
           />
+          <Stack.Screen name="attendance/explain" options={{ title: t("attExplainScreen") }} />
           <Stack.Screen name="attendance/shifts" options={{ title: t("attShifts") }} />
           <Stack.Screen name="attendance/shift/new" options={{ title: t("attShiftNew") }} />
           <Stack.Screen name="attendance/shift/[id]" options={{ title: t("attShiftEdit") }} />

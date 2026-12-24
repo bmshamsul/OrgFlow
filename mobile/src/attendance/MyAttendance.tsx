@@ -34,6 +34,7 @@ import {
   CORRECTION_WINDOW_DAYS,
   correctionLabel,
   daysBetween,
+  kindLabel,
   longDate,
   type Correction,
   type Day,
@@ -109,17 +110,40 @@ export function MyAttendance() {
   const info = (today.data as unknown as Today | null) ?? null;
   const date = info?.date ?? "";
 
-  const actions = (day: Day) =>
-    access.correct && day.date <= date && daysBetween(day.date, date) <= CORRECTION_WINDOW_DAYS ? (
-      <Button
-        label={t("attRequestCorrection")}
-        kind="outlined"
-        onPress={() =>
-          router.push({ pathname: "/attendance/correction/new", params: { date: day.date } })
-        }
-        testID="att-request-correction"
-      />
-    ) : null;
+  const actions = (day: Day) => {
+    const canCorrect =
+      access.correct && day.date <= date && daysBetween(day.date, date) <= CORRECTION_WINDOW_DAYS;
+    const explain = access.explain ? (day.needs_explanation ?? []) : [];
+    if (!canCorrect && explain.length === 0) return null;
+    return (
+      <>
+        {explain.map((kind) => (
+          <Button
+            key={kind}
+            label={t("attExplainKind", { kind: kindLabel(kind) })}
+            kind="outlined"
+            onPress={() =>
+              router.push({
+                pathname: "/attendance/explain",
+                params: { date: day.date, kind, by: day.explain_by ?? "" },
+              })
+            }
+            testID={`att-explain-${kind}`}
+          />
+        ))}
+        {canCorrect ? (
+          <Button
+            label={t("attRequestCorrection")}
+            kind="outlined"
+            onPress={() =>
+              router.push({ pathname: "/attendance/correction/new", params: { date: day.date } })
+            }
+            testID="att-request-correction"
+          />
+        ) : null}
+      </>
+    );
+  };
 
   return (
     <Screen

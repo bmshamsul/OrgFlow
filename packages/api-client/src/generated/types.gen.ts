@@ -432,6 +432,8 @@ export type AttendanceBoardRow = {
     };
     status: string;
     late: boolean;
+    classification: string;
+    outcome: string;
     flagged: boolean;
     check_in_at: string | null;
     check_out_at: string | null;
@@ -493,6 +495,15 @@ export type AttendanceDay = {
     };
     date: string;
     status: string;
+    classification: string;
+    outcome: string;
+    late_minutes: number;
+    early_minutes: number;
+    needs_explanation: Array<string>;
+    explain_by: string | null;
+    explanations: Array<{
+        [key: string]: unknown;
+    }>;
     late: boolean;
     early_leave: boolean;
     incomplete: boolean;
@@ -506,6 +517,44 @@ export type AttendanceDay = {
     records: Array<{
         [key: string]: unknown;
     }>;
+};
+
+export type AttendanceExplanation = {
+    employee: {
+        [key: string]: unknown;
+    };
+    id: string;
+    work_date: string;
+    kind: string;
+    reason: string;
+    status: string;
+    deadline: string;
+    attachment_file_id: string | null;
+    approval_request_id: string | null;
+    decided_at: string | null;
+    note: string;
+    created_at: string;
+};
+
+export type AttendanceExplanationPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<AttendanceExplanation>;
+};
+
+export type AttendanceExplanationScopedPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<AttendanceExplanation>;
+};
+
+export type AttendanceExplanationWrite = {
+    work_date: string;
+    kind: string;
+    reason: string;
+    attachment_file_id?: string | null;
 };
 
 export type AttendanceGeofence = {
@@ -545,6 +594,38 @@ export type AttendanceInputs = {
     rows: Array<{
         [key: string]: unknown;
     }>;
+};
+
+export type AttendancePolicy = {
+    company: {
+        [key: string]: unknown;
+    };
+    shifts: Array<AttendancePolicyShift>;
+};
+
+export type AttendancePolicyShift = {
+    /**
+     * Overrides
+     */
+    rules: {
+        [key: string]: unknown;
+    };
+    id: string;
+    name: string;
+    start_time: string;
+    end_time: string;
+    is_active: boolean;
+};
+
+export type AttendancePolicyWrite = {
+    grace_minutes?: number | null;
+    late_limit_minutes?: number | null;
+    very_late_minutes?: number | null;
+    early_leave_minutes?: number | null;
+    explanation_deadline_mode?: string | null;
+    explanation_deadline_days?: number | null;
+    explain_very_late?: boolean | null;
+    explain_early_leave?: boolean | null;
 };
 
 export type AttendanceRecord = {
@@ -595,7 +676,14 @@ export type AttendanceReport = {
 export type AttendanceSettings = {
     web_checkin_enabled: boolean;
     late_after_minutes: number;
+    grace_minutes: number;
+    late_limit_minutes: number;
+    very_late_minutes: number;
     early_leave_minutes: number;
+    explanation_deadline_mode: string;
+    explanation_deadline_days: number;
+    explain_very_late: boolean;
+    explain_early_leave: boolean;
     auto_close_after_hours: number;
     default_shift_id: string | null;
 };
@@ -2685,7 +2773,14 @@ export type PatchedAnnouncementWrite = {
 export type PatchedAttendanceSettingsWrite = {
     web_checkin_enabled?: boolean;
     late_after_minutes?: number;
+    grace_minutes?: number;
+    late_limit_minutes?: number;
+    very_late_minutes?: number;
     early_leave_minutes?: number;
+    explanation_deadline_mode?: string;
+    explanation_deadline_days?: number;
+    explain_very_late?: boolean;
+    explain_early_leave?: boolean;
     auto_close_after_hours?: number;
     default_shift_id?: string | null;
 };
@@ -6302,6 +6397,52 @@ export type AttendanceEmployeeRecordCreateResponses = {
 
 export type AttendanceEmployeeRecordCreateResponse = AttendanceEmployeeRecordCreateResponses[keyof AttendanceEmployeeRecordCreateResponses];
 
+export type AttendanceExplanationsListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Branch ID
+         */
+        branch?: string;
+        /**
+         * Department ID
+         */
+        department?: string;
+        /**
+         * Employee ID
+         */
+        employee?: string;
+        /**
+         * Days from (YYYY-MM-DD)
+         */
+        from?: string;
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+        /**
+         * pending, accepted, rejected or expired
+         */
+        status?: string;
+        /**
+         * Days up to (YYYY-MM-DD)
+         */
+        to?: string;
+    };
+    url: '/api/v1/attendance/explanations';
+};
+
+export type AttendanceExplanationsListResponses = {
+    200: AttendanceExplanationScopedPage;
+};
+
+export type AttendanceExplanationsListResponse = AttendanceExplanationsListResponses[keyof AttendanceExplanationsListResponses];
+
 export type AttendanceGeofencesListData = {
     body?: never;
     path?: never;
@@ -6515,6 +6656,58 @@ export type AttendanceMyCorrectionsCancelResponses = {
 
 export type AttendanceMyCorrectionsCancelResponse = AttendanceMyCorrectionsCancelResponses[keyof AttendanceMyCorrectionsCancelResponses];
 
+export type AttendanceMyExplanationsListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+        /**
+         * pending, accepted, rejected or expired
+         */
+        status?: string;
+    };
+    url: '/api/v1/attendance/me/explanations';
+};
+
+export type AttendanceMyExplanationsListResponses = {
+    200: AttendanceExplanationPage;
+};
+
+export type AttendanceMyExplanationsListResponse = AttendanceMyExplanationsListResponses[keyof AttendanceMyExplanationsListResponses];
+
+export type AttendanceMyExplanationsCreateData = {
+    body: AttendanceExplanationWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/attendance/me/explanations';
+};
+
+export type AttendanceMyExplanationsCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type AttendanceMyExplanationsCreateError = AttendanceMyExplanationsCreateErrors[keyof AttendanceMyExplanationsCreateErrors];
+
+export type AttendanceMyExplanationsCreateResponses = {
+    201: AttendanceExplanation;
+};
+
+export type AttendanceMyExplanationsCreateResponse = AttendanceMyExplanationsCreateResponses[keyof AttendanceMyExplanationsCreateResponses];
+
 export type AttendanceMyHistoryData = {
     body?: never;
     path?: never;
@@ -6563,6 +6756,41 @@ export type AttendanceMyTodayResponses = {
 };
 
 export type AttendanceMyTodayResponse = AttendanceMyTodayResponses[keyof AttendanceMyTodayResponses];
+
+export type AttendancePolicyGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/attendance/policy';
+};
+
+export type AttendancePolicyGetResponses = {
+    200: AttendancePolicy;
+};
+
+export type AttendancePolicyGetResponse = AttendancePolicyGetResponses[keyof AttendancePolicyGetResponses];
+
+export type AttendancePolicyUpdateData = {
+    body?: AttendancePolicyWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/attendance/policy';
+};
+
+export type AttendancePolicyUpdateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type AttendancePolicyUpdateError = AttendancePolicyUpdateErrors[keyof AttendancePolicyUpdateErrors];
+
+export type AttendancePolicyUpdateResponses = {
+    200: AttendancePolicy;
+};
+
+export type AttendancePolicyUpdateResponse = AttendancePolicyUpdateResponses[keyof AttendancePolicyUpdateResponses];
 
 export type AttendanceReportMonthlyData = {
     body?: never;
@@ -6929,6 +7157,58 @@ export type AttendanceShiftsUpdateResponses = {
 };
 
 export type AttendanceShiftsUpdateResponse = AttendanceShiftsUpdateResponses[keyof AttendanceShiftsUpdateResponses];
+
+export type AttendanceShiftPolicyGetData = {
+    body?: never;
+    path: {
+        shift_id: string;
+    };
+    query?: never;
+    url: '/api/v1/attendance/shifts/{shift_id}/policy';
+};
+
+export type AttendanceShiftPolicyGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type AttendanceShiftPolicyGetError = AttendanceShiftPolicyGetErrors[keyof AttendanceShiftPolicyGetErrors];
+
+export type AttendanceShiftPolicyGetResponses = {
+    200: AttendancePolicyShift;
+};
+
+export type AttendanceShiftPolicyGetResponse = AttendanceShiftPolicyGetResponses[keyof AttendanceShiftPolicyGetResponses];
+
+export type AttendanceShiftPolicyUpdateData = {
+    body?: AttendancePolicyWrite;
+    path: {
+        shift_id: string;
+    };
+    query?: never;
+    url: '/api/v1/attendance/shifts/{shift_id}/policy';
+};
+
+export type AttendanceShiftPolicyUpdateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type AttendanceShiftPolicyUpdateError = AttendanceShiftPolicyUpdateErrors[keyof AttendanceShiftPolicyUpdateErrors];
+
+export type AttendanceShiftPolicyUpdateResponses = {
+    200: AttendancePolicyShift;
+};
+
+export type AttendanceShiftPolicyUpdateResponse = AttendanceShiftPolicyUpdateResponses[keyof AttendanceShiftPolicyUpdateResponses];
 
 export type AuditEntriesListData = {
     body?: never;

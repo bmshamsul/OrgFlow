@@ -20,12 +20,18 @@ import {
 } from "../ui";
 import {
   addMonths,
+  classLabel,
   clock,
   durationText,
+  explanationStatusLabel,
+  hasRuleNote,
+  kindLabel,
   longDate,
   monthGrid,
   monthOf,
   monthTitle,
+  outcomeLabel,
+  outcomeTone,
   sourceLabel,
   spokenDate,
   statusLabel,
@@ -103,6 +109,48 @@ export function RecordLines({ records, zone }: { records: AttRecord[]; zone: str
   );
 }
 
+/** What the rules made of the day: its class, what it means for pay, and the explanations. */
+function RuleNote({ day }: { day: Day }) {
+  const kinds = ["very_late", "early_leave"];
+  const sent = (day.explanations ?? []).filter((e) => kinds.includes(e.kind));
+  return (
+    <View style={styles.detail} testID="att-rules">
+      <View style={styles.chips}>
+        <Chip label={classLabel(day.classification)} />
+        {day.outcome ? (
+          <StatusPill label={outcomeLabel(day.outcome)} tone={outcomeTone(day.outcome)} />
+        ) : null}
+      </View>
+      {(day.late_minutes ?? 0) > 0 &&
+      ["late", "very_late", "both"].includes(day.classification ?? "") ? (
+        <Txt variant="secondary" tone="secondary">
+          {t("attLateBy", { minutes: day.late_minutes ?? 0 })}
+        </Txt>
+      ) : null}
+      {(day.early_minutes ?? 0) > 0 &&
+      ["early_leave", "both"].includes(day.classification ?? "") ? (
+        <Txt variant="secondary" tone="secondary">
+          {t("attEarlyBy", { minutes: day.early_minutes ?? 0 })}
+        </Txt>
+      ) : null}
+      {sent.map((e) => (
+        <Txt key={e.id} variant="secondary" tone="secondary" testID={`att-explanation-${e.kind}`}>
+          {t("attExplanationLine", {
+            kind: kindLabel(e.kind),
+            status: explanationStatusLabel(e.status),
+          })}
+          {e.status === "rejected" && e.note ? ` "${e.note}"` : ""}
+        </Txt>
+      ))}
+      {(day.needs_explanation ?? []).length > 0 && day.explain_by ? (
+        <Txt variant="secondary" tone="secondary" testID="att-explain-by">
+          {t("attExplainBy", { date: longDate(day.explain_by) })}
+        </Txt>
+      ) : null}
+    </View>
+  );
+}
+
 export function DayDetail({ day, zone, actions }: { day: Day; zone: string; actions?: ReactNode }) {
   const shift = day.shift;
   return (
@@ -119,6 +167,7 @@ export function DayDetail({ day, zone, actions }: { day: Day; zone: string; acti
             {t("attDayShift", { name: shift.name, start: shift.start_time, end: shift.end_time })}
           </Txt>
         ) : null}
+        {hasRuleNote(day) ? <RuleNote day={day} /> : null}
         {day.worked_minutes > 0 ? (
           <Txt variant="secondary" tone="secondary" testID="att-day-worked">
             {t("attDayWorked", { duration: durationText(day.worked_minutes) })}

@@ -1,6 +1,7 @@
 /** Pieces shared by the Attendance screens: day status, month calendar, day details, corrections. */
 import {
   attendanceCorrectionsCreate,
+  attendanceMyExplanationsCreate,
   attendanceMyCorrectionsCreate,
   attendanceMyCorrectionsCancel,
   attendanceCorrectionsCancel,
@@ -12,11 +13,17 @@ import { Link } from "react-router";
 
 import { call } from "../api";
 import {
+  CLASS_PROBLEMS,
   STATUS_ORDER,
   addDays,
+  classLabel,
   clockTime,
   correctionStatusLabel,
   dayTitle,
+  explanationStatusLabel,
+  kindLabel,
+  outcomeCellLabel,
+  outcomeLabel,
   minutesText,
   monthTitle,
   shiftHours,
@@ -32,6 +39,8 @@ import {
 } from "../attendanceData";
 import { t } from "../strings";
 import { StatTile } from "./charts";
+import { type StoredFile } from "../hrData";
+import { FileChooser } from "./DynamicField";
 import { ConfirmDialog, Modal } from "./Dialog";
 import { TextArea } from "./LeaveBits";
 import { useToast } from "./Toast";
@@ -141,6 +150,8 @@ export function MonthSwitch({
 function cellLabel(date: string, day: AttDay | undefined, zone: string): string {
   if (!day) return dayTitle(date);
   const bits = [dayTitle(date), statusLabel(day.status)];
+  const outcome = outcomeCellLabel(day);
+  if (outcome) bits.push(outcome);
   if (day.check_in_at) bits.push(`${t("attInLabel")} ${clockTime(day.check_in_at, zone)}`);
   if (day.check_out_at) bits.push(`${t("attOutLabel")} ${clockTime(day.check_out_at, zone)}`);
   return bits.join(", ");
@@ -206,6 +217,9 @@ export function AttendanceCalendar({
                   <>
                     <span className="att-num">{number}</span>
                     {day ? <span className="att-state">{statusLabel(day.status)}</span> : null}
+                    {day && outcomeCellLabel(day) ? (
+                      <span className="att-outcome">{outcomeCellLabel(day)}</span>
+                    ) : null}
                     {day?.check_in_at ? (
                       <span className="att-times">
                         {clockTime(day.check_in_at, zone)}
@@ -287,16 +301,151 @@ export function RecordList({ records, zone }: { records: AttRecord[]; zone: stri
   );
 }
 
+const OUTCOME_PILL: Record<string, "success" | "warning" | "danger" | "neutral"> = {
+  normal: "success",
+  late: "warning",
+  pending: "warning",
+  half_day: "danger",
+  absent: "danger",
+};
+
+/** What the rules made of a day: the arrival and departure, what it means for pay and the
+ * explanations (with a button to send one while there is time). */
+export function DayRules({ day, onExplain }: { day: AttDay; onExplain?: (kind: string) => void }) {
+  if (!CLASS_PROBLEMS.includes(day.classification)) return null;
+  const tone = OUTCOME_PILL[day.outcome] ?? "neutral";
+  return (
+    <div className="att-rules" data-testid="att-rules">
+      <div className="chip-row">
+        <Chip tone="warning">{classLabel(day.classification)}</Chip>
+        {day.outcome ? <StatusPill tone={tone}>{outcomeLabel(day.outcome)}</StatusPill> : null}
+      </div>
+      {day.late_minutes > 0 && ["late", "very_late", "both"].includes(day.classification) ? (
+        <p className="muted">{t("attLateBy", { minutes: day.late_minutes })}</p>
+      ) : null}
+      {day.early_minutes > 0 && ["early_leave", "both"].includes(day.classification) ? (
+        <p className="muted">{t("attEarlyBy", { minutes: day.early_minutes })}</p>
+      ) : null}
+      {day.explanations.length > 0 ? (
+        <ul className="att-explanation-list">
+          {day.explanations.map((e) => (
+            <li key={e.id}>
+              {t("attExplanationLine", {
+                kind: kindLabel(e.kind),
+                status: explanationStatusLabel(e.status),
+              })}
+              {e.status === "rejected" && e.note ? (
+                <span className="muted"> “{e.note}”</span>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {day.needs_explanation.length > 0 && day.explain_by ? (
+        <p className="muted">{t("attExplainBy", { date: dayTitle(day.explain_by) })}</p>
+      ) : null}
+      {onExplain
+        ? day.needs_explanation.map((kind) => (
+            <div key={kind} className="section-actions">
+              <Button onClick={() => onExplain(kind)}>
+                {t("attExplainKind", { kind: kindLabel(kind) })}
+              </Button>
+            </div>
+          ))
+        : null}
+    </div>
+  );
+}
+
+export function ExplainDialog({
+  date,
+  kind,
+  deadline,
+  onClose,
+}: {
+  date: string;
+  kind: string;
+  deadline: string | null;
+  onClose: () => void;
+}) {
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const [reason, setReason] = useState("");
+  const [file, setFile] = useState<StoredFile | null>(null);
+  const send = useMutation({
+    mutationFn: () =>
+      call(
+        attendanceMyExplanationsCreate({
+          body: {
+            work_date: date,
+            kind,
+            reason: reason.trim(),
+            ...(file ? { attachment_file_id: file.id } : {}),
+          },
+        }),
+      ),
+    onSuccess: () => {
+      toast(t("attExplainSent"));
+      invalidateAttendance(queryClient);
+      onClose();
+    },
+  });
+  return (
+    <Modal
+      open
+      title={t("attExplainTitle", { kind: kindLabel(kind), date: dayTitle(date) })}
+      onClose={onClose}
+    >
+      <form
+        noValidate
+        className="form-stack"
+        onSubmit={(event: FormEvent) => {
+          event.preventDefault();
+          send.mutate();
+        }}
+      >
+        <p className="dialog-text">{t("attExplainHint")}</p>
+        {deadline ? (
+          <p className="muted">{t("attExplainBy", { date: dayTitle(deadline) })}</p>
+        ) : null}
+        <ErrorBanner error={send.error} />
+        <TextArea
+          label={t("attExplainReason")}
+          value={reason}
+          maxLength={500}
+          onChange={(event) => setReason(event.target.value)}
+          error={fieldError(send.error, "reason")}
+        />
+        <FileChooser
+          label={t("attExplainFile")}
+          purpose="attendance.explanation_attachment"
+          value={file}
+          onChange={setFile}
+          error={fieldError(send.error, "attachment_file_id")}
+        />
+        <div className="dialog-actions">
+          <Button onClick={onClose}>{t("cancel")}</Button>
+          <Button kind="primary" type="submit" busy={send.isPending} disabled={!reason.trim()}>
+            {t("attExplainSend")}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
 export function DayDetail({
   day,
   date,
   zone,
   children,
+  onExplain,
 }: {
   day: AttDay | undefined;
   date: string;
   zone: string;
   children?: ReactNode;
+  onExplain?: (kind: string) => void;
 }) {
   return (
     <div className="att-detail" aria-live="polite">
@@ -325,6 +474,7 @@ export function DayDetail({
               </Chip>
             ) : null}
           </div>
+          <DayRules day={day} onExplain={onExplain} />
           <RecordList records={day.records} zone={zone} />
         </>
       ) : (

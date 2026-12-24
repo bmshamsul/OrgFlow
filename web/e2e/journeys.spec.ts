@@ -12,6 +12,7 @@ import {
   pick,
   runQueuedJobs,
   seedPaymentMethods,
+  seedVeryLateDay,
   signedInPage,
   openNavigation,
   signIn,
@@ -1967,6 +1968,79 @@ test("an employee requests a correction, the manager approves it in the inbox, a
   await manager.getByRole("tab", { name: "Attendance" }).click();
   await expect(manager.getByRole("list", { name: "Legend" })).toBeVisible();
   await expectAccessible(manager);
+  await employee.context().close();
+  await manager.context().close();
+});
+
+test("an employee explains a very late arrival, the manager accepts it and the day counts as late", async ({
+  browser,
+  problems,
+}) => {
+  // Four weekdays before the correction journey's day, so no other record or request touches it.
+  const target = lastWeekday();
+  let back = 0;
+  while (back < 4) {
+    target.setDate(target.getDate() - 1);
+    if (target.getDay() !== 0 && target.getDay() !== 6) back += 1;
+  }
+  const seeded = seedVeryLateDay(EMPLOYEE, isoDay(target));
+  expect(seeded).toContain("SEEDED");
+  const employee = await signedInPage(browser, EMPLOYEE, problems);
+  const manager = await signedInPage(browser, MANAGER, problems);
+
+  await goTo(employee, "My attendance");
+  if (target.getMonth() !== new Date().getMonth())
+    await employee.getByRole("button", { name: "Previous month" }).click();
+  await employee
+    .getByRole("button", { name: new RegExp(`^${dayName(target)}, .*Explain`) })
+    .click();
+  const detail = employee.locator(".att-detail");
+  await expect(detail.getByText("Very late", { exact: true })).toBeVisible();
+  await expect(detail.getByText("Waiting for an explanation")).toBeVisible();
+  await expect(detail.getByText("Arrived 105 minutes after the shift started.")).toBeVisible();
+  await expectAccessible(employee);
+  await detail.getByRole("button", { name: "Explain late arrival" }).click();
+  const form = employee.getByRole("dialog");
+  await form.getByLabel("What happened").fill(`The road was closed ${run}`);
+  await expectAccessible(employee);
+  await form.getByRole("button", { name: "Send explanation" }).click();
+  await expect(employee.getByText("Explanation sent")).toBeVisible();
+  await expect(
+    employee.getByText("Explanation of late arrival: Waiting for approval"),
+  ).toBeVisible();
+
+  // The manager decides it in the approvals inbox.
+  await manager.reload();
+  await goTo(manager, "Approvals");
+  await manager
+    .getByRole("link", { name: `Explanation of late arrival from ${attendanceEmployee}` })
+    .first()
+    .click();
+  await expect(manager.getByText(`The road was closed ${run}`)).toBeVisible();
+  await expectAccessible(manager);
+  await manager.getByRole("button", { name: "Approve", exact: true }).click();
+  const decision = manager.getByRole("dialog");
+  await decision.getByRole("button", { name: "Approve", exact: true }).click();
+  await expect(manager.getByText("Request approved")).toBeVisible();
+
+  // The team view lists it as accepted.
+  await goTo(manager, "Team attendance");
+  await manager.getByRole("tab", { name: "Explanations", exact: true }).click();
+  await manager.getByRole("combobox", { name: "Filter by status" }).selectOption("accepted");
+  await expect(manager.getByText(`The road was closed ${run}`)).toBeVisible();
+
+  // The employee's day now counts as late only.
+  await employee.reload();
+  await goTo(employee, "My attendance");
+  if (target.getMonth() !== new Date().getMonth())
+    await employee.getByRole("button", { name: "Previous month" }).click();
+  await employee.getByRole("button", { name: new RegExp(`^${dayName(target)}, `) }).click();
+  const after = employee.locator(".att-detail");
+  await expect(after.getByText("Counts as late", { exact: true })).toBeVisible();
+  await expect(after.getByText("Half day")).toHaveCount(0);
+  await expect(after.getByText("Explanation of late arrival: Accepted")).toBeVisible();
+  await expect(after.getByRole("button", { name: /Explain/ })).toHaveCount(0);
+  await expectAccessible(employee);
   await employee.context().close();
   await manager.context().close();
 });

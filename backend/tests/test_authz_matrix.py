@@ -1231,6 +1231,37 @@ MATRIX: dict[tuple[str, str], Spec] = {
         data=lambda c, i: {"late_after_minutes": 10},
         writes=True,
     ),
+    ("GET", "api/v1/attendance/policy"): Spec(
+        "org", "attendance.settings.manage", path=lambda c, i: V + "attendance/policy"
+    ),
+    ("PUT", "api/v1/attendance/policy"): Spec(
+        "org",
+        "attendance.settings.manage",
+        path=lambda c, i: V + "attendance/policy",
+        data=lambda c, i: {"grace_minutes": 12},
+        writes=True,
+    ),
+    ("GET", "api/v1/attendance/shifts/<str:shift_id>/policy"): Spec(
+        "org",
+        "attendance.settings.manage",
+        path=lambda c, i: f"{V}attendance/shifts/{c.target['shift'].pk}/policy",
+    ),
+    ("PUT", "api/v1/attendance/shifts/<str:shift_id>/policy"): Spec(
+        "org",
+        "attendance.settings.manage",
+        path=lambda c, i: f"{V}attendance/shifts/{c.target['shift'].pk}/policy",
+        data=lambda c, i: {"grace_minutes": 12},
+        writes=True,
+    ),
+    ("GET", "api/v1/attendance/me/explanations"): Spec(
+        "authenticated", path=lambda c, i: V + "attendance/me/explanations"
+    ),
+    ("POST", "api/v1/attendance/me/explanations"): Spec(
+        "skip", reason="own record only, any signed-in person: tests/test_attendance_policy.py"
+    ),
+    ("GET", "api/v1/attendance/explanations"): Spec(
+        "list", "attendance.record.view", path=lambda c, i: V + "attendance/explanations"
+    ),
     ("GET", "api/v1/attendance/geofences"): Spec(
         "org", "attendance.settings.manage", path=lambda c, i: V + "attendance/geofences"
     ),

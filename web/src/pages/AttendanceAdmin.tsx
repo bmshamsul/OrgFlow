@@ -1,5 +1,8 @@
 import {
   attendanceGeofenceRemove,
+  attendancePolicyGet,
+  attendancePolicyUpdate,
+  attendanceShiftPolicyUpdate,
   attendanceGeofenceSet,
   attendanceGeofencesList,
   attendanceSettingsGet,
@@ -49,7 +52,10 @@ import {
   zonedDate,
   type AttAssignment,
   type AttGeofence,
+  type AttPolicy,
+  type AttRules,
   type AttShift,
+  timelineLines,
 } from "../attendanceData";
 import { useBranches } from "../data";
 import { can } from "../permissions";
@@ -60,8 +66,6 @@ import { useSearchParams } from "react-router";
 
 type Settings = {
   web_checkin_enabled: boolean;
-  late_after_minutes: number;
-  early_leave_minutes: number;
   auto_close_after_hours: number;
   default_shift_id: string | null;
 };
@@ -108,8 +112,6 @@ function SettingsForm({
 }) {
   const [form, setForm] = useState({
     web: initial.web_checkin_enabled,
-    late: String(initial.late_after_minutes),
-    early: String(initial.early_leave_minutes),
     close: String(initial.auto_close_after_hours),
     shift: initial.default_shift_id ?? "",
   });
@@ -119,8 +121,6 @@ function SettingsForm({
         attendanceSettingsUpdate({
           body: {
             web_checkin_enabled: form.web,
-            late_after_minutes: Number(form.late),
-            early_leave_minutes: Number(form.early),
             auto_close_after_hours: Number(form.close),
             ...(shifts ? { default_shift_id: form.shift || null } : {}),
           } as never,
@@ -128,10 +128,10 @@ function SettingsForm({
       ),
     onSuccess: onSaved,
   });
-  const number = (key: "late" | "early" | "close") => ({
+  const number = (key: "close") => ({
     type: "number" as const,
-    min: key === "close" ? 1 : 0,
-    max: key === "close" ? 48 : 240,
+    min: 1,
+    max: 48,
     step: 1,
     value: form[key],
     onChange: (event: { target: { value: string } }) =>
@@ -157,18 +157,6 @@ function SettingsForm({
           <p className="muted">{t("attWebCheckinHelp")}</p>
         </div>
         <div className="form-grid">
-          <TextField
-            label={t("attLateAfter")}
-            hint={t("attLateAfterHelp")}
-            error={fieldError(save.error, "late_after_minutes")}
-            {...number("late")}
-          />
-          <TextField
-            label={t("attEarlyLeave")}
-            hint={t("attEarlyLeaveHelp")}
-            error={fieldError(save.error, "early_leave_minutes")}
-            {...number("early")}
-          />
           <TextField
             label={t("attAutoClose")}
             hint={t("attAutoCloseHelp")}
@@ -197,6 +185,231 @@ function SettingsForm({
         </div>
       </form>
     </SectionCard>
+  );
+}
+
+// --- late arrival and early leave -----------------------------------------------------------------
+
+type RulesForm = {
+  grace: string;
+  limit: string;
+  very: string;
+  early: string;
+  mode: AttRules["explanation_deadline_mode"];
+  days: string;
+  explainLate: boolean;
+  explainEarly: boolean;
+};
+
+function toForm(r: AttRules): RulesForm {
+  return {
+    grace: String(r.grace_minutes),
+    limit: String(r.late_limit_minutes),
+    very: String(r.very_late_minutes),
+    early: String(r.early_leave_minutes),
+    mode: r.explanation_deadline_mode,
+    days: String(r.explanation_deadline_days),
+    explainLate: r.explain_very_late,
+    explainEarly: r.explain_early_leave,
+  };
+}
+
+function toRules(f: RulesForm): AttRules {
+  return {
+    grace_minutes: Number(f.grace) || 0,
+    late_limit_minutes: Number(f.limit) || 0,
+    very_late_minutes: Number(f.very) || 0,
+    early_leave_minutes: Number(f.early) || 0,
+    explanation_deadline_mode: f.mode,
+    explanation_deadline_days: Number(f.days) || 1,
+    explain_very_late: f.explainLate,
+    explain_early_leave: f.explainEarly,
+  };
+}
+
+/** The rules and a worked example. ``own`` is set for a shift: it may follow the company. */
+function RulesEditor({
+  title,
+  initial,
+  start,
+  end,
+  follows,
+  busy,
+  error,
+  onSave,
+}: {
+  title: string;
+  initial: AttRules;
+  start: string;
+  end: string;
+  /** For a shift: whether it follows the company rules now; null for the company itself. */
+  follows: boolean | null;
+  busy: boolean;
+  error: unknown;
+  onSave: (rules: AttRules | null) => void;
+}) {
+  const [form, setForm] = useState(toForm(initial));
+  const [useCompany, setUseCompany] = useState(follows ?? false);
+  const set = <K extends keyof RulesForm>(key: K, value: RulesForm[K]) =>
+    setForm((current) => ({ ...current, [key]: value }));
+  const minutes = (
+    key: "grace" | "limit" | "very" | "early",
+    label: string,
+    hint: string,
+    field: string,
+  ) => (
+    <TextField
+      label={label}
+      hint={hint}
+      type="number"
+      min={0}
+      max={240}
+      step={1}
+      value={form[key]}
+      disabled={useCompany}
+      onChange={(event) => set(key, event.target.value)}
+      error={fieldError(error, field)}
+    />
+  );
+  const lines = timelineLines(start, end, toRules(form));
+  return (
+    <SectionCard title={title}>
+      <form
+        noValidate
+        className="form-stack att-rules-shift"
+        onSubmit={(event: FormEvent) => {
+          event.preventDefault();
+          onSave(follows !== null && useCompany ? null : toRules(form));
+        }}
+      >
+        <ErrorBanner error={error} />
+        {follows !== null ? (
+          <Switch
+            label={t("attRulesUseCompany")}
+            checked={useCompany}
+            onChange={(event) => setUseCompany(event.target.checked)}
+          />
+        ) : null}
+        <div className="form-grid">
+          {minutes("grace", t("attGrace"), t("attGraceHelp"), "grace_minutes")}
+          {minutes("limit", t("attLateLimit"), t("attLateLimitHelp"), "late_limit_minutes")}
+          {minutes("very", t("attVeryLate"), t("attVeryLateHelp"), "very_late_minutes")}
+          {minutes("early", t("attEarlyBefore"), t("attEarlyBeforeHelp"), "early_leave_minutes")}
+          <SelectField
+            label={t("attDeadlineMode")}
+            value={form.mode}
+            disabled={useCompany}
+            onChange={(event) =>
+              set("mode", event.target.value as AttRules["explanation_deadline_mode"])
+            }
+            options={[
+              { value: "next_month_end", label: t("attDeadlineNextMonth") },
+              { value: "days", label: t("attDeadlineDays") },
+            ]}
+            error={fieldError(error, "explanation_deadline_mode")}
+          />
+          {form.mode === "days" ? (
+            <TextField
+              label={t("attDeadlineDaysLabel")}
+              type="number"
+              min={1}
+              max={366}
+              step={1}
+              value={form.days}
+              disabled={useCompany}
+              onChange={(event) => set("days", event.target.value)}
+              error={fieldError(error, "explanation_deadline_days")}
+            />
+          ) : null}
+        </div>
+        <div className="att-switch-row">
+          <Switch
+            label={t("attExplainVeryLate")}
+            checked={form.explainLate}
+            disabled={useCompany}
+            onChange={(event) => set("explainLate", event.target.checked)}
+          />
+          <Switch
+            label={t("attExplainEarlyLeave")}
+            checked={form.explainEarly}
+            disabled={useCompany}
+            onChange={(event) => set("explainEarly", event.target.checked)}
+          />
+        </div>
+        <div>
+          <h3 className="att-detail-title">{t("attTimelineTitle")}</h3>
+          <ul className="att-timeline" aria-label={t("attTimelineTitle")}>
+            {lines.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </div>
+        <div className="form-actions">
+          <Button kind="primary" type="submit" busy={busy}>
+            {t("save")}
+          </Button>
+        </div>
+      </form>
+    </SectionCard>
+  );
+}
+
+function RulesPanel({ mayShifts }: { mayShifts: boolean }) {
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const policy = useQuery({
+    queryKey: ["attendance", "policy"],
+    queryFn: () => call(attendancePolicyGet()).then((r) => as<AttPolicy>(r)),
+  });
+  const saved = () => {
+    toast(t("attRulesSaved"));
+    void queryClient.invalidateQueries({ queryKey: ["attendance"] });
+  };
+  const company = useMutation({
+    mutationFn: (rules: AttRules) => call(attendancePolicyUpdate({ body: rules as never })),
+    onSuccess: saved,
+  });
+  const shift = useMutation({
+    mutationFn: ({ id, rules }: { id: string; rules: AttRules | null }) =>
+      call(attendanceShiftPolicyUpdate({ path: { shift_id: id }, body: (rules ?? {}) as never })),
+    onSuccess: saved,
+  });
+  if (policy.isPending) return <Loading />;
+  if (!policy.data) return <ErrorBanner error={policy.error} />;
+  const data = policy.data;
+  const sample = data.shifts.find((s) => s.is_active);
+  return (
+    <div className="att-rules-panel">
+      <p className="muted">{t("attRulesDescription")}</p>
+      <RulesEditor
+        key={`company-${JSON.stringify(data.company)}`}
+        title={t("attRulesCompany")}
+        initial={data.company}
+        start={sample?.start_time ?? "09:00"}
+        end={sample?.end_time ?? "18:00"}
+        follows={null}
+        busy={company.isPending}
+        error={company.error}
+        onSave={(rules) => rules && company.mutate(rules)}
+      />
+      {mayShifts
+        ? data.shifts
+            .filter((s) => s.is_active)
+            .map((s) => (
+              <RulesEditor
+                key={`${s.id}-${JSON.stringify(s.overrides)}-${JSON.stringify(data.company)}`}
+                title={t("attRulesShiftTitle", { name: s.name })}
+                initial={s.rules}
+                start={s.start_time}
+                end={s.end_time}
+                follows={Object.keys(s.overrides).length === 0}
+                busy={shift.isPending && shift.variables?.id === s.id}
+                error={shift.variables?.id === s.id ? shift.error : null}
+                onSave={(rules) => shift.mutate({ id: s.id, rules })}
+              />
+            ))
+        : null}
+    </div>
   );
 }
 
@@ -970,6 +1183,15 @@ export function AttendanceSettings() {
             key: "settings",
             label: t("attTabSettings"),
             panel: <SettingsPanel mayShifts={mayShifts && shiftsOn} />,
+          },
+        ]
+      : []),
+    ...(maySettings
+      ? [
+          {
+            key: "rules",
+            label: t("attTabRules"),
+            panel: <RulesPanel mayShifts={shiftsOn} />,
           },
         ]
       : []),

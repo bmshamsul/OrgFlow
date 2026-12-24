@@ -24,7 +24,7 @@ from django.db.models import Q
 
 from orgflow.common import clock
 from orgflow.common.errors import NotFound, ValidationFailed
-from orgflow.modules.attendance import timeutil
+from orgflow.modules.attendance import policy, timeutil
 from orgflow.modules.attendance.config import (
     CHECKIN,
     MODULE,
@@ -172,16 +172,19 @@ def work_date_of(employee_id: Any, at: dt.datetime) -> dt.date:
     return moment.date()
 
 
-def _is_late(shift: Shift | None, work_date: dt.date, at: dt.datetime, grace: int) -> bool:
+def _is_late(shift: Shift | None, work_date: dt.date, at: dt.datetime, settings: Any) -> bool:
+    """Later than the shift start plus the grace of its rules (settings: the company default)."""
     if shift is None or not is_working_weekday(shift, work_date, timeutil.weekly_off_indexes()):
         return False
+    grace = policy.resolve(shift, settings).grace_minutes
     start = timeutil.at_local(work_date, shift.start_time)
     return at > start + dt.timedelta(minutes=grace)
 
 
-def _leaves_early(shift: Shift | None, work_date: dt.date, at: dt.datetime, minutes: int) -> bool:
+def _leaves_early(shift: Shift | None, work_date: dt.date, at: dt.datetime, settings: Any) -> bool:
     if shift is None or not is_working_weekday(shift, work_date, timeutil.weekly_off_indexes()):
         return False
+    minutes = policy.resolve(shift, settings).early_leave_minutes
     end_day = work_date + dt.timedelta(days=1 if shift.crosses_midnight else 0)
     return at < timeutil.at_local(end_day, shift.end_time) - dt.timedelta(minutes=minutes)
 
@@ -272,7 +275,7 @@ def check_in(
             shift_for(employee.pk, work_date),
             work_date,
             timeutil.local(at),
-            settings.late_after_minutes,
+            settings,
         ),
         offline=offline,
         stale=stale,
@@ -337,7 +340,7 @@ def check_out(
     open_record.check_out_accuracy_m = accuracy
     open_record.outside_geofence_out = _outside_fence(employee, lat, lng, accuracy)
     open_record.early_leave = _leaves_early(
-        shift, open_record.work_date, timeutil.local(at), settings.early_leave_minutes
+        shift, open_record.work_date, timeutil.local(at), settings
     )
     open_record.offline = open_record.offline or offline
     open_record.stale = open_record.stale or stale
@@ -395,9 +398,9 @@ def record_on_behalf(employee_id: Any, data: Mapping[str, Any], *, user: Any) ->
         check_out_source=AttendanceRecord.CheckOutSource.MANUAL if end else "",
         received_at=now,
         out_received_at=now if end else None,
-        late=_is_late(shift, work_date, timeutil.local(start), settings.late_after_minutes),
+        late=_is_late(shift, work_date, timeutil.local(start), settings),
         early_leave=end is not None
-        and _leaves_early(shift, work_date, timeutil.local(end), settings.early_leave_minutes),
+        and _leaves_early(shift, work_date, timeutil.local(end), settings),
         note=note,
         created_by_id=user.pk,
     )

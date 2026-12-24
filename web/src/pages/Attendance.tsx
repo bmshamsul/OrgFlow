@@ -21,6 +21,7 @@ import {
   CorrectionStatus,
   DayDetail,
   DayStatus,
+  ExplainDialog,
   Legend,
   MonthSwitch,
   RecordList,
@@ -193,6 +194,8 @@ export function MyAttendance() {
   const [selected, setSelected] = useState<string | null>(null);
   const [correcting, setCorrecting] = useState<{ day: AttDay | null; n: number } | null>(null);
   const [withdrawing, setWithdrawing] = useState<AttCorrection | null>(null);
+  const [explaining, setExplaining] = useState<{ date: string; kind: string } | null>(null);
+  const explainOn = useAttendanceOn("explanations");
   const today = useQuery({
     enabled: on,
     queryKey: ["attendance", "today"],
@@ -260,7 +263,12 @@ export function MyAttendance() {
             <Legend />
           </div>
           {chosen ? (
-            <DayDetail day={chosenDay} date={chosen} zone={zone}>
+            <DayDetail
+              day={chosenDay}
+              date={chosen}
+              zone={zone}
+              onExplain={explainOn ? (kind) => setExplaining({ date: chosen, kind }) : undefined}
+            >
               {canCorrect(chosen) ? (
                 <div className="section-actions">
                   <Button
@@ -328,6 +336,15 @@ export function MyAttendance() {
         asManager={false}
         onClose={() => setWithdrawing(null)}
       />
+      {explaining ? (
+        <ExplainDialog
+          key={`${explaining.date}-${explaining.kind}`}
+          date={explaining.date}
+          kind={explaining.kind}
+          deadline={days.find((d) => d.date === explaining.date)?.explain_by ?? null}
+          onClose={() => setExplaining(null)}
+        />
+      ) : null}
     </Page>
   );
 }

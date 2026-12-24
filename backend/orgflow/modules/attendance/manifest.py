@@ -11,14 +11,16 @@ MANIFEST = ModuleManifest(
     requires=("people",),
     optional=("leave", "hr"),
     consumes={
-        "approvals": ("attendance.correction",),
+        "approvals": ("attendance.correction", "attendance.explanation"),
         "notifications": (),
+        "files": ("attendance.explanation_attachment",),
         "audit": (),
         "jobs": (),
     },
     features=(
         FeatureSpec("checkin", "Check-in"),
         FeatureSpec("corrections", "Corrections"),
+        FeatureSpec("explanations", "Explanations of late arrival and early leave"),
         FeatureSpec("shifts", "Shifts"),
         FeatureSpec("reports", "Reports"),
     ),

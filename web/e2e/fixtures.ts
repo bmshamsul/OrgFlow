@@ -318,3 +318,35 @@ export function seedPaymentMethods(walletEmployeeId: string, bankEmployeeId: str
     encoding: "utf8",
   });
 }
+
+/**
+ * A very late day of one person, written directly: a shift of 09:00 to 18:00 for the days before
+ * today (the journey assigns the person a shift from today on) and a record that starts at 10:45
+ * and ends at 18:00 on ``day`` (YYYY-MM-DD, a weekday in the past). Idempotent.
+ */
+export function seedVeryLateDay(email: string, day: string): string {
+  const code = [
+    "import os, datetime as dt",
+    "from orgflow.modules.accounts.models import User",
+    "from orgflow.modules.attendance import config, timeutil",
+    "from orgflow.modules.attendance.models import AttendanceRecord, Shift",
+    "from orgflow.modules.audit.interface import SYSTEM_ACTOR",
+    "person = User.objects.get(email=os.environ['E2E_EMAIL']).employee",
+    "day = dt.date.fromisoformat(os.environ['E2E_DAY'])",
+    "shift = Shift.objects.filter(name='E2E policy').first() or config.create_shift({'name': 'E2E policy', 'start_time': '09:00', 'end_time': '18:00', 'break_minutes': 60}, actor=SYSTEM_ACTOR)",
+    "try:",
+    "    config.assign_shift({'employee_id': str(person.pk), 'shift_id': str(shift.pk), 'valid_from': '2000-01-01', 'valid_to': (timeutil.today() - dt.timedelta(days=1)).isoformat()}, actor=SYSTEM_ACTOR)",
+    "except Exception as error:",
+    "    print('ASSIGN=' + type(error).__name__)",
+    "start = timeutil.at_local(day, dt.time(10, 45))",
+    "end = timeutil.at_local(day, dt.time(18, 0))",
+    "if not AttendanceRecord.objects.filter(employee=person, work_date=day).exists():",
+    "    AttendanceRecord.objects.create(employee=person, work_date=day, check_in_at=start, check_out_at=end, source='mobile', received_at=start, out_received_at=end, late=True)",
+    "print('SEEDED')",
+  ].join("\n");
+  return execFileSync("uv", ["run", "python", "manage.py", "shell", "-v0", "-c", code], {
+    cwd: path.resolve(process.cwd(), "../backend"),
+    env: { ...process.env, ORGFLOW_DB_USER: "orgflow_app", E2E_EMAIL: email, E2E_DAY: day },
+    encoding: "utf8",
+  });
+}

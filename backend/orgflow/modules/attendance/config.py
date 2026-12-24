@@ -11,7 +11,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
 
 from orgflow.common.errors import Conflict, DependencyViolation, NotFound, ValidationFailed
-from orgflow.modules.attendance import timeutil
+from orgflow.modules.attendance import policy, timeutil
 from orgflow.modules.attendance.models import (
     AttendanceSettings,
     BranchGeofence,
@@ -58,26 +58,31 @@ def get_settings() -> AttendanceSettings:
 def settings_snapshot(s: AttendanceSettings) -> dict[str, Any]:
     return {
         "web_checkin_enabled": s.web_checkin_enabled,
-        "late_after_minutes": s.late_after_minutes,
-        "early_leave_minutes": s.early_leave_minutes,
+        **policy.from_settings(s).as_dict(),
         "auto_close_after_hours": s.auto_close_after_hours,
         "default_shift_id": str(s.default_shift_id) if s.default_shift_id else None,
     }
 
 
+_SETTING_KEYS = {
+    "web_checkin_enabled",
+    "auto_close_after_hours",
+    "default_shift_id",
+    "late_after_minutes",  # the old name of grace_minutes
+    *policy.KEYS,
+}
+
+
 @requires_module(MODULE)
 @transaction.atomic
 def update_settings(data: Mapping[str, Any], *, actor: Actor = SYSTEM_ACTOR) -> AttendanceSettings:
-    known = {
-        "web_checkin_enabled",
-        "late_after_minutes",
-        "early_leave_minutes",
-        "auto_close_after_hours",
-        "default_shift_id",
-    }
-    unknown = sorted(set(data) - known)
+    unknown = sorted(set(data) - _SETTING_KEYS)
     if unknown:
         raise _bad(unknown[0], "UNKNOWN", "This setting does not exist.")
+    data = dict(data)
+    if "late_after_minutes" in data:
+        data.setdefault("grace_minutes", data["late_after_minutes"])
+        del data["late_after_minutes"]
     get_settings()
     current = AttendanceSettings.objects.select_for_update().get()
     before = settings_snapshot(current)
@@ -85,10 +90,13 @@ def update_settings(data: Mapping[str, Any], *, actor: Actor = SYSTEM_ACTOR) -> 
         if not isinstance(data["web_checkin_enabled"], bool):
             raise _bad("web_checkin_enabled", "INVALID", "Use true or false.")
         current.web_checkin_enabled = data["web_checkin_enabled"]
-    if "late_after_minutes" in data:
-        current.late_after_minutes = _int(data, "late_after_minutes", 0, 240)
-    if "early_leave_minutes" in data:
-        current.early_leave_minutes = _int(data, "early_leave_minutes", 0, 240)
+    rules = policy.clean_overrides({k: v for k, v in data.items() if k in policy.KEYS})
+    if rules:
+        policy.validated(policy.from_settings(current), rules)
+        for name, value in rules.items():
+            setattr(current, name, value)
+        for overriding in Shift.objects.exclude(policy__isnull=True):
+            policy.check_order(policy.resolve(overriding, current))
     if "auto_close_after_hours" in data:
         current.auto_close_after_hours = _int(data, "auto_close_after_hours", 1, 48)
     if "default_shift_id" in data:
@@ -111,6 +119,31 @@ def update_settings(data: Mapping[str, Any], *, actor: Actor = SYSTEM_ACTOR) -> 
         after=settings_snapshot(current),
     )
     return current
+
+
+@requires_module(MODULE, SHIFTS)
+@transaction.atomic
+def set_shift_policy(
+    shift_id: Any, data: Mapping[str, Any] | None, *, actor: Actor = SYSTEM_ACTOR
+) -> Shift:
+    """Replace the rules a shift overrides (an empty mapping or ``None`` returns it to the
+    company default)."""
+    shift = _locked_shift(shift_id)
+    overrides = policy.clean_overrides(data or {})
+    policy.validated(policy.from_settings(get_settings()), overrides)
+    before = dict(shift.policy or {})
+    shift.policy = overrides or None
+    shift.save(update_fields=["policy", "updated_at"])
+    record(
+        module=MODULE,
+        action="attendance_shift.policy",
+        entity_type="attendance_shift",
+        entity_id=shift.pk,
+        actor=actor,
+        before=before,
+        after=dict(overrides),
+    )
+    return shift
 
 
 # --- shifts -------------------------------------------------------------------------------------
@@ -154,6 +187,7 @@ def shift_snapshot(shift: Shift) -> dict[str, Any]:
         "break_minutes": shift.break_minutes,
         "weekdays": shift.weekdays,
         "is_active": shift.is_active,
+        "policy": shift.policy,
     }
 
 

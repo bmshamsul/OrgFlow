@@ -617,6 +617,120 @@ describe("my month", () => {
   });
 });
 
+describe("late arrival and early leave", () => {
+  const veryLate = (extra: Record<string, unknown> = {}) =>
+    day("2026-12-13", "late", {
+      late: true,
+      classification: "very_late",
+      outcome: "pending",
+      late_minutes: 95,
+      early_minutes: 0,
+      needs_explanation: ["very_late"],
+      explain_by: "2027-01-31",
+      explanations: [],
+      records: [record("r1", { work_date: "2026-12-13", late: true })],
+      ...extra,
+    });
+
+  it("shows what the rules made of the day and the time left to explain", async () => {
+    asUser(CHECKIN);
+    fake.days = [veryLate()];
+    await app();
+    await go("/attendance");
+    await fireEvent.press(await screen.findByTestId("att-day-2026-12-13"));
+    const rules = await screen.findByTestId("att-rules");
+    expect(rules).toHaveTextContent(has("Very late"));
+    expect(rules).toHaveTextContent(has("Waiting for an explanation"));
+    expect(rules).toHaveTextContent(has("Arrived 95 minutes after the shift started."));
+    expect(screen.getByTestId("att-explain-by")).toHaveTextContent(has("31 Jan 2027"));
+  });
+
+  it("sends an explanation with a reason from the explain screen", async () => {
+    asUser(CHECKIN);
+    fake.days = [veryLate()];
+    await app();
+    await go("/attendance");
+    await fireEvent.press(await screen.findByTestId("att-day-2026-12-13"));
+    await fireEvent.press(await screen.findByTestId("att-explain-very_late"));
+    expect(await screen.findByTestId("att-explain-title")).toHaveTextContent(
+      has("Explain late arrival on"),
+    );
+    // A reason is needed before anything is sent.
+    await fireEvent.press(screen.getByTestId("att-explain-send"));
+    expect(await screen.findByText("Say what happened.")).toBeTruthy();
+    expect(fake.calls("POST", /me\/explanations/)).toHaveLength(0);
+    await fireEvent.changeText(screen.getByTestId("att-explain-reason"), "The bus broke down");
+    await fireEvent.press(screen.getByTestId("att-explain-send"));
+    expect(await screen.findByTestId("att-flash")).toHaveTextContent(has("Explanation sent"));
+    const sent = fake.calls("POST", /me\/explanations/);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.body).toEqual({
+      work_date: "2026-12-13",
+      kind: "very_late",
+      reason: "The bus broke down",
+    });
+  });
+
+  it("shows the server's message when the day was already explained", async () => {
+    asUser(CHECKIN);
+    fake.days = [veryLate({ date: "2026-12-09" })];
+    await app();
+    await go("/attendance");
+    await fireEvent.press(await screen.findByTestId("att-day-2026-12-09"));
+    await fireEvent.press(await screen.findByTestId("att-explain-very_late"));
+    await fireEvent.changeText(await screen.findByTestId("att-explain-reason"), "Late bus");
+    await fireEvent.press(screen.getByTestId("att-explain-send"));
+    expect(await screen.findByTestId("att-explain-error")).toHaveTextContent(
+      has("You have already explained this."),
+    );
+  });
+
+  it("shows a decided explanation and offers no new one", async () => {
+    asUser(CHECKIN);
+    fake.days = [
+      veryLate({
+        outcome: "half_day",
+        needs_explanation: [],
+        explanations: [
+          {
+            id: "x1",
+            kind: "very_late",
+            status: "rejected",
+            reason: "Bus",
+            note: "No proof",
+            deadline: "2027-01-31",
+          },
+        ],
+      }),
+    ];
+    await app();
+    await go("/attendance");
+    await fireEvent.press(await screen.findByTestId("att-day-2026-12-13"));
+    expect(await screen.findByTestId("att-explanation-very_late")).toHaveTextContent(
+      has("Not accepted"),
+    );
+    expect(screen.getByTestId("att-rules")).toHaveTextContent(has("Half day"));
+    expect(screen.queryByTestId("att-explain-very_late")).toBeNull();
+  });
+
+  it("offers no explanation while the feature is off", async () => {
+    asUser(
+      CHECKIN,
+      ATTENDANCE_MODULES.map((m) =>
+        m.key === "attendance"
+          ? { ...m, features: m.features.filter((f) => f !== "attendance.explanations") }
+          : m,
+      ),
+    );
+    fake.days = [veryLate()];
+    await app();
+    await go("/attendance");
+    await fireEvent.press(await screen.findByTestId("att-day-2026-12-13"));
+    await screen.findByTestId("att-rules");
+    expect(screen.queryByTestId("att-explain-very_late")).toBeNull();
+  });
+});
+
 describe("corrections", () => {
   beforeEach(() => asUser(CHECKIN));
 

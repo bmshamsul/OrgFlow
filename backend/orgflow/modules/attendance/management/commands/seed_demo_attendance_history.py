@@ -48,7 +48,7 @@ class Command(BaseCommand):
         people = list(employees())
         shifts = ShiftIndex.load([e.pk for e in people], start, today)
         settings_row = get_settings()
-        grace = settings_row.late_after_minutes
+        grace = settings_row.grace_minutes
         early_minutes = settings_row.early_leave_minutes
         off = timeutil.weekly_off_indexes()
         now = clock.now()

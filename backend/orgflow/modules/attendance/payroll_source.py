@@ -11,7 +11,7 @@ import uuid
 from collections.abc import Collection
 from typing import Any
 
-from orgflow.modules.attendance import reports, timeutil
+from orgflow.modules.attendance import outcomes, reports, timeutil
 from orgflow.modules.people.interface import employees as people_employees
 
 
@@ -23,11 +23,13 @@ def month_values(
         return {}
     people = list(people_employees(include_inactive=True).filter(pk__in=list(employee_ids)))
     rows = reports.employee_rows(people, start, through)
+    policy = outcomes.counts(list(employee_ids), start, through)
+    none = {"late_count": 0, "half_days": 0, "absent_unapproved_days": 0, "policy_absent_days": 0}
     return {
         row["employee"]["id"]: {
             "present_days": row["days_present"],
             "absent_days": row["days_absent"],
-            "late_count": row["days_late"],
+            **(policy.get(row["employee"]["id"]) or none),
         }
         for row in rows
     }

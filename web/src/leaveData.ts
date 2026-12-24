@@ -19,6 +19,7 @@ import { useSession } from "./session";
 export const APPROVAL_CONSUMERS = [
   { module: "leave", feature: "applications" },
   { module: "attendance", feature: "corrections" },
+  { module: "attendance", feature: "explanations" },
   { module: "requisitions", feature: "requests" },
   { module: "forms", feature: "submissions" },
   { module: "finance", feature: "expenses" },

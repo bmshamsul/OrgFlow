@@ -59,6 +59,22 @@ urlpatterns = [
         name="attendance-shift-assignment",
     ),
     path("attendance/settings", api.SettingsView.as_view(), name="attendance-settings"),
+    path("attendance/policy", api.PolicyView.as_view(), name="attendance-policy"),
+    path(
+        "attendance/shifts/<str:shift_id>/policy",
+        api.ShiftPolicyView.as_view(),
+        name="attendance-shift-policy",
+    ),
+    path(
+        "attendance/me/explanations",
+        api.MyExplanationsView.as_view(),
+        name="attendance-my-explanations",
+    ),
+    path(
+        "attendance/explanations",
+        api.ExplanationListView.as_view(),
+        name="attendance-explanations",
+    ),
     path("attendance/geofences", api.GeofenceListView.as_view(), name="attendance-geofences"),
     path(
         "attendance/branches/<str:branch_id>/geofence",

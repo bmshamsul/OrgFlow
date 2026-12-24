@@ -32,8 +32,14 @@ export function AttachmentField({
   onChange,
   error,
   onBusy,
+  purpose = LEAVE_PURPOSE,
+  optionalLabel,
 }: {
   required: boolean;
+  /** The files purpose the upload is for (default: a leave attachment). */
+  purpose?: string;
+  /** Replaces "Attachment (optional)" for another use. */
+  optionalLabel?: string;
   value: UploadedFile | null;
   onChange: (file: UploadedFile | null) => void;
   /** Server error on the field (for example from submitting the application). */
@@ -58,7 +64,7 @@ export function AttachmentField({
     if (!picked) return;
     setBusy(true);
     onBusy?.(true);
-    const result = await uploadAttachment(session, picked, LEAVE_PURPOSE);
+    const result = await uploadAttachment(session, picked, purpose);
     setBusy(false);
     onBusy?.(false);
     if (!result.ok) {
@@ -71,7 +77,9 @@ export function AttachmentField({
   const shown = problem || error;
   return (
     <View style={styles.field} testID="leave-attachment">
-      <Txt variant="cardTitle">{required ? t("attachmentRequired") : t("attachmentOptional")}</Txt>
+      <Txt variant="cardTitle">
+        {required ? t("attachmentRequired") : (optionalLabel ?? t("attachmentOptional"))}
+      </Txt>
       {value ? (
         <View style={styles.row}>
           <Paperclip size={18} strokeWidth={1.75} color="#6b7280" />

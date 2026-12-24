@@ -34,15 +34,25 @@ from orgflow.common.api import (
 from orgflow.common.errors import InvalidFilter, NotFound, ValidationFailed
 from orgflow.common.schema import error_response
 from orgflow.modules.accounts.interface import actor, in_scope_or_404, scope
-from orgflow.modules.attendance import config, corrections, daystatus, records, reports, timeutil
+from orgflow.modules.attendance import (
+    config,
+    corrections,
+    daystatus,
+    explanations,
+    policy,
+    records,
+    reports,
+    timeutil,
+)
 from orgflow.modules.attendance.models import (
     AttendanceCorrection,
+    AttendanceExplanation,
     AttendanceRecord,
     BranchGeofence,
     Shift,
     ShiftAssignment,
 )
-from orgflow.modules.modules.interface import DeclaredAPIView, RequiresPermission
+from orgflow.modules.modules.interface import AUTHENTICATED, DeclaredAPIView, RequiresPermission
 from orgflow.modules.people.interface import employee as find_employee
 from orgflow.modules.people.interface import employees as people_employees
 
@@ -54,6 +64,8 @@ SHIFT_MANAGE = "attendance.shift.manage"
 SETTINGS_MANAGE = "attendance.settings.manage"
 REPORT_VIEW = "attendance.report.view"
 CORRECTION_STATUSES = [c for c, _ in AttendanceCorrection.Status.choices]
+EXPLANATION_KINDS = [c for c, _ in AttendanceExplanation.Kind.choices]
+EXPLANATION_STATUSES = [c for c, _ in AttendanceExplanation.Status.choices]
 MAX_REPORT_EMPLOYEES = 2000
 
 _Obj = serializers.DictField()
@@ -97,6 +109,13 @@ _Day = inline_serializer(
     {
         "date": serializers.DateField(),
         "status": serializers.CharField(),
+        "classification": serializers.CharField(),
+        "outcome": serializers.CharField(),
+        "late_minutes": serializers.IntegerField(),
+        "early_minutes": serializers.IntegerField(),
+        "needs_explanation": serializers.ListField(child=serializers.CharField()),
+        "explain_by": serializers.DateField(allow_null=True),
+        "explanations": serializers.ListField(child=serializers.DictField()),
         "shift": _Obj,
         "late": serializers.BooleanField(),
         "early_leave": serializers.BooleanField(),
@@ -141,6 +160,8 @@ _BoardRow = inline_serializer(
         "status": serializers.CharField(),
         "shift": _Obj,
         "late": serializers.BooleanField(),
+        "classification": serializers.CharField(),
+        "outcome": serializers.CharField(),
         "flagged": serializers.BooleanField(),
         "check_in_at": serializers.DateTimeField(allow_null=True),
         "check_out_at": serializers.DateTimeField(allow_null=True),
@@ -248,7 +269,14 @@ _Settings = inline_serializer(
     {
         "web_checkin_enabled": serializers.BooleanField(),
         "late_after_minutes": serializers.IntegerField(),
+        "grace_minutes": serializers.IntegerField(),
+        "late_limit_minutes": serializers.IntegerField(),
+        "very_late_minutes": serializers.IntegerField(),
         "early_leave_minutes": serializers.IntegerField(),
+        "explanation_deadline_mode": serializers.CharField(),
+        "explanation_deadline_days": serializers.IntegerField(),
+        "explain_very_late": serializers.BooleanField(),
+        "explain_early_leave": serializers.BooleanField(),
         "auto_close_after_hours": serializers.IntegerField(),
         "default_shift_id": serializers.UUIDField(allow_null=True),
     },
@@ -258,9 +286,71 @@ _SettingsWrite = inline_serializer(
     {
         "web_checkin_enabled": serializers.BooleanField(required=False),
         "late_after_minutes": serializers.IntegerField(required=False),
+        "grace_minutes": serializers.IntegerField(required=False),
+        "late_limit_minutes": serializers.IntegerField(required=False),
+        "very_late_minutes": serializers.IntegerField(required=False),
         "early_leave_minutes": serializers.IntegerField(required=False),
+        "explanation_deadline_mode": serializers.CharField(required=False),
+        "explanation_deadline_days": serializers.IntegerField(required=False),
+        "explain_very_late": serializers.BooleanField(required=False),
+        "explain_early_leave": serializers.BooleanField(required=False),
         "auto_close_after_hours": serializers.IntegerField(required=False),
         "default_shift_id": serializers.UUIDField(required=False, allow_null=True),
+    },
+)
+_PolicyShift = inline_serializer(
+    "AttendancePolicyShift",
+    {
+        "id": serializers.UUIDField(),
+        "name": serializers.CharField(),
+        "start_time": serializers.CharField(),
+        "end_time": serializers.CharField(),
+        "is_active": serializers.BooleanField(),
+        "overrides": _Obj,
+        "rules": _Obj,
+    },
+)
+_Policy = inline_serializer(
+    "AttendancePolicy",
+    {"company": _Obj, "shifts": serializers.ListField(child=_PolicyShift)},
+)
+_PolicyWrite = inline_serializer(
+    "AttendancePolicyWrite",
+    {
+        "grace_minutes": serializers.IntegerField(required=False, allow_null=True),
+        "late_limit_minutes": serializers.IntegerField(required=False, allow_null=True),
+        "very_late_minutes": serializers.IntegerField(required=False, allow_null=True),
+        "early_leave_minutes": serializers.IntegerField(required=False, allow_null=True),
+        "explanation_deadline_mode": serializers.CharField(required=False, allow_null=True),
+        "explanation_deadline_days": serializers.IntegerField(required=False, allow_null=True),
+        "explain_very_late": serializers.BooleanField(required=False, allow_null=True),
+        "explain_early_leave": serializers.BooleanField(required=False, allow_null=True),
+    },
+)
+_Explanation = inline_serializer(
+    "AttendanceExplanation",
+    {
+        "id": serializers.UUIDField(),
+        "work_date": serializers.DateField(),
+        "kind": serializers.CharField(),
+        "reason": serializers.CharField(),
+        "status": serializers.CharField(),
+        "deadline": serializers.DateField(),
+        "attachment_file_id": serializers.UUIDField(allow_null=True),
+        "approval_request_id": serializers.UUIDField(allow_null=True),
+        "decided_at": serializers.DateTimeField(allow_null=True),
+        "note": serializers.CharField(),
+        "created_at": serializers.DateTimeField(),
+        "employee": _Obj,
+    },
+)
+_ExplanationWrite = inline_serializer(
+    "AttendanceExplanationWrite",
+    {
+        "work_date": serializers.DateField(),
+        "kind": serializers.CharField(),
+        "reason": serializers.CharField(),
+        "attachment_file_id": serializers.UUIDField(required=False, allow_null=True),
     },
 )
 _Geofence = inline_serializer(
@@ -378,6 +468,23 @@ def day_body(day: daystatus.Day, *, with_records: bool = True) -> dict[str, Any]
         "worked_minutes": day.worked_minutes,
         "check_in_at": day.check_in_at,
         "check_out_at": day.check_out_at,
+        "classification": day.classification,
+        "outcome": day.outcome,
+        "late_minutes": day.late_minutes,
+        "early_minutes": day.early_minutes,
+        "needs_explanation": list(day.needs),
+        "explain_by": day.explain_by,
+        "explanations": [
+            {
+                "id": e.pk,
+                "kind": e.kind,
+                "status": e.status,
+                "reason": e.reason,
+                "note": e.note,
+                "deadline": e.deadline,
+            }
+            for e in day.explanations.values()
+        ],
     }
     if with_records:
         effective = {r.pk for r in day.effective}
@@ -412,7 +519,9 @@ def assignment_body(a: ShiftAssignment) -> dict[str, Any]:
 
 
 def settings_body(s: Any) -> dict[str, Any]:
-    return config.settings_snapshot(s)
+    snapshot = config.settings_snapshot(s)
+    # ``late_after_minutes`` is the old name of the grace; clients may still read it.
+    return {**snapshot, "late_after_minutes": snapshot["grace_minutes"]}
 
 
 def geofence_body(g: BranchGeofence) -> dict[str, Any]:
@@ -824,6 +933,8 @@ class BoardView(_Checkin):
                         if k
                         in (
                             "status",
+                            "classification",
+                            "outcome",
                             "shift",
                             "late",
                             "flagged",
@@ -1169,6 +1280,174 @@ class SettingsView(_View):
     def patch(self, request: Request) -> Response:
         updated = config.update_settings(body(request), actor=actor(request))
         return Response(plain(settings_body(updated)))
+
+
+class _Explanations(_View):
+    feature = "attendance.explanations"
+
+
+class PolicyView(_View):
+    access = RequiresPermission(SETTINGS_MANAGE)
+
+    @staticmethod
+    def _body() -> dict[str, Any]:
+        settings = config.get_settings()
+        return {
+            "company": policy.from_settings(settings).as_dict(),
+            "shifts": [
+                {
+                    "id": shift.pk,
+                    "name": shift.name,
+                    "start_time": shift.start_time.strftime("%H:%M"),
+                    "end_time": shift.end_time.strftime("%H:%M"),
+                    "is_active": shift.is_active,
+                    "overrides": shift.policy or {},
+                    "rules": policy.resolve(shift, settings).as_dict(),
+                }
+                for shift in Shift.objects.all()
+            ],
+        }
+
+    @extend_schema(
+        operation_id="attendancePolicyGet",
+        summary="The attendance rules: the company default and what each shift overrides",
+        responses={200: _Policy},
+    )
+    def get(self, request: Request) -> Response:
+        return Response(plain(self._body()))
+
+    @extend_schema(
+        operation_id="attendancePolicyUpdate",
+        summary="Change the company default of the attendance rules",
+        request=_PolicyWrite,
+        responses={200: _Policy, 400: error_response("VALIDATION_ERROR")},
+    )
+    def put(self, request: Request) -> Response:
+        config.update_settings(body(request), actor=actor(request))
+        return Response(plain(self._body()))
+
+
+class ShiftPolicyView(_View):
+    access = RequiresPermission(SETTINGS_MANAGE)
+
+    @extend_schema(
+        operation_id="attendanceShiftPolicyGet",
+        summary="The rules of one shift (what it overrides and what applies)",
+        responses={200: _PolicyShift, 404: error_response("NOT_FOUND")},
+    )
+    def get(self, request: Request, shift_id: str) -> Response:
+        shift = _shift_or_404(shift_id)
+        return Response(plain(self._shift_body(shift)))
+
+    @staticmethod
+    def _shift_body(shift: Shift) -> dict[str, Any]:
+        return {
+            "id": shift.pk,
+            "name": shift.name,
+            "start_time": shift.start_time.strftime("%H:%M"),
+            "end_time": shift.end_time.strftime("%H:%M"),
+            "is_active": shift.is_active,
+            "overrides": shift.policy or {},
+            "rules": policy.resolve(shift, config.get_settings()).as_dict(),
+        }
+
+    @extend_schema(
+        operation_id="attendanceShiftPolicyUpdate",
+        summary="Set the rules a shift overrides (an empty body returns it to the company default)",
+        request=_PolicyWrite,
+        responses={
+            200: _PolicyShift,
+            400: error_response("VALIDATION_ERROR"),
+            404: error_response("NOT_FOUND"),
+        },
+    )
+    def put(self, request: Request, shift_id: str) -> Response:
+        updated = config.set_shift_policy(shift_id, body(request), actor=actor(request))
+        return Response(plain(self._shift_body(updated)))
+
+
+# --- explanations -------------------------------------------------------------------------------
+
+
+class MyExplanationsView(_Explanations):
+    access = AUTHENTICATED
+
+    @extend_schema(
+        operation_id="attendanceMyExplanationsList",
+        summary="My explanations of late arrivals and early leaves",
+        parameters=PAGE_DOC + params(("status", str, "pending, accepted, rejected or expired")),
+        responses={200: paged("AttendanceExplanationPage", _Explanation)},
+    )
+    def get(self, request: Request) -> Response:
+        found = query(request, PAGE_PARAMS | {"status"})
+        # A person without an employee record has no explanations (an empty list, not an error).
+        own = getattr(request.user, "employee_id", None)
+        base = AttendanceExplanation.objects.select_related("employee")
+        queryset = base.filter(employee_id=own) if own else base.none()
+        if found.get("status"):
+            queryset = queryset.filter(
+                status=choice_param(found, "status", EXPLANATION_STATUSES, "")
+            )
+        return page(request, self, queryset, lambda e: plain(explanations.body(e)))
+
+    @extend_schema(
+        operation_id="attendanceMyExplanationsCreate",
+        summary="Explain a very late arrival or an early leave (goes to approval)",
+        request=_ExplanationWrite,
+        responses={
+            201: _Explanation,
+            400: error_response("VALIDATION_ERROR"),
+            409: error_response("CONFLICT"),
+        },
+    )
+    def post(self, request: Request) -> Response:
+        created = explanations.create(_own_employee_id(request), body(request), user=request.user)
+        return Response(plain(explanations.body(created)), status=201)
+
+
+class ExplanationListView(_Explanations):
+    access = RequiresPermission(VIEW)
+
+    @extend_schema(
+        operation_id="attendanceExplanationsList",
+        summary="Explanations of the people I may see",
+        parameters=PAGE_DOC
+        + params(
+            ("status", str, "pending, accepted, rejected or expired"),
+            ("employee", str, "Employee ID"),
+            ("department", str, "Department ID"),
+            ("branch", str, "Branch ID"),
+            ("from", str, "Days from (YYYY-MM-DD)"),
+            ("to", str, "Days up to (YYYY-MM-DD)"),
+        ),
+        responses={200: paged("AttendanceExplanationScopedPage", _Explanation)},
+    )
+    def get(self, request: Request) -> Response:
+        found = query(
+            request, PAGE_PARAMS | {"status", "employee", "department", "branch", "from", "to"}
+        )
+        queryset = AttendanceExplanation.objects.select_related(
+            "employee", "employee__department", "employee__branch"
+        ).filter(scope(request, VIEW).employee_q("employee__"))
+        if found.get("status"):
+            queryset = queryset.filter(
+                status=choice_param(found, "status", EXPLANATION_STATUSES, "")
+            )
+        for name, lookup in (
+            ("employee", "employee_id"),
+            ("department", "employee__department_id"),
+            ("branch", "employee__branch_id"),
+        ):
+            value = uuid_param(found, name)
+            if value is not None:
+                queryset = queryset.filter(**{lookup: value})
+        if (start := date_param(found, "from")) is not None:
+            queryset = queryset.filter(work_date__gte=start)
+        if (end := date_param(found, "to")) is not None:
+            queryset = queryset.filter(work_date__lte=end)
+        return page(
+            request, self, queryset, lambda e: plain(explanations.body(e, with_employee=True))
+        )
 
 
 class GeofenceListView(_Checkin):
