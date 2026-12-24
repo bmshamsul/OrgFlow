@@ -71,6 +71,7 @@ export function TwoStepSetup({ onFinished }: { onFinished: () => void }) {
   } | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [code, setCode] = useState("");
+  const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [codes, setCodes] = useState<string[] | null>(null);
   const started = useRef(false);
@@ -86,6 +87,8 @@ export function TwoStepSetup({ onFinished }: { onFinished: () => void }) {
   }, []);
 
   async function confirm() {
+    setTried(true);
+    if (code.replace(/\s/g, "").length !== 6) return;
     setBusy(true);
     setFailure(null);
     const result = await call(twoStepConfirm({ body: { code } }));
@@ -140,13 +143,13 @@ export function TwoStepSetup({ onFinished }: { onFinished: () => void }) {
         keyboardType="number-pad"
         autoComplete="one-time-code"
         maxLength={7}
+        error={tried && code.replace(/\s/g, "").length !== 6 ? t("enterSixDigitCode") : undefined}
         testID="two-step-code"
       />
       <ErrorText>{failure ? sentence(failure) : ""}</ErrorText>
       <Button
         label={busy ? t("saving") : t("tsTurnOn")}
         busy={busy}
-        disabled={code.replace(/\s/g, "").length !== 6}
         onPress={() => void confirm()}
         testID="two-step-confirm"
       />

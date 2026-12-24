@@ -1,5 +1,6 @@
 /** The leave report (leave.report.view): days per department and leave type in a period, with the
  * same CSV the web downloads, handed to the system share sheet. */
+import { useOrgToday } from "../orgDate";
 import { leaveReportExport, leaveReportSummary } from "@orgflow/api-client";
 import { Share2 } from "lucide-react-native";
 import { useState } from "react";
@@ -21,7 +22,7 @@ import {
   SkeletonRows,
   StatStrip,
 } from "../ui";
-import { daysText, num, todayIso } from "./common";
+import { daysText, num } from "./common";
 
 type Row = {
   department: { id: string; name: string } | null;
@@ -31,8 +32,9 @@ type Row = {
 };
 
 export function LeaveReport() {
-  const [from, setFrom] = useState(() => `${new Date().getFullYear()}-01-01`);
-  const [to, setTo] = useState(() => todayIso());
+  const orgDay = useOrgToday();
+  const [from, setFrom] = useState(() => `${orgDay.slice(0, 4)}-01-01`);
+  const [to, setTo] = useState(orgDay);
   const [status, setStatus] = useState("approved");
   const valid = Boolean(from && to && to >= from);
   const loaded = useLoad(

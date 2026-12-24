@@ -86,6 +86,7 @@ import { useSession } from "../session";
 import { t } from "../strings";
 import { isOn } from "../workData";
 import { NotFound } from "./Status";
+import { FormProblem, useFormGuard } from "../components/formFocus";
 
 const KIND_LABEL = {
   personal: "cmCalPersonal",
@@ -801,6 +802,7 @@ export function EventPage() {
 // --- writing an event ------------------------------------------------------------------------------
 
 function EventForm({ existing, date }: { existing: CalendarEvent | null; date: string }) {
+  const formGuard = useFormGuard();
   const { me } = useSession();
   const zone = useOrgZone();
   const navigate = useNavigate();
@@ -879,6 +881,13 @@ function EventForm({ existing, date }: { existing: CalendarEvent | null; date: s
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
+          if (
+            !formGuard.check([
+              [!!title.trim(), t("needTitle")],
+              [kind !== "department" || !!department, t("needDepartment")],
+            ])
+          )
+            return;
           save.mutate();
         }}
       >
@@ -1004,6 +1013,7 @@ function EventForm({ existing, date }: { existing: CalendarEvent | null; date: s
               label={t("cmChosenInvitees")}
               items={people}
               onRemove={(id) => setPeople((all) => all.filter((p) => p.id !== id))}
+              onRestore={(item) => setPeople((all) => [...all, item])}
             />
           </div>
         ) : null}
@@ -1011,12 +1021,8 @@ function EventForm({ existing, date }: { existing: CalendarEvent | null; date: s
           <ButtonLink to={existing ? `/calendar/events/${existing.id}` : "/calendar"}>
             {t("cancel")}
           </ButtonLink>
-          <Button
-            type="submit"
-            kind="primary"
-            busy={save.isPending}
-            disabled={!title.trim() || (kind === "department" && !department)}
-          >
+          <FormProblem problem={formGuard.problem} />
+          <Button type="submit" kind="primary" busy={save.isPending}>
             {t("save")}
           </Button>
         </div>

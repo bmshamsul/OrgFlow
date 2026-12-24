@@ -23,6 +23,7 @@ export const ATTENDANCE_MODULES = [
     features: [
       "attendance.checkin",
       "attendance.corrections",
+      "attendance.explanations",
       "attendance.shifts",
       "attendance.reports",
     ],
@@ -321,6 +322,15 @@ export function installAttendance(server: FakeServer): AttendanceFake {
           check_out_at: closed.check_out_at,
         });
         return { status: 200, body: closed };
+      }
+      if (path === "/api/v1/attendance/me/explanations") {
+        if (body.work_date === "2026-12-09")
+          return failure(409, "CONFLICT", "You have already explained this.");
+        counter += 1;
+        return {
+          status: 201,
+          body: { id: `x${counter}`, status: "pending", kind: body.kind, reason: body.reason },
+        };
       }
       if (path === "/api/v1/attendance/me/corrections") {
         if (!body.reason)

@@ -96,7 +96,7 @@ export const hrStrings = {
   hrPreview: "Preview",
   hrPreviewDefaultLabel: "Field label",
   hrPreviewHelp: "How the field looks to the people who fill it in.",
-  hrFieldsFailed: "The fields could not be loaded.",
+  hrFieldsFailed: "Could not load the fields. Check your connection and try again.",
 
   // dynamic field renderer
   hrClearChoice: "Clear",
@@ -108,7 +108,7 @@ export const hrStrings = {
   hrReplaceFile: "Replace file",
   hrRemoveFile: "Remove file",
   hrUploading: "Uploading…",
-  hrFileUploadFailed: "The file could not be uploaded.",
+  hrFileUploadFailed: "Could not upload the file. Check your connection and try again.",
   hrNotSet: "Not set",
   hrPrivateValue: "Private: only you and people with private HR access can see this.",
   hrPrivateLock: "Private",
@@ -124,13 +124,13 @@ export const hrStrings = {
 
   // profile
   hrEditSection: "Edit {name}",
-  hrSectionSaveFailed: "These details could not be saved.",
+  hrSectionSaveFailed: "Could not save these details. Check your connection and try again.",
   hrSectionSavedToast: "{name} saved",
   hrCompletenessMissing: "{count} required fields missing",
   hrCompletenessMissingOne: "1 required field missing",
   hrCompletenessDone: "All required fields filled",
   hrCompletenessMissingList: "Missing: {names}",
-  hrProfileFailed: "The HR details could not be loaded.",
+  hrProfileFailed: "Could not load the HR details. Check your connection and try again.",
   hrNoHrSections: "No HR details to show.",
   hrNoValue: "Not entered",
 
@@ -157,7 +157,7 @@ export const hrStrings = {
   hrRemoveDocumentNamed: "Remove {name}",
   hrRemoveDocumentTitle: "Remove this document?",
   hrRemoveDocumentBody: "The document is hidden and its file can no longer be opened.",
-  hrDocumentsFailed: "The documents could not be loaded.",
+  hrDocumentsFailed: "Could not load the documents. Check your connection and try again.",
 
   // history
   hrHistoryTitle: "Employment history",
@@ -172,7 +172,7 @@ export const hrStrings = {
   hrEntryDate: "Date",
   hrEntryAdded: "Entry added",
   hrEntryTextRequired: "Write the note.",
-  hrHistoryFailed: "The history could not be loaded.",
+  hrHistoryFailed: "Could not load the history. Check your connection and try again.",
   hrEventJoined: "Joined",
   hrEventJoinedAs: "Joined as {title}",
   hrEventStatusActive: "Became active again",
@@ -217,7 +217,7 @@ export const hrStrings = {
   hrTaskAssigneeEmployee: "The employee",
   hrTaskUpdated: "Task updated",
   hrNoTemplates: "There is no active onboarding template.",
-  hrOnboardingFailed: "The checklists could not be loaded.",
+  hrOnboardingFailed: "Could not load the checklists. Check your connection and try again.",
   hrNoMyTasks: "No tasks for you",
   hrNoMyTasksBody: "Onboarding tasks that are yours appear here.",
   hrShowFinished: "Show finished tasks",
@@ -271,7 +271,7 @@ export const hrStrings = {
   hrTaskPersonRequired: "Choose a person.",
   hrTaskDueShort: "Due after {days} days",
   hrTaskDueSameDay: "Due on the first day",
-  hrTemplatesFailed: "The templates could not be loaded.",
+  hrTemplatesFailed: "Could not load the templates. Check your connection and try again.",
   hrTemplateNameRequired: "Enter a name.",
   // requests for fields and documents, and the computed profile completion
   hrReqTab: "Requests",

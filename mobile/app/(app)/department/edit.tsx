@@ -1,5 +1,14 @@
+import { DiscardGuard } from "../../../src/ui/DiscardGuard";
 import { DepartmentEdit } from "../../../src/admin/StructureEdit";
 
-export default function EditDepartment() {
+function EditDepartmentBody() {
   return <DepartmentEdit />;
+}
+
+export default function EditDepartment() {
+  return (
+    <DiscardGuard>
+      <EditDepartmentBody />
+    </DiscardGuard>
+  );
 }

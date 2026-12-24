@@ -21,7 +21,17 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { t } from "../strings";
 import { radius, space, useTheme } from "../theme";
-import { Button, ErrorText, Picker, PickerField, TextField, Txt, type PickerOption } from "../ui";
+import {
+  Button,
+  ConfirmDialog,
+  DirtyContext,
+  ErrorText,
+  Picker,
+  PickerField,
+  TextField,
+  Txt,
+  type PickerOption,
+} from "../ui";
 import { call, errorText, fieldErrors, type Outcome } from "./api";
 
 export const TOP_LEVEL = "__top__";
@@ -41,44 +51,69 @@ export function FormSheet({
 }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const [dirty, setDirty] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [wasVisible, setWasVisible] = useState(visible);
+  if (wasVisible !== visible) {
+    setWasVisible(visible);
+    if (!visible) {
+      setDirty(false);
+      setAsking(false);
+    }
+  }
+  // Back, the backdrop and the close action ask first when something was typed (UI review M2).
+  const requestClose = () => (dirty ? setAsking(true) : onClose());
   return (
     <Modal
       visible={visible}
       transparent
       animationType="slide"
       statusBarTranslucent
-      onRequestClose={onClose}
+      onRequestClose={requestClose}
     >
       {visible ? (
-        <KeyboardAvoidingView
-          style={styles.root}
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
-          testID={testID}
-        >
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t("close")}
-            style={styles.backdrop}
-            onPress={onClose}
-          />
-          <View
-            style={[
-              styles.sheet,
-              {
-                backgroundColor: theme.surface,
-                borderColor: theme.border,
-                paddingBottom: insets.bottom + space.lg,
-              },
-            ]}
+        <DirtyContext.Provider value={() => setDirty(true)}>
+          <KeyboardAvoidingView
+            style={styles.root}
+            behavior={Platform.OS === "ios" ? "padding" : undefined}
+            testID={testID}
           >
-            <Txt variant="sectionTitle" accessibilityRole="header">
-              {title}
-            </Txt>
-            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
-              {children}
-            </ScrollView>
-          </View>
-        </KeyboardAvoidingView>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t("close")}
+              style={styles.backdrop}
+              onPress={requestClose}
+            />
+            <View
+              style={[
+                styles.sheet,
+                {
+                  backgroundColor: theme.surface,
+                  borderColor: theme.border,
+                  paddingBottom: insets.bottom + space.lg,
+                },
+              ]}
+            >
+              <Txt variant="sectionTitle" accessibilityRole="header">
+                {title}
+              </Txt>
+              <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
+                {children}
+              </ScrollView>
+            </View>
+            <ConfirmDialog
+              visible={asking}
+              title={t("discardTitle")}
+              body={t("discardBody")}
+              confirmLabel={t("discardConfirm")}
+              cancelLabel={t("discardKeep")}
+              danger
+              onConfirm={onClose}
+              onCancel={() => setAsking(false)}
+              testID="discard-confirm"
+            />
+          </KeyboardAvoidingView>
+        </DirtyContext.Provider>
       ) : null}
     </Modal>
   );

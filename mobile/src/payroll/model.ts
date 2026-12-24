@@ -43,6 +43,8 @@ export type Payslip = {
   file_id: string | null;
   days: Days;
   items: Item[];
+  /** Lines shown for information only (the company's part of the provident fund). */
+  info?: Item[];
 };
 
 export type RunStatus = "draft" | "calculating" | "calculated" | "finalized";
@@ -137,6 +139,67 @@ export type PaySettings = {
   positions: OvertimeRule[];
 };
 
+export type AttendanceEffects = {
+  day: { basis: "basic" | "gross"; divisor: "calendar" | "working" | "fixed"; fixed_days: number };
+  late: {
+    method: "off" | "every_n" | "per_late";
+    free: number;
+    every_n: number;
+    leftover: "carry" | "drop";
+    amount: string;
+  };
+  half_day: { enabled: boolean };
+  absence: { enabled: boolean };
+  pf_after_deductions: boolean;
+  gratuity_reduces: boolean;
+  from_leave: { built: boolean; reason: string };
+};
+
+const attCents = (value: string): bigint | null => {
+  const m = /^\s*(\d+)(?:\.(\d{1,2}))?\s*$/.exec(value.replace(/,/g, ""));
+  return m ? BigInt(m[1]!) * 100n + BigInt((m[2] ?? "").padEnd(2, "0") || "0") : null;
+};
+const attMoney = (cents: bigint): string => {
+  const rest = (cents % 100n).toString().padStart(2, "0");
+  return `${(cents / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${rest}`;
+};
+
+/** The same arithmetic as the server (integer cents, half up) and the web: one day's pay and
+ * what ``lates`` lates cost. ``null`` when the salary is not a usable number. */
+export function attendanceExample(
+  a: AttendanceEffects,
+  salary: string,
+  lates: number,
+  carryIn = 0,
+): { days: number; day: string; late: string | null; carried: number } | null {
+  const base = attCents(salary);
+  if (base === null) return null;
+  const days = a.day.divisor === "fixed" ? a.day.fixed_days : a.day.divisor === "working" ? 26 : 30;
+  if (days < 1) return null;
+  const d = BigInt(days);
+  const day = (2n * base + d) / (2n * d);
+  const counted = Math.max(lates - a.late.free, 0);
+  if (a.late.method === "per_late") {
+    const each = attCents(a.late.amount);
+    return {
+      days,
+      day: attMoney(day),
+      late: each === null ? null : attMoney(each * BigInt(counted)),
+      carried: 0,
+    };
+  }
+  if (a.late.method !== "every_n") return { days, day: attMoney(day), late: null, carried: 0 };
+  const total = counted + carryIn;
+  const full = Math.floor(total / a.late.every_n);
+  const left = total % a.late.every_n;
+  return {
+    days,
+    day: attMoney(day),
+    late: attMoney(day * BigInt(full)),
+    carried: a.late.leftover === "carry" ? left : 0,
+  };
+}
+
 export type Component = {
   id: string;
   code: string;
@@ -203,7 +266,13 @@ export type SalaryChange = {
 };
 
 export type InputField =
-  "present_days" | "absent_days" | "unpaid_leave_days" | "overtime_hours" | "late_count";
+  | "present_days"
+  | "absent_days"
+  | "unpaid_leave_days"
+  | "overtime_hours"
+  | "late_count"
+  | "half_days"
+  | "absent_unapproved_days";
 
 export const INPUT_FIELDS: InputField[] = [
   "present_days",
@@ -211,6 +280,8 @@ export const INPUT_FIELDS: InputField[] = [
   "unpaid_leave_days",
   "overtime_hours",
   "late_count",
+  "half_days",
+  "absent_unapproved_days",
 ];
 
 export type InputRow = {
@@ -365,6 +436,8 @@ const WARNINGS = [
   "month_not_finished",
   "no_attendance_records",
   "overtime_not_paid",
+  "no_tax_year",
+  "no_joining_date",
 ];
 
 /** A sentence for a warning code the calculation recorded ("no_amount:HRENT" names a component). */
@@ -392,3 +465,32 @@ export function calculationLabel(calculation: string): string {
     ? t(`payCalc.${calculation}` as MessageKey)
     : calculation;
 }
+
+export type PfPart = { mode: "percent" | "fixed"; value: string };
+export type Statutory = {
+  tax_enabled: boolean;
+  pf: {
+    enabled: boolean;
+    employee: PfPart;
+    company: PfPart;
+    eligible_months: number;
+    vesting: { years: number; percent: string | number }[];
+  };
+  gratuity: { enabled: boolean; months_per_year: string; min_years: number };
+};
+export type TaxYear = {
+  id: string;
+  label: string;
+  start_date: string;
+  end_date: string;
+  is_active: boolean;
+  slabs: { up_to: string | null; rate: string }[];
+};
+export type BonusType = {
+  id: string;
+  name: string;
+  calculation: "percent_of_basic" | "percent_of_gross" | "fixed";
+  value: string;
+  eligible_after_months: number;
+  is_active: boolean;
+};

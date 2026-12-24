@@ -5,6 +5,7 @@
  * scrolling of the form, so the range is always two taps. Weekly days off, holidays and days that
  * already carry leave are marked, and every day says so in its accessibility label. They stay
  * selectable; the server decides what counts. */
+import { dayAsDate, useOrgTodayOrLocal } from "../orgDate";
 import { ChevronLeft, ChevronRight } from "lucide-react-native";
 import { useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
@@ -70,7 +71,7 @@ export function DayCalendar({
   testID?: string;
 }) {
   const theme = useTheme();
-  const today = new Date();
+  const today = dayAsDate(useOrgTodayOrLocal());
   const todayIso = dayKey(today);
   const [view, setView] = useState(() => {
     const base = start ? parseDay(start) : today;

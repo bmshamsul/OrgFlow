@@ -1,6 +1,8 @@
 /** Expense claims on the phone: my claims, a new one with items and receipts, one in detail (items,
  * history, the actions the server allows), the claims of the people I may see and paying approved
  * claims. */
+import { useParamSearch, useParamState } from "../paramState";
+import { useOrgToday } from "../orgDate";
 import {
   financeExpensesMyCancel,
   financeExpensesMyCreate,
@@ -22,7 +24,6 @@ import { FormSheet } from "../admin/QuickCreate";
 import { errorText, fieldErrors, useLoad, type Outcome } from "../admin/api";
 import { FileInput } from "../hr/FileInput";
 import { AttachmentRow } from "../leave/Attachments";
-import { todayIso } from "../leave/common";
 import { longDay, relativeTime } from "../format";
 import { PrintPdfButton } from "../print/PrintPdf";
 import { useSession } from "../SessionContext";
@@ -109,7 +110,7 @@ function ClaimRows({ rows, showEmployee }: { rows: Claim[]; showEmployee?: boole
 }
 
 export function MyClaims() {
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useParamState("status");
   const feed = usePageFeed<Claim>((page) => loadMyClaims(page, status), status, PAGE_SIZE);
   const reload = feed.reload;
   const seen = useRef(false);
@@ -146,8 +147,8 @@ export function MyClaims() {
 }
 
 export function TeamClaims() {
-  const [status, setStatus] = useState("");
-  const [text, setText] = useState("");
+  const [status, setStatus] = useParamState("status");
+  const [text, setText] = useParamSearch("q");
   const feed = usePageFeed<Claim>(
     (page) => loadTeamClaims(page, status, text.trim()),
     `${status}|${text.trim()}`,
@@ -197,7 +198,7 @@ function ItemBody({
   const category = categories.find((c) => c.id === item.categoryId);
   const set = (patch: Partial<ItemDraft>) => setItem((i) => ({ ...i, ...patch }));
   const shown = item.receipt ?? (item.kept.length > 0 && !item.dropped ? item.kept[0] : null);
-  const today = todayIso();
+  const today = useOrgToday();
 
   function done() {
     const found: Record<string, string> = {};
@@ -309,6 +310,7 @@ function itemLine(item: ItemDraft, categories: Category[], currency: string): st
 export function ClaimForm() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { me } = useSession();
+  const orgDay = useOrgToday();
   const currency = me?.organization?.base_currency ?? "";
   const cats = useLoad(() => loadCategories(false), "categories");
   const existing = useLoad(() => loadMyClaim(String(id)), String(id ?? ""), Boolean(id));
@@ -450,7 +452,7 @@ export function ClaimForm() {
             disabled={current.items.length >= MAX_ITEMS}
             onPress={() => {
               counter.current += 1;
-              setSheet({ item: blankItem(`new-${counter.current}`, todayIso()), index: null });
+              setSheet({ item: blankItem(`new-${counter.current}`, orgDay), index: null });
             }}
             testID="claim-add-item"
           />
@@ -532,8 +534,9 @@ export function PaySheet({
 }
 
 function PayBody({ claims, onPaid }: { claims: Claim[]; onPaid: () => void }) {
+  const today = useOrgToday();
   const [method, setMethod] = useState<string>("bank");
-  const [paidOn, setPaidOn] = useState(todayIso());
+  const [paidOn, setPaidOn] = useState(today);
   const [reference, setReference] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);

@@ -3,6 +3,7 @@ import type { LucideIcon } from "lucide-react";
 import { ChevronLeft, ChevronRight, CircleAlert, Info, Search, X } from "lucide-react";
 import {
   useId,
+  useState,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type ReactNode,
@@ -179,19 +180,87 @@ type FieldProps = {
   hint?: string;
 } & InputHTMLAttributes<HTMLInputElement>;
 
-export function TextField({ label, error, hint, id, className, ...input }: FieldProps) {
+/** A number is typed as text with a numeric keyboard: the mouse wheel never changes it and `e`,
+ * `+` and pasted words are refused (UI review L4). `min`, `max` and `step` stay as the limits. */
+function numberProps(input: InputHTMLAttributes<HTMLInputElement>) {
+  const min = input.min === undefined ? undefined : Number(input.min);
+  const max = input.max === undefined ? undefined : Number(input.max);
+  const whole =
+    input.step !== undefined && input.step !== "any" && Number.isInteger(Number(input.step));
+  const negative = min === undefined || min < 0;
+  const pattern = whole
+    ? negative
+      ? /^-?\d*$/
+      : /^\d*$/
+    : negative
+      ? /^-?\d*\.?\d*$/
+      : /^\d*\.?\d*$/;
+  const text = typeof input.value === "number" ? String(input.value) : (input.value ?? "");
+  const typed = String(text).trim() === "" ? null : Number(text);
+  // A lone "-" or "." is a number being typed, not a mistake.
+  const parsed = typed === null || Number.isNaN(typed) ? null : typed;
+  let problem: string | undefined;
+  if (parsed !== null && min !== undefined && max !== undefined && (parsed < min || parsed > max)) {
+    problem = t("numberBetween", { min, max });
+  } else if (parsed !== null && min !== undefined && parsed < min) {
+    problem = t("numberAtLeast", { min });
+  } else if (parsed !== null && max !== undefined && parsed > max) {
+    problem = t("numberAtMost", { max });
+  }
+  return { pattern, whole, problem };
+}
+
+export function TextField({ label, error, hint, id, className, ...given }: FieldProps) {
+  const isNumber = given.type === "number";
+  const number = isNumber ? numberProps(given) : null;
+  // A range message appears after the person leaves the field, not while typing.
+  const [left, setLeft] = useState(false);
+  const input: InputHTMLAttributes<HTMLInputElement> = isNumber
+    ? {
+        ...given,
+        type: "text",
+        inputMode: given.inputMode ?? (number?.whole ? "numeric" : "decimal"),
+        value: typeof given.value === "number" ? String(given.value) : given.value,
+        onKeyDown: (event) => {
+          if (/^[eE+]$/.test(event.key)) event.preventDefault();
+          given.onKeyDown?.(event);
+        },
+        onBlur: (event) => {
+          setLeft(true);
+          given.onBlur?.(event);
+        },
+        onChange: (event) => {
+          // Refuse what is not a number; an empty field and a lone minus sign or dot pass.
+          if (number && !number.pattern.test(event.target.value)) return;
+          given.onChange?.(event);
+        },
+      }
+    : given;
+  const shownError = error ?? (left ? number?.problem : undefined);
+  const isEmail = input.type === "email";
+  const isPassword = input.type === "password";
+  const defaults: InputHTMLAttributes<HTMLInputElement> = {
+    autoComplete: isPassword ? undefined : "off",
+    spellCheck: isEmail || input.type === "tel" || input.type === "url" ? false : undefined,
+    autoCapitalize: isEmail ? "none" : undefined,
+    inputMode: isEmail ? "email" : input.type === "tel" ? "tel" : undefined,
+  };
   const generated = useId();
   const fieldId = id ?? generated;
-  const describedBy = [error ? `${fieldId}-error` : null, hint ? `${fieldId}-hint` : null]
+  const describedBy = [shownError ? `${fieldId}-error` : null, hint ? `${fieldId}-hint` : null]
     .filter(Boolean)
     .join(" ");
   return (
     <div className={`field${className ? ` ${className}` : ""}`}>
-      <label htmlFor={fieldId}>{label}</label>
+      <label htmlFor={fieldId} data-required={input.required ? "true" : undefined}>
+        {label}
+      </label>
       <input
         id={fieldId}
-        aria-invalid={error ? true : undefined}
+        aria-invalid={shownError ? true : undefined}
+        aria-required={input.required || undefined}
         aria-describedby={describedBy || undefined}
+        {...defaults}
         {...input}
       />
       {hint ? (
@@ -199,9 +268,9 @@ export function TextField({ label, error, hint, id, className, ...input }: Field
           {hint}
         </small>
       ) : null}
-      {error ? (
+      {shownError ? (
         <small id={`${fieldId}-error`} className="field-error">
-          {error}
+          {shownError}
         </small>
       ) : null}
     </div>
@@ -219,7 +288,9 @@ export function SelectField({ label, error, options, id, className, ...select }:
   const fieldId = id ?? generated;
   return (
     <div className={`field${className ? ` ${className}` : ""}`}>
-      <label htmlFor={fieldId}>{label}</label>
+      <label htmlFor={fieldId} data-required={select.required ? "true" : undefined}>
+        {label}
+      </label>
       <select
         id={fieldId}
         aria-invalid={error ? true : undefined}
@@ -399,7 +470,7 @@ export function ErrorBanner({ error }: { error: unknown }) {
   if (!error) return null;
   const text = error instanceof ApiError ? error.text : t("error.UNKNOWN");
   return (
-    <div role="alert" className="banner banner-error">
+    <div role="alert" tabIndex={-1} className="banner banner-error">
       <CircleAlert size={18} aria-hidden="true" />
       <span>{text}</span>
     </div>

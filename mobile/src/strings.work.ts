@@ -165,7 +165,7 @@ export const workEn = {
   tskLayoutBoard: "Board",
   tskMoveTo: "Move to",
   tskBoardEmpty: "No tasks",
-  tskBoardCapped: "Showing {shown} of {total} tasks. Narrow the filters to see the rest.",
+  tskBoardMore: "Load more in {label} ({left} more)",
   tskChecklistCount: "{done} of {total} done",
   tskTitle: "Title",
   tskDescription: "Description",

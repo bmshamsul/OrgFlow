@@ -217,7 +217,13 @@ export function AccessTab({
                 label={t("giveAccess")}
                 icon={UserPlus}
                 busy={busy}
-                disabled={!email.trim() || (access.assignLevel && levels.length === 0)}
+                missing={
+                  !email.trim()
+                    ? t("missingEmailAddress")
+                    : access.assignLevel && levels.length === 0
+                      ? t("missingAccessLevel")
+                      : null
+                }
                 onPress={() => void createAccount()}
                 testID="give-access"
               />
@@ -794,7 +800,7 @@ function TargetForm({
           label={t("addTarget")}
           fullWidth={false}
           busy={busy}
-          disabled={!id}
+          missing={!id ? t("missingChoice") : null}
           onPress={() => {
             setBusy(true);
             void onAdd({

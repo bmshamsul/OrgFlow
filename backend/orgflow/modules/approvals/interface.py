@@ -18,10 +18,12 @@ from orgflow.modules.approvals.services import (
     is_notice_only,
     is_participant,
     latest_request_for,
+    line_approver_for,
     lock_open_request,
     notice_request_ids,
     seed_notice_only_roles,
     submit,
+    write_history_request,
 )
 from orgflow.modules.approvals.trail import TrailRow, trail_of
 
@@ -35,6 +37,7 @@ __all__ = [
     "is_notice_only",
     "is_participant",
     "latest_request_for",
+    "line_approver_for",
     "lock_open_request",
     "notice_request_ids",
     "register_availability_provider",
@@ -42,4 +45,5 @@ __all__ = [
     "seed_notice_only_roles",
     "submit",
     "trail_of",
+    "write_history_request",
 ]

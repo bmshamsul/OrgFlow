@@ -12,6 +12,11 @@ from django.db.models.functions import Lower
 from orgflow.common.models import BaseModel
 
 
+def default_vesting() -> list[dict[str, int]]:
+    """Common vesting steps of the company part of a provident fund (to confirm)."""
+    return [{"years": 3, "percent": 50}, {"years": 5, "percent": 75}, {"years": 10, "percent": 100}]
+
+
 class SalaryComponent(BaseModel):
     class Kind(models.TextChoices):
         EARNING = "earning", "Earning"
@@ -31,7 +36,7 @@ class SalaryComponent(BaseModel):
     calculation = models.CharField(max_length=20, choices=Calculation.choices)
     default_amount = models.DecimalField(null=True, blank=True, max_digits=12, decimal_places=2)
     default_percent = models.DecimalField(null=True, blank=True, max_digits=6, decimal_places=2)
-    # Reserved for the future tax phase (BR-57); nothing reads it yet.
+    # Whether the amount counts as income for income tax (statutory.py). Basic salary always does.
     taxable = models.BooleanField(default=False)
     is_active = models.BooleanField(default=True)
     order = models.PositiveSmallIntegerField(default=100)
@@ -236,9 +241,86 @@ class PayrollSettings(BaseModel):
     overtime_multiplier = models.DecimalField(max_digits=4, decimal_places=2, default="2.00")
     overtime_rate = models.DecimalField(max_digits=12, decimal_places=2, default="0.00")
 
+    # Statutory items (PO decision 2026-12-24). Every switch is off until HR turns it on, and the
+    # values are common Bangladesh defaults that HR confirms.
+    class ContributionMode(models.TextChoices):
+        PERCENT = "percent", "Percent of basic"
+        FIXED = "fixed", "Fixed amount"
+
+    tax_enabled = models.BooleanField(default=False)
+    pf_enabled = models.BooleanField(default=False)
+    pf_employee_mode = models.CharField(
+        max_length=8, choices=ContributionMode.choices, default=ContributionMode.PERCENT
+    )
+    pf_employee_value = models.DecimalField(max_digits=12, decimal_places=2, default="10.00")
+    pf_company_mode = models.CharField(
+        max_length=8, choices=ContributionMode.choices, default=ContributionMode.PERCENT
+    )
+    pf_company_value = models.DecimalField(max_digits=12, decimal_places=2, default="10.00")
+    pf_eligible_months = models.PositiveSmallIntegerField(default=12)
+    pf_vesting = models.JSONField(default=default_vesting, blank=True)
+    gratuity_enabled = models.BooleanField(default=False)
+    gratuity_months_per_year = models.DecimalField(max_digits=5, decimal_places=2, default="1.00")
+    gratuity_min_years = models.PositiveSmallIntegerField(default=5)
+
+    # Attendance effects on pay (PO decisions 2026-12-24 10:05, 10:23, 20:21). Everything is off
+    # until HR turns it on. ``att_*`` fields are read by ``attendance_pay.py``.
+    class DayBasis(models.TextChoices):
+        BASIC = "basic", "Basic salary"
+        GROSS = "gross", "Gross salary"
+
+    class DayDivisor(models.TextChoices):
+        CALENDAR = "calendar", "Days in the month"
+        WORKING = "working", "Working days of the month"
+        FIXED = "fixed", "A fixed number of days"
+
+    class LateMethod(models.TextChoices):
+        OFF = "off", "No pay effect"
+        EVERY_N = "every_n", "Every N lates cost one day's pay"
+        PER_LATE = "per_late", "A fixed amount per late"
+
+    class LateLeftover(models.TextChoices):
+        CARRY = "carry", "Carry to next month"
+        DROP = "drop", "Drop"
+
+    att_day_basis = models.CharField(max_length=5, choices=DayBasis.choices, default="basic")
+    att_day_divisor = models.CharField(max_length=8, choices=DayDivisor.choices, default="fixed")
+    att_day_divisor_fixed = models.PositiveSmallIntegerField(default=30)
+    att_late_method = models.CharField(max_length=8, choices=LateMethod.choices, default="off")
+    att_late_free = models.PositiveSmallIntegerField(default=0)
+    att_late_every_n = models.PositiveSmallIntegerField(default=3)
+    att_late_leftover = models.CharField(
+        max_length=5, choices=LateLeftover.choices, default="carry"
+    )
+    att_late_amount = models.DecimalField(max_digits=12, decimal_places=2, default="0.00")
+    att_half_day_enabled = models.BooleanField(default=False)
+    att_absence_enabled = models.BooleanField(default=False)
+    att_pf_after_deductions = models.BooleanField(default=False)
+    att_gratuity_reduce = models.BooleanField(default=False)
+
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=["key"], name="uniq_payrollsettings_key"),
+            models.CheckConstraint(
+                condition=models.Q(att_day_basis__in=["basic", "gross"])
+                & models.Q(att_day_divisor__in=["calendar", "working", "fixed"])
+                & models.Q(att_late_method__in=["off", "every_n", "per_late"])
+                & models.Q(att_late_leftover__in=["carry", "drop"])
+                & models.Q(att_day_divisor_fixed__gte=1)
+                & models.Q(att_day_divisor_fixed__lte=31)
+                & models.Q(att_late_every_n__gte=2)
+                & models.Q(att_late_every_n__lte=31)
+                & models.Q(att_late_amount__gte=0),
+                name="chk_payrollsettings_attendance",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(pf_employee_mode__in=["percent", "fixed"])
+                & models.Q(pf_company_mode__in=["percent", "fixed"])
+                & models.Q(pf_employee_value__gte=0)
+                & models.Q(pf_company_value__gte=0)
+                & models.Q(gratuity_months_per_year__gte=0),
+                name="chk_payrollsettings_statutory",
+            ),
             models.CheckConstraint(
                 condition=models.Q(overtime_method__in=["none", "basic_ratio", "fixed"]),
                 name="chk_payrollsettings_method",
@@ -279,6 +361,99 @@ class OvertimePositionRule(BaseModel):
                     )
                 ),
                 name="chk_overtimerule_value",
+            ),
+        ]
+
+
+class TaxYear(BaseModel):
+    """One income tax year (``start_date`` is the first day of a month, ``end_date`` the last day
+    of one). ``slabs`` are ordered bands ``{"up_to": cumulative upper limit or null, "rate": %}``
+    whose first band is the tax-free threshold. ``exemptions`` list, per salary component, the
+    yearly amount and/or the percent of basic that is not taxed. Amounts are sensitive pay
+    configuration: the audit entries never record them."""
+
+    label = models.CharField(max_length=30)
+    start_date = models.DateField()
+    end_date = models.DateField()
+    is_active = models.BooleanField(default=True)
+    slabs = models.JSONField(default=list, blank=True)
+    minimum_tax = models.DecimalField(max_digits=12, decimal_places=2, default="0.00")
+    rebate_percent = models.DecimalField(max_digits=5, decimal_places=2, default="0.00")
+    rebate_cap_percent = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    rebate_cap_amount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    exemptions = models.JSONField(default=list, blank=True)
+
+    class Meta:
+        ordering = ("-start_date", "id")
+        constraints = [
+            models.UniqueConstraint(Lower("label"), name="uniq_taxyear_label"),
+            models.CheckConstraint(
+                condition=models.Q(end_date__gt=models.F("start_date")), name="chk_taxyear_dates"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(minimum_tax__gte=0)
+                & models.Q(rebate_percent__gte=0, rebate_percent__lte=100),
+                name="chk_taxyear_values",
+            ),
+        ]
+
+
+class TaxDeclaration(BaseModel):
+    """What HR knows about one employee's tax for one tax year (BR-56: sensitive)."""
+
+    employee = models.ForeignKey(
+        "people.Employee", on_delete=models.PROTECT, related_name="tax_declarations"
+    )
+    tax_year = models.ForeignKey(TaxYear, on_delete=models.PROTECT, related_name="declarations")
+    investment = models.DecimalField(max_digits=12, decimal_places=2, default="0.00")
+    other_income = models.DecimalField(max_digits=12, decimal_places=2, default="0.00")
+    tax_paid_elsewhere = models.DecimalField(max_digits=12, decimal_places=2, default="0.00")
+    note = models.CharField(max_length=300, blank=True, default="")
+    updated_by = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["employee", "tax_year"], name="uniq_taxdeclaration_year"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(investment__gte=0)
+                & models.Q(other_income__gte=0)
+                & models.Q(tax_paid_elsewhere__gte=0),
+                name="chk_taxdeclaration_values",
+            ),
+        ]
+
+
+class BonusType(BaseModel):
+    """A bonus the company can pay in a run, such as an Eid bonus."""
+
+    class Calculation(models.TextChoices):
+        PERCENT_OF_BASIC = "percent_of_basic", "Percent of basic"
+        PERCENT_OF_GROSS = "percent_of_gross", "Percent of gross pay"
+        FIXED = "fixed", "Fixed amount"
+
+    name = models.CharField(max_length=100)
+    calculation = models.CharField(max_length=20, choices=Calculation.choices)
+    value = models.DecimalField(max_digits=12, decimal_places=2)
+    eligible_after_months = models.PositiveSmallIntegerField(default=0)
+    pro_rata = models.BooleanField(default=True)
+    # A new bonus type is not taxable until HR says so (PO decision 2026-12-24 20:21).
+    taxable = models.BooleanField(default=False)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ("name", "id")
+        constraints = [
+            models.UniqueConstraint(Lower("name"), name="uniq_bonustype_name"),
+            models.CheckConstraint(
+                condition=models.Q(
+                    calculation__in=["percent_of_basic", "percent_of_gross", "fixed"]
+                )
+                & models.Q(value__gte=0),
+                name="chk_bonustype_values",
             ),
         ]
 
@@ -328,6 +503,8 @@ class PayrollRun(BaseModel):
     total_deductions = models.DecimalField(max_digits=16, decimal_places=2, default=0)
     total_net = models.DecimalField(max_digits=16, decimal_places=2, default=0)
     snapshot = models.JSONField(default=dict, blank=True)
+    # The bonus types this run pays (chosen before calculating); empty for runs made before.
+    bonus_type_ids = models.JSONField(default=list, blank=True)
     calculation_error = models.CharField(max_length=300, blank=True, default="")
     created_by = models.ForeignKey(
         "accounts.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
@@ -383,6 +560,9 @@ class RunLine(BaseModel):
     # Where each input came from and every value a higher-precedence source replaced (BR-52).
     inputs = models.JSONField(default=dict, blank=True)
     warnings = models.JSONField(default=list, blank=True)
+    # Statutory memory of the month: tax withheld and taxable income, fund contributions, and the
+    # information lines of the payslip (the company's fund part).
+    statutory = models.JSONField(default=dict, blank=True)
 
     class Meta:
         ordering = ("employee__first_name", "employee__last_name", "id")
@@ -459,6 +639,10 @@ class AttendanceInput(BaseModel):
     unpaid_leave_days = models.DecimalField(null=True, blank=True, max_digits=6, decimal_places=2)
     overtime_hours = models.DecimalField(null=True, blank=True, max_digits=6, decimal_places=2)
     late_count = models.PositiveSmallIntegerField(null=True, blank=True)
+    half_days = models.DecimalField(null=True, blank=True, max_digits=6, decimal_places=2)
+    absent_unapproved_days = models.DecimalField(
+        null=True, blank=True, max_digits=6, decimal_places=2
+    )
     batch = models.ForeignKey(
         "payroll.ImportBatch", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
@@ -480,7 +664,12 @@ class AttendanceInput(BaseModel):
                 condition=(models.Q(present_days__isnull=True) | models.Q(present_days__gte=0))
                 & (models.Q(absent_days__isnull=True) | models.Q(absent_days__gte=0))
                 & (models.Q(unpaid_leave_days__isnull=True) | models.Q(unpaid_leave_days__gte=0))
-                & (models.Q(overtime_hours__isnull=True) | models.Q(overtime_hours__gte=0)),
+                & (models.Q(overtime_hours__isnull=True) | models.Q(overtime_hours__gte=0))
+                & (models.Q(half_days__isnull=True) | models.Q(half_days__gte=0))
+                & (
+                    models.Q(absent_unapproved_days__isnull=True)
+                    | models.Q(absent_unapproved_days__gte=0)
+                ),
                 name="chk_payrollinput_values",
             ),
         ]
@@ -566,3 +755,162 @@ class Payslip(BaseModel):
     file_id = models.UUIDField(null=True, blank=True)
     published_at = models.DateTimeField(null=True, blank=True)
     notified_at = models.DateTimeField(null=True, blank=True)
+
+
+# --- salary payment (delivery B, PO decision 2026-12-24) ----------------------------------------
+
+
+class PaymentInstitution(BaseModel):
+    """A bank or a mobile wallet provider that salaries can be paid through. Set up by payroll
+    managers; nothing is built in (the seeds and the example command only suggest names)."""
+
+    class Kind(models.TextChoices):
+        BANK = "bank", "Bank"
+        WALLET = "wallet", "Mobile wallet provider"
+
+    kind = models.CharField(max_length=6, choices=Kind.choices)
+    name = models.CharField(max_length=100)
+    routing_number = models.CharField(max_length=20, blank=True, default="")
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ("kind", "name", "id")
+        constraints = [
+            models.UniqueConstraint(Lower("name"), "kind", name="uniq_paymentinstitution_name"),
+            models.CheckConstraint(
+                condition=models.Q(kind__in=["bank", "wallet"]), name="chk_paymentinstitution_kind"
+            ),
+        ]
+
+
+class EmployeePaymentMethod(BaseModel):
+    """How one employee is paid for a period of time. History does not overlap: a new method
+    closes the open one the day before it starts. Account and wallet numbers are sensitive: lists
+    show the last four characters, the audit never records them (BR-56)."""
+
+    class Kind(models.TextChoices):
+        BANK = "bank", "Bank account"
+        MOBILE_WALLET = "mobile_wallet", "Mobile wallet"
+        CASH = "cash", "Cash"
+        CHEQUE = "cheque", "Cheque"
+
+    employee = models.ForeignKey(
+        "people.Employee", on_delete=models.PROTECT, related_name="payment_methods"
+    )
+    kind = models.CharField(max_length=14, choices=Kind.choices)
+    institution = models.ForeignKey(
+        PaymentInstitution, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    branch_name = models.CharField(max_length=100, blank=True, default="")
+    routing_number = models.CharField(max_length=20, blank=True, default="")
+    account_name = models.CharField(max_length=150, blank=True, default="")
+    account_number = models.CharField(max_length=40, blank=True, default="")
+    wallet_number = models.CharField(max_length=16, blank=True, default="")
+    effective_from = models.DateField()
+    effective_to = models.DateField(null=True, blank=True)
+
+    class Meta:
+        ordering = ("-effective_from", "id")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["employee", "effective_from"], name="uniq_paymentmethod_start"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(effective_to__isnull=True)
+                | models.Q(effective_to__gte=models.F("effective_from")),
+                name="chk_paymentmethod_dates",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(kind__in=["bank", "mobile_wallet", "cash", "cheque"]),
+                name="chk_paymentmethod_kind",
+            ),
+        ]
+
+
+class PaymentMethodChange(BaseModel):
+    """A proposed payment method that a second person approves (the same rule as a salary
+    change). ``proposed`` holds the body of ``payment_methods.parse``; the numbers inside are
+    never written to the audit log."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Waiting for approval"
+        APPROVED = "approved", "Approved"
+        REJECTED = "rejected", "Rejected"
+        CANCELLED = "cancelled", "Withdrawn"
+
+    employee = models.ForeignKey(
+        "people.Employee", on_delete=models.PROTECT, related_name="payment_method_changes"
+    )
+    proposed = models.JSONField(default=dict)
+    effective_from = models.DateField()
+    reason = models.CharField(max_length=300)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    requested_by = models.ForeignKey("accounts.User", on_delete=models.PROTECT, related_name="+")
+    decided_by = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decision_note = models.CharField(max_length=500, blank=True, default="")
+
+    class Meta:
+        ordering = ("-created_at", "id")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["employee"],
+                condition=models.Q(status="pending"),
+                name="uniq_paymentchange_one_pending",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status__in=["pending", "approved", "rejected", "cancelled"]),
+                name="chk_paymentchange_status",
+            ),
+        ]
+
+
+class PaymentFileLayout(BaseModel):
+    """How a salary payment file is written (name, file type, columns, formats, filter). The
+    whole layout is data: nothing about any bank is built in. ``spec`` is validated by
+    ``payment_layouts``."""
+
+    class AppliesTo(models.TextChoices):
+        BANK = "bank", "Bank accounts"
+        MOBILE_WALLET = "mobile_wallet", "Mobile wallets"
+        ANY = "any", "Any"
+
+    name = models.CharField(max_length=100)
+    applies_to = models.CharField(max_length=14, choices=AppliesTo.choices)
+    spec = models.JSONField(default=dict)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ("name", "id")
+        constraints = [
+            models.UniqueConstraint(Lower("name"), name="uniq_paymentfilelayout_name"),
+            models.CheckConstraint(
+                condition=models.Q(applies_to__in=["bank", "mobile_wallet", "any"]),
+                name="chk_paymentfilelayout_applies",
+            ),
+        ]
+
+
+class PaymentFileExport(BaseModel):
+    """One generated payment file of a finalized run. The file is kept by the files service
+    (purpose ``payroll.payment_file``) so it can be downloaded again; this row keeps the summary."""
+
+    run = models.ForeignKey(PayrollRun, on_delete=models.PROTECT, related_name="payment_files")
+    layout = models.ForeignKey(
+        PaymentFileLayout, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    layout_name = models.CharField(max_length=100)
+    file_id = models.UUIDField(null=True, blank=True)
+    filename = models.CharField(max_length=150)
+    included_count = models.PositiveIntegerField(default=0)
+    total = models.DecimalField(max_digits=16, decimal_places=2, default=0)
+    currency = models.CharField(max_length=3, blank=True, default="")
+    excluded = models.JSONField(default=list, blank=True)
+    created_by = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+
+    class Meta:
+        ordering = ("-created_at", "id")

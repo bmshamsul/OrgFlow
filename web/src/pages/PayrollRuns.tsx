@@ -1,3 +1,4 @@
+import { useQueryPage, useQueryState } from "../queryState";
 import {
   payrollRunAdjustmentsAdd,
   payrollRunAdjustmentsList,
@@ -20,6 +21,7 @@ import { ApiError, call } from "../api";
 import { ConfirmDialog, Modal } from "../components/Dialog";
 import { EmployeePicker, type PersonRef } from "../components/EmployeePicker";
 import { Figure, InputSources, RunStatus, Warnings } from "../components/PayrollBits";
+import { InfoLines, RunBonusNote, RunBonuses } from "../components/PayStatutory";
 import { Tabs } from "../components/Tabs";
 import { useToast } from "../components/Toast";
 import {
@@ -57,10 +59,12 @@ import {
   type PayAdjustment,
   type PayLine,
   type PayRun,
+  useBonusTypes,
 } from "../payrollData";
 import { formatDateTime } from "../format";
 import { useOrgZone } from "../attendanceData";
 import { can } from "../permissions";
+import { PaymentFilesSection } from "../components/PaymentFilesSection";
 import { useSession } from "../session";
 import { t } from "../strings";
 import { NotFound } from "./Status";
@@ -77,10 +81,10 @@ export function PayrollRuns() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const toast = useToast();
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useQueryPage();
   const [starting, setStarting] = useState(false);
   const zone = useOrgZone();
-  const [month, setMonth] = useState(currentMonth(zone));
+  const [month, setMonth] = useQueryState("month", currentMonth(zone));
   const maySee = mayViewRuns(me);
   const mayProcess = can(me, "payroll.run.process");
   const runs = useQuery({
@@ -283,6 +287,7 @@ function LineDetail({ line, currency }: { line: PayLine; currency: string }) {
           </tfoot>
         </table>
       </TableWrap>
+      <InfoLines info={line.info} currency={currency} />
       <dl className="detail-list">
         <div className="detail-row">
           <dt>{t("payDays")}</dt>
@@ -310,18 +315,21 @@ function LineDetail({ line, currency }: { line: PayLine; currency: string }) {
 }
 
 function LinesPanel({ run }: { run: PayRun }) {
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useQueryPage("lines.");
   const [text, setText] = useState("");
   const [q, setQ] = useState("");
   const [onlyWarnings, setOnlyWarnings] = useState(false);
   const [open, setOpen] = useState<PayLine | null>(null);
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      setQ(text.trim());
-      setPage(1);
+      // Only a changed search goes back to page 1; the page of a shared link stays (M10).
+      if (text.trim() !== q) {
+        setQ(text.trim());
+        setPage(1);
+      }
     }, 250);
     return () => window.clearTimeout(timer);
-  }, [text]);
+  }, [text, q, setPage]);
   const lines = useQuery({
     enabled: run.status === "calculated" || run.status === "finalized",
     queryKey: ["payroll", "run-lines", run.id, page, q, onlyWarnings, run.calculated_at],
@@ -393,7 +401,7 @@ function LinesPanel({ run }: { run: PayRun }) {
                     {t("payDaysPaid")}
                   </th>
                   <th scope="col">{t("paySources")}</th>
-                  <th scope="col">
+                  <th scope="col" className="sticky-end">
                     <span className="sr-only">{t("actions")}</span>
                   </th>
                 </tr>
@@ -417,7 +425,7 @@ function LinesPanel({ run }: { run: PayRun }) {
                     <td>
                       <InputSources sources={line.inputs.sources} />
                     </td>
-                    <td className="cell-end">
+                    <td className="cell-end sticky-end">
                       <Button
                         aria-label={t("payDetailsOf", { name: line.employee.full_name })}
                         onClick={() => setOpen(line)}
@@ -785,11 +793,19 @@ export function PayrollRunPage() {
     },
   });
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["payroll"] });
+  const [bonusIds, setBonusIds] = useState<string[] | null>(null);
+  const bonusTypes = useBonusTypes(true, on && mayProcess);
   const calculate = useMutation({
-    mutationFn: () =>
-      call(payrollRunsCalculate({ path: { run_id: id } })).then((r) => as<PayRun>(r)),
+    mutationFn: (ids: string[] | null) =>
+      call(
+        payrollRunsCalculate({
+          path: { run_id: id },
+          ...(ids ? { body: { bonus_type_ids: ids } } : {}),
+        }),
+      ).then((r) => as<PayRun>(r)),
     onSuccess: (next) => {
       toast(next.status === "calculating" ? t("payCalculationQueued") : t("payCalculated"));
+      setBonusIds(null);
       void refresh();
     },
   });
@@ -844,7 +860,13 @@ export function PayrollRunPage() {
               icon={Calculator}
               busy={calculate.isPending || busy}
               disabled={busy}
-              onClick={() => calculate.mutate()}
+              onClick={() =>
+                calculate.mutate(
+                  (bonusTypes.data ?? []).some((b) => b.is_active)
+                    ? (bonusIds ?? data.bonus_type_ids ?? [])
+                    : null,
+                )
+              }
             >
               {data.status === "draft" ? t("payCalculate") : t("payRecalculate")}
             </Button>
@@ -901,6 +923,19 @@ export function PayrollRunPage() {
               : t("payNotPublished")}
         </Notice>
       ) : null}
+      {mayProcess && open ? (
+        <RunBonuses
+          chosen={bonusIds ?? data.bonus_type_ids ?? []}
+          onChange={setBonusIds}
+          disabled={busy || calculate.isPending}
+        />
+      ) : (
+        <RunBonusNote
+          names={(bonusTypes.data ?? [])
+            .filter((b) => (data.bonus_type_ids ?? []).includes(b.id))
+            .map((b) => b.name)}
+        />
+      )}
       {data.status === "calculated" || data.status === "finalized" ? (
         <div className="stat-row pay-stat-row">
           <Figure label={t("payPeople")} value={data.employee_count} />
@@ -936,6 +971,9 @@ export function PayrollRunPage() {
           },
         ]}
       />
+      {data.status === "finalized" && can(me, "payroll.payment_file.export") ? (
+        <PaymentFilesSection runId={data.id} />
+      ) : null}
       <FinalizeDialog run={data} open={finalizing} onClose={() => setFinalizing(false)} />
       <ConfirmDialog
         open={discarding}

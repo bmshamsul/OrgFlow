@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Route, Routes, useLocation } from "react-router";
 
 import { Layout } from "./components/Layout";
+import { FormFocus } from "./components/formFocus";
 import { ToastProvider } from "./components/Toast";
 import { Loading } from "./components/ui";
 import { can } from "./permissions";
@@ -358,6 +359,7 @@ function AppRoutes() {
 export function App() {
   return (
     <ToastProvider>
+      <FormFocus />
       <AppRoutes />
     </ToastProvider>
   );

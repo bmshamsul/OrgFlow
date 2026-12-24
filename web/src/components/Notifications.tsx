@@ -165,7 +165,15 @@ export function NotificationBell() {
   const label = count > 0 ? t("notificationsUnread", { count }) : t("notifications");
   const rows = panelOrder(latest.data?.results ?? []);
   return (
-    <div className="bell" ref={box}>
+    <div
+      className="bell"
+      ref={box}
+      onBlur={(event) => {
+        // Tabbing out of the bell and its panel closes the panel (the pointer case is handled above).
+        const next = event.relatedTarget as Node | null;
+        if (open && next && !box.current?.contains(next)) setOpen(false);
+      }}
+    >
       <button
         ref={trigger}
         type="button"

@@ -70,7 +70,7 @@ Rules not listed here have not been decided. Do not infer them.
 | BR-54 | A payroll run is reproducible: it stores the inputs and salary structure snapshot used, so later changes do not alter past payslips. | ASSUMPTION |
 | BR-55 | Finalized payroll runs are immutable; corrections are made through adjustment entries in a later run or a reversal, not by editing. | ASSUMPTION |
 | BR-56 | Only holders of payroll permissions see payroll data; an employee sees only their own payslips. | SPEC (sensitive data) + ASSUMPTION |
-| BR-57 | Tax and statutory calculations are out of scope (future). | SPEC |
+| BR-57 | Tax and statutory items (income tax, provident fund, gratuity, bonuses) are configured by HR; nothing statutory is fixed in code, every switch is off by default and the shipped values are common Bangladesh figures marked "to confirm" (PO decision 2026-12-24; `docs/planning/phase-3-implementation-plan.md` section 10). | SPEC |
 
 ## Approvals
 | ID | Rule | Tag |

@@ -3,7 +3,15 @@
 import { tasksUpdate } from "@orgflow/api-client";
 import { router } from "expo-router";
 import { useRef, useState, type ComponentRef } from "react";
-import { Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent } from "react-native";
+import {
+  FlatList,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+  type LayoutChangeEvent,
+} from "react-native";
 
 import { call, errorText, type Outcome } from "../admin/api";
 import { longDay } from "../format";
@@ -14,26 +22,37 @@ import { statusLabel } from "./Bits";
 import type { Page, Task } from "./model";
 
 export const BOARD_STATUSES = ["todo", "in_progress", "blocked", "done"] as const;
-export const BOARD_CAP = 500;
+export const BOARD_PAGE = 50;
 
-export type BoardData = { tasks: Task[]; count: number };
+export type BoardColumn = { tasks: Task[]; count: number; page: number };
+export type BoardData = { columns: Record<string, BoardColumn> };
+export type LoadColumn = (
+  status: string,
+  page: number,
+  size: number,
+) => Promise<Outcome<Page<Task>>>;
 
-/** Reads every page (100 a page) up to the cap. A failed page fails the whole read. */
-export async function loadAllTasks(
-  load: (page: number, size: number) => Promise<Outcome<Page<Task>>>,
+/** First page (50 cards) of every column; the counts in the headers are the server's totals. */
+export async function loadBoardColumns(
+  statuses: readonly string[],
+  load: LoadColumn,
 ): Promise<Outcome<BoardData>> {
-  const size = 100;
-  const tasks: Task[] = [];
-  let count = 0;
-  for (let page = 1; tasks.length < BOARD_CAP; page += 1) {
-    const got = await load(page, size);
-    if (!got.ok) return got;
-    count = got.data.count;
-    tasks.push(...got.data.results);
-    if (got.data.results.length < size || tasks.length >= count) break;
+  const got = await Promise.all(statuses.map((status) => load(status, 1, BOARD_PAGE)));
+  const columns: Record<string, BoardColumn> = {};
+  for (const [at, status] of statuses.entries()) {
+    const one = got[at]!;
+    if (!one.ok) return one;
+    columns[status] = {
+      tasks: one.data.results.filter((task) => task.status === status),
+      count: one.data.count,
+      page: 1,
+    };
   }
-  return { ok: true, data: { tasks: tasks.slice(0, BOARD_CAP), count } };
+  return { ok: true, data: { columns } };
 }
+
+export const boardTotal = (data: BoardData): number =>
+  Object.values(data.columns).reduce((sum, column) => sum + column.count, 0);
 
 export type LayoutMode = "list" | "board";
 
@@ -60,20 +79,71 @@ export function TaskBoard({
   data,
   showCancelled,
   onChanged,
+  loadColumn,
 }: {
   data: BoardData;
   showCancelled: boolean;
   onChanged: () => void;
+  loadColumn: LoadColumn;
 }) {
-  const theme = useTheme();
   const statuses: string[] = showCancelled ? [...BOARD_STATUSES, "cancelled"] : [...BOARD_STATUSES];
   const [moved, setMoved] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [moving, setMoving] = useState<Task | null>(null);
   const [index, setIndex] = useState(0);
   const [width, setWidth] = useState(0);
+  const [columns, setColumns] = useState(data.columns);
+  const [loadingMore, setLoadingMore] = useState<string | null>(null);
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
-  const tasks = data.tasks.map((task) => ({ ...task, status: moved[task.id] ?? task.status }));
+  const { height } = useWindowDimensions();
+  // A fresh read of the board (after a move or a filter) replaces what was loaded; a card that
+  // moved stays where it was put until the read shows it there.
+  const [seen, setSeen] = useState(data);
+  if (seen !== data) {
+    setSeen(data);
+    setColumns(data.columns);
+  }
+  const loaded = Object.values(columns).flatMap((column) => column.tasks);
+  const tasks = loaded.map((task) => ({ ...task, status: moved[task.id] ?? task.status }));
+  // Header totals are the server's; a card that moved changes both columns by one.
+  const countOf = (status: string): number => {
+    let count = columns[status]?.count ?? 0;
+    for (const task of loaded) {
+      const now = moved[task.id];
+      if (!now || now === task.status) continue;
+      if (task.status === status) count -= 1;
+      if (now === status) count += 1;
+    }
+    return Math.max(0, count);
+  };
+
+  async function more(status: string) {
+    const column = columns[status];
+    if (!column || loadingMore) return;
+    setLoadingMore(status);
+    setError("");
+    const got = await loadColumn(status, column.page + 1, BOARD_PAGE);
+    setLoadingMore(null);
+    if (!got.ok) {
+      setError(errorText(got));
+      return;
+    }
+    setColumns((all) => {
+      const have = all[status] ?? { tasks: [], count: 0, page: 0 };
+      const known = new Set(have.tasks.map((task) => task.id));
+      const added = got.data.results.filter(
+        (task) => task.status === status && !known.has(task.id),
+      );
+      return {
+        ...all,
+        [status]: {
+          tasks: [...have.tasks, ...added],
+          count: got.data.count,
+          page: column.page + 1,
+        },
+      };
+    });
+  }
 
   async function move(task: Task, status: string) {
     if (!task.can_progress || task.status === status) return;
@@ -102,7 +172,7 @@ export function TaskBoard({
         onChange={(key) => show(Math.max(0, statuses.indexOf(key)))}
         segments={statuses.map((key) => ({
           key,
-          label: `${statusLabel(key)} ${tasks.filter((task) => task.status === key).length}`,
+          label: `${statusLabel(key)} ${countOf(key)}`,
           testID: `board-switch-${key}`,
         }))}
       />
@@ -120,6 +190,7 @@ export function TaskBoard({
       >
         {statuses.map((status) => {
           const cards = tasks.filter((task) => task.status === status);
+          const left = countOf(status) - cards.length;
           return (
             <View
               key={status}
@@ -127,71 +198,54 @@ export function TaskBoard({
               testID={`board-column-${status}`}
             >
               <Txt variant="sectionTitle" accessibilityRole="header">
-                {`${statusLabel(status)} (${cards.length})`}
+                {`${statusLabel(status)} (${countOf(status)})`}
               </Txt>
               {cards.length === 0 ? (
                 <Txt tone="secondary">{t("tskBoardEmpty")}</Txt>
               ) : (
-                cards.map((task) => (
-                  <View
-                    key={task.id}
-                    style={[
-                      styles.card,
-                      { borderColor: theme.border, backgroundColor: theme.surface },
-                    ]}
-                    testID={`board-card-${task.id}`}
-                  >
-                    <Pressable
-                      accessibilityRole="link"
-                      onPress={() =>
+                <FlatList
+                  data={cards}
+                  keyExtractor={(task) => task.id}
+                  style={{ maxHeight: Math.max(320, Math.round(height * 0.65)) }}
+                  contentContainerStyle={styles.cards}
+                  nestedScrollEnabled
+                  initialNumToRender={8}
+                  windowSize={5}
+                  onEndReachedThreshold={0.5}
+                  onEndReached={() => {
+                    if (left > 0) void more(status);
+                  }}
+                  testID={`board-list-${status}`}
+                  renderItem={({ item: task }) => (
+                    <Card
+                      task={task}
+                      onOpen={() =>
                         router.push({ pathname: "/task/[id]", params: { id: task.id } })
                       }
-                      testID={`board-open-${task.id}`}
-                    >
-                      <Txt variant="body" tone="primary">
-                        {task.title}
-                      </Txt>
-                    </Pressable>
-                    <View style={styles.meta}>
-                      <Txt variant="caption">{t(`priority.${task.priority}` as MessageKey)}</Txt>
-                      {task.due_on ? (
-                        <Txt variant="caption" tone={task.is_overdue ? "danger" : "secondary"}>
-                          {`${task.is_overdue ? `${t("tskOverdue")}: ` : ""}${longDay(task.due_on) ?? task.due_on}`}
-                        </Txt>
-                      ) : null}
-                      {task.context ? (
-                        <Txt variant="caption" tone="secondary">
-                          {task.context.label}
-                        </Txt>
-                      ) : null}
-                    </View>
-                    {task.assignee ? (
-                      <View style={styles.meta}>
-                        <Avatar name={task.assignee.full_name} id={task.assignee.id} size={24} />
-                        <Txt variant="caption">{task.assignee.full_name}</Txt>
-                      </View>
-                    ) : null}
-                    {task.can_progress ? (
+                      onMove={() => setMoving(task)}
+                    />
+                  )}
+                  ListFooterComponent={
+                    left > 0 ? (
                       <Button
-                        label={t("tskMoveTo")}
+                        label={
+                          loadingMore === status
+                            ? t("loading")
+                            : t("tskBoardMore", { label: statusLabel(status), left })
+                        }
                         kind="outlined"
-                        fullWidth={false}
-                        onPress={() => setMoving(task)}
-                        testID={`board-move-${task.id}`}
+                        disabled={loadingMore !== null}
+                        onPress={() => void more(status)}
+                        testID={`board-more-${status}`}
                       />
-                    ) : null}
-                  </View>
-                ))
+                    ) : undefined
+                  }
+                />
               )}
             </View>
           );
         })}
       </ScrollView>
-      {data.count > data.tasks.length ? (
-        <Txt tone="secondary" testID="board-capped">
-          {t("tskBoardCapped", { shown: data.tasks.length, total: data.count })}
-        </Txt>
-      ) : null}
       <Picker
         visible={moving !== null}
         title={t("tskMoveTo")}
@@ -211,8 +265,53 @@ export function TaskBoard({
   );
 }
 
+function Card({ task, onOpen, onMove }: { task: Task; onOpen: () => void; onMove: () => void }) {
+  const theme = useTheme();
+  return (
+    <View
+      style={[styles.card, { borderColor: theme.border, backgroundColor: theme.surface }]}
+      testID={`board-card-${task.id}`}
+    >
+      <Pressable accessibilityRole="link" onPress={onOpen} testID={`board-open-${task.id}`}>
+        <Txt variant="body" tone="primary">
+          {task.title}
+        </Txt>
+      </Pressable>
+      <View style={styles.meta}>
+        <Txt variant="caption">{t(`priority.${task.priority}` as MessageKey)}</Txt>
+        {task.due_on ? (
+          <Txt variant="caption" tone={task.is_overdue ? "danger" : "secondary"}>
+            {`${task.is_overdue ? `${t("tskOverdue")}: ` : ""}${longDay(task.due_on) ?? task.due_on}`}
+          </Txt>
+        ) : null}
+        {task.context ? (
+          <Txt variant="caption" tone="secondary">
+            {task.context.label}
+          </Txt>
+        ) : null}
+      </View>
+      {task.assignee ? (
+        <View style={styles.meta}>
+          <Avatar name={task.assignee.full_name} id={task.assignee.id} size={24} />
+          <Txt variant="caption">{task.assignee.full_name}</Txt>
+        </View>
+      ) : null}
+      {task.can_progress ? (
+        <Button
+          label={t("tskMoveTo")}
+          kind="outlined"
+          fullWidth={false}
+          onPress={onMove}
+          testID={`board-move-${task.id}`}
+        />
+      ) : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   page: { gap: space.sm, paddingVertical: space.md, paddingHorizontal: 2 },
+  cards: { gap: space.sm },
   card: {
     borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.control,

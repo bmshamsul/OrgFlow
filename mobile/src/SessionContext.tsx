@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from "react";
 
+import { setDisplayZone } from "./admin/auditFormat";
 import { createSessionManager } from "./defaultSession";
 import type { SessionManager, SessionState } from "./session";
 
@@ -23,6 +24,13 @@ export function SessionProvider({
   useEffect(() => {
     if (instance.getState().phase === "loading") void instance.start();
   }, [instance]);
+  // Times in the audit log follow the organization's zone (UI review L11).
+  const zone = useSyncExternalStore(
+    instance.subscribe,
+    () => instance.getState().me?.organization?.timezone ?? null,
+    () => null,
+  );
+  useEffect(() => setDisplayZone(zone), [zone]);
   return <Context.Provider value={instance}>{children}</Context.Provider>;
 }
 

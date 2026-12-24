@@ -1,7 +1,7 @@
+import { useQueryPage, useQueryState } from "../queryState";
 import { notificationsList } from "@orgflow/api-client";
 import { useQuery } from "@tanstack/react-query";
 import { Bell, BellRing, CheckCheck } from "lucide-react";
-import { useState } from "react";
 
 import { call } from "../api";
 import { useSession } from "../session";
@@ -43,8 +43,8 @@ function PushStatus() {
 }
 
 export function NotificationsPage() {
-  const [filter, setFilter] = useState("all");
-  const [page, setPage] = useState(1);
+  const [filter, setFilter] = useQueryState("filter", "all");
+  const [page, setPage] = useQueryPage();
   const { readAll } = useNotificationActions();
   const list = useQuery({
     queryKey: ["notifications", "page", { filter, page }],

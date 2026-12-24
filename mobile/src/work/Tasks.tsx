@@ -19,6 +19,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Share, StyleSheet, View } from "react-native";
 
+import { useParamFlag, useParamSearch, useParamState } from "../paramState";
 import { call, errorText, fieldErrors, useLoad } from "../admin/api";
 import { FileInput } from "../hr/FileInput";
 import { AttachmentRow } from "../leave/Attachments";
@@ -58,7 +59,15 @@ import {
 } from "./api";
 import { WorkStatus, statusLabel, usePageFeed, useSettled } from "./Bits";
 import { RichTextEditor } from "./RichTextEditor";
-import { LayoutToggle, TaskBoard, loadAllTasks, type LayoutMode } from "./TaskBoard";
+import {
+  BOARD_STATUSES,
+  LayoutToggle,
+  TaskBoard,
+  boardTotal,
+  loadBoardColumns,
+  type LayoutMode,
+  type LoadColumn,
+} from "./TaskBoard";
 import {
   PRIORITIES,
   TASK_STATUSES,
@@ -124,9 +133,9 @@ function TaskRows({ rows, onDone }: { rows: Task[]; onDone: () => void }) {
 }
 
 export function MyTasks({ lists }: { lists: boolean }) {
-  const [view, setView] = useState("today");
+  const [view, setView] = useParamState("view", "today");
   const [listId, setListId] = useState<string | null>(null);
-  const [q, setQ] = useState("");
+  const [q, setQ] = useParamSearch("q");
   const [title, setTitle] = useState("");
   const [due, setDue] = useState("");
   const [busy, setBusy] = useState(false);
@@ -145,8 +154,10 @@ export function MyTasks({ lists }: { lists: boolean }) {
     PAGE_SIZE,
     mode === "list",
   );
+  const loadColumn = (status: string, page: number, size: number) =>
+    loadMyTasks(effective, page, listId, q, size, status);
   const board = useLoad(
-    () => loadAllTasks((page, size) => loadMyTasks(effective, page, listId, q, size)),
+    () => loadBoardColumns(BOARD_STATUSES, loadColumn),
     `board|${effective}|${listId}|${q}`,
     mode === "board",
   );
@@ -209,7 +220,7 @@ export function MyTasks({ lists }: { lists: boolean }) {
         <Button
           label={t("tskAdd")}
           busy={busy}
-          disabled={!title.trim()}
+          missing={!title.trim() ? t("missingTitle") : null}
           onPress={() => void add()}
           testID="task-quick-add"
         />
@@ -273,7 +284,7 @@ export function MyTasks({ lists }: { lists: boolean }) {
           <Button
             label={t("tskNewList")}
             kind="outlined"
-            disabled={!newList.trim()}
+            missing={!newList.trim() ? t("missingName") : null}
             onPress={() => void createList()}
             testID="task-list-create"
           />
@@ -312,11 +323,16 @@ export function MyTasks({ lists }: { lists: boolean }) {
               <ErrorText>{t("loadFailed")}</ErrorText>
               <Button label={t("retry")} kind="outlined" onPress={board.reload} />
             </View>
-          ) : (board.data?.tasks.length ?? 0) === 0 ? (
+          ) : (board.data ? boardTotal(board.data) : 0) === 0 ? (
             <EmptyState icon={ListChecks} title={t("workNothingHere")} testID="tasks-empty" />
           ) : (
             <View style={styles.pad}>
-              <TaskBoard data={board.data!} showCancelled={false} onChanged={refresh} />
+              <TaskBoard
+                data={board.data!}
+                showCancelled={false}
+                onChanged={refresh}
+                loadColumn={loadColumn}
+              />
             </View>
           )
         ) : feed.loading ? (
@@ -407,8 +423,8 @@ export function MyTasks({ lists }: { lists: boolean }) {
 }
 
 export function TeamTasks() {
-  const [status, setStatus] = useState("");
-  const [overdue, setOverdue] = useState(false);
+  const [status, setStatus] = useParamState("status");
+  const [overdue, setOverdue] = useParamFlag("overdue");
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<LayoutMode>("list");
   const feed = usePageFeed<Task>(
@@ -417,8 +433,17 @@ export function TeamTasks() {
     PAGE_SIZE,
     mode === "list",
   );
+  // A status filter leaves only its own column with cards.
+  const loadColumn: LoadColumn = (column, page, size) =>
+    status && status !== column
+      ? Promise.resolve({ ok: true, data: { count: 0, page, page_size: size, results: [] } })
+      : loadTeamTasks(page, column, overdue, size);
   const board = useLoad(
-    () => loadAllTasks((page, size) => loadTeamTasks(page, status, overdue, size)),
+    () =>
+      loadBoardColumns(
+        status === "cancelled" ? [...BOARD_STATUSES, "cancelled"] : BOARD_STATUSES,
+        loadColumn,
+      ),
     `board|${status}|${overdue}`,
     mode === "board",
   );
@@ -469,7 +494,7 @@ export function TeamTasks() {
         {mode === "board" ? (
           board.loading && !board.data ? (
             <SkeletonRows count={3} />
-          ) : (board.data?.tasks.length ?? 0) === 0 ? (
+          ) : (board.data ? boardTotal(board.data) : 0) === 0 ? (
             <EmptyState icon={ListChecks} title={t("workNothingHere")} />
           ) : (
             <View style={styles.pad}>
@@ -477,6 +502,7 @@ export function TeamTasks() {
                 data={board.data!}
                 showCancelled={status === "cancelled"}
                 onChanged={reload}
+                loadColumn={loadColumn}
               />
             </View>
           )

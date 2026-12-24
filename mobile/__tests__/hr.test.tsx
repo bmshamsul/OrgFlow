@@ -862,16 +862,12 @@ describe("add employee with HR fields", () => {
     expect(screen.queryByTestId("hr-field-tshirt")).toBeNull();
   });
 
-  it("checks a required field with the dry run before moving on", async () => {
+  it("asks for a required field before moving on, without calling the server", async () => {
     await open();
     await fillName();
     await fireEvent.press(screen.getByTestId("step-next"));
     expect(await screen.findByText("This field is required.")).toBeTruthy();
-    expect(fake.calls("POST", /values\/validate$/)).toHaveLength(1);
-    expect(fake.calls("POST", /values\/validate$/)[0]?.body).toEqual({
-      values: {},
-      onboarding: true,
-    });
+    expect(fake.calls("POST", /values\/validate$/)).toHaveLength(0);
     // Still on step 1, and nothing was created.
     expect(screen.getByTestId("hr-field-tshirt")).toBeTruthy();
     expect(fake.calls("POST", /^\/api\/v1\/employees$/)).toHaveLength(0);

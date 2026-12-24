@@ -14,11 +14,11 @@ Branch: `feature/orgflow-phase3-payroll` (from `main`). Nothing merges into `mai
 | Input sources: Attendance module, Excel, CSV, manual | PAY-11 to PAY-14, PAY-21 | `payroll.runs` (manual, modules), `payroll.imports` |
 | Import: mapping, validation, preview, errors, history, templates | PAY-15 to PAY-20, INT-03 | `payroll.imports`, `orgflow/common/tabular.py` |
 
-Out of scope: tax and statutory calculation (BR-57), bank files, loans and advances (DR-31), multi-currency, iOS.
+Out of scope: bank files, loans and advances (DR-31), multi-currency, iOS.
 
 ## 2. Rules agreed by the PO (2026-12-15)
 1. Monthly pay. One run per calendar month.
-2. No tax or statutory calculation (BR-57). `SalaryComponent.taxable` exists and nothing reads it.
+2. Tax and statutory items were out of scope here; they are delivery A of the PO decision 2026-12-24 (section 10). `SalaryComponent.taxable` now marks income that counts for income tax.
 3. Unpaid leave reduces salary (DR-32 answered yes).
 4. Input precedence manual > import > OrgFlow modules (DR-37); every override is visible in the run.
 5. Payroll currency is the organization's base currency.
@@ -120,3 +120,31 @@ Every write is audited: `payroll_component.*`, `payroll_structure.*`, `employee_
 - Jobs: a run marked `calculating` whose job ended (failed, skipped, recovered) returns to `draft` through a periodic task (`payroll.reconcile_runs`, every 10 minutes) and when someone calculates or discards it. The month is locked before its run everywhere; a change made while a background calculation runs marks the run stale.
 - Data: a scoped viewer sees only the skipped people their scope reaches; the run list uses grouped queries; pay inputs are masked in the audit log; the adjustment note says the employee sees it; a PDF value is at most 230 points wide.
 - Clients: the Pay tab of a profile shows with the salary right or the payslip right on both clients; the current month follows the organization's time zone.
+
+## 10. Statutory items, delivery A (PO decision 2026-12-24 06:30)
+
+Built on `feature/orgflow-statutory-pay`: configurable income tax, provident fund, gratuity and bonuses. Nothing statutory is fixed in code;
+every switch is off by default; the shipped values (`payroll/defaults.py`) are common Bangladesh figures and are all **to confirm**.
+
+- **Code.** `statutory.py` (pure arithmetic), `statutory_config.py` (settings, tax years, bonus types, declarations, resolution into the
+  snapshot, ledger, gratuity), `defaults.py` and `manage.py payroll_statutory_defaults [--mark-earnings-taxable]` (idempotent). `calc.compute` stays
+  a pure function of the stored snapshot; a snapshot with no `tax`, `pf` or `bonuses` key computes exactly as before, so runs made earlier never change.
+- **Tables** (migration `payroll.0006`): `TaxYear` (slabs and exemptions as JSON), `TaxDeclaration`, `BonusType`; new `PayrollSettings` columns;
+  `PayrollRun.bonus_type_ids`; `RunLine.statutory` (tax memory, fund contributions, information lines).
+- **Income tax.** Slabs are cumulative bands (`up_to`, `rate`), the first normally the 0% threshold. Yearly tax = slab tax - rebate, at least the
+  minimum tax when any tax is due. Monthly = (yearly tax - withheld so far - paid elsewhere) / months left, never below zero, rounded half up. The
+  projection is year-to-date taxable income of **finalized** runs + this month + the full-month rate x the months left + one-off income (overtime,
+  taxable bonuses, adjustments) + declared other income. Exempt parts are per component (yearly amount / 12 and a percent of basic, the lower
+  applies). Unpaid leave and absence lower the month's taxable income. Basic is always taxable; a component counts when `taxable` is on.
+- **Provident fund.** Employee part is a deduction (`PF_EMP`); the company part is an information line (`PF_CO`, in `RunLine.statutory`, not in gross
+  or net). Eligibility counts whole months of service from the joining date (no confirmation date exists in People). Vesting is a schedule of
+  years -> percent; the ledger is the sum of finalized lines.
+- **Gratuity.** Months of basic per completed year x completed years x current basic once the minimum service is reached; shown only.
+- **Bonuses.** Chosen on the run (`bonus_type_ids`, kept for recalculation); percent of basic, percent of gross pay before adjustments, or fixed;
+  eligible after N whole months; pro rata by the months of service in the last 12; taxable on or off.
+- **Assumptions to confirm.** The deductions already in a structure (such as a "Provident fund" 10% component) are not removed: use one or the
+  other. Tax withheld in months that are calculated but not finalized is not counted. A person with no joining date gets no fund or bonus that needs
+  service (warning `no_joining_date`). Reserved item codes: INCOME_TAX, PF_EMP, PF_CO, BONUS. Overtime is always taxable.
+- **Permissions.** Settings, tax years, bonus types and declarations need `payroll.component.manage` (organization-only); the fund ledger, the
+  gratuity report and the pay-tab figures need `payroll.run.view` in scope (the person sees their own ledger). No new permission. The company
+  overview shows no individual amount.

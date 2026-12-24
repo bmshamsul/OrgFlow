@@ -1,3 +1,4 @@
+import { useQueryPage } from "../queryState";
 import {
   formsList,
   formsMySubmissionCancel,
@@ -53,7 +54,7 @@ const PAGE_SIZE = 20;
 export function FormsPage() {
   const on = useOn("forms", "submissions");
   const { me } = useSession();
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useQueryPage();
   const open = useQuery({
     enabled: on,
     queryKey: ["forms", "open"],
@@ -322,7 +323,7 @@ export function SubmissionsPage() {
   const { me } = useSession();
   const [form, setForm] = useState("");
   const [status, setStatus] = useState("");
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useQueryPage("subs.");
   const forms = useQuery({
     enabled: on && can(me, "forms.form.manage"),
     queryKey: ["forms", "all"],

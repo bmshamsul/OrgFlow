@@ -11,6 +11,7 @@ import {
 } from "react";
 
 import { ApiError, call, onApiEvent } from "./api";
+import { setDisplayZone } from "./format";
 import { setLanguage } from "./strings";
 
 export type Interruption = "update_required" | "maintenance" | null;
@@ -61,6 +62,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [queryClient]);
 
   useEffect(() => setLanguage(query.data?.organization?.language), [query.data]);
+  useEffect(() => setDisplayZone(query.data?.organization?.timezone), [query.data]);
 
   const refresh = useCallback(async () => {
     await queryClient.invalidateQueries({ queryKey: ME_KEY });

@@ -470,7 +470,7 @@ describe("template editor", () => {
     });
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     expect(await within(dialog).findByText("Choose the document type.")).toBeTruthy();
-    fireEvent.focus(within(dialog).getByRole("combobox", { name: "Document type (task 2)" }));
+    fireEvent.click(within(dialog).getByRole("combobox", { name: "Document type (task 2)" }));
     fireEvent.click(await screen.findByRole("option", { name: "Signed employment contract" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(posted).toHaveLength(1));

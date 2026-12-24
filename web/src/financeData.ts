@@ -321,21 +321,19 @@ export function barWidth(part: string | number | null | undefined, whole: string
   return Math.max(0, Math.min(100, (Number(part ?? 0) / total) * 100));
 }
 
-/** Today (YYYY-MM-DD) in the organization's time zone, not the browser's. */
-export function todayIn(zone?: string, now: Date = new Date()): string {
-  try {
-    return new Intl.DateTimeFormat("en-CA", {
-      timeZone: zone || undefined,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).format(now);
-  } catch {
-    return now.toISOString().slice(0, 10);
-  }
-}
+export { todayIn } from "./orgDate";
+import { todayIn } from "./orgDate";
 
 export function useToday(): string {
   const { me } = useSession();
   return todayIn(me?.organization?.timezone);
+}
+
+/** Like useToday, but usable by shared widgets rendered outside a session (the viewer's zone then). */
+export function useTodayOrLocal(): string {
+  try {
+    return useToday();
+  } catch {
+    return todayIn(undefined);
+  }
 }

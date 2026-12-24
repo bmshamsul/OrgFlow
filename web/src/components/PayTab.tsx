@@ -1,3 +1,4 @@
+import { orgToday } from "../orgDate";
 import {
   payrollEmployeePayslips,
   payrollEmployeeSalaryAssign,
@@ -28,6 +29,8 @@ import {
 } from "./ui";
 import { downloadFrom } from "./LeaveBits";
 import { ChangeCompare } from "../pages/PayrollSalaryChanges";
+import { PaymentMethodCard } from "./PaymentMethodCard";
+import { GratuityCard, PfBalanceCard, TaxDeclarationCard } from "./PayStatutory";
 import { formatDate } from "../format";
 import {
   as,
@@ -46,15 +49,14 @@ import { t } from "../strings";
 
 type OverrideForm = { component_id: string; value: string };
 
-const today = () => new Date().toISOString().slice(0, 10);
-
 function SalaryForm({ employee, onClose }: { employee: Employee; onClose: () => void }) {
+  const { me } = useSession();
   const toast = useToast();
   const queryClient = useQueryClient();
   const structures = usePayStructures(false);
   const [structureId, setStructureId] = useState("");
   const [basic, setBasic] = useState("");
-  const [from, setFrom] = useState(today());
+  const [from, setFrom] = useState(orgToday(me));
   const [reason, setReason] = useState("");
   const [overrides, setOverrides] = useState<OverrideForm[]>([]);
   const structure = (structures.data ?? []).find((s) => s.id === structureId);
@@ -256,6 +258,7 @@ export function PayTab({ employee, active }: { employee: Employee; active: boole
   const [assigning, setAssigning] = useState(false);
   const structuresOn = usePayrollOn("structures");
   const payslipsOn = usePayrollOn("payslips");
+  const runsOn = usePayrollOn("runs");
   const seesSalary = structuresOn && canFor(me, "payroll.salary.view", employee.id);
   // Nobody asks for a change to their own salary (the server answers 403 OWN_SALARY).
   const mayManage =
@@ -348,6 +351,7 @@ export function PayTab({ employee, active }: { employee: Employee; active: boole
           )}
         </SectionCard>
       ) : null}
+      {structuresOn ? <PaymentMethodCard employee={employee} active={active} /> : null}
       {rows.length > 0 ? (
         <SectionCard title={t("paySalaryHistory")} flush>
           <TableWrap label={t("paySalaryHistory")}>
@@ -420,6 +424,15 @@ export function PayTab({ employee, active }: { employee: Employee; active: boole
             </table>
           </TableWrap>
         </SectionCard>
+      ) : null}
+      {active && structuresOn && canFor(me, "payroll.component.manage", employee.id) ? (
+        <TaxDeclarationCard employeeId={employee.id} />
+      ) : null}
+      {active && runsOn && canFor(me, "payroll.run.view", employee.id) ? (
+        <>
+          <PfBalanceCard employeeId={employee.id} />
+          <GratuityCard employeeId={employee.id} />
+        </>
       ) : null}
       <Modal open={assigning} wide title={t("payAssignSalary")} onClose={() => setAssigning(false)}>
         {assigning ? <SalaryForm employee={employee} onClose={() => setAssigning(false)} /> : null}

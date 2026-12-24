@@ -1,3 +1,5 @@
+import { useQueryPage, useQueryState } from "../queryState";
+import { orgYear } from "../orgDate";
 import { requisitionsList, requisitionsReportSummary } from "@orgflow/api-client";
 import { useQuery } from "@tanstack/react-query";
 import { ClipboardList, FileBarChart } from "lucide-react";
@@ -38,10 +40,10 @@ const PAGE_SIZE = 25;
 export function TeamRequisitions() {
   const on = useOn("requisitions", "requests");
   const { me } = useSession();
-  const [status, setStatus] = useState("");
-  const [type, setType] = useState("");
-  const [department, setDepartment] = useState("");
-  const [page, setPage] = useState(1);
+  const [status, setStatus] = useQueryState("status", "");
+  const [type, setType] = useQueryState("type", "");
+  const [department, setDepartment] = useQueryState("department", "");
+  const [page, setPage] = useQueryPage();
   const departments = useDepartments();
   const types = useRequisitionTypes(true, on);
   const list = useQuery({
@@ -140,7 +142,7 @@ type ReportRows = {
 export function RequisitionReport() {
   const on = useOn("requisitions", "reports");
   const { me } = useSession();
-  const year = new Date().getFullYear();
+  const year = orgYear(me);
   const [from, setFrom] = useState(`${year}-01-01`);
   const [to, setTo] = useState(`${year}-12-31`);
   const [group, setGroup] = useState<(typeof GROUPS)[number]>("type");

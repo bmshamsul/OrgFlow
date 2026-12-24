@@ -844,11 +844,19 @@ export function Layout() {
       <aside className="sidebar" id="sidebar" ref={sidebarRef}>
         <div className="sidebar-brand">
           <img src={markImage} alt="" width={32} height={32} className="sidebar-mark" />
-          <img src={wordmark} alt={t("appName")} className="sidebar-wordmark wordmark-light" />
+          <img
+            src={wordmark}
+            alt={t("appName")}
+            width={900}
+            height={221}
+            className="sidebar-wordmark wordmark-light"
+          />
           <img
             src={wordmarkDark}
             alt=""
             aria-hidden="true"
+            width={900}
+            height={221}
             className="sidebar-wordmark wordmark-dark"
           />
           <button

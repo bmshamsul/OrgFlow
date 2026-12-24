@@ -8,6 +8,7 @@ import { jobStrings } from "./strings.jobs";
 import { printingStrings } from "./strings.printing";
 import { leaveStrings } from "./strings.leave";
 import { viewerStrings } from "./strings.viewer";
+import { paymentFileStrings } from "./strings.payfile";
 import { payrollStrings } from "./strings.payroll";
 import { financeStrings } from "./strings.finance";
 import { salesStrings } from "./strings.sales";
@@ -286,7 +287,7 @@ const en = {
     "The employee stays in the directory as inactive and can be reactivated later.",
   replacementManagerBody: "This employee has direct reports. Choose who they report to instead.",
   // organization
-  organizationDescription: "Your organization's profile and the settings every module shares.",
+  organizationDescription: "Your organization’s profile and the settings every module shares.",
   profileHelp: "How your organization appears to the people who use OrgFlow.",
   settingsHelp: "Regional and calendar settings used across the installation.",
   organizationSaved: "Organization saved",
@@ -483,14 +484,15 @@ const en = {
   "error.PERMISSION_DENIED": "You do not have permission to do this.",
   "error.NOT_FOUND": "Not found, or not available to you.",
   "error.CONFLICT": "This conflicts with existing data.",
-  "error.STATE_INVALID": "This is not possible in the record's current state.",
+  "error.STATE_INVALID": "This is not possible in the record’s current state.",
   "error.DEPENDENCY_VIOLATION": "Other records depend on this one.",
   "error.MODULE_DISABLED": "This module is turned off for your organization.",
   "error.FEATURE_DISABLED": "This feature is turned off for your organization.",
   "error.RATE_LIMITED": "Too many requests. Try again later.",
   "error.CSRF_FAILED": "Your page is out of date. Reload and try again.",
   "error.INVALID_FILTER": "The search filters are not valid.",
-  "error.INTERNAL_ERROR": "Something went wrong on the server. Try again.",
+  "error.INTERNAL_ERROR":
+    "Something went wrong on the server. Try again; if it keeps failing, tell your administrator.",
   "error.INVALID_CREDENTIALS": "The email or password is not correct.",
   "error.NOT_AUTHENTICATED": "Your session has ended. Sign in again.",
   "error.TOKEN_EXPIRED": "Your session has ended. Sign in again.",
@@ -503,7 +505,7 @@ const en = {
   "error.NOT_ACCEPTABLE": "This action is not available.",
   "error.UNSUPPORTED_MEDIA_TYPE": "This action is not available.",
   "error.NETWORK": "The server cannot be reached. Check your connection.",
-  "error.UNKNOWN": "Something went wrong. Try again.",
+  "error.UNKNOWN": "Something went wrong. Try again; if it keeps failing, tell your administrator.",
   ...more,
   ...leaveStrings,
   ...hrStrings,
@@ -511,6 +513,7 @@ const en = {
   ...jobStrings,
   ...printingStrings,
   ...payrollStrings,
+  ...paymentFileStrings,
   ...workStrings,
   ...financeStrings,
   ...salesStrings,

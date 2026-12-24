@@ -24,6 +24,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useRef, useState } from "react";
 import { Share, StyleSheet, View } from "react-native";
 
+import { useParamState } from "../paramState";
 import { call, errorText, fieldErrors, useLoad } from "../admin/api";
 import { useSession } from "../SessionContext";
 import { AttachmentRow } from "../leave/Attachments";
@@ -182,7 +183,7 @@ function Feed({
 }
 
 export function MyRequisitions() {
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useParamState("status");
   const feed = usePageFeed<Requisition>(
     (page) => loadMyRequisitions(page, status),
     status,
@@ -213,7 +214,7 @@ export function MyRequisitions() {
 }
 
 export function TeamRequisitions() {
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useParamState("status");
   const feed = usePageFeed<Requisition>(
     (page) => loadTeamRequisitions(page, status),
     status,
@@ -424,14 +425,16 @@ export function RequisitionForm() {
       <Button
         label={t("reqSend")}
         busy={busy}
-        disabled={!kind || uploading}
+        missing={!kind ? t("missingKind") : null}
+        disabled={uploading}
         onPress={() => void save(true)}
         testID="requisition-send"
       />
       <Button
         label={t("reqSaveDraft")}
         kind="outlined"
-        disabled={!kind || busy || uploading}
+        missing={!kind ? t("missingKind") : null}
+        disabled={busy || uploading}
         onPress={() => void save(false)}
         testID="requisition-save"
       />

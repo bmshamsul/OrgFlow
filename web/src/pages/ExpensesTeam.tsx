@@ -1,3 +1,4 @@
+import { useQueryPage, useQuerySearch, useQueryState } from "../queryState";
 import {
   financeExpensesList,
   financeReimbursementsList,
@@ -49,12 +50,12 @@ const PAGE_SIZE = 20;
 export function TeamExpenses() {
   const on = useFinanceOn("expenses");
   const { me } = useSession();
-  const [status, setStatus] = useState("");
-  const [department, setDepartment] = useState("");
-  const [branch, setBranch] = useState("");
+  const [status, setStatus] = useQueryState("status", "");
+  const [department, setDepartment] = useQueryState("department", "");
+  const [branch, setBranch] = useQueryState("branch", "");
   const [over, setOver] = useState(false);
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
+  const [search, setSearch] = useQuerySearch("q");
+  const [page, setPage] = useQueryPage();
   const allowed = on && can(me, "finance.expense.view");
   const departments = useDepartments(false, allowed);
   const branches = useBranches(false, allowed);
@@ -169,7 +170,7 @@ function daysSince(value: string | null): number {
 function PayableTab() {
   const money = useMoney();
   const toast = useToast();
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useQueryPage("pay.");
   const [chosen, setChosen] = useState<Record<string, Claim>>({});
   const [paying, setPaying] = useState(false);
   const list = useQuery({
@@ -284,7 +285,7 @@ function PayableTab() {
 
 function PaidTab() {
   const money = useMoney();
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useQueryPage("paid.");
   const list = useQuery({
     queryKey: ["finance", "payments", { page }],
     queryFn: () =>

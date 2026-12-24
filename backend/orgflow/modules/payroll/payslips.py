@@ -50,6 +50,7 @@ SECTIONS = (
     printing.SectionDef("details", "", movable=False, labelled=False),
     printing.SectionDef("earnings", "Earnings", can_hide=False, movable=False),
     printing.SectionDef("deductions", "Deductions", can_hide=False, movable=False),
+    printing.SectionDef("contributions", "Employer contributions (not paid out)", movable=False),
     printing.SectionDef("totals", "", can_hide=False, movable=False, labelled=False),
     printing.SectionDef("notice", NOTICE, movable=False),
 )
@@ -64,6 +65,7 @@ def draw(
     earnings: list[tuple[str, str, str]],
     deductions: list[tuple[str, str, str]],
     totals: list[tuple[str, str, bool]],
+    contributions: list[tuple[str, str, str]] | None = None,
 ) -> None:
     """The body of a payslip below the letterhead (shared by real payslips and the preview)."""
     blocks = printing.blocks
@@ -98,6 +100,10 @@ def draw(
 
         return draw_items
 
+    def contributions_part(f: Flow, label: str) -> None:
+        if contributions:  # drawn only when the company adds something (the fund's company part)
+            items(contributions)(f, label)
+
     def totals_part(f: Flow, _label: str) -> None:
         f.ensure(80)
         f.totals(totals, width=260, size=10)
@@ -114,6 +120,7 @@ def draw(
             Part("details", employee),
             Part("earnings", items(earnings), "Earnings"),
             Part("deductions", items(deductions), "Deductions"),
+            Part("contributions", contributions_part, "Employer contributions (not paid out)"),
             Part("totals", totals_part),
             Part("notice", notice, NOTICE),
         ],
@@ -146,6 +153,10 @@ def _body(line: RunLine, currency: str, month: str) -> Callable[[Flow], None]:
             ],
             earnings=rows("earning"),
             deductions=rows("deduction"),
+            contributions=[
+                (i["name"], i["basis"], _amount(Decimal(i["amount"]), currency))
+                for i in (line.statutory or {}).get("info", [])
+            ],
             totals=[
                 ("Gross pay", _amount(line.gross, currency), False),
                 ("Total deductions", _amount(line.deductions, currency), False),

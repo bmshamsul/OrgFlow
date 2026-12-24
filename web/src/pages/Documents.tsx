@@ -28,7 +28,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
 import { ApiError, call } from "../api";
@@ -72,6 +72,7 @@ import { can } from "../permissions";
 import { useSession } from "../session";
 import { t } from "../strings";
 import { NotFound } from "./Status";
+import { useQueryPage } from "../queryState";
 
 const PAGE_SIZE = 25;
 
@@ -453,6 +454,7 @@ function AccessDialog({
   const rolesAllowed = can(me, "accounts.role.view");
   const roles = useRoles(rolesAllowed);
   const [mode, setMode] = useState<"inherit" | "own">(folder.access_mode);
+  const removed = useRef<Draft | null>(null);
   const [entries, setEntries] = useState<Draft[]>(
     (folder.entries ?? []).map((e) => ({ kind: e.kind, id: e.id, name: e.name, level: e.level })),
   );
@@ -520,7 +522,14 @@ function AccessDialog({
           <ChipList
             label={t("cmAccessEntries")}
             items={entries.map((e, i) => ({ id: String(i), name: label(e) }))}
-            onRemove={(i) => setEntries((all) => all.filter((_, at) => String(at) !== i))}
+            onRemove={(i) => {
+              removed.current = entries[Number(i)] ?? null;
+              setEntries((all) => all.filter((_, at) => String(at) !== i));
+            }}
+            onRestore={() => {
+              const back = removed.current;
+              if (back) setEntries((all) => [...all, back]);
+            }}
           />
           <div className="cm-access-add">
             <SelectField
@@ -655,7 +664,7 @@ function FolderContent({ folder }: { folder: FolderDetail }) {
   const navigate = useNavigate();
   const toast = useToast();
   const refresh = useRefreshDocuments();
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useQueryPage("docs.");
   const [dialog, setDialog] = useState<"upload" | "folder" | "rename" | "access" | "delete" | null>(
     null,
   );
@@ -771,6 +780,13 @@ function FolderContent({ folder }: { folder: FolderDetail }) {
             icon={FileIcon}
             title={t("cmNoDocuments")}
             body={folder.can_upload ? t("cmNoDocumentsUpload") : undefined}
+            action={
+              folder.can_upload ? (
+                <Button kind="primary" icon={Upload} onClick={() => setDialog("upload")}>
+                  {t("cmUploadDocument")}
+                </Button>
+              ) : undefined
+            }
           />
         ) : (
           <DocumentTable rows={rows} />
@@ -912,7 +928,18 @@ export function DocumentsPage() {
               {top.isPending ? (
                 <Loading />
               ) : (top.data ?? []).length === 0 ? (
-                <EmptyState icon={Folder} title={t("cmNoFolders")} body={t("cmNoFoldersBody")} />
+                <EmptyState
+                  icon={Folder}
+                  title={t("cmNoFolders")}
+                  body={t("cmNoFoldersBody")}
+                  action={
+                    mayCreate ? (
+                      <Button kind="primary" icon={FolderPlus} onClick={() => setDialog(true)}>
+                        {t("cmNewFolder")}
+                      </Button>
+                    ) : undefined
+                  }
+                />
               ) : (
                 <ul className="doc-folders" aria-label={t("cmFolders")}>
                   {(top.data ?? []).map((f) => (

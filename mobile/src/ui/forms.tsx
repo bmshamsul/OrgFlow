@@ -1,5 +1,6 @@
 /** Form building blocks for the administration screens: picker field, phone and date fields, step
  * indicator, confirm dialog, switch row and the one-time password. Material 3, light and dark. */
+import { dayAsDate, useOrgTodayOrLocal } from "../orgDate";
 import type { LucideIcon } from "lucide-react-native";
 import { Check, ChevronDown, ChevronLeft, ChevronRight, KeyRound } from "lucide-react-native";
 import { useEffect, useEffectEvent, useMemo, useState, type ReactNode } from "react";
@@ -11,7 +12,7 @@ import { longDay } from "../format";
 import type { ReferenceData } from "@orgflow/api-client";
 import { t } from "../strings";
 import { fonts, radius, space, touch, useTheme } from "../theme";
-import { Button } from "./controls";
+import { Button, FieldLabel, useMarkDirty } from "./controls";
 import { Picker, type PickerOption } from "./Picker";
 import { Txt } from "./text";
 
@@ -24,6 +25,7 @@ export function PickerField({
   error,
   helper,
   disabled = false,
+  required = false,
   testID,
 }: {
   label: string;
@@ -33,18 +35,18 @@ export function PickerField({
   error?: string;
   helper?: string;
   disabled?: boolean;
+  required?: boolean;
   testID?: string;
 }) {
   const theme = useTheme();
   const shown = value || placeholder || t("choose");
   return (
     <View style={styles.field}>
-      <Txt variant="label" tone="secondary">
-        {label}
-      </Txt>
+      <FieldLabel label={label} required={required} />
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${value || placeholder || t("choose")}`}
+        accessibilityHint={required ? t("requiredWord") : undefined}
         accessibilityState={{ disabled }}
         disabled={disabled}
         onPress={onPress}
@@ -82,43 +84,78 @@ export function PickerField({
   );
 }
 
-/** Step indicator: numbered circles with the name of the current step. */
-export function Stepper({ step, labels }: { step: number; labels: string[] }) {
+/**
+ * Step indicator: numbered circles with the name of the current step. ``valid`` says which steps
+ * are complete (a check shows only for a reached, valid step). With ``onSelect`` the circles are
+ * buttons; the form decides which jumps are allowed (up to the first invalid step).
+ */
+export function Stepper({
+  step,
+  labels,
+  valid,
+  reached,
+  onSelect,
+}: {
+  step: number;
+  labels: string[];
+  valid?: boolean[];
+  reached?: number;
+  onSelect?: (step: number) => void;
+}) {
   const theme = useTheme();
   return (
     <View
       style={styles.stepper}
-      accessible
-      accessibilityLabel={t("stepOf", { step, total: labels.length })}
+      accessible={onSelect ? undefined : true}
+      accessibilityLabel={onSelect ? undefined : t("stepOf", { step, total: labels.length })}
       testID="stepper"
     >
       <View style={styles.stepRow}>
         {labels.map((label, index) => {
           const number = index + 1;
-          const done = number < step;
           const current = number === step;
+          const done =
+            !current &&
+            number <= (reached ?? step) &&
+            (valid ? valid[index] === true : number < step);
+          const dot = (
+            <View
+              style={[
+                styles.stepDot,
+                {
+                  backgroundColor: done || current ? theme.primary : theme.surface,
+                  borderColor: done || current ? theme.primary : theme.borderStrong,
+                },
+              ]}
+            >
+              {done ? (
+                <Check size={14} strokeWidth={2.5} color={theme.onPrimary} />
+              ) : (
+                <Txt
+                  variant="caption"
+                  style={{ color: current ? theme.onPrimary : theme.textSecondary }}
+                >
+                  {String(number)}
+                </Txt>
+              )}
+            </View>
+          );
           return (
             <View key={label} style={styles.stepItem}>
-              <View
-                style={[
-                  styles.stepDot,
-                  {
-                    backgroundColor: done || current ? theme.primary : theme.surface,
-                    borderColor: done || current ? theme.primary : theme.borderStrong,
-                  },
-                ]}
-              >
-                {done ? (
-                  <Check size={14} strokeWidth={2.5} color={theme.onPrimary} />
-                ) : (
-                  <Txt
-                    variant="caption"
-                    style={{ color: current ? theme.onPrimary : theme.textSecondary }}
-                  >
-                    {String(number)}
-                  </Txt>
-                )}
-              </View>
+              {onSelect ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`${t("stepGoTo", { step: number, name: label })}${done ? `, ${t("stepComplete")}` : ""}`}
+                  accessibilityState={{ selected: current }}
+                  hitSlop={10}
+                  onPress={() => onSelect(number)}
+                  testID={`step-dot-${number}`}
+                >
+                  {dot}
+                </Pressable>
+              ) : (
+                dot
+              )}
               {index < labels.length - 1 ? (
                 <View
                   style={[
@@ -148,6 +185,7 @@ export function ConfirmDialog({
   busy = false,
   error,
   confirmDisabled = false,
+  cancelLabel,
   onConfirm,
   onCancel,
   children,
@@ -161,6 +199,7 @@ export function ConfirmDialog({
   busy?: boolean;
   error?: string;
   confirmDisabled?: boolean;
+  cancelLabel?: string;
   onConfirm: () => void;
   onCancel: () => void;
   children?: ReactNode;
@@ -207,7 +246,7 @@ export function ConfirmDialog({
           ) : null}
           <View style={styles.dialogActions}>
             <Button
-              label={t("cancel")}
+              label={cancelLabel ?? t("cancel")}
               kind="text"
               fullWidth={false}
               onPress={onCancel}
@@ -244,6 +283,7 @@ export function SwitchRow({
   testID?: string;
 }) {
   const theme = useTheme();
+  const markDirty = useMarkDirty();
   return (
     <View style={styles.switchRow}>
       <View style={styles.boxText}>
@@ -256,7 +296,10 @@ export function SwitchRow({
       </View>
       <Switch
         value={value}
-        onValueChange={onChange}
+        onValueChange={(next) => {
+          markDirty();
+          onChange(next);
+        }}
         accessibilityLabel={label}
         testID={testID}
         trackColor={{ false: theme.borderStrong, true: theme.primary }}
@@ -335,6 +378,7 @@ export function PhoneField({
   defaultCountry,
   error,
   helper,
+  required = false,
   testID,
 }: {
   label: string;
@@ -345,6 +389,7 @@ export function PhoneField({
   defaultCountry?: string;
   error?: string;
   helper?: string;
+  required?: boolean;
   testID?: string;
 }) {
   const theme = useTheme();
@@ -400,9 +445,7 @@ export function PhoneField({
 
   return (
     <View style={styles.field}>
-      <Txt variant="label" tone="secondary">
-        {label}
-      </Txt>
+      <FieldLabel label={label} required={required} />
       <View style={styles.phoneRow}>
         <Pressable
           accessibilityRole="button"
@@ -517,6 +560,7 @@ export function DateField({
   testID?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const markDirty = useMarkDirty();
   return (
     <>
       <PickerField
@@ -543,6 +587,7 @@ export function DateField({
             onClose={() => setOpen(false)}
             onPick={(next) => {
               setOpen(false);
+              if (next !== value) markDirty();
               onChange(next);
             }}
           />
@@ -567,7 +612,7 @@ function Calendar({
 }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const today = new Date();
+  const today = dayAsDate(useOrgTodayOrLocal());
   const start = /^\d{4}-\d{2}-\d{2}$/.test(value)
     ? { y: Number(value.slice(0, 4)), m: Number(value.slice(5, 7)) - 1 }
     : { y: today.getFullYear(), m: today.getMonth() };

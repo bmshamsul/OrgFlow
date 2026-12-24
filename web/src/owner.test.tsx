@@ -107,14 +107,14 @@ describe("the built-in Owner access level", () => {
     );
     const first = renderApp("/users/u9");
     const picker = await screen.findByRole("combobox", { name: "Access level" });
-    fireEvent.focus(picker);
+    fireEvent.click(picker);
     expect(await screen.findByRole("option", { name: /Employee/ })).toBeTruthy();
     expect(screen.queryByRole("option", { name: /Owner/ })).toBeNull();
     first.unmount();
 
     server.use(meHandler(owner));
     renderApp("/users/u9");
-    fireEvent.focus(await screen.findByRole("combobox", { name: "Access level" }));
+    fireEvent.click(await screen.findByRole("combobox", { name: "Access level" }));
     expect(await screen.findByRole("option", { name: /Owner/ })).toBeTruthy();
   });
 
@@ -214,7 +214,7 @@ describe("the built-in Owner access level", () => {
     it("locks a sensitive level for someone who is not an Owner and opens it for an Owner", async () => {
       server.use(meHandler(assigner), ...common);
       const first = renderApp("/users/u9");
-      fireEvent.focus(await screen.findByRole("combobox", { name: "Access level" }));
+      fireEvent.click(await screen.findByRole("combobox", { name: "Access level" }));
       const locked = await screen.findByRole("option", { name: /Payroll Officer/ });
       expect(locked.getAttribute("aria-disabled")).toBe("true");
       expect(within(locked).getByText("Only an Owner can give this.")).toBeTruthy();
@@ -225,7 +225,7 @@ describe("the built-in Owner access level", () => {
 
       server.use(meHandler(owner));
       renderApp("/users/u9");
-      fireEvent.focus(await screen.findByRole("combobox", { name: "Access level" }));
+      fireEvent.click(await screen.findByRole("combobox", { name: "Access level" }));
       const open = await screen.findByRole("option", { name: /Payroll Officer/ });
       expect(open.getAttribute("aria-disabled")).toBeNull();
     });

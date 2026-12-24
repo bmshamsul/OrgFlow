@@ -161,6 +161,15 @@ function NumberField({
   error?: string;
   hint?: string;
 }) {
+  // The text is kept as typed ("0." must survive); the number goes up when it parses.
+  const [text, setText] = useState(Number.isFinite(value) ? String(value) : "");
+  const [seen, setSeen] = useState(value);
+  if (!Object.is(seen, value)) {
+    setSeen(value);
+    if (Number(text) !== value && !(Number.isNaN(value) && text.trim() === "")) {
+      setText(Number.isFinite(value) ? String(value) : "");
+    }
+  }
   return (
     <TextField
       label={label}
@@ -169,8 +178,12 @@ function NumberField({
       min={min}
       max={max}
       step={step}
-      value={Number.isFinite(value) ? value : ""}
-      onChange={(event) => onChange(event.target.value === "" ? NaN : Number(event.target.value))}
+      value={text}
+      onChange={(event) => {
+        setText(event.target.value);
+        const n = Number(event.target.value);
+        onChange(event.target.value.trim() === "" || Number.isNaN(n) ? NaN : n);
+      }}
       error={error}
       hint={hint}
     />

@@ -170,9 +170,17 @@ export type PayrollFake = {
   salaryChanges: Json[];
   components: Json[];
   paySettings: Json;
+  attendanceEffects: Json;
+  statutory: Json;
+  taxYears: Json[];
+  bonusTypes: Json[];
   structures: Json[];
   imports: Json[];
   employeePayslips: Json[];
+  /** The signed-in person's own payment method (numbers masked by the server). */
+  myMethod: Json;
+  /** Payment files made from the run. */
+  paymentFiles: Json[];
   fail: Map<string, Reply>;
   calls: (method: string, pattern: RegExp) => Recorded[];
 };
@@ -189,6 +197,15 @@ export function installPayroll(server: FakeServer): PayrollFake {
     salaryHistory: [],
     salaryChanges: [],
     components: [],
+    attendanceEffects: {
+      day: { basis: "basic", divisor: "fixed", fixed_days: 26 },
+      late: { method: "every_n", free: 0, every_n: 3, leftover: "carry", amount: "0.00" },
+      half_day: { enabled: true },
+      absence: { enabled: false },
+      pf_after_deductions: true,
+      gratuity_reduces: false,
+      from_leave: { built: false, reason: "Not built" },
+    },
     paySettings: {
       overtime_method: "basic_ratio",
       overtime_hours_per_month: 208,
@@ -205,9 +222,45 @@ export function installPayroll(server: FakeServer): PayrollFake {
         { id: "r2", job_title: "Accountant", rate: null, multiplier: "3.00", is_active: true },
       ],
     },
+    statutory: {
+      tax_enabled: true,
+      pf: {
+        enabled: true,
+        employee: { mode: "percent", value: "10.00" },
+        company: { mode: "fixed", value: "2500.00" },
+        eligible_months: 12,
+        vesting: [{ years: 3, percent: "50.00" }],
+      },
+      gratuity: { enabled: false, months_per_year: "1.00", min_years: 5 },
+    },
+    taxYears: [
+      {
+        id: "ty1",
+        label: "2026-27",
+        start_date: "2026-07-01",
+        end_date: "2027-06-30",
+        is_active: true,
+        slabs: [
+          { up_to: "350000.00", rate: "0.00" },
+          { up_to: null, rate: "6.00" },
+        ],
+      },
+    ],
+    bonusTypes: [
+      {
+        id: "b1",
+        name: "Eid-ul-Fitr bonus",
+        calculation: "percent_of_basic",
+        value: "100.00",
+        eligible_after_months: 3,
+        is_active: false,
+      },
+    ],
     structures: [],
     imports: [],
     employeePayslips: [],
+    myMethod: { employee: {}, current: null, history: [], pending: null, can_see_full: false },
+    paymentFiles: [],
     fail: new Map(),
     calls: (method, pattern) =>
       server.requests.filter((r) => r.method === method && pattern.test(r.path)),
@@ -232,6 +285,11 @@ export function installPayroll(server: FakeServer): PayrollFake {
 
     if (r.method === "GET") {
       if (url === "me/payslips") return { status: 200, body: page(fake.myPayslips) };
+      if (url === "me/payment-method") return { status: 200, body: fake.myMethod };
+      if (parts[0] === "runs" && parts[2] === "payment-files" && parts[4] === "download")
+        return { status: 200, body: "Wallet number,Amount\r\n01700000001,100.00\r\n" };
+      if (parts[0] === "runs" && parts[2] === "payment-files")
+        return { status: 200, body: fake.paymentFiles };
       if (parts[0] === "employees" && parts[2] === "payslips")
         return { status: 200, body: page(fake.employeePayslips) };
       if (parts[0] === "employees" && parts[2] === "salary")
@@ -266,6 +324,11 @@ export function installPayroll(server: FakeServer): PayrollFake {
           status: 200,
           body: { ...page(fake.inputs), period: { month: parts[1], status: fake.period } },
         };
+      if (url === "settings/attendance-effects")
+        return { status: 200, body: fake.attendanceEffects };
+      if (url === "settings/statutory") return { status: 200, body: fake.statutory };
+      if (url === "tax-years") return { status: 200, body: fake.taxYears };
+      if (url === "bonus-types") return { status: 200, body: fake.bonusTypes };
       if (url === "settings") return { status: 200, body: fake.paySettings };
       if (url === "components") return { status: 200, body: fake.components };
       if (parts[0] === "components") {

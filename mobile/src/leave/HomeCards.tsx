@@ -1,6 +1,7 @@
 /** Home cards: pending approvals, my leave and who is away today. Each shows only when its
  * feature is on and the user holds the permission, and loads itself (failures stay quiet: the
  * rest of Home still works). */
+import { orgToday } from "../orgDate";
 import { approvalsInbox, leaveCalendar, leaveMyBalances } from "@orgflow/api-client";
 import { ClipboardCheck, Plus } from "lucide-react-native";
 import { router, useFocusEffect } from "expo-router";
@@ -14,7 +15,7 @@ import { t } from "../strings";
 import { space } from "../theme";
 import { Button, ListGroup, ListRow, SectionCard, Skeleton, Txt } from "../ui";
 import { BalanceRows } from "./Leave";
-import { todayIso, type Balance } from "./common";
+import { type Balance } from "./common";
 
 function useRefocus(reload: () => void) {
   const seen = useRef(false);
@@ -96,7 +97,7 @@ export function MyLeaveCard() {
 export function AwayTodayCard() {
   const { me } = useSession();
   const access = leaveAccess(me);
-  const today = todayIso();
+  const today = orgToday(me);
   const loaded = useLoad(
     () => call(leaveCalendar({ query: { from: today, to: today } })),
     today,

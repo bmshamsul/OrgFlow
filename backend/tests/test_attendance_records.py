@@ -63,9 +63,9 @@ def test_check_in_and_out_store_utc_and_report_the_day(aw: AttWorld) -> None:
 def test_late_and_early_leave_follow_the_shift_and_grace(aw: AttWorld) -> None:
     aw.grant("dina", *OWN)
     client = aw.client("dina")
-    aw.at(aw.day(), "09:16")  # grace is 15 minutes
+    aw.at(aw.day(), "09:11")  # grace is 10 minutes
     assert check_in(client).json()["late"] is True
-    aw.at(aw.day(), "17:30")  # more than 15 minutes before 18:00
+    aw.at(aw.day(), "17:29")  # more than 30 minutes before 18:00
     assert check_out(client).json()["early_leave"] is True
     day = client.get(f"{V}attendance/me/today").json()["day"]
     assert day["status"] == "late" and day["early_leave"] is True
@@ -73,7 +73,7 @@ def test_late_and_early_leave_follow_the_shift_and_grace(aw: AttWorld) -> None:
 
 def test_exactly_at_the_grace_limit_is_on_time(aw: AttWorld) -> None:
     aw.grant("dina", *OWN)
-    aw.at(aw.day(), "09:15")
+    aw.at(aw.day(), "09:10")
     assert check_in(aw.client("dina")).json()["late"] is False
 
 

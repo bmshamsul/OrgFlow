@@ -1,3 +1,4 @@
+import { useQueryPage } from "../queryState";
 import {
   payrollImportTemplatesCreate,
   payrollImportTemplatesList,
@@ -556,7 +557,7 @@ export function PayrollImports() {
   const on = usePayrollOn("imports");
   const mayImport = can(me, "payroll.import.manage");
   const [batch, setBatch] = useState<PayImportBatch | null>(null);
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useQueryPage();
   const templates = useQuery({
     enabled: on && mayImport,
     queryKey: ["payroll", "templates"],

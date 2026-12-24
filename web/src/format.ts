@@ -27,19 +27,38 @@ export function formatDate(value: string | null | undefined): string {
   return new Intl.DateTimeFormat(locale(), { dateStyle: "medium" }).format(date);
 }
 
+/** Times are shown in the organization's time zone (UI review L11), set once /me is known; the
+ * browser's zone applies until then and when the organization has none. */
+let displayZone: string | undefined;
+
+export function setDisplayZone(zone: string | null | undefined): void {
+  try {
+    if (zone) new Intl.DateTimeFormat("en", { timeZone: zone });
+    displayZone = zone || undefined;
+  } catch {
+    displayZone = undefined;
+  }
+}
+
 export function formatDateTime(value: string | Date | null | undefined): string {
   if (!value || Number.isNaN(new Date(value).getTime())) return "—";
-  return new Intl.DateTimeFormat(locale(), { dateStyle: "medium", timeStyle: "short" }).format(
+  return new Intl.DateTimeFormat(locale(), {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: displayZone,
+  }).format(new Date(value));
+}
+
+export function formatTime(value: string): string {
+  return new Intl.DateTimeFormat(locale(), { timeStyle: "short", timeZone: displayZone }).format(
     new Date(value),
   );
 }
 
-export function formatTime(value: string): string {
-  return new Intl.DateTimeFormat(locale(), { timeStyle: "short" }).format(new Date(value));
-}
-
 export function formatLongDate(date: Date): string {
-  return new Intl.DateTimeFormat(locale(), { dateStyle: "full" }).format(date);
+  return new Intl.DateTimeFormat(locale(), { dateStyle: "full", timeZone: displayZone }).format(
+    date,
+  );
 }
 
 const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
@@ -63,12 +82,14 @@ export function relativeTime(value: string, now = Date.now()): string {
 /** "Today", "Yesterday" or a long date, for grouping feeds by day. */
 export function dayLabel(value: string, now = new Date()): string {
   const date = new Date(value);
-  const key = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
-  const yesterday = new Date(now);
-  yesterday.setDate(now.getDate() - 1);
+  // Days are counted in the organization's zone, the same one the times are shown in.
+  const key = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: displayZone }).format(d); // 2026-12-24
+  const yesterday = new Date(now.getTime() - 24 * 3600 * 1000);
   if (key(date) === key(now)) return t("today");
   if (key(date) === key(yesterday)) return t("yesterday");
-  return new Intl.DateTimeFormat(locale(), { dateStyle: "full" }).format(date);
+  return new Intl.DateTimeFormat(locale(), { dateStyle: "full", timeZone: displayZone }).format(
+    date,
+  );
 }
 
 export function dayKey(value: string): string {

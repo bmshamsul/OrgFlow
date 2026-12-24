@@ -1,4 +1,5 @@
 /** Small pieces shared by the Sales screens. */
+import { ConfirmDialog } from "./Dialog";
 import {
   salesInvoiceDocumentsAttach,
   salesInvoiceDocumentsRemove,
@@ -259,6 +260,7 @@ export function DocumentsPanel({
     onError: setFailed,
     onSettled: () => setBusy(false),
   });
+  const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
   const remove = useMutation({
     mutationFn: (fileId: string) => {
       if (kind === "party")
@@ -269,11 +271,27 @@ export function DocumentsPanel({
         );
       return call(salesInvoiceDocumentsRemove({ path: { invoice_id: recordId, file_id: fileId } }));
     },
-    onSuccess: refresh,
-    onError: setFailed,
+    onSuccess: () => {
+      setRemoving(null);
+      refresh();
+    },
+    onError: (error) => {
+      setRemoving(null);
+      setFailed(error);
+    },
   });
   return (
     <div className="sales-docs">
+      <ConfirmDialog
+        open={removing !== null}
+        title={t("cfmRemoveDocumentTitle", { name: removing?.name ?? "" })}
+        body={t("cfmRemoveDocumentBody")}
+        confirmLabel={t("salDocumentRemove")}
+        danger
+        busy={remove.isPending}
+        onConfirm={() => removing && remove.mutate(removing.id)}
+        onCancel={() => setRemoving(null)}
+      />
       {files.length === 0 ? (
         <p className="muted">{t("salDocumentsNone")}</p>
       ) : (
@@ -286,7 +304,7 @@ export function DocumentsPanel({
                   kind="ghost"
                   icon={Trash2}
                   busy={remove.isPending && remove.variables === file.id}
-                  onClick={() => remove.mutate(file.id)}
+                  onClick={() => setRemoving({ id: file.id, name: file.name })}
                 >
                   {t("salDocumentRemove")}
                   <span className="sr-only"> {file.name}</span>

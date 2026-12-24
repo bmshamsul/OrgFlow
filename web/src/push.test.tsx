@@ -62,4 +62,26 @@ describe("the Organization page and push", () => {
     await waitFor(() => expect(bodies).toHaveLength(1));
     expect(bodies[0]).not.toHaveProperty("push_preview");
   });
+
+  it("gives the organization's own details their autofill tokens (M4)", async () => {
+    server.use(
+      meHandler({
+        ...ADMIN,
+        permissions: Object.fromEntries(
+          ["organization.profile.view", "organization.profile.update"].map((p) => [
+            p,
+            ["organization"],
+          ]),
+        ),
+      }),
+      csrf,
+      http.get("*/api/v1/reference-data", () => HttpResponse.json(REFERENCE)),
+      http.get("*/api/v1/organization", () => HttpResponse.json(ORGANIZATION)),
+    );
+    renderApp("/organization");
+    const name = await screen.findByDisplayValue("Acme");
+    expect(name.getAttribute("autocomplete")).toBe("organization");
+    expect(screen.getByLabelText("Address").getAttribute("autocomplete")).toBe("street-address");
+    expect(screen.getByLabelText("Email").getAttribute("autocomplete")).toBe("email");
+  });
 });

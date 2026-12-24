@@ -1,6 +1,7 @@
 /** The payroll calls, each reply given the shape the server really sends (the generated client
  * types most of them as open records). */
 import {
+  payrollAttendanceEffectsGet,
   payrollComponentsList,
   payrollEmployeePayslips,
   payrollEmployeeSalaryHistory,
@@ -11,25 +12,32 @@ import {
   payrollRunLines,
   payrollRunsGet,
   payrollRunsList,
+  payrollBonusTypesList,
   payrollSettingsGet,
   payrollSalaryChangesList,
+  payrollStatutoryGet,
   payrollStructuresList,
+  payrollTaxYearsList,
 } from "@orgflow/api-client";
 
 import { call, type Outcome } from "../admin/api";
 import type {
   Adjustment,
+  AttendanceEffects,
   Component,
   ImportBatch,
   InputRow,
   Line,
   Page,
+  BonusType,
   PaySettings,
   Payslip,
   Run,
   Salary,
   SalaryChange,
+  Statutory,
   Structure,
+  TaxYear,
 } from "./model";
 
 type Settled<T> = { data?: T; error?: unknown; response?: Response };
@@ -106,6 +114,14 @@ export const loadComponents = (includeInactive = true) =>
   );
 
 export const loadPaySettings = () => payCall<PaySettings>(payrollSettingsGet());
+
+export const loadAttendanceEffects = () =>
+  payCall<AttendanceEffects>(payrollAttendanceEffectsGet());
+
+export const loadStatutory = () => payCall<Statutory>(payrollStatutoryGet());
+export const loadTaxYears = () => payCall<TaxYear[]>(payrollTaxYearsList());
+export const loadBonusTypes = () =>
+  payCall<BonusType[]>(payrollBonusTypesList({ query: { include_inactive: true } }));
 
 export const loadStructures = (includeInactive = true) =>
   payCall<Structure[]>(

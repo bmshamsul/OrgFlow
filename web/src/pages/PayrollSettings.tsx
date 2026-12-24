@@ -45,7 +45,10 @@ import {
 import { can } from "../permissions";
 import { useSession } from "../session";
 import { t } from "../strings";
+import { AttendanceEffectsPanel } from "./PayrollAttendanceEffects";
 import { OvertimePanel } from "./PayrollOvertime";
+import { BonusPanel, GratuityPanel, PfPanel, TaxPanel } from "./PayrollStatutory";
+import { BanksPanel, LayoutsPanel } from "./PayrollPaymentSetup";
 import { NotFound } from "./Status";
 
 const CALCULATIONS = [
@@ -79,7 +82,8 @@ const blankComponent: ComponentForm = {
   calculation: "fixed",
   default_amount: "",
   default_percent: "",
-  taxable: true,
+  // A new pay item starts as not taxable; payroll marks it taxable when it is (PO 2026-12-24).
+  taxable: false,
   is_active: true,
 };
 
@@ -695,6 +699,25 @@ export function PayrollSettings() {
       : []),
     ...(mayComponents
       ? [{ key: "overtime", label: t("payOvertime"), panel: <OvertimePanel /> }]
+      : []),
+    ...(mayComponents
+      ? [
+          { key: "tax", label: t("payTabTax"), panel: <TaxPanel /> },
+          { key: "pf", label: t("payTabPf"), panel: <PfPanel /> },
+          { key: "gratuity", label: t("payTabGratuity"), panel: <GratuityPanel /> },
+          { key: "bonuses", label: t("payTabBonuses"), panel: <BonusPanel /> },
+          {
+            key: "attendance-effects",
+            label: t("payTabAttendance"),
+            panel: <AttendanceEffectsPanel />,
+          },
+        ]
+      : []),
+    ...(mayComponents
+      ? [
+          { key: "banks", label: t("pfTabBanks"), panel: <BanksPanel /> },
+          { key: "payment-files", label: t("pfTabLayouts"), panel: <LayoutsPanel /> },
+        ]
       : []),
     ...(mayStructures
       ? [{ key: "structures", label: t("payStructures"), panel: <StructuresPanel /> }]

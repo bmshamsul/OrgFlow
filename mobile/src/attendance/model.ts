@@ -49,8 +49,56 @@ export type Day = {
   worked_minutes: number;
   check_in_at: string | null;
   check_out_at: string | null;
+  /** The rules: what the day was, what it means for pay and where explanations stand. These are
+   * missing from an older server. */
+  classification?: string;
+  outcome?: string;
+  late_minutes?: number;
+  early_minutes?: number;
+  needs_explanation?: string[];
+  explain_by?: string | null;
+  explanations?: DayExplanation[];
   records?: AttRecord[];
 };
+
+export type DayExplanation = {
+  id: string;
+  kind: string;
+  status: string;
+  reason: string;
+  note: string;
+  deadline: string;
+};
+
+/** Days on which the rules found something to show. */
+const PROBLEM_CLASSES = ["late", "very_late", "early_leave", "both", "absent_unapproved"];
+export const hasRuleNote = (day: Day): boolean =>
+  PROBLEM_CLASSES.includes(day.classification ?? "");
+
+export function classLabel(value: string | undefined): string {
+  return value ? t(`attClass.${value}` as MessageKey) : "";
+}
+
+export function outcomeLabel(value: string | undefined): string {
+  return value ? t(`attOutcome.${value}` as MessageKey) : "";
+}
+
+export function kindLabel(kind: string): string {
+  return t(`attKind.${kind}` as MessageKey);
+}
+
+export function explanationStatusLabel(status: string): string {
+  return t(`attExplStatus.${status}` as MessageKey);
+}
+
+export function outcomeTone(
+  outcome: string | undefined,
+): "success" | "warning" | "danger" | "neutral" {
+  if (outcome === "normal") return "success";
+  if (outcome === "late" || outcome === "pending") return "warning";
+  if (outcome === "half_day" || outcome === "absent") return "danger";
+  return "neutral";
+}
 
 export type Today = {
   date: string;
@@ -116,6 +164,7 @@ export type Assignment = {
 export type Settings = {
   web_checkin_enabled: boolean;
   late_after_minutes: number;
+  grace_minutes?: number;
   early_leave_minutes: number;
   auto_close_after_hours: number;
   default_shift_id: string | null;

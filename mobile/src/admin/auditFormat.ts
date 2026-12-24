@@ -1,6 +1,7 @@
 /** Readable audit entries: day groups, times, one sentence per entry and field changes. Mirrors the
- * helpers of web/src/format.ts (no shared package; keep the two in step). Dates use the device's
- * local time and plain getters, so no Intl support is needed on the device. */
+ * helpers of web/src/format.ts (no shared package; keep the two in step). Times are shown in the
+ * organization's time zone once it is known (UI review L11); without it, or where the device has
+ * no Intl support for the zone, the device's local time is used. */
 import type { AuditEntry } from "@orgflow/api-client";
 
 import { hasMessage, t, type MessageKey } from "../strings";
@@ -10,32 +11,90 @@ const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
 
 const two = (n: number) => String(n).padStart(2, "0");
 
+let displayZone: string | undefined;
+
+/** Set once /me is known; an unknown zone is ignored. */
+export function setDisplayZone(zone: string | null | undefined): void {
+  try {
+    if (zone) new Intl.DateTimeFormat("en", { timeZone: zone });
+    displayZone = zone || undefined;
+  } catch {
+    displayZone = undefined;
+  }
+}
+
+type Wall = { year: number; month: number; day: number; hour: number; minute: number; dow: number };
+
+/** The date and time on a wall clock in the display zone. */
+function wall(d: Date): Wall {
+  if (displayZone) {
+    try {
+      const parts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: displayZone,
+        hourCycle: "h23",
+        year: "numeric",
+        month: "numeric",
+        day: "numeric",
+        hour: "numeric",
+        minute: "numeric",
+        weekday: "short",
+      }).formatToParts(d);
+      const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+      const dow = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(get("weekday"));
+      return {
+        year: Number(get("year")),
+        month: Number(get("month")) - 1,
+        day: Number(get("day")),
+        hour: Number(get("hour")),
+        minute: Number(get("minute")),
+        dow,
+      };
+    } catch {
+      // fall through to the device's clock
+    }
+  }
+  return {
+    year: d.getFullYear(),
+    month: d.getMonth(),
+    day: d.getDate(),
+    hour: d.getHours(),
+    minute: d.getMinutes(),
+    dow: d.getDay(),
+  };
+}
+
 export function formatTime(value: string): string {
   const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? "" : `${two(d.getHours())}:${two(d.getMinutes())}`;
+  if (Number.isNaN(d.getTime())) return "";
+  const w = wall(d);
+  return `${two(w.hour)}:${two(w.minute)}`;
 }
 
 export function formatDateTime(value: string | null | undefined): string {
   if (!value) return "—";
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return "—";
-  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}, ${formatTime(value)}`;
+  const w = wall(d);
+  return `${w.day} ${MONTHS[w.month]} ${w.year}, ${formatTime(value)}`;
 }
 
+const dayOf = (d: Date) => {
+  const w = wall(d);
+  return `${w.year}-${w.month}-${w.day}`;
+};
+
 export function dayKey(value: string): string {
-  const d = new Date(value);
-  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+  return dayOf(new Date(value));
 }
 
 /** "Today", "Yesterday" or "Monday 18 Mar 2024", for grouping feeds by day. */
 export function dayLabel(value: string, now: Date = new Date()): string {
   const date = new Date(value);
-  const yesterday = new Date(now);
-  yesterday.setDate(now.getDate() - 1);
-  const key = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
-  if (key(date) === key(now)) return t("today");
-  if (key(date) === key(yesterday)) return t("yesterday");
-  return `${DAYS[date.getDay()]} ${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
+  const yesterday = new Date(now.getTime() - 24 * 3600 * 1000);
+  if (dayOf(date) === dayOf(now)) return t("today");
+  if (dayOf(date) === dayOf(yesterday)) return t("yesterday");
+  const w = wall(date);
+  return `${DAYS[w.dow]} ${w.day} ${MONTHS[w.month]} ${w.year}`;
 }
 
 /** "password_reset" as "Password reset". */

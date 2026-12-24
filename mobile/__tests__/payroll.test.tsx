@@ -266,6 +266,29 @@ describe("my payslips", () => {
     expect(screen.getByTestId("payslip-deductions")).toHaveTextContent(/5,000\.00/);
   });
 
+  it("shows the company's fund part as information, apart from the pay", async () => {
+    asUser({});
+    fake.myPayslips = [
+      payslip("2026-11", {
+        info: [
+          {
+            code: "PF_CO",
+            name: "Provident fund (company)",
+            kind: "earning",
+            amount: "2500.00",
+            basis: "Fixed 2,500.00, 50% vested, not paid out",
+          },
+        ],
+      }),
+    ];
+    await app();
+    await go("/payroll/payslips");
+    await fireEvent.press(await screen.findByTestId("payslip-2026-11"));
+    expect(await screen.findByText("Employer contributions (not paid out)")).toBeTruthy();
+    expect(screen.getByTestId("payslip-item-PF_CO")).toBeTruthy();
+    expect(screen.getByTestId("payslip-gross")).toHaveTextContent(/56,500\.00/);
+  });
+
   it("says so when there are no payslips", async () => {
     asUser({});
     fake.myPayslips = [];
@@ -863,6 +886,44 @@ describe("components and structures", () => {
     ).toBeNull();
   });
 
+  it("shows what lateness and absence cost in pay, read only", async () => {
+    await app();
+    await go("/payroll/attendance-effects");
+    expect(await screen.findByTestId("payroll-attendance-effects")).toBeTruthy();
+    expect(screen.getByText("Basic salary divided by 26 days")).toBeTruthy();
+    expect(
+      screen.getByText("Every 3 lates cost one day's pay. Left over lates carry to next month."),
+    ).toBeTruthy();
+    expect(screen.getByText("Each half day costs half of one day's pay")).toBeTruthy();
+    expect(screen.getByTestId("att-absence")).toBeTruthy();
+    expect(
+      screen.getByText("Counted on the basic left after absence and half-day charges"),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        /Salary .*30,000\.00, 26 days: one day = .*1,153\.85\. 4 lates: .*1,153\.85, 1 carried\./,
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText(/Taking lates from leave first is not built/)).toBeTruthy();
+  });
+
+  it("shows income tax, the provident fund, gratuity and bonus types, read only", async () => {
+    await app();
+    await go("/payroll/statutory");
+    expect(await screen.findByTestId("payroll-statutory")).toBeTruthy();
+    expect(await screen.findByTestId("stat-year-2026-27")).toBeTruthy();
+    expect(screen.getByText("2026-07-01 to 2027-06-30, 2 bands")).toBeTruthy();
+    expect(screen.getByText("10% of basic")).toBeTruthy();
+    expect(screen.getByText(/BDT 2,500\.00|2,500\.00/)).toBeTruthy();
+    expect(screen.getByText("Company part vested after 3 years")).toBeTruthy();
+    expect(
+      screen.getByText("1 months of basic for each year, after 5 years of service"),
+    ).toBeTruthy();
+    expect(await screen.findByTestId("stat-bonus-Eid-ul-Fitr bonus")).toBeTruthy();
+    expect(screen.getByText("100% of basic, after 3 months. Inactive")).toBeTruthy();
+    expect(screen.getByText("Change these on the web.")).toBeTruthy();
+  });
+
   it("says that rules are ignored when overtime is not paid", async () => {
     fake.paySettings = { ...(fake.paySettings as object), overtime_method: "none" };
     await app();
@@ -995,5 +1056,77 @@ describe("import history", () => {
     expect(await screen.findByTestId("imports-web-only")).toBeTruthy();
     expect(screen.getByText("november.xlsx")).toBeTruthy();
     expect(screen.getByText(/Attendance inputs, November 2026: 29 of 30 rows valid/)).toBeTruthy();
+  });
+});
+
+// --- salary payment (delivery B) ----------------------------------------------------------------
+
+describe("payment method and payment files", () => {
+  const FILE_ID = "0194c4a2-8b1e-7f00-8a3c-0000000000c1";
+
+  it("shows the person's own payment method with the numbers masked", async () => {
+    asUser({});
+    fake.myMethod = {
+      employee: {},
+      current: {
+        kind: "bank",
+        institution: { name: "Demo Bank" },
+        branch_name: "Main",
+        account_name: "Ana Silva",
+        account_number: "****1111",
+        wallet_number: "",
+        effective_from: "2026-01-01",
+      },
+      history: [],
+      pending: null,
+      can_see_full: false,
+    };
+    await app();
+    await go("/payroll/payslips");
+    expect((await screen.findByTestId("pf-account-number")).props.children).toBeTruthy();
+    expect(screen.getByText("****1111")).toBeTruthy();
+    expect(screen.getByText("Demo Bank")).toBeTruthy();
+    expect(screen.queryByTestId("pf-wallet-number")).toBeNull();
+  });
+
+  it("says so when no payment method is recorded", async () => {
+    asUser({});
+    await app();
+    await go("/payroll/payslips");
+    expect(await screen.findByTestId("pf-none")).toBeTruthy();
+  });
+
+  it("lists the payment files of a finalized run and shares one", async () => {
+    asUser({ ...OFFICER, "payroll.payment_file.export": ALL });
+    fake.runDetail = run({ status: "finalized", finalized_at: "2026-12-16T08:00:00Z", can: {} });
+    fake.paymentFiles = [
+      {
+        id: FILE_ID,
+        layout: { id: "l1", name: "bKash CSV" },
+        filename: "payment-2026-11-bkash-csv.csv",
+        included_count: 2,
+        total: "90000.50",
+        currency: "BDT",
+        excluded: [{}],
+        created_at: "2026-12-17T08:00:00Z",
+      },
+    ];
+    await app();
+    await go(`/payroll/run/${RUN_ID}`);
+    expect(await screen.findByTestId(`pf-file-${FILE_ID}`)).toBeTruthy();
+    expect(screen.getByText("2 people · BDT 90,000.50")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId(`pf-share-${FILE_ID}`));
+    await waitFor(() => expect(Sharing.shareAsync).toHaveBeenCalledTimes(1));
+    expect(fake.calls("GET", /payment-files\/[^/]+\/download$/)).toHaveLength(1);
+    expect(mockWritten.at(-1)?.uri).toContain("payment-2026-11-bkash-csv.csv");
+  });
+
+  it("shows no payment files without the export right", async () => {
+    asUser(OFFICER);
+    fake.runDetail = run({ status: "finalized", finalized_at: "2026-12-16T08:00:00Z", can: {} });
+    await app();
+    await go(`/payroll/run/${RUN_ID}`);
+    expect(await screen.findByTestId("run-month")).toBeTruthy();
+    expect(screen.queryByTestId("run-payment-files")).toBeNull();
   });
 });

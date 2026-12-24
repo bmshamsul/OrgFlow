@@ -78,6 +78,7 @@ export function OwnContact({ notify }: { notify: (message: string) => void }) {
             onChangeText={(v) => setDraft((d) => ({ ...d, personal_email: v }))}
             error={errors.personal_email}
             keyboardType="email-address"
+            autoComplete="email"
             autoCapitalize="none"
             testID="own-contact-email"
           />

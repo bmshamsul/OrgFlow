@@ -828,7 +828,9 @@ describe("quotations", () => {
     fake.quotationDetail = quotation({ status: "sent", can_edit: false });
     await app();
     await go(`/sales/quotations/edit?id=${QUOTATION_ID}`);
-    expect(await screen.findByText("This could not be loaded.")).toBeTruthy();
+    expect(
+      await screen.findByText("Could not load this. Check your connection and try again."),
+    ).toBeTruthy();
     expect(screen.queryByTestId("doc-save")).toBeNull();
   });
 });

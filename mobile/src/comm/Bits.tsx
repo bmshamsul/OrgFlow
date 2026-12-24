@@ -113,6 +113,7 @@ export function FeedList<T>({
   icon,
   empty,
   emptyBody,
+  emptyAction,
   children,
   testID,
 }: {
@@ -120,6 +121,8 @@ export function FeedList<T>({
   icon: LucideIcon;
   empty: string;
   emptyBody?: string;
+  /** The next step when the list is empty and the viewer may add to it. */
+  emptyAction?: { label: string; onPress: () => void };
   children: (rows: T[]) => ReactNode;
   testID: string;
 }) {
@@ -132,7 +135,15 @@ export function FeedList<T>({
       </View>
     );
   if (feed.rows.length === 0)
-    return <EmptyState icon={icon} title={empty} body={emptyBody} testID={`${testID}-empty`} />;
+    return (
+      <EmptyState
+        icon={icon}
+        title={empty}
+        body={emptyBody}
+        action={emptyAction}
+        testID={`${testID}-empty`}
+      />
+    );
   return (
     <>
       {children(feed.rows)}

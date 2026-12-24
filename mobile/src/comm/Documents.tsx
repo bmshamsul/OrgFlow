@@ -25,6 +25,7 @@ import {
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
+import { useParamSearch } from "../paramState";
 import { FormSheet } from "../admin/QuickCreate";
 import { call, errorText, fieldErrors, useLoad } from "../admin/api";
 import {
@@ -236,7 +237,7 @@ function FolderForm({
       <Button
         label={t("save")}
         busy={busy}
-        disabled={!name.trim()}
+        missing={!name.trim() ? t("missingName") : null}
         onPress={() => void save()}
         testID="folder-save"
       />
@@ -321,7 +322,8 @@ function UploadSheet({
         label={t("cmUploadDocument")}
         icon={Upload}
         busy={busy}
-        disabled={!file || uploading}
+        missing={!file ? t("missingFile") : null}
+        disabled={uploading}
         onPress={() => void send()}
         testID="upload-send"
       />
@@ -556,7 +558,7 @@ function SearchResults({ q }: { q: string }) {
 export function DocumentsHome() {
   const { me } = useSession();
   const access = commAccess(me);
-  const [typed, setTyped] = useState("");
+  const [typed, setTyped] = useParamSearch("q");
   const q = useSettled(typed);
   const folders = useLoad<FolderRow[]>(() => loadFolders(null), "folders:root");
   useRefreshOnFocus(folders.reload);
@@ -602,6 +604,11 @@ export function DocumentsHome() {
               title={t("cmNoFolders")}
               body={t("cmNoFoldersBody")}
               testID="folders-empty"
+              action={
+                access.folderCreate
+                  ? { label: t("cmNewFolder"), onPress: () => setCreating(true) }
+                  : undefined
+              }
             />
           ) : (
             <ListGroup>
@@ -763,6 +770,11 @@ export function FolderScreen() {
             icon={FileIcon}
             empty={t("cmNoDocuments")}
             emptyBody={f.can_upload ? t("cmNoDocumentsUpload") : undefined}
+            emptyAction={
+              f.can_upload
+                ? { label: t("cmUploadDocument"), onPress: () => setSheet("upload") }
+                : undefined
+            }
             testID="folder-documents"
           >
             {(rows) => (
@@ -1114,7 +1126,8 @@ export function DocumentScreen() {
         <Button
           label={t("cmNewVersion")}
           busy={busy}
-          disabled={!file || uploading}
+          missing={!file ? t("missingFile") : null}
+          disabled={uploading}
           onPress={() => void addVersion()}
           testID="version-send"
         />
@@ -1136,7 +1149,7 @@ export function DocumentScreen() {
         <Button
           label={t("save")}
           busy={busy}
-          disabled={!title.trim()}
+          missing={!title.trim() ? t("missingTitle") : null}
           onPress={() => void rename()}
           testID="rename-save"
         />

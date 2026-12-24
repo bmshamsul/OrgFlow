@@ -208,3 +208,91 @@
 .ot-greyed table {
   color: var(--text-secondary);
 }
+
+/* Statutory settings (income tax, provident fund, gratuity, bonuses): groups of rows that add and
+   remove bands, steps and exemptions. */
+.stat-fieldset {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--border, #d6dae1);
+  border-radius: 8px;
+}
+.stat-fieldset legend {
+  padding: 0 6px;
+  font-weight: 600;
+}
+.stat-row {
+  align-items: end;
+}
+.stat-row-action {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+.stat-example {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--surface-muted, #f4f5f7);
+}
+
+/* Salary payment files (delivery B) */
+.field-group {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.field-group legend {
+  padding: 0 6px;
+  font-weight: 600;
+}
+.pf-columns {
+  gap: 12px;
+}
+.pf-column {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  align-items: end;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+  min-width: 0;
+}
+.pf-column-actions {
+  display: flex;
+  gap: 4px;
+}
+.pf-preview {
+  margin: 0;
+  padding: 12px;
+  overflow-x: auto;
+  max-width: 100%;
+  border-radius: 8px;
+  background: var(--surface-muted, #f4f5f7);
+  color: var(--text-primary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8125rem;
+  white-space: pre;
+}
+.pf-summary {
+  display: grid;
+  gap: 8px;
+}
+.pf-excluded {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 4px;
+}
+.pf-change {
+  display: grid;
+  gap: 4px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}

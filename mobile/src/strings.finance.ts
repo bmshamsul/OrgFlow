@@ -155,7 +155,7 @@ export const financeEn = {
   finSettleHelp:
     "Choose an approved claim of {name}. What the advance covers is taken off the payment.",
   finSettleNone: "This person has no approved claim waiting for payment.",
-  finSettleLoadFailed: "The claims could not be loaded.",
+  finSettleLoadFailed: "Could not load the claims. Check your connection and try again.",
   finSettleNow: "Settle",
   finSettled: "Advance settled against the claim.",
   finAdvanceOverdue: "This advance should have been settled by {date}.",

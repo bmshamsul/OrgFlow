@@ -45,7 +45,7 @@ export const overviewStrings = {
   ovSeeFull: "See the full report",
   ovSeeFullFor: "See the full report: {title}",
   ovNoData: "No figures for this period.",
-  ovLoading: "Loading the overview",
+  ovLoading: "Loading the overview…",
   ovEmptyTitle: "Nothing to show yet",
   ovEmptyBody:
     "No company figures are open to you with this access level, or the modules behind them are switched off.",

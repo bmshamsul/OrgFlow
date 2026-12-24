@@ -1,7 +1,7 @@
+import { useQueryPage } from "../queryState";
 import { jobsFailedList, jobsFailedRetry, type FailedJob } from "@orgflow/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleCheck, RotateCcw } from "lucide-react";
-import { useState } from "react";
 
 import { call } from "../api";
 import { useToast } from "../components/Toast";
@@ -77,7 +77,7 @@ function Row({ job, canRetry }: { job: FailedJob; canRetry: boolean }) {
 
 export function JobsPage() {
   const { me } = useSession();
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useQueryPage();
   const list = useQuery({
     queryKey: ["jobs", "failed", { page }],
     queryFn: () => call(jobsFailedList({ query: { page, page_size: PAGE_SIZE } })),

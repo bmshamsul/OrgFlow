@@ -205,8 +205,15 @@ def test_settings_over_http_and_their_limits(aw: AttWorld) -> None:
     current_settings = client.get(f"{V}attendance/settings").json()
     assert current_settings == {
         "web_checkin_enabled": False,
-        "late_after_minutes": 15,
-        "early_leave_minutes": 15,
+        "late_after_minutes": 10,  # the old name of the grace
+        "grace_minutes": 10,
+        "late_limit_minutes": 30,
+        "very_late_minutes": 60,
+        "early_leave_minutes": 30,
+        "explanation_deadline_mode": "next_month_end",
+        "explanation_deadline_days": 30,
+        "explain_very_late": True,
+        "explain_early_leave": True,
         "auto_close_after_hours": 16,
         "default_shift_id": str(aw.shift.pk),
     }
@@ -313,7 +320,7 @@ def test_the_administrator_gets_no_attendance_permission() -> None:
     module = registry.get("attendance")
     assert module.available and module.kind == "optional"
     assert module.requires == ("people",)
-    assert module.consumes["approvals"] == ("attendance.correction",)
+    assert module.consumes["approvals"] == ("attendance.correction", "attendance.explanation")
     assert sorted(CODES) == sorted(
         [
             "attendance.record.checkin",

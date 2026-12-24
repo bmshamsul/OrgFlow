@@ -1,5 +1,6 @@
 /** Equipment issued to an employee: the Equipment tab, the dialogs to add and return an item, and
  * the helpers the onboarding tasks use (PO decision 2026-12-21). */
+import { useToday } from "../financeData";
 import {
   hrEmployeeEquipmentCreate,
   hrEmployeeEquipmentList,
@@ -22,7 +23,6 @@ import { useState, type FormEvent } from "react";
 import { ApiError, call } from "../api";
 import { formatDate } from "../format";
 import { as, EQUIPMENT_CONDITIONS, EQUIPMENT_KINDS, type HrEquipment } from "../hrData";
-import { isoDate } from "../leaveData";
 import { t, type MessageKey } from "../strings";
 import { Modal } from "./Dialog";
 import { TextArea } from "./LeaveBits";
@@ -79,7 +79,8 @@ export function AddEquipmentDialog({
   const [chosen, setChosen] = useState(kind && kind in ICONS ? kind : "laptop");
   const [model, setModel] = useState("");
   const [serial, setSerial] = useState("");
-  const [issued, setIssued] = useState(isoDate(new Date()));
+  const today = useToday();
+  const [issued, setIssued] = useState(today);
   const [condition, setCondition] = useState("new");
   const [note, setNote] = useState("");
   const [problem, setProblem] = useState<Record<string, string>>({});
@@ -140,6 +141,8 @@ export function AddEquipmentDialog({
           label={t("hrEquipmentSerial")}
           value={serial}
           maxLength={100}
+          spellCheck={false}
+          autoCapitalize="characters"
           onChange={(event) => setSerial(event.target.value)}
           error={message("serial_or_tag")}
         />
@@ -191,7 +194,8 @@ function ReturnDialog({
 }) {
   const toast = useToast();
   const invalidate = useInvalidateEquipment();
-  const [returned, setReturned] = useState(isoDate(new Date()));
+  const todayDate = useToday();
+  const [returned, setReturned] = useState(todayDate);
   const [note, setNote] = useState("");
   const update = useMutation({
     mutationFn: () =>

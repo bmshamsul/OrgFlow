@@ -31,7 +31,9 @@ from orgflow.modules.people.interface import employee as find_employee
 
 MODULE = "payroll"
 STRUCTURES = "payroll.structures"
-RESERVED_CODES = frozenset({"BASIC", "UNPAID_LEAVE", "ADJUSTMENT"})
+RESERVED_CODES = frozenset(
+    {"BASIC", "UNPAID_LEAVE", "ADJUSTMENT", "INCOME_TAX", "PF_EMP", "PF_CO", "BONUS"}
+)
 MAX_MONEY = Decimal("9999999999.99")
 MAX_PERCENT = Decimal("1000")
 _CODE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,19}$")

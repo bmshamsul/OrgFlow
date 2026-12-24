@@ -474,9 +474,12 @@ describe("my attendance", () => {
     const open = await screen.findAllByRole("button", { name: "Request a correction" });
     fireEvent.click(open[0]!);
     const dialog = await screen.findByRole("dialog");
+    const send = within(dialog).getByRole("button", { name: "Send request" });
+    expect(send.hasAttribute("disabled")).toBe(false);
+    fireEvent.click(send);
     expect(
-      within(dialog).getByRole("button", { name: "Send request" }).hasAttribute("disabled"),
-    ).toBe(true);
+      await within(dialog).findByText("Fill in the date, the times and the reason."),
+    ).toBeTruthy();
   });
 
   it("lists requests with their status and withdraws a pending one", async () => {
@@ -866,9 +869,8 @@ describe("employee profile", () => {
     fireEvent.change(within(dialog).getByLabelText("Check-out (optional)"), {
       target: { value: "17:30" },
     });
-    expect(
-      within(dialog).getByRole("button", { name: "Save record" }).hasAttribute("disabled"),
-    ).toBe(true);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save record" }));
+    expect(await within(dialog).findByText("Enter a note.")).toBeTruthy();
     fireEvent.change(within(dialog).getByLabelText("Reason"), {
       target: { value: "Phone was broken" },
     });
@@ -1036,13 +1038,10 @@ describe("settings", () => {
     const toggle = await screen.findByRole("switch", { name: "Allow check-in on the web" });
     expect((toggle as HTMLInputElement).checked).toBe(false);
     fireEvent.click(toggle);
-    fireEvent.change(screen.getByLabelText("Late after (minutes)"), { target: { value: "15" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(bodies).toHaveLength(1));
     expect(bodies[0]).toEqual({
       web_checkin_enabled: true,
-      late_after_minutes: 15,
-      early_leave_minutes: 10,
       auto_close_after_hours: 16,
       default_shift_id: "s1",
     });
@@ -1182,5 +1181,253 @@ describe("settings", () => {
     server.use(meHandler(withAtt(TEAM)), ...background());
     renderApp("/attendance/settings");
     expect(await screen.findByRole("heading", { name: /not found/i })).toBeTruthy();
+  });
+});
+
+// --- late arrival, early leave and explanations ---------------------------------------------------
+
+const RULES = {
+  grace_minutes: 10,
+  late_limit_minutes: 30,
+  very_late_minutes: 60,
+  early_leave_minutes: 30,
+  explanation_deadline_mode: "next_month_end",
+  explanation_deadline_days: 30,
+  explain_very_late: true,
+  explain_early_leave: true,
+};
+const RULE_FEATURES = [...FEATURES, "attendance.explanations"];
+const VERY_LATE_DAY = day("2026-12-14", "late", {
+  late: true,
+  check_in_at: "2026-12-14T10:30:00Z",
+  check_out_at: "2026-12-14T18:05:00Z",
+  worked_minutes: 455,
+  classification: "very_late",
+  outcome: "pending",
+  late_minutes: 90,
+  early_minutes: 0,
+  needs_explanation: ["very_late"],
+  explain_by: "2027-01-31",
+  explanations: [],
+  records: [
+    record({
+      id: "rec0",
+      work_date: "2026-12-14",
+      check_in_at: "2026-12-14T10:30:00Z",
+      check_out_at: "2026-12-14T18:05:00Z",
+      late: true,
+      source: "mobile",
+    }),
+  ],
+});
+
+describe("late arrival and early leave", () => {
+  it("shows what the rules made of a day and sends an explanation", async () => {
+    const bodies: unknown[] = [];
+    server.use(
+      meHandler(withAtt(MINE, {}, RULE_FEATURES)),
+      csrf,
+      ...background(),
+      http.get("*/api/v1/attendance/me/today", () => HttpResponse.json(today())),
+      http.get("*/api/v1/attendance/me/history", () => HttpResponse.json(history([VERY_LATE_DAY]))),
+      http.get("*/api/v1/attendance/me/corrections", () => page([])),
+      http.post("*/api/v1/attendance/me/explanations", async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json({ id: "x1" }, { status: 201 });
+      }),
+    );
+    renderApp("/attendance");
+    // The calendar says it needs a reason; the details give the numbers and the deadline.
+    fireEvent.click(await screen.findByRole("button", { name: /Dec 14.*Explain/ }));
+    const rules = await screen.findByTestId("att-rules");
+    expect(within(rules).getByText("Very late")).toBeTruthy();
+    expect(within(rules).getByText("Waiting for an explanation")).toBeTruthy();
+    expect(within(rules).getByText("Arrived 90 minutes after the shift started.")).toBeTruthy();
+    expect(within(rules).getByText(/You can explain until/)).toBeTruthy();
+    fireEvent.click(within(rules).getByRole("button", { name: "Explain late arrival" }));
+    const dialog = await screen.findByRole("dialog");
+    const send = within(dialog).getByRole("button", { name: "Send explanation" });
+    expect(send.hasAttribute("disabled")).toBe(false);
+    fireEvent.click(send);
+    expect(await within(dialog).findByText("Enter a reason.")).toBeTruthy();
+    fireEvent.change(within(dialog).getByLabelText("What happened"), {
+      target: { value: "The bus broke down" },
+    });
+    fireEvent.click(send);
+    expect(await screen.findByText("Explanation sent")).toBeTruthy();
+    expect(bodies).toEqual([
+      { work_date: "2026-12-14", kind: "very_late", reason: "The bus broke down" },
+    ]);
+  });
+
+  it("shows an explanation that was decided and no button to send another", async () => {
+    const decided = {
+      ...VERY_LATE_DAY,
+      outcome: "half_day",
+      needs_explanation: [],
+      explanations: [
+        {
+          id: "x1",
+          kind: "very_late",
+          status: "rejected",
+          reason: "Bus",
+          note: "No proof",
+          deadline: "2027-01-31",
+        },
+      ],
+    };
+    server.use(
+      meHandler(withAtt(MINE, {}, RULE_FEATURES)),
+      ...background(),
+      http.get("*/api/v1/attendance/me/today", () => HttpResponse.json(today())),
+      http.get("*/api/v1/attendance/me/history", () => HttpResponse.json(history([decided]))),
+      http.get("*/api/v1/attendance/me/corrections", () => page([])),
+    );
+    renderApp("/attendance");
+    fireEvent.click(await screen.findByRole("button", { name: /Dec 14.*Half day/ }));
+    const rules = await screen.findByTestId("att-rules");
+    expect(within(rules).getByText("Half day")).toBeTruthy();
+    expect(within(rules).getByText(/Explanation of late arrival: Not accepted/)).toBeTruthy();
+    expect(within(rules).queryByRole("button", { name: /Explain/ })).toBeNull();
+  });
+
+  it("offers no explanation while the feature is off", async () => {
+    server.use(
+      meHandler(withAtt(MINE)),
+      ...background(),
+      http.get("*/api/v1/attendance/me/today", () => HttpResponse.json(today())),
+      http.get("*/api/v1/attendance/me/history", () => HttpResponse.json(history([VERY_LATE_DAY]))),
+      http.get("*/api/v1/attendance/me/corrections", () => page([])),
+    );
+    renderApp("/attendance");
+    fireEvent.click(await screen.findByRole("button", { name: /Dec 14/ }));
+    await screen.findByTestId("att-rules");
+    expect(screen.queryByRole("button", { name: "Explain late arrival" })).toBeNull();
+  });
+
+  it("lists the explanations of the team", async () => {
+    server.use(
+      meHandler(withAtt(TEAM, {}, RULE_FEATURES)),
+      ...background(),
+      quietBoard,
+      http.get("*/api/v1/attendance/explanations", ({ request }) => {
+        expect(new URL(request.url).searchParams.get("status")).toBe("pending");
+        return page([
+          {
+            id: "x1",
+            work_date: "2026-12-14",
+            kind: "very_late",
+            reason: "The bus broke down",
+            status: "pending",
+            deadline: "2027-01-31",
+            attachment_file_id: null,
+            approval_request_id: "r9",
+            decided_at: null,
+            note: "",
+            created_at: "2026-12-15T08:00:00Z",
+            employee: { id: "e2", employee_code: "E2", full_name: "Mina Chowdhury" },
+          },
+        ]);
+      }),
+    );
+    renderApp("/attendance/team?tab=explanations");
+    expect(await screen.findByText("Mina Chowdhury")).toBeTruthy();
+    expect(screen.getByText("The bus broke down")).toBeTruthy();
+    const row = screen.getByText("The bus broke down").closest("li") as HTMLElement;
+    expect(within(row).getByText("Waiting for approval")).toBeTruthy();
+    const open = within(row).getByRole("link", { name: "Open the request" });
+    expect(open.getAttribute("href")).toBe("/approvals/r9");
+  });
+
+  it("saves the company rules and shows how a day is counted", async () => {
+    const bodies: unknown[] = [];
+    server.use(
+      meHandler(
+        withAtt(
+          [...MINE, "attendance.settings.manage", "attendance.shift.manage"],
+          {},
+          RULE_FEATURES,
+        ),
+      ),
+      csrf,
+      ...background(),
+      http.get("*/api/v1/attendance/policy", () =>
+        HttpResponse.json({
+          company: RULES,
+          shifts: [
+            {
+              id: "s1",
+              name: "General",
+              start_time: "09:00",
+              end_time: "18:00",
+              is_active: true,
+              overrides: {},
+              rules: RULES,
+            },
+          ],
+        }),
+      ),
+      http.put("*/api/v1/attendance/policy", async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json({ company: RULES, shifts: [] });
+      }),
+    );
+    renderApp("/attendance/settings?tab=rules");
+    const company = (await screen.findByText("Company rules")).closest("section") as HTMLElement;
+    expect(
+      within(company).getByText(
+        "Shift 09:00: on time until 09:10, late until 10:00, after 10:00 half a day unless explained.",
+      ),
+    ).toBeTruthy();
+    expect(within(company).getByText(/Leaving before 17:30 is an early leave/)).toBeTruthy();
+    fireEvent.change(within(company).getByLabelText("On time for (minutes)"), {
+      target: { value: "15" },
+    });
+    expect(within(company).getByText(/on time until 09:15/)).toBeTruthy();
+    fireEvent.click(within(company).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).toEqual({ ...RULES, grace_minutes: 15 });
+    expect(await screen.findByText("Rules saved")).toBeTruthy();
+  });
+
+  it("gives a shift its own rules or returns it to the company rules", async () => {
+    const bodies: unknown[] = [];
+    server.use(
+      meHandler(
+        withAtt(
+          [...MINE, "attendance.settings.manage", "attendance.shift.manage"],
+          {},
+          RULE_FEATURES,
+        ),
+      ),
+      csrf,
+      ...background(),
+      http.get("*/api/v1/attendance/policy", () =>
+        HttpResponse.json({
+          company: RULES,
+          shifts: [
+            {
+              id: "s1",
+              name: "Night",
+              start_time: "22:00",
+              end_time: "06:00",
+              is_active: true,
+              overrides: { grace_minutes: 0 },
+              rules: { ...RULES, grace_minutes: 0 },
+            },
+          ],
+        }),
+      ),
+      http.put("*/api/v1/attendance/shifts/s1/policy", async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json({});
+      }),
+    );
+    renderApp("/attendance/settings?tab=rules");
+    const shift = (await screen.findByText("Shift Night")).closest("section") as HTMLElement;
+    expect(within(shift).getByText(/on time until 22:00/)).toBeTruthy();
+    fireEvent.click(within(shift).getByRole("switch", { name: "Use the company rules" }));
+    fireEvent.click(within(shift).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(bodies).toEqual([{}]));
   });
 });

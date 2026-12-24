@@ -1,6 +1,7 @@
 /** Advances on the phone: mine, asking for one, one in detail (history, repayments, the actions the
  * server allows: pay, record a repayment, settle against an approved claim, withdraw, apply
  * again) and the advances of the people I may see. */
+import { useOrgToday } from "../orgDate";
 import {
   financeAdvancesMyCancel,
   financeAdvancesMyCreate,
@@ -18,7 +19,7 @@ import { StyleSheet, View } from "react-native";
 
 import { FormSheet } from "../admin/QuickCreate";
 import { errorText, fieldErrors, useLoad, type Outcome } from "../admin/api";
-import { addDays, todayIso } from "../leave/common";
+import { addDays } from "../leave/common";
 import { longDay, relativeTime } from "../format";
 import { PrintPdfButton } from "../print/PrintPdf";
 import { useSession } from "../SessionContext";
@@ -150,6 +151,7 @@ export function TeamAdvances() {
 /** Asking for an advance; with ``from`` it applies again after a rejection, starting from the old
  * request. */
 export function AdvanceForm() {
+  const orgDay = useOrgToday();
   const { from } = useLocalSearchParams<{ from?: string }>();
   const old = useLoad(() => loadMyAdvance(String(from)), String(from ?? ""), Boolean(from));
   const [form, setForm] = useState<{ purpose: string; amount: string; settleBy: string } | null>(
@@ -162,8 +164,8 @@ export function AdvanceForm() {
   const current =
     form ??
     (loaded
-      ? { purpose: loaded.purpose, amount: loaded.amount, settleBy: addDays(todayIso(), 30) }
-      : { purpose: "", amount: "", settleBy: addDays(todayIso(), 30) });
+      ? { purpose: loaded.purpose, amount: loaded.amount, settleBy: addDays(orgDay, 30) }
+      : { purpose: "", amount: "", settleBy: addDays(orgDay, 30) });
   const set = (patch: Partial<typeof current>) => setForm({ ...current, ...patch });
 
   async function send() {
@@ -238,8 +240,9 @@ export function AdvanceForm() {
 type Sheet = "pay" | "repay" | "settle" | null;
 
 function PayBody({ advance, onDone }: { advance: Advance; onDone: () => void }) {
+  const today = useOrgToday();
   const [method, setMethod] = useState<string>("bank");
-  const [paidOn, setPaidOn] = useState(todayIso());
+  const [paidOn, setPaidOn] = useState(today);
   const [reference, setReference] = useState("");
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<Outcome<unknown> | null>(null);
@@ -298,9 +301,10 @@ function PayBody({ advance, onDone }: { advance: Advance; onDone: () => void }) 
 }
 
 function RepayBody({ advance, onDone }: { advance: Advance; onDone: () => void }) {
+  const today = useOrgToday();
   const [amount, setAmount] = useState(advance.outstanding);
   const [method, setMethod] = useState<string>("cash");
-  const [date, setDate] = useState(todayIso());
+  const [date, setDate] = useState(today);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<Outcome<unknown> | null>(null);
@@ -430,7 +434,7 @@ function SettleBody({ advance, onDone }: { advance: Advance; onDone: () => void 
       <Button
         label={t("finSettleNow")}
         busy={busy}
-        disabled={!chosen}
+        missing={!chosen ? t("missingClaim") : null}
         onPress={() => void settle()}
         testID="settle-confirm"
       />

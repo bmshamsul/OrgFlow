@@ -1,3 +1,4 @@
+import { useQueryPage, useQueryState } from "../queryState";
 import {
   financeExpensesGet,
   financeExpensesMyCancel,
@@ -124,8 +125,8 @@ export function ClaimTable({
 export function MyExpenses() {
   const on = useFinanceOn("expenses");
   const { me } = useSession();
-  const [status, setStatus] = useState("");
-  const [page, setPage] = useState(1);
+  const [status, setStatus] = useQueryState("status", "");
+  const [page, setPage] = useQueryPage();
   const list = useQuery({
     enabled: on,
     queryKey: ["finance", "expenses", "mine", { status, page }],

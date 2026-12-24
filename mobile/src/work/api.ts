@@ -74,6 +74,7 @@ export const loadMyTasks = (
   list: string | null,
   q: string,
   size = PAGE_SIZE,
+  status = "",
 ) =>
   wcall<Page<Task>>(
     tasksMyList({
@@ -83,6 +84,7 @@ export const loadMyTasks = (
         page_size: size,
         ...(list ? { list } : {}),
         ...(q ? { q } : {}),
+        ...(status ? { status } : {}),
       },
     }),
   );

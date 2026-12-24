@@ -4,6 +4,7 @@
  * 3 OrgFlow access (optional): an account linked to the employee with an access level. */
 import {
   employeesCreate,
+  employeesList,
   hrEmployeeValuesUpdate,
   hrValuesValidate,
   roleAssignmentsCreate,
@@ -22,6 +23,7 @@ import { hrCall, loadDefinitions } from "../hr/api";
 import { DynamicField } from "../hr/DynamicField";
 import {
   draftOf,
+  isBlank,
   payloadOf,
   valueErrors,
   type Draft as HrDraft,
@@ -69,6 +71,13 @@ import {
 import { EmployeeCodeField, JobTitleField } from "./fields";
 import { levelOptions, useSensitiveLevels } from "./levels";
 import { adminAccess } from "./permissions";
+import {
+  reachableStep,
+  validateAccess,
+  validateJob,
+  validatePersonal,
+  type Issues,
+} from "./stepValidation";
 import { PersonPicker, suggestionsOf, type PersonRef, type Suggestion } from "./PersonPicker";
 import { QuickBranchSheet, QuickDepartmentSheet } from "./QuickCreate";
 
@@ -142,6 +151,7 @@ function Flow({ onAnother }: { onAnother: () => void }) {
   const hrDraftOf = (field: FieldDef): HrDraft => hrDrafts[field.key] ?? draftOf(field, null);
 
   const [step, setStep] = useState(1);
+  const [reached, setReached] = useState(1);
   const [draft, setDraft] = useState<Draft>({
     first_name: "",
     last_name: "",
@@ -171,7 +181,17 @@ function Flow({ onAnother }: { onAnother: () => void }) {
   const [message, setMessage] = useState("");
   const [issued, setIssued] = useState(true);
 
-  const set = (key: keyof Draft, value: string) => setDraft((d) => ({ ...d, [key]: value }));
+  const set = (key: keyof Draft, value: string) => {
+    setDraft((d) => ({ ...d, [key]: value }));
+    clearProblem(key);
+  };
+  const clearProblem = (...keys: string[]) =>
+    setProblem((p) => {
+      if (!keys.some((k) => k in p)) return p;
+      const rest = { ...p };
+      for (const k of keys) delete rest[k];
+      return rest;
+    });
   const fields = fieldErrors(failure);
   const fieldMsg = (field: string) => problem[field] ?? fields[field];
   const labels = [t("stepPersonal"), t("stepJob"), ...(mayGiveAccess ? [t("stepAccess")] : [])];
@@ -231,18 +251,63 @@ function Flow({ onAnother }: { onAnother: () => void }) {
         </SectionCard>
       ));
 
-  function validate(): boolean {
-    const issues: Record<string, string> = {};
-    if (step === 1) {
-      if (!draft.first_name.trim()) issues.first_name = t("firstNameRequired");
-      if (!draft.last_name.trim()) issues.last_name = t("lastNameRequired");
+  /** What is missing or malformed on one step: the server's rules for its fields. */
+  function issuesFor(n: number): { issues: Issues; hr: Record<string, string> } {
+    const hr: Record<string, string> = {};
+    for (const field of hrFields)
+      if (stepOfField(field) === n && field.required && isBlank(hrDraftOf(field)))
+        hr[field.key] = t("hrRequiredHere");
+    let issues: Issues = {};
+    if (n === 1) issues = validatePersonal(draft);
+    else if (n === 2) issues = validateJob(draft, { department, branch, manualCode });
+    else if (n === 3)
+      issues = validateAccess({ give: mayGiveAccess && giveAccess, email, roleId: chosenRole });
+    return { issues, hr };
+  }
+  const stepValid = Array.from({ length: total }, (_, i) => {
+    const { issues, hr } = issuesFor(i + 1);
+    return Object.keys(issues).length === 0 && Object.keys(hr).length === 0;
+  });
+
+  /** Shows the problems of step ``n``; true when there are none. */
+  function showIssues(n: number, extra: Issues = {}): boolean {
+    const { issues, hr } = issuesFor(n);
+    setProblem({ ...issues, ...extra });
+    setHrProblem((p) => ({ ...p, ...hr }));
+    return Object.keys(issues).length + Object.keys(hr).length + Object.keys(extra).length === 0;
+  }
+
+  const moveTo = (target: number) => {
+    setStep(target);
+    setReached((r) => Math.max(r, target));
+  };
+
+  /** The step list: forward only up to the first step that is not valid yet. */
+  function goTo(target: number) {
+    if (target === step) return;
+    if (target < step) {
+      setProblem({});
+      setStep(target);
+      return;
     }
-    if (step === 2) {
-      if (!branch) issues.branch_id = t("branchRequired");
-      if (!department) issues.department_id = t("departmentRequired");
-    }
-    setProblem(issues);
-    return Object.keys(issues).length === 0;
+    const dest = reachableStep(target, stepValid);
+    moveTo(dest);
+    if (dest < target) showIssues(dest);
+    else setProblem({});
+  }
+
+  /** A code typed by hand must not be in use already (also among former employees). */
+  async function jobExtras(): Promise<Issues> {
+    const code = draft.employee_code.trim();
+    if (!manualCode || !code || issuesFor(2).issues.employee_code) return {};
+    const found = await call(
+      employeesList({ query: { q: code.toLowerCase(), status: "all", page_size: 10 } }),
+    );
+    if (!found.ok) return {}; // the server still refuses a duplicate when the employee is saved
+    const taken = found.data.results.some(
+      (e) => e.employee_code.toLowerCase() === code.toLowerCase(),
+    );
+    return taken ? { employee_code: t("codeInUse") } : {};
   }
 
   /** The values to send for the HR fields, empty ones left out. */
@@ -286,7 +351,10 @@ function Flow({ onAnother }: { onAnother: () => void }) {
   }
 
   async function next() {
-    if (!validate()) return;
+    setBusy(true);
+    const extra = step === 2 ? await jobExtras() : {};
+    setBusy(false);
+    if (!showIssues(step, extra)) return;
     setFailure(null);
     if (hrFields.length) {
       setBusy(true);
@@ -297,18 +365,26 @@ function Flow({ onAnother }: { onAnother: () => void }) {
         return;
       }
     }
-    setStep(step + 1);
+    moveTo(step + 1);
   }
 
   async function submit() {
-    const issues: Record<string, string> = {};
-    if (mayGiveAccess && giveAccess) {
-      if (!email.trim()) issues.access_email = t("emailRequired");
-      if (!chosenRole) issues.access_role = t("accessLevelRequired");
+    // Every step must still be valid (a step may have been changed after it was passed).
+    const firstBad = stepValid.findIndex((ok) => !ok);
+    if (firstBad >= 0) {
+      moveTo(firstBad + 1);
+      showIssues(firstBad + 1);
+      return;
     }
-    setProblem(issues);
-    if (Object.keys(issues).length) return;
     setBusy(true);
+    const extra = await jobExtras();
+    if (Object.keys(extra).length > 0) {
+      setBusy(false);
+      moveTo(2);
+      showIssues(2, extra);
+      return;
+    }
+    setProblem({});
     setFailure(null);
     // Check the HR details first: the employee is not created when they are invalid.
     const bad = await checkHr(2);
@@ -340,7 +416,7 @@ function Flow({ onAnother }: { onAnother: () => void }) {
     if (!created.ok) {
       setFailure(created);
       const back = stepOfError(created, STEP_FIELDS);
-      if (back) setStep(back);
+      if (back) moveTo(back);
       setBusy(false);
       return;
     }
@@ -443,7 +519,7 @@ function Flow({ onAnother }: { onAnother: () => void }) {
       testID="employee-create"
       overlay={<Snackbar message={message} onDismiss={() => setMessage("")} />}
     >
-      <Stepper step={step} labels={labels} />
+      <Stepper step={step} labels={labels} valid={stepValid} reached={reached} onSelect={goTo} />
       {failure && !failure.ok && Object.keys(fields).length === 0 ? (
         <ErrorText testID="create-error">{errorText(failure)}</ErrorText>
       ) : null}
@@ -454,6 +530,7 @@ function Flow({ onAnother }: { onAnother: () => void }) {
             <Body tone="secondary">{t("personalContactHelp")}</Body>
             <TextField
               label={t("firstName")}
+              required
               value={draft.first_name}
               onChangeText={(v) => set("first_name", v)}
               autoCapitalize="words"
@@ -541,6 +618,7 @@ function Flow({ onAnother }: { onAnother: () => void }) {
             <View style={styles.form}>
               <PickerField
                 label={t("branch")}
+                required
                 value={branchRow?.name}
                 placeholder={t("selectBranch")}
                 onPress={() => setPick("branch")}
@@ -549,6 +627,7 @@ function Flow({ onAnother }: { onAnother: () => void }) {
               />
               <PickerField
                 label={t("department")}
+                required
                 value={departmentRow?.name}
                 placeholder={t("selectDepartment")}
                 onPress={() => setPick("department")}
@@ -601,8 +680,12 @@ function Flow({ onAnother }: { onAnother: () => void }) {
               <>
                 <TextField
                   label={t("accountEmail")}
+                  required
                   value={email}
-                  onChangeText={setAccessEmail}
+                  onChangeText={(v) => {
+                    setAccessEmail(v);
+                    clearProblem("access_email");
+                  }}
                   keyboardType="email-address"
                   autoCapitalize="none"
                   helper={t("accessEmailHint")}
@@ -611,6 +694,7 @@ function Flow({ onAnother }: { onAnother: () => void }) {
                 />
                 <PickerField
                   label={t("accessLevelPick")}
+                  required
                   value={roleName}
                   placeholder={t("choose")}
                   helper={t("accessLevelPickHelp")}
@@ -659,6 +743,7 @@ function Flow({ onAnother }: { onAnother: () => void }) {
         onClose={() => setPick(null)}
         onSelect={(key) => {
           setBranch(key ?? "");
+          clearProblem("branch_id");
           setPick(null);
         }}
         testID="picker-branch"
@@ -685,6 +770,7 @@ function Flow({ onAnother }: { onAnother: () => void }) {
         onClose={() => setPick(null)}
         onSelect={(key) => {
           setDepartment(key ?? "");
+          clearProblem("department_id");
           setPick(null);
         }}
         testID="picker-department"
@@ -697,6 +783,7 @@ function Flow({ onAnother }: { onAnother: () => void }) {
         onClose={() => setPick(null)}
         onSelect={(key) => {
           setRoleId(key ?? "");
+          clearProblem("access_role");
           setPick(null);
         }}
         testID="picker-role"

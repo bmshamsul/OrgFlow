@@ -1,5 +1,7 @@
 /** Leave for the signed-in user: balances and own applications, the team calendar (a list by
  * day) and the leave requests of the people in scope. */
+import { useParamState } from "../paramState";
+import { useOrgToday } from "../orgDate";
 import {
   leaveApplicationsList,
   leaveCalendar,
@@ -43,7 +45,6 @@ import {
   daysText,
   num,
   rangeText,
-  todayIso,
   type Application,
   type Balance,
 } from "./common";
@@ -209,7 +210,8 @@ type CalendarItem = {
 };
 
 function Calendar() {
-  const [from, setFrom] = useState(() => todayIso());
+  const orgDay = useOrgToday();
+  const [from, setFrom] = useState(orgDay);
   const to = addDays(from, SPAN - 1);
   const loaded = useLoad(() => call(leaveCalendar({ query: { from, to } })), from);
   const items = (loaded.data ?? []) as unknown as CalendarItem[];
@@ -286,7 +288,7 @@ function Calendar() {
 }
 
 function Team() {
-  const [status, setStatus] = useState("pending");
+  const [status, setStatus] = useParamState("status", "pending");
   const feed = useFeed<LeaveApplication, number>(async (page) => {
     const number = page ?? 1;
     const result = await call(

@@ -673,7 +673,7 @@ describe("budgets", () => {
       ).toBe(2),
     );
     fireEvent.change(within(dialog).getByLabelText("Department"), { target: { value: "d1" } });
-    fireEvent.focus(within(dialog).getByRole("combobox", { name: /Owner/ }));
+    fireEvent.click(within(dialog).getByRole("combobox", { name: /Owner/ }));
     fireEvent.click(await screen.findByRole("option", { name: /Maya Rahman/ }));
     fireEvent.change(within(dialog).getByLabelText("Starting allocation (optional)"), {
       target: { value: "5000" },

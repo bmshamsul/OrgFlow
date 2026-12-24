@@ -503,6 +503,7 @@ def test_every_audit_entry_of_every_write_route_masks_secret_looking_keys() -> N
 PURPOSES = sorted(
     {
         "announcements.attachment",
+        "attendance.explanation_attachment",
         "documents.file",
         "finance.receipt",
         "forms.attachment",
@@ -511,6 +512,7 @@ PURPOSES = sorted(
         "leave.attachment",
         "messaging.attachment",
         "payroll.import",
+        "payroll.payment_file",
         "payroll.payslip",
         "requisitions.attachment",
         "sales.invoice_document",

@@ -212,6 +212,7 @@ _ENTRIES: tuple[tuple[str, str], ...] = (
     ("event.delete", "A calendar event was deleted."),
     ("event.invite", "People were invited to an event."),
     ("event.uninvite", "A person's invitation to an event was withdrawn."),
+    ("demo_history.load", "Synthetic demo history was loaded (development and test only)."),
 )
 
 KNOWN_ACTIONS: dict[str, str] = dict(_ENTRIES)

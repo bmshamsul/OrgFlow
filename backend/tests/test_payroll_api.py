@@ -272,6 +272,7 @@ def test_the_permissions_are_sensitive_where_they_reach_pay_data() -> None:
             "run.view",
             "run.process",
             "run.finalize",
+            "payment_file.export",
             "payslip.view",
             "report.view",
         )
@@ -285,6 +286,7 @@ def test_the_permissions_are_sensitive_where_they_reach_pay_data() -> None:
         "payroll.run.finalize",
         "payroll.salary.approve",
         "payroll.import.manage",
+        "payroll.payment_file.export",
     } <= ORGANIZATION_ONLY
 
 

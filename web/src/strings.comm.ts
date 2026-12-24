@@ -12,6 +12,8 @@ export const commStrings = {
   cmShortcutMessagesUnread: "Messages, {count} unread",
   cmAllAnnouncements: "All announcements",
   cmRemoveName: "Remove {name}",
+  cmRemovedName: "Removed {name}.",
+  cmUndo: "Undo",
   cmSearchPerson: "Search for a person",
   cmNoPeople: "No one found.",
   cmYou: "You",

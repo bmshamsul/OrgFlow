@@ -9,6 +9,7 @@
  * - 426 ``APP_UPDATE_REQUIRED`` switches to the update-required screen.
  * - The new refresh token is stored before it is used (no grace window on the server, DR-41).
  */
+import { markSaved } from "./dirtyState";
 import {
   authLogout,
   authLogoutAll,
@@ -126,6 +127,8 @@ function hostOf(url: string): string {
 /** How long sign-out waits for this phone to be removed from push before it signs out anyway. */
 export const SIGN_OUT_DEVICE_WAIT_MS = 3_000;
 
+const READS = /\/(preview|validate|check)(\/|\?|$)/;
+
 export class SessionManager {
   private state: SessionState = {
     phase: "loading",
@@ -206,7 +209,20 @@ export class SessionManager {
     headers.set("Accept", "application/json");
     if (token) headers.set("Authorization", `Bearer ${token}`);
     else headers.delete("Authorization");
-    return this.deps.fetch(new Request(request, { headers, credentials: "omit" }));
+    return this.deps
+      .fetch(new Request(request, { headers, credentials: "omit" }))
+      .then((response) => {
+        // A change the server accepted: whatever was typed before it is no longer unsaved.
+        // (Previews and validations are POSTs that read; they save nothing.)
+        if (
+          response.ok &&
+          request.method !== "GET" &&
+          request.method !== "HEAD" &&
+          !READS.test(request.url)
+        )
+          markSaved();
+        return response;
+      });
   }
 
   /** POST a multipart form with the session token; refreshes the token once on a 401. The reply

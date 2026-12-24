@@ -1,3 +1,4 @@
+import { orgYear } from "../orgDate";
 import {
   filesUpload,
   leaveApplicationsCancel,
@@ -72,6 +73,8 @@ import { can } from "../permissions";
 import { useSession } from "../session";
 import { t } from "../strings";
 import { NotFound } from "./Status";
+import { FormProblem, useFormGuard } from "../components/formFocus";
+import { useQueryPage } from "../queryState";
 
 const PAGE_SIZE = 10;
 
@@ -91,7 +94,8 @@ function useRefreshLeave() {
 // --- my leave -----------------------------------------------------------------------------------
 
 function Balances() {
-  const thisYear = new Date().getFullYear();
+  const { me } = useSession();
+  const thisYear = orgYear(me);
   const [year, setYear] = useState(thisYear);
   const list = useQuery({
     queryKey: ["leave", "balances", year],
@@ -156,7 +160,7 @@ function Applications() {
   const toast = useToast();
   const navigate = useNavigate();
   const [status, setStatus] = useState("");
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useQueryPage("apps.");
   const [cancelling, setCancelling] = useState<LeaveApplication | null>(null);
   const list = useQuery({
     queryKey: ["leave", "mine", { status, page }],
@@ -328,6 +332,7 @@ export function MyLeave() {
 const ALLOWED = ".pdf,.png,.jpg,.jpeg,.webp,.gif,.docx,.xlsx,.txt,.mp4,.webm,.mp3,.m4a,.ogg,.wav";
 
 export function LeaveRequest() {
+  const formGuard = useFormGuard();
   const on = useLeaveOn("applications");
   const { me } = useSession();
   const limit = me?.files_max_bytes ?? 0;
@@ -386,7 +391,7 @@ export function LeaveRequest() {
     () => new Set(me?.organization?.weekly_off_days ?? []),
     [me?.organization?.weekly_off_days],
   );
-  const shownYear = start ? Number(start.slice(0, 4)) : new Date().getFullYear();
+  const shownYear = start ? Number(start.slice(0, 4)) : orgYear(me);
   const holidayYears = [shownYear - 1, shownYear, shownYear + 1];
   const holidayLists = [
     useHolidays(holidayYears[0], on),
@@ -485,6 +490,14 @@ export function LeaveRequest() {
         className="card leave-form"
         onSubmit={(event) => {
           event.preventDefault();
+          if (
+            !formGuard.check([
+              [!!range, t("needDates")],
+              [!attachmentMissing, t("needAttachment")],
+              [!!preview.data?.ok, t("needValidRequest")],
+            ])
+          )
+            return;
           submit.mutate();
         }}
         noValidate
@@ -620,16 +633,10 @@ export function LeaveRequest() {
           ) : null}
         </div>
 
+        <FormProblem problem={formGuard.problem} />
         <div className="form-actions form-actions-end">
           <ButtonLink to="/leave">{t("cancel")}</ButtonLink>
-          <Button
-            type="submit"
-            kind="primary"
-            busy={submit.isPending}
-            disabled={
-              !range || !preview.data?.ok || attachmentMissing || uploading || submit.isPending
-            }
-          >
+          <Button type="submit" kind="primary" busy={submit.isPending} disabled={uploading}>
             {notice ? t("submitNotice") : t("submitRequest")}
           </Button>
         </div>

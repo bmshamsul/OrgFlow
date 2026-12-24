@@ -1,5 +1,14 @@
+import { DiscardGuard } from "../../../src/ui/DiscardGuard";
 import EmployeeEdit from "../../../src/admin/EmployeeEdit";
 
-export default function EditEmployee() {
+function EditEmployeeBody() {
   return <EmployeeEdit />;
+}
+
+export default function EditEmployee() {
+  return (
+    <DiscardGuard>
+      <EditEmployeeBody />
+    </DiscardGuard>
+  );
 }

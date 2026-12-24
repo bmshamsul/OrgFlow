@@ -1,3 +1,4 @@
+import { useQueryPage, useQuerySearch } from "../queryState";
 import {
   taskListsAddTask,
   taskListsCreate,
@@ -30,7 +31,13 @@ import {
   useAssignable,
   useTaskLists,
 } from "../components/TaskBits";
-import { LayoutSwitch, TaskBoard, loadAll, useLayoutMode } from "../components/TaskBoard";
+import {
+  BOARD_STATUSES,
+  LayoutSwitch,
+  TaskBoard,
+  loadColumns,
+  useLayoutMode,
+} from "../components/TaskBoard";
 import { useToast } from "../components/Toast";
 import {
   Button,
@@ -54,12 +61,14 @@ import { useSession } from "../session";
 import { t } from "../strings";
 import { PRIORITIES, as, useOn, type Page as PageOf, type Person, type Task } from "../workData";
 import { NotFound } from "./Status";
+import { FormProblem, useFormGuard } from "../components/formFocus";
 
 const VIEWS = ["today", "upcoming", "overdue", "all", "assigned_by_me", "watching"] as const;
 const PAGE_SIZE = 25;
 
 /** My tasks: today, upcoming, overdue, everything, assigned by me, watching, and my own lists. */
 export function MyTasks() {
+  const formGuard = useFormGuard();
   const on = useOn("tasks", "tasks");
   const lists = useOn("tasks", "personal-lists");
   const { me } = useSession();
@@ -69,8 +78,8 @@ export function MyTasks() {
   // The board shows all your tasks; the list starts on today.
   const [view, setView] = useState<string>(() => (mode === "board" ? "all" : "today"));
   const [listId, setListId] = useState("");
-  const [q, setQ] = useState("");
-  const [page, setPage] = useState(1);
+  const [q, setQ] = useQuerySearch("q");
+  const [page, setPage] = useQueryPage();
   const [title, setTitle] = useState("");
   const [due, setDue] = useState("");
   const [newList, setNewList] = useState("");
@@ -78,13 +87,14 @@ export function MyTasks() {
   const [removeList, setRemoveList] = useState(false);
   const myLists = useTaskLists(on && lists);
   const effective = listId ? "list" : view;
-  const fetchMine = (pageNo: number, size: number) =>
+  const fetchColumn = (status: string, pageNo: number, size: number) =>
     call(
       tasksMyList({
         query: {
           view: effective,
           list: listId || undefined,
           q: q || undefined,
+          status,
           page: pageNo,
           page_size: size,
         },
@@ -94,7 +104,7 @@ export function MyTasks() {
   const board = useQuery({
     enabled: on && mode === "board",
     queryKey: boardKey,
-    queryFn: () => loadAll(fetchMine),
+    queryFn: () => loadColumns(BOARD_STATUSES, fetchColumn),
     retry: false,
   });
   const tasks = useQuery({
@@ -173,6 +183,7 @@ export function MyTasks() {
           className="task-quick"
           onSubmit={(e: FormEvent) => {
             e.preventDefault();
+            if (!formGuard.check([[!!title.trim(), t("needTitle")]])) return;
             if (title.trim()) add.mutate();
           }}
         >
@@ -189,13 +200,8 @@ export function MyTasks() {
             value={due}
             onChange={(e) => setDue(e.target.value)}
           />
-          <Button
-            kind="primary"
-            icon={Plus}
-            type="submit"
-            busy={add.isPending}
-            disabled={!title.trim()}
-          >
+          <FormProblem problem={formGuard.problem} />
+          <Button kind="primary" icon={Plus} type="submit" busy={add.isPending}>
             {t("tskAdd")}
           </Button>
         </form>
@@ -308,7 +314,12 @@ export function MyTasks() {
             <Loading />
           ) : (
             // The board always shows its columns, also when they are empty.
-            <TaskBoard queryKey={boardKey} data={board.data} showCancelled={false} />
+            <TaskBoard
+              queryKey={boardKey}
+              data={board.data}
+              showCancelled={false}
+              fetchColumn={fetchColumn}
+            />
           )
         ) : tasks.isPending ? (
           <Loading />

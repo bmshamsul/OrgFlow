@@ -69,7 +69,7 @@ test("the management account sees the key figures and the People chart, and the 
 
   // The office filter changes the request.
   const office = page.getByRole("combobox", { name: "Office" });
-  await office.focus();
+  await office.click();
   const options = page.getByRole("option");
   await expect(options.first()).toBeVisible();
   const name = (await options.first().textContent()) ?? "";
@@ -123,7 +123,7 @@ test("a department head sees only their department and no payroll card", async (
 
   // The department choice holds their department (and below), not the whole company.
   const department = page.getByRole("combobox", { name: "Department" });
-  await department.focus();
+  await department.click();
   const mine = await page.getByRole("option").allTextContents();
   await page.keyboard.press("Escape");
   expect(mine.length).toBeGreaterThan(0);
@@ -132,7 +132,7 @@ test("a department head sees only their department and no payroll card", async (
   expect(mine.length).toBeLessThan(total);
   const offices = page.getByRole("combobox", { name: "Office" });
   if (await offices.count()) {
-    await offices.focus();
+    await offices.click();
     const reach = await page.getByRole("option").count();
     const branches = (await (await page.request.get("/api/v1/branches?page_size=100")).json()) as {
       count: number;

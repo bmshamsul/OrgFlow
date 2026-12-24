@@ -11,6 +11,7 @@ import { hrEn } from "./strings.hr";
 import { leaveEn } from "./strings.leave";
 import { jobsEn } from "./strings.jobs";
 import { manageEn } from "./strings.manage";
+import { payfileEn } from "./strings.payfile";
 import { payrollEn } from "./strings.payroll";
 import { pushEn } from "./strings.push";
 import { twoStepEn } from "./strings.twostep";
@@ -25,6 +26,35 @@ const base = {
   loading: "Loading…",
   retry: "Try again",
   cancel: "Cancel",
+  discardTitle: "Discard changes?",
+  discardBody: "What you entered here has not been saved.",
+  discardKeep: "Keep editing",
+  discardConfirm: "Discard",
+  enterEmail: "Enter your email.",
+  enterPassword: "Enter your password.",
+  enterCode: "Enter the code.",
+  missingName: "Enter a name.",
+  missingTitle: "Enter a title.",
+  missingNote: "Write the note first.",
+  missingFile: "Choose a file first.",
+  missingDate: "Choose a date.",
+  missingEmailAddress: "Enter an email address.",
+  missingAccessLevel: "Choose an access level.",
+  missingChoice: "Choose one first.",
+  missingMembers: "Add at least one member.",
+  missingAudience: "Choose who it is for.",
+  missingBody: "Write the text first.",
+  missingPerson: "Choose a person.",
+  missingKind: "Choose a type first.",
+  missingCategory: "Choose a category.",
+  missingClaim: "Choose a claim first.",
+  missingOption: "Type the choice first.",
+  missingDepartment: "Choose a department.",
+  missingDates: "Check the dates and the days first.",
+  enterSixDigitCode: "Enter the 6-digit code.",
+  enterCurrentPassword: "Enter your current password.",
+  enterNewPassword: "Enter a new password.",
+  enterRepeatPassword: "Repeat the new password.",
   // connect
   connectTitle: "Connect to your organization",
   connectHelp:
@@ -193,6 +223,7 @@ const base = {
   // dashboard, org chart, pickers, department and branch pages (revision 2)
   close: "Close",
   noMatches: "No matches.",
+  keepTyping: "Keep typing to narrow the list ({more} more).",
   allDepartments: "All departments",
   allBranches: "All branches",
   searchDepartments: "Search departments",
@@ -221,7 +252,7 @@ const base = {
   noAnniversaries: "No work anniversaries in the next 30 days.",
   yearsOne: "1 year",
   years: "{count} years",
-  summaryFailed: "The workforce numbers could not be loaded.",
+  summaryFailed: "Could not load the workforce numbers. Check your connection and try again.",
   tabJob: "Job",
   tabContact: "Contact",
   contactInformation: "Contact information",
@@ -263,6 +294,7 @@ const en = {
   ...pushEn,
   ...twoStepEn,
   ...payrollEn,
+  ...payfileEn,
   ...workEn,
   ...financeEn,
   ...salesEn,

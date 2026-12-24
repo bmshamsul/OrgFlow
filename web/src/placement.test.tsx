@@ -92,7 +92,7 @@ describe("PhoneField", () => {
     inProviders(<PhoneHarness />);
     await waitFor(() => expect(codeBox()).toHaveProperty("value", "+880"));
     fireEvent.change(numberBox(), { target: { value: "98765 43210" } });
-    fireEvent.focus(codeBox());
+    fireEvent.click(codeBox());
     fireEvent.change(codeBox(), { target: { value: "india" } });
     fireEvent.click(await screen.findByRole("option", { name: /India/ }));
     expect(sent()).toBe("+919876543210");
@@ -195,7 +195,7 @@ describe("add department", () => {
 
     // Step 2: the parent, with a top-level option for people who may create top-level departments.
     const parent = await screen.findByRole("combobox", { name: "Parent department" });
-    fireEvent.focus(parent);
+    fireEvent.click(parent);
     const names = (await screen.findAllByRole("option")).map((o) => o.textContent);
     expect(names).toEqual(["Top level", "Engineering"]);
     fireEvent.click(screen.getByRole("option", { name: "Engineering" }));
@@ -203,7 +203,7 @@ describe("add department", () => {
 
     // Step 3: people of the parent department come first; the choice is reviewed before saving.
     const head = await screen.findByRole("combobox", { name: "Department head" });
-    fireEvent.focus(head);
+    fireEvent.click(head);
     expect(await screen.findByText("People in the parent department")).toBeTruthy();
     expect(
       asked.some((q) => q.includes("department=d1") && q.includes("include_sub_departments=true")),
@@ -247,7 +247,7 @@ describe("add department", () => {
     renderApp("/departments/new");
     fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "Finance" } });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    fireEvent.focus(await screen.findByRole("combobox", { name: "Parent department" }));
+    fireEvent.click(await screen.findByRole("combobox", { name: "Parent department" }));
     fireEvent.click(await screen.findByRole("option", { name: "Top level" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(screen.getByText("No head yet")).toBeTruthy();
@@ -269,7 +269,7 @@ describe("add department", () => {
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
     expect(await screen.findByText("Choose the parent department.")).toBeTruthy();
-    fireEvent.focus(screen.getByRole("combobox", { name: "Parent department" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Parent department" }));
     const names = (await screen.findAllByRole("option")).map((o) => o.textContent);
     expect(names).toEqual(["Engineering"]);
   });
@@ -296,7 +296,7 @@ describe("add department", () => {
     renderApp("/departments/new");
     fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "Finance" } });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    fireEvent.focus(await screen.findByRole("combobox", { name: "Parent department" }));
+    fireEvent.click(await screen.findByRole("combobox", { name: "Parent department" }));
     fireEvent.click(await screen.findByRole("option", { name: "Top level" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(await screen.findByRole("button", { name: "Create department" }));
@@ -319,7 +319,7 @@ describe("manager suggestions", () => {
         branchId=""
       />,
     );
-    fireEvent.focus(screen.getByRole("combobox", { name: "Manager" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Manager" }));
     await screen.findByRole("option", { name: /Asha Rahman/ });
     expect(screen.queryByText("Suggested")).toBeNull();
   });

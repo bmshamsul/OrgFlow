@@ -1,3 +1,4 @@
+import { orgYear } from "../orgDate";
 import { leaveReportSummary } from "@orgflow/api-client";
 import { useQuery } from "@tanstack/react-query";
 import { Download, FileBarChart } from "lucide-react";
@@ -27,7 +28,7 @@ import { NotFound } from "./Status";
 export function LeaveReport() {
   const on = useLeaveOn("reports");
   const { me } = useSession();
-  const year = new Date().getFullYear();
+  const year = orgYear(me);
   const [from, setFrom] = useState(`${year}-01-01`);
   const [to, setTo] = useState(`${year}-12-31`);
   const [status, setStatus] = useState("approved");

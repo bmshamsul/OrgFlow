@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { t } from "../strings";
 import { radius, space, touch, useTheme } from "../theme";
-import { SearchField } from "./controls";
+import { SearchField, useMarkDirty } from "./controls";
 import { Txt } from "./text";
 
 export type PickerOption = {
@@ -20,6 +20,8 @@ export type PickerOption = {
   group?: string;
 };
 
+/** Rows drawn at once. */
+const MAX_ROWS = 50;
 const SEARCH_THRESHOLD = 7;
 
 type PickerProps = {
@@ -84,6 +86,7 @@ function Sheet({
   const insets = useSafeAreaInsets();
   const [query, setQuery] = useState("");
   const searchable = forceSearch || Boolean(onSearch) || options.length > SEARCH_THRESHOLD;
+  const markDirty = useMarkDirty();
   const typed = query.trim();
   const shown = useMemo(() => {
     const needle = typed.toLowerCase();
@@ -92,7 +95,10 @@ function Sheet({
   }, [options, typed, onSearch]);
   const exists = options.some((o) => o.label.trim().toLowerCase() === typed.toLowerCase());
   const create = Boolean(onCreate && createLabel && typed && !exists);
-  const rows: (PickerOption | null)[] = clearLabel && !typed ? [null, ...shown] : shown;
+  // At most MAX_ROWS rows are drawn; the rest is reached by typing (UI review M13).
+  const hidden = Math.max(0, shown.length - MAX_ROWS);
+  const drawn = hidden > 0 ? shown.slice(0, MAX_ROWS) : shown;
+  const rows: (PickerOption | null)[] = clearLabel && !typed ? [null, ...drawn] : drawn;
 
   return (
     <View style={styles.root} testID={testID}>
@@ -153,7 +159,10 @@ function Sheet({
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={createLabel(typed)}
-                onPress={() => onCreate(typed)}
+                onPress={() => {
+                  markDirty();
+                  onCreate(typed);
+                }}
                 android_ripple={{ color: theme.ripple }}
                 style={[styles.row, { backgroundColor: theme.primarySubtle }]}
                 testID={`${testID}-create`}
@@ -163,6 +172,13 @@ function Sheet({
                   {createLabel(typed)}
                 </Txt>
               </Pressable>
+            ) : undefined
+          }
+          ListFooterComponent={
+            hidden > 0 ? (
+              <Txt variant="caption" tone="muted" style={styles.empty} testID={`${testID}-more`}>
+                {t("keepTyping", { more: hidden })}
+              </Txt>
             ) : undefined
           }
           ListEmptyComponent={
@@ -197,7 +213,10 @@ function Sheet({
                   accessibilityLabel={item?.detail ? `${label}, ${item.detail}` : label}
                   accessibilityState={{ selected: active, disabled: Boolean(item?.disabled) }}
                   disabled={Boolean(item?.disabled)}
-                  onPress={() => onSelect(key)}
+                  onPress={() => {
+                    if (key !== selected) markDirty();
+                    onSelect(key);
+                  }}
                   android_ripple={{ color: theme.ripple }}
                   style={[
                     styles.row,

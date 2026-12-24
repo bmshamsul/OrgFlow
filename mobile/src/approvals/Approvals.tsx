@@ -2,10 +2,11 @@
 import { approvalsHistory, approvalsInbox, type ApprovalRequestSummary } from "@orgflow/api-client";
 import { ClipboardCheck } from "lucide-react-native";
 import { router } from "expo-router";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useRef } from "react";
 import { StyleSheet, View } from "react-native";
 import { useFocusEffect } from "expo-router";
 
+import { useParamState } from "../paramState";
 import { call } from "../admin/api";
 import { useFeed } from "../admin/paging";
 import { relativeTime } from "../format";
@@ -28,7 +29,7 @@ import { ApprovalStatus, type RequestRow } from "./common";
 const PAGE_SIZE = 25;
 
 export function ApprovalsScreen() {
-  const [mode, setMode] = useState("inbox");
+  const [mode, setMode] = useParamState("mode", "inbox");
   const feed = useFeed<ApprovalRequestSummary, number>(async (page) => {
     const number = page ?? 1;
     const query = { page: number, page_size: PAGE_SIZE };

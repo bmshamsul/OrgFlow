@@ -54,7 +54,7 @@ export function DynamicField({
     hint,
     error,
     disabled,
-    "aria-required": field.required || undefined,
+    required: field.required || undefined,
   };
   switch (field.field_type) {
     case "long_text":
@@ -101,6 +101,10 @@ export function DynamicField({
         <TextField
           {...common}
           type="url"
+          inputMode="url"
+          autoComplete="off"
+          spellCheck={false}
+          autoCapitalize="none"
           placeholder="https://"
           value={typeof value === "string" ? value : ""}
           onChange={(event) => onChange(event.target.value)}
@@ -112,6 +116,7 @@ export function DynamicField({
           label={field.label}
           hint={hint}
           error={error}
+          required={field.required}
           readOnly={disabled}
           value={typeof value === "string" ? value : ""}
           onChange={onChange}
@@ -176,7 +181,7 @@ function Group({
         .join(" ")}
       aria-invalid={error ? true : undefined}
     >
-      <legend>{field.label}</legend>
+      <legend data-required={field.required ? "true" : undefined}>{field.label}</legend>
       {field.help_text ? (
         <small id={`${id}-hint`} className="field-hint">
           {field.help_text}
@@ -233,6 +238,7 @@ function SingleChoice({ field, value, onChange, error, disabled }: Props) {
         label={field.label}
         hint={field.help_text || undefined}
         error={error}
+        required={field.required}
         disabled={disabled}
         clearable={!field.required}
         placeholder={t("choose")}
@@ -320,6 +326,7 @@ function CountryField({ field, value, onChange, error, disabled }: Props) {
       label={field.label}
       hint={field.help_text || undefined}
       error={error}
+      required={field.required}
       disabled={disabled}
       clearable={!field.required}
       placeholder={t("choose")}

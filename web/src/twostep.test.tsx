@@ -119,7 +119,7 @@ describe("two-step sign-in on the account page", () => {
       ),
       http.post("*/api/v1/auth/two-step/start", () =>
         HttpResponse.json({
-          secret: "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",
+          secret: "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567", // secret-scan: allow (dummy test key)
           uri: "otpauth://totp/OrgFlow%3Aadmin?secret=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",
           qr: { size: 3, rows: ["110", "010", "101"] },
         }),
@@ -153,7 +153,10 @@ describe("two-step sign-in on the account page", () => {
     const input = screen.getByLabelText("Six-digit code");
     expect(input.getAttribute("autocomplete")).toBe("one-time-code");
     const button = screen.getByRole("button", { name: "Switch on" });
-    expect((button as HTMLButtonElement).disabled).toBe(true);
+    expect((button as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(button);
+    expect(await screen.findByText("Enter the 6-digit code.")).toBeTruthy();
+    expect(sent).toBe("");
     fireEvent.change(input, { target: { value: "654 321" } });
     fireEvent.click(button);
     const list = await screen.findByRole("list", { name: "Recovery codes" });
@@ -223,7 +226,7 @@ describe("two-step sign-in required by the organization", () => {
       csrf,
       http.post("*/api/v1/auth/two-step/start", () =>
         HttpResponse.json({
-          secret: "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",
+          secret: "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567", // secret-scan: allow (dummy test key)
           uri: "otpauth://totp/x",
           qr: { size: 1, rows: ["1"] },
         }),

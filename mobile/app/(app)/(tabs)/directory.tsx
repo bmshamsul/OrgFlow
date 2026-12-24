@@ -15,6 +15,7 @@ import { adminAccess } from "../../../src/admin/permissions";
 import { TabActions } from "../../../src/comm/TopShortcuts";
 import { useSession } from "../../../src/SessionContext";
 import { personDetail } from "../../../src/format";
+import { useParamSearch, useParamState } from "../../../src/paramState";
 import { t } from "../../../src/strings";
 import { space, useTheme } from "../../../src/theme";
 import {
@@ -38,17 +39,20 @@ export default function Directory() {
   const theme = useTheme();
   const { me } = useSession();
   const admin = adminAccess(me);
-  const [query, setQuery] = useState("");
+  // Search and filters live in the route, so they survive Back and a restart (UI review M10).
+  const [query, setQuery] = useParamSearch("q");
+  const [departmentParam, setDepartmentParam] = useParamState("department");
+  const [branchParam, setBranchParam] = useParamState("branch");
   const [rows, setRows] = useState<Employee[]>([]);
   const [page, setPage] = useState(1);
   const [count, setCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
-  const [department, setDepartment] = useState<Department | null>(null);
-  const [branch, setBranch] = useState<Branch | null>(null);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
+  const department = departments.find((d) => d.id === departmentParam) ?? null;
+  const branch = branches.find((b) => b.id === branchParam) ?? null;
   const [picking, setPicking] = useState<"department" | "branch" | null>(null);
   const latest = useRef(0);
   const busy = useRef(false);
@@ -67,8 +71,8 @@ export default function Directory() {
     };
   }, []);
 
-  const departmentId = department?.id;
-  const branchId = branch?.id;
+  const departmentId = departmentParam || undefined;
+  const branchId = branchParam || undefined;
   const load = useCallback(
     async (q: string, pageNumber: number) => {
       const ticket = ++latest.current;
@@ -176,8 +180,8 @@ export default function Directory() {
               kind="text"
               fullWidth={false}
               onPress={() => {
-                setDepartment(null);
-                setBranch(null);
+                setDepartmentParam("");
+                setBranchParam("");
               }}
               testID="filter-clear"
             />
@@ -254,7 +258,7 @@ export default function Directory() {
         searchPlaceholder={t("searchDepartments")}
         onClose={() => setPicking(null)}
         onSelect={(key) => {
-          setDepartment(departments.find((d) => d.id === key) ?? null);
+          setDepartmentParam(key ?? "");
           setPicking(null);
         }}
         testID="picker-department"
@@ -268,7 +272,7 @@ export default function Directory() {
         searchPlaceholder={t("searchBranches")}
         onClose={() => setPicking(null)}
         onSelect={(key) => {
-          setBranch(branches.find((b) => b.id === key) ?? null);
+          setBranchParam(key ?? "");
           setPicking(null);
         }}
         testID="picker-branch"

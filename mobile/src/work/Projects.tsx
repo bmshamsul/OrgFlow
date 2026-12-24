@@ -210,7 +210,7 @@ export function ProjectCreate() {
       <Button
         label={t("prjNew")}
         busy={busy}
-        disabled={!name.trim()}
+        missing={!name.trim() ? t("missingName") : null}
         onPress={() => void create()}
         testID="project-create-button"
       />
@@ -441,7 +441,7 @@ function ProjectTasks({ project, reload }: { project: Project; reload: () => voi
           {error ? <ErrorText testID="project-task-error">{error}</ErrorText> : null}
           <Button
             label={t("tskAdd")}
-            disabled={!title.trim()}
+            missing={!title.trim() ? t("missingTitle") : null}
             onPress={() => void add()}
             testID="project-task-add"
           />
@@ -589,7 +589,7 @@ function Members({ project, reload }: { project: Project; reload: () => void }) 
           {error ? <ErrorText testID="member-error">{error}</ErrorText> : null}
           <Button
             label={t("prjAddMember")}
-            disabled={!pick}
+            missing={!pick ? t("missingPerson") : null}
             onPress={() => {
               void run(
                 projectsMembersAdd({
@@ -674,7 +674,7 @@ function Milestones({ project, reload }: { project: Project; reload: () => void 
           {error ? <ErrorText testID="milestone-error">{error}</ErrorText> : null}
           <Button
             label={t("prjAddMilestone")}
-            disabled={!name.trim()}
+            missing={!name.trim() ? t("missingName") : null}
             onPress={() => {
               void run(
                 projectsMilestonesCreate({

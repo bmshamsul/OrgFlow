@@ -1,3 +1,4 @@
+import { useQueryPage } from "../queryState";
 import {
   filesUpload,
   messagingConversationsArchive,
@@ -153,7 +154,7 @@ function ConversationItem({ row, current }: { row: ConversationRow; current: boo
 }
 
 function SearchResults({ q }: { q: string }) {
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useQueryPage();
   const hits = useQuery({
     queryKey: ["messaging", "search", q, page],
     queryFn: () =>
@@ -1083,6 +1084,7 @@ function NewGroup({ open, onClose }: { open: boolean; onClose: () => void }) {
         label={t("cmChosenMembers")}
         items={people}
         onRemove={(id) => setPeople((all) => all.filter((p) => p.id !== id))}
+        onRestore={(item) => setPeople((all) => [...all, item])}
       />
       <ErrorBanner error={create.error} />
       <div className="dialog-actions">
@@ -1175,7 +1177,7 @@ export function ReportedMessagesPage() {
   const refresh = useRefreshMessaging();
   const toast = useToast();
   const [status, setStatus] = useState("open");
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useQueryPage("rep.");
   const [removing, setRemoving] = useState<Report | null>(null);
   const [reason, setReason] = useState("");
   const list = useQuery({

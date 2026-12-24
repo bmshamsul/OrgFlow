@@ -76,8 +76,9 @@ export async function signedInPage(
 }
 
 export async function expectAccessible(page: Page): Promise<void> {
-  // Playwright's Firefox build crashes inside the axe script (seen with @axe-core/playwright 4.14.1
-  // and Playwright 1.65.2); the accessibility checks run in Chromium and WebKit instead.
+  // Playwright's Firefox build still crashes inside the axe script on the app's pages ("Page
+  // crashed" in frame.evaluate, rechecked 2026-12-24 with Playwright 1.65 and @axe-core/playwright
+  // 4.14; a bare test page does not crash). The checks run in Chromium and WebKit instead.
   if (page.context().browser()?.browserType().name() === "firefox") return;
   // A toast fades in over 200 ms and axe would measure its colours mid-fade: let finite animations end.
   await page.waitForFunction(() =>
@@ -86,12 +87,34 @@ export async function expectAccessible(page: Page): Promise<void> {
       .filter((a) => a.effect?.getTiming().iterations !== Infinity)
       .every((a) => a.playState !== "running"),
   );
+  // The target-size rule counts a control as "obscured" when the page is scrolled so that the sticky
+  // top bar covers part of it; that is scrolling, not a small target. Check from the top of the page
+  // (axe still reads everything below the fold).
+  await page.evaluate(() => window.scrollTo(0, 0));
+  // WCAG 2.2 AA is always on (UI review M15; it adds the 24 px target size rule). E2E_AXE_STRICT=1
+  // adds the best-practice rules on top.
+  const strict = process.env.E2E_AXE_STRICT === "1" ? ["best-practice"] : [];
   const results = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa", ...strict])
     .analyze();
-  expect(
-    results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`),
-  ).toEqual([]);
+  const found = results.violations.map(
+    (v) =>
+      `${v.id}: ${v.nodes.map((n) => `${n.target.join(" ")} (${n.failureSummary ?? ""})`).join(", ")}`,
+  );
+  // E2E_AXE_COLLECT=<file> writes every finding there and does not fail: used once to list what a
+  // new rule set reports across all journeys before fixing it.
+  const collect = process.env.E2E_AXE_COLLECT;
+  if (collect) {
+    const { appendFileSync } = await import("node:fs");
+    for (const v of results.violations)
+      for (const n of v.nodes)
+        appendFileSync(
+          collect,
+          `${JSON.stringify({ url: new URL(page.url()).pathname, id: v.id, target: n.target.join(" "), html: n.html.slice(0, 160), why: n.failureSummary })}\n`,
+        );
+    return;
+  }
+  expect(found).toEqual([]);
 }
 
 /** Opens the drawer first when the layout is narrow. */
@@ -287,6 +310,66 @@ export function seedPayrollCost(): string {
   return execFileSync("uv", ["run", "python", "manage.py", "shell", "-v0", "-c", python], {
     cwd: path.resolve(process.cwd(), "../backend"),
     env: { ...process.env, ORGFLOW_DB_USER: "orgflow_app" },
+    encoding: "utf8",
+  });
+}
+
+/**
+ * Records a payment method for two people, written directly (the screens ask for a second person's
+ * approval and the journeys only need the result): ``wallet`` is paid through the bKash provider,
+ * ``bank`` through a bank. Both providers are made by the journey through the settings screen.
+ */
+export function seedPaymentMethods(walletEmployeeId: string, bankEmployeeId: string): string {
+  const python = [
+    "import os, datetime as dt",
+    "from orgflow.modules.payroll.models import EmployeePaymentMethod, PaymentInstitution",
+    "wallet = PaymentInstitution.objects.get(kind='wallet', name='bKash')",
+    "bank, _ = PaymentInstitution.objects.get_or_create(kind='bank', name='E2E Bank')",
+    "start = dt.date(2020, 1, 1)",
+    "EmployeePaymentMethod.objects.get_or_create(employee_id=os.environ['E2E_WALLET'], defaults=dict(kind='mobile_wallet', institution=wallet, wallet_number='+8801700000001', account_name='E2E Wallet', effective_from=start))",
+    "EmployeePaymentMethod.objects.get_or_create(employee_id=os.environ['E2E_BANK'], defaults=dict(kind='bank', institution=bank, account_name='E2E Bank holder', account_number='0000-DEMO-2222', effective_from=start))",
+    "print('SEEDED')",
+  ].join("\n");
+  return execFileSync("uv", ["run", "python", "manage.py", "shell", "-v0", "-c", python], {
+    cwd: path.resolve(process.cwd(), "../backend"),
+    env: {
+      ...process.env,
+      ORGFLOW_DB_USER: "orgflow_app",
+      E2E_WALLET: walletEmployeeId,
+      E2E_BANK: bankEmployeeId,
+    },
+    encoding: "utf8",
+  });
+}
+
+/**
+ * A very late day of one person, written directly: a shift of 09:00 to 18:00 for the days before
+ * today (the journey assigns the person a shift from today on) and a record that starts at 10:45
+ * and ends at 18:00 on ``day`` (YYYY-MM-DD, a weekday in the past). Idempotent.
+ */
+export function seedVeryLateDay(email: string, day: string): string {
+  const code = [
+    "import os, datetime as dt",
+    "from orgflow.modules.accounts.models import User",
+    "from orgflow.modules.attendance import config, timeutil",
+    "from orgflow.modules.attendance.models import AttendanceRecord, Shift",
+    "from orgflow.modules.audit.interface import SYSTEM_ACTOR",
+    "person = User.objects.get(email=os.environ['E2E_EMAIL']).employee",
+    "day = dt.date.fromisoformat(os.environ['E2E_DAY'])",
+    "shift = Shift.objects.filter(name='E2E policy').first() or config.create_shift({'name': 'E2E policy', 'start_time': '09:00', 'end_time': '18:00', 'break_minutes': 60}, actor=SYSTEM_ACTOR)",
+    "try:",
+    "    config.assign_shift({'employee_id': str(person.pk), 'shift_id': str(shift.pk), 'valid_from': '2000-01-01', 'valid_to': (timeutil.today() - dt.timedelta(days=1)).isoformat()}, actor=SYSTEM_ACTOR)",
+    "except Exception as error:",
+    "    print('ASSIGN=' + type(error).__name__)",
+    "start = timeutil.at_local(day, dt.time(10, 45))",
+    "end = timeutil.at_local(day, dt.time(18, 0))",
+    "if not AttendanceRecord.objects.filter(employee=person, work_date=day).exists():",
+    "    AttendanceRecord.objects.create(employee=person, work_date=day, check_in_at=start, check_out_at=end, source='mobile', received_at=start, out_received_at=end, late=True)",
+    "print('SEEDED')",
+  ].join("\n");
+  return execFileSync("uv", ["run", "python", "manage.py", "shell", "-v0", "-c", code], {
+    cwd: path.resolve(process.cwd(), "../backend"),
+    env: { ...process.env, ORGFLOW_DB_USER: "orgflow_app", E2E_EMAIL: email, E2E_DAY: day },
     encoding: "utf8",
   });
 }

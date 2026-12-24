@@ -40,6 +40,7 @@ import {
 } from "../ui";
 import { payrollAccess } from "./access";
 import { PAGE_SIZE, loadAdjustments, loadLines, loadRun, loadRuns, payCall } from "./api";
+import { RunPaymentFiles } from "./PaymentFiles";
 import {
   RunStatusPill,
   amountText,
@@ -347,6 +348,9 @@ export function RunDetail() {
               ) : null}
             </ListGroup>
           </SectionCard>
+          {run.status === "finalized" && access.paymentFiles ? (
+            <RunPaymentFiles runId={runId} />
+          ) : null}
           {run.status === "calculating" ? (
             <Notice tone="info" testID="run-calculating">
               {t("payRunCalculating")}

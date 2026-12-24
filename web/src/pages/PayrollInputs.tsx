@@ -1,3 +1,4 @@
+import { useQueryPage, useQueryState } from "../queryState";
 import { payrollInputsGet, payrollInputsSave } from "@orgflow/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Users } from "lucide-react";
@@ -138,18 +139,17 @@ export function PayrollInputs() {
   const { me } = useSession();
   const on = usePayrollOn("runs");
   const zone = useOrgZone();
-  const [month, setMonth] = useState(currentMonth(zone));
-  const [page, setPage] = useState(1);
-  const [text, setText] = useState("");
-  const [q, setQ] = useState("");
+  const [month, setMonth] = useQueryState("month", currentMonth(zone));
+  const [page, setPage] = useQueryPage();
+  const [q, setQ] = useQueryState("q", "", { replace: true });
+  const [text, setText] = useState(q);
   const [editing, setEditing] = useState<PayInputRow | null>(null);
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setQ(text.trim());
-      setPage(1);
-    }, 250);
+    if (text.trim() === q) return;
+    // Writing q resets the page; typing replaces the history entry instead of adding one.
+    const timer = window.setTimeout(() => setQ(text.trim()), 300);
     return () => window.clearTimeout(timer);
-  }, [text]);
+  }, [text, q, setQ]);
   const mayManage = can(me, "payroll.input.manage");
   const grid = useQuery({
     enabled: on && mayManage,

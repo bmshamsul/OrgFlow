@@ -20,6 +20,7 @@ export function PhoneField({
   defaultCountry,
   error,
   hint,
+  required = false,
   readOnly = false,
 }: {
   label: string;
@@ -29,6 +30,7 @@ export function PhoneField({
   defaultCountry?: string;
   error?: string;
   hint?: string;
+  required?: boolean;
   readOnly?: boolean;
 }) {
   const reference = useReferenceData();
@@ -96,7 +98,7 @@ export function PhoneField({
     .join(" ");
   return (
     <div className="field phone-field" role="group" aria-labelledby={labelId}>
-      <label id={labelId} htmlFor={inputId}>
+      <label id={labelId} htmlFor={inputId} data-required={required ? "true" : undefined}>
         {label}
       </label>
       <div className="phone-row">
@@ -115,9 +117,11 @@ export function PhoneField({
           type="tel"
           inputMode="tel"
           autoComplete="tel-national"
+          spellCheck={false}
           value={current.text}
           readOnly={readOnly}
           aria-invalid={error ? true : undefined}
+          aria-required={required || undefined}
           aria-describedby={describedBy || undefined}
           onChange={(event) => {
             const text = event.target.value;

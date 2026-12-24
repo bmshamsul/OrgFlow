@@ -1,7 +1,7 @@
 /** Payroll (Phase 3): one test group per page, with the API mocked. */
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { Me } from "@orgflow/api-client";
 
 import {
@@ -16,9 +16,22 @@ import {
   findNav,
   reaching,
 } from "./test-utils";
-import { currentMonth, recentMonths, warningText } from "./payrollData";
+import { currentMonth, recentMonths, slabTaxExample, warningText } from "./payrollData";
 
 startMockServer();
+
+// Pages that offer bonuses ask for the list; most tests have none.
+beforeEach(() => {
+  server.use(
+    http.get("*/api/v1/payroll/bonus-types", () => HttpResponse.json([])),
+    http.get("*/api/v1/payroll/employees/*/pf-ledger", () =>
+      HttpResponse.json(
+        { error: { code: "NOT_FOUND", message: "x", details: [] } },
+        { status: 404 },
+      ),
+    ),
+  );
+});
 
 const FEATURES = [
   "payroll.structures",
@@ -297,8 +310,9 @@ describe("settings", () => {
       }),
     );
     renderApp("/payroll/settings");
-    expect(await screen.findByText("Income tax")).toBeTruthy();
-    expect(screen.getByText("BDT 500.00".replace("BDT", "USD"))).toBeTruthy();
+    // the component list (its row also reads "Income tax", like the new tab of that name)
+    expect(await screen.findByText("USD 500.00")).toBeTruthy();
+    expect(screen.getAllByText("Income tax").length).toBeGreaterThan(1);
     fireEvent.click(screen.getByRole("button", { name: "Add a component" }));
     const dialog = await screen.findByRole("dialog");
     fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: "House rent" } });
@@ -319,7 +333,13 @@ describe("settings", () => {
       calculation: "percent_of_basic",
       default_amount: null,
       default_percent: "40",
+      // A new pay item starts as not taxable (PO 2026-12-24); payroll ticks it when it is.
+      taxable: false,
     });
+    expect(
+      (within(dialog).queryByRole("checkbox", { name: /Taxable/ }) as HTMLInputElement | null)
+        ?.checked ?? false,
+    ).toBe(false);
   });
 
   it("shows a field error from the server", async () => {
@@ -1400,5 +1420,424 @@ describe("month chooser in the organization's time zone", () => {
     expect(
       recentMonths(3, "Asia/Dhaka", new Date("2031-01-31T20:00:00Z")).map((m) => m.value),
     ).toEqual(["2031-02", "2031-01", "2030-12"]);
+  });
+});
+
+// --- statutory items: income tax, provident fund, gratuity, bonuses ----------------------------
+
+const STATUTORY = {
+  tax_enabled: true,
+  pf: {
+    enabled: true,
+    employee: { mode: "percent", value: "10.00" },
+    company: { mode: "fixed", value: "2500.00" },
+    eligible_months: 12,
+    vesting: [{ years: 3, percent: "50.00" }],
+  },
+  gratuity: { enabled: true, months_per_year: "1.00", min_years: 5 },
+};
+const TAX_YEAR = {
+  id: "ty1",
+  label: "2026-27",
+  start_date: "2026-07-01",
+  end_date: "2027-06-30",
+  is_active: true,
+  slabs: [
+    { up_to: "350000.00", rate: "0.00" },
+    { up_to: null, rate: "6.00" },
+  ],
+  minimum_tax: "0.00",
+  rebate_percent: "15.00",
+  rebate_cap_percent: "3.00",
+  rebate_cap_amount: null,
+  exemptions: [],
+};
+const BONUS = {
+  id: "b1",
+  name: "Eid-ul-Fitr bonus",
+  calculation: "percent_of_basic",
+  value: "100.00",
+  eligible_after_months: 3,
+  pro_rata: true,
+  taxable: true,
+  is_active: true,
+};
+
+function statutoryPage(
+  over: Record<string, unknown> = {},
+  extra: ReturnType<typeof http.get>[] = [],
+) {
+  server.use(
+    ...extra,
+    meHandler(withPay(["payroll.component.manage", "payroll.run.view"])),
+    csrf,
+    ...background(),
+    http.get("*/api/v1/payroll/settings/statutory", () =>
+      HttpResponse.json({ ...STATUTORY, ...over }),
+    ),
+    http.get("*/api/v1/payroll/tax-years", () => HttpResponse.json([TAX_YEAR])),
+    http.get("*/api/v1/payroll/components", () => HttpResponse.json([COMPONENT])),
+    http.get("*/api/v1/payroll/bonus-types", () => HttpResponse.json([BONUS])),
+  );
+}
+
+describe("statutory arithmetic of the settings example", () => {
+  const slabs = [
+    { up_to: "350000", rate: "0" },
+    { up_to: "", rate: "6" },
+  ];
+  it("works out the yearly tax and the month like the server", () => {
+    expect(slabTaxExample(slabs, "600000", "0")).toEqual({ tax: "15000.00", monthly: "1250.00" });
+    expect(slabTaxExample(slabs, "350000", "0")).toEqual({ tax: "0.00", monthly: "0.00" });
+    expect(slabTaxExample(slabs, "350001", "0")).toEqual({ tax: "0.06", monthly: "0.01" });
+    expect(slabTaxExample(slabs, "400000", "5000")).toEqual({ tax: "5000.00", monthly: "416.67" });
+    expect(slabTaxExample(slabs, "300000", "5000")).toEqual({ tax: "0.00", monthly: "0.00" });
+  });
+  it("matches the server's bands, edges and rounding", () => {
+    const bd = [
+      { up_to: "350000", rate: "0" },
+      { up_to: "450000", rate: "5" },
+      { up_to: "750000", rate: "10" },
+      { up_to: "", rate: "25" },
+    ];
+    expect(slabTaxExample(bd, "450000", "0")?.tax).toBe("5000.00");
+    expect(slabTaxExample(bd, "600000", "0")?.tax).toBe("20000.00");
+    expect(slabTaxExample(bd, "450001", "0")?.tax).toBe("5000.10");
+    expect(slabTaxExample(bd, "1,000,000", "0")?.tax).toBe("97500.00");
+  });
+  it("gives nothing for input that is not an amount", () => {
+    expect(slabTaxExample(slabs, "abc", "0")).toBeNull();
+    expect(
+      slabTaxExample(
+        [
+          { up_to: "x", rate: "1" },
+          { up_to: "", rate: "2" },
+        ],
+        "5",
+        "0",
+      ),
+    ).toBeNull();
+    expect(slabTaxExample([], "5", "0")).toBeNull();
+  });
+});
+
+describe("statutory settings", () => {
+  it("adds a tax year with two slabs and shows the live example", async () => {
+    let sent: Record<string, unknown> | null = null;
+    statutoryPage({}, [
+      http.post("*/api/v1/payroll/tax-years", async ({ request }) => {
+        sent = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json(TAX_YEAR, { status: 201 });
+      }),
+    ]);
+    renderApp("/payroll/settings?tab=tax");
+    expect(await screen.findByText("2026-27")).toBeTruthy();
+    expect(screen.getByText(/to confirm/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Add tax year" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Label"), { target: { value: "2027-28" } });
+    fireEvent.change(within(dialog).getByLabelText("First day"), {
+      target: { value: "2027-07-01" },
+    });
+    fireEvent.change(within(dialog).getByLabelText("Last day"), {
+      target: { value: "2028-06-30" },
+    });
+    fireEvent.change(within(dialog).getAllByLabelText("Up to")[0]!, {
+      target: { value: "350000" },
+    });
+    fireEvent.change(within(dialog).getAllByLabelText("Rate (%)")[1]!, { target: { value: "6" } });
+    expect(
+      within(dialog).getByText(
+        "Yearly taxable USD 600,000.00 → tax USD 15,000.00 → monthly USD 1,250.00",
+      ),
+    ).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(sent).not.toBeNull());
+    expect(sent).toMatchObject({
+      label: "2027-28",
+      start_date: "2027-07-01",
+      end_date: "2028-06-30",
+      is_active: true,
+      slabs: [
+        { up_to: "350000", rate: "0" },
+        { up_to: null, rate: "6" },
+      ],
+    });
+  });
+
+  it("switches income tax on or off", async () => {
+    let sent: Record<string, unknown> | null = null;
+    statutoryPage({ tax_enabled: false }, [
+      http.put("*/api/v1/payroll/settings/statutory", async ({ request }) => {
+        sent = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ ...STATUTORY, tax_enabled: true });
+      }),
+    ]);
+    renderApp("/payroll/settings?tab=tax");
+    fireEvent.click(
+      await screen.findByRole("switch", { name: "Withhold income tax from salaries" }),
+    );
+    await waitFor(() => expect(sent).toEqual({ tax_enabled: true }));
+  });
+
+  it("saves the provident fund settings", async () => {
+    let sent: Record<string, unknown> | null = null;
+    statutoryPage({}, [
+      http.put("*/api/v1/payroll/settings/statutory", async ({ request }) => {
+        sent = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json(STATUTORY);
+      }),
+    ]);
+    renderApp("/payroll/settings?tab=pf");
+    expect(await screen.findByText("Employee contribution")).toBeTruthy();
+    const values = screen.getAllByLabelText("Value");
+    fireEvent.change(values[0]!, { target: { value: "12" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(sent).not.toBeNull());
+    expect(sent).toMatchObject({
+      pf: {
+        enabled: true,
+        employee: { mode: "percent", value: "12" },
+        company: { mode: "fixed", value: "2500.00" },
+        eligible_months: "12",
+        vesting: [{ years: "3", percent: "50.00" }],
+      },
+    });
+  });
+
+  it("shows the gratuity accrual of each employee", async () => {
+    statutoryPage({}, [
+      http.get("*/api/v1/payroll/gratuity", () =>
+        page([
+          {
+            employee: person(),
+            gratuity: {
+              enabled: true,
+              service_months: 74,
+              service_years: 6,
+              entitled: true,
+              amount: "240000.00",
+              basic: "40000.00",
+              months_per_year: "1.00",
+              min_years: 5,
+              eligible_on: "2030-01-01",
+            },
+          },
+        ]),
+      ),
+    ]);
+    renderApp("/payroll/settings?tab=gratuity");
+    expect(await screen.findByText("Karim Hossain")).toBeTruthy();
+    expect(screen.getByText("USD 240,000.00")).toBeTruthy();
+  });
+
+  it("lists bonus types and adds one", async () => {
+    let sent: Record<string, unknown> | null = null;
+    statutoryPage({}, [
+      http.post("*/api/v1/payroll/bonus-types", async ({ request }) => {
+        sent = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json(BONUS, { status: 201 });
+      }),
+    ]);
+    renderApp("/payroll/settings?tab=bonuses");
+    expect(await screen.findByText("Eid-ul-Fitr bonus")).toBeTruthy();
+    expect(screen.getByText("100% of basic")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Add bonus type" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: "Festival" } });
+    // A new bonus type starts as not taxable (PO 2026-12-24 20:21).
+    expect(
+      (within(dialog).getByLabelText("Counts as taxable income") as HTMLInputElement).checked,
+    ).toBe(false);
+    fireEvent.change(within(dialog).getByLabelText("Amount"), { target: { value: "fixed" } });
+    fireEvent.change(within(dialog).getByLabelText("Percent or amount"), {
+      target: { value: "5000" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(sent).not.toBeNull());
+    expect(sent).toMatchObject({
+      name: "Festival",
+      calculation: "fixed",
+      value: "5000",
+      eligible_after_months: 0,
+      pro_rata: true,
+      taxable: false,
+    });
+  });
+
+  it("is hidden from someone without the settings permission", async () => {
+    server.use(meHandler(withPay(["payroll.structure.manage"])), csrf, ...background());
+    renderApp("/payroll/settings");
+    await screen.findByRole("heading", { name: "Payroll settings" });
+    expect(screen.queryByRole("tab", { name: "Income tax" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Provident fund" })).toBeNull();
+  });
+});
+
+describe("statutory items on runs, payslips and the pay tab", () => {
+  it("chooses the bonuses of a run and sends them with Calculate", async () => {
+    let sent: Record<string, unknown> | null = null;
+    server.use(
+      meHandler(withPay(ALL)),
+      csrf,
+      ...background(),
+      http.get("*/api/v1/payroll/runs/r1", () =>
+        HttpResponse.json(run({ status: "draft", bonus_type_ids: [] })),
+      ),
+      http.get("*/api/v1/payroll/runs/r1/lines", () => page([])),
+      http.get("*/api/v1/payroll/runs/r1/adjustments", () => HttpResponse.json([])),
+      http.get("*/api/v1/payroll/bonus-types", () => HttpResponse.json([BONUS])),
+      http.post("*/api/v1/payroll/runs/r1/calculate", async ({ request }) => {
+        sent = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json(run({ bonus_type_ids: ["b1"] }));
+      }),
+    );
+    renderApp("/payroll/runs/r1");
+    expect(await screen.findByRole("heading", { name: "Bonuses in this run" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Eid-ul-Fitr bonus" }));
+    fireEvent.click(screen.getByRole("button", { name: "Calculate" }));
+    await waitFor(() => expect(sent).toEqual({ bonus_type_ids: ["b1"] }));
+  });
+
+  it("shows the company's fund part on a payslip as information", async () => {
+    server.use(
+      meHandler(withPay([])),
+      ...background(),
+      http.get("*/api/v1/payroll/payslips/ps1", () =>
+        HttpResponse.json({
+          ...PAYSLIP,
+          info: [
+            {
+              code: "PF_CO",
+              name: "Provident fund (company)",
+              kind: "earning",
+              amount: "4000.00",
+              basis: "10% of basic 40,000.00, 50% vested, not paid out",
+            },
+          ],
+        }),
+      ),
+    );
+    renderApp("/payroll/payslips/ps1");
+    expect(await screen.findByText("Employer contributions (not paid out)")).toBeTruthy();
+    expect(screen.getByText("Provident fund (company)")).toBeTruthy();
+    expect(screen.getByText("BDT 4,000.00")).toBeTruthy();
+    // the pay above does not include it
+    expect(screen.getByText("BDT 70,000.00")).toBeTruthy();
+  });
+
+  it("shows own provident fund balance on My payslips", async () => {
+    server.use(
+      meHandler(withPay([])),
+      ...background(),
+      http.get("*/api/v1/payroll/me/payslips", () => page([PAYSLIP])),
+      http.get("*/api/v1/payroll/employees/e1/pf-ledger", () =>
+        HttpResponse.json({
+          enabled: true,
+          employee_total: "4000.00",
+          company_total: "2500.00",
+          balance: "6500.00",
+          vested_percent: "50",
+          vested_company: "1250.00",
+          payable_now: "5250.00",
+          entries: [
+            { month: "2026-11", employee: "4000.00", company: "2500.00", balance: "6500.00" },
+          ],
+        }),
+      ),
+    );
+    renderApp("/payroll/payslips");
+    expect(await screen.findByText("Provident fund balance")).toBeTruthy();
+    expect(screen.getByText("USD 5,250.00")).toBeTruthy();
+    expect(screen.getByText("50%")).toBeTruthy();
+  });
+
+  it("shows nothing about the fund when it is not used", async () => {
+    server.use(
+      meHandler(withPay([])),
+      ...background(),
+      http.get("*/api/v1/payroll/me/payslips", () => page([PAYSLIP])),
+      http.get("*/api/v1/payroll/employees/e1/pf-ledger", () =>
+        HttpResponse.json({
+          enabled: false,
+          employee_total: "0.00",
+          company_total: "0.00",
+          balance: "0.00",
+          vested_percent: "100",
+          vested_company: "0.00",
+          payable_now: "0.00",
+          entries: [],
+        }),
+      ),
+    );
+    renderApp("/payroll/payslips");
+    await screen.findByText("My payslips", { selector: "h1" });
+    expect(screen.queryByText("Provident fund balance")).toBeNull();
+  });
+
+  it("saves a tax declaration and shows fund and gratuity on the Pay tab", async () => {
+    let sent: Record<string, unknown> | null = null;
+    profile(
+      ["payroll.salary.view", "payroll.component.manage", "payroll.run.view"],
+      [
+        http.get("*/api/v1/payroll/employees/e9/salary", () => HttpResponse.json([])),
+        http.get("*/api/v1/payroll/employees/e9/tax-declarations", () =>
+          HttpResponse.json([
+            {
+              tax_year: {
+                id: "ty1",
+                label: "2026-27",
+                start_date: "2026-07-01",
+                end_date: "2027-06-30",
+              },
+              investment: "0.00",
+              other_income: "0.00",
+              tax_paid_elsewhere: "0.00",
+              note: "",
+              declared: false,
+            },
+          ]),
+        ),
+        http.put("*/api/v1/payroll/employees/e9/tax-declarations/ty1", async ({ request }) => {
+          sent = (await request.json()) as Record<string, unknown>;
+          return HttpResponse.json({});
+        }),
+        http.get("*/api/v1/payroll/employees/e9/pf-ledger", () =>
+          HttpResponse.json({
+            enabled: true,
+            employee_total: "4000.00",
+            company_total: "2500.00",
+            balance: "6500.00",
+            vested_percent: "0",
+            vested_company: "0.00",
+            payable_now: "4000.00",
+            entries: [],
+          }),
+        ),
+        http.get("*/api/v1/payroll/employees/e9/gratuity", () =>
+          HttpResponse.json({
+            enabled: true,
+            service_months: 74,
+            service_years: 6,
+            entitled: true,
+            amount: "240000.00",
+            basic: "40000.00",
+            months_per_year: "1.00",
+            min_years: 5,
+            eligible_on: "2030-01-01",
+          }),
+        ),
+      ],
+    );
+    renderApp("/employees/e9?tab=pay");
+    expect(await screen.findByText("Tax declaration")).toBeTruthy();
+    expect(await screen.findByText("USD 6,500.00")).toBeTruthy();
+    expect(await screen.findByText("USD 240,000.00")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Investment (for the rebate)"), {
+      target: { value: "40000" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save declaration" }));
+    await waitFor(() => expect(sent).not.toBeNull());
+    expect(sent).toMatchObject({ investment: "40000", other_income: "0.00" });
   });
 });

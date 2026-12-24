@@ -1,4 +1,5 @@
 /** Documents, History and Onboarding panels of an employee profile and of "My HR record". */
+import { useToday } from "../financeData";
 import { RichText } from "./RichText";
 import {
   hrDocumentsDelete,
@@ -44,7 +45,6 @@ import {
   type StoredFile,
 } from "../hrData";
 import { formatDate } from "../format";
-import { isoDate } from "../leaveData";
 import { can, canFor } from "../permissions";
 import { useSession } from "../session";
 import { t } from "../strings";
@@ -69,21 +69,23 @@ import {
   TextField,
   fieldError,
 } from "./ui";
+import { FormProblem, useFormGuard } from "./formFocus";
 
 const PAGE_SIZE = 10;
 
 // --- documents ------------------------------------------------------------------------------------
 
-function daysUntil(date: string): number {
-  const today = new Date();
-  const start = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+function daysUntil(date: string, today: string): number {
+  const [ty, tm, td] = today.split("-").map(Number);
+  const start = Date.UTC(ty ?? 0, (tm ?? 1) - 1, td ?? 1);
   const [y, m, d] = date.split("-").map(Number);
   return Math.round((Date.UTC(y ?? 0, (m ?? 1) - 1, d ?? 1) - start) / 86_400_000);
 }
 
 function ExpiryPill({ doc }: { doc: HrDocumentRow }) {
+  const today = useToday();
   if (!doc.expires_on) return <span className="muted">{t("hrNoExpiry")}</span>;
-  const soon = !doc.expired && daysUntil(doc.expires_on) <= 30;
+  const soon = !doc.expired && daysUntil(doc.expires_on, today) <= 30;
   return (
     <span className="hr-expiry">
       <span>{formatDate(doc.expires_on)}</span>
@@ -381,7 +383,8 @@ function AddEntryDialog({ employeeId, onClose }: { employeeId: string; onClose: 
   const toast = useToast();
   const queryClient = useQueryClient();
   const [kind, setKind] = useState("note");
-  const [date, setDate] = useState(isoDate(new Date()));
+  const today = useToday();
+  const [date, setDate] = useState(today);
   const [text, setText] = useState("");
   const [problem, setProblem] = useState<Record<string, string>>({});
   const create = useMutation({
@@ -1003,6 +1006,7 @@ function mayAct(
 }
 
 export function OnboardingPanel({ employeeId, active }: { employeeId: string; active: boolean }) {
+  const formGuard = useFormGuard();
   const { me } = useSession();
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -1135,6 +1139,7 @@ export function OnboardingPanel({ employeeId, active }: { employeeId: string; ac
           className="form-stack"
           onSubmit={(event) => {
             event.preventDefault();
+            if (!formGuard.check([[!!templateId, t("needTemplate")]])) return;
             if (templateId) start.mutate();
           }}
         >
@@ -1152,7 +1157,8 @@ export function OnboardingPanel({ employeeId, active }: { employeeId: string; ac
           )}
           <div className="dialog-actions">
             <Button onClick={() => setStarting(false)}>{t("cancel")}</Button>
-            <Button kind="primary" type="submit" busy={start.isPending} disabled={!templateId}>
+            <FormProblem problem={formGuard.problem} />
+            <Button kind="primary" type="submit" busy={start.isPending}>
               {t("hrStartChecklist")}
             </Button>
           </div>

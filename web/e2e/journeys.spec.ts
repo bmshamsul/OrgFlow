@@ -11,6 +11,8 @@ import {
   issueInThePast,
   pick,
   runQueuedJobs,
+  seedPaymentMethods,
+  seedVeryLateDay,
   signedInPage,
   openNavigation,
   signIn,
@@ -112,12 +114,28 @@ test("directory search, filters and detail", async ({ page }) => {
 test("create an employee in three steps", async ({ page }) => {
   await signInOk(page, OPERATOR);
   const title = `QA lead ${run}`;
-  const fillEmployee = async (first: string, last: string) => {
+  const fillEmployee = async (first: string, last: string, checkSteps = false) => {
     await page.goto("/employees/new");
     await expect(page.getByRole("list", { name: "Steps" }).getByRole("listitem")).toHaveCount(3);
+    if (checkSteps) {
+      // Step 1 is empty: Continue names what is missing, stays and focuses the first field.
+      await page.getByRole("button", { name: "Continue" }).click();
+      await expect(page.getByText("Enter a first name.")).toBeVisible();
+      await expect(page.getByText("Step 1 of 3")).toBeVisible();
+      await expect(page.getByLabel("First name")).toBeFocused();
+      await expect(page.getByLabel("First name")).toHaveAttribute("aria-required", "true");
+    }
     await page.getByLabel("First name").fill(first);
     await page.getByLabel("Last name").fill(last);
     await page.getByRole("button", { name: "Continue" }).click();
+    if (checkSteps) {
+      // Step 2 needs a branch and a department.
+      await expect(page.getByText("Step 2 of 3")).toBeVisible();
+      await page.getByRole("button", { name: "Continue" }).click();
+      await expect(page.getByText("Choose a branch.")).toBeVisible();
+      await expect(page.getByText("Choose a department.")).toBeVisible();
+      await expect(page.getByText("Step 2 of 3")).toBeVisible();
+    }
     await pick(page, "Branch");
     await pick(page, "Department");
   };
@@ -134,12 +152,15 @@ test("create an employee in three steps", async ({ page }) => {
   };
 
   // First employee: the code is automatic and the job title is new to the organization.
-  await fillEmployee("Journey", `Tester ${run}`);
+  await fillEmployee("Journey", `Tester ${run}`, true);
   const first = await nextCode();
   await pick(page, "Job title", `Add "${title}" as a new job title`, title);
   await expect(page.getByRole("combobox", { name: "Job title" })).toHaveValue(title);
   await expectAccessible(page);
   await save();
+  // The save succeeds without any error after the steps were checked one by one.
+  await expect(page.getByText(`Journey Tester ${run} was added`)).toBeVisible();
+  await expect(page.locator(".banner-error")).toHaveCount(0);
   await page.getByRole("link", { name: "Open profile" }).click();
   await expect(page.getByRole("heading", { name: `Journey Tester ${run}` })).toBeVisible();
   await page.getByRole("tab", { name: "Job" }).click();
@@ -165,9 +186,11 @@ test("create an employee in three steps", async ({ page }) => {
   await fillEmployee("Again", "Duplicate");
   await page.getByRole("button", { name: "Enter a code myself" }).click();
   await page.getByLabel("Employee code").fill(first);
-  await save();
-  await expect(page.getByRole("alert").first()).toBeVisible();
-  await expect(page.getByLabel("Employee code")).toBeVisible();
+  // Continue looks the code up: step 2 stays open and names the field.
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByText("This employee code is already in use.")).toBeVisible();
+  await expect(page.getByText("Step 2 of 3")).toBeVisible();
+  await expect(page.getByLabel("Employee code")).toBeFocused();
 });
 
 test("add an employee with access, then sign in as the new user", async ({
@@ -515,7 +538,7 @@ test("create an access level and give it to a user with an access target", async
   await pick(row, "Department");
   await row.locator('button[type="submit"]').click();
   await expect(row.getByText(/Department:/)).toBeVisible();
-  await pick(page, "What to check", "See employees");
+  await pick(page, "What to check", "See employees", "See employees");
   await expect(page.getByRole("status").filter({ hasText: /department/i })).toBeVisible();
 });
 
@@ -552,7 +575,12 @@ test("an Owner gives HR rights for one office, and the person sees only that off
   await page.getByRole("link", { name: "hr.officer@example.invalid" }).click();
   await pick(page, "Access level", `HR Manager CTG ${run}`);
   await page.getByRole("radio", { name: "These offices" }).check();
-  await expect(page.getByRole("button", { name: "Give access level" })).toBeDisabled();
+  // The button stays enabled; pressing it names what is missing and puts focus on the message.
+  await expect(page.getByRole("button", { name: "Give access level" })).toBeEnabled();
+  await page.getByRole("button", { name: "Give access level" }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Choose at least one office or department" }),
+  ).toBeVisible();
   await page.getByRole("checkbox", { name: "Chittagong Sales Office" }).check();
   await expect(
     page.getByText(`HR Manager CTG ${run} for Chittagong Sales Office only`),
@@ -1800,7 +1828,8 @@ test("an administrator turns Attendance on, allows web check-in and sets up a sh
 
   // A shift, assigned to the employee.
   await page.getByRole("tab", { name: "Shifts", exact: true }).click();
-  await page.getByRole("button", { name: "Add a shift" }).click();
+  // An empty list shows the action twice (page header and empty state): either opens the form.
+  await page.getByRole("button", { name: "Add a shift" }).first().click();
   const shift = page.getByRole("dialog");
   await shift.getByLabel("Name", { exact: true }).fill(`General ${run}`);
   await expectAccessible(page);
@@ -1966,6 +1995,79 @@ test("an employee requests a correction, the manager approves it in the inbox, a
   await manager.getByRole("tab", { name: "Attendance" }).click();
   await expect(manager.getByRole("list", { name: "Legend" })).toBeVisible();
   await expectAccessible(manager);
+  await employee.context().close();
+  await manager.context().close();
+});
+
+test("an employee explains a very late arrival, the manager accepts it and the day counts as late", async ({
+  browser,
+  problems,
+}) => {
+  // Four weekdays before the correction journey's day, so no other record or request touches it.
+  const target = lastWeekday();
+  let back = 0;
+  while (back < 4) {
+    target.setDate(target.getDate() - 1);
+    if (target.getDay() !== 0 && target.getDay() !== 6) back += 1;
+  }
+  const seeded = seedVeryLateDay(EMPLOYEE, isoDay(target));
+  expect(seeded).toContain("SEEDED");
+  const employee = await signedInPage(browser, EMPLOYEE, problems);
+  const manager = await signedInPage(browser, MANAGER, problems);
+
+  await goTo(employee, "My attendance");
+  if (target.getMonth() !== new Date().getMonth())
+    await employee.getByRole("button", { name: "Previous month" }).click();
+  await employee
+    .getByRole("button", { name: new RegExp(`^${dayName(target)}, .*Explain`) })
+    .click();
+  const detail = employee.locator(".att-detail");
+  await expect(detail.getByText("Very late", { exact: true })).toBeVisible();
+  await expect(detail.getByText("Waiting for an explanation")).toBeVisible();
+  await expect(detail.getByText("Arrived 105 minutes after the shift started.")).toBeVisible();
+  await expectAccessible(employee);
+  await detail.getByRole("button", { name: "Explain late arrival" }).click();
+  const form = employee.getByRole("dialog");
+  await form.getByLabel("What happened").fill(`The road was closed ${run}`);
+  await expectAccessible(employee);
+  await form.getByRole("button", { name: "Send explanation" }).click();
+  await expect(employee.getByText("Explanation sent")).toBeVisible();
+  await expect(
+    employee.getByText("Explanation of late arrival: Waiting for approval"),
+  ).toBeVisible();
+
+  // The manager decides it in the approvals inbox.
+  await manager.reload();
+  await goTo(manager, "Approvals");
+  await manager
+    .getByRole("link", { name: `Explanation of late arrival from ${attendanceEmployee}` })
+    .first()
+    .click();
+  await expect(manager.getByText(`The road was closed ${run}`)).toBeVisible();
+  await expectAccessible(manager);
+  await manager.getByRole("button", { name: "Approve", exact: true }).click();
+  const decision = manager.getByRole("dialog");
+  await decision.getByRole("button", { name: "Approve", exact: true }).click();
+  await expect(manager.getByText("Request approved")).toBeVisible();
+
+  // The team view lists it as accepted.
+  await goTo(manager, "Team attendance");
+  await manager.getByRole("tab", { name: "Explanations", exact: true }).click();
+  await manager.getByRole("combobox", { name: "Filter by status" }).selectOption("accepted");
+  await expect(manager.getByText(`The road was closed ${run}`)).toBeVisible();
+
+  // The employee's day now counts as late only.
+  await employee.reload();
+  await goTo(employee, "My attendance");
+  if (target.getMonth() !== new Date().getMonth())
+    await employee.getByRole("button", { name: "Previous month" }).click();
+  await employee.getByRole("button", { name: new RegExp(`^${dayName(target)}, `) }).click();
+  const after = employee.locator(".att-detail");
+  await expect(after.getByText("Counts as late", { exact: true })).toBeVisible();
+  await expect(after.getByText("Half day")).toHaveCount(0);
+  await expect(after.getByText("Explanation of late arrival: Accepted")).toBeVisible();
+  await expect(after.getByRole("button", { name: /Explain/ })).toHaveCount(0);
+  await expectAccessible(employee);
   await employee.context().close();
   await manager.context().close();
 });
@@ -2145,6 +2247,9 @@ test("an administrator turns Payroll on and sets up components and a structure",
     .getByLabel("Calculation", { exact: true })
     .selectOption({ label: "Percent of basic" });
   await dialog.getByLabel("Default percent of basic").fill("40");
+  // A new pay item starts as not taxable (PO 2026-12-24); the income tax journey needs this one to be.
+  await expect(dialog.getByRole("checkbox", { name: /Taxable/ })).not.toBeChecked();
+  await dialog.getByRole("checkbox", { name: /Taxable/ }).check();
   await expectAccessible(page);
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Component added")).toBeVisible();
@@ -2477,6 +2582,316 @@ test("the payslips are published and the employee downloads hers", async ({
   await expect(junior.getByText("55,500.00").first()).toBeVisible();
   await expect(junior.getByText("89,000.00")).toHaveCount(0);
   await junior.context().close();
+});
+
+// --- Payroll: salary payment files (delivery B) ------------------------------------------------
+// The finalized run above is turned into a bKash upload file: the provider and the example layouts
+// are set up on the settings screens, two people get a payment method, and only the one paid by
+// bKash is in the file. The other is listed as left out.
+
+test("a payroll officer makes the bKash payment file of a finalized run", async ({
+  browser,
+  problems,
+}) => {
+  const page = await signedInPage(browser, OPERATOR, problems);
+  await page.goto("/payroll/settings?tab=banks");
+  await page.getByRole("button", { name: "Add a bank or provider" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Type").selectOption("wallet");
+  await dialog.getByLabel("Name").fill("bKash");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Added")).toBeVisible();
+  await expectAccessible(page);
+
+  await page.goto("/payroll/settings?tab=payment-files");
+  await page.getByRole("button", { name: "Add the example layouts" }).click();
+  await expect(page.getByText("4 example layouts added")).toBeVisible();
+  await expect(page.getByText(/Example: generic bKash bulk CSV/)).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole("button", { name: /^Edit Example: generic bKash/ }).click();
+  const editor = page.getByRole("dialog");
+  await expect(editor.getByTestId("pf-preview")).toContainText("Wallet number,Amount,Reference");
+  await editor.getByRole("button", { name: "Cancel" }).click();
+
+  seedPaymentMethods(payA.id, payB.id);
+
+  // What payA is paid this month, as the server worked it out (the file must say the same).
+  const linesBody = (await (
+    await page.request.get(`${payRunUrl.replace("/payroll/runs/", "/api/v1/payroll/runs/")}/lines`)
+  ).json()) as { results: { employee: { id: string }; net: string }[] };
+  const net = linesBody.results.find((l) => l.employee.id === payA.id)?.net ?? "";
+  expect(net).toMatch(/^\d+\.\d{2}$/);
+  const grouped = Number(net).toLocaleString("en-US", { minimumFractionDigits: 2 });
+
+  await page.goto(payRunUrl);
+  await expect(page.getByRole("heading", { name: "Payment files" })).toBeVisible();
+  await page
+    .getByLabel("Layout")
+    .selectOption({ label: "Example: generic bKash bulk CSV (check with bKash)" });
+  await page.getByRole("button", { name: "Make file" }).click();
+  await expect(page.getByTestId("pf-included")).toHaveText("1");
+  await expect(page.getByTestId("pf-total")).toContainText(grouped);
+  await expect(
+    page.getByText(new RegExp(`${payB.code}\\): Paid by a different kind`)),
+  ).toBeVisible();
+  await expectAccessible(page);
+
+  const download = page.waitForEvent("download");
+  await page
+    .getByRole("button", { name: /^Download payment-.*\.csv$/ })
+    .first()
+    .click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/^payment-.*\.csv$/);
+  const chunks: Buffer[] = [];
+  for await (const chunk of (await file.createReadStream()) ?? []) chunks.push(chunk as Buffer);
+  const lines = Buffer.concat(chunks).toString("utf8").split("\r\n");
+  expect(lines[0]).toBe("Wallet number,Amount,Reference");
+  expect(lines[1]).toBe(`01700000001,${net},Salary ${payMonth}`);
+  await page.context().close();
+
+  // Without the export right the section is not offered.
+  const employee = await signedInPage(browser, EMPLOYEE, problems);
+  await employee.goto(payRunUrl);
+  await expect(employee.getByText("Page not found")).toBeVisible();
+  await employee.context().close();
+});
+
+// --- Payroll: income tax and a bonus (statutory delivery A) -------------------------------------
+// The month before the one above is run again with income tax and a bonus type switched on. The
+// tax year has two slabs (nothing up to 100,000, then 6%), so the expected figures are worked out
+// here the way the server does: projected yearly taxable = 84,000 regular pay x the months left +
+// the 30,000 bonus (50% of the 60,000 basic), tax = (projected - 100,000) x 6%, divided by the
+// months left and rounded half up.
+
+const statMonth = (() => {
+  const d = new Date();
+  d.setDate(1);
+  d.setMonth(d.getMonth() - 2);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+})();
+const statTitle = new Intl.DateTimeFormat("en", {
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+}).format(new Date(Date.UTC(Number(statMonth.slice(0, 4)), Number(statMonth.slice(5)) - 1, 1)));
+const statLeft = 12 - Number(statMonth.slice(5)) + 1;
+const statCents = (84000 * statLeft + 30000 - 100000) * 6; // yearly tax in cents
+const statMonthly = Math.floor((2 * statCents + statLeft) / (2 * statLeft)); // half up
+const money = (cents: number) =>
+  (cents / 100).toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+let statRunUrl = "";
+
+test("income tax and a bonus are set up, a run pays them and the payslip shows them", async ({
+  browser,
+  problems,
+}) => {
+  const page = await signedInPage(browser, OPERATOR, problems);
+  await page.goto("/payroll/settings?tab=tax");
+  await expect(page.getByRole("heading", { name: "Payroll settings", level: 1 })).toBeVisible();
+  await expect(page.getByText(/to confirm/).first()).toBeVisible();
+  await expect(page.getByText("No tax year yet")).toBeVisible();
+  await expectAccessible(page);
+  // The switch follows what the server saved, so it is clicked, not "checked".
+  await page.getByRole("switch", { name: "Withhold income tax from salaries" }).click();
+  await expect(page.getByText(/Open payroll runs need to be calculated again/)).toBeVisible();
+
+  await page.getByRole("button", { name: "Add tax year" }).first().click();
+  const year = page.getByRole("dialog");
+  await year.getByLabel("Label", { exact: true }).fill(`T${run}`);
+  await year.getByLabel("First day").fill(`${statMonth.slice(0, 4)}-01-01`);
+  await year.getByLabel("Last day").fill(`${statMonth.slice(0, 4)}-12-31`);
+  await year.getByLabel("Up to", { exact: true }).first().fill("100000");
+  await year.getByLabel("Rate (%)").nth(1).fill("6");
+  await expect(year.getByTestId("tax-example")).toContainText("600,000.00");
+  await expect(year.getByTestId("tax-example")).toContainText("30,000.00");
+  await expect(year.getByTestId("tax-example")).toContainText("2,500.00");
+  await expectAccessible(page);
+  await year.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Tax year saved.")).toBeVisible();
+  await expect(page.getByRole("cell", { name: `T${run}`, exact: true })).toBeVisible();
+
+  await page.getByRole("tab", { name: "Bonuses", exact: true }).click();
+  await page.getByRole("button", { name: "Add bonus type" }).first().click();
+  const bonus = page.getByRole("dialog");
+  await bonus.getByLabel("Name", { exact: true }).fill(`Festival ${run}`);
+  await bonus.getByLabel("Percent or amount").fill("50");
+  await bonus.getByLabel(/Pro rata/).uncheck();
+  // A new bonus type starts as not taxable (PO 2026-12-24 20:21); this one is.
+  await expect(bonus.getByLabel("Counts as taxable income")).not.toBeChecked();
+  await bonus.getByLabel("Counts as taxable income").check();
+  await expectAccessible(page);
+  await bonus.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Bonus type saved.")).toBeVisible();
+  await expect(page.getByRole("cell", { name: `Festival ${run}`, exact: true })).toBeVisible();
+  await expect(page.getByText("50% of basic")).toBeVisible();
+
+  // The run of the month: choose the bonus, calculate.
+  await goTo(page, "Payroll runs");
+  await page.getByRole("button", { name: "Start a run" }).first().click();
+  const start = page.getByRole("dialog");
+  await start.getByLabel("Month", { exact: true }).selectOption(statMonth);
+  await start.getByRole("button", { name: "Start a run" }).click();
+  await expect(
+    page.getByRole("heading", { name: `Payroll run for ${statTitle}`, level: 1 }),
+  ).toBeVisible();
+  statRunUrl = new URL(page.url()).pathname;
+  await expect(page.getByRole("heading", { name: "Bonuses in this run" })).toBeVisible();
+  await page.getByRole("checkbox", { name: `Festival ${run}` }).check();
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Calculate", exact: true }).click();
+  await expect(page.getByText("Run calculated")).toBeVisible();
+  // 60,000 basic + 24,000 house rent + the 30,000 bonus.
+  await expect(page.getByRole("row", { name: new RegExp(payA.name) })).toContainText("114,000.00");
+  await page.getByRole("button", { name: `Details of ${payA.name}` }).click();
+  const details = page.getByRole("dialog");
+  await expect(details.getByRole("cell", { name: `Festival ${run}`, exact: true })).toBeVisible();
+  await expect(details.getByText("50% of basic 60,000.00")).toBeVisible();
+  await expect(details.getByText(/Tax year T.*: projected yearly taxable/)).toBeVisible();
+  await expect(
+    details.getByRole("cell", { name: new RegExp(`${money(statMonthly)}$`) }).first(),
+  ).toBeVisible();
+  await expectAccessible(page);
+  await details.getByRole("button", { name: "Close" }).click();
+  await page.context().close();
+
+  const finalizer = await signedInPage(browser, OWNER, problems);
+  await finalizer.goto(statRunUrl);
+  await finalizer.getByRole("button", { name: "Finalize run" }).click();
+  await finalizer.getByRole("dialog").getByRole("button", { name: "Finalize run" }).click();
+  await expect(finalizer.getByText("Run finalized")).toBeVisible();
+  await finalizer.context().close();
+
+  const publisher = await signedInPage(browser, OPERATOR, problems);
+  await publisher.goto(statRunUrl);
+  await publisher.getByRole("button", { name: "Publish payslips" }).click();
+  runQueuedJobs();
+  await expect(publisher.getByText(/All 2 payslips are published/)).toBeVisible({
+    timeout: 20_000,
+  });
+  // Put the switch back: later journeys expect that no tax is withheld.
+  await publisher.goto("/payroll/settings?tab=tax");
+  await publisher.getByRole("switch", { name: "Withhold income tax from salaries" }).click();
+  await expect(publisher.getByText(/Open payroll runs need to be calculated again/)).toBeVisible();
+  await publisher.context().close();
+
+  const employee = await signedInPage(browser, EMPLOYEE, problems);
+  await goTo(employee, "My payslips");
+  await employee.getByRole("link", { name: statTitle }).click();
+  await expect(
+    employee.getByRole("heading", { name: `Payslip for ${statTitle}`, level: 1 }),
+  ).toBeVisible();
+  await expect(employee.getByRole("cell", { name: `Festival ${run}`, exact: true })).toBeVisible();
+  // The tax of the run and the older "Income tax" component both read "Income tax".
+  await expect(employee.getByRole("cell", { name: "Income tax", exact: true })).toHaveCount(2);
+  await expect(employee.getByText(/Tax year T.*: projected yearly taxable/)).toBeVisible();
+  await expect(
+    employee.getByRole("cell", { name: new RegExp(`${money(statMonthly)}$`) }).first(),
+  ).toBeVisible();
+  await expect(employee.getByText("114,000.00").first()).toBeVisible();
+  await expectAccessible(employee);
+  await employee.context().close();
+});
+
+// --- Payroll: attendance effects (delivery 2) ---------------------------------------------------
+// Payroll turns on "every 3 lates = 1 day" (one day = basic / 30), enters 4 lates for the employee
+// three months back (basic 60,000: one day is 2,000.00 and one late is carried), calculates, an
+// owner finalizes, payslips are published and the employee's payslip shows the late line.
+
+const lateMonth = (() => {
+  const d = new Date();
+  d.setDate(1);
+  d.setMonth(d.getMonth() - 3);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+})();
+const lateTitle = new Intl.DateTimeFormat("en", {
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+}).format(new Date(Date.UTC(Number(lateMonth.slice(0, 4)), Number(lateMonth.slice(5)) - 1, 1)));
+let lateRunUrl = "";
+
+test("three lates are one day's pay and the payslip shows the late line", async ({
+  browser,
+  problems,
+}) => {
+  const page = await signedInPage(browser, OPERATOR, problems);
+  await page.goto("/payroll/settings?tab=attendance-effects");
+  await expect(page.getByRole("heading", { name: "Payroll settings", level: 1 })).toBeVisible();
+  await expect(page.getByLabel("When someone is late")).toHaveValue("off");
+  await page.getByLabel("When someone is late").selectOption("every_n");
+  await expect(page.getByTestId("att-example")).toContainText("one day = BDT 1,000.00");
+  await expect(page.getByTestId("att-example")).toContainText("4 lates, 3 = 1 day");
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(
+    page.getByText(/Saved\. Open payroll runs need to be calculated again/),
+  ).toBeVisible();
+
+  await goTo(page, "Payroll inputs");
+  for (let step = 0; step < 3; step += 1) {
+    await page.getByRole("button", { name: "Previous month" }).click();
+  }
+  await page.getByRole("searchbox", { name: "Search people" }).fill(payA.code);
+  await page.getByRole("button", { name: `Edit inputs of ${payA.name}` }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Times late").fill("4");
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Inputs saved")).toBeVisible();
+
+  await goTo(page, "Payroll runs");
+  await page.getByRole("button", { name: "Start a run" }).first().click();
+  const start = page.getByRole("dialog");
+  await start.getByLabel("Month", { exact: true }).selectOption(lateMonth);
+  await start.getByRole("button", { name: "Start a run" }).click();
+  await expect(
+    page.getByRole("heading", { name: `Payroll run for ${lateTitle}`, level: 1 }),
+  ).toBeVisible();
+  lateRunUrl = new URL(page.url()).pathname;
+  await page.getByRole("button", { name: "Calculate", exact: true }).click();
+  await expect(page.getByText("Run calculated")).toBeVisible();
+  await page.getByRole("button", { name: `Details of ${payA.name}` }).click();
+  const details = page.getByRole("dialog");
+  await expect(details.getByRole("cell", { name: "Late arrival", exact: true })).toBeVisible();
+  await expect(details.getByText(/Late: 4 times, 1 day's pay \(3 lates = 1 day\)/)).toBeVisible();
+  await expectAccessible(page);
+  await details.getByRole("button", { name: "Close" }).click();
+  await page.context().close();
+
+  const finalizer = await signedInPage(browser, OWNER, problems);
+  await finalizer.goto(lateRunUrl);
+  await finalizer.getByRole("button", { name: "Finalize run" }).click();
+  await finalizer.getByRole("dialog").getByRole("button", { name: "Finalize run" }).click();
+  await expect(finalizer.getByText("Run finalized")).toBeVisible();
+  await finalizer.context().close();
+
+  const publisher = await signedInPage(browser, OPERATOR, problems);
+  await publisher.goto(lateRunUrl);
+  await publisher.getByRole("button", { name: "Publish payslips" }).click();
+  runQueuedJobs();
+  await expect(publisher.getByText(/All 2 payslips are published/)).toBeVisible({
+    timeout: 20_000,
+  });
+  // Put the rule back: later journeys expect that nothing is charged for lateness.
+  await publisher.goto("/payroll/settings?tab=attendance-effects");
+  await publisher.getByLabel("When someone is late").selectOption("off");
+  await publisher.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(
+    publisher.getByText(/Saved\. Open payroll runs need to be calculated again/),
+  ).toBeVisible();
+  await publisher.context().close();
+
+  const employee = await signedInPage(browser, EMPLOYEE, problems);
+  await goTo(employee, "My payslips");
+  await employee.getByRole("link", { name: lateTitle }).click();
+  await expect(
+    employee.getByRole("heading", { name: `Payslip for ${lateTitle}`, level: 1 }),
+  ).toBeVisible();
+  await expect(employee.getByRole("cell", { name: "Late arrival", exact: true })).toBeVisible();
+  await expect(employee.getByText(/Late: 4 times, 1 day's pay \(3 lates = 1 day\)/)).toBeVisible();
+  await expect(employee.getByText(/x 2000\.00/).first()).toBeVisible();
+  await expectAccessible(employee);
+  await employee.context().close();
 });
 
 test("payroll pages fit a phone-sized screen and keep their contrast in dark mode", async ({
@@ -3809,7 +4224,7 @@ test("a folder tied to a department shows to its members only, and a new version
   folderName = `Alpha handbook ${run}`;
   const hr = await signedInPage(browser, COMMHR, problems);
   await goTo(hr, "Documents");
-  await hr.getByRole("button", { name: "New folder" }).click();
+  await hr.getByRole("button", { name: "New folder" }).first().click();
   const dialog = hr.getByRole("dialog");
   await dialog.getByLabel("Folder name").fill(folderName);
   await pick(dialog, "Department", "E2E Alpha");
@@ -3818,7 +4233,7 @@ test("a folder tied to a department shows to its members only, and a new version
   folderUrl = hr.url();
   await expect(hr.getByText("No documents in this folder")).toBeVisible();
 
-  await hr.getByRole("button", { name: "Upload a document" }).click();
+  await hr.getByRole("button", { name: "Upload a document" }).first().click();
   const upload = hr.getByRole("dialog");
   await upload.getByLabel("File", { exact: true }).setInputFiles(PDF);
   await upload.getByLabel("Title").fill("Safety rules");
@@ -3891,13 +4306,13 @@ test("a folder shared as open only is opened in the viewer with a watermark and 
   const name = `Open only ${run}`;
   const hr = await signedInPage(browser, COMMHR, problems);
   await goTo(hr, "Documents");
-  await hr.getByRole("button", { name: "New folder" }).click();
+  await hr.getByRole("button", { name: "New folder" }).first().click();
   const dialog = hr.getByRole("dialog");
   await dialog.getByLabel("Folder name").fill(name);
   await pick(dialog, "Department", "E2E Alpha");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(hr.getByRole("heading", { name: name, level: 1 })).toBeVisible();
-  await hr.getByRole("button", { name: "Upload a document" }).click();
+  await hr.getByRole("button", { name: "Upload a document" }).first().click();
   const upload = hr.getByRole("dialog");
   await upload.getByLabel("File", { exact: true }).setInputFiles(PDF);
   await upload.getByLabel("Title").fill("Price list");
@@ -4337,4 +4752,16 @@ test("a person without the print design right does not see the page", async ({
   await expect(hr.getByRole("heading", { name: "Print designs", level: 1 })).toHaveCount(0);
   await expect(hr.getByRole("link", { name: "Print designs" })).toHaveCount(0);
   await hr.context().close();
+});
+
+test("a failed sign-in shows what is missing, keeps the button enabled and focuses the first error", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const button = page.getByRole("button", { name: "Sign in" });
+  await expect(button).toBeEnabled();
+  await button.click();
+  await expect(page.getByText("Enter your email.")).toBeVisible();
+  await expect(page.getByLabel("Email")).toBeFocused();
+  await expect(page.getByLabel("Email")).toHaveAttribute("aria-invalid", "true");
 });

@@ -50,12 +50,16 @@ export function AuthFrame({
             <img
               src={wordmark}
               alt={t("appName")}
+              width={900}
+              height={221}
               className="auth-lockup-wordmark wordmark-light"
             />
             <img
               src={wordmarkDark}
               alt=""
               aria-hidden="true"
+              width={900}
+              height={221}
               className="auth-lockup-wordmark wordmark-dark"
             />
             <p className="auth-tagline">{t("tagline")}</p>
@@ -77,9 +81,12 @@ export function Login() {
   const [challenge, setChallenge] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const [tried, setTried] = useState(false);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    setTried(true);
+    if (!email || !password) return;
     setBusy(true);
     setError(null);
     try {
@@ -122,6 +129,7 @@ export function Login() {
           autoComplete="username"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
+          error={tried && !email ? t("enterEmail") : undefined}
           required
         />
         <TextField
@@ -130,16 +138,10 @@ export function Login() {
           autoComplete="current-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
+          error={tried && !password ? t("enterPassword") : undefined}
           required
         />
-        <Button
-          kind="primary"
-          type="submit"
-          icon={LogIn}
-          className="button-block"
-          busy={busy}
-          disabled={!email || !password}
-        >
+        <Button kind="primary" type="submit" icon={LogIn} className="button-block" busy={busy}>
           {busy ? t("signingIn") : t("signIn")}
         </Button>
       </form>
@@ -168,9 +170,12 @@ function SecondStep({
   const [useRecovery, setUseRecovery] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const [tried, setTried] = useState(false);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    setTried(true);
+    if (!code.trim()) return;
     setBusy(true);
     setError(null);
     try {
@@ -201,10 +206,12 @@ function SecondStep({
             label={useRecovery ? t("tsRecoveryCode") : t("tsCode")}
             inputMode={useRecovery ? "text" : "numeric"}
             autoComplete={useRecovery ? "off" : "one-time-code"}
+            spellCheck={false}
             maxLength={useRecovery ? 20 : 7}
             autoFocus
             value={code}
             onChange={(e) => setCode(e.target.value)}
+            error={tried && !code.trim() ? t("enterCode") : undefined}
             required
           />
           <Button
@@ -213,7 +220,6 @@ function SecondStep({
             icon={ShieldCheck}
             className="button-block"
             busy={busy}
-            disabled={!code.trim()}
           >
             {t("tsContinue")}
           </Button>
@@ -260,7 +266,9 @@ function PasswordFields({
   setRepeat,
   error,
   mismatch,
+  tried = false,
 }: {
+  tried?: boolean;
   next: string;
   repeat: string;
   setNext: (value: string) => void;
@@ -276,7 +284,9 @@ function PasswordFields({
         autoComplete="new-password"
         value={next}
         onChange={(e) => setNext(e.target.value)}
-        error={fieldError(error, "new_password")}
+        error={
+          fieldError(error, "new_password") ?? (tried && !next ? t("enterNewPassword") : undefined)
+        }
       />
       <TextField
         label={t("repeatPassword")}
@@ -284,7 +294,9 @@ function PasswordFields({
         autoComplete="new-password"
         value={repeat}
         onChange={(e) => setRepeat(e.target.value)}
-        error={mismatch ? t("passwordMismatch") : undefined}
+        error={
+          mismatch ? t("passwordMismatch") : tried && !repeat ? t("enterRepeatPassword") : undefined
+        }
       />
     </>
   );
@@ -299,11 +311,13 @@ export function PasswordForm({ forced }: { forced: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [mismatch, setMismatch] = useState(false);
+  const [tried, setTried] = useState(false);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    setMismatch(next !== repeat);
-    if (next !== repeat) return;
+    setTried(true);
+    setMismatch(!!repeat && next !== repeat);
+    if (!current || !next || !repeat || next !== repeat) return;
     setBusy(true);
     setError(null);
     try {
@@ -330,7 +344,10 @@ export function PasswordForm({ forced }: { forced: boolean }) {
         autoComplete="current-password"
         value={current}
         onChange={(e) => setCurrent(e.target.value)}
-        error={fieldError(error, "current_password")}
+        error={
+          fieldError(error, "current_password") ??
+          (tried && !current ? t("enterCurrentPassword") : undefined)
+        }
       />
       <PasswordFields
         next={next}
@@ -339,15 +356,10 @@ export function PasswordForm({ forced }: { forced: boolean }) {
         setRepeat={setRepeat}
         error={error}
         mismatch={mismatch}
+        tried={tried}
       />
       <div className="form-actions">
-        <Button
-          kind="primary"
-          type="submit"
-          icon={KeyRound}
-          busy={busy}
-          disabled={!current || !next || !repeat}
-        >
+        <Button kind="primary" type="submit" icon={KeyRound} busy={busy}>
           {busy ? t("saving") : t("save")}
         </Button>
       </div>
@@ -380,9 +392,12 @@ export function ForgotPassword() {
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const [tried, setTried] = useState(false);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    setTried(true);
+    if (!email.trim()) return;
     setBusy(true);
     setError(null);
     try {
@@ -406,17 +421,13 @@ export function ForgotPassword() {
             label={t("email")}
             type="email"
             autoComplete="username"
+            spellCheck={false}
+            autoCapitalize="none"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
+            error={tried && !email.trim() ? t("enterEmail") : undefined}
           />
-          <Button
-            kind="primary"
-            type="submit"
-            icon={Mail}
-            className="button-block"
-            busy={busy}
-            disabled={!email}
-          >
+          <Button kind="primary" type="submit" icon={Mail} className="button-block" busy={busy}>
             {t("sendResetLink")}
           </Button>
         </form>
@@ -440,11 +451,13 @@ export function ResetPassword() {
   const [done, setDone] = useState(false);
   const [mismatch, setMismatch] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const [tried, setTried] = useState(false);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    setMismatch(next !== repeat);
-    if (next !== repeat) return;
+    setTried(true);
+    setMismatch(!!repeat && next !== repeat);
+    if (!next || !repeat || next !== repeat) return;
     setBusy(true);
     setError(null);
     try {
@@ -485,15 +498,9 @@ export function ResetPassword() {
             setRepeat={setRepeat}
             error={error}
             mismatch={mismatch}
+            tried={tried}
           />
-          <Button
-            kind="primary"
-            type="submit"
-            icon={KeyRound}
-            className="button-block"
-            busy={busy}
-            disabled={!next || !repeat}
-          >
+          <Button kind="primary" type="submit" icon={KeyRound} className="button-block" busy={busy}>
             {t("save")}
           </Button>
         </form>

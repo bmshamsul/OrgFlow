@@ -1,3 +1,4 @@
+import { useQueryPage, useQuerySearch, useQueryState } from "../queryState";
 import {
   roleAssignmentsCreate,
   roleAssignmentsDelete,
@@ -92,6 +93,7 @@ import { OWNER_KEY, can, isOwner } from "../permissions";
 import { useSession } from "../session";
 import { t } from "../strings";
 import { NotFound } from "./Status";
+import { FormProblem, useFormGuard } from "../components/formFocus";
 
 const PAGE_SIZE = 25;
 
@@ -100,9 +102,9 @@ const accountName = (u: { display_name: string; email: string }) => u.display_na
 export function UserList() {
   const { me } = useSession();
   const navigate = useNavigate();
-  const [q, setQ] = useState("");
-  const [status, setStatus] = useState("all");
-  const [page, setPage] = useState(1);
+  const [q, setQ] = useQuerySearch("q");
+  const [status, setStatus] = useQueryState("status", "all");
+  const [page, setPage] = useQueryPage();
   const query = useQuery({
     queryKey: ["users", { q, status, page }],
     queryFn: () =>
@@ -295,6 +297,8 @@ export function UserCreate() {
 }
 
 export function Assignments({ userId, self }: { userId: string; self: boolean }) {
+  const formGuard = useFormGuard();
+  const assignGuard = useFormGuard();
   const { me } = useSession();
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -318,6 +322,7 @@ export function Assignments({ userId, self }: { userId: string; self: boolean })
     descendants: boolean;
   } | null>(null);
   const [error, setError] = useState<unknown>(null);
+  const [working, setWorking] = useState(false);
   const refresh = () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: ["assignments", userId] }),
@@ -328,12 +333,15 @@ export function Assignments({ userId, self }: { userId: string; self: boolean })
     ]);
   async function run(action: () => Promise<unknown>, message: string) {
     setError(null);
+    setWorking(true);
     try {
       await action();
       await refresh();
       toast(message);
     } catch (caught) {
       setError(caught);
+    } finally {
+      setWorking(false);
     }
   }
   const names = new Map([
@@ -421,6 +429,7 @@ export function Assignments({ userId, self }: { userId: string; self: boolean })
                         className="inline-form"
                         onSubmit={(e: FormEvent) => {
                           e.preventDefault();
+                          if (!formGuard.check([[!!target.id, t("needTarget")]])) return;
                           void run(async () => {
                             await call(
                               roleAssignmentTargetsAdd({
@@ -472,8 +481,9 @@ export function Assignments({ userId, self }: { userId: string; self: boolean })
                             }
                           />
                         ) : null}
+                        <FormProblem problem={formGuard.problem} />
                         <div className="inline-form-actions">
-                          <Button kind="primary" type="submit" disabled={!target.id}>
+                          <Button kind="primary" type="submit" busy={working}>
                             {t("addTarget")}
                           </Button>
                           <Button kind="ghost" onClick={() => setTarget(null)}>
@@ -528,6 +538,17 @@ export function Assignments({ userId, self }: { userId: string; self: boolean })
           className="assign-bar"
           onSubmit={(e: FormEvent) => {
             e.preventDefault();
+            const missingTargets =
+              !chosenRole?.is_system &&
+              ((limit.mode === "branches" && limit.branchIds.length === 0) ||
+                (limit.mode === "departments" && limit.departmentIds.length === 0));
+            if (
+              !assignGuard.check([
+                [!!roleId, t("needLevel")],
+                [!missingTargets, t("needLimitTargets")],
+              ])
+            )
+              return;
             const targets = chosenRole && !chosenRole.is_system ? targetsOf(limit) : [];
             void run(async () => {
               const made = await call(
@@ -561,17 +582,8 @@ export function Assignments({ userId, self }: { userId: string; self: boolean })
               departments={departments.data ?? []}
             />
           ) : null}
-          <Button
-            kind="primary"
-            type="submit"
-            icon={Plus}
-            disabled={
-              !roleId ||
-              (!chosenRole?.is_system &&
-                ((limit.mode === "branches" && limit.branchIds.length === 0) ||
-                  (limit.mode === "departments" && limit.departmentIds.length === 0)))
-            }
-          >
+          <FormProblem problem={assignGuard.problem} />
+          <Button kind="primary" type="submit" icon={Plus} busy={working}>
             {t("assignRole")}
           </Button>
         </form>

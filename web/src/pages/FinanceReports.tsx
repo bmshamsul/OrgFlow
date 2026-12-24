@@ -1,3 +1,4 @@
+import { useQueryPage } from "../queryState";
 import {
   financeReportAdvances,
   financeReportBudgets,
@@ -157,7 +158,7 @@ function ExpensesReport() {
 
 function UnpaidReport() {
   const money = useMoney();
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useQueryPage();
   const report = useQuery({
     queryKey: ["finance", "report", "unpaid", { page }],
     queryFn: () =>
@@ -364,7 +365,7 @@ function BudgetsReport() {
 function AdvancesReport() {
   const money = useMoney();
   const [overdue, setOverdue] = useState(false);
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useQueryPage("adv.");
   const report = useQuery({
     queryKey: ["finance", "report", "advances", { overdue, page }],
     queryFn: () =>

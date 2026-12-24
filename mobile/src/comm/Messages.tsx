@@ -949,7 +949,7 @@ function MembersSheet({
             label={t("cmRename")}
             kind="outlined"
             busy={busy}
-            disabled={!title.trim() || title.trim() === conversation.title}
+            missing={!title.trim() ? t("missingTitle") : null}
             onPress={() =>
               void call(() =>
                 ccall(
@@ -1193,7 +1193,9 @@ export function NewConversation() {
           <Button
             label={t("cmCreateGroup")}
             busy={busy}
-            disabled={!name.trim() || members.length === 0}
+            missing={
+              !name.trim() ? t("missingName") : members.length === 0 ? t("missingMembers") : null
+            }
             onPress={() =>
               void open({ kind: "group", title: name.trim(), member_ids: members.map((m) => m.id) })
             }

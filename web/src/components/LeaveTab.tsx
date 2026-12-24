@@ -1,3 +1,4 @@
+import { orgYear } from "../orgDate";
 import {
   leaveEmployeeAdjust,
   leaveEmployeeBalances,
@@ -29,6 +30,7 @@ import { as, formatDays, useLeaveOn, useLeaveTypes, type TypeRef } from "../leav
 import { canFor } from "../permissions";
 import { useSession } from "../session";
 import { hasMessage, t, type MessageKey } from "../strings";
+import { FormProblem, useFormGuard } from "./formFocus";
 
 const PAGE_SIZE = 10;
 
@@ -37,12 +39,13 @@ const reasonLabel = (reason: string): string =>
 
 /** "Leave" tab of an employee profile: balances, ledger history and adjustments. */
 export function LeaveTab({ employee }: { employee: Employee }) {
+  const formGuard = useFormGuard();
   const { me } = useSession();
   const toast = useToast();
   const queryClient = useQueryClient();
   const maySee = useLeaveOn("balances");
   const mayAdjust = canFor(me, "leave.balance.adjust", employee.id);
-  const thisYear = new Date().getFullYear();
+  const thisYear = orgYear(me);
   const [year, setYear] = useState(thisYear);
   const [page, setPage] = useState(1);
   const [adjusting, setAdjusting] = useState(false);
@@ -205,6 +208,14 @@ export function LeaveTab({ employee }: { employee: Employee }) {
           className="form-stack"
           onSubmit={(event: FormEvent) => {
             event.preventDefault();
+            if (
+              !formGuard.check([
+                [!!form.type, t("needType")],
+                [!!form.days.trim(), t("needDays")],
+                [!!form.note.trim(), t("needNote")],
+              ])
+            )
+              return;
             adjust.mutate();
           }}
         >
@@ -237,12 +248,8 @@ export function LeaveTab({ employee }: { employee: Employee }) {
           />
           <div className="dialog-actions">
             <Button onClick={() => setAdjusting(false)}>{t("cancel")}</Button>
-            <Button
-              kind="primary"
-              type="submit"
-              busy={adjust.isPending}
-              disabled={!form.type || !form.days.trim() || !form.note.trim()}
-            >
+            <FormProblem problem={formGuard.problem} />
+            <Button kind="primary" type="submit" busy={adjust.isPending}>
               {t("saveAdjustment")}
             </Button>
           </div>

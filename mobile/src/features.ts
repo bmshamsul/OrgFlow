@@ -125,6 +125,8 @@ export type AttendanceAccess = {
   checkin: boolean;
   /** Ask for a correction of your own day. */
   correct: boolean;
+  /** Explain a very late arrival or an early leave of your own. */
+  explain: boolean;
   /** The "My attendance" screen. */
   mine: boolean;
   /** The daily board and the month of a person in scope. */
@@ -149,6 +151,11 @@ export function attendanceAccess(me: Me | null): AttendanceAccess {
     checkin: checkinFeature && can(me, "attendance.record.checkin") && Boolean(me?.employee),
     correct:
       correctionsFeature && can(me, "attendance.correction.request") && Boolean(me?.employee),
+    explain:
+      on &&
+      featureOn(me, "attendance.explanations") &&
+      can(me, "attendance.record.checkin") &&
+      Boolean(me?.employee),
     mine: false,
     team: checkinFeature && can(me, "attendance.record.view"),
     teamCorrections: correctionsFeature && can(me, "attendance.record.view"),

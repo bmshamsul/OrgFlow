@@ -1,6 +1,7 @@
 import { authPasswordResetRequest } from "@orgflow/api-client";
 import { Info, MailCheck, WifiOff } from "lucide-react-native";
-import { useState } from "react";
+import { useRef, useState, type ComponentRef } from "react";
+import type { TextInput } from "react-native";
 
 import { messageForCode } from "../src/messages";
 import { useSession, useSessionManager } from "../src/SessionContext";
@@ -25,8 +26,13 @@ export default function Login() {
   const [challenge, setChallenge] = useState<string | null>(null);
   const [factor, setFactor] = useState("");
   const [useRecovery, setUseRecovery] = useState(false);
+  const [tried, setTried] = useState(false);
+  const [triedFactor, setTriedFactor] = useState(false);
+  const passwordField = useRef<ComponentRef<typeof TextInput> | null>(null);
 
   async function submit() {
+    setTried(true);
+    if (!email.trim() || !password) return;
     setBusy(true);
     setError("");
     const result = await manager.login(email, password);
@@ -38,6 +44,8 @@ export default function Login() {
 
   async function verify() {
     if (!challenge) return;
+    setTriedFactor(true);
+    if (!factor.trim()) return;
     setBusy(true);
     setError("");
     const result = await manager.verifyTwoStep(
@@ -85,14 +93,15 @@ export default function Login() {
           autoCapitalize="none"
           autoComplete={useRecovery ? "off" : "one-time-code"}
           maxLength={useRecovery ? 20 : 7}
+          error={triedFactor && !factor.trim() ? t("enterCode") : undefined}
           testID="two-step-factor"
+          returnKeyType="go"
           onSubmitEditing={() => void verify()}
         />
         <ErrorText>{error}</ErrorText>
         <Button
           label={t("tsContinue")}
           busy={busy}
-          disabled={!factor.trim()}
           onPress={() => void verify()}
           testID="two-step-continue"
         />
@@ -140,6 +149,10 @@ export default function Login() {
         autoCapitalize="none"
         keyboardType="email-address"
         autoComplete="email"
+        returnKeyType="next"
+        submitBehavior="submit"
+        onSubmitEditing={() => passwordField.current?.focus()}
+        error={tried && !email.trim() ? t("enterEmail") : undefined}
         testID="email"
       />
       <TextField
@@ -148,6 +161,9 @@ export default function Login() {
         onChangeText={setPassword}
         secureTextEntry
         autoComplete="current-password"
+        returnKeyType="go"
+        inputRef={passwordField}
+        error={tried && !password ? t("enterPassword") : undefined}
         testID="password"
         onSubmitEditing={() => void submit()}
       />
@@ -155,7 +171,6 @@ export default function Login() {
       <Button
         label={busy ? t("signingIn") : t("signIn")}
         busy={busy}
-        disabled={!email || !password}
         onPress={() => void submit()}
         testID="sign-in"
       />

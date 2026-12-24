@@ -190,6 +190,7 @@ type SelectProps = {
   hint?: string;
   placeholder?: string;
   clearable?: boolean;
+  required?: boolean;
 };
 
 export function DepartmentSelect({

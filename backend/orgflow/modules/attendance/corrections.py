@@ -213,12 +213,8 @@ def mark_approved(correction_id: str, request_id: str, *, by: Any = None) -> Non
         check_out_source=AttendanceRecord.CheckOutSource.CORRECTION,
         received_at=now,
         out_received_at=now,
-        late=_is_late(
-            shift, correction.work_date, timeutil.local(start), settings.late_after_minutes
-        ),
-        early_leave=_leaves_early(
-            shift, correction.work_date, timeutil.local(end), settings.early_leave_minutes
-        ),
+        late=_is_late(shift, correction.work_date, timeutil.local(start), settings),
+        early_leave=_leaves_early(shift, correction.work_date, timeutil.local(end), settings),
         note=correction.reason[:300],
         created_by_id=getattr(by, "pk", None),
         correction=correction,

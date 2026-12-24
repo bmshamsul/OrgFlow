@@ -229,7 +229,7 @@ describe("add employee", () => {
     await choose("branch-field", "picker-branch", "b1");
     await choose("department-field", "picker-department", "d2");
     // Two steps only: no account permission, so the second step finishes.
-    expect(screen.getByTestId("stepper")).toHaveProp("accessibilityLabel", "Step 2 of 2");
+    expect(screen.getByTestId("step-label")).toHaveTextContent(/Step 2 of 2/);
     await fireEvent.press(screen.getByTestId("step-finish"));
     await screen.findByTestId("employee-created");
     expect(fake.calls("POST", /^\/api\/v1\/employees$/)[0]?.body).toMatchObject({
@@ -349,8 +349,49 @@ describe("add employee", () => {
     await openCreate();
     await fireEvent.press(screen.getByTestId("step-next"));
     expect(await screen.findByText("Enter a first name.")).toBeTruthy();
-    expect(screen.getByText("Enter a last name.")).toBeTruthy();
+    // The server requires the first name only.
+    expect(screen.queryByText("Enter a last name.")).toBeNull();
+    expect(screen.getByTestId("step-label")).toHaveTextContent(/Step 1 of/);
     expect(fake.calls("POST", /employees/)).toHaveLength(0);
+  });
+
+  it("does not move on with a malformed email, then moves on once it is fixed", async () => {
+    await openCreate();
+    await fireEvent.changeText(screen.getByTestId("first-name"), "Rafi");
+    await fireEvent.changeText(screen.getByTestId("personal-email"), "nobody");
+    await fireEvent.press(screen.getByTestId("step-next"));
+    expect(await screen.findByText("Enter a valid email address.")).toBeTruthy();
+    expect(screen.getByTestId("step-label")).toHaveTextContent(/Step 1 of/);
+    await fireEvent.changeText(screen.getByTestId("personal-email"), "rafi@example.invalid");
+    expect(screen.queryByText("Enter a valid email address.")).toBeNull();
+    await fireEvent.press(screen.getByTestId("step-next"));
+    expect(await screen.findByTestId("code-preview")).toBeTruthy();
+  });
+
+  it("needs a branch and a department on step 2 and names both", async () => {
+    await openCreate();
+    await fireEvent.changeText(screen.getByTestId("first-name"), "Rafi");
+    await fireEvent.press(screen.getByTestId("step-next"));
+    await screen.findByTestId("code-preview");
+    await fireEvent.press(screen.getByTestId("step-next"));
+    expect(await screen.findByText("Choose a branch.")).toBeTruthy();
+    expect(screen.getByText("Choose a department.")).toBeTruthy();
+    expect(screen.getByTestId("step-label")).toHaveTextContent(/Step 2 of/);
+  });
+
+  it("limits the step list: forward only up to the first invalid step", async () => {
+    await openCreate();
+    // Step 1 is empty: pressing step 2 stays on step 1 and shows what is missing.
+    await fireEvent.press(screen.getByTestId("step-dot-2"));
+    expect(await screen.findByText("Enter a first name.")).toBeTruthy();
+    expect(screen.getByTestId("step-label")).toHaveTextContent(/Step 1 of/);
+    await fireEvent.changeText(screen.getByTestId("first-name"), "Rafi");
+    await fireEvent.press(screen.getByTestId("step-dot-2"));
+    expect(await screen.findByTestId("code-preview")).toBeTruthy();
+    // Step 3 is not reachable while step 2 has no placement.
+    await fireEvent.press(screen.getByTestId("step-dot-3"));
+    expect(await screen.findByText("Choose a branch.")).toBeTruthy();
+    expect(screen.getByTestId("step-label")).toHaveTextContent(/Step 2 of/);
   });
 });
 
@@ -549,7 +590,11 @@ describe("Access tab", () => {
     await fireEvent.press(await screen.findByTestId("tab-access"));
     expect(await screen.findByTestId("cannot-sign-in")).toBeTruthy();
     expect(screen.getByTestId("access-email")).toHaveProp("value", "ana@example.invalid");
-    expect(screen.getByTestId("give-access")).toBeDisabled();
+    // Not disabled: pressing it names what is missing (H3).
+    await fireEvent.press(screen.getByTestId("give-access"));
+    expect(await screen.findByTestId("give-access-missing")).toHaveTextContent(
+      "Choose an access level.",
+    );
     await fireEvent.press(screen.getByTestId("access-level-add"));
     await fireEvent.press(await screen.findByTestId("picker-level-option-r-hr"));
     await fireEvent.press(screen.getByTestId("give-access"));

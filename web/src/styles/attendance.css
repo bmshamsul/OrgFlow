@@ -382,25 +382,6 @@ button.att-day:focus-visible {
   grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
   gap: 8px;
 }
-.chip-remove {
-  display: inline-grid;
-  place-items: center;
-  margin-left: 4px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-full);
-  background: none;
-  color: inherit;
-  cursor: pointer;
-}
-.chip-remove:hover {
-  background: var(--border);
-}
-.chip-remove:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-}
-
 /* ------------------------------------------------------------------ narrow screens */
 
 @media (max-width: 760px) {
@@ -450,4 +431,34 @@ button.att-day:focus-visible {
   margin: 12px 0 0;
   color: var(--text-secondary);
   font-size: 14px;
+}
+
+/* Rules of late arrival and early leave */
+.att-outcome {
+  display: block;
+  font-size: var(--text-xs, 0.75rem);
+  font-weight: 600;
+}
+
+.att-rules {
+  display: grid;
+  gap: var(--space-2, 0.5rem);
+  margin-block: var(--space-3, 0.75rem);
+}
+
+.att-explanation-list {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.att-timeline {
+  display: grid;
+  gap: var(--space-1, 0.25rem);
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.att-rules-shift {
+  display: grid;
+  gap: var(--space-3, 0.75rem);
 }

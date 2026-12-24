@@ -49,7 +49,7 @@ describe("Combobox", () => {
   it("filters as you type, including extra keywords, and says when nothing matches", () => {
     render(<Harness />);
     const input = screen.getByRole("combobox", { name: "Country" });
-    fireEvent.focus(input);
+    fireEvent.click(input);
     expect(screen.getAllByRole("option")).toHaveLength(3);
     fireEvent.change(input, { target: { value: "usa" } });
     expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["United States"]);
@@ -61,7 +61,7 @@ describe("Combobox", () => {
   it("chooses with the arrow keys and Enter, and keeps ARIA state in step", () => {
     render(<Harness />);
     const input = screen.getByRole("combobox", { name: "Country" });
-    fireEvent.focus(input);
+    fireEvent.click(input);
     expect(input.getAttribute("aria-expanded")).toBe("true");
     fireEvent.keyDown(input, { key: "ArrowDown" });
     fireEvent.keyDown(input, { key: "ArrowDown" });
@@ -76,7 +76,7 @@ describe("Combobox", () => {
     render(<Harness start="IN" />);
     const input = screen.getByRole("combobox", { name: "Country" }) as HTMLInputElement;
     expect(input.value).toBe("India");
-    fireEvent.focus(input);
+    fireEvent.click(input);
     fireEvent.change(input, { target: { value: "ban" } });
     fireEvent.keyDown(input, { key: "Escape" });
     expect(input.getAttribute("aria-expanded")).toBe("false");
@@ -88,7 +88,7 @@ describe("Combobox", () => {
 
   it("chooses with the pointer", () => {
     render(<Harness />);
-    fireEvent.focus(screen.getByRole("combobox", { name: "Country" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Country" }));
     fireEvent.click(screen.getByRole("option", { name: "India" }));
     expect(screen.getByTestId("value").textContent).toBe("IN");
   });
@@ -382,9 +382,9 @@ describe("add employee with access", () => {
     fireEvent.change(screen.getByLabelText("Work email"), {
       target: { value: "asha@example.invalid" },
     });
-    fireEvent.focus(screen.getByRole("combobox", { name: "Department" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Department" }));
     fireEvent.click(await screen.findByRole("option", { name: "Engineering" }));
-    fireEvent.focus(screen.getByRole("combobox", { name: "Branch" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Branch" }));
     fireEvent.click(await screen.findByRole("option", { name: /Dhaka HQ/ }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
@@ -428,8 +428,8 @@ describe("add employee with access", () => {
     server.use(
       meHandler(admin),
       http.get("*/api/v1/auth/csrf", () => HttpResponse.json({ csrf_token: "t" })),
-      http.get("*/api/v1/departments", () => page([])),
-      http.get("*/api/v1/branches", () => page([])),
+      http.get("*/api/v1/departments", () => page([department])),
+      http.get("*/api/v1/branches", () => page([branch])),
       http.get("*/api/v1/roles", () => page([role({ id: "r-emp", name: "Employee" })])),
       http.post("*/api/v1/employees", () => HttpResponse.json(person, { status: 201 })),
       http.post("*/api/v1/users", () =>
@@ -446,6 +446,10 @@ describe("add employee with access", () => {
       target: { value: "asha@example.invalid" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(await screen.findByRole("combobox", { name: "Department" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Engineering" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Branch" }));
+    fireEvent.click(await screen.findByRole("option", { name: /Dhaka HQ/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
     await screen.findByLabelText("Sign-in email");
     await waitFor(() =>
@@ -498,9 +502,9 @@ describe("add employee with access", () => {
     }
 
     async function finish() {
-      fireEvent.focus(screen.getByRole("combobox", { name: "Department" }));
+      fireEvent.click(screen.getByRole("combobox", { name: "Department" }));
       fireEvent.click(await screen.findByRole("option", { name: "Engineering" }));
-      fireEvent.focus(screen.getByRole("combobox", { name: "Branch" }));
+      fireEvent.click(screen.getByRole("combobox", { name: "Branch" }));
       fireEvent.click(await screen.findByRole("option", { name: /Dhaka HQ/ }));
       fireEvent.click(screen.getByRole("button", { name: "Continue" }));
       fireEvent.click(await screen.findByRole("checkbox", { name: /Give OrgFlow access/ }));
@@ -526,7 +530,7 @@ describe("add employee with access", () => {
       const created: { body: unknown }[] = [];
       await toStepTwo(created);
       const title = screen.getByRole("combobox", { name: "Job title" });
-      fireEvent.focus(title);
+      fireEvent.click(title);
       expect(await screen.findByRole("option", { name: "Software Engineer" })).toBeTruthy();
       fireEvent.change(title, { target: { value: "software engineer" } });
       // An existing title, typed in other letter case, is not offered again as new.
@@ -546,7 +550,7 @@ describe("add employee with access", () => {
       const created: { body: unknown }[] = [];
       await toStepTwo(created);
       const title = screen.getByRole("combobox", { name: "Job title" });
-      fireEvent.focus(title);
+      fireEvent.click(title);
       fireEvent.change(title, { target: { value: "Driver" } });
       fireEvent.blur(title);
       expect(title).toHaveProperty("value", "Driver");

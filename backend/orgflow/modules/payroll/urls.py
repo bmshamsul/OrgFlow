@@ -1,6 +1,6 @@
 from django.urls import path
 
-from orgflow.modules.payroll import api
+from orgflow.modules.payroll import api, api_payment
 
 urlpatterns = [
     path("payroll/components", api.ComponentListView.as_view(), name="payroll-components"),
@@ -19,6 +19,122 @@ urlpatterns = [
         "payroll/settings/overtime-rules/<str:rule_id>",
         api.OvertimeRuleDetailView.as_view(),
         name="payroll-overtime-rule",
+    ),
+    path(
+        "payroll/settings/statutory",
+        api.StatutorySettingsView.as_view(),
+        name="payroll-settings-statutory",
+    ),
+    path(
+        "payroll/settings/attendance-effects",
+        api.AttendanceEffectsView.as_view(),
+        name="payroll-settings-attendance-effects",
+    ),
+    path("payroll/tax-years", api.TaxYearListView.as_view(), name="payroll-tax-years"),
+    path(
+        "payroll/tax-years/<str:year_id>", api.TaxYearDetailView.as_view(), name="payroll-tax-year"
+    ),
+    path("payroll/bonus-types", api.BonusTypeListView.as_view(), name="payroll-bonus-types"),
+    path(
+        "payroll/bonus-types/<str:bonus_id>",
+        api.BonusTypeDetailView.as_view(),
+        name="payroll-bonus-type",
+    ),
+    path(
+        "payroll/employees/<str:employee_id>/tax-declarations",
+        api.TaxDeclarationListView.as_view(),
+        name="payroll-tax-declarations",
+    ),
+    path(
+        "payroll/employees/<str:employee_id>/tax-declarations/<str:year_id>",
+        api.TaxDeclarationDetailView.as_view(),
+        name="payroll-tax-declaration",
+    ),
+    path(
+        "payroll/employees/<str:employee_id>/pf-ledger",
+        api.EmployeePfLedgerView.as_view(),
+        name="payroll-employee-pf-ledger",
+    ),
+    path(
+        "payroll/employees/<str:employee_id>/gratuity",
+        api.EmployeeGratuityView.as_view(),
+        name="payroll-employee-gratuity",
+    ),
+    path("payroll/gratuity", api.GratuityReportView.as_view(), name="payroll-gratuity"),
+    path(
+        "payroll/payment-institutions",
+        api_payment.PaymentInstitutionListView.as_view(),
+        name="payroll-payment-institutions",
+    ),
+    path(
+        "payroll/payment-institutions/<str:institution_id>",
+        api_payment.PaymentInstitutionDetailView.as_view(),
+        name="payroll-payment-institution",
+    ),
+    path(
+        "payroll/payment-file-options",
+        api_payment.PaymentFileOptionsView.as_view(),
+        name="payroll-payment-file-options",
+    ),
+    path(
+        "payroll/payment-layouts",
+        api_payment.PaymentLayoutListView.as_view(),
+        name="payroll-payment-layouts",
+    ),
+    path(
+        "payroll/payment-layouts/preview",
+        api_payment.PaymentLayoutPreviewView.as_view(),
+        name="payroll-payment-layout-preview",
+    ),
+    path(
+        "payroll/payment-layouts/examples",
+        api_payment.PaymentLayoutExamplesView.as_view(),
+        name="payroll-payment-layout-examples",
+    ),
+    path(
+        "payroll/payment-layouts/<str:layout_id>",
+        api_payment.PaymentLayoutDetailView.as_view(),
+        name="payroll-payment-layout",
+    ),
+    path(
+        "payroll/employees/<str:employee_id>/payment-method",
+        api_payment.EmployeePaymentMethodView.as_view(),
+        name="payroll-employee-payment-method",
+    ),
+    path(
+        "payroll/me/payment-method",
+        api_payment.MyPaymentMethodView.as_view(),
+        name="payroll-my-payment-method",
+    ),
+    path(
+        "payroll/payment-method-changes",
+        api_payment.PaymentMethodChangeListView.as_view(),
+        name="payroll-payment-method-changes",
+    ),
+    path(
+        "payroll/payment-method-changes/<str:change_id>/approve",
+        api_payment.PaymentMethodChangeApproveView.as_view(),
+        name="payroll-payment-method-change-approve",
+    ),
+    path(
+        "payroll/payment-method-changes/<str:change_id>/reject",
+        api_payment.PaymentMethodChangeRejectView.as_view(),
+        name="payroll-payment-method-change-reject",
+    ),
+    path(
+        "payroll/payment-method-changes/<str:change_id>/cancel",
+        api_payment.PaymentMethodChangeCancelView.as_view(),
+        name="payroll-payment-method-change-cancel",
+    ),
+    path(
+        "payroll/runs/<str:run_id>/payment-files",
+        api_payment.RunPaymentFilesView.as_view(),
+        name="payroll-run-payment-files",
+    ),
+    path(
+        "payroll/runs/<str:run_id>/payment-files/<str:export_id>/download",
+        api_payment.RunPaymentFileDownloadView.as_view(),
+        name="payroll-run-payment-file-download",
     ),
     path("payroll/structures", api.StructureListView.as_view(), name="payroll-structures"),
     path(

@@ -25,6 +25,7 @@ import {
   Txt,
 } from "../ui";
 import { PAGE_SIZE, loadEmployeePayslips, loadMyPayslips, payCall } from "./api";
+import { MyPaymentMethod } from "./PaymentFiles";
 import {
   amountText,
   dayText,
@@ -107,6 +108,7 @@ export function MyPayslips() {
   const feed = usePayslipFeed(null);
   return (
     <Screen testID="my-payslips" refreshing={false} onRefresh={feed.reload}>
+      <MyPaymentMethod />
       <SectionCard padded={false}>
         <PayslipRows feed={feed} />
       </SectionCard>
@@ -212,6 +214,11 @@ export function PayslipDetail() {
               />
             </ListGroup>
           </SectionCard>
+          {slip.info && slip.info.length > 0 ? (
+            <SectionCard title={t("payStatContributions")} padded={false}>
+              <ItemRows items={slip.info} />
+            </SectionCard>
+          ) : null}
           <SectionCard title={t("payDaysSummary")} padded={false}>
             <ListGroup>
               <ListRow title={t("payDayWorking")} value={plain(slip.days.working)} />

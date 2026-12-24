@@ -1231,6 +1231,37 @@ MATRIX: dict[tuple[str, str], Spec] = {
         data=lambda c, i: {"late_after_minutes": 10},
         writes=True,
     ),
+    ("GET", "api/v1/attendance/policy"): Spec(
+        "org", "attendance.settings.manage", path=lambda c, i: V + "attendance/policy"
+    ),
+    ("PUT", "api/v1/attendance/policy"): Spec(
+        "org",
+        "attendance.settings.manage",
+        path=lambda c, i: V + "attendance/policy",
+        data=lambda c, i: {"grace_minutes": 12},
+        writes=True,
+    ),
+    ("GET", "api/v1/attendance/shifts/<str:shift_id>/policy"): Spec(
+        "org",
+        "attendance.settings.manage",
+        path=lambda c, i: f"{V}attendance/shifts/{c.target['shift'].pk}/policy",
+    ),
+    ("PUT", "api/v1/attendance/shifts/<str:shift_id>/policy"): Spec(
+        "org",
+        "attendance.settings.manage",
+        path=lambda c, i: f"{V}attendance/shifts/{c.target['shift'].pk}/policy",
+        data=lambda c, i: {"grace_minutes": 12},
+        writes=True,
+    ),
+    ("GET", "api/v1/attendance/me/explanations"): Spec(
+        "authenticated", path=lambda c, i: V + "attendance/me/explanations"
+    ),
+    ("POST", "api/v1/attendance/me/explanations"): Spec(
+        "skip", reason="own record only, any signed-in person: tests/test_attendance_policy.py"
+    ),
+    ("GET", "api/v1/attendance/explanations"): Spec(
+        "list", "attendance.record.view", path=lambda c, i: V + "attendance/explanations"
+    ),
     ("GET", "api/v1/attendance/geofences"): Spec(
         "org", "attendance.settings.manage", path=lambda c, i: V + "attendance/geofences"
     ),
@@ -1273,6 +1304,11 @@ MATRIX: dict[tuple[str, str], Spec] = {
                 "POST",
                 "payroll/imports/<str:batch_id>/commit",
                 "covered by test_payroll_imports.py (reads the stored file)",
+            ),
+            (
+                "GET",
+                "payroll/employees/<str:employee_id>/pf-ledger",
+                "covered by test_payroll_statutory.py (own or scoped; others get 404)",
             ),
             (
                 "GET",
@@ -1361,6 +1397,111 @@ MATRIX: dict[tuple[str, str], Spec] = {
         ok=204,
         writes=True,
     ),
+    ("GET", "api/v1/payroll/settings/statutory"): Spec(
+        "org", "payroll.component.manage", path=lambda c, i: V + "payroll/settings/statutory"
+    ),
+    ("PUT", "api/v1/payroll/settings/statutory"): Spec(
+        "org",
+        "payroll.component.manage",
+        path=lambda c, i: V + "payroll/settings/statutory",
+        data=lambda c, i: {"gratuity": {"min_years": 6}},
+        writes=True,
+    ),
+    ("GET", "api/v1/payroll/settings/attendance-effects"): Spec(
+        "org",
+        "payroll.component.manage",
+        path=lambda c, i: V + "payroll/settings/attendance-effects",
+    ),
+    ("PUT", "api/v1/payroll/settings/attendance-effects"): Spec(
+        "org",
+        "payroll.component.manage",
+        path=lambda c, i: V + "payroll/settings/attendance-effects",
+        data=lambda c, i: {"late": {"free": 1}},
+        writes=True,
+    ),
+    ("GET", "api/v1/payroll/tax-years"): Spec(
+        "org", "payroll.component.manage", path=lambda c, i: V + "payroll/tax-years"
+    ),
+    ("POST", "api/v1/payroll/tax-years"): Spec(
+        "org",
+        "payroll.component.manage",
+        path=lambda c, i: V + "payroll/tax-years",
+        data=lambda c, i: {
+            "label": "2040-41",
+            "start_date": "2040-07-01",
+            "end_date": "2041-06-30",
+            "slabs": [{"up_to": "1000", "rate": "0"}, {"up_to": None, "rate": "5"}],
+        },
+        ok=201,
+        writes=True,
+    ),
+    ("GET", "api/v1/payroll/tax-years/<str:year_id>"): Spec(
+        "org",
+        "payroll.component.manage",
+        path=lambda c, i: f"{V}payroll/tax-years/{c.target['pay_tax_year'].pk}",
+    ),
+    ("PATCH", "api/v1/payroll/tax-years/<str:year_id>"): Spec(
+        "org",
+        "payroll.component.manage",
+        path=lambda c, i: f"{V}payroll/tax-years/{c.target['pay_tax_year'].pk}",
+        data=lambda c, i: {"minimum_tax": "10"},
+        writes=True,
+    ),
+    ("DELETE", "api/v1/payroll/tax-years/<str:year_id>"): Spec(
+        "org",
+        "payroll.component.manage",
+        path=lambda c, i: f"{V}payroll/tax-years/{c.target['pay_spare_tax_year'].pk}",
+        ok=204,
+        writes=True,
+    ),
+    ("GET", "api/v1/payroll/bonus-types"): Spec(
+        "org", "payroll.component.manage", path=lambda c, i: V + "payroll/bonus-types"
+    ),
+    ("POST", "api/v1/payroll/bonus-types"): Spec(
+        "org",
+        "payroll.component.manage",
+        path=lambda c, i: V + "payroll/bonus-types",
+        data=lambda c, i: {"name": "Matrix bonus", "calculation": "fixed", "value": "10"},
+        ok=201,
+        writes=True,
+    ),
+    ("PATCH", "api/v1/payroll/bonus-types/<str:bonus_id>"): Spec(
+        "org",
+        "payroll.component.manage",
+        path=lambda c, i: f"{V}payroll/bonus-types/{c.target['pay_bonus_type'].pk}",
+        data=lambda c, i: {"value": "20"},
+        writes=True,
+    ),
+    ("DELETE", "api/v1/payroll/bonus-types/<str:bonus_id>"): Spec(
+        "org",
+        "payroll.component.manage",
+        path=lambda c, i: f"{V}payroll/bonus-types/{c.target['pay_spare_bonus_type'].pk}",
+        ok=204,
+        writes=True,
+    ),
+    ("GET", "api/v1/payroll/employees/<str:employee_id>/tax-declarations"): Spec(
+        "org",
+        "payroll.component.manage",
+        path=lambda c, i: f"{V}payroll/employees/{c.target['hana'].pk}/tax-declarations",
+    ),
+    ("PUT", "api/v1/payroll/employees/<str:employee_id>/tax-declarations/<str:year_id>"): Spec(
+        "org",
+        "payroll.component.manage",
+        path=lambda c, i: (
+            f"{V}payroll/employees/{c.target['hana'].pk}"
+            f"/tax-declarations/{c.target['pay_tax_year'].pk}"
+        ),
+        data=lambda c, i: {"investment": "100"},
+        writes=True,
+    ),
+    ("GET", "api/v1/payroll/employees/<str:employee_id>/gratuity"): Spec(
+        "record",
+        "payroll.run.view",
+        path=lambda c, i: f"{V}payroll/employees/{emp(c, i).pk}/gratuity",
+    ),
+    ("GET", "api/v1/payroll/gratuity"): Spec(
+        "list", "payroll.run.view", path=lambda c, i: V + "payroll/gratuity"
+    ),
     ("GET", "api/v1/payroll/structures"): Spec(
         "org", "payroll.structure.manage", path=lambda c, i: V + "payroll/structures"
     ),
@@ -1425,6 +1566,130 @@ MATRIX: dict[tuple[str, str], Spec] = {
     ),
     ("POST", "api/v1/payroll/salary-changes/<str:change_id>/cancel"): Spec(
         "skip", reason="only the requester may withdraw: tests/test_salary_changes.py"
+    ),
+    ("GET", "api/v1/payroll/payment-institutions"): Spec(
+        "org", "payroll.component.manage", path=lambda c, i: V + "payroll/payment-institutions"
+    ),
+    ("POST", "api/v1/payroll/payment-institutions"): Spec(
+        "org",
+        "payroll.component.manage",
+        path=lambda c, i: V + "payroll/payment-institutions",
+        data=lambda c, i: {"kind": "bank", "name": "Matrix Bank"},
+        ok=201,
+        writes=True,
+    ),
+    ("PATCH", "api/v1/payroll/payment-institutions/<str:institution_id>"): Spec(
+        "org",
+        "payroll.component.manage",
+        path=lambda c, i: f"{V}payroll/payment-institutions/{c.target['pay_institution'].pk}",
+        data=lambda c, i: {"routing_number": "987654321"},
+        writes=True,
+    ),
+    ("DELETE", "api/v1/payroll/payment-institutions/<str:institution_id>"): Spec(
+        "org",
+        "payroll.component.manage",
+        path=lambda c, i: f"{V}payroll/payment-institutions/{c.target['pay_spare_institution'].pk}",
+        ok=204,
+        writes=True,
+    ),
+    ("GET", "api/v1/payroll/payment-file-options"): Spec(
+        "org", "payroll.component.manage", path=lambda c, i: V + "payroll/payment-file-options"
+    ),
+    ("GET", "api/v1/payroll/payment-layouts"): Spec(
+        "org", "payroll.component.manage", path=lambda c, i: V + "payroll/payment-layouts"
+    ),
+    ("POST", "api/v1/payroll/payment-layouts"): Spec(
+        "org",
+        "payroll.component.manage",
+        path=lambda c, i: V + "payroll/payment-layouts",
+        data=lambda c, i: {
+            "name": "Matrix layout",
+            "applies_to": "bank",
+            "spec": {"columns": [{"field": "amount"}]},
+        },
+        ok=201,
+        writes=True,
+    ),
+    ("POST", "api/v1/payroll/payment-layouts/preview"): Spec(
+        "org",
+        "payroll.component.manage",
+        path=lambda c, i: V + "payroll/payment-layouts/preview",
+        data=lambda c, i: {"applies_to": "bank", "spec": {"columns": [{"field": "amount"}]}},
+    ),
+    ("POST", "api/v1/payroll/payment-layouts/examples"): Spec(
+        "org",
+        "payroll.component.manage",
+        path=lambda c, i: V + "payroll/payment-layouts/examples",
+        writes=True,
+    ),
+    ("GET", "api/v1/payroll/payment-layouts/<str:layout_id>"): Spec(
+        "org",
+        "payroll.component.manage",
+        path=lambda c, i: f"{V}payroll/payment-layouts/{c.target['pay_layout'].pk}",
+    ),
+    ("PATCH", "api/v1/payroll/payment-layouts/<str:layout_id>"): Spec(
+        "org",
+        "payroll.component.manage",
+        path=lambda c, i: f"{V}payroll/payment-layouts/{c.target['pay_layout'].pk}",
+        data=lambda c, i: {"is_active": True},
+        writes=True,
+    ),
+    ("DELETE", "api/v1/payroll/payment-layouts/<str:layout_id>"): Spec(
+        "org",
+        "payroll.component.manage",
+        path=lambda c, i: f"{V}payroll/payment-layouts/{c.target['pay_spare_layout'].pk}",
+        ok=204,
+        writes=True,
+    ),
+    ("GET", "api/v1/payroll/employees/<str:employee_id>/payment-method"): Spec(
+        "record",
+        "payroll.salary.view",
+        path=lambda c, i: f"{V}payroll/employees/{emp(c, i).pk}/payment-method",
+    ),
+    ("POST", "api/v1/payroll/employees/<str:employee_id>/payment-method"): Spec(
+        "record",
+        "payroll.salary.manage",
+        path=lambda c, i: f"{V}payroll/employees/{emp(c, i).pk}/payment-method",
+        data=lambda c, i: {
+            "kind": "cash",
+            "effective_from": "2032-01-01",
+            "reason": "Matrix check",
+        },
+        ok=202,
+        writes=True,
+    ),
+    ("GET", "api/v1/payroll/me/payment-method"): Spec(
+        "skip", reason="own record only (404 without an employee link): test_payment_files.py"
+    ),
+    ("GET", "api/v1/payroll/payment-method-changes"): Spec(
+        "authenticated", path=lambda c, i: V + "payroll/payment-method-changes"
+    ),
+    ("POST", "api/v1/payroll/payment-method-changes/<str:change_id>/approve"): Spec(
+        "skip",
+        reason="needs a pending change and a second person; tests/test_payment_files.py covers "
+        "the rules (permission, requester, own record)",
+    ),
+    ("POST", "api/v1/payroll/payment-method-changes/<str:change_id>/reject"): Spec(
+        "skip", reason="see the approve route: tests/test_payment_files.py"
+    ),
+    ("POST", "api/v1/payroll/payment-method-changes/<str:change_id>/cancel"): Spec(
+        "skip", reason="only the requester may withdraw: tests/test_payment_files.py"
+    ),
+    ("GET", "api/v1/payroll/runs/<str:run_id>/payment-files"): Spec(
+        "org",
+        "payroll.payment_file.export",
+        path=lambda c, i: f"{V}payroll/runs/{c.target['pay_final'].pk}/payment-files",
+    ),
+    ("POST", "api/v1/payroll/runs/<str:run_id>/payment-files"): Spec(
+        "org",
+        "payroll.payment_file.export",
+        path=lambda c, i: f"{V}payroll/runs/{c.target['pay_final'].pk}/payment-files",
+        data=lambda c, i: {"layout_id": str(c.target["pay_layout"].pk)},
+        ok=201,
+        writes=True,
+    ),
+    ("GET", "api/v1/payroll/runs/<str:run_id>/payment-files/<str:export_id>/download"): Spec(
+        "skip", reason="needs a stored file and a person who made it: test_payment_files.py"
     ),
     ("GET", "api/v1/payroll/runs"): Spec(
         "org", "payroll.run.view", path=lambda c, i: V + "payroll/runs"
@@ -3640,6 +3905,30 @@ def _payroll_setup(c: Ctx) -> None:
     c.target["pay_spare_overtime_rule"] = pay_overtime.create_rule(
         {"job_title": "Matrix Spare", "rate": "100"}
     )
+    from orgflow.modules.payroll import statutory_config as pay_statutory
+
+    c.target["pay_tax_year"] = pay_statutory.create_tax_year(
+        {
+            "label": "2030-31",
+            "start_date": "2030-07-01",
+            "end_date": "2031-06-30",
+            "slabs": [{"up_to": "1000", "rate": "0"}, {"up_to": None, "rate": "5"}],
+        }
+    )
+    c.target["pay_spare_tax_year"] = pay_statutory.create_tax_year(
+        {
+            "label": "2034-35",
+            "start_date": "2034-07-01",
+            "end_date": "2035-06-30",
+            "slabs": [{"up_to": None, "rate": "5"}],
+        }
+    )
+    c.target["pay_bonus_type"] = pay_statutory.create_bonus_type(
+        {"name": "Matrix festival", "calculation": "fixed", "value": "5"}
+    )
+    c.target["pay_spare_bonus_type"] = pay_statutory.create_bonus_type(
+        {"name": "Matrix spare", "calculation": "fixed", "value": "5"}
+    )
     c.target["pay_spare_component"] = pay_config.create_component(
         {"code": "SPARE", "name": "Spare", "kind": "earning", "calculation": "fixed"}
     )
@@ -3656,6 +3945,38 @@ def _payroll_setup(c: Ctx) -> None:
                 "basic": "1000",
                 "effective_from": "2030-01-01",
             },
+        )
+    from orgflow.modules.payroll.models import (
+        EmployeePaymentMethod as PayMethod,
+    )
+    from orgflow.modules.payroll.models import PaymentFileLayout, PaymentInstitution
+
+    c.target["pay_institution"] = PaymentInstitution.objects.create(
+        kind="bank", name="Matrix Bank One", routing_number="111111111"
+    )
+    c.target["pay_spare_institution"] = PaymentInstitution.objects.create(
+        kind="bank", name="Matrix Bank Spare"
+    )
+    layout_spec = {
+        "columns": [{"field": "account_number"}, {"field": "amount"}],
+        "header_row": True,
+    }
+    from orgflow.modules.payroll.payment_render import normalize_spec as pay_normalize
+
+    c.target["pay_layout"] = PaymentFileLayout.objects.create(
+        name="Matrix bank CSV", applies_to="bank", spec=pay_normalize(layout_spec, "bank")
+    )
+    c.target["pay_spare_layout"] = PaymentFileLayout.objects.create(
+        name="Matrix spare", applies_to="bank", spec=pay_normalize(layout_spec, "bank")
+    )
+    for who in (c.target["hana"], c.w.employees["carol"]):
+        PayMethod.objects.create(
+            employee=who,
+            kind="bank",
+            institution=c.target["pay_institution"],
+            account_name="Matrix",
+            account_number="0000-DEMO-0042",
+            effective_from=dt.date(2030, 1, 1),
         )
     final = pay_runs.create_run(2031, 2)
     pay_runs.calculate_now(final.pk)

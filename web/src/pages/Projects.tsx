@@ -1,3 +1,4 @@
+import { useQueryPage, useQueryState } from "../queryState";
 import {
   projectsBoard,
   projectsCreate,
@@ -65,6 +66,7 @@ import {
   type Task,
 } from "../workData";
 import { NotFound } from "./Status";
+import { FormProblem, useFormGuard } from "../components/formFocus";
 
 const PAGE_SIZE = 20;
 
@@ -97,8 +99,8 @@ export function ProjectsPage() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const toast = useToast();
-  const [status, setStatus] = useState("");
-  const [page, setPage] = useState(1);
+  const [status, setStatus] = useQueryState("status", "");
+  const [page, setPage] = useQueryPage();
   const [form, setForm] = useState<{
     name: string;
     description: string;
@@ -486,6 +488,7 @@ function Board({ project }: { project: Project }) {
 }
 
 function ProjectTasks({ project }: { project: Project }) {
+  const formGuard = useFormGuard();
   const queryClient = useQueryClient();
   const [title, setTitle] = useState("");
   const [assignee, setAssignee] = useState("");
@@ -521,6 +524,7 @@ function ProjectTasks({ project }: { project: Project }) {
           className="task-quick"
           onSubmit={(e) => {
             e.preventDefault();
+            if (!formGuard.check([[!!title.trim(), t("needTitle")]])) return;
             if (title.trim()) add.mutate();
           }}
         >
@@ -542,13 +546,8 @@ function ProjectTasks({ project }: { project: Project }) {
             value={due}
             onChange={(e) => setDue(e.target.value)}
           />
-          <Button
-            kind="primary"
-            type="submit"
-            icon={Plus}
-            busy={add.isPending}
-            disabled={!title.trim()}
-          >
+          <FormProblem problem={formGuard.problem} />
+          <Button kind="primary" type="submit" icon={Plus} busy={add.isPending}>
             {t("tskAdd")}
           </Button>
         </form>
@@ -570,6 +569,7 @@ function ProjectTasks({ project }: { project: Project }) {
 }
 
 function Members({ project }: { project: Project }) {
+  const formGuard = useFormGuard();
   const queryClient = useQueryClient();
   const people = useProjectPeople(project.can_manage_members);
   const [pick, setPick] = useState("");
@@ -598,14 +598,32 @@ function Members({ project }: { project: Project }) {
       ),
     onSuccess: () => void refresh(),
   });
+  const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
   const remove = useMutation({
     mutationFn: (id: string) =>
       call(projectsMembersRemove({ path: { project_id: project.id, employee_id: id } })),
-    onSuccess: () => void refresh(),
+    onSuccess: () => {
+      setRemoving(null);
+      void refresh();
+    },
   });
   const have = new Set((project.members ?? []).map((m) => m.employee.id));
   return (
     <SectionCard title={t("prjTabMembers")}>
+      <ConfirmDialog
+        open={removing !== null}
+        title={t("cfmRemoveMemberTitle", { name: removing?.name ?? "" })}
+        body={t("cfmRemoveMemberBody")}
+        confirmLabel={t("prjRemoveMember")}
+        danger
+        busy={remove.isPending}
+        error={<ErrorBanner error={remove.error} />}
+        onConfirm={() => removing && remove.mutate(removing.id)}
+        onCancel={() => {
+          remove.reset();
+          setRemoving(null);
+        }}
+      />
       <ErrorBanner error={change.error ?? remove.error} />
       <ul className="member-list">
         {(project.members ?? []).map((m) => (
@@ -624,7 +642,10 @@ function Members({ project }: { project: Project }) {
                     label: t(`prjRole.${r}` as "prjRole.owner"),
                   }))}
                 />
-                <Button kind="ghost" onClick={() => remove.mutate(m.employee.id)}>
+                <Button
+                  kind="ghost"
+                  onClick={() => setRemoving({ id: m.employee.id, name: m.employee.full_name })}
+                >
                   {t("prjRemoveMember")}
                   <span className="sr-only"> {m.employee.full_name}</span>
                 </Button>
@@ -638,6 +659,7 @@ function Members({ project }: { project: Project }) {
           className="task-quick"
           onSubmit={(e) => {
             e.preventDefault();
+            if (!formGuard.check([[!!pick, t("needPerson")]])) return;
             if (pick) add.mutate();
           }}
         >
@@ -658,7 +680,8 @@ function Members({ project }: { project: Project }) {
               label: t(`prjRole.${r}` as "prjRole.owner"),
             }))}
           />
-          <Button kind="primary" type="submit" icon={Plus} busy={add.isPending} disabled={!pick}>
+          <FormProblem problem={formGuard.problem} />
+          <Button kind="primary" type="submit" icon={Plus} busy={add.isPending}>
             {t("prjAddMemberButton")}
           </Button>
         </form>
@@ -669,6 +692,7 @@ function Members({ project }: { project: Project }) {
 }
 
 function Milestones({ project }: { project: Project }) {
+  const formGuard = useFormGuard();
   const queryClient = useQueryClient();
   const [name, setName] = useState("");
   const [due, setDue] = useState("");
@@ -737,6 +761,7 @@ function Milestones({ project }: { project: Project }) {
           className="task-quick"
           onSubmit={(e) => {
             e.preventDefault();
+            if (!formGuard.check([[!!name.trim(), t("needName")]])) return;
             if (name.trim()) add.mutate();
           }}
         >
@@ -752,13 +777,8 @@ function Milestones({ project }: { project: Project }) {
             value={due}
             onChange={(e) => setDue(e.target.value)}
           />
-          <Button
-            kind="primary"
-            type="submit"
-            icon={Plus}
-            busy={add.isPending}
-            disabled={!name.trim()}
-          >
+          <FormProblem problem={formGuard.problem} />
+          <Button kind="primary" type="submit" icon={Plus} busy={add.isPending}>
             {t("prjAddMilestone")}
           </Button>
         </form>

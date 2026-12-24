@@ -66,6 +66,8 @@ ATTENDANCE_FIELDS = {
     "unpaid_leave_days": "Unpaid leave days",
     "overtime_hours": "Overtime hours",
     "late_count": "Times late",
+    "half_days": "Half days",
+    "absent_unapproved_days": "Unapproved absence days",
 }
 ADJUSTMENT_FIELDS = {
     "employee_code": "Employee code",
@@ -484,6 +486,8 @@ def _attendance_values(
         "absent_days": days_in_month,
         "unpaid_leave_days": days_in_month,
         "overtime_hours": days_in_month * 24,
+        "half_days": days_in_month,
+        "absent_unapproved_days": days_in_month,
     }
     for name in (
         "present_days",
@@ -491,6 +495,8 @@ def _attendance_values(
         "unpaid_leave_days",
         "overtime_hours",
         "late_count",
+        "half_days",
+        "absent_unapproved_days",
     ):
         if name not in columns or not cell(name):
             continue

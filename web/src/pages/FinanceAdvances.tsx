@@ -1,3 +1,4 @@
+import { useQueryPage, useQueryState } from "../queryState";
 import {
   financeAdvancesGet,
   financeAdvancesList,
@@ -135,8 +136,8 @@ export function MyAdvances() {
   const queryClient = useQueryClient();
   const toast = useToast();
   const today = useToday();
-  const [status, setStatus] = useState("");
-  const [page, setPage] = useState(1);
+  const [status, setStatus] = useQueryState("status", "");
+  const [page, setPage] = useQueryPage();
   const [asking, setAsking] = useState(false);
   const [purpose, setPurpose] = useState("");
   const [amount, setAmount] = useState("");
@@ -268,7 +269,7 @@ export function TeamAdvances() {
   const { me } = useSession();
   const [status, setStatus] = useState("");
   const [overdue, setOverdue] = useState(false);
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useQueryPage("team.");
   const allowed = on && can(me, "finance.advance.view");
   const list = useQuery({
     enabled: allowed,

@@ -70,6 +70,7 @@ export default function SignedInLayout() {
             name="attendance/correction/[id]"
             options={{ title: t("attCorrectionTitle") }}
           />
+          <Stack.Screen name="attendance/explain" options={{ title: t("attExplainScreen") }} />
           <Stack.Screen name="attendance/shifts" options={{ title: t("attShifts") }} />
           <Stack.Screen name="attendance/shift/new" options={{ title: t("attShiftNew") }} />
           <Stack.Screen name="attendance/shift/[id]" options={{ title: t("attShiftEdit") }} />
@@ -95,6 +96,11 @@ export default function SignedInLayout() {
           <Stack.Screen name="payroll/component/new" options={{ title: t("payComponentNew") }} />
           <Stack.Screen name="payroll/component/[id]" options={{ title: t("payComponentEdit") }} />
           <Stack.Screen name="payroll/overtime" options={{ title: t("payOvertimeTitle") }} />
+          <Stack.Screen
+            name="payroll/attendance-effects"
+            options={{ title: t("payAttendanceEffects") }}
+          />
+          <Stack.Screen name="payroll/statutory" options={{ title: t("payStatutoryTitle") }} />
           <Stack.Screen name="payroll/structures" options={{ title: t("payStructuresTitle") }} />
           <Stack.Screen name="payroll/structure/new" options={{ title: t("payStructureNew") }} />
           <Stack.Screen name="payroll/structure/[id]" options={{ title: t("payStructureEdit") }} />

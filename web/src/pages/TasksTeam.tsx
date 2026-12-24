@@ -1,3 +1,4 @@
+import { useQueryPage, useQueryState } from "../queryState";
 import { tasksList, tasksReportSummary } from "@orgflow/api-client";
 import { useQuery } from "@tanstack/react-query";
 import { FileBarChart, ListChecks } from "lucide-react";
@@ -5,7 +6,14 @@ import { useState } from "react";
 
 import { call } from "../api";
 import { Combobox } from "../components/Combobox";
-import { LayoutSwitch, TaskBoard, loadAll, useLayoutMode } from "../components/TaskBoard";
+import {
+  BOARD_STATUSES,
+  LayoutSwitch,
+  TaskBoard,
+  boardTotal,
+  loadColumns,
+  useLayoutMode,
+} from "../components/TaskBoard";
 import { TaskRow, useAssignable } from "../components/TaskBits";
 import {
   Button,
@@ -32,11 +40,11 @@ const PAGE_SIZE = 25;
 export function TeamTasks() {
   const on = useOn("tasks", "tasks");
   const { me } = useSession();
-  const [status, setStatus] = useState("");
-  const [department, setDepartment] = useState("");
+  const [status, setStatus] = useQueryState("status", "");
+  const [department, setDepartment] = useQueryState("department", "");
   const [assignee, setAssignee] = useState("");
   const [overdue, setOverdue] = useState(false);
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useQueryPage();
   const departments = useDepartments();
   const people = useAssignable(on && can(me, "tasks.task.create"));
   const [mode, setMode] = useLayoutMode();
@@ -53,11 +61,28 @@ export function TeamTasks() {
         },
       }),
     ).then((r) => as<PageOf<Task>>(r));
+  const boardStatuses = status === "cancelled" ? [...BOARD_STATUSES, "cancelled"] : BOARD_STATUSES;
+  // A status filter leaves only its own column with cards.
+  const fetchColumn = (column: string, pageNo: number, size: number) =>
+    status && status !== column
+      ? Promise.resolve({ results: [] as Task[], count: 0 })
+      : call(
+          tasksList({
+            query: {
+              page: pageNo,
+              page_size: size,
+              status: column,
+              department: department || undefined,
+              assignee: assignee || undefined,
+              overdue: overdue || undefined,
+            },
+          }),
+        ).then((r) => as<PageOf<Task>>(r));
   const boardKey = ["tasks", "team", "board", { status, department, assignee, overdue }];
   const board = useQuery({
     enabled: on && mode === "board",
     queryKey: boardKey,
-    queryFn: () => loadAll(fetchTeam),
+    queryFn: () => loadColumns(boardStatuses, fetchColumn),
     retry: false,
   });
   const list = useQuery({
@@ -141,13 +166,14 @@ export function TeamTasks() {
         {mode === "board" ? (
           board.isPending ? (
             <Loading />
-          ) : (board.data?.tasks.length ?? 0) === 0 ? (
+          ) : (board.data ? boardTotal(board.data) : 0) === 0 ? (
             <EmptyState icon={ListChecks} title={t("tskNone")} body={t("tskTeamNoneBody")} />
           ) : (
             <TaskBoard
               queryKey={boardKey}
               data={board.data!}
               showCancelled={status === "cancelled"}
+              fetchColumn={fetchColumn}
             />
           )
         ) : list.isPending ? (

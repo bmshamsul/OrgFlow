@@ -1,3 +1,4 @@
+import { useQueryPage } from "../queryState";
 import { payrollMyPayslips, payrollPayslipGet } from "@orgflow/api-client";
 import { useQuery } from "@tanstack/react-query";
 import { Download, ReceiptText } from "lucide-react";
@@ -6,6 +7,8 @@ import { Link, useParams } from "react-router";
 
 import { call } from "../api";
 import { downloadFrom } from "../components/LeaveBits";
+import { InfoLines, PfBalanceCard } from "../components/PayStatutory";
+import { useSession } from "../session";
 import {
   Button,
   EmptyState,
@@ -56,7 +59,9 @@ function DownloadButton({ slip }: { slip: PayslipRow }) {
 /** Everyone's own published payslips: no payroll permission is needed to read them. */
 export function MyPayslips() {
   const on = usePayrollOn("payslips");
-  const [page, setPage] = useState(1);
+  const runsOn = usePayrollOn("runs");
+  const { me } = useSession();
+  const [page, setPage] = useQueryPage();
   const slips = useQuery({
     enabled: on,
     queryKey: ["payroll", "my-payslips", page],
@@ -125,6 +130,7 @@ export function MyPayslips() {
           </>
         )}
       </SectionCard>
+      {runsOn && me?.employee?.id ? <PfBalanceCard employeeId={me.employee.id} /> : null}
     </Page>
   );
 }
@@ -210,6 +216,7 @@ export function PayslipPage() {
           </table>
         </TableWrap>
       </SectionCard>
+      <InfoLines info={data.info} currency={data.currency} />
       <p className="pay-hint">
         {t("payDaysDetail", {
           payable: formatQuantity(data.days.payable),

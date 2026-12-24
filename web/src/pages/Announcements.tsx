@@ -1,3 +1,4 @@
+import { useQueryPage, useQueryState } from "../queryState";
 import {
   announcementsAcknowledge,
   announcementsArchive,
@@ -67,6 +68,7 @@ import { useSession } from "../session";
 import { t } from "../strings";
 import { useOrgZone } from "../attendanceData";
 import { NotFound } from "./Status";
+import { FormProblem, useFormGuard } from "../components/formFocus";
 
 const PAGE_SIZE = 20;
 const STATUS_TONE = {
@@ -127,8 +129,8 @@ function AnnouncementItem({ item, managed }: { item: AnnouncementRow; managed: b
 }
 
 function Feed() {
-  const [filter, setFilter] = useState("all");
-  const [page, setPage] = useState(1);
+  const [filter, setFilter] = useQueryState("filter", "all");
+  const [page, setPage] = useQueryPage();
   const list = useQuery({
     queryKey: ["announcements", "feed", { filter, page }],
     queryFn: () =>
@@ -188,7 +190,7 @@ function Feed() {
 function Managed() {
   const [status, setStatus] = useState("");
   const [mine, setMine] = useState(false);
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useQueryPage("mg.");
   const list = useQuery({
     queryKey: ["announcements", "managed", { status, mine, page }],
     queryFn: () =>
@@ -294,7 +296,7 @@ export function AnnouncementsPage() {
 
 function ReadReport({ id, requiresAck }: { id: string; requiresAck: boolean }) {
   const [which, setWhich] = useState("all");
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useQueryPage("rr.");
   const report = useQuery({
     queryKey: ["announcements", id, "report"],
     queryFn: () =>
@@ -763,6 +765,7 @@ function AttachmentsEditor({ detail }: { detail: AnnouncementDetail }) {
 }
 
 function Editor({ existing }: { existing: AnnouncementDetail | null }) {
+  const formGuard = useFormGuard();
   const { me } = useSession();
   const zone = useOrgZone();
   const navigate = useNavigate();
@@ -849,6 +852,7 @@ function Editor({ existing }: { existing: AnnouncementDetail | null }) {
 
   function submit(event: FormEvent) {
     event.preventDefault();
+    if (!formGuard.check([[!!title.trim(), t("needTitle")]])) return;
     save.mutate(false);
   }
   const unlocked = !live;
@@ -908,6 +912,7 @@ function Editor({ existing }: { existing: AnnouncementDetail | null }) {
                 label={t("cmChosenDepartments")}
                 items={picked.department}
                 onRemove={(id) => drop("department", id)}
+                onRestore={(item) => add("department", item)}
                 disabled={!unlocked}
               />
               <Combobox
@@ -927,6 +932,7 @@ function Editor({ existing }: { existing: AnnouncementDetail | null }) {
                 label={t("cmChosenBranches")}
                 items={picked.branch}
                 onRemove={(id) => drop("branch", id)}
+                onRestore={(item) => add("branch", item)}
                 disabled={!unlocked}
               />
               {rolesAllowed ? (
@@ -948,6 +954,7 @@ function Editor({ existing }: { existing: AnnouncementDetail | null }) {
                     label={t("cmChosenAccessLevels")}
                     items={picked.role}
                     onRemove={(id) => drop("role", id)}
+                    onRestore={(item) => add("role", item)}
                     disabled={!unlocked}
                   />
                 </>
@@ -965,6 +972,7 @@ function Editor({ existing }: { existing: AnnouncementDetail | null }) {
                     label={t("cmChosenPeople")}
                     items={picked.user}
                     onRemove={(id) => drop("user", id)}
+                    onRestore={(item) => add("user", item)}
                     disabled={!unlocked}
                   />
                 </>
@@ -1031,11 +1039,8 @@ function Editor({ existing }: { existing: AnnouncementDetail | null }) {
           <ButtonLink to={existing ? `/announcements/${existing.id}` : "/announcements"}>
             {t("cancel")}
           </ButtonLink>
-          <Button
-            type="submit"
-            busy={save.isPending && !save.variables}
-            disabled={save.isPending || !title.trim()}
-          >
+          <FormProblem problem={formGuard.problem} />
+          <Button type="submit" busy={save.isPending && !save.variables}>
             {live ? t("save") : t("cmSaveDraft")}
           </Button>
           {!live ? (

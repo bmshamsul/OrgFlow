@@ -2383,6 +2383,105 @@
                 "x-orgflow-access": "permission:attendance.record.manage"
             }
         },
+        "/api/v1/attendance/explanations": {
+            "get": {
+                "operationId": "attendanceExplanationsList",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Explanations of the people I may see",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "branch",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Branch ID"
+                    },
+                    {
+                        "in": "query",
+                        "name": "department",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Department ID"
+                    },
+                    {
+                        "in": "query",
+                        "name": "employee",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Employee ID"
+                    },
+                    {
+                        "in": "query",
+                        "name": "from",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Days from (YYYY-MM-DD)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page number"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page_size",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page size (max 100)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "status",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "pending, accepted, rejected or expired"
+                    },
+                    {
+                        "in": "query",
+                        "name": "to",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Days up to (YYYY-MM-DD)"
+                    }
+                ],
+                "tags": [
+                    "attendance"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AttendanceExplanationScopedPage"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "attendance",
+                "x-orgflow-feature": "attendance.explanations",
+                "x-orgflow-access": "permission:attendance.record.view"
+            }
+        },
         "/api/v1/attendance/geofences": {
             "get": {
                 "operationId": "attendanceGeofencesList",
@@ -2878,6 +2977,126 @@
                 "x-orgflow-access": "permission:attendance.correction.request"
             }
         },
+        "/api/v1/attendance/me/explanations": {
+            "get": {
+                "operationId": "attendanceMyExplanationsList",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "My explanations of late arrivals and early leaves",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page number"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page_size",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page size (max 100)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "status",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "pending, accepted, rejected or expired"
+                    }
+                ],
+                "tags": [
+                    "attendance"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AttendanceExplanationPage"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "attendance",
+                "x-orgflow-feature": "attendance.explanations",
+                "x-orgflow-access": "authenticated"
+            },
+            "post": {
+                "operationId": "attendanceMyExplanationsCreate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Explain a very late arrival or an early leave (goes to approval)",
+                "tags": [
+                    "attendance"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AttendanceExplanationWrite"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AttendanceExplanation"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "CONFLICT"
+                    }
+                },
+                "x-orgflow-module": "attendance",
+                "x-orgflow-feature": "attendance.explanations",
+                "x-orgflow-access": "authenticated"
+            }
+        },
         "/api/v1/attendance/me/history": {
             "get": {
                 "operationId": "attendanceMyHistory",
@@ -2972,6 +3191,87 @@
                 "x-orgflow-module": "attendance",
                 "x-orgflow-feature": "attendance.checkin",
                 "x-orgflow-access": "permission:attendance.record.checkin"
+            }
+        },
+        "/api/v1/attendance/policy": {
+            "get": {
+                "operationId": "attendancePolicyGet",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "The attendance rules: the company default and what each shift overrides",
+                "tags": [
+                    "attendance"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AttendancePolicy"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "attendance",
+                "x-orgflow-access": "permission:attendance.settings.manage"
+            },
+            "put": {
+                "operationId": "attendancePolicyUpdate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Change the company default of the attendance rules",
+                "tags": [
+                    "attendance"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AttendancePolicyWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AttendancePolicy"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    }
+                },
+                "x-orgflow-module": "attendance",
+                "x-orgflow-access": "permission:attendance.settings.manage"
             }
         },
         "/api/v1/attendance/reports/monthly": {
@@ -3771,6 +4071,127 @@
                 "x-orgflow-module": "attendance",
                 "x-orgflow-feature": "attendance.shifts",
                 "x-orgflow-access": "permission:attendance.shift.manage"
+            }
+        },
+        "/api/v1/attendance/shifts/{shift_id}/policy": {
+            "get": {
+                "operationId": "attendanceShiftPolicyGet",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "The rules of one shift (what it overrides and what applies)",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "shift_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "attendance"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AttendancePolicyShift"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "attendance",
+                "x-orgflow-access": "permission:attendance.settings.manage"
+            },
+            "put": {
+                "operationId": "attendanceShiftPolicyUpdate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Set the rules a shift overrides (an empty body returns it to the company default)",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "shift_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "attendance"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AttendancePolicyWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AttendancePolicyShift"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "attendance",
+                "x-orgflow-access": "permission:attendance.settings.manage"
             }
         },
         "/api/v1/audit-entries": {
@@ -19327,6 +19748,248 @@
                 "x-orgflow-access": "permission:organization.profile.update"
             }
         },
+        "/api/v1/payroll/bonus-types": {
+            "get": {
+                "operationId": "payrollBonusTypesList",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Bonus types",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "include_inactive",
+                        "schema": {
+                            "type": "boolean"
+                        },
+                        "description": "Include inactive bonus types"
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/PayrollBonusType"
+                                    }
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "PERMISSION_DENIED"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "authenticated"
+            },
+            "post": {
+                "operationId": "payrollBonusTypesCreate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Add a bonus type",
+                "tags": [
+                    "payroll"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PayrollBonusTypeWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollBonusType"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "CONFLICT"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "permission:payroll.component.manage"
+            }
+        },
+        "/api/v1/payroll/bonus-types/{bonus_id}": {
+            "patch": {
+                "operationId": "payrollBonusTypesUpdate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Change a bonus type",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "bonus_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedPayrollBonusTypeWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollBonusType"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "CONFLICT"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "permission:payroll.component.manage"
+            },
+            "delete": {
+                "operationId": "payrollBonusTypesDelete",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Delete a bonus type no run uses",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "bonus_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "DEPENDENCY_VIOLATION"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "permission:payroll.component.manage"
+            }
+        },
         "/api/v1/payroll/components": {
             "get": {
                 "operationId": "payrollComponentsList",
@@ -19620,6 +20283,202 @@
                 "x-orgflow-access": "permission:payroll.component.manage"
             }
         },
+        "/api/v1/payroll/employees/{employee_id}/gratuity": {
+            "get": {
+                "operationId": "payrollEmployeeGratuity",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Gratuity accrued by an employee today",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "employee_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollGratuity"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.runs",
+                "x-orgflow-access": "permission:payroll.run.view"
+            }
+        },
+        "/api/v1/payroll/employees/{employee_id}/payment-method": {
+            "get": {
+                "operationId": "payrollEmployeePaymentMethodGet",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "How an employee is paid (numbers masked unless you manage salaries)",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "employee_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollEmployeePaymentMethod"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "permission:payroll.salary.view"
+            },
+            "post": {
+                "operationId": "payrollEmployeePaymentMethodRequest",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Ask for a new payment method; a second person approves it before it counts",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "employee_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PayrollPaymentMethodWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollPaymentMethodChange"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "OWN_PAYMENT_METHOD"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "CONFLICT"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "permission:payroll.salary.manage"
+            }
+        },
         "/api/v1/payroll/employees/{employee_id}/payslips": {
             "get": {
                 "operationId": "payrollEmployeePayslips",
@@ -19686,6 +20545,59 @@
                 },
                 "x-orgflow-module": "payroll",
                 "x-orgflow-feature": "payroll.payslips",
+                "x-orgflow-access": "authenticated"
+            }
+        },
+        "/api/v1/payroll/employees/{employee_id}/pf-ledger": {
+            "get": {
+                "operationId": "payrollEmployeePfLedger",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Provident fund ledger of an employee (yours, or in your run scope)",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "employee_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollPfLedger"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.runs",
                 "x-orgflow-access": "authenticated"
             }
         },
@@ -19834,6 +20746,227 @@
                 "x-orgflow-module": "payroll",
                 "x-orgflow-feature": "payroll.structures",
                 "x-orgflow-access": "permission:payroll.salary.manage"
+            }
+        },
+        "/api/v1/payroll/employees/{employee_id}/tax-declarations": {
+            "get": {
+                "operationId": "payrollTaxDeclarationsList",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Tax declarations of an employee, one row per tax year",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "employee_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/PayrollTaxDeclaration"
+                                    }
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "permission:payroll.component.manage"
+            }
+        },
+        "/api/v1/payroll/employees/{employee_id}/tax-declarations/{year_id}": {
+            "put": {
+                "operationId": "payrollTaxDeclarationsSave",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Save the tax declaration of an employee for a tax year",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "employee_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "year_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PayrollTaxDeclarationWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollTaxDeclaration"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "permission:payroll.component.manage"
+            }
+        },
+        "/api/v1/payroll/gratuity": {
+            "get": {
+                "operationId": "payrollGratuityReport",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Gratuity accrued by each employee in scope",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "branch",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Branch ID"
+                    },
+                    {
+                        "in": "query",
+                        "name": "department",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Department ID (with sub-departments)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page number"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page_size",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page size (max 100)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "q",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Search name or code"
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollGratuityPage"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "INVALID_FILTER"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.runs",
+                "x-orgflow-access": "permission:payroll.run.view"
             }
         },
         "/api/v1/payroll/import-fields": {
@@ -20615,6 +21748,49 @@
                 "x-orgflow-access": "permission:payroll.import.manage"
             }
         },
+        "/api/v1/payroll/me/payment-method": {
+            "get": {
+                "operationId": "payrollMyPaymentMethod",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "How you are paid (numbers masked)",
+                "tags": [
+                    "payroll"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollEmployeePaymentMethod"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "authenticated"
+            }
+        },
         "/api/v1/payroll/me/payslips": {
             "get": {
                 "operationId": "payrollMyPayslips",
@@ -20664,6 +21840,990 @@
                 "x-orgflow-module": "payroll",
                 "x-orgflow-feature": "payroll.payslips",
                 "x-orgflow-access": "authenticated"
+            }
+        },
+        "/api/v1/payroll/payment-file-options": {
+            "get": {
+                "operationId": "payrollPaymentFileOptions",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "The fields, formats and placeholders a payment file layout can use",
+                "tags": [
+                    "payroll"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollPaymentFileOptions"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "PERMISSION_DENIED"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "authenticated"
+            }
+        },
+        "/api/v1/payroll/payment-institutions": {
+            "get": {
+                "operationId": "payrollPaymentInstitutionsList",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Banks and mobile wallet providers",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "include_inactive",
+                        "schema": {
+                            "type": "boolean"
+                        },
+                        "description": "Include inactive ones"
+                    },
+                    {
+                        "in": "query",
+                        "name": "kind",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "bank or wallet"
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/PayrollPaymentInstitution"
+                                    }
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "PERMISSION_DENIED"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "authenticated"
+            },
+            "post": {
+                "operationId": "payrollPaymentInstitutionsCreate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Add a bank or a mobile wallet provider",
+                "tags": [
+                    "payroll"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PayrollPaymentInstitutionWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollPaymentInstitution"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "CONFLICT"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "permission:payroll.component.manage"
+            }
+        },
+        "/api/v1/payroll/payment-institutions/{institution_id}": {
+            "patch": {
+                "operationId": "payrollPaymentInstitutionsUpdate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Change a bank or provider",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "institution_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedPayrollPaymentInstitutionWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollPaymentInstitution"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "CONFLICT"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "permission:payroll.component.manage"
+            },
+            "delete": {
+                "operationId": "payrollPaymentInstitutionsDelete",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Remove a bank or provider that is not in use",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "institution_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "CONFLICT"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "permission:payroll.component.manage"
+            }
+        },
+        "/api/v1/payroll/payment-layouts": {
+            "get": {
+                "operationId": "payrollPaymentLayoutsList",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Payment file layouts",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "include_inactive",
+                        "schema": {
+                            "type": "boolean"
+                        },
+                        "description": "Include inactive layouts"
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/PayrollPaymentLayout"
+                                    }
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "PERMISSION_DENIED"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "authenticated"
+            },
+            "post": {
+                "operationId": "payrollPaymentLayoutsCreate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Create a payment file layout",
+                "tags": [
+                    "payroll"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PayrollPaymentLayoutWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollPaymentLayout"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "CONFLICT"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "permission:payroll.component.manage"
+            }
+        },
+        "/api/v1/payroll/payment-layouts/{layout_id}": {
+            "get": {
+                "operationId": "payrollPaymentLayoutsGet",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "One payment file layout",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "layout_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollPaymentLayout"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "authenticated"
+            },
+            "patch": {
+                "operationId": "payrollPaymentLayoutsUpdate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Change a payment file layout",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "layout_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedPayrollPaymentLayoutWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollPaymentLayout"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "CONFLICT"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "permission:payroll.component.manage"
+            },
+            "delete": {
+                "operationId": "payrollPaymentLayoutsDelete",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Remove a layout that was never used",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "layout_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "CONFLICT"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "permission:payroll.component.manage"
+            }
+        },
+        "/api/v1/payroll/payment-layouts/examples": {
+            "post": {
+                "operationId": "payrollPaymentLayoutsExamples",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Add the example layouts that are missing",
+                "tags": [
+                    "payroll"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollPaymentLayoutExamples"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "permission:payroll.component.manage"
+            }
+        },
+        "/api/v1/payroll/payment-layouts/preview": {
+            "post": {
+                "operationId": "payrollPaymentLayoutsPreview",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "The first lines of a layout made from fictional data",
+                "tags": [
+                    "payroll"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PayrollPaymentLayoutPreviewRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollPaymentLayoutPreview"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "permission:payroll.component.manage"
+            }
+        },
+        "/api/v1/payroll/payment-method-changes": {
+            "get": {
+                "operationId": "payrollPaymentMethodChangesList",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Payment method changes you asked for, or may approve",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "employee",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Employee ID"
+                    },
+                    {
+                        "in": "query",
+                        "name": "mine",
+                        "schema": {
+                            "type": "boolean"
+                        },
+                        "description": "Only the changes you asked for"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page number"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page_size",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page size (max 100)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "status",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "pending (default), approved, rejected, cancelled or all"
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollPaymentMethodChangePage"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "authenticated"
+            }
+        },
+        "/api/v1/payroll/payment-method-changes/{change_id}/approve": {
+            "post": {
+                "operationId": "payrollPaymentMethodChangesApprove",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Approve a payment method change (applies it)",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "change_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PayrollPaymentMethodDecision"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollPaymentMethodChange"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "OWN_PAYMENT_METHOD"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "SAME_PERSON or STATE_INVALID"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "permission:payroll.salary.approve"
+            }
+        },
+        "/api/v1/payroll/payment-method-changes/{change_id}/cancel": {
+            "post": {
+                "operationId": "payrollPaymentMethodChangesCancel",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Withdraw a payment method change you asked for",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "change_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollPaymentMethodChange"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "STATE_INVALID"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "authenticated"
+            }
+        },
+        "/api/v1/payroll/payment-method-changes/{change_id}/reject": {
+            "post": {
+                "operationId": "payrollPaymentMethodChangesReject",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Reject a payment method change (a note is required)",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "change_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PayrollPaymentMethodDecision"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollPaymentMethodChange"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "SAME_PERSON or STATE_INVALID"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "permission:payroll.salary.approve"
             }
         },
         "/api/v1/payroll/payslips/{payslip_id}": {
@@ -21675,6 +23835,15 @@
                 "tags": [
                     "payroll"
                 ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PayrollRunCalculate"
+                            }
+                        }
+                    }
+                },
                 "security": [
                     {
                         "sessionCookie": []
@@ -21982,6 +24151,205 @@
                 "x-orgflow-module": "payroll",
                 "x-orgflow-feature": "payroll.runs",
                 "x-orgflow-access": "authenticated"
+            }
+        },
+        "/api/v1/payroll/runs/{run_id}/payment-files": {
+            "get": {
+                "operationId": "payrollRunPaymentFilesList",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Payment files made from a run",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "run_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/PayrollPaymentFileExport"
+                                    }
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.runs",
+                "x-orgflow-access": "permission:payroll.payment_file.export"
+            },
+            "post": {
+                "operationId": "payrollRunPaymentFilesCreate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Make a payment file from a finalized run",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "run_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PayrollPaymentFileRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollPaymentFileExport"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "RUN_NOT_FINALIZED"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.runs",
+                "x-orgflow-access": "permission:payroll.payment_file.export"
+            }
+        },
+        "/api/v1/payroll/runs/{run_id}/payment-files/{export_id}/download": {
+            "get": {
+                "operationId": "payrollRunPaymentFileDownload",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Download a payment file again",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "export_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "run_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "text/csv": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.runs",
+                "x-orgflow-access": "permission:payroll.payment_file.export"
             }
         },
         "/api/v1/payroll/runs/{run_id}/publish": {
@@ -22527,6 +24895,99 @@
                 "x-orgflow-access": "permission:payroll.component.manage"
             }
         },
+        "/api/v1/payroll/settings/attendance-effects": {
+            "get": {
+                "operationId": "payrollAttendanceEffectsGet",
+                "description": "What lateness, half days and unapproved absence cost in pay (all off by default).",
+                "summary": "Attendance effects on pay",
+                "tags": [
+                    "payroll"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollAttendanceEffects"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "PERMISSION_DENIED"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "authenticated"
+            },
+            "put": {
+                "operationId": "payrollAttendanceEffectsUpdate",
+                "description": "What lateness, half days and unapproved absence cost in pay (all off by default).",
+                "summary": "Change the attendance effects on pay",
+                "tags": [
+                    "payroll"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PayrollAttendanceEffectsWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollAttendanceEffects"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "permission:payroll.component.manage"
+            }
+        },
         "/api/v1/payroll/settings/overtime-rules": {
             "post": {
                 "operationId": "payrollOvertimeRulesCreate",
@@ -22698,6 +25159,99 @@
                             }
                         },
                         "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "permission:payroll.component.manage"
+            }
+        },
+        "/api/v1/payroll/settings/statutory": {
+            "get": {
+                "operationId": "payrollStatutoryGet",
+                "description": "Income tax switch, provident fund and gratuity settings (all \"to confirm\" defaults).",
+                "summary": "Income tax switch, provident fund and gratuity settings",
+                "tags": [
+                    "payroll"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollStatutory"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "PERMISSION_DENIED"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "authenticated"
+            },
+            "put": {
+                "operationId": "payrollStatutoryUpdate",
+                "description": "Income tax switch, provident fund and gratuity settings (all \"to confirm\" defaults).",
+                "summary": "Change the income tax switch, provident fund or gratuity settings",
+                "tags": [
+                    "payroll"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PayrollStatutoryWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollStatutory"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
                     }
                 },
                 "x-orgflow-module": "payroll",
@@ -22996,6 +25550,289 @@
                 "x-orgflow-module": "payroll",
                 "x-orgflow-feature": "payroll.structures",
                 "x-orgflow-access": "permission:payroll.structure.manage"
+            }
+        },
+        "/api/v1/payroll/tax-years": {
+            "get": {
+                "operationId": "payrollTaxYearsList",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Income tax years, newest first",
+                "tags": [
+                    "payroll"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/PayrollTaxYear"
+                                    }
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "PERMISSION_DENIED"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "authenticated"
+            },
+            "post": {
+                "operationId": "payrollTaxYearsCreate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Add a tax year with its slabs",
+                "tags": [
+                    "payroll"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PayrollTaxYearWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollTaxYear"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "CONFLICT"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "permission:payroll.component.manage"
+            }
+        },
+        "/api/v1/payroll/tax-years/{year_id}": {
+            "get": {
+                "operationId": "payrollTaxYearsGet",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "A tax year",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "year_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollTaxYear"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "authenticated"
+            },
+            "patch": {
+                "operationId": "payrollTaxYearsUpdate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Change a tax year",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "year_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedPayrollTaxYearWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollTaxYear"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "CONFLICT"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "permission:payroll.component.manage"
+            },
+            "delete": {
+                "operationId": "payrollTaxYearsDelete",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Delete a tax year nobody has declared for",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "year_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "DEPENDENCY_VIOLATION"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "permission:payroll.component.manage"
             }
         },
         "/api/v1/permissions": {
@@ -34298,6 +37135,15 @@
                     }
                 }
             },
+            "AppliesToEnum": {
+                "enum": [
+                    "bank",
+                    "mobile_wallet",
+                    "any"
+                ],
+                "type": "string",
+                "description": "* `bank` - bank\n* `mobile_wallet` - mobile_wallet\n* `any` - any"
+            },
             "ApprovalCommentWrite": {
                 "type": "object",
                 "properties": {
@@ -34779,6 +37625,12 @@
                     "late": {
                         "type": "boolean"
                     },
+                    "classification": {
+                        "type": "string"
+                    },
+                    "outcome": {
+                        "type": "string"
+                    },
                     "flagged": {
                         "type": "boolean"
                     },
@@ -34799,8 +37651,10 @@
                 "required": [
                     "check_in_at",
                     "check_out_at",
+                    "classification",
                     "flagged",
                     "late",
+                    "outcome",
                     "shift",
                     "status",
                     "worked_minutes"
@@ -34993,6 +37847,36 @@
                     "status": {
                         "type": "string"
                     },
+                    "classification": {
+                        "type": "string"
+                    },
+                    "outcome": {
+                        "type": "string"
+                    },
+                    "late_minutes": {
+                        "type": "integer"
+                    },
+                    "early_minutes": {
+                        "type": "integer"
+                    },
+                    "needs_explanation": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "explain_by": {
+                        "type": "string",
+                        "format": "date",
+                        "nullable": true
+                    },
+                    "explanations": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": {}
+                        }
+                    },
                     "late": {
                         "type": "boolean"
                     },
@@ -35039,17 +37923,167 @@
                     "adjusted",
                     "check_in_at",
                     "check_out_at",
+                    "classification",
                     "date",
                     "early_leave",
+                    "early_minutes",
+                    "explain_by",
+                    "explanations",
                     "flagged",
                     "incomplete",
                     "late",
+                    "late_minutes",
+                    "needs_explanation",
                     "off_day_work",
                     "open",
+                    "outcome",
                     "records",
                     "shift",
                     "status",
                     "worked_minutes"
+                ]
+            },
+            "AttendanceExplanation": {
+                "type": "object",
+                "properties": {
+                    "employee": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "work_date": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "kind": {
+                        "type": "string"
+                    },
+                    "reason": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "deadline": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "attachment_file_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    },
+                    "approval_request_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    },
+                    "decided_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "note": {
+                        "type": "string"
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "approval_request_id",
+                    "attachment_file_id",
+                    "created_at",
+                    "deadline",
+                    "decided_at",
+                    "employee",
+                    "id",
+                    "kind",
+                    "note",
+                    "reason",
+                    "status",
+                    "work_date"
+                ]
+            },
+            "AttendanceExplanationPage": {
+                "type": "object",
+                "properties": {
+                    "count": {
+                        "type": "integer"
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "page_size": {
+                        "type": "integer"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AttendanceExplanation"
+                        }
+                    }
+                },
+                "required": [
+                    "count",
+                    "page",
+                    "page_size",
+                    "results"
+                ]
+            },
+            "AttendanceExplanationScopedPage": {
+                "type": "object",
+                "properties": {
+                    "count": {
+                        "type": "integer"
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "page_size": {
+                        "type": "integer"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AttendanceExplanation"
+                        }
+                    }
+                },
+                "required": [
+                    "count",
+                    "page",
+                    "page_size",
+                    "results"
+                ]
+            },
+            "AttendanceExplanationWrite": {
+                "type": "object",
+                "properties": {
+                    "work_date": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "kind": {
+                        "type": "string"
+                    },
+                    "reason": {
+                        "type": "string"
+                    },
+                    "attachment_file_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "kind",
+                    "reason",
+                    "work_date"
                 ]
             },
             "AttendanceGeofence": {
@@ -35168,6 +38202,96 @@
                     "through",
                     "to"
                 ]
+            },
+            "AttendancePolicy": {
+                "type": "object",
+                "properties": {
+                    "company": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "shifts": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AttendancePolicyShift"
+                        }
+                    }
+                },
+                "required": [
+                    "company",
+                    "shifts"
+                ]
+            },
+            "AttendancePolicyShift": {
+                "type": "object",
+                "properties": {
+                    "rules": {
+                        "type": "object",
+                        "additionalProperties": {},
+                        "title": "Overrides"
+                    },
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "start_time": {
+                        "type": "string"
+                    },
+                    "end_time": {
+                        "type": "string"
+                    },
+                    "is_active": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "end_time",
+                    "id",
+                    "is_active",
+                    "name",
+                    "rules",
+                    "start_time"
+                ]
+            },
+            "AttendancePolicyWrite": {
+                "type": "object",
+                "properties": {
+                    "grace_minutes": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "late_limit_minutes": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "very_late_minutes": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "early_leave_minutes": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "explanation_deadline_mode": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "explanation_deadline_days": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "explain_very_late": {
+                        "type": "boolean",
+                        "nullable": true
+                    },
+                    "explain_early_leave": {
+                        "type": "boolean",
+                        "nullable": true
+                    }
+                }
             },
             "AttendanceRecord": {
                 "type": "object",
@@ -35327,8 +38451,29 @@
                     "late_after_minutes": {
                         "type": "integer"
                     },
+                    "grace_minutes": {
+                        "type": "integer"
+                    },
+                    "late_limit_minutes": {
+                        "type": "integer"
+                    },
+                    "very_late_minutes": {
+                        "type": "integer"
+                    },
                     "early_leave_minutes": {
                         "type": "integer"
+                    },
+                    "explanation_deadline_mode": {
+                        "type": "string"
+                    },
+                    "explanation_deadline_days": {
+                        "type": "integer"
+                    },
+                    "explain_very_late": {
+                        "type": "boolean"
+                    },
+                    "explain_early_leave": {
+                        "type": "boolean"
                     },
                     "auto_close_after_hours": {
                         "type": "integer"
@@ -35343,7 +38488,14 @@
                     "auto_close_after_hours",
                     "default_shift_id",
                     "early_leave_minutes",
+                    "explain_early_leave",
+                    "explain_very_late",
+                    "explanation_deadline_days",
+                    "explanation_deadline_mode",
+                    "grace_minutes",
                     "late_after_minutes",
+                    "late_limit_minutes",
+                    "very_late_minutes",
                     "web_checkin_enabled"
                 ]
             },
@@ -35961,18 +39113,6 @@
                         }
                     }
                 }
-            },
-            "CalculationEnum": {
-                "enum": [
-                    "fixed",
-                    "percent_of_basic",
-                    "per_day",
-                    "per_unpaid_day",
-                    "per_absent_day",
-                    "per_overtime_hour"
-                ],
-                "type": "string",
-                "description": "* `fixed` - fixed\n* `percent_of_basic` - percent_of_basic\n* `per_day` - per_day\n* `per_unpaid_day` - per_unpaid_day\n* `per_absent_day` - per_absent_day\n* `per_overtime_hour` - per_overtime_hour"
             },
             "CalendarEnum": {
                 "enum": [
@@ -38341,7 +41481,7 @@
                 "type": "object",
                 "properties": {
                     "mode": {
-                        "$ref": "#/components/schemas/ModeEnum"
+                        "$ref": "#/components/schemas/FolderAccessWriteModeEnum"
                     },
                     "entries": {
                         "type": "array",
@@ -38350,6 +41490,14 @@
                         }
                     }
                 }
+            },
+            "FolderAccessWriteModeEnum": {
+                "enum": [
+                    "inherit",
+                    "own"
+                ],
+                "type": "string",
+                "description": "* `inherit` - inherit\n* `own` - own"
             },
             "FolderRow": {
                 "type": "object",
@@ -41072,14 +44220,6 @@
                 "type": "string",
                 "description": "* `cash` - cash\n* `bank` - bank\n* `mobile` - mobile"
             },
-            "ModeEnum": {
-                "enum": [
-                    "inherit",
-                    "own"
-                ],
-                "type": "string",
-                "description": "* `inherit` - inherit\n* `own` - own"
-            },
             "Module": {
                 "type": "object",
                 "properties": {
@@ -41949,8 +45089,29 @@
                     "late_after_minutes": {
                         "type": "integer"
                     },
+                    "grace_minutes": {
+                        "type": "integer"
+                    },
+                    "late_limit_minutes": {
+                        "type": "integer"
+                    },
+                    "very_late_minutes": {
+                        "type": "integer"
+                    },
                     "early_leave_minutes": {
                         "type": "integer"
+                    },
+                    "explanation_deadline_mode": {
+                        "type": "string"
+                    },
+                    "explanation_deadline_days": {
+                        "type": "integer"
+                    },
+                    "explain_very_late": {
+                        "type": "boolean"
+                    },
+                    "explain_early_leave": {
+                        "type": "boolean"
                     },
                     "auto_close_after_hours": {
                         "type": "integer"
@@ -42677,6 +45838,32 @@
                     }
                 }
             },
+            "PatchedPayrollBonusTypeWrite": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "calculation": {
+                        "type": "string"
+                    },
+                    "value": {
+                        "type": "string"
+                    },
+                    "eligible_after_months": {
+                        "type": "integer"
+                    },
+                    "pro_rata": {
+                        "type": "boolean"
+                    },
+                    "taxable": {
+                        "type": "boolean"
+                    },
+                    "is_active": {
+                        "type": "boolean"
+                    }
+                }
+            },
             "PatchedPayrollComponentWrite": {
                 "type": "object",
                 "properties": {
@@ -42751,6 +45938,41 @@
                     }
                 }
             },
+            "PatchedPayrollPaymentInstitutionWrite": {
+                "type": "object",
+                "properties": {
+                    "kind": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "routing_number": {
+                        "type": "string"
+                    },
+                    "is_active": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "PatchedPayrollPaymentLayoutWrite": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "applies_to": {
+                        "type": "string"
+                    },
+                    "spec": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "is_active": {
+                        "type": "boolean"
+                    }
+                }
+            },
             "PatchedPayrollStructureWrite": {
                 "type": "object",
                 "properties": {
@@ -42764,6 +45986,53 @@
                         "type": "boolean"
                     },
                     "lines": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": {}
+                        }
+                    }
+                }
+            },
+            "PatchedPayrollTaxYearWrite": {
+                "type": "object",
+                "properties": {
+                    "label": {
+                        "type": "string"
+                    },
+                    "start_date": {
+                        "type": "string"
+                    },
+                    "end_date": {
+                        "type": "string"
+                    },
+                    "is_active": {
+                        "type": "boolean"
+                    },
+                    "slabs": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": {}
+                        }
+                    },
+                    "minimum_tax": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "rebate_percent": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "rebate_cap_percent": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "rebate_cap_amount": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "exemptions": {
                         "type": "array",
                         "items": {
                             "type": "object",
@@ -43341,6 +46610,129 @@
                     "employee_id"
                 ]
             },
+            "PayrollAttendanceEffects": {
+                "type": "object",
+                "properties": {
+                    "from_leave": {
+                        "type": "object",
+                        "additionalProperties": {},
+                        "title": "Day"
+                    },
+                    "pf_after_deductions": {
+                        "type": "boolean"
+                    },
+                    "gratuity_reduces": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "from_leave",
+                    "gratuity_reduces",
+                    "pf_after_deductions"
+                ]
+            },
+            "PayrollAttendanceEffectsWrite": {
+                "type": "object",
+                "properties": {
+                    "day": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "late": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "half_day": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "absence": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "pf_after_deductions": {
+                        "type": "boolean"
+                    },
+                    "gratuity_reduces": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "PayrollBonusType": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "calculation": {
+                        "$ref": "#/components/schemas/PayrollBonusTypeCalculationEnum"
+                    },
+                    "value": {
+                        "type": "string"
+                    },
+                    "eligible_after_months": {
+                        "type": "integer"
+                    },
+                    "pro_rata": {
+                        "type": "boolean"
+                    },
+                    "taxable": {
+                        "type": "boolean"
+                    },
+                    "is_active": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "calculation",
+                    "eligible_after_months",
+                    "id",
+                    "is_active",
+                    "name",
+                    "pro_rata",
+                    "taxable",
+                    "value"
+                ]
+            },
+            "PayrollBonusTypeCalculationEnum": {
+                "enum": [
+                    "percent_of_basic",
+                    "percent_of_gross",
+                    "fixed"
+                ],
+                "type": "string",
+                "description": "* `percent_of_basic` - percent_of_basic\n* `percent_of_gross` - percent_of_gross\n* `fixed` - fixed"
+            },
+            "PayrollBonusTypeWrite": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "calculation": {
+                        "type": "string"
+                    },
+                    "value": {
+                        "type": "string"
+                    },
+                    "eligible_after_months": {
+                        "type": "integer"
+                    },
+                    "pro_rata": {
+                        "type": "boolean"
+                    },
+                    "taxable": {
+                        "type": "boolean"
+                    },
+                    "is_active": {
+                        "type": "boolean"
+                    }
+                }
+            },
             "PayrollComponent": {
                 "type": "object",
                 "properties": {
@@ -43358,7 +46750,7 @@
                         "$ref": "#/components/schemas/PayrollComponentKindEnum"
                     },
                     "calculation": {
-                        "$ref": "#/components/schemas/CalculationEnum"
+                        "$ref": "#/components/schemas/PayrollComponentCalculationEnum"
                     },
                     "default_amount": {
                         "type": "string",
@@ -43390,6 +46782,18 @@
                     "order",
                     "taxable"
                 ]
+            },
+            "PayrollComponentCalculationEnum": {
+                "enum": [
+                    "fixed",
+                    "percent_of_basic",
+                    "per_day",
+                    "per_unpaid_day",
+                    "per_absent_day",
+                    "per_overtime_hour"
+                ],
+                "type": "string",
+                "description": "* `fixed` - fixed\n* `percent_of_basic` - percent_of_basic\n* `per_day` - per_day\n* `per_unpaid_day` - per_unpaid_day\n* `per_absent_day` - per_absent_day\n* `per_overtime_hour` - per_overtime_hour"
             },
             "PayrollComponentKindEnum": {
                 "enum": [
@@ -43433,6 +46837,42 @@
                     }
                 }
             },
+            "PayrollEmployeePaymentMethod": {
+                "type": "object",
+                "properties": {
+                    "employee": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "current": {
+                        "type": "object",
+                        "additionalProperties": {},
+                        "nullable": true
+                    },
+                    "history": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": {}
+                        }
+                    },
+                    "pending": {
+                        "type": "object",
+                        "additionalProperties": {},
+                        "nullable": true
+                    },
+                    "can_see_full": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "can_see_full",
+                    "current",
+                    "employee",
+                    "history",
+                    "pending"
+                ]
+            },
             "PayrollEmployeePayslipPage": {
                 "type": "object",
                 "properties": {
@@ -43457,6 +46897,119 @@
                     "page",
                     "page_size",
                     "results"
+                ]
+            },
+            "PayrollGratuity": {
+                "type": "object",
+                "properties": {
+                    "enabled": {
+                        "type": "boolean"
+                    },
+                    "service_months": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "service_years": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "entitled": {
+                        "type": "boolean"
+                    },
+                    "amount": {
+                        "type": "string"
+                    },
+                    "basic": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "months_per_year": {
+                        "type": "string"
+                    },
+                    "min_years": {
+                        "type": "integer"
+                    },
+                    "eligible_on": {
+                        "type": "string",
+                        "format": "date",
+                        "nullable": true
+                    },
+                    "absence_days": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "absence_days",
+                    "amount",
+                    "basic",
+                    "eligible_on",
+                    "enabled",
+                    "entitled",
+                    "min_years",
+                    "months_per_year",
+                    "service_months",
+                    "service_years"
+                ]
+            },
+            "PayrollGratuityPage": {
+                "type": "object",
+                "properties": {
+                    "count": {
+                        "type": "integer"
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "page_size": {
+                        "type": "integer"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PayrollGratuityRow"
+                        }
+                    }
+                },
+                "required": [
+                    "count",
+                    "page",
+                    "page_size",
+                    "results"
+                ]
+            },
+            "PayrollGratuityRow": {
+                "type": "object",
+                "properties": {
+                    "employee": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "gratuity": {
+                        "$ref": "#/components/schemas/PayrollGratuity"
+                    }
+                },
+                "required": [
+                    "employee",
+                    "gratuity"
+                ]
+            },
+            "PayrollGratuitySettings": {
+                "type": "object",
+                "properties": {
+                    "enabled": {
+                        "type": "boolean"
+                    },
+                    "months_per_year": {
+                        "type": "string"
+                    },
+                    "min_years": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "enabled",
+                    "min_years",
+                    "months_per_year"
                 ]
             },
             "PayrollImportBatch": {
@@ -43831,6 +47384,357 @@
                     }
                 }
             },
+            "PayrollPaymentFileExport": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "layout": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "filename": {
+                        "type": "string"
+                    },
+                    "included_count": {
+                        "type": "integer"
+                    },
+                    "total": {
+                        "type": "string"
+                    },
+                    "currency": {
+                        "type": "string"
+                    },
+                    "excluded": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": {}
+                        }
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "created_at",
+                    "currency",
+                    "excluded",
+                    "filename",
+                    "id",
+                    "included_count",
+                    "layout",
+                    "total"
+                ]
+            },
+            "PayrollPaymentFileOptions": {
+                "type": "object",
+                "properties": {
+                    "fields": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": {}
+                        }
+                    },
+                    "file_types": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "date_formats": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "separators": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "file_placeholders": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "reference_placeholders": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "max_columns": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "date_formats",
+                    "fields",
+                    "file_placeholders",
+                    "file_types",
+                    "max_columns",
+                    "reference_placeholders",
+                    "separators"
+                ]
+            },
+            "PayrollPaymentFileRequest": {
+                "type": "object",
+                "properties": {
+                    "layout_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                },
+                "required": [
+                    "layout_id"
+                ]
+            },
+            "PayrollPaymentInstitution": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "kind": {
+                        "$ref": "#/components/schemas/PayrollPaymentInstitutionKindEnum"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "routing_number": {
+                        "type": "string"
+                    },
+                    "is_active": {
+                        "type": "boolean"
+                    },
+                    "in_use": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "id",
+                    "in_use",
+                    "is_active",
+                    "kind",
+                    "name",
+                    "routing_number"
+                ]
+            },
+            "PayrollPaymentInstitutionKindEnum": {
+                "enum": [
+                    "bank",
+                    "wallet"
+                ],
+                "type": "string",
+                "description": "* `bank` - bank\n* `wallet` - wallet"
+            },
+            "PayrollPaymentInstitutionWrite": {
+                "type": "object",
+                "properties": {
+                    "kind": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "routing_number": {
+                        "type": "string"
+                    },
+                    "is_active": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "PayrollPaymentLayout": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "applies_to": {
+                        "$ref": "#/components/schemas/AppliesToEnum"
+                    },
+                    "is_active": {
+                        "type": "boolean"
+                    },
+                    "is_example": {
+                        "type": "boolean"
+                    },
+                    "spec": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    }
+                },
+                "required": [
+                    "applies_to",
+                    "id",
+                    "is_active",
+                    "is_example",
+                    "name",
+                    "spec"
+                ]
+            },
+            "PayrollPaymentLayoutExamples": {
+                "type": "object",
+                "properties": {
+                    "added": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "added"
+                ]
+            },
+            "PayrollPaymentLayoutPreview": {
+                "type": "object",
+                "properties": {
+                    "lines": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "problems": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": {}
+                        }
+                    }
+                },
+                "required": [
+                    "lines",
+                    "problems"
+                ]
+            },
+            "PayrollPaymentLayoutPreviewRequest": {
+                "type": "object",
+                "properties": {
+                    "applies_to": {
+                        "type": "string"
+                    },
+                    "spec": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    }
+                },
+                "required": [
+                    "applies_to",
+                    "spec"
+                ]
+            },
+            "PayrollPaymentLayoutWrite": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "applies_to": {
+                        "type": "string"
+                    },
+                    "spec": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "is_active": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "PayrollPaymentMethodChange": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "status": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "status"
+                ]
+            },
+            "PayrollPaymentMethodChangePage": {
+                "type": "object",
+                "properties": {
+                    "count": {
+                        "type": "integer"
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "page_size": {
+                        "type": "integer"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PayrollPaymentMethodChange"
+                        }
+                    }
+                },
+                "required": [
+                    "count",
+                    "page",
+                    "page_size",
+                    "results"
+                ]
+            },
+            "PayrollPaymentMethodDecision": {
+                "type": "object",
+                "properties": {
+                    "note": {
+                        "type": "string"
+                    }
+                }
+            },
+            "PayrollPaymentMethodWrite": {
+                "type": "object",
+                "properties": {
+                    "kind": {
+                        "type": "string"
+                    },
+                    "institution_id": {
+                        "type": "string"
+                    },
+                    "branch_name": {
+                        "type": "string"
+                    },
+                    "routing_number": {
+                        "type": "string"
+                    },
+                    "account_name": {
+                        "type": "string"
+                    },
+                    "account_number": {
+                        "type": "string"
+                    },
+                    "wallet_number": {
+                        "type": "string"
+                    },
+                    "effective_from": {
+                        "type": "string"
+                    },
+                    "reason": {
+                        "type": "string"
+                    }
+                }
+            },
             "PayrollPayslip": {
                 "type": "object",
                 "properties": {
@@ -43839,12 +47743,13 @@
                         "additionalProperties": {},
                         "title": "Employee"
                     },
-                    "items": {
+                    "info": {
                         "type": "array",
                         "items": {
                             "type": "object",
                             "additionalProperties": {}
-                        }
+                        },
+                        "title": "Items"
                     },
                     "id": {
                         "type": "string",
@@ -43882,7 +47787,7 @@
                     "file_id",
                     "gross",
                     "id",
-                    "items",
+                    "info",
                     "month",
                     "net",
                     "published_at"
@@ -43912,6 +47817,103 @@
                     "page",
                     "page_size",
                     "results"
+                ]
+            },
+            "PayrollPfLedger": {
+                "type": "object",
+                "properties": {
+                    "entries": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": {}
+                        }
+                    },
+                    "enabled": {
+                        "type": "boolean"
+                    },
+                    "employee_total": {
+                        "type": "string"
+                    },
+                    "company_total": {
+                        "type": "string"
+                    },
+                    "balance": {
+                        "type": "string"
+                    },
+                    "vested_percent": {
+                        "type": "string"
+                    },
+                    "vested_company": {
+                        "type": "string"
+                    },
+                    "payable_now": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "balance",
+                    "company_total",
+                    "employee_total",
+                    "enabled",
+                    "entries",
+                    "payable_now",
+                    "vested_company",
+                    "vested_percent"
+                ]
+            },
+            "PayrollPfPart": {
+                "type": "object",
+                "properties": {
+                    "mode": {
+                        "$ref": "#/components/schemas/PayrollPfPartModeEnum"
+                    },
+                    "value": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "mode",
+                    "value"
+                ]
+            },
+            "PayrollPfPartModeEnum": {
+                "enum": [
+                    "percent",
+                    "fixed"
+                ],
+                "type": "string",
+                "description": "* `percent` - percent\n* `fixed` - fixed"
+            },
+            "PayrollProvidentFund": {
+                "type": "object",
+                "properties": {
+                    "company": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/PayrollPfPart"
+                            }
+                        ],
+                        "title": "Employee"
+                    },
+                    "enabled": {
+                        "type": "boolean"
+                    },
+                    "eligible_months": {
+                        "type": "integer"
+                    },
+                    "vesting": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PayrollVestingStep"
+                        }
+                    }
+                },
+                "required": [
+                    "company",
+                    "eligible_months",
+                    "enabled",
+                    "vesting"
                 ]
             },
             "PayrollReport": {
@@ -43991,9 +47993,17 @@
                         "items": {
                             "type": "string"
                         }
+                    },
+                    "bonus_type_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
                     }
                 },
                 "required": [
+                    "bonus_type_ids",
                     "calculated_at",
                     "calculation_error",
                     "can",
@@ -44008,6 +48018,18 @@
                     "status",
                     "warnings"
                 ]
+            },
+            "PayrollRunCalculate": {
+                "type": "object",
+                "properties": {
+                    "bonus_type_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                }
             },
             "PayrollRunCreate": {
                 "type": "object",
@@ -44040,12 +48062,13 @@
                         "additionalProperties": {},
                         "title": "Employee"
                     },
-                    "items": {
+                    "info": {
                         "type": "array",
                         "items": {
                             "type": "object",
                             "additionalProperties": {}
-                        }
+                        },
+                        "title": "Items"
                     },
                     "id": {
                         "type": "string",
@@ -44074,8 +48097,8 @@
                     "deductions",
                     "gross",
                     "id",
+                    "info",
                     "inputs",
-                    "items",
                     "net",
                     "overtime_hours",
                     "warnings"
@@ -44406,6 +48429,41 @@
                     }
                 }
             },
+            "PayrollStatutory": {
+                "type": "object",
+                "properties": {
+                    "tax_enabled": {
+                        "type": "boolean"
+                    },
+                    "pf": {
+                        "$ref": "#/components/schemas/PayrollProvidentFund"
+                    },
+                    "gratuity": {
+                        "$ref": "#/components/schemas/PayrollGratuitySettings"
+                    }
+                },
+                "required": [
+                    "gratuity",
+                    "pf",
+                    "tax_enabled"
+                ]
+            },
+            "PayrollStatutoryWrite": {
+                "type": "object",
+                "properties": {
+                    "tax_enabled": {
+                        "type": "boolean"
+                    },
+                    "pf": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "gratuity": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    }
+                }
+            },
             "PayrollStructure": {
                 "type": "object",
                 "properties": {
@@ -44458,6 +48516,249 @@
                         }
                     }
                 }
+            },
+            "PayrollTaxDeclaration": {
+                "type": "object",
+                "properties": {
+                    "tax_year": {
+                        "$ref": "#/components/schemas/PayrollTaxDeclarationYear"
+                    },
+                    "investment": {
+                        "type": "string"
+                    },
+                    "other_income": {
+                        "type": "string"
+                    },
+                    "tax_paid_elsewhere": {
+                        "type": "string"
+                    },
+                    "note": {
+                        "type": "string"
+                    },
+                    "declared": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "declared",
+                    "investment",
+                    "note",
+                    "other_income",
+                    "tax_paid_elsewhere",
+                    "tax_year"
+                ]
+            },
+            "PayrollTaxDeclarationWrite": {
+                "type": "object",
+                "properties": {
+                    "investment": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "other_income": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "tax_paid_elsewhere": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "note": {
+                        "type": "string"
+                    }
+                }
+            },
+            "PayrollTaxDeclarationYear": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "label": {
+                        "type": "string"
+                    },
+                    "start_date": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "end_date": {
+                        "type": "string",
+                        "format": "date"
+                    }
+                },
+                "required": [
+                    "end_date",
+                    "id",
+                    "label",
+                    "start_date"
+                ]
+            },
+            "PayrollTaxExemption": {
+                "type": "object",
+                "properties": {
+                    "component_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "component_name": {
+                        "type": "string"
+                    },
+                    "amount": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "percent": {
+                        "type": "string",
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "amount",
+                    "component_id",
+                    "component_name",
+                    "percent"
+                ]
+            },
+            "PayrollTaxSlab": {
+                "type": "object",
+                "properties": {
+                    "up_to": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "rate": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "rate",
+                    "up_to"
+                ]
+            },
+            "PayrollTaxYear": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "label": {
+                        "type": "string"
+                    },
+                    "start_date": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "end_date": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "is_active": {
+                        "type": "boolean"
+                    },
+                    "slabs": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PayrollTaxSlab"
+                        }
+                    },
+                    "minimum_tax": {
+                        "type": "string"
+                    },
+                    "rebate_percent": {
+                        "type": "string"
+                    },
+                    "rebate_cap_percent": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "rebate_cap_amount": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "exemptions": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PayrollTaxExemption"
+                        }
+                    }
+                },
+                "required": [
+                    "end_date",
+                    "exemptions",
+                    "id",
+                    "is_active",
+                    "label",
+                    "minimum_tax",
+                    "rebate_cap_amount",
+                    "rebate_cap_percent",
+                    "rebate_percent",
+                    "slabs",
+                    "start_date"
+                ]
+            },
+            "PayrollTaxYearWrite": {
+                "type": "object",
+                "properties": {
+                    "label": {
+                        "type": "string"
+                    },
+                    "start_date": {
+                        "type": "string"
+                    },
+                    "end_date": {
+                        "type": "string"
+                    },
+                    "is_active": {
+                        "type": "boolean"
+                    },
+                    "slabs": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": {}
+                        }
+                    },
+                    "minimum_tax": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "rebate_percent": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "rebate_cap_percent": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "rebate_cap_amount": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "exemptions": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": {}
+                        }
+                    }
+                }
+            },
+            "PayrollVestingStep": {
+                "type": "object",
+                "properties": {
+                    "years": {
+                        "type": "integer"
+                    },
+                    "percent": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "percent",
+                    "years"
+                ]
             },
             "Permission": {
                 "type": "object",

@@ -1,4 +1,8 @@
-import { attendanceBoard, attendanceCorrectionsList } from "@orgflow/api-client";
+import {
+  attendanceBoard,
+  attendanceCorrectionsList,
+  attendanceExplanationsList,
+} from "@orgflow/api-client";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarClock, ChevronLeft, ChevronRight, UsersRound } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -22,28 +26,37 @@ import {
   SearchField,
   SectionCard,
   SkeletonRows,
+  StatusPill,
   TableWrap,
   TextField,
 } from "../components/ui";
 import {
+  CLASS_PROBLEMS,
   STATUS_ORDER,
   addDays,
   as,
+  classLabel,
   clockTime,
   dayTitle,
+  explanationStatusLabel,
+  kindLabel,
   minutesText,
+  outcomeLabel,
   statusLabel,
   useAttendanceOn,
   useOrgZone,
   type AttBoardRow,
   type AttBoardSummary,
   type AttCorrection,
+  type AttExplanation,
 } from "../attendanceData";
 import { departmentOptions, useBranches, useDepartments } from "../data";
+import { approvalsAvailable } from "../leaveData";
 import { can } from "../permissions";
 import { useSession } from "../session";
 import { t } from "../strings";
 import { NotFound } from "./Status";
+import { useQueryPage } from "../queryState";
 
 const PAGE_SIZE = 20;
 
@@ -56,16 +69,19 @@ function Board() {
   const [branch, setBranch] = useState("");
   const [text, setText] = useState("");
   const [q, setQ] = useState("");
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useQueryPage("board.");
   const departments = useDepartments();
   const branches = useBranches();
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      setQ(text.trim());
-      setPage(1);
+      // Only a changed search goes back to page 1; the page of a shared link stays (M10).
+      if (text.trim() !== q) {
+        setQ(text.trim());
+        setPage(1);
+      }
     }, 250);
     return () => window.clearTimeout(timer);
-  }, [text]);
+  }, [text, q, setPage]);
   const board = useQuery({
     queryKey: ["attendance", "board", { date, status, department, branch, q, page }],
     queryFn: () =>
@@ -222,6 +238,18 @@ function Board() {
                         <div className="att-status-cell">
                           <DayStatus status={row.status} />
                           {row.flagged ? <Chip tone="warning">{t("attFlagged")}</Chip> : null}
+                          {CLASS_PROBLEMS.includes(row.classification) ? (
+                            <Chip tone="warning">{classLabel(row.classification)}</Chip>
+                          ) : null}
+                          {row.outcome &&
+                          row.outcome !== "normal" &&
+                          row.outcome !== "late" &&
+                          CLASS_PROBLEMS.includes(row.classification) &&
+                          row.classification !== "absent_unapproved" ? (
+                            <StatusPill tone={row.outcome === "pending" ? "warning" : "danger"}>
+                              {outcomeLabel(row.outcome)}
+                            </StatusPill>
+                          ) : null}
                         </div>
                       </td>
                       <td>{clockTime(row.check_in_at, zone)}</td>
@@ -254,7 +282,7 @@ function TeamCorrections() {
   const zone = useOrgZone();
   const { me } = useSession();
   const [status, setStatus] = useState("pending");
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useQueryPage("corr.");
   const [withdrawing, setWithdrawing] = useState<AttCorrection | null>(null);
   const list = useQuery({
     queryKey: ["attendance", "team-corrections", { status, page }],
@@ -318,16 +346,110 @@ function TeamCorrections() {
   );
 }
 
+function TeamExplanations() {
+  const { me } = useSession();
+  const approvals = approvalsAvailable(me);
+  const [status, setStatus] = useState("pending");
+  const [page, setPage] = useQueryPage("expl.");
+  const list = useQuery({
+    queryKey: ["attendance", "team-explanations", { status, page }],
+    queryFn: () =>
+      call(
+        attendanceExplanationsList({
+          query: { status: status || undefined, page, page_size: PAGE_SIZE },
+        }),
+      ),
+    placeholderData: (previous) => previous,
+  });
+  const rows = as<AttExplanation[]>(list.data?.results ?? []);
+  return (
+    <SectionCard
+      title={t("attExplanations")}
+      description={t("attExplanationsDescription")}
+      actions={
+        <FilterSelect
+          label={t("attFilterStatus")}
+          value={status}
+          onChange={(event) => {
+            setStatus(event.target.value);
+            setPage(1);
+          }}
+          options={[
+            { value: "", label: t("attAllStatuses") },
+            ...["pending", "accepted", "rejected", "expired"].map((s) => ({
+              value: s,
+              label: explanationStatusLabel(s),
+            })),
+          ]}
+        />
+      }
+    >
+      <ErrorBanner error={list.error} />
+      {list.isPending ? (
+        <Loading />
+      ) : rows.length === 0 ? (
+        <EmptyState
+          icon={CalendarClock}
+          title={t("attNoExplanations")}
+          body={t("attNoExplanationsBody")}
+        />
+      ) : (
+        <ul className="att-corrections">
+          {rows.map((row) => (
+            <li key={row.id} className="att-correction">
+              <div>
+                <p>
+                  <strong>{row.employee?.full_name}</strong> · {dayTitle(row.work_date)} ·{" "}
+                  {kindLabel(row.kind)}
+                </p>
+                <p className="muted">{row.reason}</p>
+                {row.status === "rejected" && row.note ? (
+                  <p className="muted">“{row.note}”</p>
+                ) : null}
+              </div>
+              <div className="att-status-cell">
+                <StatusPill
+                  tone={
+                    row.status === "accepted"
+                      ? "success"
+                      : row.status === "pending"
+                        ? "warning"
+                        : "danger"
+                  }
+                >
+                  {explanationStatusLabel(row.status)}
+                </StatusPill>
+                {row.approval_request_id && approvals ? (
+                  <Link to={`/approvals/${row.approval_request_id}`}>
+                    {t("attOpenExplanation")}
+                  </Link>
+                ) : null}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {list.data && list.data.count > PAGE_SIZE ? (
+        <Pager page={page} pageSize={PAGE_SIZE} count={list.data.count} onPage={setPage} />
+      ) : null}
+    </SectionCard>
+  );
+}
+
 export function TeamAttendance() {
   const { me } = useSession();
   const on = useAttendanceOn("checkin");
   const correctionsOn = useAttendanceOn("corrections");
+  const explanationsOn = useAttendanceOn("explanations");
   const [params, setParams] = useSearchParams();
   if (!on || !can(me, "attendance.record.view")) return <NotFound />;
   const tabs = [
     { key: "board", label: t("attBoard"), panel: <Board /> },
     ...(correctionsOn
       ? [{ key: "corrections", label: t("attTeamCorrections"), panel: <TeamCorrections /> }]
+      : []),
+    ...(explanationsOn
+      ? [{ key: "explanations", label: t("attExplanations"), panel: <TeamExplanations /> }]
       : []),
   ];
   return (

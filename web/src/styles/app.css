@@ -1275,6 +1275,10 @@ main > .skeleton-page {
   background: var(--border-strong);
   color: var(--text);
 }
+.chip-remove:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
 
 .avatar {
   display: inline-grid;
@@ -1543,6 +1547,16 @@ main > .skeleton-page {
 }
 .toast span {
   flex: 1;
+}
+.toast-action {
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  font-weight: 600;
+  min-height: 32px;
+  padding: 0 8px;
+  cursor: pointer;
 }
 .toast-success > svg {
   color: var(--success);
@@ -2622,6 +2636,18 @@ h2.profile-name {
     width: 44px;
     height: 44px;
   }
+  .tab,
+  .checkbox {
+    min-height: 44px;
+  }
+  .chip-remove {
+    position: relative;
+  }
+  .chip-remove::after {
+    content: "";
+    position: absolute;
+    inset: -13px;
+  }
 }
 
 /* ---------------------------------------------------------------- collapsed menu (icon rail) */
@@ -2808,4 +2834,12 @@ body.nav-locked {
   height: auto;
   border: 1px solid var(--border, #d0d5dd);
   border-radius: 6px;
+}
+
+/* Dialog content stays mounted (and keeps its input) while "Discard changes?" is shown. */
+.dialog-content {
+  display: contents;
+}
+.dialog-content[hidden] {
+  display: none;
 }

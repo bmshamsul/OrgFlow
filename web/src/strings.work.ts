@@ -219,7 +219,7 @@ export const workStrings = {
   tskMoveTitle: "Move: {title}",
   tskBoardStatus: "Status column",
   tskBoardEmpty: "No tasks",
-  tskBoardCapped: "Showing {shown} of {total} tasks. Narrow the filters to see the rest.",
+  tskBoardMore: "Load more in {label} ({left} more)",
   tskWatchers: "Watchers",
   tskWatcherAdd: "Add a watcher",
   tskChecklist: "Checklist",

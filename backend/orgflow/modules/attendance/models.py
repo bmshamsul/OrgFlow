@@ -19,10 +19,20 @@ class AttendanceSettings(BaseModel):
 
     singleton = models.BooleanField(default=True, editable=False)
     web_checkin_enabled = models.BooleanField(default=False)
-    # Minutes after the shift start before a check-in counts as late.
-    late_after_minutes = models.PositiveSmallIntegerField(default=15)
-    # Minutes before the shift end before a check-out counts as leaving early.
-    early_leave_minutes = models.PositiveSmallIntegerField(default=15)
+    # Company default of the attendance rules (a shift may override each one, ``Shift.policy``).
+    # A check-in is on time until the shift start plus ``grace_minutes``; ``late_limit_minutes``
+    # ends the "late" band that is only shown; after ``very_late_minutes`` the arrival is very
+    # late. A check-out more than ``early_leave_minutes`` before the shift end is an early leave.
+    grace_minutes = models.PositiveSmallIntegerField(default=10)
+    late_limit_minutes = models.PositiveSmallIntegerField(default=30)
+    very_late_minutes = models.PositiveSmallIntegerField(default=60)
+    early_leave_minutes = models.PositiveSmallIntegerField(default=30)
+    # How long a person may explain: until the end of the month after the day (default), or a
+    # number of days after the day.
+    explanation_deadline_mode = models.CharField(max_length=16, default="next_month_end")
+    explanation_deadline_days = models.PositiveSmallIntegerField(default=30)
+    explain_very_late = models.BooleanField(default=True)
+    explain_early_leave = models.BooleanField(default=True)
     # An open check-in older than this is closed automatically and flagged incomplete.
     auto_close_after_hours = models.PositiveSmallIntegerField(default=16)
     default_shift = models.ForeignKey(
@@ -36,9 +46,22 @@ class AttendanceSettings(BaseModel):
                 condition=models.Q(singleton=True), name="chk_attendancesettings_single"
             ),
             models.CheckConstraint(
-                condition=models.Q(late_after_minutes__lte=240, early_leave_minutes__lte=240)
+                condition=models.Q(early_leave_minutes__lte=240)
                 & models.Q(auto_close_after_hours__gte=1, auto_close_after_hours__lte=48),
                 name="chk_attendancesettings_ranges",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    grace_minutes__lte=models.F("late_limit_minutes"),
+                    late_limit_minutes__lte=models.F("very_late_minutes"),
+                    very_late_minutes__lte=240,
+                ),
+                name="chk_attendancesettings_policy",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(explanation_deadline_mode__in=["next_month_end", "days"])
+                & models.Q(explanation_deadline_days__gte=1, explanation_deadline_days__lte=366),
+                name="chk_attendancesettings_deadline",
             ),
         ]
 
@@ -52,6 +75,9 @@ class Shift(BaseModel):
     # Working days of this shift (weekday names); null means the organization's weekly days.
     weekdays = models.JSONField(null=True, blank=True)
     is_active = models.BooleanField(default=True)
+    # Overrides of the company attendance rules for this shift (only the keys that differ; see
+    # ``policy.py``). Null means the shift follows the company default.
+    policy = models.JSONField(null=True, blank=True)
 
     class Meta:
         ordering = ("name", "id")
@@ -258,3 +284,87 @@ class CheckoutReminder(BaseModel):
         AttendanceRecord, on_delete=models.PROTECT, related_name="checkout_reminder"
     )
     sent_at = models.DateTimeField()
+
+
+class AttendanceExplanation(BaseModel):
+    """A person's explanation of a very late arrival or an early leave, decided through the
+    approval engine. One per person, day and kind: a decision is final."""
+
+    class Kind(models.TextChoices):
+        VERY_LATE = "very_late", "Very late arrival"
+        EARLY_LEAVE = "early_leave", "Early leave"
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        ACCEPTED = "accepted", "Accepted"
+        REJECTED = "rejected", "Rejected"
+        EXPIRED = "expired", "Expired"
+
+    employee = models.ForeignKey(
+        "people.Employee", on_delete=models.PROTECT, related_name="attendance_explanations"
+    )
+    work_date = models.DateField()
+    kind = models.CharField(max_length=12, choices=Kind.choices)
+    reason = models.CharField(max_length=500)
+    attachment_file_id = models.UUIDField(null=True, blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    approval_request_id = models.UUIDField(null=True, blank=True)
+    # The last day it could be sent (taken from the rules when it was created).
+    deadline = models.DateField()
+    decided_by = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    decided_at = models.DateTimeField(null=True, blank=True)
+    note = models.CharField(max_length=500, blank=True, default="")
+    created_by = models.ForeignKey("accounts.User", on_delete=models.PROTECT, related_name="+")
+
+    class Meta:
+        ordering = ("-work_date", "-created_at", "id")
+        indexes = [
+            models.Index(fields=["employee", "work_date"], name="idx_attexpl_employee"),
+            models.Index(fields=["status", "deadline"], name="idx_attexpl_status"),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["employee", "work_date", "kind"], name="uniq_attexpl_day_kind"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(kind__in=["very_late", "early_leave"]),
+                name="chk_attexpl_kind",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status__in=["pending", "accepted", "rejected", "expired"]),
+                name="chk_attexpl_status",
+            ),
+        ]
+
+
+class ExplanationPrompt(BaseModel):
+    """ "Please explain" was sent for this person, day and kind (at most once)."""
+
+    employee = models.ForeignKey("people.Employee", on_delete=models.PROTECT, related_name="+")
+    work_date = models.DateField()
+    kind = models.CharField(max_length=12)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["employee", "work_date", "kind"], name="uniq_explprompt_day_kind"
+            )
+        ]
+
+
+class AttendanceDayOutcome(BaseModel):
+    """What a day means for pay, kept per person and day. It is a result of the records, leave,
+    holidays and explanations and is recomputed when they change (``outcomes.refresh``)."""
+
+    employee = models.ForeignKey("people.Employee", on_delete=models.PROTECT, related_name="+")
+    work_date = models.DateField()
+    classification = models.CharField(max_length=20)
+    outcome = models.CharField(max_length=10)
+
+    class Meta:
+        indexes = [models.Index(fields=["work_date", "employee"], name="idx_attoutcome_day")]
+        constraints = [
+            models.UniqueConstraint(fields=["employee", "work_date"], name="uniq_attoutcome_day")
+        ]

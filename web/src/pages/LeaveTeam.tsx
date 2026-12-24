@@ -36,6 +36,8 @@ import { can } from "../permissions";
 import { useSession } from "../session";
 import { t } from "../strings";
 import { NotFound } from "./Status";
+import { useQueryPage } from "../queryState";
+import { orgToday } from "../orgDate";
 
 const PAGE_SIZE = 20;
 
@@ -69,7 +71,9 @@ function weekdayName(date: Date): string {
 
 export function CalendarView() {
   const { me } = useSession();
-  const today = new Date();
+  // The calendar's "today" is the organization's day, not the browser's.
+  const [ty = 1970, tm = 1, td = 1] = orgToday(me).split("-").map(Number);
+  const today = new Date(ty, tm - 1, td);
   const [month, setMonth] = useState(new Date(today.getFullYear(), today.getMonth(), 1));
   const [department, setDepartment] = useState("");
   const [branch, setBranch] = useState("");
@@ -249,7 +253,7 @@ export function CalendarView() {
 
 function TeamApplications() {
   const navigate = useNavigate();
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useQueryPage("apps.");
   const [status, setStatus] = useState("");
   const [department, setDepartment] = useState("");
   const [leaveType, setLeaveType] = useState("");

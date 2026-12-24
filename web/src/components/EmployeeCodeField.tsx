@@ -36,6 +36,8 @@ export function EmployeeCodeField({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           error={error}
+          spellCheck={false}
+          autoCapitalize="characters"
           autoFocus
         />
         <button

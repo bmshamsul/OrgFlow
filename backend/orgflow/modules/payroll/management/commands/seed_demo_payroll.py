@@ -15,6 +15,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
+from orgflow.modules.payroll.defaults import apply_defaults
 from orgflow.modules.payroll.models import (
     EmployeeSalary,
     OvertimePositionRule,
@@ -61,6 +62,69 @@ DEFAULT_BASIC = "35000"
 PAYROLL_COUNTRY = "BD"
 
 
+WALLETS = ("bKash", "Nagad", "Rocket", "Upay")
+BANKS = (("Demo Bank Ltd", "000000001"), ("Demo Trust Bank", "000000002"))
+
+
+def seed_payment_data() -> str:
+    """Fictional payment methods for the people on the payroll, the banks and wallet providers
+    and the example layouts (idempotent; fake numbers only: accounts 0000-DEMO-nnnn and wallets
+    in the 0170000nnnn pattern)."""
+    from orgflow.modules.payroll.models import EmployeePaymentMethod, PaymentInstitution
+    from orgflow.modules.payroll.payment_setup import install_examples
+
+    banks = [
+        PaymentInstitution.objects.get_or_create(
+            kind="bank", name=name, defaults={"routing_number": routing}
+        )[0]
+        for name, routing in BANKS
+    ]
+    wallets = {
+        name: PaymentInstitution.objects.get_or_create(kind="wallet", name=name)[0]
+        for name in WALLETS
+    }
+    made = 0
+    people = employees().filter(salaries__isnull=False).distinct().order_by("employee_code")
+    for index, employee in enumerate(people, start=1):
+        if EmployeePaymentMethod.objects.filter(employee=employee).exists():
+            continue
+        slot = index % 10
+        start = employee.joined_on or dt.date(2020, 1, 1)
+        common: dict[str, Any] = {"employee": employee, "effective_from": start}
+        if slot <= 5:
+            bank = banks[index % len(banks)]
+            EmployeePaymentMethod.objects.create(
+                kind="bank",
+                institution=bank,
+                branch_name="Demo branch",
+                routing_number=bank.routing_number,
+                account_name=employee.full_name,
+                account_number=f"0000-DEMO-{index:04d}",
+                **common,
+            )
+        elif slot <= 7:
+            EmployeePaymentMethod.objects.create(
+                kind="mobile_wallet",
+                institution=wallets["bKash"],
+                wallet_number=f"+880170000{index:04d}",
+                account_name=employee.full_name,
+                **common,
+            )
+        elif slot == 8:
+            EmployeePaymentMethod.objects.create(
+                kind="mobile_wallet",
+                institution=wallets["Nagad"],
+                wallet_number=f"+880170000{index:04d}",
+                account_name=employee.full_name,
+                **common,
+            )
+        elif slot == 9:
+            EmployeePaymentMethod.objects.create(kind="cash", **common)
+        made += 1
+    examples = install_examples()
+    return f"Payment: {made} demo payment methods, {examples} example layouts added."
+
+
 class Command(BaseCommand):
     help = "Create demo salary components, a structure and salaries (development and test only)."
 
@@ -71,6 +135,7 @@ class Command(BaseCommand):
             )
         if SalaryComponent.objects.exists():
             self.stdout.write("Payroll already has components; nothing created.")
+            self.stdout.write(seed_payment_data())
             return
         with transaction.atomic():
             made: dict[str, SalaryComponent] = {}
@@ -116,6 +181,10 @@ class Command(BaseCommand):
                     effective_from=employee.joined_on or dt.date(2020, 1, 1),
                 )
                 count += 1
+        # Income tax, the provident fund and gratuity stay off, the Eid bonus and the tax year
+        # stay inactive: the demo payroll is unchanged until HR confirms the statutory values.
+        apply_defaults()
+        self.stdout.write(seed_payment_data())
         self.stdout.write(
             f"Created {len(COMPONENTS)} payroll components, 1 structure and {count} salaries "
             f"for the Bangladesh offices ({skipped} China Head Office staff are not on the "

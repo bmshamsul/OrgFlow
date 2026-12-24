@@ -255,13 +255,20 @@ describe("assigning a level with a limit", () => {
     setup(posts);
     renderApp("/users/u9");
     const combo = await screen.findByRole("combobox", { name: "Access level" });
-    fireEvent.focus(combo);
+    fireEvent.click(combo);
     fireEvent.click(await screen.findByRole("option", { name: /HR Manager/ }));
     expect(await screen.findByText("HR Manager for their own office or department")).toBeTruthy();
     expect(screen.queryByRole("radio", { name: "The whole company" })).toBeNull();
     fireEvent.click(screen.getByRole("radio", { name: "These offices" }));
     const assign = screen.getByRole("button", { name: "Give access level" });
-    expect((assign as HTMLButtonElement).disabled).toBe(true);
+    expect((assign as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(assign);
+    expect(
+      (await screen.findByText("Choose at least one office or department for the limit.")).closest(
+        "[role=alert]",
+      ),
+    ).toBeTruthy();
+    expect(posts.assignment).toBeUndefined();
     fireEvent.click(screen.getByRole("checkbox", { name: "Chittagong Sales Office" }));
     expect(screen.getByText("HR Manager for Chittagong Sales Office only")).toBeTruthy();
     fireEvent.click(assign);
@@ -274,7 +281,7 @@ describe("assigning a level with a limit", () => {
     const posts: { assignment?: unknown; targets?: unknown } = {};
     setup(posts);
     renderApp("/users/u9");
-    fireEvent.focus(await screen.findByRole("combobox", { name: "Access level" }));
+    fireEvent.click(await screen.findByRole("combobox", { name: "Access level" }));
     fireEvent.click(await screen.findByRole("option", { name: /Auditor/ }));
     const all = await screen.findByRole("radio", { name: "The whole company" });
     expect((all as HTMLInputElement).checked).toBe(true);
