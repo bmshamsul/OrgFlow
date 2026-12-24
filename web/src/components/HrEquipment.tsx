@@ -140,6 +140,8 @@ export function AddEquipmentDialog({
           label={t("hrEquipmentSerial")}
           value={serial}
           maxLength={100}
+          spellCheck={false}
+          autoCapitalize="characters"
           onChange={(event) => setSerial(event.target.value)}
           error={message("serial_or_tag")}
         />

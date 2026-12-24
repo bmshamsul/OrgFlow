@@ -2,7 +2,7 @@
 export const viewerEn = {
   fileClose: "Close",
   printPdf: "Print / PDF",
-  viewerFailed: "The file could not be shown.",
+  viewerFailed: "Could not show the file. Try again.",
   viewerFullSize: "Show at full size",
   viewerFitScreen: "Fit to screen",
   viewerOpenOnly: "Open only. Downloading is not allowed for you.",

@@ -19,6 +19,6 @@ export const payfileEn = {
   pfFileMeta: "{layout} · {date}",
   pfFileExcluded: "{count} left out",
   pfDownload: "Share file",
-  pfFileFailed: "The file could not be opened.",
+  pfFileFailed: "Could not open the file. Try again.",
   pfFileUnavailable: "Sharing is not available on this phone.",
 } as const;

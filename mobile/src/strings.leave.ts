@@ -182,7 +182,7 @@ export const leaveEn = {
   attachmentRemove: "Remove",
   attachmentOpening: "Opening…",
   attachmentTooLarge: "This file is larger than {size}. Choose a smaller one.",
-  attachmentPickFailed: "The file chooser could not be opened.",
+  attachmentPickFailed: "Could not open the file chooser. Try again.",
   attachmentOpenFailed: "The file could not be downloaded or opened.",
   leaveNoTypes: "No leave types are set up yet. Ask your HR team.",
   leaveFieldHint: "Choose the days to see how many working days this counts.",

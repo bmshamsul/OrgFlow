@@ -72,6 +72,7 @@ export function OwnContactCard({ onSaved }: { onSaved?: () => void }) {
             <TextField
               label={t("personalEmail")}
               type="email"
+              autoComplete="email"
               value={draft.personal_email}
               onChange={(e) => setDraft({ ...draft, personal_email: e.target.value })}
               error={fieldError(save.error, "personal_email")}

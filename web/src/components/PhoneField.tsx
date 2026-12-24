@@ -115,6 +115,7 @@ export function PhoneField({
           type="tel"
           inputMode="tel"
           autoComplete="tel-national"
+          spellCheck={false}
           value={current.text}
           readOnly={readOnly}
           aria-invalid={error ? true : undefined}

@@ -222,7 +222,7 @@ const base = {
   noAnniversaries: "No work anniversaries in the next 30 days.",
   yearsOne: "1 year",
   years: "{count} years",
-  summaryFailed: "The workforce numbers could not be loaded.",
+  summaryFailed: "Could not load the workforce numbers. Check your connection and try again.",
   tabJob: "Job",
   tabContact: "Contact",
   contactInformation: "Contact information",

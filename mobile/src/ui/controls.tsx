@@ -114,6 +114,13 @@ export function TextField({
           accessibilityLabel={label}
           placeholderTextColor={theme.textMuted}
           autoCorrect={false}
+          spellCheck={false}
+          autoComplete={secureTextEntry ? undefined : "off"}
+          autoCapitalize={
+            input.keyboardType === "email-address" || input.keyboardType === "url"
+              ? "none"
+              : undefined
+          }
           selectionColor={theme.primary}
           cursorColor={theme.primary}
           {...input}
@@ -320,6 +327,9 @@ export function TabsBar({
 }
 
 /** A filter that opens a picker: the label alone when unset, the chosen name when set. */
+/** The chip is 40dp tall; 6dp above and below makes the touch area 52dp (at least 44dp). */
+export const FILTER_CHIP_HIT_SLOP = { top: 6, bottom: 6 } as const;
+
 export function FilterChip({
   label,
   value,
@@ -339,7 +349,7 @@ export function FilterChip({
       accessibilityLabel={active ? `${label}: ${value}` : label}
       onPress={onPress}
       testID={testID}
-      hitSlop={{ top: 4, bottom: 4 }}
+      hitSlop={FILTER_CHIP_HIT_SLOP}
       android_ripple={{ color: theme.ripple }}
       style={[
         styles.filterChip,

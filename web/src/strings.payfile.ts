@@ -173,7 +173,7 @@ export const paymentFileStrings = {
   pfNoFiles: "No file has been made for this run yet.",
   pfFileLayout: "Layout",
   pfFileMade: "Made",
-  pfFileFailed: "The file could not be downloaded.",
+  pfFileFailed: "Could not download the file. Check your connection and try again.",
   pfReasonNoMethod: "No payment method recorded.",
   pfReasonCash: "Paid by cash or cheque.",
   pfReasonOtherMethod: "Paid by a different kind of method than this layout.",

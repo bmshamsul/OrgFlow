@@ -284,11 +284,12 @@
 .tab:focus-visible {
   border-radius: var(--radius-control);
 }
-.tabpanel {
+.tabpanel:focus:not(:focus-visible) {
   outline: none;
 }
 .tabpanel:focus-visible {
-  box-shadow: none;
+  outline: 2px solid transparent;
+  box-shadow: var(--focus-ring);
 }
 .tab-stack {
   display: grid;

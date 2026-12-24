@@ -153,6 +153,7 @@ function MethodForm({ employee, onClose }: { employee: Employee; onClose: () => 
               label={t("pfAccountNumber")}
               value={accountNumber}
               autoComplete="off"
+              spellCheck={false}
               onChange={(e) => setAccountNumber(e.target.value)}
               error={fieldError(save.error, "account_number")}
             />
@@ -164,6 +165,7 @@ function MethodForm({ employee, onClose }: { employee: Employee; onClose: () => 
             hint={t("pfWalletHint")}
             value={wallet}
             autoComplete="off"
+            spellCheck={false}
             inputMode="tel"
             onChange={(e) => setWallet(e.target.value)}
             error={fieldError(save.error, "wallet_number")}

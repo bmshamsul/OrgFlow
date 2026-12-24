@@ -31,7 +31,7 @@ export const reportsEn = {
   rptEmpRow: "{headcount} now · {joiners} joined · {leavers} left",
   rptEmpEmpty: "No people match",
   rptShareCsv: "Share as CSV",
-  rptShareFailed: "The CSV could not be created.",
+  rptShareFailed: "Could not create the CSV. Try again.",
 
   rptDepartments: "Department report",
   rptDepartmentsHint: "One department at a glance",

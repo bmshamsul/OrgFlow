@@ -15,7 +15,7 @@ export const more = {
   navSettings: "Settings",
   clearSelection: "Clear {name}",
   noOptions: "No matches",
-  typeToSearch: "Type to search",
+  typeToSearch: "Type to search…",
   choose: "Choose…",
   selectNone: "None",
   loadingOptions: "Searching…",

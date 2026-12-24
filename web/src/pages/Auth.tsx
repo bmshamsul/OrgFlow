@@ -201,6 +201,7 @@ function SecondStep({
             label={useRecovery ? t("tsRecoveryCode") : t("tsCode")}
             inputMode={useRecovery ? "text" : "numeric"}
             autoComplete={useRecovery ? "off" : "one-time-code"}
+            spellCheck={false}
             maxLength={useRecovery ? 20 : 7}
             autoFocus
             value={code}
@@ -406,6 +407,8 @@ export function ForgotPassword() {
             label={t("email")}
             type="email"
             autoComplete="username"
+            spellCheck={false}
+            autoCapitalize="none"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />

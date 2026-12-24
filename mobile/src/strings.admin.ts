@@ -12,7 +12,7 @@ export const adminEn = {
   "error.FEATURE_DISABLED": "This feature is turned off for your organization.",
   "error.RATE_LIMITED": "Too many requests. Try again later.",
   "error.NETWORK": "The server cannot be reached. Check your connection.",
-  "error.UNKNOWN": "Something went wrong. Try again.",
+  "error.UNKNOWN": "Something went wrong. Try again; if it keeps failing, tell your administrator.",
   // shared
   choose: "Choose…",
   choosePerson: "Choose a person",

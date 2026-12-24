@@ -2622,6 +2622,18 @@ h2.profile-name {
     width: 44px;
     height: 44px;
   }
+  .tab,
+  .checkbox {
+    min-height: 44px;
+  }
+  .chip-remove {
+    position: relative;
+  }
+  .chip-remove::after {
+    content: "";
+    position: absolute;
+    inset: -13px;
+  }
 }
 
 /* ---------------------------------------------------------------- collapsed menu (icon rail) */

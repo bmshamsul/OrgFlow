@@ -283,7 +283,7 @@ export const commEn = {
   cmAccessSaved: "Access saved",
   cmOpenFile: "Open",
   cmOpening: "Opening…",
-  cmOpenFailed: "The file could not be opened.",
+  cmOpenFailed: "Could not open the file. Try again.",
   cmDownloadsRecorded: "Every download is recorded in the audit log.",
   cmVersion: "Version {number}",
   cmVersions: "Versions",

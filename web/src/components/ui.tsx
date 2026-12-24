@@ -180,6 +180,14 @@ type FieldProps = {
 } & InputHTMLAttributes<HTMLInputElement>;
 
 export function TextField({ label, error, hint, id, className, ...input }: FieldProps) {
+  const isEmail = input.type === "email";
+  const isPassword = input.type === "password";
+  const defaults: InputHTMLAttributes<HTMLInputElement> = {
+    autoComplete: isPassword ? undefined : "off",
+    spellCheck: isEmail || input.type === "tel" || input.type === "url" ? false : undefined,
+    autoCapitalize: isEmail ? "none" : undefined,
+    inputMode: isEmail ? "email" : input.type === "tel" ? "tel" : undefined,
+  };
   const generated = useId();
   const fieldId = id ?? generated;
   const describedBy = [error ? `${fieldId}-error` : null, hint ? `${fieldId}-hint` : null]
@@ -192,6 +200,7 @@ export function TextField({ label, error, hint, id, className, ...input }: Field
         id={fieldId}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy || undefined}
+        {...defaults}
         {...input}
       />
       {hint ? (

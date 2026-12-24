@@ -164,6 +164,7 @@ export function TwoStepSetup({ onFinished }: { onFinished: () => void }) {
         hint={t("tsCodeHint")}
         inputMode="numeric"
         autoComplete="one-time-code"
+        spellCheck={false}
         maxLength={7}
         value={code}
         onChange={(e) => setCode(e.target.value)}
@@ -261,6 +262,7 @@ export function TwoStepSection() {
           label={t("tsCode")}
           inputMode="numeric"
           autoComplete="one-time-code"
+          spellCheck={false}
           maxLength={7}
           value={code}
           onChange={(e) => setCode(e.target.value)}

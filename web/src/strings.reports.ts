@@ -45,5 +45,5 @@ export const reportsStrings = {
   rptNotAvailable: "Not available",
   rptDays: "{n} days",
   rptDay: "1 day",
-  rptDownloadFailed: "The CSV could not be downloaded.",
+  rptDownloadFailed: "Could not download the CSV. Check your connection and try again.",
 } as const;

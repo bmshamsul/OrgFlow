@@ -6,7 +6,7 @@ export const viewerStrings = {
   printPdf: "Print / PDF",
   fileNoCopy: "You may open this file only in the app; this type cannot be shown.",
   fileNoCopyShort: "No download",
-  viewerFailed: "The file could not be shown.",
+  viewerFailed: "Could not show the file. Try again.",
   viewerFullSize: "Show at full size",
   viewerFitScreen: "Fit to screen",
   viewerOpenOnly: "Open only. Downloading is not allowed for you.",

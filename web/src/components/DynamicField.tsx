@@ -101,6 +101,10 @@ export function DynamicField({
         <TextField
           {...common}
           type="url"
+          inputMode="url"
+          autoComplete="off"
+          spellCheck={false}
+          autoCapitalize="none"
           placeholder="https://"
           value={typeof value === "string" ? value : ""}
           onChange={(event) => onChange(event.target.value)}
