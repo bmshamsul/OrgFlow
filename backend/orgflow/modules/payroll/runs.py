@@ -20,7 +20,7 @@ from orgflow.modules.audit.interface import SYSTEM_ACTOR, Actor, record
 from orgflow.modules.jobs.interface import enqueue, has_open_job
 from orgflow.modules.modules.interface import requires_module
 from orgflow.modules.organization.interface import get_organization
-from orgflow.modules.payroll import calc, inputs, overtime
+from orgflow.modules.payroll import calc, inputs, overtime, statutory, statutory_config
 from orgflow.modules.payroll.config import (
     bad,
     get_component,
@@ -219,6 +219,22 @@ def _value(
     return amount, pct
 
 
+def _statutory_terms(
+    policy: statutory_config.RunPolicy, employee: Any, year: int, month: int
+) -> dict[str, Any]:
+    """The statutory keys of one employee's snapshot: only the ones that are switched on, so a
+    run made while they are off stores (and computes) exactly what it always did."""
+    terms: dict[str, Any] = {}
+    tax = statutory_config.employee_tax(policy, employee, year, month)
+    if tax is not None:
+        terms["tax"] = tax
+    if policy.pf is not None:
+        terms["pf"] = policy.pf
+    if policy.bonuses:
+        terms["bonuses"] = policy.bonuses
+    return terms
+
+
 def build_snapshot(run: PayrollRun) -> dict[str, Any]:
     """Everything the calculation reads, for every employee of the month."""
     period = run.period
@@ -246,6 +262,9 @@ def build_snapshot(run: PayrollRun) -> dict[str, Any]:
     for adjustment in RunAdjustment.objects.filter(run=run).select_related("component"):
         adjustments.setdefault(adjustment.employee_id, []).append(adjustment)
     policy = overtime.load_policy()
+    stat_policy = statutory_config.load_run_policy(
+        period.year, period.month, ids, run.bonus_type_ids or []
+    )
     snapshot_employees: dict[str, Any] = {}
     skipped: list[dict[str, Any]] = []
     for employee in people:
@@ -299,6 +318,7 @@ def build_snapshot(run: PayrollRun) -> dict[str, Any]:
                 "amount": None if amount is None else str(amount),
                 "percent": None if pct is None else str(pct),
                 "order": component.order,
+                "taxable": component.taxable,
                 "from": origin,
             }
 
@@ -348,6 +368,10 @@ def build_snapshot(run: PayrollRun) -> dict[str, Any]:
             },
             "components": sorted(resolved.values(), key=lambda c: (c["order"], c["code"])),
             "overtime": terms,
+            "service": statutory.service_of(
+                employee.joined_on, employee.left_on, cal.start, cal.end
+            ),
+            **_statutory_terms(stat_policy, employee, period.year, period.month),
             "inputs": {name: str(value) for name, value in values.items()},
             "sources": sources,
             "overrides": overrides,
@@ -359,6 +383,7 @@ def build_snapshot(run: PayrollRun) -> dict[str, Any]:
                     "label": a.label,
                     "amount": str(a.amount),
                     "note": a.note,
+                    "taxable": a.component.taxable if a.component else True,
                 }
                 for a in adjustments.get(employee.pk, [])
             ],
@@ -421,6 +446,7 @@ def _store(run: PayrollRun, snapshot: dict[str, Any]) -> None:
                 "overrides": emp["overrides"],
             },
             warnings=result.warnings,
+            statutory=result.statutory,
         )
         lines.append(line)
         items.extend(
@@ -451,13 +477,32 @@ def eligible_count(run: PayrollRun) -> int:
 
 @requires_module(MODULE, RUNS)
 def request_calculation(
-    run_id: Any, *, user: Any = None, actor: Actor = SYSTEM_ACTOR
+    run_id: Any,
+    *,
+    user: Any = None,
+    actor: Actor = SYSTEM_ACTOR,
+    bonus_type_ids: Any = None,
 ) -> PayrollRun:
     """Calculate now for a small run; queue a background job for a large one (more than
-    ``SYNC_LIMIT`` employees). Calling it again recalculates."""
+    ``SYNC_LIMIT`` employees). Calling it again recalculates. ``bonus_type_ids`` (when given)
+    replaces the bonus types this run pays; it is kept for the next calculation."""
     with transaction.atomic():
         run = _locked(run_id)
         _editable(run)
+        if bonus_type_ids is not None:
+            chosen = statutory_config.parse_run_bonus_ids(bonus_type_ids)
+            if chosen != list(run.bonus_type_ids or []):
+                run.bonus_type_ids = chosen
+                run.save(update_fields=["bonus_type_ids"])
+                record(
+                    module=MODULE,
+                    action="payroll_run.bonuses",
+                    entity_type="payroll_run",
+                    entity_id=run.pk,
+                    actor=actor,
+                    context={"month": run.period.label, "bonus_types": len(chosen)},
+                    security=True,
+                )
         if not get_organization().base_currency:
             raise bad(
                 None, "NO_CURRENCY", "Set the organization's currency before running payroll."

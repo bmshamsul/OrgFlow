@@ -6,6 +6,8 @@ import { Link, useParams } from "react-router";
 
 import { call } from "../api";
 import { downloadFrom } from "../components/LeaveBits";
+import { InfoLines, PfBalanceCard } from "../components/PayStatutory";
+import { useSession } from "../session";
 import {
   Button,
   EmptyState,
@@ -56,6 +58,8 @@ function DownloadButton({ slip }: { slip: PayslipRow }) {
 /** Everyone's own published payslips: no payroll permission is needed to read them. */
 export function MyPayslips() {
   const on = usePayrollOn("payslips");
+  const runsOn = usePayrollOn("runs");
+  const { me } = useSession();
   const [page, setPage] = useState(1);
   const slips = useQuery({
     enabled: on,
@@ -125,6 +129,7 @@ export function MyPayslips() {
           </>
         )}
       </SectionCard>
+      {runsOn && me?.employee?.id ? <PfBalanceCard employeeId={me.employee.id} /> : null}
     </Page>
   );
 }
@@ -210,6 +215,7 @@ export function PayslipPage() {
           </table>
         </TableWrap>
       </SectionCard>
+      <InfoLines info={data.info} currency={data.currency} />
       <p className="pay-hint">
         {t("payDaysDetail", {
           payable: formatQuantity(data.days.payable),

@@ -1276,6 +1276,11 @@ MATRIX: dict[tuple[str, str], Spec] = {
             ),
             (
                 "GET",
+                "payroll/employees/<str:employee_id>/pf-ledger",
+                "covered by test_payroll_statutory.py (own or scoped; others get 404)",
+            ),
+            (
+                "GET",
                 "payroll/employees/<str:employee_id>/payslips",
                 "covered by test_payroll_payslips.py (own or scoped; others get 404)",
             ),
@@ -1360,6 +1365,99 @@ MATRIX: dict[tuple[str, str], Spec] = {
         ),
         ok=204,
         writes=True,
+    ),
+    ("GET", "api/v1/payroll/settings/statutory"): Spec(
+        "org", "payroll.component.manage", path=lambda c, i: V + "payroll/settings/statutory"
+    ),
+    ("PUT", "api/v1/payroll/settings/statutory"): Spec(
+        "org",
+        "payroll.component.manage",
+        path=lambda c, i: V + "payroll/settings/statutory",
+        data=lambda c, i: {"gratuity": {"min_years": 6}},
+        writes=True,
+    ),
+    ("GET", "api/v1/payroll/tax-years"): Spec(
+        "org", "payroll.component.manage", path=lambda c, i: V + "payroll/tax-years"
+    ),
+    ("POST", "api/v1/payroll/tax-years"): Spec(
+        "org",
+        "payroll.component.manage",
+        path=lambda c, i: V + "payroll/tax-years",
+        data=lambda c, i: {
+            "label": "2040-41",
+            "start_date": "2040-07-01",
+            "end_date": "2041-06-30",
+            "slabs": [{"up_to": "1000", "rate": "0"}, {"up_to": None, "rate": "5"}],
+        },
+        ok=201,
+        writes=True,
+    ),
+    ("GET", "api/v1/payroll/tax-years/<str:year_id>"): Spec(
+        "org",
+        "payroll.component.manage",
+        path=lambda c, i: f"{V}payroll/tax-years/{c.target['pay_tax_year'].pk}",
+    ),
+    ("PATCH", "api/v1/payroll/tax-years/<str:year_id>"): Spec(
+        "org",
+        "payroll.component.manage",
+        path=lambda c, i: f"{V}payroll/tax-years/{c.target['pay_tax_year'].pk}",
+        data=lambda c, i: {"minimum_tax": "10"},
+        writes=True,
+    ),
+    ("DELETE", "api/v1/payroll/tax-years/<str:year_id>"): Spec(
+        "org",
+        "payroll.component.manage",
+        path=lambda c, i: f"{V}payroll/tax-years/{c.target['pay_spare_tax_year'].pk}",
+        ok=204,
+        writes=True,
+    ),
+    ("GET", "api/v1/payroll/bonus-types"): Spec(
+        "org", "payroll.component.manage", path=lambda c, i: V + "payroll/bonus-types"
+    ),
+    ("POST", "api/v1/payroll/bonus-types"): Spec(
+        "org",
+        "payroll.component.manage",
+        path=lambda c, i: V + "payroll/bonus-types",
+        data=lambda c, i: {"name": "Matrix bonus", "calculation": "fixed", "value": "10"},
+        ok=201,
+        writes=True,
+    ),
+    ("PATCH", "api/v1/payroll/bonus-types/<str:bonus_id>"): Spec(
+        "org",
+        "payroll.component.manage",
+        path=lambda c, i: f"{V}payroll/bonus-types/{c.target['pay_bonus_type'].pk}",
+        data=lambda c, i: {"value": "20"},
+        writes=True,
+    ),
+    ("DELETE", "api/v1/payroll/bonus-types/<str:bonus_id>"): Spec(
+        "org",
+        "payroll.component.manage",
+        path=lambda c, i: f"{V}payroll/bonus-types/{c.target['pay_spare_bonus_type'].pk}",
+        ok=204,
+        writes=True,
+    ),
+    ("GET", "api/v1/payroll/employees/<str:employee_id>/tax-declarations"): Spec(
+        "org",
+        "payroll.component.manage",
+        path=lambda c, i: f"{V}payroll/employees/{c.target['hana'].pk}/tax-declarations",
+    ),
+    ("PUT", "api/v1/payroll/employees/<str:employee_id>/tax-declarations/<str:year_id>"): Spec(
+        "org",
+        "payroll.component.manage",
+        path=lambda c, i: (
+            f"{V}payroll/employees/{c.target['hana'].pk}"
+            f"/tax-declarations/{c.target['pay_tax_year'].pk}"
+        ),
+        data=lambda c, i: {"investment": "100"},
+        writes=True,
+    ),
+    ("GET", "api/v1/payroll/employees/<str:employee_id>/gratuity"): Spec(
+        "record",
+        "payroll.run.view",
+        path=lambda c, i: f"{V}payroll/employees/{emp(c, i).pk}/gratuity",
+    ),
+    ("GET", "api/v1/payroll/gratuity"): Spec(
+        "list", "payroll.run.view", path=lambda c, i: V + "payroll/gratuity"
     ),
     ("GET", "api/v1/payroll/structures"): Spec(
         "org", "payroll.structure.manage", path=lambda c, i: V + "payroll/structures"
@@ -3639,6 +3737,30 @@ def _payroll_setup(c: Ctx) -> None:
     )
     c.target["pay_spare_overtime_rule"] = pay_overtime.create_rule(
         {"job_title": "Matrix Spare", "rate": "100"}
+    )
+    from orgflow.modules.payroll import statutory_config as pay_statutory
+
+    c.target["pay_tax_year"] = pay_statutory.create_tax_year(
+        {
+            "label": "2030-31",
+            "start_date": "2030-07-01",
+            "end_date": "2031-06-30",
+            "slabs": [{"up_to": "1000", "rate": "0"}, {"up_to": None, "rate": "5"}],
+        }
+    )
+    c.target["pay_spare_tax_year"] = pay_statutory.create_tax_year(
+        {
+            "label": "2034-35",
+            "start_date": "2034-07-01",
+            "end_date": "2035-06-30",
+            "slabs": [{"up_to": None, "rate": "5"}],
+        }
+    )
+    c.target["pay_bonus_type"] = pay_statutory.create_bonus_type(
+        {"name": "Matrix festival", "calculation": "fixed", "value": "5"}
+    )
+    c.target["pay_spare_bonus_type"] = pay_statutory.create_bonus_type(
+        {"name": "Matrix spare", "calculation": "fixed", "value": "5"}
     )
     c.target["pay_spare_component"] = pay_config.create_component(
         {"code": "SPARE", "name": "Spare", "kind": "earning", "calculation": "fixed"}

@@ -62,8 +62,10 @@ from orgflow.modules.payroll import (
     reports,
     runs,
     salary_changes,
+    statutory_config,
 )
 from orgflow.modules.payroll.models import (
+    BonusType,
     EmployeeSalary,
     ImportBatch,
     ImportTemplate,
@@ -77,6 +79,8 @@ from orgflow.modules.payroll.models import (
     SalaryChange,
     SalaryComponent,
     SalaryStructure,
+    TaxDeclaration,
+    TaxYear,
 )
 from orgflow.modules.payroll.policies import may_view_payslip
 from orgflow.modules.payroll.workdays import month_bounds
@@ -236,6 +240,7 @@ _Run = _shape(
     skipped=_List,
     modules_used=serializers.ListField(child=serializers.CharField()),
     payslips=_Obj,
+    bonus_type_ids=serializers.ListField(child=serializers.UUIDField()),
     can=_Obj,
 )
 _RunCreate = _shape(
@@ -254,6 +259,7 @@ _Line = _shape(
     inputs=_Obj,
     warnings=serializers.ListField(child=serializers.CharField()),
     items=_List,
+    info=_List,
 )
 _Adjustment = _shape(
     "PayrollAdjustment",
@@ -358,12 +364,147 @@ _Payslip = _shape(
     file_id=serializers.UUIDField(allow_null=True),
     days=_Obj,
     items=_List,
+    info=_List,
 )
 _ImportField = _shape(
     "PayrollImportField",
     field=serializers.CharField(),
     label=serializers.CharField(),
     required=serializers.BooleanField(),
+)
+_PfPart = _shape(
+    "PayrollPfPart", mode=serializers.ChoiceField(choices=["percent", "fixed"]), value=_money()
+)
+_Vesting = _shape("PayrollVestingStep", years=serializers.IntegerField(), percent=_money())
+_Statutory = _shape(
+    "PayrollStatutory",
+    tax_enabled=serializers.BooleanField(),
+    pf=_shape(
+        "PayrollProvidentFund",
+        enabled=serializers.BooleanField(),
+        employee=_PfPart,
+        company=_PfPart,
+        eligible_months=serializers.IntegerField(),
+        vesting=serializers.ListField(child=_Vesting),
+    ),
+    gratuity=_shape(
+        "PayrollGratuitySettings",
+        enabled=serializers.BooleanField(),
+        months_per_year=_money(),
+        min_years=serializers.IntegerField(),
+    ),
+)
+_StatutoryWrite = _shape(
+    "PayrollStatutoryWrite",
+    tax_enabled=serializers.BooleanField(required=False),
+    pf=serializers.DictField(required=False),
+    gratuity=serializers.DictField(required=False),
+)
+_TaxSlab = _shape("PayrollTaxSlab", up_to=_money(allow_null=True), rate=_money())
+_TaxExemption = _shape(
+    "PayrollTaxExemption",
+    component_id=serializers.UUIDField(),
+    component_name=serializers.CharField(),
+    amount=_money(allow_null=True),
+    percent=_money(allow_null=True),
+)
+_TaxYear = _shape(
+    "PayrollTaxYear",
+    id=serializers.UUIDField(),
+    label=serializers.CharField(),
+    start_date=serializers.DateField(),
+    end_date=serializers.DateField(),
+    is_active=serializers.BooleanField(),
+    slabs=serializers.ListField(child=_TaxSlab),
+    minimum_tax=_money(),
+    rebate_percent=_money(),
+    rebate_cap_percent=_money(allow_null=True),
+    rebate_cap_amount=_money(allow_null=True),
+    exemptions=serializers.ListField(child=_TaxExemption),
+)
+_TaxYearWrite = _shape(
+    "PayrollTaxYearWrite",
+    label=serializers.CharField(required=False),
+    start_date=serializers.CharField(required=False),
+    end_date=serializers.CharField(required=False),
+    is_active=serializers.BooleanField(required=False),
+    slabs=serializers.ListField(child=serializers.DictField(), required=False),
+    minimum_tax=serializers.CharField(required=False, allow_null=True),
+    rebate_percent=serializers.CharField(required=False, allow_null=True),
+    rebate_cap_percent=serializers.CharField(required=False, allow_null=True),
+    rebate_cap_amount=serializers.CharField(required=False, allow_null=True),
+    exemptions=serializers.ListField(child=serializers.DictField(), required=False),
+)
+_BonusType = _shape(
+    "PayrollBonusType",
+    id=serializers.UUIDField(),
+    name=serializers.CharField(),
+    calculation=serializers.ChoiceField(choices=[c for c, _ in BonusType.Calculation.choices]),
+    value=_money(),
+    eligible_after_months=serializers.IntegerField(),
+    pro_rata=serializers.BooleanField(),
+    taxable=serializers.BooleanField(),
+    is_active=serializers.BooleanField(),
+)
+_BonusTypeWrite = _shape(
+    "PayrollBonusTypeWrite",
+    name=serializers.CharField(required=False),
+    calculation=serializers.CharField(required=False),
+    value=serializers.CharField(required=False),
+    eligible_after_months=serializers.IntegerField(required=False),
+    pro_rata=serializers.BooleanField(required=False),
+    taxable=serializers.BooleanField(required=False),
+    is_active=serializers.BooleanField(required=False),
+)
+_Declaration = _shape(
+    "PayrollTaxDeclaration",
+    tax_year=_shape(
+        "PayrollTaxDeclarationYear",
+        id=serializers.UUIDField(),
+        label=serializers.CharField(),
+        start_date=serializers.DateField(),
+        end_date=serializers.DateField(),
+    ),
+    investment=_money(),
+    other_income=_money(),
+    tax_paid_elsewhere=_money(),
+    note=serializers.CharField(),
+    declared=serializers.BooleanField(),
+)
+_DeclarationWrite = _shape(
+    "PayrollTaxDeclarationWrite",
+    investment=serializers.CharField(required=False, allow_null=True),
+    other_income=serializers.CharField(required=False, allow_null=True),
+    tax_paid_elsewhere=serializers.CharField(required=False, allow_null=True),
+    note=serializers.CharField(required=False, allow_blank=True),
+)
+_PfLedger = _shape(
+    "PayrollPfLedger",
+    enabled=serializers.BooleanField(),
+    employee_total=_money(),
+    company_total=_money(),
+    balance=_money(),
+    vested_percent=_money(),
+    vested_company=_money(),
+    payable_now=_money(),
+    entries=_List,
+)
+_Gratuity = _shape(
+    "PayrollGratuity",
+    enabled=serializers.BooleanField(),
+    service_months=serializers.IntegerField(allow_null=True),
+    service_years=serializers.IntegerField(allow_null=True),
+    entitled=serializers.BooleanField(),
+    amount=_money(),
+    basic=_money(allow_null=True),
+    months_per_year=_money(),
+    min_years=serializers.IntegerField(),
+    eligible_on=serializers.DateField(allow_null=True),
+)
+_GratuityRow = _shape("PayrollGratuityRow", employee=_Obj, gratuity=_Gratuity)
+_Calculate = _shape(
+    "PayrollRunCalculate",
+    bonus_type_ids=serializers.ListField(child=serializers.UUIDField(), required=False),
 )
 _Report = _shape("PayrollReport", report=serializers.CharField(), rows=_List)
 
@@ -484,6 +625,79 @@ def settings_body(s: PayrollSettings) -> dict[str, Any]:
     }
 
 
+def statutory_body(s: PayrollSettings) -> dict[str, Any]:
+    return {
+        "tax_enabled": s.tax_enabled,
+        "pf": {
+            "enabled": s.pf_enabled,
+            "employee": {"mode": s.pf_employee_mode, "value": s.pf_employee_value},
+            "company": {"mode": s.pf_company_mode, "value": s.pf_company_value},
+            "eligible_months": s.pf_eligible_months,
+            "vesting": s.pf_vesting or [],
+        },
+        "gratuity": {
+            "enabled": s.gratuity_enabled,
+            "months_per_year": s.gratuity_months_per_year,
+            "min_years": s.gratuity_min_years,
+        },
+    }
+
+
+def tax_year_body(y: TaxYear, names: Mapping[str, str] | None = None) -> dict[str, Any]:
+    if names is None:
+        names = {
+            str(c.pk): c.name
+            for c in SalaryComponent.objects.filter(
+                pk__in=[e["component_id"] for e in y.exemptions]
+            )
+        }
+    return {
+        "id": y.pk,
+        "label": y.label,
+        "start_date": y.start_date,
+        "end_date": y.end_date,
+        "is_active": y.is_active,
+        "slabs": y.slabs,
+        "minimum_tax": y.minimum_tax,
+        "rebate_percent": y.rebate_percent,
+        "rebate_cap_percent": y.rebate_cap_percent,
+        "rebate_cap_amount": y.rebate_cap_amount,
+        "exemptions": [
+            {**e, "component_name": names.get(e["component_id"], "")} for e in y.exemptions
+        ],
+    }
+
+
+def bonus_type_body(b: BonusType) -> dict[str, Any]:
+    return {
+        "id": b.pk,
+        "name": b.name,
+        "calculation": b.calculation,
+        "value": b.value,
+        "eligible_after_months": b.eligible_after_months,
+        "pro_rata": b.pro_rata,
+        "taxable": b.taxable,
+        "is_active": b.is_active,
+    }
+
+
+def declaration_body(y: TaxYear, d: TaxDeclaration | None) -> dict[str, Any]:
+    zero = Decimal("0.00")
+    return {
+        "tax_year": {
+            "id": y.pk,
+            "label": y.label,
+            "start_date": y.start_date,
+            "end_date": y.end_date,
+        },
+        "investment": d.investment if d else zero,
+        "other_income": d.other_income if d else zero,
+        "tax_paid_elsewhere": d.tax_paid_elsewhere if d else zero,
+        "note": d.note if d else "",
+        "declared": d is not None,
+    }
+
+
 def component_body(c: SalaryComponent) -> dict[str, Any]:
     return {
         "id": c.pk,
@@ -549,6 +763,19 @@ def _item_body(i: Any) -> dict[str, Any]:
     return {"code": i.code, "name": i.name, "kind": i.kind, "amount": i.amount, "basis": i.basis}
 
 
+def _info_body(line: RunLine) -> list[dict[str, Any]]:
+    """Lines that are shown on a payslip but neither paid nor deducted (the company's fund part)."""
+    return [
+        {
+            "code": i["code"],
+            "name": i["name"],
+            "amount": Decimal(i["amount"]),
+            "basis": i["basis"],
+        }
+        for i in (line.statutory or {}).get("info", [])
+    ]
+
+
 def _days_body(line: RunLine) -> dict[str, Any]:
     return {
         "calendar": line.calendar_days,
@@ -572,6 +799,7 @@ def line_body(line: RunLine) -> dict[str, Any]:
         "inputs": line.inputs,
         "warnings": line.warnings,
         "items": [_item_body(i) for i in line.items.all()],
+        "info": _info_body(line),
     }
 
 
@@ -680,6 +908,7 @@ def run_body(
             if final
             else {"total": 0, "published": 0, "pending": 0}
         ),
+        "bonus_type_ids": [str(b) for b in run.bonus_type_ids or []],
         "can": {
             "calculate": open_run,
             # the person who calculated a run cannot finalize it (SAME_PERSON, ``runs.finalize``)
@@ -757,6 +986,7 @@ def payslip_body(p: Payslip, *, detail: bool = True) -> dict[str, Any]:
         "file_id": p.file_id,
         "days": _days_body(line),
         "items": [_item_body(i) for i in line.items.all()] if detail else [],
+        "info": _info_body(line) if detail else [],
     }
 
 
@@ -939,6 +1169,290 @@ class OvertimeRuleDetailView(_Structures):
     def delete(self, request: Request, rule_id: str) -> Response:
         overtime.delete_rule(rule_id, actor=actor(request))
         return Response(status=204)
+
+
+# --- statutory settings: income tax, provident fund, gratuity, bonuses --------------------------
+
+
+class StatutorySettingsView(_Structures):
+    """Income tax switch, provident fund and gratuity settings (all "to confirm" defaults)."""
+
+    access = {"GET": AUTHENTICATED, "PUT": RequiresPermission(COMPONENT_MANAGE)}
+
+    @extend_schema(
+        operation_id="payrollStatutoryGet",
+        summary="Income tax switch, provident fund and gratuity settings",
+        responses={200: _Statutory, 403: error_response("PERMISSION_DENIED")},
+    )
+    def get(self, request: Request) -> Response:
+        _any_scope(request, COMPONENT_MANAGE, STRUCTURE_MANAGE, SALARY_MANAGE, RUN_PROCESS)
+        return Response(plain(statutory_body(overtime.get_settings())))
+
+    @extend_schema(
+        operation_id="payrollStatutoryUpdate",
+        summary="Change the income tax switch, provident fund or gratuity settings",
+        request=_StatutoryWrite,
+        responses={200: _Statutory, 400: error_response("VALIDATION_ERROR")},
+    )
+    def put(self, request: Request) -> Response:
+        updated = statutory_config.update_statutory(body(request), actor=actor(request))
+        return Response(plain(statutory_body(updated)))
+
+
+class TaxYearListView(_Structures):
+    access = {"GET": AUTHENTICATED, "POST": RequiresPermission(COMPONENT_MANAGE)}
+
+    @extend_schema(
+        operation_id="payrollTaxYearsList",
+        summary="Income tax years, newest first",
+        responses={200: _TaxYear.__class__(many=True), 403: error_response("PERMISSION_DENIED")},
+    )
+    def get(self, request: Request) -> Response:
+        _any_scope(request, COMPONENT_MANAGE, STRUCTURE_MANAGE, SALARY_MANAGE, RUN_PROCESS)
+        rows = list(statutory_config.tax_years())
+        names = {str(c.pk): c.name for c in SalaryComponent.objects.all()}
+        return Response(plain([tax_year_body(y, names) for y in rows]))
+
+    @extend_schema(
+        operation_id="payrollTaxYearsCreate",
+        summary="Add a tax year with its slabs",
+        request=_TaxYearWrite,
+        responses={
+            201: _TaxYear,
+            400: error_response("VALIDATION_ERROR"),
+            409: error_response("CONFLICT"),
+        },
+    )
+    def post(self, request: Request) -> Response:
+        created = statutory_config.create_tax_year(body(request), actor=actor(request))
+        return Response(plain(tax_year_body(created)), status=201)
+
+
+class TaxYearDetailView(_Structures):
+    access = {
+        "GET": AUTHENTICATED,
+        "PATCH": RequiresPermission(COMPONENT_MANAGE),
+        "DELETE": RequiresPermission(COMPONENT_MANAGE),
+    }
+
+    @extend_schema(
+        operation_id="payrollTaxYearsGet",
+        summary="A tax year",
+        responses={200: _TaxYear, 404: error_response("NOT_FOUND")},
+    )
+    def get(self, request: Request, year_id: str) -> Response:
+        _any_scope(request, COMPONENT_MANAGE, STRUCTURE_MANAGE, SALARY_MANAGE, RUN_PROCESS)
+        found = statutory_config.get_tax_year(year_id)
+        if found is None:
+            raise NotFound("Tax year not found.")
+        return Response(plain(tax_year_body(found)))
+
+    @extend_schema(
+        operation_id="payrollTaxYearsUpdate",
+        summary="Change a tax year",
+        request=_TaxYearWrite,
+        responses={
+            200: _TaxYear,
+            404: error_response("NOT_FOUND"),
+            409: error_response("CONFLICT"),
+        },
+    )
+    def patch(self, request: Request, year_id: str) -> Response:
+        updated = statutory_config.update_tax_year(year_id, body(request), actor=actor(request))
+        return Response(plain(tax_year_body(updated)))
+
+    @extend_schema(
+        operation_id="payrollTaxYearsDelete",
+        summary="Delete a tax year nobody has declared for",
+        responses={
+            204: None,
+            404: error_response("NOT_FOUND"),
+            409: error_response("DEPENDENCY_VIOLATION"),
+        },
+    )
+    def delete(self, request: Request, year_id: str) -> Response:
+        statutory_config.delete_tax_year(year_id, actor=actor(request))
+        return Response(status=204)
+
+
+class BonusTypeListView(_Structures):
+    access = {"GET": AUTHENTICATED, "POST": RequiresPermission(COMPONENT_MANAGE)}
+
+    @extend_schema(
+        operation_id="payrollBonusTypesList",
+        summary="Bonus types",
+        parameters=params(("include_inactive", bool, "Include inactive bonus types")),
+        responses={200: _BonusType.__class__(many=True), 403: error_response("PERMISSION_DENIED")},
+    )
+    def get(self, request: Request) -> Response:
+        _any_scope(request, COMPONENT_MANAGE, STRUCTURE_MANAGE, SALARY_MANAGE, RUN_PROCESS)
+        found = query(request, {"include_inactive"})
+        rows = statutory_config.bonus_types(active_only=not bool_param(found, "include_inactive"))
+        return Response(plain([bonus_type_body(b) for b in rows]))
+
+    @extend_schema(
+        operation_id="payrollBonusTypesCreate",
+        summary="Add a bonus type",
+        request=_BonusTypeWrite,
+        responses={
+            201: _BonusType,
+            400: error_response("VALIDATION_ERROR"),
+            409: error_response("CONFLICT"),
+        },
+    )
+    def post(self, request: Request) -> Response:
+        created = statutory_config.create_bonus_type(body(request), actor=actor(request))
+        return Response(plain(bonus_type_body(created)), status=201)
+
+
+class BonusTypeDetailView(_Structures):
+    access = {
+        "PATCH": RequiresPermission(COMPONENT_MANAGE),
+        "DELETE": RequiresPermission(COMPONENT_MANAGE),
+    }
+
+    @extend_schema(
+        operation_id="payrollBonusTypesUpdate",
+        summary="Change a bonus type",
+        request=_BonusTypeWrite,
+        responses={
+            200: _BonusType,
+            404: error_response("NOT_FOUND"),
+            409: error_response("CONFLICT"),
+        },
+    )
+    def patch(self, request: Request, bonus_id: str) -> Response:
+        updated = statutory_config.update_bonus_type(bonus_id, body(request), actor=actor(request))
+        return Response(plain(bonus_type_body(updated)))
+
+    @extend_schema(
+        operation_id="payrollBonusTypesDelete",
+        summary="Delete a bonus type no run uses",
+        responses={
+            204: None,
+            404: error_response("NOT_FOUND"),
+            409: error_response("DEPENDENCY_VIOLATION"),
+        },
+    )
+    def delete(self, request: Request, bonus_id: str) -> Response:
+        statutory_config.delete_bonus_type(bonus_id, actor=actor(request))
+        return Response(status=204)
+
+
+class TaxDeclarationListView(_Structures):
+    access = RequiresPermission(COMPONENT_MANAGE)
+
+    @extend_schema(
+        operation_id="payrollTaxDeclarationsList",
+        summary="Tax declarations of an employee, one row per tax year",
+        responses={200: _Declaration.__class__(many=True), 404: error_response("NOT_FOUND")},
+    )
+    def get(self, request: Request, employee_id: str) -> Response:
+        _employee_in_scope(scope(request, COMPONENT_MANAGE), employee_id)
+        made = {d.tax_year_id: d for d in statutory_config.declarations_of(employee_id)}
+        return Response(
+            plain([declaration_body(y, made.get(y.pk)) for y in statutory_config.tax_years()])
+        )
+
+
+class TaxDeclarationDetailView(_Structures):
+    access = RequiresPermission(COMPONENT_MANAGE)
+
+    @extend_schema(
+        operation_id="payrollTaxDeclarationsSave",
+        summary="Save the tax declaration of an employee for a tax year",
+        request=_DeclarationWrite,
+        responses={
+            200: _Declaration,
+            400: error_response("VALIDATION_ERROR"),
+            404: error_response("NOT_FOUND"),
+        },
+    )
+    def put(self, request: Request, employee_id: str, year_id: str) -> Response:
+        employee = _employee_in_scope(scope(request, COMPONENT_MANAGE), employee_id)
+        saved = statutory_config.save_declaration(
+            employee.pk, year_id, body(request), user=request.user, actor=actor(request)
+        )
+        return Response(plain(declaration_body(saved.tax_year, saved)))
+
+
+class EmployeePfLedgerView(_Runs):
+    access = AUTHENTICATED
+
+    @extend_schema(
+        operation_id="payrollEmployeePfLedger",
+        summary="Provident fund ledger of an employee (yours, or in your run scope)",
+        responses={200: _PfLedger, 404: error_response("NOT_FOUND")},
+    )
+    def get(self, request: Request, employee_id: str) -> Response:
+        employee = find_employee(employee_id, include_inactive=True)
+        own = employee is not None and getattr(request.user, "employee_id", None) == employee.pk
+        if employee is None or not (own or scope(request, RUN_VIEW).contains_employee(employee)):
+            raise NotFound("Employee not found.")
+        return Response(plain(statutory_config.pf_ledger(employee, organization_today())))
+
+
+class EmployeeGratuityView(_Runs):
+    access = RequiresPermission(RUN_VIEW)
+
+    @extend_schema(
+        operation_id="payrollEmployeeGratuity",
+        summary="Gratuity accrued by an employee today",
+        responses={200: _Gratuity, 404: error_response("NOT_FOUND")},
+    )
+    def get(self, request: Request, employee_id: str) -> Response:
+        employee = _employee_in_scope(scope(request, RUN_VIEW), employee_id)
+        today = organization_today()
+        basic = statutory_config.current_basics([employee.pk], today).get(employee.pk)
+        return Response(plain(statutory_config.gratuity_of(employee, basic, today)))
+
+
+class GratuityReportView(_Runs):
+    access = RequiresPermission(RUN_VIEW)
+
+    @extend_schema(
+        operation_id="payrollGratuityReport",
+        summary="Gratuity accrued by each employee in scope",
+        parameters=[
+            *PAGE_DOC,
+            *params(
+                ("q", str, "Search name or code"),
+                ("department", str, "Department ID (with sub-departments)"),
+                ("branch", str, "Branch ID"),
+            ),
+        ],
+        responses={
+            200: paged("PayrollGratuityPage", _GratuityRow),
+            400: error_response("INVALID_FILTER"),
+        },
+    )
+    def get(self, request: Request) -> Response:
+        found = query(request, {*PAGE_PARAMS, "q", "department", "branch"})
+        people = (
+            people_employees(
+                q=found.get("q") or None,
+                department_id=uuid_param(found, "department"),
+                include_sub_departments=True,
+                branch_id=uuid_param(found, "branch"),
+            )
+            .filter(scope(request, RUN_VIEW).employee_q())
+            .order_by("first_name", "last_name", "employee_code")
+        )
+        today = organization_today()
+        basics: dict[Any, Decimal] = {}
+
+        def prepare(rows: list[Any]) -> None:
+            basics.update(statutory_config.current_basics([r.pk for r in rows], today))
+
+        def serialize(e: Any) -> Any:
+            return plain(
+                {
+                    "employee": _employee_summary(e),
+                    "gratuity": statutory_config.gratuity_of(e, basics.get(e.pk), today),
+                }
+            )
+
+        return page(request, self, people, serialize, prepare=prepare)
 
 
 class StructureListView(_Structures):
@@ -1420,7 +1934,7 @@ class RunCalculateView(_Runs):
     @extend_schema(
         operation_id="payrollRunsCalculate",
         summary="Calculate (or recalculate) a run; large runs are queued (202)",
-        request=None,
+        request=_Calculate,
         responses={
             200: _Run,
             202: _Run,
@@ -1431,7 +1945,14 @@ class RunCalculateView(_Runs):
     )
     def post(self, request: Request, run_id: str) -> Response:
         _require_all(request, RUN_PROCESS)
-        run = runs.request_calculation(run_id, user=request.user, actor=actor(request))
+        data = body(request)
+        config.unknown_fields(data, {"bonus_type_ids"})
+        run = runs.request_calculation(
+            run_id,
+            user=request.user,
+            actor=actor(request),
+            bonus_type_ids=data.get("bonus_type_ids"),
+        )
         fresh = _fresh_run(run.pk)
         code = 202 if fresh.status == PayrollRun.Status.CALCULATING else 200
         return Response(plain(run_body(fresh, viewer_id=request.user.pk)), status=code)

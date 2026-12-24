@@ -28,6 +28,7 @@ import {
 } from "./ui";
 import { downloadFrom } from "./LeaveBits";
 import { ChangeCompare } from "../pages/PayrollSalaryChanges";
+import { GratuityCard, PfBalanceCard, TaxDeclarationCard } from "./PayStatutory";
 import { formatDate } from "../format";
 import {
   as,
@@ -256,6 +257,7 @@ export function PayTab({ employee, active }: { employee: Employee; active: boole
   const [assigning, setAssigning] = useState(false);
   const structuresOn = usePayrollOn("structures");
   const payslipsOn = usePayrollOn("payslips");
+  const runsOn = usePayrollOn("runs");
   const seesSalary = structuresOn && canFor(me, "payroll.salary.view", employee.id);
   // Nobody asks for a change to their own salary (the server answers 403 OWN_SALARY).
   const mayManage =
@@ -420,6 +422,15 @@ export function PayTab({ employee, active }: { employee: Employee; active: boole
             </table>
           </TableWrap>
         </SectionCard>
+      ) : null}
+      {active && structuresOn && canFor(me, "payroll.component.manage", employee.id) ? (
+        <TaxDeclarationCard employeeId={employee.id} />
+      ) : null}
+      {active && runsOn && canFor(me, "payroll.run.view", employee.id) ? (
+        <>
+          <PfBalanceCard employeeId={employee.id} />
+          <GratuityCard employeeId={employee.id} />
+        </>
       ) : null}
       <Modal open={assigning} wide title={t("payAssignSalary")} onClose={() => setAssigning(false)}>
         {assigning ? <SalaryForm employee={employee} onClose={() => setAssigning(false)} /> : null}

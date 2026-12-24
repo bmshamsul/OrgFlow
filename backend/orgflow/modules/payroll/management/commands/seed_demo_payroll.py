@@ -15,6 +15,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
+from orgflow.modules.payroll.defaults import apply_defaults
 from orgflow.modules.payroll.models import (
     EmployeeSalary,
     OvertimePositionRule,
@@ -116,6 +117,9 @@ class Command(BaseCommand):
                     effective_from=employee.joined_on or dt.date(2020, 1, 1),
                 )
                 count += 1
+        # Income tax, the provident fund and gratuity stay off, the Eid bonus and the tax year
+        # stay inactive: the demo payroll is unchanged until HR confirms the statutory values.
+        apply_defaults()
         self.stdout.write(
             f"Created {len(COMPONENTS)} payroll components, 1 structure and {count} salaries "
             f"for the Bangladesh offices ({skipped} China Head Office staff are not on the "

@@ -208,3 +208,33 @@
 .ot-greyed table {
   color: var(--text-secondary);
 }
+
+/* Statutory settings (income tax, provident fund, gratuity, bonuses): groups of rows that add and
+   remove bands, steps and exemptions. */
+.stat-fieldset {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--border, #d6dae1);
+  border-radius: 8px;
+}
+.stat-fieldset legend {
+  padding: 0 6px;
+  font-weight: 600;
+}
+.stat-row {
+  align-items: end;
+}
+.stat-row-action {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+.stat-example {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--surface-muted, #f4f5f7);
+}

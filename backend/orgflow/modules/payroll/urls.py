@@ -20,6 +20,42 @@ urlpatterns = [
         api.OvertimeRuleDetailView.as_view(),
         name="payroll-overtime-rule",
     ),
+    path(
+        "payroll/settings/statutory",
+        api.StatutorySettingsView.as_view(),
+        name="payroll-settings-statutory",
+    ),
+    path("payroll/tax-years", api.TaxYearListView.as_view(), name="payroll-tax-years"),
+    path(
+        "payroll/tax-years/<str:year_id>", api.TaxYearDetailView.as_view(), name="payroll-tax-year"
+    ),
+    path("payroll/bonus-types", api.BonusTypeListView.as_view(), name="payroll-bonus-types"),
+    path(
+        "payroll/bonus-types/<str:bonus_id>",
+        api.BonusTypeDetailView.as_view(),
+        name="payroll-bonus-type",
+    ),
+    path(
+        "payroll/employees/<str:employee_id>/tax-declarations",
+        api.TaxDeclarationListView.as_view(),
+        name="payroll-tax-declarations",
+    ),
+    path(
+        "payroll/employees/<str:employee_id>/tax-declarations/<str:year_id>",
+        api.TaxDeclarationDetailView.as_view(),
+        name="payroll-tax-declaration",
+    ),
+    path(
+        "payroll/employees/<str:employee_id>/pf-ledger",
+        api.EmployeePfLedgerView.as_view(),
+        name="payroll-employee-pf-ledger",
+    ),
+    path(
+        "payroll/employees/<str:employee_id>/gratuity",
+        api.EmployeeGratuityView.as_view(),
+        name="payroll-employee-gratuity",
+    ),
+    path("payroll/gratuity", api.GratuityReportView.as_view(), name="payroll-gratuity"),
     path("payroll/structures", api.StructureListView.as_view(), name="payroll-structures"),
     path(
         "payroll/structures/<str:structure_id>",

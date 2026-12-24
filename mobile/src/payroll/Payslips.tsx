@@ -212,6 +212,11 @@ export function PayslipDetail() {
               />
             </ListGroup>
           </SectionCard>
+          {slip.info && slip.info.length > 0 ? (
+            <SectionCard title={t("payStatContributions")} padded={false}>
+              <ItemRows items={slip.info} />
+            </SectionCard>
+          ) : null}
           <SectionCard title={t("payDaysSummary")} padded={false}>
             <ListGroup>
               <ListRow title={t("payDayWorking")} value={plain(slip.days.working)} />

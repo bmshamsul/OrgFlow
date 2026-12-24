@@ -46,6 +46,7 @@ import { can } from "../permissions";
 import { useSession } from "../session";
 import { t } from "../strings";
 import { OvertimePanel } from "./PayrollOvertime";
+import { BonusPanel, GratuityPanel, PfPanel, TaxPanel } from "./PayrollStatutory";
 import { NotFound } from "./Status";
 
 const CALCULATIONS = [
@@ -695,6 +696,14 @@ export function PayrollSettings() {
       : []),
     ...(mayComponents
       ? [{ key: "overtime", label: t("payOvertime"), panel: <OvertimePanel /> }]
+      : []),
+    ...(mayComponents
+      ? [
+          { key: "tax", label: t("payTabTax"), panel: <TaxPanel /> },
+          { key: "pf", label: t("payTabPf"), panel: <PfPanel /> },
+          { key: "gratuity", label: t("payTabGratuity"), panel: <GratuityPanel /> },
+          { key: "bonuses", label: t("payTabBonuses"), panel: <BonusPanel /> },
+        ]
       : []),
     ...(mayStructures
       ? [{ key: "structures", label: t("payStructures"), panel: <StructuresPanel /> }]

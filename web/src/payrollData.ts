@@ -2,8 +2,11 @@
  * sensitive pay data: pages show it only when the API returned it (the server decides). */
 import {
   payrollComponentsList,
+  payrollBonusTypesList,
   payrollSettingsGet,
+  payrollStatutoryGet,
   payrollStructuresList,
+  payrollTaxYearsList,
 } from "@orgflow/api-client";
 import type { Me } from "@orgflow/api-client";
 import { useQuery } from "@tanstack/react-query";
@@ -105,6 +108,7 @@ export type PayRun = {
   skipped: { employee_id: string; code: string; reason: string }[];
   modules_used: string[];
   payslips: { total: number; published: number; pending: number };
+  bonus_type_ids: string[];
   can: { calculate: boolean; finalize: boolean; publish: boolean; discard: boolean };
 };
 export type PayItem = { code: string; name: string; kind: string; amount: string; basis: string };
@@ -127,6 +131,7 @@ export type PayLine = {
   inputs: { values?: Record<string, string>; sources?: Record<string, string> };
   warnings: string[];
   items: PayItem[];
+  info?: PayItem[];
 };
 export type PayAdjustment = {
   id: string;
@@ -207,6 +212,7 @@ export type PayslipRow = {
   file_id: string | null;
   days: PayDays;
   items: PayItem[];
+  info?: PayItem[];
 };
 
 export function as<T>(value: unknown): T {
@@ -406,4 +412,151 @@ export function ratioRate(basic: string, multiplier: string, hoursPerMonth: stri
   const whole = rate / 100n;
   const fraction = (rate % 100n).toString().padStart(2, "0");
   return `${whole}.${fraction}`;
+}
+
+// --- statutory items: income tax, provident fund, gratuity, bonuses -------------------------------
+
+export type PfPart = { mode: "percent" | "fixed"; value: string };
+export type StatutorySettings = {
+  tax_enabled: boolean;
+  pf: {
+    enabled: boolean;
+    employee: PfPart;
+    company: PfPart;
+    eligible_months: number;
+    vesting: { years: number; percent: string | number }[];
+  };
+  gratuity: { enabled: boolean; months_per_year: string; min_years: number };
+};
+export type TaxSlab = { up_to: string | null; rate: string };
+export type TaxExemption = {
+  component_id: string;
+  component_name?: string;
+  amount: string | null;
+  percent: string | null;
+};
+export type TaxYear = {
+  id: string;
+  label: string;
+  start_date: string;
+  end_date: string;
+  is_active: boolean;
+  slabs: TaxSlab[];
+  minimum_tax: string;
+  rebate_percent: string;
+  rebate_cap_percent: string | null;
+  rebate_cap_amount: string | null;
+  exemptions: TaxExemption[];
+};
+export type BonusCalculation = "percent_of_basic" | "percent_of_gross" | "fixed";
+export type BonusType = {
+  id: string;
+  name: string;
+  calculation: BonusCalculation;
+  value: string;
+  eligible_after_months: number;
+  pro_rata: boolean;
+  taxable: boolean;
+  is_active: boolean;
+};
+export type TaxDeclaration = {
+  tax_year: { id: string; label: string; start_date: string; end_date: string };
+  investment: string;
+  other_income: string;
+  tax_paid_elsewhere: string;
+  note: string;
+  declared: boolean;
+};
+export type PfLedger = {
+  enabled: boolean;
+  employee_total: string;
+  company_total: string;
+  balance: string;
+  vested_percent: string;
+  vested_company: string;
+  payable_now: string;
+  entries: { month: string; employee: string; company: string; balance: string }[];
+};
+export type GratuityInfo = {
+  enabled: boolean;
+  service_months: number | null;
+  service_years: number | null;
+  entitled: boolean;
+  amount: string;
+  basic: string | null;
+  months_per_year: string;
+  min_years: number;
+  eligible_on: string | null;
+};
+
+export function useStatutory(enabled = true) {
+  return useQuery({
+    enabled,
+    queryKey: ["payroll", "statutory"],
+    queryFn: () => call(payrollStatutoryGet()).then((row) => as<StatutorySettings>(row)),
+    retry: false,
+  });
+}
+
+export function useTaxYears(enabled = true) {
+  return useQuery({
+    enabled,
+    queryKey: ["payroll", "tax-years"],
+    queryFn: () => call(payrollTaxYearsList()).then((rows) => as<TaxYear[]>(rows)),
+    retry: false,
+  });
+}
+
+export function useBonusTypes(includeInactive: boolean, enabled = true) {
+  return useQuery({
+    enabled,
+    queryKey: ["payroll", "bonus-types", includeInactive],
+    queryFn: () =>
+      call(payrollBonusTypesList({ query: { include_inactive: includeInactive } })).then((rows) =>
+        as<BonusType[]>(rows),
+      ),
+    retry: false,
+  });
+}
+
+/** An amount as whole cents ("1,250.5" is 125050), or ``null`` when it is not a usable amount. */
+export function toCents(value: string): bigint | null {
+  const m = /^\s*(\d+)(?:\.(\d{1,2}))?\s*$/.exec(value.replace(/,/g, ""));
+  if (!m) return null;
+  return BigInt(m[1]!) * 100n + BigInt((m[2] ?? "").padEnd(2, "0") || "0");
+}
+
+export function fromCents(cents: bigint): string {
+  const sign = cents < 0n ? "-" : "";
+  const abs = cents < 0n ? -cents : cents;
+  return `${sign}${abs / 100n}.${(abs % 100n).toString().padStart(2, "0")}`;
+}
+
+/** The tax a yearly taxable income gives through the slabs, as the server works it out: exact
+ * band arithmetic, rounded half up to cents once, then the minimum tax when any tax is due. The
+ * rebate is left out (it depends on the person's declaration). ``null`` for unusable input. */
+export function slabTaxExample(
+  slabs: { up_to: string; rate: string }[],
+  taxable: string,
+  minimumTax: string,
+): { tax: string; monthly: string } | null {
+  const income = toCents(taxable);
+  if (income === null || slabs.length === 0) return null;
+  let numerator = 0n;
+  let lower = 0n;
+  for (const band of slabs) {
+    const upper = band.up_to.trim() === "" ? null : toCents(band.up_to);
+    const rate = toCents(band.rate); // a percent as hundredths, e.g. 6 -> 600
+    if (rate === null || (band.up_to.trim() !== "" && upper === null)) return null;
+    const top = upper === null || income < upper ? income : upper;
+    if (top > lower) numerator += (top - lower) * rate;
+    if (upper === null || income <= upper) break;
+    lower = upper;
+  }
+  // numerator is cents x (percent x 100): divide by 10,000 and round half up
+  let tax = (2n * numerator + 10000n) / 20000n;
+  const minimum = toCents(minimumTax || "0") ?? 0n;
+  if (tax > 0n && tax < minimum) tax = minimum;
+  const monthly = (2n * tax + 12n) / 24n;
+  return { tax: fromCents(tax), monthly: fromCents(monthly) };
 }

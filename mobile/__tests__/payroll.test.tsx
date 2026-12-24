@@ -266,6 +266,29 @@ describe("my payslips", () => {
     expect(screen.getByTestId("payslip-deductions")).toHaveTextContent(/5,000\.00/);
   });
 
+  it("shows the company's fund part as information, apart from the pay", async () => {
+    asUser({});
+    fake.myPayslips = [
+      payslip("2026-11", {
+        info: [
+          {
+            code: "PF_CO",
+            name: "Provident fund (company)",
+            kind: "earning",
+            amount: "2500.00",
+            basis: "Fixed 2,500.00, 50% vested, not paid out",
+          },
+        ],
+      }),
+    ];
+    await app();
+    await go("/payroll/payslips");
+    await fireEvent.press(await screen.findByTestId("payslip-2026-11"));
+    expect(await screen.findByText("Employer contributions (not paid out)")).toBeTruthy();
+    expect(screen.getByTestId("payslip-item-PF_CO")).toBeTruthy();
+    expect(screen.getByTestId("payslip-gross")).toHaveTextContent(/56,500\.00/);
+  });
+
   it("says so when there are no payslips", async () => {
     asUser({});
     fake.myPayslips = [];
@@ -861,6 +884,23 @@ describe("components and structures", () => {
     expect(
       screen.queryByText("Overtime is not paid, so these rules and personal rates are ignored."),
     ).toBeNull();
+  });
+
+  it("shows income tax, the provident fund, gratuity and bonus types, read only", async () => {
+    await app();
+    await go("/payroll/statutory");
+    expect(await screen.findByTestId("payroll-statutory")).toBeTruthy();
+    expect(await screen.findByTestId("stat-year-2026-27")).toBeTruthy();
+    expect(screen.getByText("2026-07-01 to 2027-06-30, 2 bands")).toBeTruthy();
+    expect(screen.getByText("10% of basic")).toBeTruthy();
+    expect(screen.getByText(/BDT 2,500\.00|2,500\.00/)).toBeTruthy();
+    expect(screen.getByText("Company part vested after 3 years")).toBeTruthy();
+    expect(
+      screen.getByText("1 months of basic for each year, after 5 years of service"),
+    ).toBeTruthy();
+    expect(await screen.findByTestId("stat-bonus-Eid-ul-Fitr bonus")).toBeTruthy();
+    expect(screen.getByText("100% of basic, after 3 months. Inactive")).toBeTruthy();
+    expect(screen.getByText("Change these on the web.")).toBeTruthy();
   });
 
   it("says that rules are ignored when overtime is not paid", async () => {

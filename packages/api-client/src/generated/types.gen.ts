@@ -784,16 +784,6 @@ export type BudgetWrite = {
 };
 
 /**
- * * `fixed` - fixed
- * * `percent_of_basic` - percent_of_basic
- * * `per_day` - per_day
- * * `per_unpaid_day` - per_unpaid_day
- * * `per_absent_day` - per_absent_day
- * * `per_overtime_hour` - per_overtime_hour
- */
-export type CalculationEnum = 'fixed' | 'percent_of_basic' | 'per_day' | 'per_unpaid_day' | 'per_absent_day' | 'per_overtime_hour';
-
-/**
  * * `personal` - personal
  * * `organization` - organization
  * * `department` - department
@@ -1544,9 +1534,15 @@ export type FolderAccessEntryWrite = {
 export type FolderAccessEntryWriteKindEnum = 'user' | 'department' | 'branch' | 'role' | 'everyone';
 
 export type FolderAccessWrite = {
-    mode?: ModeEnum;
+    mode?: FolderAccessWriteModeEnum;
     entries?: Array<FolderAccessEntryWrite>;
 };
+
+/**
+ * * `inherit` - inherit
+ * * `own` - own
+ */
+export type FolderAccessWriteModeEnum = 'inherit' | 'own';
 
 export type FolderRow = {
     id: string;
@@ -2409,12 +2405,6 @@ export type MessagingSummary = {
  */
 export type MethodEnum = 'cash' | 'bank' | 'mobile';
 
-/**
- * * `inherit` - inherit
- * * `own` - own
- */
-export type ModeEnum = 'inherit' | 'own';
-
 export type Module = {
     key: string;
     kind: ModuleKindEnum;
@@ -2956,6 +2946,16 @@ export type PatchedOwnContact = {
     personal_phone?: string;
 };
 
+export type PatchedPayrollBonusTypeWrite = {
+    name?: string;
+    calculation?: string;
+    value?: string;
+    eligible_after_months?: number;
+    pro_rata?: boolean;
+    taxable?: boolean;
+    is_active?: boolean;
+};
+
 export type PatchedPayrollComponentWrite = {
     code?: string;
     name?: string;
@@ -2990,6 +2990,23 @@ export type PatchedPayrollStructureWrite = {
     description?: string;
     is_active?: boolean;
     lines?: Array<{
+        [key: string]: unknown;
+    }>;
+};
+
+export type PatchedPayrollTaxYearWrite = {
+    label?: string;
+    start_date?: string;
+    end_date?: string;
+    is_active?: boolean;
+    slabs?: Array<{
+        [key: string]: unknown;
+    }>;
+    minimum_tax?: string | null;
+    rebate_percent?: string | null;
+    rebate_cap_percent?: string | null;
+    rebate_cap_amount?: string | null;
+    exemptions?: Array<{
         [key: string]: unknown;
     }>;
 };
@@ -3184,18 +3201,56 @@ export type PayrollAdjustmentWrite = {
     corrects_run_id?: string | null;
 };
 
+export type PayrollBonusType = {
+    id: string;
+    name: string;
+    calculation: PayrollBonusTypeCalculationEnum;
+    value: string;
+    eligible_after_months: number;
+    pro_rata: boolean;
+    taxable: boolean;
+    is_active: boolean;
+};
+
+/**
+ * * `percent_of_basic` - percent_of_basic
+ * * `percent_of_gross` - percent_of_gross
+ * * `fixed` - fixed
+ */
+export type PayrollBonusTypeCalculationEnum = 'percent_of_basic' | 'percent_of_gross' | 'fixed';
+
+export type PayrollBonusTypeWrite = {
+    name?: string;
+    calculation?: string;
+    value?: string;
+    eligible_after_months?: number;
+    pro_rata?: boolean;
+    taxable?: boolean;
+    is_active?: boolean;
+};
+
 export type PayrollComponent = {
     id: string;
     code: string;
     name: string;
     kind: PayrollComponentKindEnum;
-    calculation: CalculationEnum;
+    calculation: PayrollComponentCalculationEnum;
     default_amount: string | null;
     default_percent: string | null;
     taxable: boolean;
     is_active: boolean;
     order: number;
 };
+
+/**
+ * * `fixed` - fixed
+ * * `percent_of_basic` - percent_of_basic
+ * * `per_day` - per_day
+ * * `per_unpaid_day` - per_unpaid_day
+ * * `per_absent_day` - per_absent_day
+ * * `per_overtime_hour` - per_overtime_hour
+ */
+export type PayrollComponentCalculationEnum = 'fixed' | 'percent_of_basic' | 'per_day' | 'per_unpaid_day' | 'per_absent_day' | 'per_overtime_hour';
 
 /**
  * * `earning` - earning
@@ -3220,6 +3275,38 @@ export type PayrollEmployeePayslipPage = {
     page: number;
     page_size: number;
     results: Array<PayrollPayslip>;
+};
+
+export type PayrollGratuity = {
+    enabled: boolean;
+    service_months: number | null;
+    service_years: number | null;
+    entitled: boolean;
+    amount: string;
+    basic: string | null;
+    months_per_year: string;
+    min_years: number;
+    eligible_on: string | null;
+};
+
+export type PayrollGratuityPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<PayrollGratuityRow>;
+};
+
+export type PayrollGratuityRow = {
+    employee: {
+        [key: string]: unknown;
+    };
+    gratuity: PayrollGratuity;
+};
+
+export type PayrollGratuitySettings = {
+    enabled: boolean;
+    months_per_year: string;
+    min_years: number;
 };
 
 export type PayrollImportBatch = {
@@ -3359,7 +3446,10 @@ export type PayrollPayslip = {
     days: {
         [key: string]: unknown;
     };
-    items: Array<{
+    /**
+     * Items
+     */
+    info: Array<{
         [key: string]: unknown;
     }>;
     id: string;
@@ -3377,6 +3467,40 @@ export type PayrollPayslipPage = {
     page: number;
     page_size: number;
     results: Array<PayrollPayslip>;
+};
+
+export type PayrollPfLedger = {
+    entries: Array<{
+        [key: string]: unknown;
+    }>;
+    enabled: boolean;
+    employee_total: string;
+    company_total: string;
+    balance: string;
+    vested_percent: string;
+    vested_company: string;
+    payable_now: string;
+};
+
+export type PayrollPfPart = {
+    mode: PayrollPfPartModeEnum;
+    value: string;
+};
+
+/**
+ * * `percent` - percent
+ * * `fixed` - fixed
+ */
+export type PayrollPfPartModeEnum = 'percent' | 'fixed';
+
+export type PayrollProvidentFund = {
+    /**
+     * Employee
+     */
+    company: PayrollPfPart;
+    enabled: boolean;
+    eligible_months: number;
+    vesting: Array<PayrollVestingStep>;
 };
 
 export type PayrollReport = {
@@ -3407,6 +3531,11 @@ export type PayrollRun = {
     calculation_error: string;
     warnings: Array<string>;
     modules_used: Array<string>;
+    bonus_type_ids: Array<string>;
+};
+
+export type PayrollRunCalculate = {
+    bonus_type_ids?: Array<string>;
 };
 
 export type PayrollRunCreate = {
@@ -3425,7 +3554,10 @@ export type PayrollRunLine = {
     inputs: {
         [key: string]: unknown;
     };
-    items: Array<{
+    /**
+     * Items
+     */
+    info: Array<{
         [key: string]: unknown;
     }>;
     id: string;
@@ -3544,6 +3676,22 @@ export type PayrollSettingsWrite = {
     overtime_rate?: string;
 };
 
+export type PayrollStatutory = {
+    tax_enabled: boolean;
+    pf: PayrollProvidentFund;
+    gratuity: PayrollGratuitySettings;
+};
+
+export type PayrollStatutoryWrite = {
+    tax_enabled?: boolean;
+    pf?: {
+        [key: string]: unknown;
+    };
+    gratuity?: {
+        [key: string]: unknown;
+    };
+};
+
 export type PayrollStructure = {
     lines: Array<{
         [key: string]: unknown;
@@ -3561,6 +3709,77 @@ export type PayrollStructureWrite = {
     lines?: Array<{
         [key: string]: unknown;
     }>;
+};
+
+export type PayrollTaxDeclaration = {
+    tax_year: PayrollTaxDeclarationYear;
+    investment: string;
+    other_income: string;
+    tax_paid_elsewhere: string;
+    note: string;
+    declared: boolean;
+};
+
+export type PayrollTaxDeclarationWrite = {
+    investment?: string | null;
+    other_income?: string | null;
+    tax_paid_elsewhere?: string | null;
+    note?: string;
+};
+
+export type PayrollTaxDeclarationYear = {
+    id: string;
+    label: string;
+    start_date: string;
+    end_date: string;
+};
+
+export type PayrollTaxExemption = {
+    component_id: string;
+    component_name: string;
+    amount: string | null;
+    percent: string | null;
+};
+
+export type PayrollTaxSlab = {
+    up_to: string | null;
+    rate: string;
+};
+
+export type PayrollTaxYear = {
+    id: string;
+    label: string;
+    start_date: string;
+    end_date: string;
+    is_active: boolean;
+    slabs: Array<PayrollTaxSlab>;
+    minimum_tax: string;
+    rebate_percent: string;
+    rebate_cap_percent: string | null;
+    rebate_cap_amount: string | null;
+    exemptions: Array<PayrollTaxExemption>;
+};
+
+export type PayrollTaxYearWrite = {
+    label?: string;
+    start_date?: string;
+    end_date?: string;
+    is_active?: boolean;
+    slabs?: Array<{
+        [key: string]: unknown;
+    }>;
+    minimum_tax?: string | null;
+    rebate_percent?: string | null;
+    rebate_cap_percent?: string | null;
+    rebate_cap_amount?: string | null;
+    exemptions?: Array<{
+        [key: string]: unknown;
+    }>;
+};
+
+export type PayrollVestingStep = {
+    years: number;
+    percent: string;
 };
 
 export type Permission = {
@@ -13373,6 +13592,118 @@ export type OrganizationUpdateResponses = {
 
 export type OrganizationUpdateResponse = OrganizationUpdateResponses[keyof OrganizationUpdateResponses];
 
+export type PayrollBonusTypesListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Include inactive bonus types
+         */
+        include_inactive?: boolean;
+    };
+    url: '/api/v1/payroll/bonus-types';
+};
+
+export type PayrollBonusTypesListErrors = {
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+};
+
+export type PayrollBonusTypesListError = PayrollBonusTypesListErrors[keyof PayrollBonusTypesListErrors];
+
+export type PayrollBonusTypesListResponses = {
+    200: Array<PayrollBonusType>;
+};
+
+export type PayrollBonusTypesListResponse = PayrollBonusTypesListResponses[keyof PayrollBonusTypesListResponses];
+
+export type PayrollBonusTypesCreateData = {
+    body?: PayrollBonusTypeWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/payroll/bonus-types';
+};
+
+export type PayrollBonusTypesCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollBonusTypesCreateError = PayrollBonusTypesCreateErrors[keyof PayrollBonusTypesCreateErrors];
+
+export type PayrollBonusTypesCreateResponses = {
+    201: PayrollBonusType;
+};
+
+export type PayrollBonusTypesCreateResponse = PayrollBonusTypesCreateResponses[keyof PayrollBonusTypesCreateResponses];
+
+export type PayrollBonusTypesDeleteData = {
+    body?: never;
+    path: {
+        bonus_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/bonus-types/{bonus_id}';
+};
+
+export type PayrollBonusTypesDeleteErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * DEPENDENCY_VIOLATION
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollBonusTypesDeleteError = PayrollBonusTypesDeleteErrors[keyof PayrollBonusTypesDeleteErrors];
+
+export type PayrollBonusTypesDeleteResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type PayrollBonusTypesDeleteResponse = PayrollBonusTypesDeleteResponses[keyof PayrollBonusTypesDeleteResponses];
+
+export type PayrollBonusTypesUpdateData = {
+    body?: PatchedPayrollBonusTypeWrite;
+    path: {
+        bonus_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/bonus-types/{bonus_id}';
+};
+
+export type PayrollBonusTypesUpdateErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollBonusTypesUpdateError = PayrollBonusTypesUpdateErrors[keyof PayrollBonusTypesUpdateErrors];
+
+export type PayrollBonusTypesUpdateResponses = {
+    200: PayrollBonusType;
+};
+
+export type PayrollBonusTypesUpdateResponse = PayrollBonusTypesUpdateResponses[keyof PayrollBonusTypesUpdateResponses];
+
 export type PayrollComponentsListData = {
     body?: never;
     path?: never;
@@ -13509,6 +13840,30 @@ export type PayrollComponentsUpdateResponses = {
 
 export type PayrollComponentsUpdateResponse = PayrollComponentsUpdateResponses[keyof PayrollComponentsUpdateResponses];
 
+export type PayrollEmployeeGratuityData = {
+    body?: never;
+    path: {
+        employee_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/employees/{employee_id}/gratuity';
+};
+
+export type PayrollEmployeeGratuityErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type PayrollEmployeeGratuityError = PayrollEmployeeGratuityErrors[keyof PayrollEmployeeGratuityErrors];
+
+export type PayrollEmployeeGratuityResponses = {
+    200: PayrollGratuity;
+};
+
+export type PayrollEmployeeGratuityResponse = PayrollEmployeeGratuityResponses[keyof PayrollEmployeeGratuityResponses];
+
 export type PayrollEmployeePayslipsData = {
     body?: never;
     path: {
@@ -13541,6 +13896,30 @@ export type PayrollEmployeePayslipsResponses = {
 };
 
 export type PayrollEmployeePayslipsResponse = PayrollEmployeePayslipsResponses[keyof PayrollEmployeePayslipsResponses];
+
+export type PayrollEmployeePfLedgerData = {
+    body?: never;
+    path: {
+        employee_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/employees/{employee_id}/pf-ledger';
+};
+
+export type PayrollEmployeePfLedgerErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type PayrollEmployeePfLedgerError = PayrollEmployeePfLedgerErrors[keyof PayrollEmployeePfLedgerErrors];
+
+export type PayrollEmployeePfLedgerResponses = {
+    200: PayrollPfLedger;
+};
+
+export type PayrollEmployeePfLedgerResponse = PayrollEmployeePfLedgerResponses[keyof PayrollEmployeePfLedgerResponses];
 
 export type PayrollEmployeeSalaryHistoryData = {
     body?: never;
@@ -13601,6 +13980,102 @@ export type PayrollEmployeeSalaryAssignResponses = {
 };
 
 export type PayrollEmployeeSalaryAssignResponse = PayrollEmployeeSalaryAssignResponses[keyof PayrollEmployeeSalaryAssignResponses];
+
+export type PayrollTaxDeclarationsListData = {
+    body?: never;
+    path: {
+        employee_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/employees/{employee_id}/tax-declarations';
+};
+
+export type PayrollTaxDeclarationsListErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type PayrollTaxDeclarationsListError = PayrollTaxDeclarationsListErrors[keyof PayrollTaxDeclarationsListErrors];
+
+export type PayrollTaxDeclarationsListResponses = {
+    200: Array<PayrollTaxDeclaration>;
+};
+
+export type PayrollTaxDeclarationsListResponse = PayrollTaxDeclarationsListResponses[keyof PayrollTaxDeclarationsListResponses];
+
+export type PayrollTaxDeclarationsSaveData = {
+    body?: PayrollTaxDeclarationWrite;
+    path: {
+        employee_id: string;
+        year_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/employees/{employee_id}/tax-declarations/{year_id}';
+};
+
+export type PayrollTaxDeclarationsSaveErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type PayrollTaxDeclarationsSaveError = PayrollTaxDeclarationsSaveErrors[keyof PayrollTaxDeclarationsSaveErrors];
+
+export type PayrollTaxDeclarationsSaveResponses = {
+    200: PayrollTaxDeclaration;
+};
+
+export type PayrollTaxDeclarationsSaveResponse = PayrollTaxDeclarationsSaveResponses[keyof PayrollTaxDeclarationsSaveResponses];
+
+export type PayrollGratuityReportData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Branch ID
+         */
+        branch?: string;
+        /**
+         * Department ID (with sub-departments)
+         */
+        department?: string;
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+        /**
+         * Search name or code
+         */
+        q?: string;
+    };
+    url: '/api/v1/payroll/gratuity';
+};
+
+export type PayrollGratuityReportErrors = {
+    /**
+     * INVALID_FILTER
+     */
+    400: ErrorResponse;
+};
+
+export type PayrollGratuityReportError = PayrollGratuityReportErrors[keyof PayrollGratuityReportErrors];
+
+export type PayrollGratuityReportResponses = {
+    200: PayrollGratuityPage;
+};
+
+export type PayrollGratuityReportResponse = PayrollGratuityReportResponses[keyof PayrollGratuityReportResponses];
 
 export type PayrollImportFieldsData = {
     body?: never;
@@ -14439,7 +14914,7 @@ export type PayrollRunAdjustmentsRemoveResponses = {
 export type PayrollRunAdjustmentsRemoveResponse = PayrollRunAdjustmentsRemoveResponses[keyof PayrollRunAdjustmentsRemoveResponses];
 
 export type PayrollRunsCalculateData = {
-    body?: never;
+    body?: PayrollRunCalculate;
     path: {
         run_id: string;
     };
@@ -14899,6 +15374,50 @@ export type PayrollOvertimeRulesUpdateResponses = {
 
 export type PayrollOvertimeRulesUpdateResponse = PayrollOvertimeRulesUpdateResponses[keyof PayrollOvertimeRulesUpdateResponses];
 
+export type PayrollStatutoryGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/payroll/settings/statutory';
+};
+
+export type PayrollStatutoryGetErrors = {
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+};
+
+export type PayrollStatutoryGetError = PayrollStatutoryGetErrors[keyof PayrollStatutoryGetErrors];
+
+export type PayrollStatutoryGetResponses = {
+    200: PayrollStatutory;
+};
+
+export type PayrollStatutoryGetResponse = PayrollStatutoryGetResponses[keyof PayrollStatutoryGetResponses];
+
+export type PayrollStatutoryUpdateData = {
+    body?: PayrollStatutoryWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/payroll/settings/statutory';
+};
+
+export type PayrollStatutoryUpdateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type PayrollStatutoryUpdateError = PayrollStatutoryUpdateErrors[keyof PayrollStatutoryUpdateErrors];
+
+export type PayrollStatutoryUpdateResponses = {
+    200: PayrollStatutory;
+};
+
+export type PayrollStatutoryUpdateResponse = PayrollStatutoryUpdateResponses[keyof PayrollStatutoryUpdateResponses];
+
 export type PayrollStructuresListData = {
     body?: never;
     path?: never;
@@ -15034,6 +15553,137 @@ export type PayrollStructuresUpdateResponses = {
 };
 
 export type PayrollStructuresUpdateResponse = PayrollStructuresUpdateResponses[keyof PayrollStructuresUpdateResponses];
+
+export type PayrollTaxYearsListData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/payroll/tax-years';
+};
+
+export type PayrollTaxYearsListErrors = {
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+};
+
+export type PayrollTaxYearsListError = PayrollTaxYearsListErrors[keyof PayrollTaxYearsListErrors];
+
+export type PayrollTaxYearsListResponses = {
+    200: Array<PayrollTaxYear>;
+};
+
+export type PayrollTaxYearsListResponse = PayrollTaxYearsListResponses[keyof PayrollTaxYearsListResponses];
+
+export type PayrollTaxYearsCreateData = {
+    body?: PayrollTaxYearWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/payroll/tax-years';
+};
+
+export type PayrollTaxYearsCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollTaxYearsCreateError = PayrollTaxYearsCreateErrors[keyof PayrollTaxYearsCreateErrors];
+
+export type PayrollTaxYearsCreateResponses = {
+    201: PayrollTaxYear;
+};
+
+export type PayrollTaxYearsCreateResponse = PayrollTaxYearsCreateResponses[keyof PayrollTaxYearsCreateResponses];
+
+export type PayrollTaxYearsDeleteData = {
+    body?: never;
+    path: {
+        year_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/tax-years/{year_id}';
+};
+
+export type PayrollTaxYearsDeleteErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * DEPENDENCY_VIOLATION
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollTaxYearsDeleteError = PayrollTaxYearsDeleteErrors[keyof PayrollTaxYearsDeleteErrors];
+
+export type PayrollTaxYearsDeleteResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type PayrollTaxYearsDeleteResponse = PayrollTaxYearsDeleteResponses[keyof PayrollTaxYearsDeleteResponses];
+
+export type PayrollTaxYearsGetData = {
+    body?: never;
+    path: {
+        year_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/tax-years/{year_id}';
+};
+
+export type PayrollTaxYearsGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type PayrollTaxYearsGetError = PayrollTaxYearsGetErrors[keyof PayrollTaxYearsGetErrors];
+
+export type PayrollTaxYearsGetResponses = {
+    200: PayrollTaxYear;
+};
+
+export type PayrollTaxYearsGetResponse = PayrollTaxYearsGetResponses[keyof PayrollTaxYearsGetResponses];
+
+export type PayrollTaxYearsUpdateData = {
+    body?: PatchedPayrollTaxYearWrite;
+    path: {
+        year_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/tax-years/{year_id}';
+};
+
+export type PayrollTaxYearsUpdateErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollTaxYearsUpdateError = PayrollTaxYearsUpdateErrors[keyof PayrollTaxYearsUpdateErrors];
+
+export type PayrollTaxYearsUpdateResponses = {
+    200: PayrollTaxYear;
+};
+
+export type PayrollTaxYearsUpdateResponse = PayrollTaxYearsUpdateResponses[keyof PayrollTaxYearsUpdateResponses];
 
 export type PermissionsListData = {
     body?: never;

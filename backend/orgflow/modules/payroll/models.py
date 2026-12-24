@@ -12,6 +12,11 @@ from django.db.models.functions import Lower
 from orgflow.common.models import BaseModel
 
 
+def default_vesting() -> list[dict[str, int]]:
+    """Common vesting steps of the company part of a provident fund (to confirm)."""
+    return [{"years": 3, "percent": 50}, {"years": 5, "percent": 75}, {"years": 10, "percent": 100}]
+
+
 class SalaryComponent(BaseModel):
     class Kind(models.TextChoices):
         EARNING = "earning", "Earning"
@@ -31,7 +36,7 @@ class SalaryComponent(BaseModel):
     calculation = models.CharField(max_length=20, choices=Calculation.choices)
     default_amount = models.DecimalField(null=True, blank=True, max_digits=12, decimal_places=2)
     default_percent = models.DecimalField(null=True, blank=True, max_digits=6, decimal_places=2)
-    # Reserved for the future tax phase (BR-57); nothing reads it yet.
+    # Whether the amount counts as income for income tax (statutory.py). Basic salary always does.
     taxable = models.BooleanField(default=False)
     is_active = models.BooleanField(default=True)
     order = models.PositiveSmallIntegerField(default=100)
@@ -236,9 +241,39 @@ class PayrollSettings(BaseModel):
     overtime_multiplier = models.DecimalField(max_digits=4, decimal_places=2, default="2.00")
     overtime_rate = models.DecimalField(max_digits=12, decimal_places=2, default="0.00")
 
+    # Statutory items (PO decision 2026-12-24). Every switch is off until HR turns it on, and the
+    # values are common Bangladesh defaults that HR confirms.
+    class ContributionMode(models.TextChoices):
+        PERCENT = "percent", "Percent of basic"
+        FIXED = "fixed", "Fixed amount"
+
+    tax_enabled = models.BooleanField(default=False)
+    pf_enabled = models.BooleanField(default=False)
+    pf_employee_mode = models.CharField(
+        max_length=8, choices=ContributionMode.choices, default=ContributionMode.PERCENT
+    )
+    pf_employee_value = models.DecimalField(max_digits=12, decimal_places=2, default="10.00")
+    pf_company_mode = models.CharField(
+        max_length=8, choices=ContributionMode.choices, default=ContributionMode.PERCENT
+    )
+    pf_company_value = models.DecimalField(max_digits=12, decimal_places=2, default="10.00")
+    pf_eligible_months = models.PositiveSmallIntegerField(default=12)
+    pf_vesting = models.JSONField(default=default_vesting, blank=True)
+    gratuity_enabled = models.BooleanField(default=False)
+    gratuity_months_per_year = models.DecimalField(max_digits=5, decimal_places=2, default="1.00")
+    gratuity_min_years = models.PositiveSmallIntegerField(default=5)
+
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=["key"], name="uniq_payrollsettings_key"),
+            models.CheckConstraint(
+                condition=models.Q(pf_employee_mode__in=["percent", "fixed"])
+                & models.Q(pf_company_mode__in=["percent", "fixed"])
+                & models.Q(pf_employee_value__gte=0)
+                & models.Q(pf_company_value__gte=0)
+                & models.Q(gratuity_months_per_year__gte=0),
+                name="chk_payrollsettings_statutory",
+            ),
             models.CheckConstraint(
                 condition=models.Q(overtime_method__in=["none", "basic_ratio", "fixed"]),
                 name="chk_payrollsettings_method",
@@ -279,6 +314,98 @@ class OvertimePositionRule(BaseModel):
                     )
                 ),
                 name="chk_overtimerule_value",
+            ),
+        ]
+
+
+class TaxYear(BaseModel):
+    """One income tax year (``start_date`` is the first day of a month, ``end_date`` the last day
+    of one). ``slabs`` are ordered bands ``{"up_to": cumulative upper limit or null, "rate": %}``
+    whose first band is the tax-free threshold. ``exemptions`` list, per salary component, the
+    yearly amount and/or the percent of basic that is not taxed. Amounts are sensitive pay
+    configuration: the audit entries never record them."""
+
+    label = models.CharField(max_length=30)
+    start_date = models.DateField()
+    end_date = models.DateField()
+    is_active = models.BooleanField(default=True)
+    slabs = models.JSONField(default=list, blank=True)
+    minimum_tax = models.DecimalField(max_digits=12, decimal_places=2, default="0.00")
+    rebate_percent = models.DecimalField(max_digits=5, decimal_places=2, default="0.00")
+    rebate_cap_percent = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    rebate_cap_amount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    exemptions = models.JSONField(default=list, blank=True)
+
+    class Meta:
+        ordering = ("-start_date", "id")
+        constraints = [
+            models.UniqueConstraint(Lower("label"), name="uniq_taxyear_label"),
+            models.CheckConstraint(
+                condition=models.Q(end_date__gt=models.F("start_date")), name="chk_taxyear_dates"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(minimum_tax__gte=0)
+                & models.Q(rebate_percent__gte=0, rebate_percent__lte=100),
+                name="chk_taxyear_values",
+            ),
+        ]
+
+
+class TaxDeclaration(BaseModel):
+    """What HR knows about one employee's tax for one tax year (BR-56: sensitive)."""
+
+    employee = models.ForeignKey(
+        "people.Employee", on_delete=models.PROTECT, related_name="tax_declarations"
+    )
+    tax_year = models.ForeignKey(TaxYear, on_delete=models.PROTECT, related_name="declarations")
+    investment = models.DecimalField(max_digits=12, decimal_places=2, default="0.00")
+    other_income = models.DecimalField(max_digits=12, decimal_places=2, default="0.00")
+    tax_paid_elsewhere = models.DecimalField(max_digits=12, decimal_places=2, default="0.00")
+    note = models.CharField(max_length=300, blank=True, default="")
+    updated_by = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["employee", "tax_year"], name="uniq_taxdeclaration_year"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(investment__gte=0)
+                & models.Q(other_income__gte=0)
+                & models.Q(tax_paid_elsewhere__gte=0),
+                name="chk_taxdeclaration_values",
+            ),
+        ]
+
+
+class BonusType(BaseModel):
+    """A bonus the company can pay in a run, such as an Eid bonus."""
+
+    class Calculation(models.TextChoices):
+        PERCENT_OF_BASIC = "percent_of_basic", "Percent of basic"
+        PERCENT_OF_GROSS = "percent_of_gross", "Percent of gross pay"
+        FIXED = "fixed", "Fixed amount"
+
+    name = models.CharField(max_length=100)
+    calculation = models.CharField(max_length=20, choices=Calculation.choices)
+    value = models.DecimalField(max_digits=12, decimal_places=2)
+    eligible_after_months = models.PositiveSmallIntegerField(default=0)
+    pro_rata = models.BooleanField(default=True)
+    taxable = models.BooleanField(default=True)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ("name", "id")
+        constraints = [
+            models.UniqueConstraint(Lower("name"), name="uniq_bonustype_name"),
+            models.CheckConstraint(
+                condition=models.Q(
+                    calculation__in=["percent_of_basic", "percent_of_gross", "fixed"]
+                )
+                & models.Q(value__gte=0),
+                name="chk_bonustype_values",
             ),
         ]
 
@@ -328,6 +455,8 @@ class PayrollRun(BaseModel):
     total_deductions = models.DecimalField(max_digits=16, decimal_places=2, default=0)
     total_net = models.DecimalField(max_digits=16, decimal_places=2, default=0)
     snapshot = models.JSONField(default=dict, blank=True)
+    # The bonus types this run pays (chosen before calculating); empty for runs made before.
+    bonus_type_ids = models.JSONField(default=list, blank=True)
     calculation_error = models.CharField(max_length=300, blank=True, default="")
     created_by = models.ForeignKey(
         "accounts.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
@@ -383,6 +512,9 @@ class RunLine(BaseModel):
     # Where each input came from and every value a higher-precedence source replaced (BR-52).
     inputs = models.JSONField(default=dict, blank=True)
     warnings = models.JSONField(default=list, blank=True)
+    # Statutory memory of the month: tax withheld and taxable income, fund contributions, and the
+    # information lines of the payslip (the company's fund part).
+    statutory = models.JSONField(default=dict, blank=True)
 
     class Meta:
         ordering = ("employee__first_name", "employee__last_name", "id")

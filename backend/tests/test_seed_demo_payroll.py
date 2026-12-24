@@ -18,10 +18,13 @@ from orgflow.modules.modules import services as module_services
 from orgflow.modules.modules.interface import current
 from orgflow.modules.payroll import runs
 from orgflow.modules.payroll.models import (
+    BonusType,
     EmployeeSalary,
     PayrollRun,
+    PayrollSettings,
     SalaryComponent,
     SalaryStructure,
+    TaxYear,
 )
 from orgflow.modules.people.models import Employee
 
@@ -141,3 +144,27 @@ def test_the_seed_runs_once_and_only_in_development(tmp_path: Path, settings: ob
     settings.ORGFLOW_ENV = "production"  # type: ignore[attr-defined]
     with pytest.raises(CommandError, match="development or test"):
         call_command("seed_demo_payroll")
+
+
+def test_the_statutory_defaults_are_off_and_inactive_so_the_demo_pay_is_unchanged(
+    tmp_path: Path,
+) -> None:
+    seeded(tmp_path)
+    s = PayrollSettings.objects.get(key="main")
+    assert not (s.tax_enabled or s.pf_enabled or s.gratuity_enabled)
+    year = TaxYear.objects.get()
+    assert year.label == "2026-27" and year.is_active is False
+    eid = BonusType.objects.get()
+    assert eid.name == "Eid-ul-Fitr bonus" and eid.is_active is False
+    assert (eid.calculation, eid.eligible_after_months, eid.pro_rata) == (
+        "percent_of_basic",
+        3,
+        True,
+    )
+    # the command is safe to run again and creates nothing a second time
+    out = StringIO()
+    call_command("payroll_statutory_defaults", stdout=out)
+    assert TaxYear.objects.count() == 1 and BonusType.objects.count() == 1
+    assert "left as it is" in out.getvalue()
+    call_command("payroll_statutory_defaults", mark_earnings_taxable=True, stdout=StringIO())
+    assert SalaryComponent.objects.filter(kind="earning", taxable=True).count() == 4

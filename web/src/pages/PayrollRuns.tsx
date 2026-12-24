@@ -20,6 +20,7 @@ import { ApiError, call } from "../api";
 import { ConfirmDialog, Modal } from "../components/Dialog";
 import { EmployeePicker, type PersonRef } from "../components/EmployeePicker";
 import { Figure, InputSources, RunStatus, Warnings } from "../components/PayrollBits";
+import { InfoLines, RunBonusNote, RunBonuses } from "../components/PayStatutory";
 import { Tabs } from "../components/Tabs";
 import { useToast } from "../components/Toast";
 import {
@@ -57,6 +58,7 @@ import {
   type PayAdjustment,
   type PayLine,
   type PayRun,
+  useBonusTypes,
 } from "../payrollData";
 import { formatDateTime } from "../format";
 import { useOrgZone } from "../attendanceData";
@@ -283,6 +285,7 @@ function LineDetail({ line, currency }: { line: PayLine; currency: string }) {
           </tfoot>
         </table>
       </TableWrap>
+      <InfoLines info={line.info} currency={currency} />
       <dl className="detail-list">
         <div className="detail-row">
           <dt>{t("payDays")}</dt>
@@ -785,11 +788,19 @@ export function PayrollRunPage() {
     },
   });
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["payroll"] });
+  const [bonusIds, setBonusIds] = useState<string[] | null>(null);
+  const bonusTypes = useBonusTypes(true, on && mayProcess);
   const calculate = useMutation({
-    mutationFn: () =>
-      call(payrollRunsCalculate({ path: { run_id: id } })).then((r) => as<PayRun>(r)),
+    mutationFn: (ids: string[] | null) =>
+      call(
+        payrollRunsCalculate({
+          path: { run_id: id },
+          ...(ids ? { body: { bonus_type_ids: ids } } : {}),
+        }),
+      ).then((r) => as<PayRun>(r)),
     onSuccess: (next) => {
       toast(next.status === "calculating" ? t("payCalculationQueued") : t("payCalculated"));
+      setBonusIds(null);
       void refresh();
     },
   });
@@ -844,7 +855,13 @@ export function PayrollRunPage() {
               icon={Calculator}
               busy={calculate.isPending || busy}
               disabled={busy}
-              onClick={() => calculate.mutate()}
+              onClick={() =>
+                calculate.mutate(
+                  (bonusTypes.data ?? []).some((b) => b.is_active)
+                    ? (bonusIds ?? data.bonus_type_ids ?? [])
+                    : null,
+                )
+              }
             >
               {data.status === "draft" ? t("payCalculate") : t("payRecalculate")}
             </Button>
@@ -901,6 +918,19 @@ export function PayrollRunPage() {
               : t("payNotPublished")}
         </Notice>
       ) : null}
+      {mayProcess && open ? (
+        <RunBonuses
+          chosen={bonusIds ?? data.bonus_type_ids ?? []}
+          onChange={setBonusIds}
+          disabled={busy || calculate.isPending}
+        />
+      ) : (
+        <RunBonusNote
+          names={(bonusTypes.data ?? [])
+            .filter((b) => (data.bonus_type_ids ?? []).includes(b.id))
+            .map((b) => b.name)}
+        />
+      )}
       {data.status === "calculated" || data.status === "finalized" ? (
         <div className="stat-row pay-stat-row">
           <Figure label={t("payPeople")} value={data.employee_count} />

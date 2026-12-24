@@ -17,12 +17,16 @@ Rules (docs/planning/phase-3-implementation-plan.md section 3):
   unpaid days takes more than the pro-rata basic.
 * Unpaid leave reduces salary: through a ``per_unpaid_day`` component, or, when the employee's
   lines have none, through the built-in "Unpaid leave" deduction at the daily rate.
-* No tax or statutory calculation (BR-57).
+* Statutory items (PO decision 2026-12-24, ``statutory.py``): bonuses, income tax and the
+  provident fund are added only when the snapshot carries their settings (``bonuses``, ``tax``,
+  ``pf``), so a run stored before they existed computes exactly as it did.
 """
 
 from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
+
+from orgflow.modules.payroll import statutory
 
 ZERO = Decimal("0.00")
 BASIC_CODE = "BASIC"
@@ -64,6 +68,10 @@ class Result:
     absent_days: Decimal = ZERO
     overtime_hours: Decimal = ZERO
     warnings: list[str] = field(default_factory=list)
+    # Lines shown on the payslip that are not paid or deducted (the company's fund part), and what
+    # later months need to remember (tax withheld, taxable income, fund contributions).
+    info: list[Item] = field(default_factory=list)
+    statutory: dict[str, Any] = field(default_factory=dict)
 
 
 def _span(employed: int, calendar: int) -> str:
@@ -149,6 +157,11 @@ def compute(snap: dict[str, Any]) -> Result:
     has_unpaid_component = False
     overtime_placed = False
     overtime_unpaid = False
+    tax_cfg = snap.get("tax")
+    tax_on = bool(tax_cfg and "year" in tax_cfg)
+    taxable_items: list[tuple[str, Decimal]] = []  # (component code, amount) of taxable earnings
+    reducers = ZERO  # unpaid leave and absence reduce the taxable income of the month
+    one_off = ZERO  # taxable income that does not repeat every month
     for line in sorted(snap.get("components", []), key=lambda c: (c["order"], c["code"])):
         calc, kind = line["calculation"], line["kind"]
         amount = D(line["amount"]) if line.get("amount") is not None else None
@@ -194,25 +207,47 @@ def compute(snap: dict[str, Any]) -> Result:
             continue
         item = Item(line["code"], line["name"], kind, value, basis)
         (earnings if kind == EARNING else deductions).append(item)
+        if calc == "per_overtime_hour" and kind == EARNING:
+            one_off += value
+        elif kind == EARNING and line.get("taxable"):
+            taxable_items.append((line["code"], value))
+        elif kind == DEDUCTION and calc in ("per_unpaid_day", "per_absent_day"):
+            reducers += value
     terms = snap.get("overtime")
     if terms is not None and not overtime_placed and not overtime_unpaid and overtime > 0:
         # No overtime component on this employee's lines: the built-in item.
         paid = overtime_pay(terms, overtime, basic)
         if paid is not None and paid[0] != 0:
             earnings.append(Item(terms["code"], terms["name"], EARNING, *paid))
+            one_off += paid[0]
         overtime_unpaid = paid is None
     if terms is not None and overtime_unpaid and overtime > 0:
         result.warnings.append("overtime_not_paid")
+    service = snap.get("service") or {}
+    for bonus in snap.get("bonuses") or []:
+        gross_now = sum((i.amount for i in earnings), ZERO)
+        given = statutory.bonus_amount(bonus, service, basic=basic, gross=gross_now)
+        if isinstance(given, str):
+            if given == "no_joining_date":
+                result.warnings.append("no_joining_date")
+            continue
+        if given[0] == 0:
+            continue
+        earnings.append(Item(statutory.BONUS_CODE, bonus["name"], EARNING, given[0], given[1]))
+        if bonus.get("taxable"):
+            one_off += given[0]
     if unpaid > 0 and not has_unpaid_component:
+        built_in = q2(daily_rate * unpaid)
         deductions.append(
             Item(
                 UNPAID_CODE,
                 "Unpaid leave",
                 DEDUCTION,
-                q2(daily_rate * unpaid),
+                built_in,
                 f"{unpaid.normalize():f} unpaid days x {money(q2(daily_rate))} (daily rate)",
             )
         )
+        reducers += built_in
     for adjustment in snap.get("adjustments", []):
         item = Item(
             adjustment["code"] or "ADJUSTMENT",
@@ -222,6 +257,73 @@ def compute(snap: dict[str, Any]) -> Result:
             "Adjustment" + (f": {adjustment['note']}" if adjustment.get("note") else ""),
         )
         (earnings if item.kind == EARNING else deductions).append(item)
+        if item.kind == EARNING and adjustment.get("taxable", True):
+            one_off += item.amount
+    share = Decimal(employed) / Decimal(calendar) if calendar else Decimal(0)
+    if tax_on:
+        rules = (tax_cfg or {}).get("exemptions") or {}
+        month_basic = q2(scaled_basic(basic, employed, calendar))
+        current = month_basic
+        run_rate = basic
+        for code, value in taxable_items:
+            rule = rules.get(code)
+            current += value - statutory.exempt_part(value, rule, month_basic, share)
+            full = value / share if share else value
+            run_rate += full - statutory.exempt_part(full, rule, basic, Decimal(1))
+        current = max(current - reducers, Decimal(0))
+        withheld, tax_basis, memory = statutory.withhold(
+            tax_cfg or {}, current=current, run_rate=max(run_rate, Decimal(0)), one_off=one_off
+        )
+        result.statutory["tax"] = memory
+        if withheld > 0:
+            deductions.append(
+                Item(statutory.TAX_CODE, "Income tax", DEDUCTION, withheld, tax_basis)
+            )
+    elif tax_cfg and tax_cfg.get("missing"):
+        result.warnings.append("no_tax_year")
+    pf_cfg = snap.get("pf")
+    if pf_cfg:
+        fund = statutory.provident_fund(
+            pf_cfg,
+            service,
+            basic=basic,
+            scaled_basic=q2(scaled_basic(basic, employed, calendar)),
+            share=share,
+        )
+        if fund["waiting"]:
+            if fund.get("unknown_date"):
+                result.warnings.append("no_joining_date")
+        else:
+            if fund["employee"] > 0:
+                deductions.append(
+                    Item(
+                        statutory.PF_EMPLOYEE_CODE,
+                        "Provident fund (employee)",
+                        DEDUCTION,
+                        fund["employee"],
+                        fund["employee_basis"],
+                    )
+                )
+            if fund["company"] > 0:
+                result.info.append(
+                    Item(
+                        statutory.PF_COMPANY_CODE,
+                        "Provident fund (company)",
+                        EARNING,
+                        fund["company"],
+                        fund["company_basis"],
+                    )
+                )
+            result.statutory["pf"] = {
+                "employee": str(fund["employee"]),
+                "company": str(fund["company"]),
+                "vested_percent": str(fund["vested_percent"]),
+            }
+    if result.info:
+        result.statutory["info"] = [
+            {"code": i.code, "name": i.name, "amount": str(i.amount), "basis": i.basis}
+            for i in result.info
+        ]
     result.items = [*earnings, *deductions]
     result.gross = sum((i.amount for i in earnings), ZERO)
     result.deductions = sum((i.amount for i in deductions), ZERO)

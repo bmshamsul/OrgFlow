@@ -134,9 +134,60 @@ Attendance inputs → month → the person.
 | G13 | As `owner` open Administration → Audit log, filter on Payroll | Entries "payroll_settings.update" and "overtime_rule.*" at security level; the amounts and multipliers show as hidden |
 | G14 | Android, as `accounts`: Me → Payroll → Overtime | The method, its rule in words and the positions are shown; nothing can be edited ("Change the method and the rules on the web."). A payslip item shows the same basis line as on the web |
 
+## H. Statutory items: income tax, provident fund, gratuity, bonuses (PO decision 2026-12-24, delivery A; sign in as `accounts` unless stated, web)
+
+Everything here is configured by HR in Settings → Payroll settings and **nothing is switched on by default**. The starting values are common
+Bangladesh figures and are all **to confirm** with the company's accountant (the screens say so). Formulas, as the system works them:
+
+- **Yearly tax** = slab tax on the projected yearly taxable income, minus the rebate, but at least the minimum tax when any tax is due.
+  Rebate = rebate % × the declared investment, at most (limit % × taxable income) and at most the limit amount, never more than the slab tax.
+- **Projected yearly taxable** = taxable income already paid this tax year (finalized runs) + this month's taxable pay + (this month's full-month
+  rate × the months left after this one) + one-off taxable pay of this month (overtime, taxable bonuses, adjustments) + other income declared.
+- **Tax this month** = (yearly tax − tax withheld so far − tax paid elsewhere) ÷ months left (this month included, to the end of the tax year or
+  the leaving month), never below zero. The "Income tax" deduction shows this arithmetic as its basis.
+- **Provident fund**: employee part (percent of basic or fixed) is a deduction; the company part is **information only** (not in gross, net or
+  deductions); both start after the waiting months of service; the company part vests by the schedule (years of service → %).
+- **Gratuity** = months of basic per completed year × completed years × current basic, once the minimum service is reached. Shown only, never paid.
+- **Bonus** = percent of basic, percent of gross pay (before adjustments) or fixed; eligible after N whole months of service; with pro rata the
+  amount × (months of service in the last 12 months ÷ 12).
+
+**Set-up for the test database (`orgflow_zoje`).** Run the migration `payroll.0006`, then once:
+`cd backend && ORGFLOW_ENV=development uv run python manage.py payroll_statutory_defaults --mark-earnings-taxable`. It adds an inactive tax year
+"2026-27" (Jul 2026 to Jun 2027, slabs 350,000 at 0%, then 5%, 10%, 15%, 20%, 25%; minimum tax 5,000; rebate 15% of investment, at most 3% of
+taxable income), an inactive "Eid-ul-Fitr bonus" (100% of basic, after 3 months, pro rata) and marks the earning components taxable. Income tax,
+the provident fund and gratuity stay **off**. The demo structure also has a "Provident fund" 10% deduction **component**: remove it from the
+structure before testing H5 so the fund is not deducted twice. Use a month with no finalized run.
+
+| # | Steps | Expected |
+|---|---|---|
+| H1 | Settings → Income tax | A notice says the values are to confirm. The switch "Withhold income tax from salaries" is off. The tax year 2026-27 is listed as inactive |
+| H2 | Open the tax year, set slabs to two bands: up to 350,000 at 0%, "and above" at 6%; minimum tax 0; rebate 0; make it active; Save. Open it again and read the example | The example reads "Yearly taxable BDT 600,000.00 → tax BDT 15,000.00 → monthly BDT 1,250.00". Change the example income to 350,000: tax 0.00; to 350,001: 0.06 |
+| H3 | Add a second tax year with dates that overlap the active one and make it active | Refused: only one tax year can be active at a time. Make the second one inactive and it saves. A start date that is not the first of a month, or an end date that is not the last day of a month, is refused with a message on the field |
+| H4 | Switch "Withhold income tax from salaries" on. Open the December run (or the newest month with no final run), Recalculate. Open Sohel Rana's line (`service.engineer`, E00016) | The run says "Out of date" after the switch. The line has an "Income tax" deduction. Its basis reads "Tax year 2026-27: projected yearly taxable X → tax Y / N months". Check: X = taxable pay of the month × N (no earlier finalized month), Y = (X − 350,000) × 6%, the deduction = Y ÷ N rounded to 2 decimals. Net = gross − all deductions |
+| H5 | Mark one component not taxable (Components → edit → untick Taxable) and Recalculate | X falls by that component's monthly amount × N; the tax falls accordingly. The basic salary is always taxable |
+| H6 | In the tax year add an exempt part: House rent, yearly amount 120,000. Recalculate | Taxable pay falls by the exempt part (the smaller of the house rent paid, 120,000 ÷ 12 = 10,000 and any percent limit you set); the tax falls |
+| H7 | Open Sohel's Pay tab. In "Tax declaration" choose 2026-27, investment 100,000, other income 50,000, tax already paid elsewhere 2,000, Save. Recalculate | "Declaration saved". The tax basis now includes the other income in X, the rebate lowers the yearly tax (15% of 100,000, at most 3% of taxable income, at most the slab tax) and "already paid 2,000.00" appears in the basis. The declaration form is not offered to `hr.head` (no settings right) |
+| H8 | As `owner` finalize the run (the person who calculated it cannot). Create and calculate the next month | The next month's basis counts the finalized month: its taxable pay is added to X and the tax already withheld is subtracted before dividing by the months left. A new joiner (no earlier months) is taxed only on what they earn in the year |
+| H9 | Make the tax year inactive and Recalculate | No "Income tax" line for anyone; the line warns "No active tax year covers this month". A finalized run and its payslips never change when settings change |
+| H10 | Settings → Provident fund. Switch it on: employee 10% of basic, company fixed 2,500, joins after 12 months, vesting 3 years → 50%, 5 years → 75%. Save, Recalculate | A person with 12 or more months of service has "Provident fund (employee)" (10% of basic) as a deduction and, on the payslip page and the PDF under "Employer contributions (not paid out)", "Provident fund (company)" 2,500.00 with the vested percent. Gross, net and total deductions do **not** include the company part. A person with fewer months has neither line |
+| H11 | Finalize, publish, then sign in as that person and open My payslips; sign in as `accounts` and open the person's Pay tab | "Provident fund balance" shows the person's contributions, the company's, the balance, the vested percent of the company part and "Yours today" (their own part plus the vested company part). A colleague sees no balance for this person; `finance` gets "not found" |
+| H12 | Settings → Gratuity. Switch on, 1 month of basic per year, minimum 5 years. Open the accrual list | Each person shows completed years of service. With 5 or more years: amount = years × current basic × 1; with 4 years 11 months: "Eligible on <date>", amount 0.00. A person with no joining date shows "No joining date". The Pay tab of an employee shows the same figures |
+| H13 | Settings → Bonuses. Edit "Eid-ul-Fitr bonus": active, 100% of basic, eligible after 3 months, pro rata, taxable. Open an open run: the card "Bonuses in this run" lists it. Tick it and Calculate | Each person with 3 or more months of service has a "Eid-ul-Fitr bonus" earning line: 100% of basic × (months of service in the last 12 ÷ 12), basis "100% of basic 48,000.00 x 12/12 months" for a full year. Gross rises by the bonus. A person with under 3 months gets none. Untick it and Calculate again: the lines go. The choice is kept when you calculate again |
+| H14 | Change the bonus to "Percent of gross pay" 10, then to fixed 5,000 without pro rata; Calculate each time | 10% of gross pay before adjustments; then exactly 5,000.00 for everyone eligible. A taxable bonus raises that month's income tax (it counts once, not twelve times); an untaxable bonus does not |
+| H15 | Try to delete the bonus type after a run used it; try to delete a tax year that has declarations | Both refused with a message to make them inactive instead |
+| H16 | Add a component with code INCOME_TAX, PF_EMP, PF_CO or BONUS | Refused: the code is reserved |
+| H17 | Sign in as `admin`, `hr.head`, `finance` and `service.engineer`; open /payroll/settings (tabs Income tax, Provident fund, Gratuity, Bonuses) and call the same pages | "Page not found" for all four; the API answers 403/404. Only `accounts` and `owner` see the tabs |
+| H18 | As `owner` open Administration → Audit log, filter on Payroll | Entries payroll_statutory.update, tax_year.*, bonus_type.*, tax_declaration.save and payroll_run.bonuses at security level; rates, slabs, limits, amounts and notes show as hidden |
+| H19 | Android, as `accounts`: Me → Payroll → "Tax, provident fund and bonuses". Open a payslip with a company fund part | The tax years, the fund settings, gratuity and bonus types are shown read only ("Change these on the web."). The payslip has a section "Employer contributions (not paid out)" apart from earnings and deductions; the Income tax and bonus lines show with their basis |
+| H20 | Company overview (Reports) as `owner` | Payroll cost totals only; no individual tax, fund or bonus amount appears |
+
+**After the PO confirms the real values**, edit them in Settings; nothing else changes. A tax year, bonus type or fund setting changed while a run is
+open marks the run "Out of date" until it is calculated again.
+
 ## Known limits (not bugs)
 
 - Payslips use a plain built-in PDF layout (a nicer layout needs a PDF library, open question DR-17).
-- No tax calculation (agreed).
+- Income tax, provident fund, gratuity and bonuses are HR-configured and off by default (section H); gratuity is shown, not paid out
+  (the payout comes with final settlement), the fund has no withdrawal, and the confirmation date is not used (the joining date is).
 - Absent days and overtime from the Attendance module, and splitting a mid-month salary change by days,
   wait for the PO's decision.

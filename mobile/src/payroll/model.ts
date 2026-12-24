@@ -43,6 +43,8 @@ export type Payslip = {
   file_id: string | null;
   days: Days;
   items: Item[];
+  /** Lines shown for information only (the company's part of the provident fund). */
+  info?: Item[];
 };
 
 export type RunStatus = "draft" | "calculating" | "calculated" | "finalized";
@@ -365,6 +367,8 @@ const WARNINGS = [
   "month_not_finished",
   "no_attendance_records",
   "overtime_not_paid",
+  "no_tax_year",
+  "no_joining_date",
 ];
 
 /** A sentence for a warning code the calculation recorded ("no_amount:HRENT" names a component). */
@@ -392,3 +396,32 @@ export function calculationLabel(calculation: string): string {
     ? t(`payCalc.${calculation}` as MessageKey)
     : calculation;
 }
+
+export type PfPart = { mode: "percent" | "fixed"; value: string };
+export type Statutory = {
+  tax_enabled: boolean;
+  pf: {
+    enabled: boolean;
+    employee: PfPart;
+    company: PfPart;
+    eligible_months: number;
+    vesting: { years: number; percent: string | number }[];
+  };
+  gratuity: { enabled: boolean; months_per_year: string; min_years: number };
+};
+export type TaxYear = {
+  id: string;
+  label: string;
+  start_date: string;
+  end_date: string;
+  is_active: boolean;
+  slabs: { up_to: string | null; rate: string }[];
+};
+export type BonusType = {
+  id: string;
+  name: string;
+  calculation: "percent_of_basic" | "percent_of_gross" | "fixed";
+  value: string;
+  eligible_after_months: number;
+  is_active: boolean;
+};

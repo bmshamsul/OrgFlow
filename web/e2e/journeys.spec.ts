@@ -2479,6 +2479,139 @@ test("the payslips are published and the employee downloads hers", async ({
   await junior.context().close();
 });
 
+// --- Payroll: income tax and a bonus (statutory delivery A) -------------------------------------
+// The month before the one above is run again with income tax and a bonus type switched on. The
+// tax year has two slabs (nothing up to 100,000, then 6%), so the expected figures are worked out
+// here the way the server does: projected yearly taxable = 84,000 regular pay x the months left +
+// the 30,000 bonus (50% of the 60,000 basic), tax = (projected - 100,000) x 6%, divided by the
+// months left and rounded half up.
+
+const statMonth = (() => {
+  const d = new Date();
+  d.setDate(1);
+  d.setMonth(d.getMonth() - 2);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+})();
+const statTitle = new Intl.DateTimeFormat("en", {
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+}).format(new Date(Date.UTC(Number(statMonth.slice(0, 4)), Number(statMonth.slice(5)) - 1, 1)));
+const statLeft = 12 - Number(statMonth.slice(5)) + 1;
+const statCents = (84000 * statLeft + 30000 - 100000) * 6; // yearly tax in cents
+const statMonthly = Math.floor((2 * statCents + statLeft) / (2 * statLeft)); // half up
+const money = (cents: number) =>
+  (cents / 100).toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+let statRunUrl = "";
+
+test("income tax and a bonus are set up, a run pays them and the payslip shows them", async ({
+  browser,
+  problems,
+}) => {
+  const page = await signedInPage(browser, OPERATOR, problems);
+  await page.goto("/payroll/settings?tab=tax");
+  await expect(page.getByRole("heading", { name: "Payroll settings", level: 1 })).toBeVisible();
+  await expect(page.getByText(/to confirm/).first()).toBeVisible();
+  await expect(page.getByText("No tax year yet")).toBeVisible();
+  await expectAccessible(page);
+  // The switch follows what the server saved, so it is clicked, not "checked".
+  await page.getByRole("switch", { name: "Withhold income tax from salaries" }).click();
+  await expect(page.getByText(/Open payroll runs need to be calculated again/)).toBeVisible();
+
+  await page.getByRole("button", { name: "Add tax year" }).first().click();
+  const year = page.getByRole("dialog");
+  await year.getByLabel("Label", { exact: true }).fill(`T${run}`);
+  await year.getByLabel("First day").fill(`${statMonth.slice(0, 4)}-01-01`);
+  await year.getByLabel("Last day").fill(`${statMonth.slice(0, 4)}-12-31`);
+  await year.getByLabel("Up to", { exact: true }).first().fill("100000");
+  await year.getByLabel("Rate (%)").nth(1).fill("6");
+  await expect(year.getByTestId("tax-example")).toContainText("600,000.00");
+  await expect(year.getByTestId("tax-example")).toContainText("30,000.00");
+  await expect(year.getByTestId("tax-example")).toContainText("2,500.00");
+  await expectAccessible(page);
+  await year.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Tax year saved.")).toBeVisible();
+  await expect(page.getByRole("cell", { name: `T${run}`, exact: true })).toBeVisible();
+
+  await page.getByRole("tab", { name: "Bonuses", exact: true }).click();
+  await page.getByRole("button", { name: "Add bonus type" }).first().click();
+  const bonus = page.getByRole("dialog");
+  await bonus.getByLabel("Name", { exact: true }).fill(`Festival ${run}`);
+  await bonus.getByLabel("Percent or amount").fill("50");
+  await bonus.getByLabel(/Pro rata/).uncheck();
+  await expectAccessible(page);
+  await bonus.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Bonus type saved.")).toBeVisible();
+  await expect(page.getByRole("cell", { name: `Festival ${run}`, exact: true })).toBeVisible();
+  await expect(page.getByText("50% of basic")).toBeVisible();
+
+  // The run of the month: choose the bonus, calculate.
+  await goTo(page, "Payroll runs");
+  await page.getByRole("button", { name: "Start a run" }).first().click();
+  const start = page.getByRole("dialog");
+  await start.getByLabel("Month", { exact: true }).selectOption(statMonth);
+  await start.getByRole("button", { name: "Start a run" }).click();
+  await expect(
+    page.getByRole("heading", { name: `Payroll run for ${statTitle}`, level: 1 }),
+  ).toBeVisible();
+  statRunUrl = new URL(page.url()).pathname;
+  await expect(page.getByRole("heading", { name: "Bonuses in this run" })).toBeVisible();
+  await page.getByRole("checkbox", { name: `Festival ${run}` }).check();
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Calculate", exact: true }).click();
+  await expect(page.getByText("Run calculated")).toBeVisible();
+  // 60,000 basic + 24,000 house rent + the 30,000 bonus.
+  await expect(page.getByRole("row", { name: new RegExp(payA.name) })).toContainText("114,000.00");
+  await page.getByRole("button", { name: `Details of ${payA.name}` }).click();
+  const details = page.getByRole("dialog");
+  await expect(details.getByRole("cell", { name: `Festival ${run}`, exact: true })).toBeVisible();
+  await expect(details.getByText("50% of basic 60,000.00")).toBeVisible();
+  await expect(details.getByText(/Tax year T.*: projected yearly taxable/)).toBeVisible();
+  await expect(
+    details.getByRole("cell", { name: new RegExp(`${money(statMonthly)}$`) }).first(),
+  ).toBeVisible();
+  await expectAccessible(page);
+  await details.getByRole("button", { name: "Close" }).click();
+  await page.context().close();
+
+  const finalizer = await signedInPage(browser, OWNER, problems);
+  await finalizer.goto(statRunUrl);
+  await finalizer.getByRole("button", { name: "Finalize run" }).click();
+  await finalizer.getByRole("dialog").getByRole("button", { name: "Finalize run" }).click();
+  await expect(finalizer.getByText("Run finalized")).toBeVisible();
+  await finalizer.context().close();
+
+  const publisher = await signedInPage(browser, OPERATOR, problems);
+  await publisher.goto(statRunUrl);
+  await publisher.getByRole("button", { name: "Publish payslips" }).click();
+  runQueuedJobs();
+  await expect(publisher.getByText(/All 2 payslips are published/)).toBeVisible({
+    timeout: 20_000,
+  });
+  // Put the switch back: later journeys expect that no tax is withheld.
+  await publisher.goto("/payroll/settings?tab=tax");
+  await publisher.getByRole("switch", { name: "Withhold income tax from salaries" }).click();
+  await expect(publisher.getByText(/Open payroll runs need to be calculated again/)).toBeVisible();
+  await publisher.context().close();
+
+  const employee = await signedInPage(browser, EMPLOYEE, problems);
+  await goTo(employee, "My payslips");
+  await employee.getByRole("link", { name: statTitle }).click();
+  await expect(
+    employee.getByRole("heading", { name: `Payslip for ${statTitle}`, level: 1 }),
+  ).toBeVisible();
+  await expect(employee.getByRole("cell", { name: `Festival ${run}`, exact: true })).toBeVisible();
+  // The tax of the run and the older "Income tax" component both read "Income tax".
+  await expect(employee.getByRole("cell", { name: "Income tax", exact: true })).toHaveCount(2);
+  await expect(employee.getByText(/Tax year T.*: projected yearly taxable/)).toBeVisible();
+  await expect(
+    employee.getByRole("cell", { name: new RegExp(`${money(statMonthly)}$`) }).first(),
+  ).toBeVisible();
+  await expect(employee.getByText("114,000.00").first()).toBeVisible();
+  await expectAccessible(employee);
+  await employee.context().close();
+});
+
 test("payroll pages fit a phone-sized screen and keep their contrast in dark mode", async ({
   browser,
   problems,
