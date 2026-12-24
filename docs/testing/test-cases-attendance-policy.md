@@ -1,7 +1,7 @@
 # Test cases: attendance rules, day outcomes and explanations (delivery 1)
 
 PO decisions of 2026-12-24 10:05 and 10:23 (`docs/planning/decision-register.md`). This delivery covers the **rules**, how a day is
-**classified**, and **explanations**. It does not change pay: Payroll receives the new counts and ignores them until delivery 2.
+**classified**, and **explanations**. It does not change pay by itself: Payroll receives the counts (`late_count`, `half_days`, `absent_unapproved_days`) and applies them only through the company's own rules, which are off by default (delivery 2, test cases section J of `test-cases-phase-3-payroll.md`, Settings → Payroll → Attendance effects).
 
 Accounts are the ZOJE demo accounts in `docs/testing/test-accounts.md` (all `@zoje.test`, passwords in the PO's environment file).
 Time zone Asia/Dhaka, weekly off Friday and Saturday, default shift **General 09:00 to 18:00**.

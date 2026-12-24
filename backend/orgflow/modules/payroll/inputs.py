@@ -27,7 +27,15 @@ from orgflow.modules.people.interface import employees as people_employees
 MODULE = "payroll"
 RUNS = "payroll.runs"
 SOURCES = ("manual", "import", "attendance")
-FIELDS = ("present_days", "absent_days", "unpaid_leave_days", "overtime_hours", "late_count")
+FIELDS = (
+    "present_days",
+    "absent_days",
+    "unpaid_leave_days",
+    "overtime_hours",
+    "late_count",
+    "half_days",
+    "absent_unapproved_days",
+)
 MAX_ROWS = 500
 MAX_DAYS = Decimal("9999.99")
 
@@ -120,7 +128,14 @@ def system_values(
     unpaid, used_l = providers.unpaid_leave_days(employee_ids, start, end)
     merged: dict[Any, dict[str, Any]] = {}
     for employee_id, values in attendance.items():
-        for name in ("present_days", "absent_days", "overtime_hours", "late_count"):
+        for name in (
+            "present_days",
+            "absent_days",
+            "overtime_hours",
+            "late_count",
+            "half_days",
+            "absent_unapproved_days",
+        ):
             if values.get(name) is not None:
                 merged.setdefault(employee_id, {})[name] = field_value(name, values[name], name)
     for employee_id, days in unpaid.items():

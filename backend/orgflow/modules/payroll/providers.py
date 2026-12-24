@@ -6,9 +6,9 @@ whose module and feature are enabled. With none enabled payroll still works, fro
 and imports. This is the same pattern as the approvals availability providers.
 
 * attendance source: ``provider(employee_ids, start, end)`` -> ``{employee_id: {field: value}}``
-  with any of ``present_days``, ``absent_days``, ``overtime_hours``, ``late_count`` (Payroll
-  also accepts ``half_days``, ``absent_unapproved_days`` and ``policy_absent_days`` and ignores
-  them until the pay effects are decided).
+  with any of ``present_days``, ``absent_days``, ``overtime_hours``, ``late_count``,
+  ``half_days`` and ``absent_unapproved_days`` (the attendance effects on pay use the last three;
+  ``policy_absent_days`` is accepted and ignored).
 * unpaid leave source: ``provider(employee_ids, start, end)`` -> ``{employee_id: days}``.
 * holiday source: ``provider(start, end)`` -> the holiday dates between the two dates.
 """

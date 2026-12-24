@@ -872,7 +872,13 @@ def test_the_taxable_bonus_raises_the_tax_of_the_month(pw: PayWorld) -> None:
     taxable_world(pw)
     plain_run = pw.new_run()
     bonus = statutory_config.create_bonus_type(
-        {"name": "Festival", "calculation": "fixed", "value": "50000", "pro_rata": False}
+        {
+            "name": "Festival",
+            "calculation": "fixed",
+            "value": "50000",
+            "pro_rata": False,
+            "taxable": True,  # a new bonus type is not taxable unless HR says so
+        }
     )
     runs.request_calculation(plain_run.pk, bonus_type_ids=[str(bonus.pk)])
     assert pw.items(plain_run, "dina")["BONUS"] == D("50000.00")

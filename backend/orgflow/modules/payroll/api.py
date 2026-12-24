@@ -54,6 +54,7 @@ from orgflow.modules.organization.interface import branch as find_branch
 from orgflow.modules.organization.interface import department as find_department
 from orgflow.modules.organization.interface import organization_today, subtree_ids
 from orgflow.modules.payroll import (
+    attendance_pay,
     config,
     importing,
     inputs,
@@ -170,6 +171,25 @@ _PayrollSettingsWrite = _shape(
     overtime_hours_per_month=serializers.IntegerField(required=False),
     overtime_multiplier=serializers.CharField(required=False),
     overtime_rate=serializers.CharField(required=False),
+)
+_AttendanceEffects = _shape(
+    "PayrollAttendanceEffects",
+    day=_Obj,
+    late=_Obj,
+    half_day=_Obj,
+    absence=_Obj,
+    pf_after_deductions=serializers.BooleanField(),
+    gratuity_reduces=serializers.BooleanField(),
+    from_leave=_Obj,
+)
+_AttendanceEffectsWrite = _shape(
+    "PayrollAttendanceEffectsWrite",
+    day=serializers.DictField(required=False),
+    late=serializers.DictField(required=False),
+    half_day=serializers.DictField(required=False),
+    absence=serializers.DictField(required=False),
+    pf_after_deductions=serializers.BooleanField(required=False),
+    gratuity_reduces=serializers.BooleanField(required=False),
 )
 _Structure = _shape(
     "PayrollStructure",
@@ -500,6 +520,7 @@ _Gratuity = _shape(
     months_per_year=_money(),
     min_years=serializers.IntegerField(),
     eligible_on=serializers.DateField(allow_null=True),
+    absence_days=serializers.IntegerField(),
 )
 _GratuityRow = _shape("PayrollGratuityRow", employee=_Obj, gratuity=_Gratuity)
 _Calculate = _shape(
@@ -1199,6 +1220,31 @@ class StatutorySettingsView(_Structures):
         return Response(plain(statutory_body(updated)))
 
 
+class AttendanceEffectsView(_Structures):
+    """What lateness, half days and unapproved absence cost in pay (all off by default)."""
+
+    access = {"GET": AUTHENTICATED, "PUT": RequiresPermission(COMPONENT_MANAGE)}
+
+    @extend_schema(
+        operation_id="payrollAttendanceEffectsGet",
+        summary="Attendance effects on pay",
+        responses={200: _AttendanceEffects, 403: error_response("PERMISSION_DENIED")},
+    )
+    def get(self, request: Request) -> Response:
+        _any_scope(request, COMPONENT_MANAGE, STRUCTURE_MANAGE, SALARY_MANAGE, RUN_PROCESS)
+        return Response(plain(attendance_pay.body(attendance_pay.get_settings())))
+
+    @extend_schema(
+        operation_id="payrollAttendanceEffectsUpdate",
+        summary="Change the attendance effects on pay",
+        request=_AttendanceEffectsWrite,
+        responses={200: _AttendanceEffects, 400: error_response("VALIDATION_ERROR")},
+    )
+    def put(self, request: Request) -> Response:
+        updated = attendance_pay.update(body(request), actor=actor(request))
+        return Response(plain(attendance_pay.body(updated)))
+
+
 class TaxYearListView(_Structures):
     access = {"GET": AUTHENTICATED, "POST": RequiresPermission(COMPONENT_MANAGE)}
 
@@ -1404,7 +1450,10 @@ class EmployeeGratuityView(_Runs):
         employee = _employee_in_scope(scope(request, RUN_VIEW), employee_id)
         today = organization_today()
         basic = statutory_config.current_basics([employee.pk], today).get(employee.pk)
-        return Response(plain(statutory_config.gratuity_of(employee, basic, today)))
+        absences = statutory_config.gratuity_absences([employee.pk]).get(employee.pk, 0)
+        return Response(
+            plain(statutory_config.gratuity_of(employee, basic, today, absence_days=absences))
+        )
 
 
 class GratuityReportView(_Runs):
@@ -1440,15 +1489,19 @@ class GratuityReportView(_Runs):
         )
         today = organization_today()
         basics: dict[Any, Decimal] = {}
+        absences: dict[Any, int] = {}
 
         def prepare(rows: list[Any]) -> None:
             basics.update(statutory_config.current_basics([r.pk for r in rows], today))
+            absences.update(statutory_config.gratuity_absences([r.pk for r in rows]))
 
         def serialize(e: Any) -> Any:
             return plain(
                 {
                     "employee": _employee_summary(e),
-                    "gratuity": statutory_config.gratuity_of(e, basics.get(e.pk), today),
+                    "gratuity": statutory_config.gratuity_of(
+                        e, basics.get(e.pk), today, absence_days=absences.get(e.pk, 0)
+                    ),
                 }
             )
 

@@ -4,6 +4,7 @@ import {
   payrollComponentsList,
   payrollBonusTypesList,
   payrollSettingsGet,
+  payrollAttendanceEffectsGet,
   payrollStatutoryGet,
   payrollStructuresList,
   payrollTaxYearsList,
@@ -150,6 +151,8 @@ export const INPUT_FIELDS = [
   "unpaid_leave_days",
   "overtime_hours",
   "late_count",
+  "half_days",
+  "absent_unapproved_days",
 ] as const;
 export type InputField = (typeof INPUT_FIELDS)[number];
 export type PayInputRow = {
@@ -488,6 +491,82 @@ export type GratuityInfo = {
   min_years: number;
   eligible_on: string | null;
 };
+
+export type AttendanceEffects = {
+  day: { basis: "basic" | "gross"; divisor: "calendar" | "working" | "fixed"; fixed_days: number };
+  late: {
+    method: "off" | "every_n" | "per_late";
+    free: number;
+    every_n: number;
+    leftover: "carry" | "drop";
+    amount: string;
+  };
+  half_day: { enabled: boolean };
+  absence: { enabled: boolean };
+  pf_after_deductions: boolean;
+  gratuity_reduces: boolean;
+  from_leave: { built: boolean; reason: string };
+};
+
+export function useAttendanceEffects(enabled = true) {
+  return useQuery({
+    enabled,
+    queryKey: ["payroll", "attendance-effects"],
+    queryFn: () => call(payrollAttendanceEffectsGet()).then((row) => as<AttendanceEffects>(row)),
+    retry: false,
+  });
+}
+
+const attCents = (value: string): bigint | null => {
+  const m = /^\s*(\d+)(?:\.(\d{1,2}))?\s*$/.exec(value.replace(/,/g, ""));
+  return m ? BigInt(m[1]!) * 100n + BigInt((m[2] ?? "").padEnd(2, "0") || "0") : null;
+};
+const attMoney = (cents: bigint): string => {
+  const whole = cents / 100n;
+  const rest = (cents % 100n).toString().padStart(2, "0");
+  return `${whole.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${rest}`;
+};
+
+/** The settings page's live example, with the server's arithmetic (integer cents, half up):
+ * one day's pay and what ``lates`` lates cost (``carryIn`` lates came from last month).
+ * ``null`` when the salary is not a usable number. */
+export function attendanceExample(
+  a: AttendanceEffects,
+  salary: string,
+  lates: number,
+  carryIn = 0,
+): { days: number; day: string; late: string | null; carried: number; late_amount: string } | null {
+  const base = attCents(salary);
+  if (base === null) return null;
+  const days = a.day.divisor === "fixed" ? a.day.fixed_days : a.day.divisor === "working" ? 26 : 30;
+  if (days < 1) return null;
+  const d = BigInt(days);
+  const day = (2n * base + d) / (2n * d);
+  const counted = Math.max(lates - a.late.free, 0);
+  if (a.late.method === "per_late") {
+    const each = attCents(a.late.amount);
+    return {
+      days,
+      day: attMoney(day),
+      late: each === null ? null : attMoney(each * BigInt(counted)),
+      carried: 0,
+      late_amount: attMoney(each ?? 0n),
+    };
+  }
+  if (a.late.method !== "every_n") {
+    return { days, day: attMoney(day), late: null, carried: 0, late_amount: "0.00" };
+  }
+  const total = counted + carryIn;
+  const full = Math.floor(total / a.late.every_n);
+  const left = total % a.late.every_n;
+  return {
+    days,
+    day: attMoney(day),
+    late: attMoney(day * BigInt(full)),
+    carried: a.late.leftover === "carry" ? left : 0,
+    late_amount: "0.00",
+  };
+}
 
 export function useStatutory(enabled = true) {
   return useQuery({

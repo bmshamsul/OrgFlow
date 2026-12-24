@@ -357,6 +357,15 @@ export default function Profile() {
             {payroll.viewSetup ? (
               <ListRow
                 icon={Layers}
+                title={t("payAttendanceEffects")}
+                subtitle={t("payAttendanceEffectsHint")}
+                onPress={() => router.push("/payroll/attendance-effects")}
+                testID="open-payroll-attendance-effects"
+              />
+            ) : null}
+            {payroll.viewSetup ? (
+              <ListRow
+                icon={Layers}
                 title={t("payStructures")}
                 subtitle={t("payStructuresHint")}
                 onPress={() => router.push("/payroll/structures")}

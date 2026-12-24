@@ -20,7 +20,14 @@ from orgflow.modules.audit.interface import SYSTEM_ACTOR, Actor, record
 from orgflow.modules.jobs.interface import enqueue, has_open_job
 from orgflow.modules.modules.interface import requires_module
 from orgflow.modules.organization.interface import get_organization
-from orgflow.modules.payroll import calc, inputs, overtime, statutory, statutory_config
+from orgflow.modules.payroll import (
+    attendance_pay,
+    calc,
+    inputs,
+    overtime,
+    statutory,
+    statutory_config,
+)
 from orgflow.modules.payroll.config import (
     bad,
     get_component,
@@ -265,6 +272,10 @@ def build_snapshot(run: PayrollRun) -> dict[str, Any]:
     stat_policy = statutory_config.load_run_policy(
         period.year, period.month, ids, run.bonus_type_ids or []
     )
+    att_rules = attendance_pay.policy(overtime.get_settings())
+    carry = (
+        attendance_pay.carried_in(att_rules, period.year, period.month, ids) if att_rules else {}
+    )
     snapshot_employees: dict[str, Any] = {}
     skipped: list[dict[str, Any]] = []
     for employee in people:
@@ -372,6 +383,11 @@ def build_snapshot(run: PayrollRun) -> dict[str, Any]:
                 employee.joined_on, employee.left_on, cal.start, cal.end
             ),
             **_statutory_terms(stat_policy, employee, period.year, period.month),
+            **(
+                {"attendance": {**att_rules, "carry_in": carry.get(employee.pk, 0)}}
+                if att_rules
+                else {}
+            ),
             "inputs": {name: str(value) for name, value in values.items()},
             "sources": sources,
             "overrides": overrides,

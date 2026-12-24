@@ -21,7 +21,7 @@ from django.db import IntegrityError, transaction
 from orgflow.common.errors import Conflict, DependencyViolation, NotFound
 from orgflow.modules.audit.interface import SYSTEM_ACTOR, Actor, record
 from orgflow.modules.modules.interface import requires_module
-from orgflow.modules.payroll import overtime, statutory
+from orgflow.modules.payroll import attendance_pay, overtime, statutory
 from orgflow.modules.payroll.config import bad, mark_stale, money, parse_date, text, unknown_fields
 from orgflow.modules.payroll.models import (
     BonusType,
@@ -905,21 +905,38 @@ def pf_ledger(employee: Any, today: dt.date) -> dict[str, Any]:
     }
 
 
-def gratuity_of(employee: Any, basic: Decimal | None, today: dt.date) -> dict[str, Any]:
-    """The gratuity accrued by one employee today (no payout is made)."""
+def gratuity_of(
+    employee: Any, basic: Decimal | None, today: dt.date, *, absence_days: int = 0
+) -> dict[str, Any]:
+    """The gratuity accrued by one employee today (no payout is made). With the company option on,
+    ``absence_days`` (unapproved absence in finalized runs) are taken off the service day by day."""
     s = overtime.get_settings()
-    service = statutory.service_of(
-        employee.joined_on, employee.left_on, today.replace(day=1), today
-    )
+    joined = employee.joined_on
+    if s.att_gratuity_reduce:
+        joined = attendance_pay.shifted_start(joined, absence_days)
+    service = statutory.service_of(joined, employee.left_on, today.replace(day=1), today)
     result = statutory.gratuity(gratuity_policy(s), service["months_total"], basic)
     eligible_on: dt.date | None = None
-    if employee.joined_on is not None:
+    if joined is not None:
         years = max(s.gratuity_min_years, 1)
         try:
-            eligible_on = employee.joined_on.replace(year=employee.joined_on.year + years)
+            eligible_on = joined.replace(year=joined.year + years)
         except ValueError:  # 29 February
-            eligible_on = employee.joined_on.replace(year=employee.joined_on.year + years, day=28)
-    return {**result, "enabled": s.gratuity_enabled, "basic": basic, "eligible_on": eligible_on}
+            eligible_on = joined.replace(year=joined.year + years, day=28)
+    return {
+        **result,
+        "enabled": s.gratuity_enabled,
+        "basic": basic,
+        "eligible_on": eligible_on,
+        "absence_days": absence_days if s.att_gratuity_reduce else 0,
+    }
+
+
+def gratuity_absences(employee_ids: Iterable[Any]) -> dict[Any, int]:
+    """Unapproved absence days per employee when the company option is on, else nothing."""
+    if not overtime.get_settings().att_gratuity_reduce:
+        return {}
+    return attendance_pay.absence_days(employee_ids)
 
 
 def current_basics(employee_ids: Iterable[Any], today: dt.date) -> dict[Any, Decimal]:

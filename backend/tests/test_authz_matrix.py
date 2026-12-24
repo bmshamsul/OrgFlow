@@ -1407,6 +1407,18 @@ MATRIX: dict[tuple[str, str], Spec] = {
         data=lambda c, i: {"gratuity": {"min_years": 6}},
         writes=True,
     ),
+    ("GET", "api/v1/payroll/settings/attendance-effects"): Spec(
+        "org",
+        "payroll.component.manage",
+        path=lambda c, i: V + "payroll/settings/attendance-effects",
+    ),
+    ("PUT", "api/v1/payroll/settings/attendance-effects"): Spec(
+        "org",
+        "payroll.component.manage",
+        path=lambda c, i: V + "payroll/settings/attendance-effects",
+        data=lambda c, i: {"late": {"free": 1}},
+        writes=True,
+    ),
     ("GET", "api/v1/payroll/tax-years"): Spec(
         "org", "payroll.component.manage", path=lambda c, i: V + "payroll/tax-years"
     ),

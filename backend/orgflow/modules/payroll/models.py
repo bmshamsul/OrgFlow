@@ -263,9 +263,56 @@ class PayrollSettings(BaseModel):
     gratuity_months_per_year = models.DecimalField(max_digits=5, decimal_places=2, default="1.00")
     gratuity_min_years = models.PositiveSmallIntegerField(default=5)
 
+    # Attendance effects on pay (PO decisions 2026-12-24 10:05, 10:23, 20:21). Everything is off
+    # until HR turns it on. ``att_*`` fields are read by ``attendance_pay.py``.
+    class DayBasis(models.TextChoices):
+        BASIC = "basic", "Basic salary"
+        GROSS = "gross", "Gross salary"
+
+    class DayDivisor(models.TextChoices):
+        CALENDAR = "calendar", "Days in the month"
+        WORKING = "working", "Working days of the month"
+        FIXED = "fixed", "A fixed number of days"
+
+    class LateMethod(models.TextChoices):
+        OFF = "off", "No pay effect"
+        EVERY_N = "every_n", "Every N lates cost one day's pay"
+        PER_LATE = "per_late", "A fixed amount per late"
+
+    class LateLeftover(models.TextChoices):
+        CARRY = "carry", "Carry to next month"
+        DROP = "drop", "Drop"
+
+    att_day_basis = models.CharField(max_length=5, choices=DayBasis.choices, default="basic")
+    att_day_divisor = models.CharField(max_length=8, choices=DayDivisor.choices, default="fixed")
+    att_day_divisor_fixed = models.PositiveSmallIntegerField(default=30)
+    att_late_method = models.CharField(max_length=8, choices=LateMethod.choices, default="off")
+    att_late_free = models.PositiveSmallIntegerField(default=0)
+    att_late_every_n = models.PositiveSmallIntegerField(default=3)
+    att_late_leftover = models.CharField(
+        max_length=5, choices=LateLeftover.choices, default="carry"
+    )
+    att_late_amount = models.DecimalField(max_digits=12, decimal_places=2, default="0.00")
+    att_half_day_enabled = models.BooleanField(default=False)
+    att_absence_enabled = models.BooleanField(default=False)
+    att_pf_after_deductions = models.BooleanField(default=False)
+    att_gratuity_reduce = models.BooleanField(default=False)
+
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=["key"], name="uniq_payrollsettings_key"),
+            models.CheckConstraint(
+                condition=models.Q(att_day_basis__in=["basic", "gross"])
+                & models.Q(att_day_divisor__in=["calendar", "working", "fixed"])
+                & models.Q(att_late_method__in=["off", "every_n", "per_late"])
+                & models.Q(att_late_leftover__in=["carry", "drop"])
+                & models.Q(att_day_divisor_fixed__gte=1)
+                & models.Q(att_day_divisor_fixed__lte=31)
+                & models.Q(att_late_every_n__gte=2)
+                & models.Q(att_late_every_n__lte=31)
+                & models.Q(att_late_amount__gte=0),
+                name="chk_payrollsettings_attendance",
+            ),
             models.CheckConstraint(
                 condition=models.Q(pf_employee_mode__in=["percent", "fixed"])
                 & models.Q(pf_company_mode__in=["percent", "fixed"])
@@ -393,7 +440,8 @@ class BonusType(BaseModel):
     value = models.DecimalField(max_digits=12, decimal_places=2)
     eligible_after_months = models.PositiveSmallIntegerField(default=0)
     pro_rata = models.BooleanField(default=True)
-    taxable = models.BooleanField(default=True)
+    # A new bonus type is not taxable until HR says so (PO decision 2026-12-24 20:21).
+    taxable = models.BooleanField(default=False)
     is_active = models.BooleanField(default=True)
 
     class Meta:
@@ -591,6 +639,10 @@ class AttendanceInput(BaseModel):
     unpaid_leave_days = models.DecimalField(null=True, blank=True, max_digits=6, decimal_places=2)
     overtime_hours = models.DecimalField(null=True, blank=True, max_digits=6, decimal_places=2)
     late_count = models.PositiveSmallIntegerField(null=True, blank=True)
+    half_days = models.DecimalField(null=True, blank=True, max_digits=6, decimal_places=2)
+    absent_unapproved_days = models.DecimalField(
+        null=True, blank=True, max_digits=6, decimal_places=2
+    )
     batch = models.ForeignKey(
         "payroll.ImportBatch", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
@@ -612,7 +664,12 @@ class AttendanceInput(BaseModel):
                 condition=(models.Q(present_days__isnull=True) | models.Q(present_days__gte=0))
                 & (models.Q(absent_days__isnull=True) | models.Q(absent_days__gte=0))
                 & (models.Q(unpaid_leave_days__isnull=True) | models.Q(unpaid_leave_days__gte=0))
-                & (models.Q(overtime_hours__isnull=True) | models.Q(overtime_hours__gte=0)),
+                & (models.Q(overtime_hours__isnull=True) | models.Q(overtime_hours__gte=0))
+                & (models.Q(half_days__isnull=True) | models.Q(half_days__gte=0))
+                & (
+                    models.Q(absent_unapproved_days__isnull=True)
+                    | models.Q(absent_unapproved_days__gte=0)
+                ),
                 name="chk_payrollinput_values",
             ),
         ]

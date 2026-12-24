@@ -3319,6 +3319,34 @@ export type PayrollAdjustmentWrite = {
     corrects_run_id?: string | null;
 };
 
+export type PayrollAttendanceEffects = {
+    /**
+     * Day
+     */
+    from_leave: {
+        [key: string]: unknown;
+    };
+    pf_after_deductions: boolean;
+    gratuity_reduces: boolean;
+};
+
+export type PayrollAttendanceEffectsWrite = {
+    day?: {
+        [key: string]: unknown;
+    };
+    late?: {
+        [key: string]: unknown;
+    };
+    half_day?: {
+        [key: string]: unknown;
+    };
+    absence?: {
+        [key: string]: unknown;
+    };
+    pf_after_deductions?: boolean;
+    gratuity_reduces?: boolean;
+};
+
 export type PayrollBonusType = {
     id: string;
     name: string;
@@ -3421,6 +3449,7 @@ export type PayrollGratuity = {
     months_per_year: string;
     min_years: number;
     eligible_on: string | null;
+    absence_days: number;
 };
 
 export type PayrollGratuityPage = {
@@ -16332,6 +16361,50 @@ export type PayrollSettingsUpdateResponses = {
 };
 
 export type PayrollSettingsUpdateResponse = PayrollSettingsUpdateResponses[keyof PayrollSettingsUpdateResponses];
+
+export type PayrollAttendanceEffectsGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/payroll/settings/attendance-effects';
+};
+
+export type PayrollAttendanceEffectsGetErrors = {
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+};
+
+export type PayrollAttendanceEffectsGetError = PayrollAttendanceEffectsGetErrors[keyof PayrollAttendanceEffectsGetErrors];
+
+export type PayrollAttendanceEffectsGetResponses = {
+    200: PayrollAttendanceEffects;
+};
+
+export type PayrollAttendanceEffectsGetResponse = PayrollAttendanceEffectsGetResponses[keyof PayrollAttendanceEffectsGetResponses];
+
+export type PayrollAttendanceEffectsUpdateData = {
+    body?: PayrollAttendanceEffectsWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/payroll/settings/attendance-effects';
+};
+
+export type PayrollAttendanceEffectsUpdateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type PayrollAttendanceEffectsUpdateError = PayrollAttendanceEffectsUpdateErrors[keyof PayrollAttendanceEffectsUpdateErrors];
+
+export type PayrollAttendanceEffectsUpdateResponses = {
+    200: PayrollAttendanceEffects;
+};
+
+export type PayrollAttendanceEffectsUpdateResponse = PayrollAttendanceEffectsUpdateResponses[keyof PayrollAttendanceEffectsUpdateResponses];
 
 export type PayrollOvertimeRulesCreateData = {
     body?: PayrollOvertimeRuleWrite;

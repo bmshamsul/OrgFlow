@@ -45,6 +45,7 @@ import {
 import { can } from "../permissions";
 import { useSession } from "../session";
 import { t } from "../strings";
+import { AttendanceEffectsPanel } from "./PayrollAttendanceEffects";
 import { OvertimePanel } from "./PayrollOvertime";
 import { BonusPanel, GratuityPanel, PfPanel, TaxPanel } from "./PayrollStatutory";
 import { BanksPanel, LayoutsPanel } from "./PayrollPaymentSetup";
@@ -705,6 +706,11 @@ export function PayrollSettings() {
           { key: "pf", label: t("payTabPf"), panel: <PfPanel /> },
           { key: "gratuity", label: t("payTabGratuity"), panel: <GratuityPanel /> },
           { key: "bonuses", label: t("payTabBonuses"), panel: <BonusPanel /> },
+          {
+            key: "attendance-effects",
+            label: t("payTabAttendance"),
+            panel: <AttendanceEffectsPanel />,
+          },
         ]
       : []),
     ...(mayComponents

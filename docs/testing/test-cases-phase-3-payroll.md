@@ -236,6 +236,50 @@ How it works:
 is for holders of the salary manage right); routing numbers are shown whole; one payment method is in force at a time (no split pay); the file is
 made on demand and kept, no "paid" marking; a layout never calls a bank by name, so the examples are generic.
 
+## J. Attendance effects on pay (PO decisions 2026-12-24 10:05, 10:23, 20:21, delivery 2; sign in as `accounts` unless stated, web; phone for J14)
+
+Everything is **off** until payroll turns it on (Settings → **Attendance effects**). **One day's pay** is the basic or the gross salary divided by the days
+of the month, the working days of the month or a fixed number (for example 30 or 26), rounded half up to two decimals; every rule uses it.
+Gross for this purpose = basic plus the fixed and percent-of-basic allowances before pro rata (not overtime, bonuses or per-day lines).
+
+| Rule | Formula |
+|---|---|
+| Lates, every N | after the free lates, (lates carried in + lates) / N whole groups, each group = one day's pay; the rest is carried to next month or dropped |
+| Lates, per late | (lates - free lates) x the amount |
+| Half days | half days x (one day's pay / 2, rounded) |
+| Unapproved absence | days x one day's pay |
+
+Example: basic 30,000, 26 days: one day = 1,153.85. Four lates, 3 = 1 day: one day = 1,153.85, one late carried. Taking lates from **leave** first is
+**not built** (Payroll never reads or changes Leave); the settings page says so.
+
+**Set-up for an existing test database (`orgflow_zoje`).** After migrating (`payroll.0008`) nothing else is needed. The counts come from Attendance
+(`late_count`, `half_days`, `absent_unapproved_days`) or are typed or imported (new columns "Half days" and "Unapproved absence days"). Use a month
+that is not finalized (or start a new one). Dhaka basic salaries: `service.engineer` Sohel Rana (E00016) is the example person.
+
+| # | Steps | Expected |
+|---|---|---|
+| J1 | Settings → Attendance effects, nothing changed | Late: "No effect on pay"; half days, absence and both options off; Save is disabled; the leave note says "Not built" |
+| J2 | Choose "Every few lates cost one day's pay", lates that make one day 3, leftovers carry; day: Basic, a fixed number of days 26; example fields salary 30000, lates 4 | The example reads "BDT 30,000.00, 26 days: one day = BDT 1,153.85. 4 lates, 3 = 1 day: BDT 1,153.85, 1 carried to next month." Save: "Saved. Open payroll runs need to be calculated again." |
+| J3 | Payroll inputs for the month: type 4 in "Times late" for Sohel (manual). Start or recalculate the run | His pay lines show **Late arrival** = one day's pay with the text "Late: 4 times, 1 day's pay (3 lates = 1 day) x ..., 1 carried on". With the rule off the same run has no such line |
+| J4 | Free lates 2 with the same 4 lates (every 3) | 2 counted: nothing charged, 2 carried. With 5 lates: 3 counted = one day |
+| J5 | A fixed amount per late (50.00), free lates 2, 5 lates | Late arrival 150.00, "Late: 5 times, 2 free, 3 x 50.00" |
+| J6 | Finalize the month (as `owner`), then run the **next** month with 2 lates for Sohel (rule: every 3, carry) | The next month's line reads "... 1 carried in" and charges one day (1 carried + 2 = 3). If the earlier month is not finalized nothing is carried. With "Drop them" nothing is carried |
+| J7 | Turn on "A half day costs half of one day's pay"; enter 2 half days | "Half days: 2 x <half a day> (half of <one day>)" |
+| J8 | Turn on unapproved absence; enter 1 unapproved absence day. If a salary component of kind "per absent day" exists and the person also has absent days | One day's pay is charged as **Unapproved absence**; the component is not charged; the line carries the warning that the rule replaced it (payslip warnings list) |
+| J9 | Turn on "Count the provident fund on the basic left after absence and half-day charges" (the provident fund must be on and the person eligible) | The fund line reads "10% of basic <basic less the charges>" and is smaller by 10% of the absence and half-day charges. Late charges do not reduce it |
+| J10 | Turn on "Take unapproved absence days off the years of service for gratuity", finalize a month with 3 unapproved absence days for a person near an anniversary; open Settings → Gratuity or the person's gratuity | Service is shorter by those days, day by day (the eligible-on date moves later by the same number of days). The days come from finalized runs only |
+| J11 | The Attendance module's counts (people who really came late): Payroll → Inputs shows them as "OrgFlow modules"; type a different number as manual | Manual wins and the override is shown, as for every input |
+| J12 | Import: download the sample file | It has the columns "Half days" and "Unapproved absence days"; import values and see them as "Import" |
+| J13 | Change any rule after a run was calculated; look at the run | The run says it is out of date; its figures are unchanged until Calculate again. A finalized run never changes |
+| J14 | Android, `accounts`: Me → Payroll → Attendance effects | Read only: one day's pay, the late rule, half days, absence, provident fund and gratuity options, the same example sentence, "Change these rules on the web." |
+| J15 | `finance`, `hr.head`, `service.engineer` open /payroll/settings and the API `payroll/settings/attendance-effects` | No tab, "Page not found"; the API answers 403. `owner` has the right; `admin` never sees it |
+| J16 | Audit log (as `owner`), filter on Payroll | `payroll_attendance_effects.update` (security level) names the fields that changed; counts and amounts do not appear in the entry |
+| J17 | New bonus type (Settings → Bonuses → Add) | "Counts as taxable income" starts **unticked** (PO 2026-12-24 20:21); tick it when the bonus is taxable. Bonus types created before this change keep their saved choice |
+
+**Assumptions to confirm with the PO**: "gross" for the day's pay excludes per-day lines, overtime and bonuses; a part-month person's day is the same
+figure (never scaled); the provident-fund option affects only percent-of-basic contributions; `policy_absent_days` (a day lost to a very late arrival
+and an early leave together) is not charged by any rule here; lates carried to next month are read only from the finalized run of the month before.
+
 ## Known limits (not bugs)
 
 - Payslips use a plain built-in PDF layout (a nicer layout needs a PDF library, open question DR-17).

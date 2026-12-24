@@ -24895,6 +24895,99 @@
                 "x-orgflow-access": "permission:payroll.component.manage"
             }
         },
+        "/api/v1/payroll/settings/attendance-effects": {
+            "get": {
+                "operationId": "payrollAttendanceEffectsGet",
+                "description": "What lateness, half days and unapproved absence cost in pay (all off by default).",
+                "summary": "Attendance effects on pay",
+                "tags": [
+                    "payroll"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollAttendanceEffects"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "PERMISSION_DENIED"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "authenticated"
+            },
+            "put": {
+                "operationId": "payrollAttendanceEffectsUpdate",
+                "description": "What lateness, half days and unapproved absence cost in pay (all off by default).",
+                "summary": "Change the attendance effects on pay",
+                "tags": [
+                    "payroll"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PayrollAttendanceEffectsWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollAttendanceEffects"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.structures",
+                "x-orgflow-access": "permission:payroll.component.manage"
+            }
+        },
         "/api/v1/payroll/settings/overtime-rules": {
             "post": {
                 "operationId": "payrollOvertimeRulesCreate",
@@ -46517,6 +46610,54 @@
                     "employee_id"
                 ]
             },
+            "PayrollAttendanceEffects": {
+                "type": "object",
+                "properties": {
+                    "from_leave": {
+                        "type": "object",
+                        "additionalProperties": {},
+                        "title": "Day"
+                    },
+                    "pf_after_deductions": {
+                        "type": "boolean"
+                    },
+                    "gratuity_reduces": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "from_leave",
+                    "gratuity_reduces",
+                    "pf_after_deductions"
+                ]
+            },
+            "PayrollAttendanceEffectsWrite": {
+                "type": "object",
+                "properties": {
+                    "day": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "late": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "half_day": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "absence": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "pf_after_deductions": {
+                        "type": "boolean"
+                    },
+                    "gratuity_reduces": {
+                        "type": "boolean"
+                    }
+                }
+            },
             "PayrollBonusType": {
                 "type": "object",
                 "properties": {
@@ -46792,9 +46933,13 @@
                         "type": "string",
                         "format": "date",
                         "nullable": true
+                    },
+                    "absence_days": {
+                        "type": "integer"
                     }
                 },
                 "required": [
+                    "absence_days",
                     "amount",
                     "basic",
                     "eligible_on",

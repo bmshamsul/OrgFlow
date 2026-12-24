@@ -418,10 +418,14 @@ def test_counts_for_payroll(aw: AttWorld) -> None:
     assert "absent_days" in values
 
 
-def test_payroll_ignores_the_new_counts_until_delivery_two(aw: AttWorld) -> None:
+def test_payroll_takes_the_counts_as_inputs_and_ignores_the_policy_absent_days(
+    aw: AttWorld,
+) -> None:
     from orgflow.modules.payroll.inputs import FIELDS
 
-    assert "half_days" not in FIELDS and "late_count" in FIELDS
+    # Delivery 2: the counts are payroll inputs (the pay rules are off until payroll turns them on).
+    assert {"late_count", "half_days", "absent_unapproved_days"} <= set(FIELDS)
+    assert "policy_absent_days" not in FIELDS
 
 
 # --- who sees what ----------------------------------------------------------------------

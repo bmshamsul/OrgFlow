@@ -170,6 +170,7 @@ export type PayrollFake = {
   salaryChanges: Json[];
   components: Json[];
   paySettings: Json;
+  attendanceEffects: Json;
   statutory: Json;
   taxYears: Json[];
   bonusTypes: Json[];
@@ -196,6 +197,15 @@ export function installPayroll(server: FakeServer): PayrollFake {
     salaryHistory: [],
     salaryChanges: [],
     components: [],
+    attendanceEffects: {
+      day: { basis: "basic", divisor: "fixed", fixed_days: 26 },
+      late: { method: "every_n", free: 0, every_n: 3, leftover: "carry", amount: "0.00" },
+      half_day: { enabled: true },
+      absence: { enabled: false },
+      pf_after_deductions: true,
+      gratuity_reduces: false,
+      from_leave: { built: false, reason: "Not built" },
+    },
     paySettings: {
       overtime_method: "basic_ratio",
       overtime_hours_per_month: 208,
@@ -314,6 +324,8 @@ export function installPayroll(server: FakeServer): PayrollFake {
           status: 200,
           body: { ...page(fake.inputs), period: { month: parts[1], status: fake.period } },
         };
+      if (url === "settings/attendance-effects")
+        return { status: 200, body: fake.attendanceEffects };
       if (url === "settings/statutory") return { status: 200, body: fake.statutory };
       if (url === "tax-years") return { status: 200, body: fake.taxYears };
       if (url === "bonus-types") return { status: 200, body: fake.bonusTypes };

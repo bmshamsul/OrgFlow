@@ -26,7 +26,7 @@ from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
-from orgflow.modules.payroll import statutory
+from orgflow.modules.payroll import effects, statutory
 
 ZERO = Decimal("0.00")
 BASIC_CODE = "BASIC"
@@ -162,10 +162,20 @@ def compute(snap: dict[str, Any]) -> Result:
     taxable_items: list[tuple[str, Decimal]] = []  # (component code, amount) of taxable earnings
     reducers = ZERO  # unpaid leave and absence reduce the taxable income of the month
     one_off = ZERO  # taxable income that does not repeat every month
+    att = snap.get("attendance")
+    share_of = Decimal(employed) / Decimal(calendar) if calendar else Decimal(0)
+    # Basic plus the fixed and percent-of-basic earnings before pro rata: the gross "one day's
+    # pay" can be taken from (attendance rules only).
+    regular_full = basic
+    replaced_absence = False
     for line in sorted(snap.get("components", []), key=lambda c: (c["order"], c["code"])):
         calc, kind = line["calculation"], line["kind"]
         amount = D(line["amount"]) if line.get("amount") is not None else None
         percent = D(line["percent"]) if line.get("percent") is not None else None
+        if att and att.get("absence") and calc == "per_absent_day":
+            # The company's unapproved-absence rule replaces a per-absent-day component.
+            replaced_absence = True
+            continue
         value: Decimal | None = None
         basis = ""
         if calc == "fixed" and amount is not None:
@@ -207,6 +217,8 @@ def compute(snap: dict[str, Any]) -> Result:
             continue
         item = Item(line["code"], line["name"], kind, value, basis)
         (earnings if kind == EARNING else deductions).append(item)
+        if kind == EARNING and calc in ("fixed", "percent_of_basic"):
+            regular_full += value / share_of if share_of else value
         if calc == "per_overtime_hour" and kind == EARNING:
             one_off += value
         elif kind == EARNING and line.get("taxable"):
@@ -248,6 +260,28 @@ def compute(snap: dict[str, Any]) -> Result:
             )
         )
         reducers += built_in
+    pf_cut = ZERO
+    if att:
+        fx = effects.compute(
+            att,
+            inputs,
+            basic=basic,
+            gross=regular_full,
+            calendar=calendar,
+            working=working_month,
+        )
+        for charge in fx.charges:
+            deductions.append(
+                Item(charge.code, charge.name, DEDUCTION, charge.amount, charge.basis)
+            )
+            reducers += charge.amount
+        if replaced_absence and (
+            raw_absent > 0 or D(inputs.get("absent_unapproved_days") or 0) > 0
+        ):
+            result.warnings.append("absence_rule_replaces_component")
+        if att.get("pf_after"):
+            pf_cut = fx.absence_total
+        result.statutory["attendance"] = fx.memory
     for adjustment in snap.get("adjustments", []):
         item = Item(
             adjustment["code"] or "ADJUSTMENT",
@@ -283,11 +317,17 @@ def compute(snap: dict[str, Any]) -> Result:
         result.warnings.append("no_tax_year")
     pf_cfg = snap.get("pf")
     if pf_cfg:
+        pf_scaled = q2(scaled_basic(basic, employed, calendar))
+        pf_shown = basic
+        if pf_cut > 0:
+            # The fund counts the basic left after the absence and half-day charges.
+            pf_scaled = max(pf_scaled - pf_cut, ZERO)
+            pf_shown = max(basic - (pf_cut / share if share else pf_cut), ZERO)
         fund = statutory.provident_fund(
             pf_cfg,
             service,
-            basic=basic,
-            scaled_basic=q2(scaled_basic(basic, employed, calendar)),
+            basic=pf_shown,
+            scaled_basic=pf_scaled,
             share=share,
         )
         if fund["waiting"]:

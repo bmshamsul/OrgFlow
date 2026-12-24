@@ -867,7 +867,7 @@ const EMPTY_BONUS: BonusDraft = {
   value: "",
   eligible: "0",
   pro_rata: true,
-  taxable: true,
+  taxable: false,
   is_active: true,
 };
 

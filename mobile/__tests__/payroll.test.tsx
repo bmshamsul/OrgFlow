@@ -886,6 +886,27 @@ describe("components and structures", () => {
     ).toBeNull();
   });
 
+  it("shows what lateness and absence cost in pay, read only", async () => {
+    await app();
+    await go("/payroll/attendance-effects");
+    expect(await screen.findByTestId("payroll-attendance-effects")).toBeTruthy();
+    expect(screen.getByText("Basic salary divided by 26 days")).toBeTruthy();
+    expect(
+      screen.getByText("Every 3 lates cost one day's pay. Left over lates carry to next month."),
+    ).toBeTruthy();
+    expect(screen.getByText("Each half day costs half of one day's pay")).toBeTruthy();
+    expect(screen.getByTestId("att-absence")).toBeTruthy();
+    expect(
+      screen.getByText("Counted on the basic left after absence and half-day charges"),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        /Salary .*30,000\.00, 26 days: one day = .*1,153\.85\. 4 lates: .*1,153\.85, 1 carried\./,
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText(/Taking lates from leave first is not built/)).toBeTruthy();
+  });
+
   it("shows income tax, the provident fund, gratuity and bonus types, read only", async () => {
     await app();
     await go("/payroll/statutory");

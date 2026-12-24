@@ -1645,6 +1645,10 @@ describe("statutory settings", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add bonus type" }));
     const dialog = await screen.findByRole("dialog");
     fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: "Festival" } });
+    // A new bonus type starts as not taxable (PO 2026-12-24 20:21).
+    expect(
+      (within(dialog).getByLabelText("Counts as taxable income") as HTMLInputElement).checked,
+    ).toBe(false);
     fireEvent.change(within(dialog).getByLabelText("Amount"), { target: { value: "fixed" } });
     fireEvent.change(within(dialog).getByLabelText("Percent or amount"), {
       target: { value: "5000" },
@@ -1657,7 +1661,7 @@ describe("statutory settings", () => {
       value: "5000",
       eligible_after_months: 0,
       pro_rata: true,
-      taxable: true,
+      taxable: false,
     });
   });
 

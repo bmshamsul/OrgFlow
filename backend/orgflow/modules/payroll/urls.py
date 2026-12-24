@@ -25,6 +25,11 @@ urlpatterns = [
         api.StatutorySettingsView.as_view(),
         name="payroll-settings-statutory",
     ),
+    path(
+        "payroll/settings/attendance-effects",
+        api.AttendanceEffectsView.as_view(),
+        name="payroll-settings-attendance-effects",
+    ),
     path("payroll/tax-years", api.TaxYearListView.as_view(), name="payroll-tax-years"),
     path(
         "payroll/tax-years/<str:year_id>", api.TaxYearDetailView.as_view(), name="payroll-tax-year"
