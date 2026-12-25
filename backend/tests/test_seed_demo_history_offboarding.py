@@ -49,3 +49,20 @@ def test_leavers_get_an_exit_and_a_paid_settlement_and_a_second_run_adds_nothing
     call_command("seed_demo_history", "--from", "2026-08-01", stdout=StringIO())
     assert EmployeeExit.objects.count() == exits_before
     assert FinalSettlement.objects.count() == settlements_before
+
+
+def test_every_leaver_is_settled_from_2024_even_when_notice_is_short(tmp_path: Path) -> None:
+    """Over the whole range some resignations come with short notice and little pay due; the demo
+    waives the shortfall (as HR would) instead of stopping on a negative settlement, and every
+    leaver ends with a paid settlement."""
+    call_command("seed_demo_company", passwords_file=str(tmp_path / "accounts.txt"))
+    for key in MODULES:
+        module_services.set_module(key, True, actor=SYSTEM_ACTOR)
+    call_command("seed_demo_history", "--from", "2024-01-01", stdout=StringIO())
+    leavers = Employee.objects.filter(status="inactive", left_on__isnull=False)
+    assert leavers.exists()
+    for person in leavers:
+        settlement = FinalSettlement.objects.get(employee=person)
+        assert settlement.status == "paid", person.work_email
+        net = (settlement.calculated.get("result") or {}).get("net")
+        assert net is not None and float(net) >= 0, person.work_email

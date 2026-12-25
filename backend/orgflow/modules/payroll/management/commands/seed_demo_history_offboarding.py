@@ -26,6 +26,11 @@ TYPES = ("resignation", "resignation", "resignation", "termination", "end_of_con
 METHODS = ("bank", "bank", "mobile")
 
 
+def _negative(found: Any) -> bool:
+    warnings = ((found.calculated or {}).get("result") or {}).get("warnings") or []
+    return "negative_net" in warnings
+
+
 class Command(BaseCommand):
     help = "Create exits and paid final settlements for the people who left (dev and test only)."
 
@@ -75,10 +80,19 @@ class Command(BaseCommand):
                 )
             if row is not None:
                 exits += 1
-            if FinalSettlement.objects.filter(employee=person).exists():
+            existing = FinalSettlement.objects.filter(employee=person).first()
+            if existing is not None and existing.status != FinalSettlement.Status.DRAFT:
                 continue
             with clock.frozen(at(lwd, 17)):
-                found = settlements.prepare(person.pk, user=accountant)
+                found = existing or settlements.prepare(person.pk, user=accountant)
+                if _negative(settlements.recalculate(found.pk, user=accountant)):
+                    # HR waives the notice shortfall when it would leave the person owing money,
+                    # as a person who left short of notice in the demo is not chased for it.
+                    settlements.set_notice_waiver(
+                        found.pk,
+                        {"waived": True, "reason": "Notice shortfall waived by HR."},
+                        user=accountant,
+                    )
                 settlements.submit(found.pk, user=accountant)
             with clock.frozen(at(lwd + dt.timedelta(days=1), 11)):
                 settlements.approve(found.pk, user=owner, note="Checked against the exit.")
