@@ -3231,7 +3231,13 @@ test("my tasks as a board: move a card with Move to, reload keeps the board, the
   const manager = await signedInPage(browser, MANAGER, problems);
   await goTo(manager, "My tasks");
   await manager.getByLabel("Add a task").fill(title);
+  // Wait until the field holds the title, so Add never sends an empty form (it was flaky).
+  await expect(manager.getByLabel("Add a task")).toHaveValue(title);
+  const added = manager.waitForResponse(
+    (r) => r.request().method() === "POST" && /\/api\/v1\/tasks/.test(r.url()),
+  );
   await manager.getByRole("button", { name: "Add", exact: true }).click();
+  expect((await added).status()).toBeLessThan(300);
   await manager.getByRole("radio", { name: "All my tasks" }).check();
   await expect(manager.getByRole("link", { name: title })).toBeVisible();
   await manager.getByRole("radio", { name: "Board" }).click();
