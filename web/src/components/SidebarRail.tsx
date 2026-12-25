@@ -2,6 +2,7 @@ import {
   Banknote,
   CalendarRange,
   CheckSquare,
+  ClipboardCheck,
   ClipboardList,
   Clock,
   FileBarChart,
@@ -48,6 +49,7 @@ const GROUP_ICONS: Partial<Record<MessageKey, LucideIcon>> = {
   navForms: FileText,
   navFinance: WalletCards,
   navSales: ReceiptText,
+  perfNav: ClipboardCheck,
   navAdministration: Settings2,
 };
 
@@ -56,6 +58,7 @@ const EXACT = new Set([
   "/leave",
   "/attendance",
   "/payroll",
+  "/performance",
   "/requisitions",
   "/tasks",
   "/projects",

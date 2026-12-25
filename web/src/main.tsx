@@ -24,6 +24,7 @@ import "./styles/overview.css";
 import "./styles/redesign.css";
 import "./styles/access.css";
 import "./styles/recruit.css";
+import "./styles/performance.css";
 
 // Same-origin API: nginx proxies /api to the backend in production, Vite proxies it in development.
 configureApi();

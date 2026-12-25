@@ -206,7 +206,9 @@ export function AttendanceReport() {
                         <span className="att-name">{label.name}</span>
                         {label.sub ? <span className="muted att-sub">{label.sub}</span> : null}
                       </td>
-                      {group !== "employee" ? <td className="cell-num">{row.employees ?? 0}</td> : null}
+                      {group !== "employee" ? (
+                        <td className="cell-num">{row.employees ?? 0}</td>
+                      ) : null}
                       <td className="cell-num">{row.days_present}</td>
                       <td className="cell-num">{row.days_late}</td>
                       <td className="cell-num">{row.days_incomplete}</td>

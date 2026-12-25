@@ -90,6 +90,9 @@ import {
   RecruitmentAddon,
   RecruitmentSettings,
 } from "./pages/RecruitMine";
+import { MyReviews, TeamReviews } from "./pages/PerformanceLists";
+import { ReviewPage } from "./pages/PerformanceReview";
+import { CycleDetail, CycleForm, CyclesList } from "./pages/PerformanceCycles";
 import { useSession } from "./session";
 
 /** Route guard for visibility only; the server enforces every request. */
@@ -161,6 +164,41 @@ function AppRoutes() {
         <Route path="requisitions/settings" element={<RequisitionTypes />} />
         <Route path="requisitions/:id" element={<RequisitionPage />} />
         <Route path="requisitions/:id/edit" element={<RequisitionEdit />} />
+        <Route path="performance" element={<MyReviews />} />
+        <Route path="performance/team" element={<TeamReviews />} />
+        <Route path="performance/reviews/:id" element={<ReviewPage />} />
+        <Route
+          path="performance/cycles"
+          element={
+            <Guard permission="performance.cycle.manage">
+              <CyclesList />
+            </Guard>
+          }
+        />
+        <Route
+          path="performance/cycles/new"
+          element={
+            <Guard permission="performance.cycle.manage">
+              <CycleForm />
+            </Guard>
+          }
+        />
+        <Route
+          path="performance/cycles/:id"
+          element={
+            <Guard permission="performance.cycle.manage">
+              <CycleDetail />
+            </Guard>
+          }
+        />
+        <Route
+          path="performance/cycles/:id/edit"
+          element={
+            <Guard permission="performance.cycle.manage">
+              <CycleForm />
+            </Guard>
+          }
+        />
         <Route path="recruitment/positions" element={<PositionRequests />} />
         <Route
           path="recruitment/openings"

@@ -59,6 +59,7 @@ import { hrAccess } from "../../../src/hr/access";
 import { reportCodes } from "../../../src/overview/model";
 import { mayOpenReportsHub } from "../../../src/reports/model";
 import { payrollAccess } from "../../../src/payroll/access";
+import { performanceAccess } from "../../../src/performance/access";
 import { recruitmentAccess } from "../../../src/recruitment/access";
 import { workAccess } from "../../../src/work/access";
 import { fullNameOf } from "../../../src/format";
@@ -104,6 +105,7 @@ export default function Profile() {
   const attendance = narrowAttendance(attendanceAccess(me), me);
   const payroll = narrowPayroll(payrollAccess(me), me);
   const recruitment = narrowRecruitment(recruitmentAccess(me), me);
+  const performance = performanceAccess(me);
   const work = narrowWork(workAccess(me), me);
   const finance = narrowFinance(financeAccess(me), me);
   const sales = narrowSales(salesAccess(me), me);
@@ -295,6 +297,31 @@ export default function Profile() {
                 subtitle={t("attReportHint")}
                 onPress={() => router.push("/attendance/report")}
                 testID="admin-attendance-report"
+              />
+            ) : null}
+          </ListGroup>
+        </SectionCard>
+      ) : null}
+
+      {performance.any ? (
+        <SectionCard title={t("perfSection")} padded={false} testID="section-performance">
+          <ListGroup>
+            {performance.mine ? (
+              <ListRow
+                icon={ClipboardCheck}
+                title={t("perfMine")}
+                subtitle={t("perfMineHint")}
+                onPress={() => router.push("/performance/mine")}
+                testID="open-performance-mine"
+              />
+            ) : null}
+            {performance.team ? (
+              <ListRow
+                icon={Users}
+                title={t("perfTeam")}
+                subtitle={t("perfTeamHint")}
+                onPress={() => router.push("/performance/team")}
+                testID="open-performance-team"
               />
             ) : null}
           </ListGroup>

@@ -1,7 +1,7 @@
 # Test cases: Performance reviews (backend)
 
-Backend only; there are no web or Android screens yet, so every case is run against the API (for example with the OpenAPI client or
-`curl`). Accounts are the ZOJE demo accounts (`@zoje.test`, see `test-accounts.md`). The module `performance` starts **off**: sign in as
+Sections A to H are written against the API (for example with the OpenAPI client or `curl`). Section I repeats the main cases on the
+web screens; there are no Android screens yet. Accounts are the ZOJE demo accounts (`@zoje.test`, see `test-accounts.md`). The module `performance` starts **off**: sign in as
 `admin` or `owner` and switch it on in Administration > Modules. Paths are under `/api/v1/performance/`.
 
 ## Setup on an existing database (once)
@@ -144,3 +144,48 @@ Use a complete review of a Bangladesh employee with a salary, for example `servi
 | H3 | `GET /api/v1/permissions` as `admin` | the Administrator baseline holds none of the four |
 | H4 | the profile completion of an employee (`hr/employees/<id>/profile`) | unchanged by Performance |
 | H5 | `manage.py seed_demo_performance` twice | the second run changes nothing |
+
+## I. Web screens
+
+Sign in on the web. The module must be on (Administration > Modules, `performance`, features "Review cycles and reviews" and
+"Increment proposals"). Menu group **Performance**: *My reviews* (everyone linked to an employee), *Team reviews* (holders of
+`performance.review.conduct` or `performance.review.view_all`), *Review cycles* (`performance.cycle.manage`). Every table is the
+shared table; every action that cannot be undone asks first.
+
+| # | Account | Steps | Expected |
+|---|---|---|---|
+| I1 | `admin` | Open the menu; open `/performance` by typing the address | No Performance group; "No access" or "Page not found" (no data right) |
+| I2 | `admin` | Switch Performance off, then sign in as `hr.officer` | No Performance group at all; `/performance` answers "Page not found" |
+| I3 | `hr.officer` | Performance > Review cycles > New cycle; press Save with nothing filled | "Enter a name." is shown and focus moves to it; nothing is saved |
+| I4 | `hr.officer` | Fill the name, period and two due dates (future); five competencies are listed; remove one, add one, move one up; Save | "The cycle was saved."; the cycle page shows status Draft and the competency names in the order set |
+| I5 | `hr.officer` | Edit the cycle, choose "Chosen departments and offices" and tick none; Save | "Choose at least one department or office." |
+| I6 | `hr.officer` | Press "Open cycle" | A confirmation dialog explains a review is created for every included person; Cancel changes nothing |
+| I7 | `hr.officer` | Confirm | A message says how many reviews were created and, if any, how many people were left out (no account); the progress table lists every person with "Waiting for the self review" |
+| I8 | `hr.head` | Review cycles > the open cycle; in the progress table filter "Only people who need a reviewer" | People with no manager, or whose manager cannot sign in, are listed with "No manager" |
+| I9 | `hr.head` | Press "Choose a reviewer" for one of them, Save with nothing chosen, then choose `service.manager` and Save | First: "Choose a reviewer"; then "The reviewer was saved." and the row shows the manager |
+| I10 | `store` | Performance > My reviews | One review of the open cycle, status "Waiting for the self review", due date, "Open review" |
+| I11 | `store` | Open the review; press "Submit self review" with nothing rated | "Give Job knowledge a rating from 1 to 5." (the first competency without a rating); nothing is sent |
+| I12 | `store` | Rate two competencies, write goals, press "Save draft"; reload the page | "Draft saved."; after the reload the ratings and goals are still there |
+| I13 | `store` | Rate all five (radio buttons 1 to 5, each named with its label), write comments, press "Submit self review" | A dialog says it cannot be changed afterwards; Cancel keeps the form |
+| I14 | `store` | Confirm | "Submitted."; the form is gone, the self review shows read-only with its ratings; a note says the manager's review is shared after release |
+| I15 | `warehouse` | Performance > Team reviews | The review of `store` is listed as "Waiting for the manager" |
+| I16 | `warehouse` | Open it | The self review of `store` is shown read-only above the manager form |
+| I17 | `warehouse` | Rate all competencies, leave the overall rating empty, Submit | "Give an overall rating from 1 to 5." |
+| I18 | `warehouse` | Give the overall rating, Submit, confirm | "Submitted."; status "Complete, waiting for release"; the form is gone |
+| I19 | `store` | Open the review again | Still no manager content; the status reads "Complete, waiting for release" |
+| I20 | `hr.officer` | Open the review from the cycle page | Both submitted steps are readable; no form; "Release to the employee" is offered; press it and confirm: "The review was released." |
+| I21 | `store` | Open the review | The manager's ratings and comments are now shown; an acknowledgement form appears |
+| I22 | `store` | Press "Submit acknowledgement" without choosing | "Say whether you agree." |
+| I23 | `store` | Choose "I do not agree with this review", add a comment, submit and confirm | "Submitted."; the review is read-only with status "Acknowledged"; `hr.officer` and `hr.head` are told |
+| I24 | a holder of `performance.cycle.manage` only (no view-all) | Open any review of the cycle | The status is shown with "You can see the status of this review, not what was written in it."; no ratings or comments |
+| I25 | `store` | Type the address of another person's review | "Page not found" |
+| I26 | `hr.head` | Open a complete review of a Bangladesh employee with a salary (Payroll on) | A "Salary increment" card appears; the page of `hr.officer` has none |
+| I27 | `hr.head` | Enter a percent of 150 and submit; then 8 with a start date and a reason | "The percent must be between 0 and 100."; then "The increment was proposed and waits for approval in Payroll." and the proposals table shows it "Waiting for approval" |
+| I28 | `owner` | Approve the salary change in Payroll; `hr.head` opens the review again | The proposal shows "Approved" |
+| I29 | `hr.officer` | Open the cycle; "Release all complete reviews", confirm | A message says how many were released |
+| I30 | `hr.officer` | "Close cycle", confirm | Status Closed; Edit and the reviewer buttons are gone; an employee can still acknowledge a released review |
+| I31 | any | Use only the keyboard on the review page and the cycle form | Every control is reachable; ratings change with the arrow keys; errors are announced; no axe violation (the journeys in `web/e2e/performance.spec.ts` check this) |
+
+Automated: `cd web && pnpm exec vitest run src/performance.test.tsx` and, from the repository root,
+`E2E_WEB_PORT=4273 E2E_BROWSER=chromium scripts/e2e-web.sh --grep performance` (the script seeds `perfhr@example.invalid` and the
+reviewer right of `manager@example.invalid`; the journey switches the module on).

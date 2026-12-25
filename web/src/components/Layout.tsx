@@ -68,6 +68,7 @@ import wordmark from "../assets/brand/wordmark.png";
 import wordmarkDark from "../assets/brand/wordmark-dark.png";
 import { attendanceOn } from "../attendanceData";
 import { hrOn } from "../hrData";
+import { perfOn } from "../performanceData";
 import { isOn } from "../workData";
 import {
   announcementsOn,
@@ -444,6 +445,35 @@ export function navigation(
           label: "recNavAddon",
           icon: Globe,
           visible: isOn(me, "recruitment", "careers") && can(me, "recruitment.addon.manage"),
+        },
+      ],
+    },
+    {
+      label: "perfNav",
+      items: [
+        {
+          to: "/performance",
+          label: "perfNavMine",
+          icon: ClipboardCheck,
+          visible: perfOn(me, "cycles") && Boolean(me?.employee),
+        },
+        {
+          to: "/performance/team",
+          wide: true,
+          via: ["performance.review.conduct", "performance.review.view_all"],
+          label: "perfNavTeam",
+          icon: Users,
+          visible:
+            perfOn(me, "cycles") &&
+            (can(me, "performance.review.conduct") || can(me, "performance.review.view_all")),
+        },
+        {
+          to: "/performance/cycles",
+          wide: true,
+          via: ["performance.cycle.manage"],
+          label: "perfNavCycles",
+          icon: CalendarRange,
+          visible: perfOn(me, "cycles") && can(me, "performance.cycle.manage"),
         },
       ],
     },
@@ -1006,6 +1036,7 @@ export function Layout() {
                           item.to === "/leave" ||
                           item.to === "/attendance" ||
                           item.to === "/payroll" ||
+                          item.to === "/performance" ||
                           item.to === "/requisitions" ||
                           item.to === "/tasks" ||
                           item.to === "/projects" ||

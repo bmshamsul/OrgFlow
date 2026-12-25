@@ -446,3 +446,29 @@ export function seedRecruitment(): string {
   if (!match?.[1]) throw new Error(`no opening link in: ${out}`);
   return match[1];
 }
+
+/**
+ * Performance journeys: switches the Performance module on (the screens for it need nothing else)
+ * and returns the name of the employee behind employee@ (the review's person). Idempotent.
+ */
+export function seedPerformance(): string {
+  const code = [
+    "from orgflow.modules.audit.interface import SYSTEM_ACTOR",
+    "from orgflow.modules.accounts.models import User",
+    "from orgflow.modules.modules import services",
+    "try:",
+    "    services.set_module('performance', True, actor=SYSTEM_ACTOR)",
+    "except Exception as error:",
+    "    if 'already enabled' not in str(error):",
+    "        raise",
+    "print('EMPLOYEE=' + User.objects.get(email='employee@example.invalid').employee.full_name)",
+  ].join("\n");
+  const out = execFileSync("uv", ["run", "python", "manage.py", "shell", "-v0", "-c", code], {
+    cwd: path.resolve(process.cwd(), "../backend"),
+    env: { ...process.env, ORGFLOW_DB_USER: "orgflow_app" },
+    encoding: "utf8",
+  });
+  const match = /EMPLOYEE=(.+)/.exec(out);
+  if (!match?.[1]) throw new Error(`no employee name in: ${out}`);
+  return match[1].trim();
+}
