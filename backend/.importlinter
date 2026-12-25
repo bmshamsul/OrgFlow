@@ -109,6 +109,7 @@ forbidden_modules =
     orgflow.modules.forms
     orgflow.modules.recruitment
     orgflow.modules.performance
+    orgflow.modules.training
 allow_indirect_imports = true
 
 [importlinter:contract:hr-never-imports-payroll]
@@ -138,6 +139,7 @@ forbidden_modules =
     orgflow.modules.forms
     orgflow.modules.recruitment
     orgflow.modules.performance
+    orgflow.modules.training
     orgflow.modules.people
 allow_indirect_imports = true
 
@@ -195,4 +197,57 @@ source_modules =
     orgflow.modules.forms
     orgflow.modules.accounts
 forbidden_modules = orgflow.modules.performance
+allow_indirect_imports = true
+
+[importlinter:contract:training-meets-only-people-organization-hr-files-approvals-calendar]
+name = Training never imports Payroll, Finance, Sales, Attendance, Leave or any other business module (it meets People, Organization, HR, Files, Approvals and Calendar through their interfaces)
+type = forbidden
+source_modules = orgflow.modules.training
+forbidden_modules =
+    orgflow.modules.attendance
+    orgflow.modules.leave
+    orgflow.modules.payroll
+    orgflow.modules.finance
+    orgflow.modules.sales
+    orgflow.modules.requisitions
+    orgflow.modules.tasks
+    orgflow.modules.projects
+    orgflow.modules.announcements
+    orgflow.modules.messaging
+    orgflow.modules.documents
+    orgflow.modules.forms
+    orgflow.modules.recruitment
+    orgflow.modules.performance
+allow_indirect_imports = true
+
+[importlinter:contract:no-module-imports-training]
+name = No other module imports Training (it registers its own approval handler, file policy and calendar events; others read a person's history only through its interface later)
+type = forbidden
+source_modules =
+    orgflow.modules.payroll
+    orgflow.modules.hr
+    orgflow.modules.attendance
+    orgflow.modules.leave
+    orgflow.modules.finance
+    orgflow.modules.sales
+    orgflow.modules.recruitment
+    orgflow.modules.performance
+    orgflow.modules.requisitions
+    orgflow.modules.tasks
+    orgflow.modules.projects
+    orgflow.modules.announcements
+    orgflow.modules.messaging
+    orgflow.modules.documents
+    orgflow.modules.calendar
+    orgflow.modules.forms
+    orgflow.modules.accounts
+    orgflow.modules.approvals
+    orgflow.modules.files
+    orgflow.modules.notifications
+    orgflow.modules.jobs
+    orgflow.modules.audit
+    orgflow.modules.printing
+    orgflow.modules.people
+    orgflow.modules.organization
+forbidden_modules = orgflow.modules.training
 allow_indirect_imports = true

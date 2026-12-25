@@ -22,6 +22,7 @@ urlpatterns = [
     path("api/v1/", include("orgflow.modules.requisitions.urls")),
     path("api/v1/", include("orgflow.modules.recruitment.urls")),
     path("api/v1/", include("orgflow.modules.performance.urls")),
+    path("api/v1/", include("orgflow.modules.training.urls")),
     path("api/v1/", include("orgflow.modules.finance.urls")),
     path("api/v1/", include("orgflow.modules.sales.urls")),
     path("api/v1/", include("orgflow.modules.announcements.urls")),

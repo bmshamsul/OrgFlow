@@ -128,6 +128,10 @@
     {
       "features": ["performance.cycles", "performance.increments"],
       "key": "performance"
+    },
+    {
+      "features": ["training.catalogue", "training.requests", "training.certificates"],
+      "key": "training"
     }
   ],
   "roles": {
@@ -300,7 +304,8 @@
         "tasks.task.assign": ["reports", "branch"],
         "tasks.task.create": ["own"],
         "tasks.task.manage": ["branch"],
-        "tasks.task.view": ["reports", "branch"]
+        "tasks.task.view": ["reports", "branch"],
+        "training.report.view": ["reports"]
       }
     },
     "ctg.manager": {
@@ -362,7 +367,8 @@
         "tasks.task.assign": ["reports", "branch"],
         "tasks.task.create": ["own"],
         "tasks.task.manage": ["branch"],
-        "tasks.task.view": ["reports", "branch"]
+        "tasks.task.view": ["reports", "branch"],
+        "training.report.view": ["reports"]
       }
     },
     "ctg.sales": {
@@ -468,7 +474,8 @@
         "sales.report.view": ["organization"],
         "tasks.task.assign": ["reports"],
         "tasks.task.create": ["own"],
-        "tasks.task.view": ["reports"]
+        "tasks.task.view": ["reports"],
+        "training.report.view": ["reports"]
       }
     },
     "finance.controller": {
@@ -532,7 +539,8 @@
         "tasks.task.assign": ["reports", "department"],
         "tasks.task.create": ["own"],
         "tasks.task.manage": ["department"],
-        "tasks.task.view": ["reports", "department"]
+        "tasks.task.view": ["reports", "department"],
+        "training.report.view": ["reports", "department"]
       }
     },
     "hr.head": {
@@ -630,7 +638,10 @@
         "tasks.task.assign": ["reports", "department"],
         "tasks.task.create": ["own"],
         "tasks.task.manage": ["department"],
-        "tasks.task.view": ["reports", "department"]
+        "tasks.task.view": ["reports", "department"],
+        "training.catalogue.manage": ["organization"],
+        "training.enrolment.manage": ["organization"],
+        "training.report.view": ["reports", "department", "organization"]
       }
     },
     "hr.officer": {
@@ -672,7 +683,10 @@
         "recruitment.addon.manage": ["organization"],
         "recruitment.hiring.manage": ["organization"],
         "requisitions.request.create": ["own"],
-        "tasks.task.create": ["own"]
+        "tasks.task.create": ["own"],
+        "training.catalogue.manage": ["organization"],
+        "training.enrolment.manage": ["organization"],
+        "training.report.view": ["organization"]
       }
     },
     "intl.sales": {
@@ -741,7 +755,8 @@
         "tasks.task.assign": ["reports", "department"],
         "tasks.task.create": ["own"],
         "tasks.task.manage": ["department"],
-        "tasks.task.view": ["reports", "department"]
+        "tasks.task.view": ["reports", "department"],
+        "training.report.view": ["reports", "department"]
       }
     },
     "it": {
@@ -805,7 +820,8 @@
         "tasks.task.assign": ["reports", "department"],
         "tasks.task.create": ["own"],
         "tasks.task.manage": ["department"],
-        "tasks.task.view": ["reports", "department"]
+        "tasks.task.view": ["reports", "department"],
+        "training.report.view": ["reports", "department"]
       }
     },
     "md": {
@@ -857,7 +873,8 @@
         "tasks.report.view": ["organization"],
         "tasks.task.assign": ["reports"],
         "tasks.task.create": ["own"],
-        "tasks.task.view": ["reports"]
+        "tasks.task.view": ["reports"],
+        "training.report.view": ["reports"]
       }
     },
     "owner": {
@@ -1007,7 +1024,10 @@
         "tasks.task.assign": ["organization"],
         "tasks.task.create": ["organization"],
         "tasks.task.manage": ["organization"],
-        "tasks.task.view": ["organization"]
+        "tasks.task.view": ["organization"],
+        "training.catalogue.manage": ["organization"],
+        "training.enrolment.manage": ["organization"],
+        "training.report.view": ["organization"]
       }
     },
     "sales.head": {
@@ -1053,7 +1073,8 @@
         "sales.report.view": ["reports"],
         "tasks.task.assign": ["reports"],
         "tasks.task.create": ["own"],
-        "tasks.task.view": ["reports"]
+        "tasks.task.view": ["reports"],
+        "training.report.view": ["reports"]
       }
     },
     "service.engineer": {
@@ -1140,7 +1161,8 @@
         "tasks.task.assign": ["reports", "department"],
         "tasks.task.create": ["own"],
         "tasks.task.manage": ["department"],
-        "tasks.task.view": ["reports", "department"]
+        "tasks.task.view": ["reports", "department"],
+        "training.report.view": ["reports", "department"]
       }
     },
     "store": {
@@ -1227,7 +1249,8 @@
         "tasks.task.assign": ["reports", "department"],
         "tasks.task.create": ["own"],
         "tasks.task.manage": ["department"],
-        "tasks.task.view": ["reports", "department"]
+        "tasks.task.view": ["reports", "department"],
+        "training.report.view": ["reports", "department"]
       }
     }
   }

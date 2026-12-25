@@ -23,6 +23,7 @@ pytest_plugins = [
     "tests.sales_world",  # fixture: sw (Sales enabled)
     "tests.recr_world",  # fixture: rw (Recruitment and HR enabled)
     "tests.perf_world",  # fixture: pf (Performance enabled)
+    "tests.train_world",  # fixture: tw (Training enabled)
     "tests.comm_world",  # fixture: cw (Announcements, Messaging, Documents, Calendar enabled)
 ]
 

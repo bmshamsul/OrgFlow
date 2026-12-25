@@ -148,6 +148,7 @@ def test_production_registry() -> None:
         "forms",
         "recruitment",
         "performance",
+        "training",
     }
     assert {k for k, v in kinds.items() if v == "platform"} == platform
     assert {k for k, v in kinds.items() if v == "core"} == core
@@ -173,6 +174,7 @@ def test_production_registry() -> None:
         "calendar",
         "recruitment",
         "performance",
+        "training",
     }
     assert all(
         not registry.get(k).available and not registry.get(k).permissions for k in optional - built
@@ -192,6 +194,7 @@ def test_production_registry() -> None:
         "sales",
         "recruitment",
         "performance",
+        "training",
     ):
         assert registry.get(key).available and registry.get(key).permissions
     # Finance and Payroll know nothing of each other (DR-31).

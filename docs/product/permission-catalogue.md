@@ -272,6 +272,14 @@ Administrator only the installation-management baseline) and the demo levels of
 | `performance.review.conduct` | Review other people | Be chosen by HR as the reviewer of someone who has no line manager; line managers review their reports without it. | any | no | Owner; Line Manager (reports); Department Head (department); HR Manager (organization) |
 | `performance.increment.propose` | Propose salary increments | Propose a salary increment from a finished review; a second person approves it in Payroll. | any | yes | Owner; HR Manager (organization) |
 
+## Training (`training`)
+
+| Code | Label | What it allows | Allowed scopes | Sensitive | Held by |
+|---|---|---|---|---|---|
+| `training.catalogue.manage` | Manage the training catalogue | Create and change courses and their sessions, and cancel or complete a session. | organization | no | Owner; HR Manager (organization); HR Officer (organization) |
+| `training.enrolment.manage` | Manage enrolment and completion | Enrol people or a department in sessions, record attendance and completion, attach certificate files and read the training records of the people in reach. | any | no | Owner; HR Manager (organization); HR Officer (organization) |
+| `training.report.view` | See the training report | Read the training report (hours, completion rate, expiring certificates) for the people in reach. | any | no | Owner; Line Manager (reports); Department Head (department); HR Manager (organization); HR Officer (organization) |
+
 ## Ready-made levels
 
 Defined once in `accounts/templates.py`. A new installation gets the ones that hold no
@@ -329,6 +337,7 @@ The people who report to them, directly or indirectly: sees and approves their l
 | See advances (`finance.advance.view`) | reports |
 | Interview candidates (`recruitment.interview.conduct`) | own |
 | Review other people (`performance.review.conduct`) | reports |
+| See the training report (`training.report.view`) | reports |
 
 ### Department Head
 
@@ -367,6 +376,7 @@ Everyone in their department and its sub-departments: approvals, team figures, d
 | Approve position requests (`recruitment.position.approve`) | department |
 | Interview candidates (`recruitment.interview.conduct`) | own |
 | Review other people (`performance.review.conduct`) | department |
+| See the training report (`training.report.view`) | department |
 | See budgets (`finance.budget.view`) | department |
 | See quotations (`sales.quotation.view`) | department |
 | Manage quotations (`sales.quotation.manage`) | department |
@@ -473,6 +483,9 @@ Runs HR for the whole organization, including private HR details and personal co
 | See all reviews (`performance.review.view_all`) | organization |
 | Review other people (`performance.review.conduct`) | organization |
 | Propose salary increments (`performance.increment.propose`) | organization |
+| Manage the training catalogue (`training.catalogue.manage`) | organization |
+| Manage enrolment and completion (`training.enrolment.manage`) | organization |
+| See the training report (`training.report.view`) | organization |
 | See attendance (`attendance.record.view`) | organization |
 | Record attendance for others (`attendance.record.manage`) | organization |
 | Manage shifts (`attendance.shift.manage`) | organization |
@@ -504,6 +517,9 @@ Day-to-day HR for the whole organization: employee records, leave, attendance an
 | Manage the careers website add-on (`recruitment.addon.manage`) | organization |
 | Manage review cycles (`performance.cycle.manage`) | organization |
 | See all reviews (`performance.review.view_all`) | organization |
+| Manage the training catalogue (`training.catalogue.manage`) | organization |
+| Manage enrolment and completion (`training.enrolment.manage`) | organization |
+| See the training report (`training.report.view`) | organization |
 | See leave applications (`leave.application.view`) | organization |
 | Manage leave for others (`leave.application.manage`) | organization |
 | See leave balances (`leave.balance.view`) | organization |

@@ -101,6 +101,7 @@ ORGANIZATION_ONLY: frozenset[str] = frozenset(
         "requisitions.type.manage",
         "recruitment.hiring.manage",
         "performance.cycle.manage",
+        "training.catalogue.manage",
         "finance.category.manage",
         "sales.party.view",
         "sales.party.manage",

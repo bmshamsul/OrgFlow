@@ -576,6 +576,7 @@ GROUP_ORDER = (
     "requisitions",
     "recruitment",
     "performance",
+    "training",
     "tasks",
     "projects",
     "finance",

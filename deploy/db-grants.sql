@@ -81,6 +81,11 @@ GRANT SELECT, INSERT ON hr_employeenote TO :"app_role";
 REVOKE UPDATE, DELETE, TRUNCATE ON performance_reviewsubmission FROM :"app_role";
 GRANT SELECT, INSERT ON performance_reviewsubmission TO :"app_role";
 
+-- Training: the history of an enrolment (enrolled, waitlisted, promoted, attendance, outcome,
+-- cancelled) is never edited or deleted.
+REVOKE UPDATE, DELETE, TRUNCATE ON training_enrolmentevent FROM :"app_role";
+GRANT SELECT, INSERT ON training_enrolmentevent TO :"app_role";
+
 -- Attendance records and corrections are facts (BR-41): never deleted. A record is closed by its
 -- check-out or automatically, so updates stay allowed.
 REVOKE DELETE, TRUNCATE ON attendance_attendancerecord FROM :"app_role";

@@ -520,6 +520,7 @@ PURPOSES = sorted(
         "sales.party_document",
         "sales.quotation_document",
         "tasks.attachment",
+        "training.certificate",
     }
 )
 
@@ -763,6 +764,7 @@ VARIANTS: dict[str, tuple[str, ...]] = {
     "api/v1/attendance/reports/monthly/export": ("group=employee", "group=department"),
     "api/v1/tasks/reports/summary/export": ("group=assignee", "group=department"),
     "api/v1/requisitions/reports/summary/export": ("group=type", "group=department"),
+    "api/v1/training/reports/summary/export": ("group=employee", "group=department"),
 }
 CASES = [(key, variant) for key in EXPORTS for variant in VARIANTS.get(key[1], ("",))]
 
@@ -783,6 +785,7 @@ def test_every_export_is_listed() -> None:
         "sales/reports/export",
         "tasks/reports/summary/export",
         "forms/submissions/export",
+        "training/reports/summary/export",
     }, sorted(routes)
     assert len(CASES) >= 28, len(CASES)
 
