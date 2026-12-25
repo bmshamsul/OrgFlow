@@ -63,6 +63,8 @@ import { payrollOn } from "../payrollData";
 import { EquipmentPanel } from "../components/HrEquipment";
 import { NotesPanel, useNoteRights } from "../components/HrNotes";
 import { DocumentsPanel, HistoryPanel, MyTasksPanel, OnboardingPanel } from "../components/HrTabs";
+import { ExitPanel } from "../components/ExitPanel";
+import { exitOn } from "../offboardingData";
 import {
   HrCompletenessChip,
   HrFieldsBlock,
@@ -1630,7 +1632,8 @@ export function EmployeeDetail() {
             panel: canFor(me, "hr.equipment.view", e.id) ? (
               <EquipmentPanel
                 who={e.id}
-                canManage={canFor(me, "hr.equipment.manage", e.id) && active}
+                canManage={canFor(me, "hr.equipment.manage", e.id)}
+                canAdd={canFor(me, "hr.equipment.manage", e.id) && active}
               />
             ) : (
               <EquipmentPanel who="me" canManage={false} />
@@ -1672,6 +1675,15 @@ export function EmployeeDetail() {
             key: "onboarding",
             label: t("hrTabOnboarding"),
             panel: <OnboardingPanel employeeId={e.id} active={active} />,
+          },
+        ]
+      : []),
+    ...(exitOn(me) && canFor(me, "hr.exit.manage", e.id)
+      ? [
+          {
+            key: "exit",
+            label: t("exitTab"),
+            panel: <ExitPanel employeeId={e.id} active={active} />,
           },
         ]
       : []),

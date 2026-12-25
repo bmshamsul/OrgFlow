@@ -751,6 +751,7 @@ describe("document types and onboarding templates", () => {
     await waitFor(() => expect(calls).toHaveLength(1));
     expect(calls[0]).toEqual({
       name: "Managers",
+      purpose: "onboarding",
       is_default: false,
       tasks: [
         {

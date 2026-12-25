@@ -6026,6 +6026,245 @@
                 "x-orgflow-access": "authenticated"
             }
         },
+        "/api/v1/careers/addon.js": {
+            "get": {
+                "operationId": "careersAddonScript",
+                "description": "The add-on script. It holds no secret and no data, so it needs no key (a script tag cannot\nsend one); it is served only while the add-on is on.",
+                "summary": "The careers add-on script (JavaScript)",
+                "tags": [
+                    "careers"
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "403": {
+                        "description": "No response body"
+                    }
+                },
+                "x-orgflow-module": "recruitment",
+                "x-orgflow-feature": "recruitment.careers",
+                "x-orgflow-access": "public"
+            }
+        },
+        "/api/v1/careers/embed": {
+            "get": {
+                "operationId": "careersEmbed",
+                "description": "The same widget on a page of its own, for websites that do not allow scripts. Only the\nallowed websites may put it in a frame (``frame-ancestors``).",
+                "summary": "The careers add-on as a page for an iframe (HTML)",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "accent",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Button colour"
+                    },
+                    {
+                        "in": "query",
+                        "name": "key",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "The public key"
+                    }
+                ],
+                "tags": [
+                    "careers"
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "403": {
+                        "description": "No response body"
+                    }
+                },
+                "x-orgflow-module": "recruitment",
+                "x-orgflow-feature": "recruitment.careers",
+                "x-orgflow-access": "public"
+            }
+        },
+        "/api/v1/careers/openings": {
+            "get": {
+                "operationId": "careersOpenings",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Published openings that accept applications",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "q",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Search"
+                    }
+                ],
+                "tags": [
+                    "careers"
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CareersList"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "recruitment",
+                "x-orgflow-feature": "recruitment.careers",
+                "x-orgflow-access": "public"
+            }
+        },
+        "/api/v1/careers/openings/{slug}": {
+            "get": {
+                "operationId": "careersOpening",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "One published opening",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "slug",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "careers"
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CareersOpeningDetail"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "recruitment",
+                "x-orgflow-feature": "recruitment.careers",
+                "x-orgflow-access": "public"
+            }
+        },
+        "/api/v1/careers/openings/{slug}/apply": {
+            "post": {
+                "operationId": "careersApply",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Apply for a published opening",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "slug",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "careers"
+                ],
+                "requestBody": {
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CareersApply"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "202": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CareersApplied"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "413": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "PAYLOAD_TOO_LARGE"
+                    },
+                    "429": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "RATE_LIMITED"
+                    }
+                },
+                "x-orgflow-module": "recruitment",
+                "x-orgflow-feature": "recruitment.careers",
+                "x-orgflow-access": "public"
+            }
+        },
         "/api/v1/departments": {
             "get": {
                 "operationId": "departmentsList",
@@ -13270,6 +13509,282 @@
                 "x-orgflow-access": "permission:hr.equipment.manage"
             }
         },
+        "/api/v1/hr/employees/{employee_id}/exit": {
+            "get": {
+                "operationId": "hrEmployeeExitGet",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "The exit of an employee (status none when there is none)",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "employee_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "hr"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HrExit"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "hr",
+                "x-orgflow-feature": "hr.exits",
+                "x-orgflow-access": "permission:hr.exit.manage"
+            },
+            "post": {
+                "operationId": "hrEmployeeExitStart",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Start an exit: the offboarding checklist, and employment ends on the last day",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "employee_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "hr"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/HrExitWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HrExit"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "CONFLICT"
+                    }
+                },
+                "x-orgflow-module": "hr",
+                "x-orgflow-feature": "hr.exits",
+                "x-orgflow-access": "permission:hr.exit.manage"
+            },
+            "patch": {
+                "operationId": "hrEmployeeExitUpdate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Change the exit (dates, type, rehire, private notes)",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "employee_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "hr"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedHrExitWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HrExit"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "STATE_INVALID"
+                    }
+                },
+                "x-orgflow-module": "hr",
+                "x-orgflow-feature": "hr.exits",
+                "x-orgflow-access": "permission:hr.exit.manage"
+            }
+        },
+        "/api/v1/hr/employees/{employee_id}/exit/cancel": {
+            "post": {
+                "operationId": "hrEmployeeExitCancel",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Cancel an exit that has not ended employment",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "employee_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "hr"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HrExit"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "STATE_INVALID"
+                    }
+                },
+                "x-orgflow-module": "hr",
+                "x-orgflow-feature": "hr.exits",
+                "x-orgflow-access": "permission:hr.exit.manage"
+            }
+        },
         "/api/v1/hr/employees/{employee_id}/history": {
             "get": {
                 "operationId": "hrEmployeeHistoryList",
@@ -14050,6 +14565,155 @@
                 "x-orgflow-module": "hr",
                 "x-orgflow-feature": "hr.profiles",
                 "x-orgflow-access": "permission:hr.profile.update"
+            }
+        },
+        "/api/v1/hr/exit-types": {
+            "get": {
+                "operationId": "hrExitTypesList",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Exit types (resignation, termination, ...)",
+                "tags": [
+                    "hr"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/HrExitType"
+                                    }
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "hr",
+                "x-orgflow-feature": "hr.exits",
+                "x-orgflow-access": "permission:hr.exit.manage"
+            },
+            "post": {
+                "operationId": "hrExitTypesCreate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Add an exit type",
+                "tags": [
+                    "hr"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/HrExitTypeWrite"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HrExitType"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    }
+                },
+                "x-orgflow-module": "hr",
+                "x-orgflow-feature": "hr.exits",
+                "x-orgflow-access": "permission:hr.field.manage"
+            }
+        },
+        "/api/v1/hr/exit-types/{type_id}": {
+            "patch": {
+                "operationId": "hrExitTypesUpdate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Rename, reorder, switch off or on an exit type",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "type_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "hr"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedHrExitTypePatch"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HrExitType"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "hr",
+                "x-orgflow-feature": "hr.exits",
+                "x-orgflow-access": "permission:hr.field.manage"
             }
         },
         "/api/v1/hr/fields": {
@@ -21842,6 +22506,93 @@
                 "x-orgflow-access": "authenticated"
             }
         },
+        "/api/v1/payroll/me/settlement": {
+            "get": {
+                "operationId": "payrollMySettlement",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Your own final settlement, once it is approved",
+                "tags": [
+                    "payroll"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollFinalSettlement"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.settlements",
+                "x-orgflow-access": "authenticated"
+            }
+        },
+        "/api/v1/payroll/me/settlement/pdf": {
+            "get": {
+                "operationId": "payrollMySettlementPdf",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Your own final settlement statement as a PDF",
+                "tags": [
+                    "payroll"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/pdf": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.settlements",
+                "x-orgflow-access": "authenticated"
+            }
+        },
         "/api/v1/payroll/payment-file-options": {
             "get": {
                 "operationId": "payrollPaymentFileOptions",
@@ -25259,6 +26010,1057 @@
                 "x-orgflow-access": "permission:payroll.component.manage"
             }
         },
+        "/api/v1/payroll/settlement-settings": {
+            "get": {
+                "operationId": "payrollSettlementSettingsGet",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "The company's final settlement rules (defaults are marked to confirm)",
+                "tags": [
+                    "payroll"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "additionalProperties": {}
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.settlements",
+                "x-orgflow-access": "permission:payroll.component.manage"
+            },
+            "patch": {
+                "operationId": "payrollSettlementSettingsUpdate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Change the final settlement rules",
+                "tags": [
+                    "payroll"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "additionalProperties": {}
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "additionalProperties": {}
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.settlements",
+                "x-orgflow-access": "permission:payroll.component.manage"
+            }
+        },
+        "/api/v1/payroll/settlements": {
+            "get": {
+                "operationId": "payrollSettlementsList",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Final settlements (newest first)",
+                "tags": [
+                    "payroll"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/PayrollFinalSettlement"
+                                    }
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.settlements",
+                "x-orgflow-access": "authenticated"
+            },
+            "post": {
+                "operationId": "payrollSettlementsCreate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Prepare the final settlement of an employee who has an exit",
+                "tags": [
+                    "payroll"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PayrollSettlementCreate"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollFinalSettlement"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "OWN_SETTLEMENT"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "CONFLICT"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.settlements",
+                "x-orgflow-access": "permission:payroll.settlement.manage"
+            }
+        },
+        "/api/v1/payroll/settlements/{settlement_id}": {
+            "get": {
+                "operationId": "payrollSettlementsGet",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "A final settlement with every line and how it was found",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "settlement_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollFinalSettlement"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.settlements",
+                "x-orgflow-access": "authenticated"
+            }
+        },
+        "/api/v1/payroll/settlements/{settlement_id}/approve": {
+            "post": {
+                "operationId": "payrollSettlementsApprove",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Approve a submitted settlement (a second person); freezes its inputs",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "settlement_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PayrollSettlementNote"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollFinalSettlement"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "OWN_SETTLEMENT"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "SAME_PERSON or STATE_INVALID"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.settlements",
+                "x-orgflow-access": "permission:payroll.salary.approve"
+            }
+        },
+        "/api/v1/payroll/settlements/{settlement_id}/calculate": {
+            "post": {
+                "operationId": "payrollSettlementsCalculate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Recalculate a draft from the exit and every input as they are now",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "settlement_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollFinalSettlement"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "STATE_INVALID"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.settlements",
+                "x-orgflow-access": "permission:payroll.settlement.manage"
+            }
+        },
+        "/api/v1/payroll/settlements/{settlement_id}/cancel": {
+            "post": {
+                "operationId": "payrollSettlementsCancel",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Cancel a draft or submitted settlement",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "settlement_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollFinalSettlement"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "STATE_INVALID"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.settlements",
+                "x-orgflow-access": "permission:payroll.settlement.manage"
+            }
+        },
+        "/api/v1/payroll/settlements/{settlement_id}/manual": {
+            "post": {
+                "operationId": "payrollSettlementsManualAdd",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Add an earning or a deduction by hand (a reason is required)",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "settlement_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "additionalProperties": {}
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollFinalSettlement"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.settlements",
+                "x-orgflow-access": "permission:payroll.settlement.manage"
+            }
+        },
+        "/api/v1/payroll/settlements/{settlement_id}/manual/{line_id}": {
+            "delete": {
+                "operationId": "payrollSettlementsManualRemove",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Remove a manual line",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "line_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "settlement_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollFinalSettlement"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.settlements",
+                "x-orgflow-access": "permission:payroll.settlement.manage"
+            }
+        },
+        "/api/v1/payroll/settlements/{settlement_id}/notice-waiver": {
+            "post": {
+                "operationId": "payrollSettlementsNoticeWaiver",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Waive (or charge again) the notice shortfall of this settlement",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "settlement_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PayrollSettlementWaiver"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollFinalSettlement"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.settlements",
+                "x-orgflow-access": "permission:payroll.settlement.manage"
+            }
+        },
+        "/api/v1/payroll/settlements/{settlement_id}/pay": {
+            "post": {
+                "operationId": "payrollSettlementsPay",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Record that an approved settlement was paid",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "settlement_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PayrollSettlementPaid"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollFinalSettlement"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "STATE_INVALID"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.settlements",
+                "x-orgflow-access": "permission:payroll.settlement.manage"
+            }
+        },
+        "/api/v1/payroll/settlements/{settlement_id}/payment-files": {
+            "get": {
+                "operationId": "payrollSettlementPaymentFilesList",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Payment files made from a final settlement",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "settlement_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "additionalProperties": {}
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.settlements",
+                "x-orgflow-access": "permission:payroll.payment_file.export"
+            },
+            "post": {
+                "operationId": "payrollSettlementPaymentFilesCreate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Make a payment file of an approved settlement with an existing layout",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "settlement_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PayrollSettlementPaymentFileRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "additionalProperties": {}
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.settlements",
+                "x-orgflow-access": "permission:payroll.payment_file.export"
+            }
+        },
+        "/api/v1/payroll/settlements/{settlement_id}/payment-files/{export_id}/download": {
+            "get": {
+                "operationId": "payrollSettlementPaymentFileDownload",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Download the payment file of a settlement again",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "export_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "settlement_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "text/csv": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.settlements",
+                "x-orgflow-access": "permission:payroll.payment_file.export"
+            }
+        },
+        "/api/v1/payroll/settlements/{settlement_id}/pdf": {
+            "get": {
+                "operationId": "payrollSettlementsPdf",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "The printable final settlement statement",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "settlement_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/pdf": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.settlements",
+                "x-orgflow-access": "authenticated"
+            }
+        },
+        "/api/v1/payroll/settlements/{settlement_id}/reject": {
+            "post": {
+                "operationId": "payrollSettlementsReject",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Send a submitted settlement back to draft (a note is required)",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "settlement_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PayrollSettlementNote"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollFinalSettlement"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "SAME_PERSON or STATE_INVALID"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.settlements",
+                "x-orgflow-access": "permission:payroll.salary.approve"
+            }
+        },
+        "/api/v1/payroll/settlements/{settlement_id}/submit": {
+            "post": {
+                "operationId": "payrollSettlementsSubmit",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Ask for approval",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "settlement_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "payroll"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayrollFinalSettlement"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "STATE_INVALID"
+                    }
+                },
+                "x-orgflow-module": "payroll",
+                "x-orgflow-feature": "payroll.settlements",
+                "x-orgflow-access": "permission:payroll.settlement.manage"
+            }
+        },
         "/api/v1/payroll/structures": {
             "get": {
                 "operationId": "payrollStructuresList",
@@ -27393,6 +29195,2119 @@
                 "x-orgflow-module": "projects",
                 "x-orgflow-feature": "projects.reports",
                 "x-orgflow-access": "permission:projects.report.view"
+            }
+        },
+        "/api/v1/recruitment/addon": {
+            "get": {
+                "operationId": "recruitmentAddonGet",
+                "description": "The careers add-on settings. Installation-style configuration (no candidate data):\n``recruitment.addon.manage`` is held by the Administrator, HR levels and the Owner.",
+                "summary": "The careers website add-on: switch, allowed websites, key and snippet",
+                "tags": [
+                    "recruitment"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecruitmentAddon"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "recruitment",
+                "x-orgflow-feature": "recruitment.careers",
+                "x-orgflow-access": "permission:recruitment.addon.manage"
+            },
+            "put": {
+                "operationId": "recruitmentAddonUpdate",
+                "description": "The careers add-on settings. Installation-style configuration (no candidate data):\n``recruitment.addon.manage`` is held by the Administrator, HR levels and the Owner.",
+                "summary": "Switch the add-on on or off and set the websites that may show it",
+                "tags": [
+                    "recruitment"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RecruitmentAddonWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecruitmentAddon"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    }
+                },
+                "x-orgflow-module": "recruitment",
+                "x-orgflow-feature": "recruitment.careers",
+                "x-orgflow-access": "permission:recruitment.addon.manage"
+            }
+        },
+        "/api/v1/recruitment/addon/rotate-key": {
+            "post": {
+                "operationId": "recruitmentAddonRotateKey",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Replace the add-on key (every snippet with the old key stops working)",
+                "tags": [
+                    "recruitment"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecruitmentAddon"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "recruitment",
+                "x-orgflow-feature": "recruitment.careers",
+                "x-orgflow-access": "permission:recruitment.addon.manage"
+            }
+        },
+        "/api/v1/recruitment/candidates": {
+            "get": {
+                "operationId": "recruitmentCandidatesList",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Candidates I may see",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "opening",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "An opening id"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page number"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page_size",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page size (max 100)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "q",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Search by name or email"
+                    },
+                    {
+                        "in": "query",
+                        "name": "state",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "active, rejected or hired"
+                    }
+                ],
+                "tags": [
+                    "recruitment"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CandidatePage"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "recruitment",
+                "x-orgflow-feature": "recruitment.candidates",
+                "x-orgflow-access": "authenticated"
+            }
+        },
+        "/api/v1/recruitment/candidates/{candidate_id}": {
+            "get": {
+                "operationId": "recruitmentCandidatesGet",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "One candidate",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "candidate_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "recruitment"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecruitmentObject"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "recruitment",
+                "x-orgflow-feature": "recruitment.candidates",
+                "x-orgflow-access": "authenticated"
+            },
+            "patch": {
+                "operationId": "recruitmentCandidatesUpdate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Correct a candidate's details",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "candidate_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "recruitment"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedRecruitmentWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecruitmentObject"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    }
+                },
+                "x-orgflow-module": "recruitment",
+                "x-orgflow-feature": "recruitment.candidates",
+                "x-orgflow-access": "authenticated"
+            }
+        },
+        "/api/v1/recruitment/candidates/{candidate_id}/cv": {
+            "post": {
+                "operationId": "recruitmentCandidatesCv",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Attach or replace the CV (a file uploaded for recruitment.cv)",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "candidate_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "recruitment"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RecruitmentWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecruitmentObject"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    }
+                },
+                "x-orgflow-module": "recruitment",
+                "x-orgflow-feature": "recruitment.candidates",
+                "x-orgflow-access": "permission:recruitment.hiring.manage"
+            }
+        },
+        "/api/v1/recruitment/candidates/{candidate_id}/hire": {
+            "post": {
+                "operationId": "recruitmentCandidatesHire",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Hire: create the employee and start onboarding",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "candidate_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "recruitment"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RecruitmentWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecruitmentObject"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "CONFLICT"
+                    }
+                },
+                "x-orgflow-module": "recruitment",
+                "x-orgflow-feature": "recruitment.candidates",
+                "x-orgflow-access": "permission:recruitment.hiring.manage"
+            }
+        },
+        "/api/v1/recruitment/candidates/{candidate_id}/interviews": {
+            "post": {
+                "operationId": "recruitmentInterviewsCreate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Schedule an interview",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "candidate_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "recruitment"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RecruitmentWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecruitmentObject"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    }
+                },
+                "x-orgflow-module": "recruitment",
+                "x-orgflow-feature": "recruitment.interviews",
+                "x-orgflow-access": "permission:recruitment.hiring.manage"
+            }
+        },
+        "/api/v1/recruitment/candidates/{candidate_id}/move": {
+            "post": {
+                "operationId": "recruitmentCandidatesMove",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Move a candidate to another stage",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "candidate_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "recruitment"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RecruitmentWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecruitmentObject"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "STATE_INVALID"
+                    }
+                },
+                "x-orgflow-module": "recruitment",
+                "x-orgflow-feature": "recruitment.candidates",
+                "x-orgflow-access": "permission:recruitment.hiring.manage"
+            }
+        },
+        "/api/v1/recruitment/candidates/{candidate_id}/offer": {
+            "put": {
+                "operationId": "recruitmentOfferSet",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Make or change the offer",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "candidate_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "recruitment"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RecruitmentWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecruitmentObject"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    }
+                },
+                "x-orgflow-module": "recruitment",
+                "x-orgflow-feature": "recruitment.candidates",
+                "x-orgflow-access": "permission:recruitment.hiring.manage"
+            }
+        },
+        "/api/v1/recruitment/candidates/{candidate_id}/offer/pdf": {
+            "get": {
+                "operationId": "recruitmentOfferPdf",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "The offer letter as a PDF",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "candidate_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "recruitment"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "No response body"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "recruitment",
+                "x-orgflow-feature": "recruitment.candidates",
+                "x-orgflow-access": "permission:recruitment.hiring.manage"
+            }
+        },
+        "/api/v1/recruitment/interviewers": {
+            "get": {
+                "operationId": "recruitmentInterviewers",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "People who can be asked to interview",
+                "tags": [
+                    "recruitment"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/RecruitmentObject"
+                                    }
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "recruitment",
+                "x-orgflow-feature": "recruitment.interviews",
+                "x-orgflow-access": "permission:recruitment.hiring.manage"
+            }
+        },
+        "/api/v1/recruitment/interviews/{interview_id}": {
+            "get": {
+                "operationId": "recruitmentInterviewsGet",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "An interview I am on (HR: any)",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "interview_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "recruitment"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecruitmentObject"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "recruitment",
+                "x-orgflow-feature": "recruitment.interviews",
+                "x-orgflow-access": "authenticated"
+            },
+            "patch": {
+                "operationId": "recruitmentInterviewsUpdate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Change an interview",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "interview_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "recruitment"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedRecruitmentWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecruitmentObject"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    }
+                },
+                "x-orgflow-module": "recruitment",
+                "x-orgflow-feature": "recruitment.interviews",
+                "x-orgflow-access": "permission:recruitment.hiring.manage"
+            },
+            "delete": {
+                "operationId": "recruitmentInterviewsCancel",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Cancel an interview",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "interview_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "recruitment"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecruitmentObject"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "recruitment",
+                "x-orgflow-feature": "recruitment.interviews",
+                "x-orgflow-access": "permission:recruitment.hiring.manage"
+            }
+        },
+        "/api/v1/recruitment/interviews/{interview_id}/scorecard": {
+            "put": {
+                "operationId": "recruitmentScorecardSave",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Save or submit my scorecard",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "interview_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "recruitment"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RecruitmentWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecruitmentObject"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "STATE_INVALID"
+                    }
+                },
+                "x-orgflow-module": "recruitment",
+                "x-orgflow-feature": "recruitment.interviews",
+                "x-orgflow-access": "permission:recruitment.interview.conduct"
+            }
+        },
+        "/api/v1/recruitment/interviews/mine": {
+            "get": {
+                "operationId": "recruitmentInterviewsMine",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Interviews I am on",
+                "tags": [
+                    "recruitment"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/RecruitmentObject"
+                                    }
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "recruitment",
+                "x-orgflow-feature": "recruitment.interviews",
+                "x-orgflow-access": "permission:recruitment.interview.conduct"
+            }
+        },
+        "/api/v1/recruitment/openings": {
+            "get": {
+                "operationId": "recruitmentOpeningsList",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Job openings",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page number"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page_size",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page size (max 100)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "q",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Search"
+                    },
+                    {
+                        "in": "query",
+                        "name": "status",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "draft, published or closed"
+                    }
+                ],
+                "tags": [
+                    "recruitment"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/JobOpeningPage"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "recruitment",
+                "x-orgflow-feature": "recruitment.openings",
+                "x-orgflow-access": "permission:recruitment.hiring.manage"
+            },
+            "post": {
+                "operationId": "recruitmentOpeningsCreate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Make a job opening (a draft)",
+                "tags": [
+                    "recruitment"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RecruitmentWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecruitmentObject"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    }
+                },
+                "x-orgflow-module": "recruitment",
+                "x-orgflow-feature": "recruitment.openings",
+                "x-orgflow-access": "permission:recruitment.hiring.manage"
+            }
+        },
+        "/api/v1/recruitment/openings/{opening_id}": {
+            "get": {
+                "operationId": "recruitmentOpeningsGet",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "One job opening",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "opening_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "recruitment"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecruitmentObject"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "recruitment",
+                "x-orgflow-feature": "recruitment.openings",
+                "x-orgflow-access": "permission:recruitment.hiring.manage"
+            },
+            "patch": {
+                "operationId": "recruitmentOpeningsUpdate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Change a job opening",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "opening_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "recruitment"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedRecruitmentWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecruitmentObject"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    }
+                },
+                "x-orgflow-module": "recruitment",
+                "x-orgflow-feature": "recruitment.openings",
+                "x-orgflow-access": "permission:recruitment.hiring.manage"
+            },
+            "delete": {
+                "operationId": "recruitmentOpeningsDelete",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Delete a draft opening without candidates",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "opening_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "recruitment"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "STATE_INVALID"
+                    }
+                },
+                "x-orgflow-module": "recruitment",
+                "x-orgflow-feature": "recruitment.openings",
+                "x-orgflow-access": "permission:recruitment.hiring.manage"
+            }
+        },
+        "/api/v1/recruitment/openings/{opening_id}/candidates": {
+            "get": {
+                "operationId": "recruitmentOpeningCandidates",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "The pipeline of an opening (every candidate, newest first)",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "include_closed",
+                        "schema": {
+                            "type": "boolean"
+                        },
+                        "description": "Include rejected"
+                    },
+                    {
+                        "in": "path",
+                        "name": "opening_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "query",
+                        "name": "q",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Search"
+                    }
+                ],
+                "tags": [
+                    "recruitment"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/RecruitmentObject"
+                                    }
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "recruitment",
+                "x-orgflow-feature": "recruitment.candidates",
+                "x-orgflow-access": "permission:recruitment.hiring.manage"
+            },
+            "post": {
+                "operationId": "recruitmentCandidatesCreate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Add a candidate by hand",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "opening_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "recruitment"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RecruitmentWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecruitmentObject"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "CONFLICT"
+                    }
+                },
+                "x-orgflow-module": "recruitment",
+                "x-orgflow-feature": "recruitment.candidates",
+                "x-orgflow-access": "permission:recruitment.hiring.manage"
+            }
+        },
+        "/api/v1/recruitment/openings/{opening_id}/close": {
+            "post": {
+                "operationId": "recruitmentOpeningsClose",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Close an opening",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "opening_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "recruitment"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecruitmentObject"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "STATE_INVALID"
+                    }
+                },
+                "x-orgflow-module": "recruitment",
+                "x-orgflow-feature": "recruitment.openings",
+                "x-orgflow-access": "permission:recruitment.hiring.manage"
+            }
+        },
+        "/api/v1/recruitment/openings/{opening_id}/interviews": {
+            "get": {
+                "operationId": "recruitmentOpeningInterviews",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "The interviews of an opening, soonest first",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "opening_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "recruitment"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/RecruitmentObject"
+                                    }
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "recruitment",
+                "x-orgflow-feature": "recruitment.interviews",
+                "x-orgflow-access": "permission:recruitment.hiring.manage"
+            }
+        },
+        "/api/v1/recruitment/openings/{opening_id}/publish": {
+            "post": {
+                "operationId": "recruitmentOpeningsPublish",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Publish an opening",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "opening_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "recruitment"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecruitmentObject"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "STATE_INVALID"
+                    }
+                },
+                "x-orgflow-module": "recruitment",
+                "x-orgflow-feature": "recruitment.openings",
+                "x-orgflow-access": "permission:recruitment.hiring.manage"
+            }
+        },
+        "/api/v1/recruitment/openings/{opening_id}/reopen": {
+            "post": {
+                "operationId": "recruitmentOpeningsReopen",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Reopen a closed opening",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "opening_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "recruitment"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecruitmentObject"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "STATE_INVALID"
+                    }
+                },
+                "x-orgflow-module": "recruitment",
+                "x-orgflow-feature": "recruitment.openings",
+                "x-orgflow-access": "permission:recruitment.hiring.manage"
+            }
+        },
+        "/api/v1/recruitment/openings/{opening_id}/stages": {
+            "put": {
+                "operationId": "recruitmentOpeningsStages",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Rename, add and reorder the stages of an opening",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "opening_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "recruitment"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RecruitmentWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecruitmentObject"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    }
+                },
+                "x-orgflow-module": "recruitment",
+                "x-orgflow-feature": "recruitment.openings",
+                "x-orgflow-access": "permission:recruitment.hiring.manage"
+            }
+        },
+        "/api/v1/recruitment/openings/{opening_id}/unpublish": {
+            "post": {
+                "operationId": "recruitmentOpeningsUnpublish",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Take an opening off the careers page",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "opening_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "recruitment"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecruitmentObject"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "STATE_INVALID"
+                    }
+                },
+                "x-orgflow-module": "recruitment",
+                "x-orgflow-feature": "recruitment.openings",
+                "x-orgflow-access": "permission:recruitment.hiring.manage"
+            }
+        },
+        "/api/v1/recruitment/positions": {
+            "get": {
+                "operationId": "recruitmentPositionsList",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Position requests I may see",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page number"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page_size",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Page size (max 100)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "status",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "A status"
+                    }
+                ],
+                "tags": [
+                    "recruitment"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PositionRequestPage"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "recruitment",
+                "x-orgflow-feature": "recruitment.positions",
+                "x-orgflow-access": "authenticated"
+            },
+            "post": {
+                "operationId": "recruitmentPositionsCreate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Ask for a position (goes for approval)",
+                "tags": [
+                    "recruitment"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RecruitmentWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecruitmentObject"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "PERMISSION_DENIED"
+                    }
+                },
+                "x-orgflow-module": "recruitment",
+                "x-orgflow-feature": "recruitment.positions",
+                "x-orgflow-access": "authenticated"
+            }
+        },
+        "/api/v1/recruitment/positions/{position_id}": {
+            "get": {
+                "operationId": "recruitmentPositionsGet",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "One position request",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "position_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "recruitment"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecruitmentObject"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    }
+                },
+                "x-orgflow-module": "recruitment",
+                "x-orgflow-feature": "recruitment.positions",
+                "x-orgflow-access": "authenticated"
+            }
+        },
+        "/api/v1/recruitment/positions/{position_id}/cancel": {
+            "post": {
+                "operationId": "recruitmentPositionsCancel",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Withdraw my position request",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "position_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "recruitment"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecruitmentObject"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "CONFLICT"
+                    }
+                },
+                "x-orgflow-module": "recruitment",
+                "x-orgflow-feature": "recruitment.positions",
+                "x-orgflow-access": "authenticated"
+            }
+        },
+        "/api/v1/recruitment/settings": {
+            "get": {
+                "operationId": "recruitmentSettingsGet",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Recruitment settings",
+                "tags": [
+                    "recruitment"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecruitmentSettings"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "recruitment",
+                "x-orgflow-feature": "recruitment.openings",
+                "x-orgflow-access": "permission:recruitment.hiring.manage"
+            },
+            "put": {
+                "operationId": "recruitmentSettingsUpdate",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Change the stage template, the scorecard criteria and the retention",
+                "tags": [
+                    "recruitment"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RecruitmentSettings"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecruitmentSettings"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    }
+                },
+                "x-orgflow-module": "recruitment",
+                "x-orgflow-feature": "recruitment.openings",
+                "x-orgflow-access": "permission:recruitment.hiring.manage"
             }
         },
         "/api/v1/reference-data": {
@@ -39133,7 +43048,8 @@
                     "organizer": {
                         "type": "object",
                         "additionalProperties": {},
-                        "nullable": true
+                        "nullable": true,
+                        "title": "Source"
                     },
                     "id": {
                         "type": "string",
@@ -39432,10 +43348,11 @@
                         "type": "object",
                         "additionalProperties": {}
                     },
-                    "organizer": {
+                    "source": {
                         "type": "object",
                         "additionalProperties": {},
-                        "nullable": true
+                        "nullable": true,
+                        "title": "Organizer"
                     },
                     "id": {
                         "type": "string",
@@ -39481,8 +43398,8 @@
                     "id",
                     "location",
                     "my_response",
-                    "organizer",
                     "recurrence",
+                    "source",
                     "start",
                     "title"
                 ]
@@ -39550,6 +43467,156 @@
                         "nullable": true
                     }
                 }
+            },
+            "CandidatePage": {
+                "type": "object",
+                "properties": {
+                    "count": {
+                        "type": "integer"
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "page_size": {
+                        "type": "integer"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/RecruitmentObject"
+                        }
+                    }
+                },
+                "required": [
+                    "count",
+                    "page",
+                    "page_size",
+                    "results"
+                ]
+            },
+            "CareersApplied": {
+                "type": "object",
+                "properties": {
+                    "message": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "message"
+                ]
+            },
+            "CareersApply": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "email": {
+                        "type": "string",
+                        "format": "email"
+                    },
+                    "phone": {
+                        "type": "string"
+                    },
+                    "cover_note": {
+                        "type": "string"
+                    },
+                    "cv": {
+                        "type": "string",
+                        "format": "uri"
+                    },
+                    "consent": {
+                        "type": "string"
+                    },
+                    "website": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "consent",
+                    "cv",
+                    "email",
+                    "name"
+                ]
+            },
+            "CareersList": {
+                "type": "object",
+                "properties": {
+                    "organization": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/CareersOpening"
+                        }
+                    }
+                },
+                "required": [
+                    "organization",
+                    "results"
+                ]
+            },
+            "CareersOpening": {
+                "type": "object",
+                "properties": {
+                    "slug": {
+                        "type": "string"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "department": {
+                        "type": "string"
+                    },
+                    "office": {
+                        "type": "string"
+                    },
+                    "location": {
+                        "type": "string"
+                    },
+                    "employment_type": {
+                        "type": "string"
+                    },
+                    "closing_date": {
+                        "type": "string",
+                        "format": "date",
+                        "nullable": true
+                    },
+                    "published_on": {
+                        "type": "string",
+                        "format": "date",
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "closing_date",
+                    "department",
+                    "employment_type",
+                    "location",
+                    "office",
+                    "published_on",
+                    "slug",
+                    "title"
+                ]
+            },
+            "CareersOpeningDetail": {
+                "type": "object",
+                "properties": {
+                    "organization": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "opening": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    }
+                },
+                "required": [
+                    "opening",
+                    "organization"
+                ]
             },
             "CodeName": {
                 "type": "object",
@@ -42331,6 +46398,151 @@
                     }
                 }
             },
+            "HrExit": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "exit_type": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "notice_given_on": {
+                        "type": "string",
+                        "format": "date",
+                        "nullable": true
+                    },
+                    "last_working_day": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "rehire_eligible": {
+                        "type": "boolean",
+                        "nullable": true
+                    },
+                    "deactivate_account": {
+                        "type": "boolean"
+                    },
+                    "ended_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "account_deactivated_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "settlement_status": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "checklist_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    },
+                    "can_see_private": {
+                        "type": "boolean"
+                    },
+                    "reason": {
+                        "type": "string"
+                    },
+                    "interview_notes": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "can_see_private",
+                    "id",
+                    "status"
+                ]
+            },
+            "HrExitType": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "key": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "is_active": {
+                        "type": "boolean"
+                    },
+                    "order": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "id",
+                    "is_active",
+                    "key",
+                    "name",
+                    "order"
+                ]
+            },
+            "HrExitTypeWrite": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "name"
+                ]
+            },
+            "HrExitWrite": {
+                "type": "object",
+                "properties": {
+                    "exit_type": {
+                        "type": "string"
+                    },
+                    "notice_given_on": {
+                        "type": "string",
+                        "format": "date",
+                        "nullable": true
+                    },
+                    "last_working_day": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "reason": {
+                        "type": "string"
+                    },
+                    "rehire_eligible": {
+                        "type": "boolean",
+                        "nullable": true
+                    },
+                    "interview_notes": {
+                        "type": "string"
+                    },
+                    "deactivate_account": {
+                        "type": "boolean"
+                    },
+                    "replacement_manager_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    },
+                    "template_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    }
+                }
+            },
             "HrExpiringDocumentPage": {
                 "type": "object",
                 "properties": {
@@ -43049,6 +47261,32 @@
                 "required": [
                     "key",
                     "text"
+                ]
+            },
+            "JobOpeningPage": {
+                "type": "object",
+                "properties": {
+                    "count": {
+                        "type": "integer"
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "page_size": {
+                        "type": "integer"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/RecruitmentObject"
+                        }
+                    }
+                },
+                "required": [
+                    "count",
+                    "page",
+                    "page_size",
+                    "results"
                 ]
             },
             "JobTitleList": {
@@ -45635,6 +49873,60 @@
                     }
                 }
             },
+            "PatchedHrExitTypePatch": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "is_active": {
+                        "type": "boolean"
+                    },
+                    "order": {
+                        "type": "integer"
+                    }
+                }
+            },
+            "PatchedHrExitWrite": {
+                "type": "object",
+                "properties": {
+                    "exit_type": {
+                        "type": "string"
+                    },
+                    "notice_given_on": {
+                        "type": "string",
+                        "format": "date",
+                        "nullable": true
+                    },
+                    "last_working_day": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "reason": {
+                        "type": "string"
+                    },
+                    "rehire_eligible": {
+                        "type": "boolean",
+                        "nullable": true
+                    },
+                    "interview_notes": {
+                        "type": "string"
+                    },
+                    "deactivate_account": {
+                        "type": "boolean"
+                    },
+                    "replacement_manager_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    },
+                    "template_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    }
+                }
+            },
             "PatchedHrFieldWrite": {
                 "type": "object",
                 "properties": {
@@ -46101,6 +50393,14 @@
                         "nullable": true
                     },
                     "status": {
+                        "type": "string"
+                    }
+                }
+            },
+            "PatchedRecruitmentWrite": {
+                "type": "object",
+                "properties": {
+                    "note": {
                         "type": "string"
                     }
                 }
@@ -46897,6 +51197,88 @@
                     "page",
                     "page_size",
                     "results"
+                ]
+            },
+            "PayrollFinalSettlement": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "employee": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "exit_type": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "last_working_day": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "notice_given_on": {
+                        "type": "string",
+                        "format": "date",
+                        "nullable": true
+                    },
+                    "currency": {
+                        "type": "string"
+                    },
+                    "gross": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$"
+                    },
+                    "deductions": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$"
+                    },
+                    "net": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$"
+                    },
+                    "lines": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": {}
+                        }
+                    },
+                    "warnings": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "manual": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": {}
+                        }
+                    },
+                    "can_approve": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "currency",
+                    "deductions",
+                    "employee",
+                    "exit_type",
+                    "gross",
+                    "id",
+                    "last_working_day",
+                    "net",
+                    "notice_given_on",
+                    "status"
                 ]
             },
             "PayrollGratuity": {
@@ -48429,6 +52811,71 @@
                     }
                 }
             },
+            "PayrollSettlementCreate": {
+                "type": "object",
+                "properties": {
+                    "employee_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                },
+                "required": [
+                    "employee_id"
+                ]
+            },
+            "PayrollSettlementNote": {
+                "type": "object",
+                "properties": {
+                    "note": {
+                        "type": "string"
+                    }
+                }
+            },
+            "PayrollSettlementPaid": {
+                "type": "object",
+                "properties": {
+                    "method": {
+                        "type": "string"
+                    },
+                    "paid_on": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "reference": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "method",
+                    "paid_on"
+                ]
+            },
+            "PayrollSettlementPaymentFileRequest": {
+                "type": "object",
+                "properties": {
+                    "layout_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                },
+                "required": [
+                    "layout_id"
+                ]
+            },
+            "PayrollSettlementWaiver": {
+                "type": "object",
+                "properties": {
+                    "waived": {
+                        "type": "boolean"
+                    },
+                    "reason": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "waived"
+                ]
+            },
             "PayrollStatutory": {
                 "type": "object",
                 "properties": {
@@ -48869,6 +53316,32 @@
                     "id",
                     "job_title",
                     "name"
+                ]
+            },
+            "PositionRequestPage": {
+                "type": "object",
+                "properties": {
+                    "count": {
+                        "type": "integer"
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "page_size": {
+                        "type": "integer"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/RecruitmentObject"
+                        }
+                    }
+                },
+                "required": [
+                    "count",
+                    "page",
+                    "page_size",
+                    "results"
                 ]
             },
             "PrintColumnSchema": {
@@ -49476,6 +53949,113 @@
                     "dotted_line_manager_id",
                     "manager_id"
                 ]
+            },
+            "RecruitmentAddon": {
+                "type": "object",
+                "properties": {
+                    "enabled": {
+                        "type": "boolean"
+                    },
+                    "origins": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "key": {
+                        "type": "string"
+                    },
+                    "public_url": {
+                        "type": "string"
+                    },
+                    "max_origins": {
+                        "type": "integer"
+                    },
+                    "script_url": {
+                        "type": "string"
+                    },
+                    "embed_url": {
+                        "type": "string"
+                    },
+                    "snippet": {
+                        "type": "string"
+                    },
+                    "iframe_snippet": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "embed_url",
+                    "enabled",
+                    "iframe_snippet",
+                    "key",
+                    "max_origins",
+                    "origins",
+                    "public_url",
+                    "script_url",
+                    "snippet"
+                ]
+            },
+            "RecruitmentAddonWrite": {
+                "type": "object",
+                "properties": {
+                    "enabled": {
+                        "type": "boolean"
+                    },
+                    "origins": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                }
+            },
+            "RecruitmentObject": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                }
+            },
+            "RecruitmentSettings": {
+                "type": "object",
+                "properties": {
+                    "retention_months": {
+                        "type": "integer"
+                    },
+                    "stages": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": {}
+                        }
+                    },
+                    "criteria": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "removed_total": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "criteria",
+                    "removed_total",
+                    "retention_months",
+                    "stages"
+                ]
+            },
+            "RecruitmentWrite": {
+                "type": "object",
+                "properties": {
+                    "note": {
+                        "type": "string"
+                    }
+                }
             },
             "ReferenceData": {
                 "type": "object",

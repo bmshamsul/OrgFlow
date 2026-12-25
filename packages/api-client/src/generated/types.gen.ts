@@ -889,6 +889,9 @@ export type CalendarEvent = {
     calendar: {
         [key: string]: unknown;
     };
+    /**
+     * Source
+     */
     organizer: {
         [key: string]: unknown;
     } | null;
@@ -977,7 +980,10 @@ export type CalendarOccurrence = {
     calendar: {
         [key: string]: unknown;
     };
-    organizer: {
+    /**
+     * Organizer
+     */
+    source: {
         [key: string]: unknown;
     } | null;
     id: string;
@@ -1015,6 +1021,54 @@ export type CalendarRecurrenceWriteKindEnum = 'none' | 'daily' | 'weekly' | 'mon
 export type CalendarRespondWrite = {
     response?: ResponseEnum;
     reminder_minutes?: number | null;
+};
+
+export type CandidatePage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<RecruitmentObject>;
+};
+
+export type CareersApplied = {
+    message: string;
+};
+
+export type CareersApply = {
+    name: string;
+    email: string;
+    phone?: string;
+    cover_note?: string;
+    cv: string;
+    consent: string;
+    website?: string;
+};
+
+export type CareersList = {
+    organization: {
+        [key: string]: unknown;
+    };
+    results: Array<CareersOpening>;
+};
+
+export type CareersOpening = {
+    slug: string;
+    title: string;
+    department: string;
+    office: string;
+    location: string;
+    employment_type: string;
+    closing_date: string | null;
+    published_on: string | null;
+};
+
+export type CareersOpeningDetail = {
+    organization: {
+        [key: string]: unknown;
+    };
+    opening: {
+        [key: string]: unknown;
+    };
 };
 
 export type CodeName = {
@@ -1917,6 +1971,49 @@ export type HrEquipmentWrite = {
     return_note?: string;
 };
 
+export type HrExit = {
+    id: string | null;
+    status: string;
+    exit_type?: {
+        [key: string]: unknown;
+    };
+    notice_given_on?: string | null;
+    last_working_day?: string;
+    rehire_eligible?: boolean | null;
+    deactivate_account?: boolean;
+    ended_at?: string | null;
+    account_deactivated_at?: string | null;
+    settlement_status?: string | null;
+    checklist_id?: string | null;
+    can_see_private: boolean;
+    reason?: string;
+    interview_notes?: string;
+};
+
+export type HrExitType = {
+    id: string;
+    key: string;
+    name: string;
+    is_active: boolean;
+    order: number;
+};
+
+export type HrExitTypeWrite = {
+    name: string;
+};
+
+export type HrExitWrite = {
+    exit_type?: string;
+    notice_given_on?: string | null;
+    last_working_day?: string;
+    reason?: string;
+    rehire_eligible?: boolean | null;
+    interview_notes?: string;
+    deactivate_account?: boolean;
+    replacement_manager_id?: string | null;
+    template_id?: string | null;
+};
+
 export type HrExpiringDocumentPage = {
     count: number;
     page: number;
@@ -2153,6 +2250,13 @@ export type HrValuesWrite = {
 export type ImplicitRight = {
     key: string;
     text: string;
+};
+
+export type JobOpeningPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<RecruitmentObject>;
 };
 
 export type JobTitleList = {
@@ -2970,6 +3074,24 @@ export type PatchedHrEquipmentWrite = {
     return_note?: string;
 };
 
+export type PatchedHrExitTypePatch = {
+    name?: string;
+    is_active?: boolean;
+    order?: number;
+};
+
+export type PatchedHrExitWrite = {
+    exit_type?: string;
+    notice_given_on?: string | null;
+    last_working_day?: string;
+    reason?: string;
+    rehire_eligible?: boolean | null;
+    interview_notes?: string;
+    deactivate_account?: boolean;
+    replacement_manager_id?: string | null;
+    template_id?: string | null;
+};
+
 export type PatchedHrFieldWrite = {
     validation?: {
         [key: string]: unknown;
@@ -3149,6 +3271,10 @@ export type PatchedProjectWrite = {
     start_on?: string | null;
     due_on?: string | null;
     status?: string;
+};
+
+export type PatchedRecruitmentWrite = {
+    note?: string;
 };
 
 export type PatchedRequisitionTypeWrite = {
@@ -3437,6 +3563,31 @@ export type PayrollEmployeePayslipPage = {
     page: number;
     page_size: number;
     results: Array<PayrollPayslip>;
+};
+
+export type PayrollFinalSettlement = {
+    id: string;
+    employee: {
+        [key: string]: unknown;
+    };
+    status: string;
+    exit_type: {
+        [key: string]: unknown;
+    };
+    last_working_day: string;
+    notice_given_on: string | null;
+    currency: string;
+    gross: string;
+    deductions: string;
+    net: string;
+    lines?: Array<{
+        [key: string]: unknown;
+    }>;
+    warnings?: Array<string>;
+    manual?: Array<{
+        [key: string]: unknown;
+    }>;
+    can_approve?: boolean;
 };
 
 export type PayrollGratuity = {
@@ -3958,6 +4109,29 @@ export type PayrollSettingsWrite = {
     overtime_rate?: string;
 };
 
+export type PayrollSettlementCreate = {
+    employee_id: string;
+};
+
+export type PayrollSettlementNote = {
+    note?: string;
+};
+
+export type PayrollSettlementPaid = {
+    method: string;
+    paid_on: string;
+    reference?: string;
+};
+
+export type PayrollSettlementPaymentFileRequest = {
+    layout_id: string;
+};
+
+export type PayrollSettlementWaiver = {
+    waived: boolean;
+    reason?: string;
+};
+
 export type PayrollStatutory = {
     tax_enabled: boolean;
     pf: PayrollProvidentFund;
@@ -4105,6 +4279,13 @@ export type PersonRef = {
     name: string;
     employee_id: string | null;
     job_title: string;
+};
+
+export type PositionRequestPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<RecruitmentObject>;
 };
 
 export type PrintColumnSchema = {
@@ -4317,6 +4498,40 @@ export type ReasonEnum = 'team_manager' | 'department_head_here' | 'branch_head'
 export type RecommendedManagers = {
     manager_id: string;
     dotted_line_manager_id: string | null;
+};
+
+export type RecruitmentAddon = {
+    enabled: boolean;
+    origins: Array<string>;
+    key: string;
+    public_url: string;
+    max_origins: number;
+    script_url: string;
+    embed_url: string;
+    snippet: string;
+    iframe_snippet: string;
+};
+
+export type RecruitmentAddonWrite = {
+    enabled?: boolean;
+    origins?: Array<string>;
+};
+
+export type RecruitmentObject = {
+    id?: string;
+};
+
+export type RecruitmentSettings = {
+    retention_months: number;
+    stages: Array<{
+        [key: string]: unknown;
+    }>;
+    criteria: Array<string>;
+    removed_total: number;
+};
+
+export type RecruitmentWrite = {
+    note?: string;
 };
 
 export type ReferenceData = {
@@ -8069,6 +8284,133 @@ export type CalendarPeopleResponses = {
 
 export type CalendarPeopleResponse = CalendarPeopleResponses[keyof CalendarPeopleResponses];
 
+export type CareersAddonScriptData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/careers/addon.js';
+};
+
+export type CareersAddonScriptErrors = {
+    /**
+     * No response body
+     */
+    403: unknown;
+};
+
+export type CareersAddonScriptResponses = {
+    200: string;
+};
+
+export type CareersAddonScriptResponse = CareersAddonScriptResponses[keyof CareersAddonScriptResponses];
+
+export type CareersEmbedData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Button colour
+         */
+        accent?: string;
+        /**
+         * The public key
+         */
+        key?: string;
+    };
+    url: '/api/v1/careers/embed';
+};
+
+export type CareersEmbedErrors = {
+    /**
+     * No response body
+     */
+    403: unknown;
+};
+
+export type CareersEmbedResponses = {
+    200: string;
+};
+
+export type CareersEmbedResponse = CareersEmbedResponses[keyof CareersEmbedResponses];
+
+export type CareersOpeningsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Search
+         */
+        q?: string;
+    };
+    url: '/api/v1/careers/openings';
+};
+
+export type CareersOpeningsResponses = {
+    200: CareersList;
+};
+
+export type CareersOpeningsResponse = CareersOpeningsResponses[keyof CareersOpeningsResponses];
+
+export type CareersOpeningData = {
+    body?: never;
+    path: {
+        slug: string;
+    };
+    query?: never;
+    url: '/api/v1/careers/openings/{slug}';
+};
+
+export type CareersOpeningErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type CareersOpeningError = CareersOpeningErrors[keyof CareersOpeningErrors];
+
+export type CareersOpeningResponses = {
+    200: CareersOpeningDetail;
+};
+
+export type CareersOpeningResponse = CareersOpeningResponses[keyof CareersOpeningResponses];
+
+export type CareersApplyData = {
+    body: CareersApply;
+    path: {
+        slug: string;
+    };
+    query?: never;
+    url: '/api/v1/careers/openings/{slug}/apply';
+};
+
+export type CareersApplyErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * PAYLOAD_TOO_LARGE
+     */
+    413: ErrorResponse;
+    /**
+     * RATE_LIMITED
+     */
+    429: ErrorResponse;
+};
+
+export type CareersApplyError = CareersApplyErrors[keyof CareersApplyErrors];
+
+export type CareersApplyResponses = {
+    202: CareersApplied;
+};
+
+export type CareersApplyResponse = CareersApplyResponses[keyof CareersApplyResponses];
+
 export type DepartmentsListData = {
     body?: never;
     path?: never;
@@ -11229,6 +11571,122 @@ export type HrEmployeeEquipmentUpdateResponses = {
 
 export type HrEmployeeEquipmentUpdateResponse = HrEmployeeEquipmentUpdateResponses[keyof HrEmployeeEquipmentUpdateResponses];
 
+export type HrEmployeeExitGetData = {
+    body?: never;
+    path: {
+        employee_id: string;
+    };
+    query?: never;
+    url: '/api/v1/hr/employees/{employee_id}/exit';
+};
+
+export type HrEmployeeExitGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type HrEmployeeExitGetError = HrEmployeeExitGetErrors[keyof HrEmployeeExitGetErrors];
+
+export type HrEmployeeExitGetResponses = {
+    200: HrExit;
+};
+
+export type HrEmployeeExitGetResponse = HrEmployeeExitGetResponses[keyof HrEmployeeExitGetResponses];
+
+export type HrEmployeeExitUpdateData = {
+    body?: PatchedHrExitWrite;
+    path: {
+        employee_id: string;
+    };
+    query?: never;
+    url: '/api/v1/hr/employees/{employee_id}/exit';
+};
+
+export type HrEmployeeExitUpdateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type HrEmployeeExitUpdateError = HrEmployeeExitUpdateErrors[keyof HrEmployeeExitUpdateErrors];
+
+export type HrEmployeeExitUpdateResponses = {
+    200: HrExit;
+};
+
+export type HrEmployeeExitUpdateResponse = HrEmployeeExitUpdateResponses[keyof HrEmployeeExitUpdateResponses];
+
+export type HrEmployeeExitStartData = {
+    body?: HrExitWrite;
+    path: {
+        employee_id: string;
+    };
+    query?: never;
+    url: '/api/v1/hr/employees/{employee_id}/exit';
+};
+
+export type HrEmployeeExitStartErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type HrEmployeeExitStartError = HrEmployeeExitStartErrors[keyof HrEmployeeExitStartErrors];
+
+export type HrEmployeeExitStartResponses = {
+    201: HrExit;
+};
+
+export type HrEmployeeExitStartResponse = HrEmployeeExitStartResponses[keyof HrEmployeeExitStartResponses];
+
+export type HrEmployeeExitCancelData = {
+    body?: never;
+    path: {
+        employee_id: string;
+    };
+    query?: never;
+    url: '/api/v1/hr/employees/{employee_id}/exit/cancel';
+};
+
+export type HrEmployeeExitCancelErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type HrEmployeeExitCancelError = HrEmployeeExitCancelErrors[keyof HrEmployeeExitCancelErrors];
+
+export type HrEmployeeExitCancelResponses = {
+    200: HrExit;
+};
+
+export type HrEmployeeExitCancelResponse = HrEmployeeExitCancelResponses[keyof HrEmployeeExitCancelResponses];
+
 export type HrEmployeeHistoryListData = {
     body?: never;
     path: {
@@ -11559,6 +12017,65 @@ export type HrEmployeeValuesUpdateResponses = {
 };
 
 export type HrEmployeeValuesUpdateResponse = HrEmployeeValuesUpdateResponses[keyof HrEmployeeValuesUpdateResponses];
+
+export type HrExitTypesListData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/hr/exit-types';
+};
+
+export type HrExitTypesListResponses = {
+    200: Array<HrExitType>;
+};
+
+export type HrExitTypesListResponse = HrExitTypesListResponses[keyof HrExitTypesListResponses];
+
+export type HrExitTypesCreateData = {
+    body: HrExitTypeWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/hr/exit-types';
+};
+
+export type HrExitTypesCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type HrExitTypesCreateError = HrExitTypesCreateErrors[keyof HrExitTypesCreateErrors];
+
+export type HrExitTypesCreateResponses = {
+    201: HrExitType;
+};
+
+export type HrExitTypesCreateResponse = HrExitTypesCreateResponses[keyof HrExitTypesCreateResponses];
+
+export type HrExitTypesUpdateData = {
+    body?: PatchedHrExitTypePatch;
+    path: {
+        type_id: string;
+    };
+    query?: never;
+    url: '/api/v1/hr/exit-types/{type_id}';
+};
+
+export type HrExitTypesUpdateErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type HrExitTypesUpdateError = HrExitTypesUpdateErrors[keyof HrExitTypesUpdateErrors];
+
+export type HrExitTypesUpdateResponses = {
+    200: HrExitType;
+};
+
+export type HrExitTypesUpdateResponse = HrExitTypesUpdateResponses[keyof HrExitTypesUpdateResponses];
 
 export type HrFieldsListData = {
     body?: never;
@@ -14997,6 +15514,50 @@ export type PayrollMyPayslipsResponses = {
 
 export type PayrollMyPayslipsResponse = PayrollMyPayslipsResponses[keyof PayrollMyPayslipsResponses];
 
+export type PayrollMySettlementData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/payroll/me/settlement';
+};
+
+export type PayrollMySettlementErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type PayrollMySettlementError = PayrollMySettlementErrors[keyof PayrollMySettlementErrors];
+
+export type PayrollMySettlementResponses = {
+    200: PayrollFinalSettlement;
+};
+
+export type PayrollMySettlementResponse = PayrollMySettlementResponses[keyof PayrollMySettlementResponses];
+
+export type PayrollMySettlementPdfData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/payroll/me/settlement/pdf';
+};
+
+export type PayrollMySettlementPdfErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type PayrollMySettlementPdfError = PayrollMySettlementPdfErrors[keyof PayrollMySettlementPdfErrors];
+
+export type PayrollMySettlementPdfResponses = {
+    200: Blob | File;
+};
+
+export type PayrollMySettlementPdfResponse = PayrollMySettlementPdfResponses[keyof PayrollMySettlementPdfResponses];
+
 export type PayrollPaymentFileOptionsData = {
     body?: never;
     path?: never;
@@ -16531,6 +17092,445 @@ export type PayrollStatutoryUpdateResponses = {
 
 export type PayrollStatutoryUpdateResponse = PayrollStatutoryUpdateResponses[keyof PayrollStatutoryUpdateResponses];
 
+export type PayrollSettlementSettingsGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/payroll/settlement-settings';
+};
+
+export type PayrollSettlementSettingsGetResponses = {
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type PayrollSettlementSettingsGetResponse = PayrollSettlementSettingsGetResponses[keyof PayrollSettlementSettingsGetResponses];
+
+export type PayrollSettlementSettingsUpdateData = {
+    body?: {
+        [key: string]: unknown;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/payroll/settlement-settings';
+};
+
+export type PayrollSettlementSettingsUpdateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type PayrollSettlementSettingsUpdateError = PayrollSettlementSettingsUpdateErrors[keyof PayrollSettlementSettingsUpdateErrors];
+
+export type PayrollSettlementSettingsUpdateResponses = {
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type PayrollSettlementSettingsUpdateResponse = PayrollSettlementSettingsUpdateResponses[keyof PayrollSettlementSettingsUpdateResponses];
+
+export type PayrollSettlementsListData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/payroll/settlements';
+};
+
+export type PayrollSettlementsListResponses = {
+    200: Array<PayrollFinalSettlement>;
+};
+
+export type PayrollSettlementsListResponse = PayrollSettlementsListResponses[keyof PayrollSettlementsListResponses];
+
+export type PayrollSettlementsCreateData = {
+    body: PayrollSettlementCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/payroll/settlements';
+};
+
+export type PayrollSettlementsCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * OWN_SETTLEMENT
+     */
+    403: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollSettlementsCreateError = PayrollSettlementsCreateErrors[keyof PayrollSettlementsCreateErrors];
+
+export type PayrollSettlementsCreateResponses = {
+    201: PayrollFinalSettlement;
+};
+
+export type PayrollSettlementsCreateResponse = PayrollSettlementsCreateResponses[keyof PayrollSettlementsCreateResponses];
+
+export type PayrollSettlementsGetData = {
+    body?: never;
+    path: {
+        settlement_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/settlements/{settlement_id}';
+};
+
+export type PayrollSettlementsGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type PayrollSettlementsGetError = PayrollSettlementsGetErrors[keyof PayrollSettlementsGetErrors];
+
+export type PayrollSettlementsGetResponses = {
+    200: PayrollFinalSettlement;
+};
+
+export type PayrollSettlementsGetResponse = PayrollSettlementsGetResponses[keyof PayrollSettlementsGetResponses];
+
+export type PayrollSettlementsApproveData = {
+    body?: PayrollSettlementNote;
+    path: {
+        settlement_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/settlements/{settlement_id}/approve';
+};
+
+export type PayrollSettlementsApproveErrors = {
+    /**
+     * OWN_SETTLEMENT
+     */
+    403: ErrorResponse;
+    /**
+     * SAME_PERSON or STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollSettlementsApproveError = PayrollSettlementsApproveErrors[keyof PayrollSettlementsApproveErrors];
+
+export type PayrollSettlementsApproveResponses = {
+    200: PayrollFinalSettlement;
+};
+
+export type PayrollSettlementsApproveResponse = PayrollSettlementsApproveResponses[keyof PayrollSettlementsApproveResponses];
+
+export type PayrollSettlementsCalculateData = {
+    body?: never;
+    path: {
+        settlement_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/settlements/{settlement_id}/calculate';
+};
+
+export type PayrollSettlementsCalculateErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollSettlementsCalculateError = PayrollSettlementsCalculateErrors[keyof PayrollSettlementsCalculateErrors];
+
+export type PayrollSettlementsCalculateResponses = {
+    200: PayrollFinalSettlement;
+};
+
+export type PayrollSettlementsCalculateResponse = PayrollSettlementsCalculateResponses[keyof PayrollSettlementsCalculateResponses];
+
+export type PayrollSettlementsCancelData = {
+    body?: never;
+    path: {
+        settlement_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/settlements/{settlement_id}/cancel';
+};
+
+export type PayrollSettlementsCancelErrors = {
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollSettlementsCancelError = PayrollSettlementsCancelErrors[keyof PayrollSettlementsCancelErrors];
+
+export type PayrollSettlementsCancelResponses = {
+    200: PayrollFinalSettlement;
+};
+
+export type PayrollSettlementsCancelResponse = PayrollSettlementsCancelResponses[keyof PayrollSettlementsCancelResponses];
+
+export type PayrollSettlementsManualAddData = {
+    body?: {
+        [key: string]: unknown;
+    };
+    path: {
+        settlement_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/settlements/{settlement_id}/manual';
+};
+
+export type PayrollSettlementsManualAddErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type PayrollSettlementsManualAddError = PayrollSettlementsManualAddErrors[keyof PayrollSettlementsManualAddErrors];
+
+export type PayrollSettlementsManualAddResponses = {
+    200: PayrollFinalSettlement;
+};
+
+export type PayrollSettlementsManualAddResponse = PayrollSettlementsManualAddResponses[keyof PayrollSettlementsManualAddResponses];
+
+export type PayrollSettlementsManualRemoveData = {
+    body?: never;
+    path: {
+        line_id: string;
+        settlement_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/settlements/{settlement_id}/manual/{line_id}';
+};
+
+export type PayrollSettlementsManualRemoveErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type PayrollSettlementsManualRemoveError = PayrollSettlementsManualRemoveErrors[keyof PayrollSettlementsManualRemoveErrors];
+
+export type PayrollSettlementsManualRemoveResponses = {
+    200: PayrollFinalSettlement;
+};
+
+export type PayrollSettlementsManualRemoveResponse = PayrollSettlementsManualRemoveResponses[keyof PayrollSettlementsManualRemoveResponses];
+
+export type PayrollSettlementsNoticeWaiverData = {
+    body: PayrollSettlementWaiver;
+    path: {
+        settlement_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/settlements/{settlement_id}/notice-waiver';
+};
+
+export type PayrollSettlementsNoticeWaiverErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type PayrollSettlementsNoticeWaiverError = PayrollSettlementsNoticeWaiverErrors[keyof PayrollSettlementsNoticeWaiverErrors];
+
+export type PayrollSettlementsNoticeWaiverResponses = {
+    200: PayrollFinalSettlement;
+};
+
+export type PayrollSettlementsNoticeWaiverResponse = PayrollSettlementsNoticeWaiverResponses[keyof PayrollSettlementsNoticeWaiverResponses];
+
+export type PayrollSettlementsPayData = {
+    body: PayrollSettlementPaid;
+    path: {
+        settlement_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/settlements/{settlement_id}/pay';
+};
+
+export type PayrollSettlementsPayErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollSettlementsPayError = PayrollSettlementsPayErrors[keyof PayrollSettlementsPayErrors];
+
+export type PayrollSettlementsPayResponses = {
+    200: PayrollFinalSettlement;
+};
+
+export type PayrollSettlementsPayResponse = PayrollSettlementsPayResponses[keyof PayrollSettlementsPayResponses];
+
+export type PayrollSettlementPaymentFilesListData = {
+    body?: never;
+    path: {
+        settlement_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/settlements/{settlement_id}/payment-files';
+};
+
+export type PayrollSettlementPaymentFilesListResponses = {
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type PayrollSettlementPaymentFilesListResponse = PayrollSettlementPaymentFilesListResponses[keyof PayrollSettlementPaymentFilesListResponses];
+
+export type PayrollSettlementPaymentFilesCreateData = {
+    body: PayrollSettlementPaymentFileRequest;
+    path: {
+        settlement_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/settlements/{settlement_id}/payment-files';
+};
+
+export type PayrollSettlementPaymentFilesCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type PayrollSettlementPaymentFilesCreateError = PayrollSettlementPaymentFilesCreateErrors[keyof PayrollSettlementPaymentFilesCreateErrors];
+
+export type PayrollSettlementPaymentFilesCreateResponses = {
+    201: {
+        [key: string]: unknown;
+    };
+};
+
+export type PayrollSettlementPaymentFilesCreateResponse = PayrollSettlementPaymentFilesCreateResponses[keyof PayrollSettlementPaymentFilesCreateResponses];
+
+export type PayrollSettlementPaymentFileDownloadData = {
+    body?: never;
+    path: {
+        export_id: string;
+        settlement_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/settlements/{settlement_id}/payment-files/{export_id}/download';
+};
+
+export type PayrollSettlementPaymentFileDownloadErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type PayrollSettlementPaymentFileDownloadError = PayrollSettlementPaymentFileDownloadErrors[keyof PayrollSettlementPaymentFileDownloadErrors];
+
+export type PayrollSettlementPaymentFileDownloadResponses = {
+    200: Blob | File;
+};
+
+export type PayrollSettlementPaymentFileDownloadResponse = PayrollSettlementPaymentFileDownloadResponses[keyof PayrollSettlementPaymentFileDownloadResponses];
+
+export type PayrollSettlementsPdfData = {
+    body?: never;
+    path: {
+        settlement_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/settlements/{settlement_id}/pdf';
+};
+
+export type PayrollSettlementsPdfErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type PayrollSettlementsPdfError = PayrollSettlementsPdfErrors[keyof PayrollSettlementsPdfErrors];
+
+export type PayrollSettlementsPdfResponses = {
+    200: Blob | File;
+};
+
+export type PayrollSettlementsPdfResponse = PayrollSettlementsPdfResponses[keyof PayrollSettlementsPdfResponses];
+
+export type PayrollSettlementsRejectData = {
+    body?: PayrollSettlementNote;
+    path: {
+        settlement_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/settlements/{settlement_id}/reject';
+};
+
+export type PayrollSettlementsRejectErrors = {
+    /**
+     * SAME_PERSON or STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollSettlementsRejectError = PayrollSettlementsRejectErrors[keyof PayrollSettlementsRejectErrors];
+
+export type PayrollSettlementsRejectResponses = {
+    200: PayrollFinalSettlement;
+};
+
+export type PayrollSettlementsRejectResponse = PayrollSettlementsRejectResponses[keyof PayrollSettlementsRejectResponses];
+
+export type PayrollSettlementsSubmitData = {
+    body?: never;
+    path: {
+        settlement_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/settlements/{settlement_id}/submit';
+};
+
+export type PayrollSettlementsSubmitErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollSettlementsSubmitError = PayrollSettlementsSubmitErrors[keyof PayrollSettlementsSubmitErrors];
+
+export type PayrollSettlementsSubmitResponses = {
+    200: PayrollFinalSettlement;
+};
+
+export type PayrollSettlementsSubmitResponse = PayrollSettlementsSubmitResponses[keyof PayrollSettlementsSubmitResponses];
+
 export type PayrollStructuresListData = {
     body?: never;
     path?: never;
@@ -17462,6 +18462,900 @@ export type ProjectsReportExportResponses = {
 };
 
 export type ProjectsReportExportResponse = ProjectsReportExportResponses[keyof ProjectsReportExportResponses];
+
+export type RecruitmentAddonGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/recruitment/addon';
+};
+
+export type RecruitmentAddonGetResponses = {
+    200: RecruitmentAddon;
+};
+
+export type RecruitmentAddonGetResponse = RecruitmentAddonGetResponses[keyof RecruitmentAddonGetResponses];
+
+export type RecruitmentAddonUpdateData = {
+    body?: RecruitmentAddonWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/recruitment/addon';
+};
+
+export type RecruitmentAddonUpdateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type RecruitmentAddonUpdateError = RecruitmentAddonUpdateErrors[keyof RecruitmentAddonUpdateErrors];
+
+export type RecruitmentAddonUpdateResponses = {
+    200: RecruitmentAddon;
+};
+
+export type RecruitmentAddonUpdateResponse = RecruitmentAddonUpdateResponses[keyof RecruitmentAddonUpdateResponses];
+
+export type RecruitmentAddonRotateKeyData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/recruitment/addon/rotate-key';
+};
+
+export type RecruitmentAddonRotateKeyResponses = {
+    200: RecruitmentAddon;
+};
+
+export type RecruitmentAddonRotateKeyResponse = RecruitmentAddonRotateKeyResponses[keyof RecruitmentAddonRotateKeyResponses];
+
+export type RecruitmentCandidatesListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * An opening id
+         */
+        opening?: string;
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+        /**
+         * Search by name or email
+         */
+        q?: string;
+        /**
+         * active, rejected or hired
+         */
+        state?: string;
+    };
+    url: '/api/v1/recruitment/candidates';
+};
+
+export type RecruitmentCandidatesListResponses = {
+    200: CandidatePage;
+};
+
+export type RecruitmentCandidatesListResponse = RecruitmentCandidatesListResponses[keyof RecruitmentCandidatesListResponses];
+
+export type RecruitmentCandidatesGetData = {
+    body?: never;
+    path: {
+        candidate_id: string;
+    };
+    query?: never;
+    url: '/api/v1/recruitment/candidates/{candidate_id}';
+};
+
+export type RecruitmentCandidatesGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type RecruitmentCandidatesGetError = RecruitmentCandidatesGetErrors[keyof RecruitmentCandidatesGetErrors];
+
+export type RecruitmentCandidatesGetResponses = {
+    200: RecruitmentObject;
+};
+
+export type RecruitmentCandidatesGetResponse = RecruitmentCandidatesGetResponses[keyof RecruitmentCandidatesGetResponses];
+
+export type RecruitmentCandidatesUpdateData = {
+    body?: PatchedRecruitmentWrite;
+    path: {
+        candidate_id: string;
+    };
+    query?: never;
+    url: '/api/v1/recruitment/candidates/{candidate_id}';
+};
+
+export type RecruitmentCandidatesUpdateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type RecruitmentCandidatesUpdateError = RecruitmentCandidatesUpdateErrors[keyof RecruitmentCandidatesUpdateErrors];
+
+export type RecruitmentCandidatesUpdateResponses = {
+    200: RecruitmentObject;
+};
+
+export type RecruitmentCandidatesUpdateResponse = RecruitmentCandidatesUpdateResponses[keyof RecruitmentCandidatesUpdateResponses];
+
+export type RecruitmentCandidatesCvData = {
+    body?: RecruitmentWrite;
+    path: {
+        candidate_id: string;
+    };
+    query?: never;
+    url: '/api/v1/recruitment/candidates/{candidate_id}/cv';
+};
+
+export type RecruitmentCandidatesCvErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type RecruitmentCandidatesCvError = RecruitmentCandidatesCvErrors[keyof RecruitmentCandidatesCvErrors];
+
+export type RecruitmentCandidatesCvResponses = {
+    200: RecruitmentObject;
+};
+
+export type RecruitmentCandidatesCvResponse = RecruitmentCandidatesCvResponses[keyof RecruitmentCandidatesCvResponses];
+
+export type RecruitmentCandidatesHireData = {
+    body?: RecruitmentWrite;
+    path: {
+        candidate_id: string;
+    };
+    query?: never;
+    url: '/api/v1/recruitment/candidates/{candidate_id}/hire';
+};
+
+export type RecruitmentCandidatesHireErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type RecruitmentCandidatesHireError = RecruitmentCandidatesHireErrors[keyof RecruitmentCandidatesHireErrors];
+
+export type RecruitmentCandidatesHireResponses = {
+    200: RecruitmentObject;
+};
+
+export type RecruitmentCandidatesHireResponse = RecruitmentCandidatesHireResponses[keyof RecruitmentCandidatesHireResponses];
+
+export type RecruitmentInterviewsCreateData = {
+    body?: RecruitmentWrite;
+    path: {
+        candidate_id: string;
+    };
+    query?: never;
+    url: '/api/v1/recruitment/candidates/{candidate_id}/interviews';
+};
+
+export type RecruitmentInterviewsCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type RecruitmentInterviewsCreateError = RecruitmentInterviewsCreateErrors[keyof RecruitmentInterviewsCreateErrors];
+
+export type RecruitmentInterviewsCreateResponses = {
+    201: RecruitmentObject;
+};
+
+export type RecruitmentInterviewsCreateResponse = RecruitmentInterviewsCreateResponses[keyof RecruitmentInterviewsCreateResponses];
+
+export type RecruitmentCandidatesMoveData = {
+    body?: RecruitmentWrite;
+    path: {
+        candidate_id: string;
+    };
+    query?: never;
+    url: '/api/v1/recruitment/candidates/{candidate_id}/move';
+};
+
+export type RecruitmentCandidatesMoveErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type RecruitmentCandidatesMoveError = RecruitmentCandidatesMoveErrors[keyof RecruitmentCandidatesMoveErrors];
+
+export type RecruitmentCandidatesMoveResponses = {
+    200: RecruitmentObject;
+};
+
+export type RecruitmentCandidatesMoveResponse = RecruitmentCandidatesMoveResponses[keyof RecruitmentCandidatesMoveResponses];
+
+export type RecruitmentOfferSetData = {
+    body?: RecruitmentWrite;
+    path: {
+        candidate_id: string;
+    };
+    query?: never;
+    url: '/api/v1/recruitment/candidates/{candidate_id}/offer';
+};
+
+export type RecruitmentOfferSetErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type RecruitmentOfferSetError = RecruitmentOfferSetErrors[keyof RecruitmentOfferSetErrors];
+
+export type RecruitmentOfferSetResponses = {
+    200: RecruitmentObject;
+};
+
+export type RecruitmentOfferSetResponse = RecruitmentOfferSetResponses[keyof RecruitmentOfferSetResponses];
+
+export type RecruitmentOfferPdfData = {
+    body?: never;
+    path: {
+        candidate_id: string;
+    };
+    query?: never;
+    url: '/api/v1/recruitment/candidates/{candidate_id}/offer/pdf';
+};
+
+export type RecruitmentOfferPdfErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type RecruitmentOfferPdfError = RecruitmentOfferPdfErrors[keyof RecruitmentOfferPdfErrors];
+
+export type RecruitmentOfferPdfResponses = {
+    /**
+     * No response body
+     */
+    200: unknown;
+};
+
+export type RecruitmentInterviewersData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/recruitment/interviewers';
+};
+
+export type RecruitmentInterviewersResponses = {
+    200: Array<RecruitmentObject>;
+};
+
+export type RecruitmentInterviewersResponse = RecruitmentInterviewersResponses[keyof RecruitmentInterviewersResponses];
+
+export type RecruitmentInterviewsCancelData = {
+    body?: never;
+    path: {
+        interview_id: string;
+    };
+    query?: never;
+    url: '/api/v1/recruitment/interviews/{interview_id}';
+};
+
+export type RecruitmentInterviewsCancelErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type RecruitmentInterviewsCancelError = RecruitmentInterviewsCancelErrors[keyof RecruitmentInterviewsCancelErrors];
+
+export type RecruitmentInterviewsCancelResponses = {
+    200: RecruitmentObject;
+};
+
+export type RecruitmentInterviewsCancelResponse = RecruitmentInterviewsCancelResponses[keyof RecruitmentInterviewsCancelResponses];
+
+export type RecruitmentInterviewsGetData = {
+    body?: never;
+    path: {
+        interview_id: string;
+    };
+    query?: never;
+    url: '/api/v1/recruitment/interviews/{interview_id}';
+};
+
+export type RecruitmentInterviewsGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type RecruitmentInterviewsGetError = RecruitmentInterviewsGetErrors[keyof RecruitmentInterviewsGetErrors];
+
+export type RecruitmentInterviewsGetResponses = {
+    200: RecruitmentObject;
+};
+
+export type RecruitmentInterviewsGetResponse = RecruitmentInterviewsGetResponses[keyof RecruitmentInterviewsGetResponses];
+
+export type RecruitmentInterviewsUpdateData = {
+    body?: PatchedRecruitmentWrite;
+    path: {
+        interview_id: string;
+    };
+    query?: never;
+    url: '/api/v1/recruitment/interviews/{interview_id}';
+};
+
+export type RecruitmentInterviewsUpdateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type RecruitmentInterviewsUpdateError = RecruitmentInterviewsUpdateErrors[keyof RecruitmentInterviewsUpdateErrors];
+
+export type RecruitmentInterviewsUpdateResponses = {
+    200: RecruitmentObject;
+};
+
+export type RecruitmentInterviewsUpdateResponse = RecruitmentInterviewsUpdateResponses[keyof RecruitmentInterviewsUpdateResponses];
+
+export type RecruitmentScorecardSaveData = {
+    body?: RecruitmentWrite;
+    path: {
+        interview_id: string;
+    };
+    query?: never;
+    url: '/api/v1/recruitment/interviews/{interview_id}/scorecard';
+};
+
+export type RecruitmentScorecardSaveErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type RecruitmentScorecardSaveError = RecruitmentScorecardSaveErrors[keyof RecruitmentScorecardSaveErrors];
+
+export type RecruitmentScorecardSaveResponses = {
+    200: RecruitmentObject;
+};
+
+export type RecruitmentScorecardSaveResponse = RecruitmentScorecardSaveResponses[keyof RecruitmentScorecardSaveResponses];
+
+export type RecruitmentInterviewsMineData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/recruitment/interviews/mine';
+};
+
+export type RecruitmentInterviewsMineResponses = {
+    200: Array<RecruitmentObject>;
+};
+
+export type RecruitmentInterviewsMineResponse = RecruitmentInterviewsMineResponses[keyof RecruitmentInterviewsMineResponses];
+
+export type RecruitmentOpeningsListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+        /**
+         * Search
+         */
+        q?: string;
+        /**
+         * draft, published or closed
+         */
+        status?: string;
+    };
+    url: '/api/v1/recruitment/openings';
+};
+
+export type RecruitmentOpeningsListResponses = {
+    200: JobOpeningPage;
+};
+
+export type RecruitmentOpeningsListResponse = RecruitmentOpeningsListResponses[keyof RecruitmentOpeningsListResponses];
+
+export type RecruitmentOpeningsCreateData = {
+    body?: RecruitmentWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/recruitment/openings';
+};
+
+export type RecruitmentOpeningsCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type RecruitmentOpeningsCreateError = RecruitmentOpeningsCreateErrors[keyof RecruitmentOpeningsCreateErrors];
+
+export type RecruitmentOpeningsCreateResponses = {
+    201: RecruitmentObject;
+};
+
+export type RecruitmentOpeningsCreateResponse = RecruitmentOpeningsCreateResponses[keyof RecruitmentOpeningsCreateResponses];
+
+export type RecruitmentOpeningsDeleteData = {
+    body?: never;
+    path: {
+        opening_id: string;
+    };
+    query?: never;
+    url: '/api/v1/recruitment/openings/{opening_id}';
+};
+
+export type RecruitmentOpeningsDeleteErrors = {
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type RecruitmentOpeningsDeleteError = RecruitmentOpeningsDeleteErrors[keyof RecruitmentOpeningsDeleteErrors];
+
+export type RecruitmentOpeningsDeleteResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type RecruitmentOpeningsDeleteResponse = RecruitmentOpeningsDeleteResponses[keyof RecruitmentOpeningsDeleteResponses];
+
+export type RecruitmentOpeningsGetData = {
+    body?: never;
+    path: {
+        opening_id: string;
+    };
+    query?: never;
+    url: '/api/v1/recruitment/openings/{opening_id}';
+};
+
+export type RecruitmentOpeningsGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type RecruitmentOpeningsGetError = RecruitmentOpeningsGetErrors[keyof RecruitmentOpeningsGetErrors];
+
+export type RecruitmentOpeningsGetResponses = {
+    200: RecruitmentObject;
+};
+
+export type RecruitmentOpeningsGetResponse = RecruitmentOpeningsGetResponses[keyof RecruitmentOpeningsGetResponses];
+
+export type RecruitmentOpeningsUpdateData = {
+    body?: PatchedRecruitmentWrite;
+    path: {
+        opening_id: string;
+    };
+    query?: never;
+    url: '/api/v1/recruitment/openings/{opening_id}';
+};
+
+export type RecruitmentOpeningsUpdateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type RecruitmentOpeningsUpdateError = RecruitmentOpeningsUpdateErrors[keyof RecruitmentOpeningsUpdateErrors];
+
+export type RecruitmentOpeningsUpdateResponses = {
+    200: RecruitmentObject;
+};
+
+export type RecruitmentOpeningsUpdateResponse = RecruitmentOpeningsUpdateResponses[keyof RecruitmentOpeningsUpdateResponses];
+
+export type RecruitmentOpeningCandidatesData = {
+    body?: never;
+    path: {
+        opening_id: string;
+    };
+    query?: {
+        /**
+         * Include rejected
+         */
+        include_closed?: boolean;
+        /**
+         * Search
+         */
+        q?: string;
+    };
+    url: '/api/v1/recruitment/openings/{opening_id}/candidates';
+};
+
+export type RecruitmentOpeningCandidatesResponses = {
+    200: Array<RecruitmentObject>;
+};
+
+export type RecruitmentOpeningCandidatesResponse = RecruitmentOpeningCandidatesResponses[keyof RecruitmentOpeningCandidatesResponses];
+
+export type RecruitmentCandidatesCreateData = {
+    body?: RecruitmentWrite;
+    path: {
+        opening_id: string;
+    };
+    query?: never;
+    url: '/api/v1/recruitment/openings/{opening_id}/candidates';
+};
+
+export type RecruitmentCandidatesCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type RecruitmentCandidatesCreateError = RecruitmentCandidatesCreateErrors[keyof RecruitmentCandidatesCreateErrors];
+
+export type RecruitmentCandidatesCreateResponses = {
+    201: RecruitmentObject;
+};
+
+export type RecruitmentCandidatesCreateResponse = RecruitmentCandidatesCreateResponses[keyof RecruitmentCandidatesCreateResponses];
+
+export type RecruitmentOpeningsCloseData = {
+    body?: never;
+    path: {
+        opening_id: string;
+    };
+    query?: never;
+    url: '/api/v1/recruitment/openings/{opening_id}/close';
+};
+
+export type RecruitmentOpeningsCloseErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type RecruitmentOpeningsCloseError = RecruitmentOpeningsCloseErrors[keyof RecruitmentOpeningsCloseErrors];
+
+export type RecruitmentOpeningsCloseResponses = {
+    200: RecruitmentObject;
+};
+
+export type RecruitmentOpeningsCloseResponse = RecruitmentOpeningsCloseResponses[keyof RecruitmentOpeningsCloseResponses];
+
+export type RecruitmentOpeningInterviewsData = {
+    body?: never;
+    path: {
+        opening_id: string;
+    };
+    query?: never;
+    url: '/api/v1/recruitment/openings/{opening_id}/interviews';
+};
+
+export type RecruitmentOpeningInterviewsResponses = {
+    200: Array<RecruitmentObject>;
+};
+
+export type RecruitmentOpeningInterviewsResponse = RecruitmentOpeningInterviewsResponses[keyof RecruitmentOpeningInterviewsResponses];
+
+export type RecruitmentOpeningsPublishData = {
+    body?: never;
+    path: {
+        opening_id: string;
+    };
+    query?: never;
+    url: '/api/v1/recruitment/openings/{opening_id}/publish';
+};
+
+export type RecruitmentOpeningsPublishErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type RecruitmentOpeningsPublishError = RecruitmentOpeningsPublishErrors[keyof RecruitmentOpeningsPublishErrors];
+
+export type RecruitmentOpeningsPublishResponses = {
+    200: RecruitmentObject;
+};
+
+export type RecruitmentOpeningsPublishResponse = RecruitmentOpeningsPublishResponses[keyof RecruitmentOpeningsPublishResponses];
+
+export type RecruitmentOpeningsReopenData = {
+    body?: never;
+    path: {
+        opening_id: string;
+    };
+    query?: never;
+    url: '/api/v1/recruitment/openings/{opening_id}/reopen';
+};
+
+export type RecruitmentOpeningsReopenErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type RecruitmentOpeningsReopenError = RecruitmentOpeningsReopenErrors[keyof RecruitmentOpeningsReopenErrors];
+
+export type RecruitmentOpeningsReopenResponses = {
+    200: RecruitmentObject;
+};
+
+export type RecruitmentOpeningsReopenResponse = RecruitmentOpeningsReopenResponses[keyof RecruitmentOpeningsReopenResponses];
+
+export type RecruitmentOpeningsStagesData = {
+    body?: RecruitmentWrite;
+    path: {
+        opening_id: string;
+    };
+    query?: never;
+    url: '/api/v1/recruitment/openings/{opening_id}/stages';
+};
+
+export type RecruitmentOpeningsStagesErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type RecruitmentOpeningsStagesError = RecruitmentOpeningsStagesErrors[keyof RecruitmentOpeningsStagesErrors];
+
+export type RecruitmentOpeningsStagesResponses = {
+    200: RecruitmentObject;
+};
+
+export type RecruitmentOpeningsStagesResponse = RecruitmentOpeningsStagesResponses[keyof RecruitmentOpeningsStagesResponses];
+
+export type RecruitmentOpeningsUnpublishData = {
+    body?: never;
+    path: {
+        opening_id: string;
+    };
+    query?: never;
+    url: '/api/v1/recruitment/openings/{opening_id}/unpublish';
+};
+
+export type RecruitmentOpeningsUnpublishErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type RecruitmentOpeningsUnpublishError = RecruitmentOpeningsUnpublishErrors[keyof RecruitmentOpeningsUnpublishErrors];
+
+export type RecruitmentOpeningsUnpublishResponses = {
+    200: RecruitmentObject;
+};
+
+export type RecruitmentOpeningsUnpublishResponse = RecruitmentOpeningsUnpublishResponses[keyof RecruitmentOpeningsUnpublishResponses];
+
+export type RecruitmentPositionsListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+        /**
+         * A status
+         */
+        status?: string;
+    };
+    url: '/api/v1/recruitment/positions';
+};
+
+export type RecruitmentPositionsListResponses = {
+    200: PositionRequestPage;
+};
+
+export type RecruitmentPositionsListResponse = RecruitmentPositionsListResponses[keyof RecruitmentPositionsListResponses];
+
+export type RecruitmentPositionsCreateData = {
+    body?: RecruitmentWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/recruitment/positions';
+};
+
+export type RecruitmentPositionsCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+};
+
+export type RecruitmentPositionsCreateError = RecruitmentPositionsCreateErrors[keyof RecruitmentPositionsCreateErrors];
+
+export type RecruitmentPositionsCreateResponses = {
+    201: RecruitmentObject;
+};
+
+export type RecruitmentPositionsCreateResponse = RecruitmentPositionsCreateResponses[keyof RecruitmentPositionsCreateResponses];
+
+export type RecruitmentPositionsGetData = {
+    body?: never;
+    path: {
+        position_id: string;
+    };
+    query?: never;
+    url: '/api/v1/recruitment/positions/{position_id}';
+};
+
+export type RecruitmentPositionsGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type RecruitmentPositionsGetError = RecruitmentPositionsGetErrors[keyof RecruitmentPositionsGetErrors];
+
+export type RecruitmentPositionsGetResponses = {
+    200: RecruitmentObject;
+};
+
+export type RecruitmentPositionsGetResponse = RecruitmentPositionsGetResponses[keyof RecruitmentPositionsGetResponses];
+
+export type RecruitmentPositionsCancelData = {
+    body?: never;
+    path: {
+        position_id: string;
+    };
+    query?: never;
+    url: '/api/v1/recruitment/positions/{position_id}/cancel';
+};
+
+export type RecruitmentPositionsCancelErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type RecruitmentPositionsCancelError = RecruitmentPositionsCancelErrors[keyof RecruitmentPositionsCancelErrors];
+
+export type RecruitmentPositionsCancelResponses = {
+    200: RecruitmentObject;
+};
+
+export type RecruitmentPositionsCancelResponse = RecruitmentPositionsCancelResponses[keyof RecruitmentPositionsCancelResponses];
+
+export type RecruitmentSettingsGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/recruitment/settings';
+};
+
+export type RecruitmentSettingsGetResponses = {
+    200: RecruitmentSettings;
+};
+
+export type RecruitmentSettingsGetResponse = RecruitmentSettingsGetResponses[keyof RecruitmentSettingsGetResponses];
+
+export type RecruitmentSettingsUpdateData = {
+    body: RecruitmentSettings;
+    path?: never;
+    query?: never;
+    url: '/api/v1/recruitment/settings';
+};
+
+export type RecruitmentSettingsUpdateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type RecruitmentSettingsUpdateError = RecruitmentSettingsUpdateErrors[keyof RecruitmentSettingsUpdateErrors];
+
+export type RecruitmentSettingsUpdateResponses = {
+    200: RecruitmentSettings;
+};
+
+export type RecruitmentSettingsUpdateResponse = RecruitmentSettingsUpdateResponses[keyof RecruitmentSettingsUpdateResponses];
 
 export type ReferenceDataData = {
     body?: never;

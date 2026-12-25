@@ -95,6 +95,7 @@ def test_the_payroll_officer_account_and_level(tmp_path: Path) -> None:
             "run.process",
             "run.finalize",
             "payment_file.export",
+            "settlement.manage",
             "payslip.view",
             "report.view",
         )

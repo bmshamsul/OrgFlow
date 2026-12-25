@@ -111,7 +111,7 @@ export type EmployeeMethod = {
 
 export type PaymentExport = {
   id: string;
-  run_id: string;
+  run_id: string | null;
   layout: { id: string | null; name: string };
   filename: string;
   included_count: number;

@@ -13,7 +13,7 @@ MANIFEST = ModuleManifest(
     optional=("attendance", "leave"),
     consumes={
         "files": ("payroll.payslip", "payroll.import", "payroll.payment_file"),
-        "printing": ("payroll.payslip_pdf",),
+        "printing": ("payroll.payslip_pdf", "payroll.settlement_pdf"),
         "notifications": (),
         "jobs": (),
         "audit": (),
@@ -24,6 +24,7 @@ MANIFEST = ModuleManifest(
         FeatureSpec("payslips", "Payslips"),
         FeatureSpec("imports", "Imports"),
         FeatureSpec("reports", "Reports"),
+        FeatureSpec("settlements", "Final settlements"),
     ),
     permissions=(
         PermissionSpec(
@@ -102,6 +103,14 @@ MANIFEST = ModuleManifest(
             "runs and download them again. The files hold account numbers.",
             sensitive=True,
             label="Make salary payment files",
+        ),
+        PermissionSpec(
+            "payroll.settlement.manage",
+            "Prepare, adjust, submit and pay the final settlement of leaving employees, and "
+            "change the final settlement rules. A second person with the right to approve salary "
+            "changes approves each settlement.",
+            sensitive=True,
+            label="Prepare final settlements",
         ),
         PermissionSpec(
             "payroll.cost.view",

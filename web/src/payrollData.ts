@@ -495,7 +495,8 @@ export type GratuityInfo = {
 export type AttendanceEffects = {
   day: { basis: "basic" | "gross"; divisor: "calendar" | "working" | "fixed"; fixed_days: number };
   late: {
-    method: "off" | "every_n" | "per_late";
+    method: "off" | "every_n" | "per_late" | "leave_first";
+    leave_type_id: string | null;
     free: number;
     every_n: number;
     leftover: "carry" | "drop";
@@ -505,7 +506,12 @@ export type AttendanceEffects = {
   absence: { enabled: boolean };
   pf_after_deductions: boolean;
   gratuity_reduces: boolean;
-  from_leave: { built: boolean; reason: string };
+  from_leave: {
+    built: boolean;
+    available: boolean;
+    leave_types: { id: string; name: string }[];
+    reason: string;
+  };
 };
 
 export function useAttendanceEffects(enabled = true) {
@@ -553,7 +559,7 @@ export function attendanceExample(
       late_amount: attMoney(each ?? 0n),
     };
   }
-  if (a.late.method !== "every_n") {
+  if (a.late.method !== "every_n" && a.late.method !== "leave_first") {
     return { days, day: attMoney(day), late: null, carried: 0, late_amount: "0.00" };
   }
   const total = counted + carryIn;

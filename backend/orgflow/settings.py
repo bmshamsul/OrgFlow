@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     "orgflow.modules.tasks",
     "orgflow.modules.projects",
     "orgflow.modules.forms",
+    "orgflow.modules.recruitment",
 ]
 
 # Production registry: platform services, core capabilities and the optional business modules.
@@ -80,6 +81,7 @@ ORGFLOW_MODULE_MANIFESTS = [
         "documents",
         "calendar",
         "forms",
+        "recruitment",
     )
 ]
 ORGFLOW_MODULE_STATE_TTL_SECONDS = CONFIG.module_state_ttl

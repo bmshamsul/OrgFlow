@@ -261,6 +261,7 @@ export const leaveEn = {
   leaveAdjustYear: "Year",
   "leave.reason.entitlement": "Yearly entitlement",
   "leave.reason.carry_forward": "Carried forward",
+  "leave.reason.payroll_lates": "Taken for lates in payroll",
   "leave.reason.used": "Leave taken",
   "leave.reason.cancelled": "Leave cancelled",
   "leave.reason.adjustment": "Adjustment",

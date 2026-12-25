@@ -176,7 +176,7 @@ export type HistoryEvent = {
 export type AssigneeRule = "hr" | "line_manager" | "employee" | "specific_user";
 export const ASSIGNEE_RULES: AssigneeRule[] = ["hr", "line_manager", "employee", "specific_user"];
 
-export type TaskKind = "manual" | "profile" | "equipment" | "account" | "document";
+export type TaskKind = "manual" | "profile" | "equipment" | "account" | "document" | "settlement";
 export const TASK_KINDS: TaskKind[] = ["manual", "equipment", "account", "document", "profile"];
 export const EQUIPMENT_KINDS = [
   "laptop",
@@ -238,6 +238,7 @@ export type Checklist = {
   id: string;
   employee: { id: string; employee_code?: string; full_name?: string };
   template_name: string;
+  purpose?: "onboarding" | "offboarding";
   status: string;
   started_on: string;
   progress: { done: number; total: number };
@@ -258,6 +259,7 @@ export type TemplateTask = {
 export type Template = {
   id: string;
   name: string;
+  purpose?: "onboarding" | "offboarding";
   is_active: boolean;
   is_default: boolean;
   tasks: TemplateTask[];

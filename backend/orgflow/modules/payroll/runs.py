@@ -25,6 +25,7 @@ from orgflow.modules.payroll import (
     calc,
     inputs,
     overtime,
+    providers,
     statutory,
     statutory_config,
 )
@@ -276,6 +277,9 @@ def build_snapshot(run: PayrollRun) -> dict[str, Any]:
     carry = (
         attendance_pay.carried_in(att_rules, period.year, period.month, ids) if att_rules else {}
     )
+    leave_days: dict[Any, Any] = {}
+    if att_rules:
+        att_rules, leave_days = attendance_pay.with_leave(att_rules, period.year, ids)
     snapshot_employees: dict[str, Any] = {}
     skipped: list[dict[str, Any]] = []
     for employee in people:
@@ -384,7 +388,23 @@ def build_snapshot(run: PayrollRun) -> dict[str, Any]:
             ),
             **_statutory_terms(stat_policy, employee, period.year, period.month),
             **(
-                {"attendance": {**att_rules, "carry_in": carry.get(employee.pk, 0)}}
+                {
+                    "attendance": {
+                        **att_rules,
+                        "carry_in": carry.get(employee.pk, 0),
+                        **(
+                            {
+                                "leave": {
+                                    "type_id": att_rules["late"]["leave_type_id"],
+                                    "type": att_rules["late"]["leave_type"],
+                                    "available": str(leave_days.get(employee.pk, 0)),
+                                }
+                            }
+                            if (att_rules.get("late") or {}).get("method") == "leave_first"
+                            else {}
+                        ),
+                    }
+                }
                 if att_rules
                 else {}
             ),
@@ -706,6 +726,20 @@ def _after_change(run: PayrollRun) -> None:
 # --- finalize and publish -----------------------------------------------------------------------
 
 
+def _take_leave_for_lates(run: PayrollRun) -> None:
+    """Hand the leave days of "from leave first" lines to Leave, in the finalize transaction. When
+    Leave is off now, or a balance no longer covers the days, the run must be calculated again
+    (nothing is recorded: the transaction ends with the error)."""
+    deductions = attendance_pay.deductions_of(run)
+    if not deductions:
+        return
+    short = providers.record_leave_deductions(deductions)
+    if short is None or short:
+        raise RunStale(
+            "Leave balances changed since the last calculation, or Leave is off. Recalculate first."
+        )
+
+
 @requires_module(MODULE, RUNS)
 @transaction.atomic
 def finalize_run(
@@ -737,6 +771,7 @@ def finalize_run(
     )
     if own and not confirm_own_line:
         raise SelfPayroll()
+    _take_leave_for_lates(run)
     before = run_snapshot(run)
     run.status = PayrollRun.Status.FINALIZED
     run.finalized_at = clock.now()

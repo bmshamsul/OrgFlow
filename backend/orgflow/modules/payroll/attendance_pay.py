@@ -5,15 +5,21 @@ Everything is off until HR turns it on. ``resolve`` runs when a run's snapshot i
 the rules (and the lates carried in from last month) with each employee, so a calculated run never
 changes when the settings do (BR-54). The arithmetic is in ``effects.py`` and ``calc.py``.
 
-Not built, on purpose: taking lates from the employee's leave first ("every 3 lates use 1 day of
-casual leave"). That would need Payroll to change leave balances, and Payroll never imports Leave
-(BR-40). A company that wants it can cut leave in the Leave module and keep the pay rule off.
+"From leave first, then pay" (PO decision 2026-12-25 00:34): every N lates make one day, which is
+taken from the chosen leave type while the person's balance (whole days) covers it; only the days
+the balance cannot cover cost pay. Payroll asks for the balance through a provider that Leave
+registers (``providers.register_leave_deduction_provider``; Payroll never imports Leave, BR-40) and
+at finalize hands the days to the same provider, which writes the ledger entry. With Leave off, or
+the chosen type gone, the run falls back to "every N lates cost one day's pay" and each line
+carries the warning ``leave_first_unavailable``.
+
 ``policy_absent_days`` (a day lost to a very late arrival and an early leave together) is not
 charged either: the half-day and absence rules count only what the inputs call half days and
 unapproved absence days.
 """
 
 import datetime as dt
+import uuid
 from collections.abc import Iterable, Mapping
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
@@ -22,7 +28,7 @@ from django.db import transaction
 
 from orgflow.modules.audit.interface import SYSTEM_ACTOR, Actor, record
 from orgflow.modules.modules.interface import requires_module
-from orgflow.modules.payroll import overtime
+from orgflow.modules.payroll import overtime, providers
 from orgflow.modules.payroll.config import bad, mark_stale, money, unknown_fields
 from orgflow.modules.payroll.models import PayrollRun, PayrollSettings, RunLine
 
@@ -32,9 +38,10 @@ BASES = tuple(b for b, _ in PayrollSettings.DayBasis.choices)
 DIVISORS = tuple(d for d, _ in PayrollSettings.DayDivisor.choices)
 LATE_METHODS = tuple(m for m, _ in PayrollSettings.LateMethod.choices)
 LEFTOVERS = tuple(m for m, _ in PayrollSettings.LateLeftover.choices)
+FROM_LEAVE = "leave_first"
 FROM_LEAVE_REASON = (
-    "Not built: Payroll cannot change leave balances (it never imports the Leave module). "
-    "Use the pay rules here, or deduct leave in the Leave module."
+    "Needs the Leave module with its balances switched on. Without it lates cost pay, as "
+    "'every N lates cost one day's pay'."
 )
 # Counts and amounts are not recorded in the audit log (BR-56, BR-97): only that they changed.
 _MASKED = (
@@ -56,6 +63,7 @@ def settings_snapshot(s: PayrollSettings) -> dict[str, Any]:
         "att_late_every_n": s.att_late_every_n,
         "att_late_leftover": s.att_late_leftover,
         "att_late_amount": str(s.att_late_amount),
+        "att_late_leave_type": str(s.att_late_leave_type or ""),
         "att_half_day_enabled": s.att_half_day_enabled,
         "att_absence_enabled": s.att_absence_enabled,
         "att_pf_after_deductions": s.att_pf_after_deductions,
@@ -76,12 +84,18 @@ def body(s: PayrollSettings) -> dict[str, Any]:
             "every_n": s.att_late_every_n,
             "leftover": s.att_late_leftover,
             "amount": s.att_late_amount,
+            "leave_type_id": s.att_late_leave_type,
         },
         "half_day": {"enabled": s.att_half_day_enabled},
         "absence": {"enabled": s.att_absence_enabled},
         "pf_after_deductions": s.att_pf_after_deductions,
         "gratuity_reduces": s.att_gratuity_reduce,
-        "from_leave": {"built": False, "reason": FROM_LEAVE_REASON},
+        "from_leave": {
+            "built": True,
+            "available": providers.leave_deduction_available(),
+            "leave_types": providers.leave_types(),
+            "reason": "" if providers.leave_deduction_available() else FROM_LEAVE_REASON,
+        },
     }
 
 
@@ -146,13 +160,17 @@ def update(data: Mapping[str, Any], *, actor: Actor = SYSTEM_ACTOR) -> PayrollSe
         if "fixed_days" in day:
             current.att_day_divisor_fixed = _whole(day["fixed_days"], "day.fixed_days", 1, 31)
     if "late" in data:
-        late = _part(data["late"], "late", {"method", "free", "every_n", "leftover", "amount"})
+        late = _part(
+            data["late"],
+            "late",
+            {"method", "free", "every_n", "leftover", "amount", "leave_type_id"},
+        )
         if "method" in late:
             current.att_late_method = _choice(
                 late["method"],
                 "late.method",
                 LATE_METHODS,
-                "Choose no effect, every N lates or an amount per late.",
+                "Choose no effect, every N lates, an amount per late or leave first.",
             )
         if "free" in late:
             current.att_late_free = _whole(late["free"], "late.free", 0, 31)
@@ -167,6 +185,21 @@ def update(data: Mapping[str, Any], *, actor: Actor = SYSTEM_ACTOR) -> PayrollSe
             if amount is None:
                 raise bad("late.amount", "REQUIRED", "This field is required.")
             current.att_late_amount = amount
+        if "leave_type_id" in late:
+            raw = late["leave_type_id"]
+            if raw in (None, ""):
+                current.att_late_leave_type = None
+            else:
+                try:
+                    current.att_late_leave_type = uuid.UUID(str(raw))
+                except ValueError:
+                    raise bad("late.leave_type_id", "INVALID", "Choose a leave type.") from None
+        if current.att_late_method == FROM_LEAVE:
+            chosen = {str(t["id"]) for t in providers.leave_types()}
+            if not providers.leave_deduction_available():
+                raise bad("late.method", "NOT_AVAILABLE", FROM_LEAVE_REASON)
+            if str(current.att_late_leave_type or "") not in chosen:
+                raise bad("late.leave_type_id", "REQUIRED", "Choose the leave type to take from.")
     if "half_day" in data:
         half = _part(data["half_day"], "half_day", {"enabled"})
         if "enabled" in half:
@@ -224,6 +257,8 @@ def policy(s: PayrollSettings) -> dict[str, Any] | None:
             "leftover": s.att_late_leftover,
             "amount": str(s.att_late_amount),
         }
+        if s.att_late_method == FROM_LEAVE:
+            late["leave_type_id"] = str(s.att_late_leave_type or "")
     return {
         "day": {
             "basis": s.att_day_basis,
@@ -243,7 +278,11 @@ def carried_in(
 ) -> dict[Any, int]:
     """Lates carried from the month before, read from the finalized run of that month."""
     late = rules.get("late")
-    if not late or late.get("method") != "every_n" or late.get("leftover") != "carry":
+    if (
+        not late
+        or late.get("method") not in ("every_n", FROM_LEAVE)
+        or late.get("leftover") != "carry"
+    ):
         return {}
     prev_year, prev_month = (year - 1, 12) if month == 1 else (year, month - 1)
     found: dict[Any, int] = {}
@@ -280,3 +319,51 @@ def shifted_start(joined_on: dt.date | None, days: int) -> dt.date | None:
     if joined_on is None or days <= 0:
         return joined_on
     return joined_on + dt.timedelta(days=days)
+
+
+def with_leave(
+    rules: dict[str, Any], year: int, employee_ids: Iterable[Any]
+) -> tuple[dict[str, Any], dict[Any, Decimal]]:
+    """Settle "from leave first" for a run: the rules to store and each person's whole days of the
+    chosen leave type. When no source can answer (Leave off, the type gone) the rules fall back to
+    "every N lates" with ``leave_fallback`` set, and the people have no days."""
+    late = rules.get("late")
+    if not late or late.get("method") != FROM_LEAVE:
+        return rules, {}
+    available: dict[Any, Decimal] | None = None
+    name = ""
+    try:
+        type_id = uuid.UUID(str(late.get("leave_type_id")))
+    except ValueError:
+        type_id = None
+    if type_id is not None:
+        name = next((t["name"] for t in providers.leave_types() if t["id"] == type_id), "")
+        if name:
+            people = list(employee_ids)
+            available = providers.leave_available(people, type_id, year)
+            if people and not available:
+                available = None
+    if available is None:
+        return {**rules, "late": {**late, "method": "every_n", "leave_fallback": True}}, {}
+    return {**rules, "late": {**late, "leave_type": name}}, available
+
+
+def deductions_of(run: PayrollRun) -> list[providers.LeaveDeduction]:
+    """The leave days the lines of a run took, as the provider's records (one per line)."""
+    found: list[providers.LeaveDeduction] = []
+    period = run.period
+    for line in RunLine.objects.filter(run=run, statutory__has_key="attendance"):
+        memory = (line.statutory or {}).get("attendance") or {}
+        days = Decimal(str(memory.get("leave_days") or 0))
+        if days > 0:
+            found.append(
+                providers.LeaveDeduction(
+                    employee_id=line.employee_id,
+                    leave_type_id=uuid.UUID(str(memory["leave_type_id"])),
+                    days=days,
+                    year=period.year,
+                    ref=f"payroll-lates:{line.pk}",
+                    note=f"Lates in payroll {period.label}"[:300],
+                )
+            )
+    return found

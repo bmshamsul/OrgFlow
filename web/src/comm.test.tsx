@@ -1801,6 +1801,29 @@ describe("calendar", () => {
     await waitFor(() => expect(sent).toContainEqual({ reminder_minutes: 30 }));
   });
 
+  it("shows an event another module keeps as read-only with a way back to its source", async () => {
+    server.use(
+      meHandler(withComm(["calendar.event.create"])),
+      ...quiet(),
+      csrf,
+      http.get("*/api/v1/calendar/events", () => HttpResponse.json(feedOf([]))),
+      invitations(),
+      http.get("*/api/v1/calendar/events/ev1", () =>
+        HttpResponse.json({
+          ...EVENT_DETAIL,
+          title: "Interview: Nadia for Sales Executive",
+          source: { module: "recruitment", link: "/recruitment/interviews/i1" },
+        }),
+      ),
+    );
+    renderApp("/calendar/events/ev1");
+    await screen.findByRole("heading", { name: /Interview: Nadia/, level: 1 });
+    expect(screen.queryByRole("link", { name: "Edit" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
+    const back = screen.getByRole("link", { name: "Open the interview" });
+    expect(back.getAttribute("href")).toBe("/recruitment/interviews/i1");
+  });
+
   it("lets the organizer invite and remove people and delete the event", async () => {
     const calls: string[] = [];
     server.use(

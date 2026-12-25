@@ -30,6 +30,10 @@ export type PayrollAccess = {
   manageComponents: boolean;
   manageStructures: boolean;
   imports: boolean;
+  /** Final settlements: the list, for the people who prepare or approve them. */
+  settlements: boolean;
+  /** The final settlements feature is on (an employee reads their own statement). */
+  settlementOn: boolean;
   /** Anything under Payroll on the Me tab. */
   any: boolean;
   /** Anything in the payroll officer part of the Me tab (not the employee's own payslips). */
@@ -44,6 +48,7 @@ export function payrollAccess(me: Me | null): PayrollAccess {
   const runs = module && featureOn(me, "payroll.runs");
   const payslips = module && featureOn(me, "payroll.payslips");
   const imports = module && featureOn(me, "payroll.imports");
+  const settlementOn = module && featureOn(me, "payroll.settlements");
   const a = {
     mine: payslips && Boolean(me?.employee),
     viewPayslips: payslips && can(me, "payroll.payslip.view"),
@@ -70,8 +75,12 @@ export function payrollAccess(me: Me | null): PayrollAccess {
     manageComponents: structures && can(me, "payroll.component.manage"),
     manageStructures: structures && can(me, "payroll.structure.manage"),
     imports: imports && can(me, "payroll.import.manage"),
+    settlementOn,
+    settlements:
+      settlementOn && (can(me, "payroll.settlement.manage") || can(me, "payroll.salary.approve")),
   };
-  const officer = a.runs || a.inputs || a.viewSetup || a.imports || a.salaryChanges;
+  const officer =
+    a.runs || a.inputs || a.viewSetup || a.imports || a.salaryChanges || a.settlements;
   return {
     ...a,
     officer,

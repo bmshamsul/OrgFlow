@@ -24,7 +24,8 @@ export const approvalsOn = (me: Me | null): boolean =>
     featureOn(me, "requisitions.requests") ||
     featureOn(me, "forms.submissions") ||
     featureOn(me, "finance.expenses") ||
-    featureOn(me, "finance.advances"));
+    featureOn(me, "finance.advances") ||
+    featureOn(me, "recruitment.positions"));
 
 export type LeaveAccess = {
   /** My leave: balances and applications (leave.application.apply). */
@@ -82,8 +83,19 @@ export function routeForLink(link: string): string | null {
   const onboarding = /^\/employees\/([^/?#]+)\?tab=(onboarding|documents)$/.exec(link);
   if (onboarding) return `/employee/${onboarding[1]}?tab=${onboarding[2]}`;
   // Payroll: "your payslip is ready" opens the payslip.
+  if (link === "/payroll/my-settlement") return "/payroll/my-settlement";
+  const settlement = /^\/payroll\/settlements\/([^/?#]+)$/.exec(link);
+  if (settlement) return `/payroll/settlement/${settlement[1]}`;
   const payslip = /^\/payroll\/payslips\/([^/?#]+)$/.exec(link);
   if (payslip) return `/payroll/payslip/${payslip[1]}`;
+  // Recruitment: the candidate and the opening an HR person is told about.
+  const candidate = /^\/recruitment\/candidates\/([^/?#]+)$/.exec(link);
+  if (candidate) return `/recruitment/candidate/${candidate[1]}`;
+  const opening = /^\/recruitment\/openings\/([^/?#]+)$/.exec(link);
+  if (opening) return `/recruitment/opening/${opening[1]}`;
+  // An interview: the interviewer's scorecard (also the link of its calendar event).
+  const interview = /^\/recruitment\/interviews\/([^/?#]+)$/.exec(link);
+  if (interview) return `/recruitment/scorecard/${interview[1]}`;
   // Phase 4: a requisition, a task, a project (links the server puts in notifications).
   const requisition = /^\/requisitions\/([^/?#]+)$/.exec(link);
   if (requisition) return `/requisition/${requisition[1]}`;

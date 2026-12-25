@@ -20,6 +20,7 @@ Occurrence = inline_serializer(
         "recurrence": s.CharField(),
         "organizer": OptObj,
         "my_response": s.CharField(allow_null=True),
+        "source": OptObj,
     },
 )
 Feed = inline_serializer(
@@ -53,6 +54,7 @@ Event = inline_serializer(
         "time_zone": s.CharField(),
         "my_response": s.CharField(allow_null=True),
         "my_reminder_minutes": s.IntegerField(allow_null=True),
+        "source": OptObj,
         "organizer": OptObj,
         "can_edit": s.BooleanField(),
         "can_invite": s.BooleanField(),

@@ -5,12 +5,34 @@ asks them and never imports them (BR-50).
 """
 
 from orgflow.modules.payroll.providers import (
+    AdvanceBalance,
+    AdvanceRecovery,
+    AdvanceSource,
+    LeaveBalance,
+    LeaveBalanceSource,
+    LeaveDeduction,
+    LeaveDeductionSource,
+    LeaveEncashment,
+    register_advance_provider,
     register_attendance_source,
     register_holiday_source,
+    register_leave_balance_provider,
+    register_leave_deduction_provider,
     register_unpaid_leave_source,
 )
 
 __all__ = [
+    "AdvanceBalance",
+    "AdvanceRecovery",
+    "AdvanceSource",
+    "LeaveBalance",
+    "LeaveBalanceSource",
+    "LeaveEncashment",
+    "register_advance_provider",
+    "register_leave_balance_provider",
+    "LeaveDeduction",
+    "LeaveDeductionSource",
+    "register_leave_deduction_provider",
     "register_attendance_source",
     "register_holiday_source",
     "register_unpaid_leave_source",

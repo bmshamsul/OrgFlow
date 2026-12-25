@@ -904,7 +904,27 @@ describe("components and structures", () => {
         /Salary .*30,000\.00, 26 days: one day = .*1,153\.85\. 4 lates: .*1,153\.85, 1 carried\./,
       ),
     ).toBeTruthy();
-    expect(screen.getByText(/Taking lates from leave first is not built/)).toBeTruthy();
+    expect(screen.getByText(/Taking lates from leave first needs the Leave module/)).toBeTruthy();
+  });
+
+  it("reads the leave-first rule with the leave type's name", async () => {
+    const fx = fake.attendanceEffects as { late: object; from_leave: object };
+    fx.late = { ...fx.late, method: "leave_first", leave_type_id: "lt-1" };
+    fx.from_leave = {
+      built: true,
+      available: true,
+      leave_types: [{ id: "lt-1", name: "Casual leave" }],
+      reason: "",
+    };
+    await app();
+    await go("/payroll/attendance-effects");
+    expect(await screen.findByTestId("payroll-attendance-effects")).toBeTruthy();
+    expect(
+      screen.getByText(
+        /Every 3 lates make one day\. It comes off Casual leave first; only days the balance cannot cover cost pay\./,
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/needs the Leave module/)).toBeNull();
   });
 
   it("shows income tax, the provident fund, gratuity and bonus types, read only", async () => {

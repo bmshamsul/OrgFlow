@@ -46,6 +46,7 @@ import { can } from "../permissions";
 import { useSession } from "../session";
 import { t } from "../strings";
 import { AttendanceEffectsPanel } from "./PayrollAttendanceEffects";
+import { SettlementSettingsPanel } from "./PayrollSettlementSettings";
 import { OvertimePanel } from "./PayrollOvertime";
 import { BonusPanel, GratuityPanel, PfPanel, TaxPanel } from "./PayrollStatutory";
 import { BanksPanel, LayoutsPanel } from "./PayrollPaymentSetup";
@@ -710,6 +711,11 @@ export function PayrollSettings() {
             key: "attendance-effects",
             label: t("payTabAttendance"),
             panel: <AttendanceEffectsPanel />,
+          },
+          {
+            key: "final-settlement",
+            label: t("stlTabSettings"),
+            panel: <SettlementSettingsPanel />,
           },
         ]
       : []),

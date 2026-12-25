@@ -34,6 +34,9 @@ export const payrollEn = {
   payAttLeftCarry: "Left over lates carry to next month.",
   payAttLeftDrop: "Left over lates are dropped.",
   payAttLatePer: "{amount} for each late",
+  payAttLateLeaveFirst:
+    "Every {n} lates make one day. It comes off {type} first; only days the balance cannot cover cost pay. {left}",
+  payAttLeaveUnavailable: "Leave is off or the leave type is gone, so lates cost pay.",
   payAttFree: "{n} free lates each month",
   payAttHalf: "Half days",
   payAttHalfOn: "Each half day costs half of one day's pay",
@@ -44,8 +47,7 @@ export const payrollEn = {
   payAttGratuity: "Gratuity",
   payAttGratuityOn: "Unapproved absence days come off the years of service",
   payAttOff: "Off",
-  payAttFromLeave:
-    "Taking lates from leave first is not built. Payroll cannot change leave balances.",
+  payAttFromLeave: "Taking lates from leave first needs the Leave module with its balances on.",
   payAttExample: "Example",
   payAttExampleLine:
     "Salary {salary}, {days} days: one day = {day}. {lates} lates: {late}{carried}.",
@@ -192,6 +194,8 @@ export const payrollEn = {
     "No attendance was found, so every working day counts as absent. Check before finalizing.",
   "payWarning.overtime_not_paid":
     "Overtime hours were recorded, but the company does not pay overtime, so none was added.",
+  "payWarning.leave_first_unavailable":
+    "Lates were meant to come off leave first, but Leave is off or the leave type is gone, so they were charged as pay.",
   "payWarning.no_tax_year":
     "Income tax is on, but no active tax year covers this month, so no tax was withheld.",
   "payWarning.no_joining_date":

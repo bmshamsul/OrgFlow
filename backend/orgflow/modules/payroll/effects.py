@@ -24,6 +24,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 ZERO = Decimal("0.00")
+LEAVE_FIRST = "leave_first"
 LATE_CODE, HALF_DAY_CODE, ABSENCE_CODE = "LATE", "HALF_DAY", "ABSENT_UNAPPR"
 LATE_NAME, HALF_DAY_NAME, ABSENCE_NAME = "Late arrival", "Half days", "Unapproved absence"
 
@@ -78,7 +79,11 @@ def day_pay(
 
 
 def late_charge(
-    rule: dict[str, Any], lates: int, carry_in: int, one_day: Decimal
+    rule: dict[str, Any],
+    lates: int,
+    carry_in: int,
+    one_day: Decimal,
+    leave: dict[str, Any] | None = None,
 ) -> tuple[Charge | None, dict[str, Any]]:
     """The charge for the month's lates and what is remembered for next month."""
     free = int(rule.get("free") or 0)
@@ -110,6 +115,8 @@ def late_charge(
     kept = ""
     if left:
         kept = f", {left} carried on" if rule.get("leftover") == "carry" else f", {left} dropped"
+    if rule["method"] == LEAVE_FIRST and leave is not None:
+        return _leave_first(rule, lates, carry_in, one_day, days, left, leave, memory)
     day_text = "1 day's pay" if days == 1 else f"{days} days' pay"
     return (
         Charge(
@@ -121,6 +128,48 @@ def late_charge(
         ),
         memory,
     )
+
+
+def _days(n: int) -> str:
+    return "1 day" if n == 1 else f"{n} days"
+
+
+def _leave_first(
+    rule: dict[str, Any],
+    lates: int,
+    carry_in: int,
+    one_day: Decimal,
+    days: int,
+    left: int,
+    leave: dict[str, Any],
+    memory: dict[str, Any],
+) -> tuple[Charge | None, dict[str, Any]]:
+    """Each late day comes off the person's leave while whole days remain; the rest costs pay."""
+    taken = min(days, int(D(leave.get("available") or 0)))
+    paid = days - taken
+    name = str(leave.get("type") or "leave")
+    if not name.lower().endswith("leave"):
+        name += " leave"
+    memory.update(
+        {"leave_days": str(taken), "leave_type_id": leave.get("type_id"), "leave_type": name}
+    )
+    if rule.get("leftover") != "carry":
+        memory["late_carry"] = 0
+    free = int(rule.get("free") or 0)
+    text = f"Late: {lates} times"
+    if free:
+        text += f", {free} free"
+    if carry_in:
+        text += f", {carry_in} carried in"
+    text += f", {_days(days)} ({int(rule['every_n'])} lates = 1 day)"
+    if taken:
+        text += f", {_days(taken)} taken from {name}"
+    if paid:
+        pay_text = "1 day's pay" if paid == 1 else f"{paid} days' pay"
+        text += f", {pay_text} x {money(one_day)}"
+    if left:
+        text += f", {left} carried on" if rule.get("leftover") == "carry" else f", {left} dropped"
+    return Charge(LATE_CODE, LATE_NAME, q2(one_day * paid), text), memory
 
 
 def compute(
@@ -140,8 +189,13 @@ def compute(
     halves = D(inputs.get("half_days") or 0)
     absent = D(inputs.get("absent_unapproved_days") or 0)
     late_rule = att.get("late")
-    if late_rule and late_rule.get("method") in ("every_n", "per_late"):
-        charge, memory = late_charge(late_rule, lates, int(att.get("carry_in") or 0), one_day)
+    if late_rule and late_rule.get("method") in ("every_n", "per_late", LEAVE_FIRST):
+        leave = att.get("leave") if late_rule["method"] == LEAVE_FIRST else None
+        if leave is None and late_rule["method"] == LEAVE_FIRST:
+            leave = {"available": "0", "type": late_rule.get("leave_type"), "type_id": None}
+        charge, memory = late_charge(
+            late_rule, lates, int(att.get("carry_in") or 0), one_day, leave
+        )
         out.memory.update(memory)
         if charge is not None:
             out.charges.append(charge)

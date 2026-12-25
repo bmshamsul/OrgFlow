@@ -49,6 +49,8 @@ ADMINISTRATOR_BASELINE: tuple[str, ...] = (
     "approvals.workflow.manage",
     # The company print design (logo, header, footer, look; samples only, no business data)
     "printing.design.manage",
+    # The careers website add-on: on/off, allowed websites, key (no candidate data)
+    "recruitment.addon.manage",
     # Audit and operations
     "audit.log.view",
     "audit.login_history.view",
@@ -84,6 +86,7 @@ ORGANIZATION_ONLY: frozenset[str] = frozenset(
         "modules.config.manage",
         "approvals.workflow.manage",
         "printing.design.manage",
+        "recruitment.addon.manage",
         "hr.field.manage",
         "attendance.shift.manage",
         "attendance.settings.manage",
@@ -93,8 +96,10 @@ ORGANIZATION_ONLY: frozenset[str] = frozenset(
         "payroll.run.finalize",
         "payroll.salary.approve",
         "payroll.payment_file.export",
+        "payroll.settlement.manage",
         "payroll.import.manage",
         "requisitions.type.manage",
+        "recruitment.hiring.manage",
         "finance.category.manage",
         "sales.party.view",
         "sales.party.manage",

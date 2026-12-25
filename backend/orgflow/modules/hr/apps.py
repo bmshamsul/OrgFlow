@@ -56,6 +56,9 @@ class HrConfig(AppConfig):
         )
         subscribe("people.employee_changed", module="hr")(history.on_employee_changed)
         subscribe("people.employee_changed", module="hr")(onboarding.on_employee_created)
+        from orgflow.modules.hr import exits
+
+        subscribe("accounts.user_deactivated", module="hr")(exits.on_user_deactivated)
         register_dimension(
             "employment_type",
             "Employment type",

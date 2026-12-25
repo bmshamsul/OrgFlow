@@ -76,9 +76,12 @@ export async function signedInPage(
 }
 
 export async function expectAccessible(page: Page): Promise<void> {
-  // Playwright's Firefox build still crashes inside the axe script on the app's pages ("Page
-  // crashed" in frame.evaluate, rechecked 2026-12-24 with Playwright 1.65 and @axe-core/playwright
-  // 4.14; a bare test page does not crash). The checks run in Chromium and WebKit instead.
+  // Playwright's Firefox build (159.0, Playwright 1.65.2) cannot run axe on every state of the app:
+  // its content process dies with SIGSEGV ("Page crashed") once a key was typed into a search field
+  // of the page and axe runs afterwards (People search; the two-step set-up page crashes on the next
+  // fill). Not a rule, a viewport, a CSS or a DOM problem; a reload of the page clears it. Details
+  // and the 2026-12-25 investigation: docs/planning/ui-review-2026-12-24.md (M15). The checks run in
+  // Chromium and WebKit instead.
   if (page.context().browser()?.browserType().name() === "firefox") return;
   // A toast fades in over 200 ms and axe would measure its colours mid-fade: let finite animations end.
   await page.waitForFunction(() =>
@@ -372,4 +375,74 @@ export function seedVeryLateDay(email: string, day: string): string {
     env: { ...process.env, ORGFLOW_DB_USER: "orgflow_app", E2E_EMAIL: email, E2E_DAY: day },
     encoding: "utf8",
   });
+}
+
+/**
+ * A person who is about to leave, written directly: an active employee with a salary (the first
+ * active structure) and a laptop on loan, no sign-in account and nobody reporting to them. The
+ * screens would need a second person for the salary and several steps for the laptop; the journey
+ * is about the exit and the final settlement. Returns ``{id, name, code}``.
+ */
+export function seedLeaver(suffix: string): { id: string; name: string; code: string } {
+  const code = [
+    "import os, json, datetime as dt",
+    "from orgflow.modules.people.interface import create_employee, employees",
+    "from orgflow.modules.payroll.models import EmployeeSalary, SalaryStructure",
+    "from orgflow.modules.hr.models import EmployeeEquipment",
+    "base = next(e for e in employees() if e.department_id and e.branch_id)",
+    "person = create_employee({'first_name': 'Leaver', 'last_name': os.environ['E2E_SUFFIX'], 'job_title': 'Analyst', 'department_id': base.department_id, 'branch_id': base.branch_id, 'joined_on': '2020-01-01'})",
+    "structure = SalaryStructure.objects.filter(is_active=True).order_by('created_at').first()",
+    "EmployeeSalary.objects.create(employee=person, structure=structure, basic='30000.00', effective_from=dt.date(2020, 1, 1))",
+    "EmployeeEquipment.objects.create(employee=person, kind='laptop', make_model='Dell Latitude 5440', serial_or_tag='LV-' + os.environ['E2E_SUFFIX'], issued_on=dt.date(2020, 1, 2), condition='good')",
+    "print('LEAVER=' + json.dumps({'id': str(person.pk), 'name': person.full_name, 'code': person.employee_code}))",
+  ].join("\n");
+  const out = execFileSync("uv", ["run", "python", "manage.py", "shell", "-v0", "-c", code], {
+    cwd: path.resolve(process.cwd(), "../backend"),
+    env: { ...process.env, ORGFLOW_DB_USER: "orgflow_app", E2E_SUFFIX: suffix },
+    encoding: "utf8",
+  });
+  const match = /LEAVER=(\{.*\})/.exec(out);
+  if (!match?.[1]) throw new Error(`no leaver in: ${out}`);
+  return JSON.parse(match[1]) as { id: string; name: string; code: string };
+}
+
+/**
+ * Recruitment journeys: switches every module on, makes a default onboarding checklist and a
+ * published opening in an existing department and office, and returns its link name (slug). Idempotent: a second call returns the same opening.
+ */
+export function seedRecruitment(): string {
+  const code = [
+    "from orgflow.modules.audit.interface import SYSTEM_ACTOR",
+    "from orgflow.modules.accounts.models import User",
+    "from orgflow.modules.hr import onboarding",
+    "from orgflow.modules.hr.models import OnboardingTemplate",
+    "from orgflow.modules.modules import interface as registry, services",
+    "from orgflow.modules.organization.models import Branch, Department",
+    "from orgflow.modules.recruitment import openings",
+    "from orgflow.modules.recruitment.models import JobOpening",
+    "for m in [m.key for m in registry.current().registry if m.kind == 'optional' and m.available]:",
+    "    try:",
+    "        services.set_module(m, True, actor=SYSTEM_ACTOR)",
+    "    except Exception:",
+    "        pass",
+    "if not OnboardingTemplate.objects.filter(name='E2E welcome').exists():",
+    "    onboarding.create_template({'name': 'E2E welcome', 'is_default': True, 'tasks': [{'title': 'Prepare the laptop', 'assignee_rule': 'hr', 'due_offset_days': 0}]})",
+    "found = JobOpening.objects.filter(title='E2E Service Engineer').first()",
+    "if found is None:",
+    "    user = User.objects.get(email='recruiter@example.invalid')",
+    "    department = Department.objects.filter(is_active=True).order_by('name').first()",
+    "    branch = Branch.objects.filter(is_active=True).order_by('name').first()",
+    "    made = openings.create_opening({'title': 'E2E Service Engineer', 'department_id': str(department.pk), 'branch_id': str(branch.pk), 'description': 'Install and repair **machines**.', 'requirements': 'A diploma.', 'location_text': 'Dhaka', 'salary_min': '40000', 'salary_max': '60000', 'currency': 'BDT'}, user=user)",
+    "    openings.publish(made.pk, user=user)",
+    "    found = JobOpening.objects.get(pk=made.pk)",
+    "print('SLUG=' + found.slug)",
+  ].join("\n");
+  const out = execFileSync("uv", ["run", "python", "manage.py", "shell", "-v0", "-c", code], {
+    cwd: path.resolve(process.cwd(), "../backend"),
+    env: { ...process.env, ORGFLOW_DB_USER: "orgflow_app" },
+    encoding: "utf8",
+  });
+  const match = /SLUG=(\S+)/.exec(out);
+  if (!match?.[1]) throw new Error(`no opening link in: ${out}`);
+  return match[1];
 }

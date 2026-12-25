@@ -997,6 +997,41 @@ MATRIX: dict[tuple[str, str], Spec] = {
     ("GET", "api/v1/hr/employees/<str:employee_id>/notes/rights"): Spec(
         "skip", reason="test_hr_notes.py"
     ),
+    ("GET", "api/v1/hr/exit-types"): Spec(
+        "org", "hr.exit.manage", path=lambda c, i: V + "hr/exit-types"
+    ),
+    ("POST", "api/v1/hr/exit-types"): Spec(
+        "org",
+        "hr.field.manage",
+        path=lambda c, i: V + "hr/exit-types",
+        data=lambda c, i: {"name": "Abandonment"},
+        ok=201,
+        writes=True,
+    ),
+    ("PATCH", "api/v1/hr/exit-types/<str:type_id>"): Spec(
+        "org",
+        "hr.field.manage",
+        path=lambda c, i: f"{V}hr/exit-types/{c.target['hr_exit_type'].pk}",
+        data=lambda c, i: {"name": "Resigned"},
+        writes=True,
+    ),
+    ("GET", "api/v1/hr/employees/<str:employee_id>/exit"): Spec(
+        "skip",
+        reason="answers status none until an exit exists; scope, Administrator and privacy: "
+        "test_hr_exits.py",
+    ),
+    ("POST", "api/v1/hr/employees/<str:employee_id>/exit"): Spec(
+        "skip",
+        reason="starts the one exit an employee may have: test_hr_exits.py covers permission, "
+        "scope (404) and the Administrator (403)",
+    ),
+    ("PATCH", "api/v1/hr/employees/<str:employee_id>/exit"): Spec(
+        "skip",
+        reason="needs an exit and, for the private text, hr.private.update: test_hr_exits.py",
+    ),
+    ("POST", "api/v1/hr/employees/<str:employee_id>/exit/cancel"): Spec(
+        "skip", reason="needs a planned exit: test_hr_exits.py"
+    ),
     ("GET", "api/v1/hr/me/equipment"): Spec(
         "authenticated", path=lambda c, i: V + "hr/me/equipment"
     ),
@@ -1362,6 +1397,82 @@ MATRIX: dict[tuple[str, str], Spec] = {
         path=lambda c, i: f"{V}payroll/components/{c.target['pay_spare_component'].pk}",
         ok=204,
         writes=True,
+    ),
+    ("GET", "api/v1/payroll/settlement-settings"): Spec(
+        "org", "payroll.component.manage", path=lambda c, i: V + "payroll/settlement-settings"
+    ),
+    ("PATCH", "api/v1/payroll/settlement-settings"): Spec(
+        "org",
+        "payroll.component.manage",
+        path=lambda c, i: V + "payroll/settlement-settings",
+        data=lambda c, i: {"notice_days": 21},
+        writes=True,
+    ),
+    ("GET", "api/v1/payroll/settlements"): Spec(
+        "skip",
+        reason="the preparers (payroll.settlement.manage) and the approvers "
+        "(payroll.salary.approve) decide in the handler, the Administrator gets 403: "
+        "tests/test_payroll_settlement.py",
+    ),
+    ("POST", "api/v1/payroll/settlements"): Spec(
+        "skip",
+        reason="needs an employee with an exit; nobody prepares their own: "
+        "tests/test_payroll_settlement.py covers permission, own record and the Administrator",
+    ),
+    ("GET", "api/v1/payroll/settlements/<str:settlement_id>"): Spec(
+        "skip",
+        reason="the preparer, an approver or the employee (once approved): "
+        "tests/test_payroll_settlement.py",
+    ),
+    ("POST", "api/v1/payroll/settlements/<str:settlement_id>/calculate"): Spec(
+        "skip", reason="needs a draft settlement: tests/test_payroll_settlement.py"
+    ),
+    ("POST", "api/v1/payroll/settlements/<str:settlement_id>/manual"): Spec(
+        "skip", reason="needs a draft settlement: tests/test_payroll_settlement.py"
+    ),
+    ("DELETE", "api/v1/payroll/settlements/<str:settlement_id>/manual/<str:line_id>"): Spec(
+        "skip", reason="needs a draft settlement: tests/test_payroll_settlement.py"
+    ),
+    ("POST", "api/v1/payroll/settlements/<str:settlement_id>/notice-waiver"): Spec(
+        "skip", reason="needs a draft settlement: tests/test_payroll_settlement.py"
+    ),
+    ("POST", "api/v1/payroll/settlements/<str:settlement_id>/submit"): Spec(
+        "skip", reason="needs a draft settlement: tests/test_payroll_settlement.py"
+    ),
+    ("POST", "api/v1/payroll/settlements/<str:settlement_id>/approve"): Spec(
+        "skip",
+        reason="needs a submitted settlement and a second person: "
+        "tests/test_payroll_settlement.py (maker-checker, own record, permission)",
+    ),
+    ("POST", "api/v1/payroll/settlements/<str:settlement_id>/reject"): Spec(
+        "skip",
+        reason="needs a submitted settlement and a second person: test_payroll_settlement.py",
+    ),
+    ("POST", "api/v1/payroll/settlements/<str:settlement_id>/cancel"): Spec(
+        "skip", reason="needs a draft settlement: tests/test_payroll_settlement.py"
+    ),
+    ("POST", "api/v1/payroll/settlements/<str:settlement_id>/pay"): Spec(
+        "skip", reason="needs an approved settlement: tests/test_payroll_settlement.py"
+    ),
+    ("GET", "api/v1/payroll/settlements/<str:settlement_id>/pdf"): Spec(
+        "skip", reason="same rule as the detail: tests/test_payroll_settlement.py"
+    ),
+    ("GET", "api/v1/payroll/settlements/<str:settlement_id>/payment-files"): Spec(
+        "skip",
+        reason="needs a settlement and payroll.payment_file.export: test_payroll_settlement.py",
+    ),
+    ("POST", "api/v1/payroll/settlements/<str:settlement_id>/payment-files"): Spec(
+        "skip", reason="needs an approved settlement and a layout: test_payroll_settlement.py"
+    ),
+    (
+        "GET",
+        "api/v1/payroll/settlements/<str:settlement_id>/payment-files/<str:export_id>/download",
+    ): Spec("skip", reason="needs a stored file and the export right: test_payroll_settlement.py"),
+    ("GET", "api/v1/payroll/me/settlement"): Spec(
+        "skip", reason="own record only, once approved (404 otherwise): test_payroll_settlement.py"
+    ),
+    ("GET", "api/v1/payroll/me/settlement/pdf"): Spec(
+        "skip", reason="own record only, once approved (404 otherwise): test_payroll_settlement.py"
     ),
     ("GET", "api/v1/payroll/settings"): Spec(
         "org", "payroll.component.manage", path=lambda c, i: V + "payroll/settings"
@@ -3424,6 +3535,93 @@ def _comm_specs() -> dict[tuple[str, str], Spec]:
 MATRIX.update(_comm_specs())
 
 
+RECRUITMENT = (
+    "covered by test_recruitment.py (permissions, scope and 404s), test_recruitment_public.py "
+    "and test_recruitment_addon.py"
+)
+
+
+def _recruitment_specs() -> dict[tuple[str, str], Spec]:
+    """Recruitment: the HR-only reads run in the matrix; every other route has its rule (a person's
+    own request, an interviewer's own interviews, HR) tested in test_recruitment.py. The five
+    careers routes are public by design and answer only to the add-on's key and allowed
+    websites: test_recruitment_addon.py and test_recruitment_public.py."""
+    manage = "recruitment.hiring.manage"
+    runnable = {
+        ("GET", "api/v1/recruitment/settings"): Spec(
+            "org", manage, path=lambda c, i: V + "recruitment/settings"
+        ),
+        ("GET", "api/v1/recruitment/addon"): Spec(
+            "org", "recruitment.addon.manage", path=lambda c, i: V + "recruitment/addon"
+        ),
+        ("PUT", "api/v1/recruitment/addon"): Spec(
+            "org",
+            "recruitment.addon.manage",
+            path=lambda c, i: V + "recruitment/addon",
+            data=lambda c, i: {"enabled": False},
+            writes=True,
+        ),
+        ("POST", "api/v1/recruitment/addon/rotate-key"): Spec(
+            "org",
+            "recruitment.addon.manage",
+            path=lambda c, i: V + "recruitment/addon/rotate-key",
+            data=lambda c, i: {},
+            writes=True,
+        ),
+        ("GET", "api/v1/recruitment/interviewers"): Spec(
+            "org", manage, path=lambda c, i: V + "recruitment/interviewers"
+        ),
+        ("GET", "api/v1/recruitment/openings"): Spec(
+            "org", manage, path=lambda c, i: V + "recruitment/openings"
+        ),
+    }
+    skipped = {
+        (m, f"api/v1/{p}"): Spec("skip", reason=RECRUITMENT)
+        for m, p in (
+            ("GET", "careers/addon.js"),
+            ("GET", "careers/embed"),
+            ("GET", "careers/openings"),
+            ("GET", "careers/openings/<str:slug>"),
+            ("POST", "careers/openings/<str:slug>/apply"),
+            ("PUT", "recruitment/settings"),
+            ("GET", "recruitment/positions"),
+            ("POST", "recruitment/positions"),
+            ("GET", "recruitment/positions/<str:position_id>"),
+            ("POST", "recruitment/positions/<str:position_id>/cancel"),
+            ("POST", "recruitment/openings"),
+            ("GET", "recruitment/openings/<str:opening_id>"),
+            ("PATCH", "recruitment/openings/<str:opening_id>"),
+            ("DELETE", "recruitment/openings/<str:opening_id>"),
+            ("POST", "recruitment/openings/<str:opening_id>/publish"),
+            ("POST", "recruitment/openings/<str:opening_id>/unpublish"),
+            ("POST", "recruitment/openings/<str:opening_id>/close"),
+            ("POST", "recruitment/openings/<str:opening_id>/reopen"),
+            ("PUT", "recruitment/openings/<str:opening_id>/stages"),
+            ("GET", "recruitment/openings/<str:opening_id>/candidates"),
+            ("GET", "recruitment/openings/<str:opening_id>/interviews"),
+            ("POST", "recruitment/openings/<str:opening_id>/candidates"),
+            ("GET", "recruitment/candidates"),
+            ("GET", "recruitment/candidates/<str:candidate_id>"),
+            ("PATCH", "recruitment/candidates/<str:candidate_id>"),
+            ("POST", "recruitment/candidates/<str:candidate_id>/move"),
+            ("POST", "recruitment/candidates/<str:candidate_id>/cv"),
+            ("PUT", "recruitment/candidates/<str:candidate_id>/offer"),
+            ("GET", "recruitment/candidates/<str:candidate_id>/offer/pdf"),
+            ("POST", "recruitment/candidates/<str:candidate_id>/hire"),
+            ("POST", "recruitment/candidates/<str:candidate_id>/interviews"),
+            ("GET", "recruitment/interviews/mine"),
+            ("GET", "recruitment/interviews/<str:interview_id>"),
+            ("PATCH", "recruitment/interviews/<str:interview_id>"),
+            ("DELETE", "recruitment/interviews/<str:interview_id>"),
+            ("PUT", "recruitment/interviews/<str:interview_id>/scorecard"),
+        )
+    }
+    return {**runnable, **skipped}
+
+
+MATRIX.update(_recruitment_specs())
+
+
 def _walk(patterns: Any, prefix: str = "") -> Any:
     for entry in patterns:
         if isinstance(entry, URLResolver):
@@ -3497,8 +3695,16 @@ def _ctx() -> Ctx:
     _finance_setup(c)
     _sales_setup(c)
     _comm_setup(c)
+    _recruitment_setup(c)
     c.target["failed_job"] = _failed_job()
     return c
+
+
+def _recruitment_setup(c: Ctx) -> None:
+    from orgflow.modules.audit.interface import SYSTEM_ACTOR
+    from orgflow.modules.modules import services as module_services
+
+    module_services.set_module("recruitment", True, actor=SYSTEM_ACTOR)
 
 
 def _phase4_setup(c: Ctx) -> None:
@@ -3803,6 +4009,7 @@ def _hr_setup(c: Ctx) -> None:
     from orgflow.modules.hr.models import (
         EmployeeDocument,
         EmployeeEquipment,
+        HrExitType,
         HrFieldSection,
         ProfileRequest,
         ProfileRequestItem,
@@ -3831,6 +4038,7 @@ def _hr_setup(c: Ctx) -> None:
     ]
     c.target["hr_doctype"] = hr_config.create_document_type({"name": "Certificate"})
     c.target["hr_spare_doctype"] = hr_config.create_document_type({"name": "Spare type"})
+    c.target["hr_exit_type"] = HrExitType.objects.get(key="other")
     for who, key in ((c.target["hana"], "hana_doc"), (c.w.employees["carol"], "carol_doc")):
         c.target[key] = EmployeeDocument.objects.create(
             employee=who,

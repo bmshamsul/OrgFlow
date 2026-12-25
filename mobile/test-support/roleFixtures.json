@@ -41,7 +41,7 @@
       "key": "people"
     },
     {
-      "features": ["hr.profiles", "hr.documents", "hr.history", "hr.onboarding"],
+      "features": ["hr.profiles", "hr.documents", "hr.history", "hr.onboarding", "hr.exits"],
       "key": "hr"
     },
     {
@@ -64,7 +64,8 @@
         "payroll.runs",
         "payroll.payslips",
         "payroll.imports",
-        "payroll.reports"
+        "payroll.reports",
+        "payroll.settlements"
       ],
       "key": "payroll"
     },
@@ -113,6 +114,16 @@
     {
       "features": ["forms.forms", "forms.submissions"],
       "key": "forms"
+    },
+    {
+      "features": [
+        "recruitment.positions",
+        "recruitment.openings",
+        "recruitment.candidates",
+        "recruitment.interviews",
+        "recruitment.careers"
+      ],
+      "key": "recruitment"
     }
   ],
   "roles": {
@@ -145,6 +156,7 @@
         "payroll.run.view": ["organization"],
         "payroll.salary.manage": ["organization"],
         "payroll.salary.view": ["organization"],
+        "payroll.settlement.manage": ["organization"],
         "payroll.structure.manage": ["organization"],
         "people.employee.view": ["own", "organization"],
         "requisitions.request.create": ["own"],
@@ -182,7 +194,8 @@
         "people.employee.transfer": ["organization"],
         "people.employee.update": ["organization"],
         "people.employee.view": ["organization"],
-        "printing.design.manage": ["organization"]
+        "printing.design.manage": ["organization"],
+        "recruitment.addon.manage": ["organization"]
       }
     },
     "chairman": {
@@ -263,6 +276,7 @@
         "projects.project.manage": ["branch"],
         "projects.project.view": ["reports", "branch"],
         "projects.report.view": ["branch"],
+        "recruitment.interview.conduct": ["own"],
         "requisitions.report.view": ["branch"],
         "requisitions.request.approve": ["reports", "branch"],
         "requisitions.request.create": ["own"],
@@ -323,6 +337,7 @@
         "projects.project.manage": ["branch"],
         "projects.project.view": ["reports", "branch"],
         "projects.report.view": ["branch"],
+        "recruitment.interview.conduct": ["own"],
         "requisitions.report.view": ["branch"],
         "requisitions.request.approve": ["reports", "branch"],
         "requisitions.request.create": ["own"],
@@ -436,6 +451,7 @@
         "people.employee.view": ["own", "reports", "organization"],
         "projects.project.create": ["reports"],
         "projects.project.view": ["reports"],
+        "recruitment.interview.conduct": ["own"],
         "requisitions.request.approve": ["reports"],
         "requisitions.request.create": ["own"],
         "requisitions.request.view": ["reports"],
@@ -489,6 +505,9 @@
         "projects.project.manage": ["department"],
         "projects.project.view": ["reports", "department"],
         "projects.report.view": ["department"],
+        "recruitment.interview.conduct": ["own"],
+        "recruitment.position.approve": ["department"],
+        "recruitment.position.request": ["department"],
         "requisitions.report.view": ["department"],
         "requisitions.request.approve": ["reports", "department"],
         "requisitions.request.create": ["own"],
@@ -543,6 +562,7 @@
         "hr.document_private.view": ["organization"],
         "hr.equipment.manage": ["organization"],
         "hr.equipment.view": ["organization"],
+        "hr.exit.manage": ["organization"],
         "hr.field.manage": ["organization"],
         "hr.history.manage": ["organization"],
         "hr.history.view": ["own", "department", "organization"],
@@ -576,6 +596,11 @@
         "projects.project.manage": ["department"],
         "projects.project.view": ["reports", "department"],
         "projects.report.view": ["department"],
+        "recruitment.addon.manage": ["organization"],
+        "recruitment.hiring.manage": ["organization"],
+        "recruitment.interview.conduct": ["own"],
+        "recruitment.position.approve": ["department"],
+        "recruitment.position.request": ["department"],
         "requisitions.report.view": ["department"],
         "requisitions.request.approve": ["reports", "department"],
         "requisitions.request.create": ["own"],
@@ -630,6 +655,8 @@
         "people.employee.transfer": ["organization"],
         "people.employee.update": ["organization"],
         "people.employee.view": ["own", "organization"],
+        "recruitment.addon.manage": ["organization"],
+        "recruitment.hiring.manage": ["organization"],
         "requisitions.request.create": ["own"],
         "tasks.task.create": ["own"]
       }
@@ -675,6 +702,9 @@
         "projects.project.manage": ["department"],
         "projects.project.view": ["reports", "department"],
         "projects.report.view": ["department"],
+        "recruitment.interview.conduct": ["own"],
+        "recruitment.position.approve": ["department"],
+        "recruitment.position.request": ["department"],
         "requisitions.report.view": ["department"],
         "requisitions.request.approve": ["reports", "department"],
         "requisitions.request.create": ["own"],
@@ -740,6 +770,9 @@
         "projects.project.manage": ["department"],
         "projects.project.view": ["reports", "department"],
         "projects.report.view": ["department"],
+        "recruitment.interview.conduct": ["own"],
+        "recruitment.position.approve": ["department"],
+        "recruitment.position.request": ["department"],
         "requisitions.report.view": ["department"],
         "requisitions.request.approve": ["reports", "department"],
         "requisitions.request.create": ["own"],
@@ -798,6 +831,7 @@
         "projects.project.create": ["reports"],
         "projects.project.view": ["reports"],
         "projects.report.view": ["organization"],
+        "recruitment.interview.conduct": ["own"],
         "requisitions.report.view": ["organization"],
         "requisitions.request.approve": ["reports"],
         "requisitions.request.create": ["own"],
@@ -866,6 +900,7 @@
         "hr.document_private.view": ["organization"],
         "hr.equipment.manage": ["organization"],
         "hr.equipment.view": ["organization"],
+        "hr.exit.manage": ["organization"],
         "hr.field.manage": ["organization"],
         "hr.history.manage": ["organization"],
         "hr.history.view": ["organization"],
@@ -909,6 +944,7 @@
         "payroll.salary.approve": ["organization"],
         "payroll.salary.manage": ["organization"],
         "payroll.salary.view": ["organization"],
+        "payroll.settlement.manage": ["organization"],
         "payroll.structure.manage": ["organization"],
         "people.employee.create": ["organization"],
         "people.employee.deactivate": ["organization"],
@@ -922,6 +958,11 @@
         "projects.project.manage": ["organization"],
         "projects.project.view": ["organization"],
         "projects.report.view": ["organization"],
+        "recruitment.addon.manage": ["organization"],
+        "recruitment.hiring.manage": ["organization"],
+        "recruitment.interview.conduct": ["organization"],
+        "recruitment.position.approve": ["organization"],
+        "recruitment.position.request": ["organization"],
         "requisitions.report.view": ["organization"],
         "requisitions.request.approve": ["organization"],
         "requisitions.request.create": ["organization"],
@@ -976,6 +1017,7 @@
         "people.employee.view": ["own", "reports"],
         "projects.project.create": ["reports"],
         "projects.project.view": ["reports"],
+        "recruitment.interview.conduct": ["own"],
         "requisitions.request.approve": ["reports"],
         "requisitions.request.create": ["own"],
         "requisitions.request.view": ["reports"],
@@ -1056,6 +1098,9 @@
         "projects.project.manage": ["department"],
         "projects.project.view": ["reports", "department"],
         "projects.report.view": ["department"],
+        "recruitment.interview.conduct": ["own"],
+        "recruitment.position.approve": ["department"],
+        "recruitment.position.request": ["department"],
         "requisitions.report.view": ["department"],
         "requisitions.request.approve": ["reports", "department"],
         "requisitions.request.create": ["own"],
@@ -1139,6 +1184,9 @@
         "projects.project.manage": ["department"],
         "projects.project.view": ["reports", "department"],
         "projects.report.view": ["department"],
+        "recruitment.interview.conduct": ["own"],
+        "recruitment.position.approve": ["department"],
+        "recruitment.position.request": ["department"],
         "requisitions.report.view": ["department"],
         "requisitions.request.approve": ["reports", "department"],
         "requisitions.request.create": ["own"],

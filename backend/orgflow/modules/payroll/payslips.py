@@ -133,16 +133,25 @@ def _body(line: RunLine, currency: str, month: str) -> Callable[[Flow], None]:
     def rows(kind: str) -> list[tuple[str, str, str]]:
         return [(i.name, i.basis, _amount(i.amount, currency)) for i in items if i.kind == kind]
 
+    # A line made before the month's placement was kept shows today's details.
+    legacy = not line.employee_code and not line.employee_name
+    who = line.employee
+    name = who.full_name if legacy else line.employee_name
+    code = who.employee_code if legacy else line.employee_code
+    department = (who.department.name if who.department else "") if legacy else line.department_name
+    branch = (who.branch.name if who.branch else "") if legacy else line.branch_name
+    title = who.job_title if legacy else line.job_title
+
     def build(flow: Flow) -> None:
         draw(
             flow,
             month=month,
             details=[
-                ("Employee", line.employee_name),
-                ("Employee code", line.employee_code),
-                ("Department", line.department_name or "-"),
-                ("Branch", line.branch_name or "-"),
-                ("Job title", line.job_title or "-"),
+                ("Employee", name),
+                ("Employee code", code),
+                ("Department", department or "-"),
+                ("Branch", branch or "-"),
+                ("Job title", title or "-"),
             ],
             days=[
                 ("Calendar days", f"{line.calendar_days}"),

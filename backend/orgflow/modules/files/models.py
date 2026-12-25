@@ -18,8 +18,13 @@ class FileObject(BaseModel):
     size = models.PositiveBigIntegerField()
     sha256 = models.CharField(max_length=64)
     purpose = models.CharField(max_length=100)
+    # None: a public upload (an applicant without an account); see ``upload_public``.
     uploaded_by = models.ForeignKey(
-        "accounts.User", on_delete=models.PROTECT, related_name="uploaded_files"
+        "accounts.User",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="uploaded_files",
     )
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.ACTIVE)
 

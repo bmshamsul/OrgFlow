@@ -1,4 +1,5 @@
-"""Payroll and Finance know nothing of each other (DR-31): no imports either way, no relation
+"""Payroll and Finance know nothing of each other (DR-31): Payroll imports nothing of Finance and
+Finance only registers a provider through payroll.interface, no relation
 between their tables, and an advance never changes what Payroll calculates."""
 
 import ast
@@ -29,7 +30,13 @@ def imported_modules(package: str) -> set[str]:
 
 def test_neither_module_imports_the_other() -> None:
     assert not [m for m in imported_modules("payroll") if m.startswith("orgflow.modules.finance")]
-    assert not [m for m in imported_modules("finance") if m.startswith("orgflow.modules.payroll")]
+    # Finance registers its advance balances as a provider through the interface and nothing else.
+    assert not [
+        m
+        for m in imported_modules("finance")
+        if m.startswith("orgflow.modules.payroll")
+        and not m.startswith("orgflow.modules.payroll.interface")
+    ]
 
 
 def test_the_manifests_do_not_mention_each_other() -> None:

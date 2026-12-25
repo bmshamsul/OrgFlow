@@ -1325,6 +1325,22 @@ describe("calendar", () => {
     await waitFor(() => expect(screen.getByTestId("event-my-response")).toHaveTextContent("Maybe"));
   });
 
+  it("shows an event another module keeps without edit buttons and with a way to the interview", async () => {
+    asUser({});
+    fake.event = eventDetail({
+      my_response: "pending",
+      title: "Interview: Nadia for Sales Executive",
+      source: { module: "recruitment", link: "/recruitment/interviews/i1" },
+    });
+    await app();
+    await go(`/calendar/event/${EVENT_ID}`);
+    expect(await screen.findByTestId("event-source")).toBeTruthy();
+    expect(screen.queryByTestId("event-edit")).toBeNull();
+    expect(screen.queryByTestId("event-delete")).toBeNull();
+    await fireEvent.press(screen.getByTestId("event-source"));
+    await waitFor(() => expect(screen).toHavePathname("/recruitment/scorecard/i1"));
+  });
+
   it("sets my own reminder", async () => {
     asUser({});
     fake.event = eventDetail({ my_response: "accepted" });

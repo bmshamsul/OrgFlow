@@ -29,6 +29,8 @@ export type HrAccess = {
   selfEquipment: boolean;
   viewOnboarding: boolean;
   manageOnboarding: boolean;
+  /** Exits and offboarding: the Exit tab of a profile. */
+  exits: boolean;
   /** Fields, sections, document types and onboarding templates. */
   manageFields: boolean;
   /** Anything an HR administrator can configure. */
@@ -49,6 +51,7 @@ export function hrAccess(me: Me | null): HrAccess {
   const documents = module && featureOn(me, "hr.documents");
   const history = module && featureOn(me, "hr.history");
   const onboarding = module && featureOn(me, "hr.onboarding");
+  const exits = module && featureOn(me, "hr.exits");
   const a = {
     profiles,
     viewProfile: profiles && can(me, "hr.profile.view"),
@@ -64,6 +67,7 @@ export function hrAccess(me: Me | null): HrAccess {
     manageEquipment: profiles && can(me, "hr.equipment.manage"),
     viewOnboarding: onboarding && can(me, "hr.onboarding.view"),
     manageOnboarding: onboarding && can(me, "hr.onboarding.manage"),
+    exits: exits && can(me, "hr.exit.manage"),
     manageFields: module && can(me, "hr.field.manage"),
   };
   const linked = Boolean(me?.employee);
@@ -83,6 +87,7 @@ export function hrAccess(me: Me | null): HrAccess {
       a.viewDocuments ||
       a.viewHistory ||
       a.viewOnboarding ||
-      a.manageOnboarding,
+      a.manageOnboarding ||
+      a.exits,
   };
 }

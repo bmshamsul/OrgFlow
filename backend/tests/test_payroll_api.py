@@ -273,6 +273,7 @@ def test_the_permissions_are_sensitive_where_they_reach_pay_data() -> None:
             "run.process",
             "run.finalize",
             "payment_file.export",
+            "settlement.manage",
             "payslip.view",
             "report.view",
         )

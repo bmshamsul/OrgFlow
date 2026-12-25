@@ -24,6 +24,16 @@ class FinanceConfig(AppConfig):
             ),
         )
 
+        from orgflow.modules.finance import payroll_source
+        from orgflow.modules.payroll.interface import AdvanceSource, register_advance_provider
+
+        # Outstanding advances for Payroll's final settlement (Payroll never imports Finance).
+        register_advance_provider(
+            "finance",
+            AdvanceSource(outstanding=payroll_source.outstanding, recover=payroll_source.recover),
+            feature="finance.advances",
+        )
+
         from orgflow.modules.finance import pdfdocs
         from orgflow.modules.printing.interface import register_kind
 

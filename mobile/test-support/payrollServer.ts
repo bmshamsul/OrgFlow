@@ -199,12 +199,19 @@ export function installPayroll(server: FakeServer): PayrollFake {
     components: [],
     attendanceEffects: {
       day: { basis: "basic", divisor: "fixed", fixed_days: 26 },
-      late: { method: "every_n", free: 0, every_n: 3, leftover: "carry", amount: "0.00" },
+      late: {
+        method: "every_n",
+        leave_type_id: null,
+        free: 0,
+        every_n: 3,
+        leftover: "carry",
+        amount: "0.00",
+      },
       half_day: { enabled: true },
       absence: { enabled: false },
       pf_after_deductions: true,
       gratuity_reduces: false,
-      from_leave: { built: false, reason: "Not built" },
+      from_leave: { built: true, available: false, leave_types: [], reason: "Needs Leave" },
     },
     paySettings: {
       overtime_method: "basic_ratio",

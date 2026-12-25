@@ -117,7 +117,7 @@ export type HrEventRow = {
   created_by: PersonLabel | null;
   created_at: string;
 };
-export type HrTaskKind = "manual" | "profile" | "equipment" | "account" | "document";
+export type HrTaskKind = "manual" | "profile" | "equipment" | "account" | "document" | "settlement";
 export const EQUIPMENT_KINDS = [
   "laptop",
   "desktop",
@@ -178,6 +178,7 @@ export type HrChecklist = {
   id: string;
   employee: { id: string; full_name: string };
   template_name: string;
+  purpose?: "onboarding" | "offboarding";
   status: string;
   started_on: string;
   progress: { done: number; total: number };
@@ -196,6 +197,7 @@ export type HrTemplateTask = {
 export type HrTemplate = {
   id: string;
   name: string;
+  purpose?: "onboarding" | "offboarding";
   is_active: boolean;
   is_default: boolean;
   tasks: HrTemplateTask[];

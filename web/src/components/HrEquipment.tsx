@@ -253,7 +253,16 @@ function ReturnDialog({
 }
 
 /** Equipment of one employee (``who``), or of the signed-in person (``"me"``, read only). */
-export function EquipmentPanel({ who, canManage }: { who: string; canManage: boolean }) {
+export function EquipmentPanel({
+  who,
+  canManage,
+  canAdd = canManage,
+}: {
+  who: string;
+  canManage: boolean;
+  /** Recording new equipment (a person who has left can still hand equipment back). */
+  canAdd?: boolean;
+}) {
   const mine = who === "me";
   const [adding, setAdding] = useState(false);
   const [returning, setReturning] = useState<HrEquipment | null>(null);
@@ -272,7 +281,7 @@ export function EquipmentPanel({ who, canManage }: { who: string; canManage: boo
     <SectionCard
       title={t("hrEquipmentTitle")}
       actions={
-        canManage && !mine ? (
+        canAdd && !mine ? (
           <Button icon={Plus} onClick={() => setAdding(true)}>
             {t("hrAddEquipment")}
           </Button>

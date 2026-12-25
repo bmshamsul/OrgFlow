@@ -169,6 +169,7 @@ class EmploymentEvent(BaseModel):
 
 class OnboardingTemplate(BaseModel):
     name = models.CharField(max_length=100)
+    purpose = models.CharField(max_length=11, default="onboarding", db_default="onboarding")
     is_active = models.BooleanField(default=True)
     # The template started automatically for every new employee (at most one).
     is_default = models.BooleanField(default=False)
@@ -191,8 +192,12 @@ ASSIGNEE_RULES = ("hr", "line_manager", "employee", "specific_user")
 # ``profile``: the employee's profile is complete; ``equipment``: equipment is recorded for the
 # employee; ``account``: the employee has an active sign-in account; ``document``: a document of
 # the task's type exists for the employee.
-TASK_KINDS = ("manual", "profile", "equipment", "account", "document")
-AUTOMATIC_KINDS = ("profile", "equipment", "account", "document")
+# ``settlement`` (offboarding only): the employee's final settlement is approved or paid.
+# In an offboarding checklist ``equipment`` is done when nothing is left unreturned and ``account``
+# when the sign-in account is inactive (the same kinds, read the other way round).
+TASK_KINDS = ("manual", "profile", "equipment", "account", "document", "settlement")
+AUTOMATIC_KINDS = ("profile", "equipment", "account", "document", "settlement")
+PURPOSES = ("onboarding", "offboarding")
 EQUIPMENT_KINDS = ("laptop", "desktop", "phone", "sim", "id_card", "access_card", "other")
 EQUIPMENT_CONDITIONS = ("new", "good", "used")
 
@@ -241,6 +246,7 @@ class OnboardingChecklist(BaseModel):
         OnboardingTemplate, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
     template_name = models.CharField(max_length=100)  # snapshot: the template may change later
+    purpose = models.CharField(max_length=11, default="onboarding", db_default="onboarding")
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.IN_PROGRESS)
     started_on = models.DateField()
     started_by = models.ForeignKey(
@@ -466,4 +472,66 @@ class EmployeeNote(BaseModel):
                 & models.lookups.LessThanOrEqual(Length("body"), 2000),
                 name="chk_hrnote_body_length",
             )
+        ]
+
+
+class HrExitType(BaseModel):
+    """A way employment ends (resignation, termination, ...). HR keeps the list; Payroll's final
+    settlement settings refer to ``key`` (for example which types are paid gratuity)."""
+
+    key = models.CharField(max_length=40)
+    name = models.CharField(max_length=80)
+    order = models.PositiveIntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ("order", "name", "id")
+        constraints = [
+            models.UniqueConstraint(fields=["key"], name="uniq_hrexittype_key"),
+            models.UniqueConstraint(Lower("name"), name="uniq_hrexittype_name"),
+        ]
+
+
+class EmployeeExit(BaseModel):
+    """One employee's exit: when notice was given, the last working day, and the private reason
+    and interview notes (only with ``hr.private.view``). Employment ends on the last working day
+    (``ended_at`` is set when the people service deactivated the employee)."""
+
+    class Status(models.TextChoices):
+        PLANNED = "planned", "Planned"
+        ENDED = "ended", "Employment ended"
+        CANCELLED = "cancelled", "Cancelled"
+
+    employee = models.ForeignKey("people.Employee", on_delete=models.PROTECT, related_name="exits")
+    exit_type = models.ForeignKey(HrExitType, on_delete=models.PROTECT, related_name="+")
+    notice_given_on = models.DateField(null=True, blank=True)
+    last_working_day = models.DateField()
+    reason = models.CharField(max_length=1000, blank=True, default="")
+    rehire_eligible = models.BooleanField(null=True, blank=True)
+    interview_notes = models.CharField(max_length=4000, blank=True, default="")
+    deactivate_account = models.BooleanField(default=True)
+    replacement_manager = models.ForeignKey(
+        "people.Employee", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PLANNED)
+    ended_at = models.DateTimeField(null=True, blank=True)
+    account_deactivated_at = models.DateTimeField(null=True, blank=True)
+    checklist_id = models.UUIDField(null=True, blank=True)
+    started_by = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+
+    class Meta:
+        ordering = ("-created_at", "id")
+        indexes = [models.Index(fields=["status", "last_working_day"], name="idx_exit_status_day")]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["employee"],
+                condition=models.Q(status__in=["planned", "ended"]),
+                name="uniq_exit_one_per_employee",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status__in=["planned", "ended", "cancelled"]),
+                name="chk_exit_status",
+            ),
         ]

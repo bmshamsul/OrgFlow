@@ -210,6 +210,14 @@ for person, (first, last) in zip(free2[:3], (('Chitra', 'Sarker'), ('Chandan', '
 officer = free2[3]
 Employee.objects.filter(pk=officer.pk).exclude(branch=ctg).update(first_name='Hasan', last_name='Officer')
 User.objects.create(email='hr.officer@example.invalid', display_name='Hasan Officer', password=password, employee=officer)
+# Recruitment journeys: a recruiter (hires, so also creates employees) and an interviewer, each with
+# an account of their own and no employee record, so no other journey changes. The module itself is
+# enabled, and the opening published, by the journey.
+rec_hr = leave_role('E2E recruiter', [('recruitment.hiring.manage', 'organization'), ('people.employee.create', 'organization'), ('people.employee.view', 'organization'), ('hr.onboarding.view', 'organization'), ('recruitment.addon.manage', 'organization')])
+rec_int = leave_role('E2E interviewer', [('recruitment.interview.conduct', 'own')])
+for email, name, role in (('recruiter@example.invalid', 'Rita Recruiter', rec_hr), ('interviewer@example.invalid', 'Ivan Interviewer', rec_int)):
+    user = User.objects.create(email=email, display_name=name, password=password)
+    UserRole.objects.create(user=user, role=role)
 # Background jobs journey (P2-E): one failed job to list and retry (no worker runs in the journeys).
 from orgflow.common import clock
 from orgflow.modules.jobs.models import Job

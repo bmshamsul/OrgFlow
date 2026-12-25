@@ -697,6 +697,8 @@ export function EventPage() {
               {t("delete")}
             </Button>
           </>
+        ) : e.source && /^\/(?!\/)/.test(e.source.link) ? (
+          <ButtonLink to={e.source.link}>{t("cmSourceOpen")}</ButtonLink>
         ) : undefined
       }
     >

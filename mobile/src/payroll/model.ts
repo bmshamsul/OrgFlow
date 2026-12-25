@@ -142,7 +142,8 @@ export type PaySettings = {
 export type AttendanceEffects = {
   day: { basis: "basic" | "gross"; divisor: "calendar" | "working" | "fixed"; fixed_days: number };
   late: {
-    method: "off" | "every_n" | "per_late";
+    method: "off" | "every_n" | "per_late" | "leave_first";
+    leave_type_id: string | null;
     free: number;
     every_n: number;
     leftover: "carry" | "drop";
@@ -152,7 +153,12 @@ export type AttendanceEffects = {
   absence: { enabled: boolean };
   pf_after_deductions: boolean;
   gratuity_reduces: boolean;
-  from_leave: { built: boolean; reason: string };
+  from_leave: {
+    built: boolean;
+    available: boolean;
+    leave_types: { id: string; name: string }[];
+    reason: string;
+  };
 };
 
 const attCents = (value: string): bigint | null => {
@@ -188,7 +194,9 @@ export function attendanceExample(
       carried: 0,
     };
   }
-  if (a.late.method !== "every_n") return { days, day: attMoney(day), late: null, carried: 0 };
+  if (a.late.method !== "every_n" && a.late.method !== "leave_first") {
+    return { days, day: attMoney(day), late: null, carried: 0 };
+  }
   const total = counted + carryIn;
   const full = Math.floor(total / a.late.every_n);
   const left = total % a.late.every_n;
@@ -438,6 +446,7 @@ const WARNINGS = [
   "overtime_not_paid",
   "no_tax_year",
   "no_joining_date",
+  "leave_first_unavailable",
 ];
 
 /** A sentence for a warning code the calculation recorded ("no_amount:HRENT" names a component). */

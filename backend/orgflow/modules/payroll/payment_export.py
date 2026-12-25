@@ -9,6 +9,7 @@ and the summary hold counts, the total and who was excluded.
 """
 
 from decimal import Decimal
+from types import SimpleNamespace
 from typing import Any
 
 from django.db import transaction
@@ -22,6 +23,7 @@ from orgflow.modules.organization.interface import get_organization, organizatio
 from orgflow.modules.payroll import payment_methods, payment_render, runs
 from orgflow.modules.payroll.errors import RunNotFinalized
 from orgflow.modules.payroll.models import (
+    FinalSettlement,
     PaymentFileExport,
     PaymentFileLayout,
     PayrollRun,
@@ -106,6 +108,145 @@ def _context(run: PayrollRun) -> dict[str, Any]:
         "currency": run.currency,
         "date": organization_today(),
     }
+
+
+def plan_settlement(
+    found: FinalSettlement, layout: PaymentFileLayout
+) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
+    """The one row a final settlement makes with this layout, or why it cannot (the payment
+    method in force on the last working day decides)."""
+    spec = layout.spec
+    kinds = set(spec["filter"]["kinds"])
+    only = set(spec["filter"]["institution_ids"])
+    method = payment_methods.methods_as_of([found.employee_id], found.last_working_day).get(
+        found.employee_id
+    )
+    line = SimpleNamespace(
+        employee_id=found.employee_id,
+        employee_code=found.employee.employee_code,
+        employee_name=found.employee.full_name,
+        net=found.net,
+    )
+    reason = ""
+    if found.net <= Decimal(0):
+        reason = "no_pay"
+    elif method is None:
+        reason = "no_method"
+    elif method.kind in ("cash", "cheque"):
+        reason = "cash_or_cheque"
+    elif method.kind not in kinds:
+        reason = "other_method"
+    elif only and str(method.institution_id) not in only:
+        reason = "other_institution"
+    if reason:
+        return [], [
+            {
+                "employee_code": line.employee_code,
+                "employee_name": line.employee_name,
+                "reason": reason,
+            }
+        ]
+    return [_row(line, method, 1)], []  # type: ignore[arg-type]
+
+
+@requires_module(MODULE, "payroll.settlements")
+@transaction.atomic
+def export_settlement(
+    settlement_id: Any, layout_id: Any, *, user: Any, actor: Actor = SYSTEM_ACTOR
+) -> PaymentFileExport:
+    """Make a payment file of an approved (or paid) final settlement with an existing layout."""
+    from orgflow.modules.payroll import payment_setup, settlements
+
+    found = settlements.get_settlement(settlement_id)
+    if found is None:
+        raise NotFound("Final settlement not found.")
+    if found.status not in ("approved", "paid"):
+        raise ValidationFailed(
+            details=[
+                {
+                    "field": None,
+                    "code": "NOT_APPROVED",
+                    "message": "Approve the settlement before making a payment file.",
+                }
+            ]
+        )
+    layout = payment_setup.get_layout(layout_id)
+    if layout is None or not layout.is_active:
+        raise NotFound("Layout not found.")
+    rows, excluded = plan_settlement(found, layout)
+    if not rows:
+        raise ValidationFailed(
+            details=[
+                {
+                    "field": "layout_id",
+                    "code": "NOTHING_TO_EXPORT",
+                    "message": "This settlement cannot be paid with this layout: "
+                    + payment_export_reason(excluded),
+                }
+            ]
+        )
+    context = {
+        "company": get_organization().name,
+        "run_period": f"{found.last_working_day:%Y-%m}",
+        "currency": found.currency,
+        "date": organization_today(),
+    }
+    rendered = payment_render.render(layout.spec, rows, context)
+    if rendered.problems:
+        raise ValidationFailed(details=_problem_details(rendered.problems))
+    total = sum((r["amount"] for r in rows), Decimal(0))
+    slug = slugify(layout.name)[:40] or "layout"
+    extension = layout.spec.get("file_extension", "txt")
+    stem = f"settlement-{found.employee.employee_code}-{found.last_working_day:%Y%m%d}-{slug}"
+    stored = files.upload(
+        user=user, purpose=PURPOSE, filename=f"{stem}.txt", content=rendered.content
+    )
+    made = PaymentFileExport.objects.create(
+        run=None,
+        settlement=found,
+        layout=layout,
+        layout_name=layout.name,
+        file_id=stored.pk,
+        filename=f"{stem}.{extension}",
+        included_count=len(rows),
+        total=total,
+        currency=found.currency,
+        excluded=excluded,
+        created_by=user,
+    )
+    files.link(
+        stored.pk,
+        user=user,
+        owner_module=MODULE,
+        owner_type=OWNER_TYPE,
+        owner_id=made.pk,
+        purpose=PURPOSE,
+    )
+    record(
+        module=MODULE,
+        action="payment_file.export_settlement",
+        entity_type="payment_file",
+        entity_id=made.pk,
+        actor=actor,
+        after={"settlement": str(found.pk), "layout": layout.name, "count": len(rows)},
+        security=True,
+    )
+    return made
+
+
+def payment_export_reason(excluded: list[dict[str, str]]) -> str:
+    return REASONS.get(excluded[0]["reason"], excluded[0]["reason"]) if excluded else ""
+
+
+def settlement_exports(found: FinalSettlement) -> Any:
+    return PaymentFileExport.objects.filter(settlement=found).select_related("created_by")
+
+
+def get_settlement_export(settlement_id: Any, export_id: Any) -> PaymentFileExport | None:
+    try:
+        return PaymentFileExport.objects.filter(pk=export_id, settlement_id=settlement_id).first()
+    except Exception:  # not a UUID
+        return None
 
 
 def _problem_details(problems: list[payment_render.Problem]) -> list[dict[str, str]]:

@@ -36,6 +36,7 @@ import {
   parseTime,
   dateIn,
 } from "../attendance/model";
+import { routeForLink } from "../features";
 import { useSession } from "../SessionContext";
 import { t, type MessageKey } from "../strings";
 import { space, useTheme } from "../theme";
@@ -706,6 +707,18 @@ export function EventScreen() {
                 testID="event-invite"
               />
             </View>
+          ) : null}
+        </SectionCard>
+      ) : null}
+      {!e.can_edit && e.source ? (
+        <SectionCard>
+          {routeForLink(e.source.link) ? (
+            <Button
+              label={t("cmSourceOpen")}
+              kind="outlined"
+              onPress={() => router.push(routeForLink(e.source?.link ?? "") as never)}
+              testID="event-source"
+            />
           ) : null}
         </SectionCard>
       ) : null}

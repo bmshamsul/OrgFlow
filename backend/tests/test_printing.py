@@ -290,6 +290,7 @@ def test_kinds_list_the_documents_of_enabled_modules(sw: SalesWorld) -> None:
     assert labels == {
         "leave.application_pdf": "Leave application",
         "payroll.payslip_pdf": "Payslip",
+        "payroll.settlement_pdf": "Final settlement statement",
         "sales.invoice": "Invoice",
         "sales.quotation": "Quotation",
     }
@@ -303,7 +304,7 @@ def test_the_preview_works_for_every_registered_kind_and_reads_no_real_record(
     sw.issued()  # real documents exist: the preview must not touch them
     admin = sw.client("dan")
     kinds = [k["key"] for k in admin.get(V + "printing/kinds").json()]
-    assert len(kinds) == 4  # Leave is on in this world too
+    assert len(kinds) == 5  # Leave is on in this world too
     forbidden = re.compile(
         r"\b(sales_(invoice|quotation|party|invoiceline|quotationline|invoicepayment)"
         r"|payroll_(runline|runlineitem|payslip|payrollrun)|leave_(leaveapplication|leaveledgerentry)"

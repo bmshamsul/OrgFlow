@@ -26,6 +26,8 @@ KINDS = [
     "finance.payment_voucher_pdf",
     "leave.application_pdf",
     "payroll.payslip_pdf",
+    "payroll.settlement_pdf",
+    "recruitment.offer_letter",
     "requisitions.requisition_pdf",
     "sales.invoice",
     "sales.quotation",
@@ -35,7 +37,7 @@ ACCENT = b"0.11 0.31 0.85 rg"  # #1D4ED8, the default accent, as a fill colour
 
 @pytest.fixture
 def ready() -> Iterator[None]:
-    for module in ("sales", "finance", "leave", "payroll", "requisitions"):
+    for module in ("sales", "finance", "leave", "payroll", "requisitions", "recruitment"):
         module_services.set_module(module, True, actor=SYSTEM_ACTOR)
     Organization.objects.get_or_create(
         defaults={

@@ -162,6 +162,79 @@ def upload(*, user: Any, purpose: str, filename: str, content: bytes | BinaryIO)
     return row
 
 
+def upload_public(
+    *,
+    purpose: str,
+    filename: str,
+    content: bytes | BinaryIO,
+    owner_module: str,
+    owner_type: str,
+    owner_id: Any,
+) -> FileObject:
+    """Store a file sent by somebody with no account (an applicant's CV) and attach it to a
+    record in one step. Only a purpose whose policy names ``public_kinds`` accepts this; the kind
+    is decided from the content (never from the name or the sent type), the size is capped by the
+    policy, and the file has no uploader: nobody can read it except through the owner's policy for
+    the record. The caller has already checked the record and its own rate limits."""
+    policy = _policy(purpose)
+    if not policy.public_kinds or policy.module != owner_module:
+        raise PermissionDenied()
+    check_consumer("files", Consumer(policy.module, policy.feature, purpose))
+    handle, size = _measure(content)
+    limit = policy.public_max_bytes or settings.ORGFLOW_FILES_MAX_BYTES
+    if size > limit:
+        raise PayloadTooLarge(f"The file is larger than the allowed size of {_megabytes(limit)}.")
+    if not size:
+        raise ValidationFailed(details=[_error("file", "EMPTY", "The file is empty.")])
+    kind = sniff_stream(handle)
+    accepted = tuple(k for k in allowed_kinds() if k.key in policy.public_kinds)
+    if kind is None or kind not in accepted:
+        raise ValidationFailed(
+            details=[
+                _error(
+                    "file",
+                    "TYPE_NOT_ALLOWED",
+                    "Allowed files: " + ", ".join(k.key.upper() for k in accepted) + ".",
+                )
+            ]
+        )
+    if not _extension_matches(filename, kind):
+        raise ValidationFailed(
+            details=[_error("file", "TYPE_MISMATCH", "The file name does not match its content.")]
+        )
+    now = clock.now()
+    key = new_key(now.year, now.month)
+    with transaction.atomic():
+        row = FileObject.objects.create(
+            storage_key=key,
+            original_name=safe_filename(filename, kind),
+            content_type=kind.content_type,
+            size=size,
+            sha256=_sha256(handle),
+            purpose=purpose,
+            uploaded_by=None,
+        )
+        FileLink.objects.create(
+            file=row,
+            owner_module=owner_module,
+            owner_type=owner_type,
+            owner_id=str(owner_id),
+            purpose=purpose,
+        )
+        record(
+            module=MODULE,
+            action="file.upload",
+            entity_type=ENTITY,
+            entity_id=row.pk,
+            actor=SYSTEM_ACTOR,
+            after={"name": row.original_name, "size": row.size, "type": row.content_type},
+            context={"purpose": purpose, "sha256": row.sha256, "public": True},
+            sensitive_fields=("name",),
+        )
+        storage().save(key, handle)
+    return row
+
+
 def _check_unattached_limit(user: Any, size: int, now: dt.datetime) -> None:
     """A person cannot pile up uploads that are never attached: at most
     ``ORGFLOW_FILES_UNATTACHED_MAX_COUNT`` files or ``ORGFLOW_FILES_UNATTACHED_MAX_BYTES`` bytes

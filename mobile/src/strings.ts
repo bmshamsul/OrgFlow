@@ -5,6 +5,7 @@ import { commEn } from "./strings.comm";
 import { overviewEn } from "./strings.overview";
 import { reportsEn } from "./strings.reports";
 import { financeEn } from "./strings.finance";
+import { offboardingEn } from "./strings.offboarding";
 import { salesEn } from "./strings.sales";
 import { viewerEn } from "./strings.viewer";
 import { hrEn } from "./strings.hr";
@@ -16,6 +17,7 @@ import { payrollEn } from "./strings.payroll";
 import { pushEn } from "./strings.push";
 import { twoStepEn } from "./strings.twostep";
 import { workEn } from "./strings.work";
+import { recruitEn } from "./strings.recruit";
 
 /**
  * User-facing strings (coding-standards.md 4: an i18n layer from the start; DR-12: English first).
@@ -296,7 +298,9 @@ const en = {
   ...payrollEn,
   ...payfileEn,
   ...workEn,
+  ...recruitEn,
   ...financeEn,
+  ...offboardingEn,
   ...salesEn,
   ...commEn,
   ...viewerEn,

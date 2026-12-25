@@ -334,6 +334,8 @@ export const commStrings = {
   cmDayBefore: "1 day before",
   cmWhen: "When",
   cmWhere: "Where",
+  cmSourceOpen: "Open the interview",
+  cmSourceNote: "This event is kept by Recruitment. Change the interview there.",
   cmRepeats: "Repeats",
   "cmRepeat.none": "Does not repeat",
   "cmRepeat.daily": "Every day",

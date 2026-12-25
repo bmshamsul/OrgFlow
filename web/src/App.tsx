@@ -63,6 +63,11 @@ import { PayrollInputs } from "./pages/PayrollInputs";
 import { PayrollSalaryChanges } from "./pages/PayrollSalaryChanges";
 import { PayrollReports } from "./pages/PayrollReports";
 import { PayrollRunPage, PayrollRuns } from "./pages/PayrollRuns";
+import {
+  MySettlementPage,
+  PayrollSettlementPage,
+  PayrollSettlements,
+} from "./pages/PayrollSettlements";
 import { PayrollSettings } from "./pages/PayrollSettings";
 import { ModulesPage } from "./pages/Modules";
 import { NotificationsPage } from "./pages/Notifications";
@@ -75,6 +80,16 @@ import { BranchesPage, DepartmentsPage } from "./pages/Structure";
 import { BranchCreate, DepartmentCreate } from "./pages/StructureCreate";
 import { BranchPage, DepartmentPage } from "./pages/StructurePages";
 import { UserCreate, UserDetail, UserList } from "./pages/Users";
+import { OpeningPage } from "./pages/RecruitOpening";
+import { OpeningsList, PositionRequests } from "./pages/RecruitOpenings";
+import { CandidatePage } from "./pages/RecruitCandidate";
+import {
+  CandidatesList,
+  InterviewPage,
+  MyInterviews,
+  RecruitmentAddon,
+  RecruitmentSettings,
+} from "./pages/RecruitMine";
 import { useSession } from "./session";
 
 /** Route guard for visibility only; the server enforces every request. */
@@ -129,6 +144,12 @@ function AppRoutes() {
         <Route path="payroll/salary-changes" element={<PayrollSalaryChanges />} />
         <Route path="payroll/runs" element={<PayrollRuns />} />
         <Route path="payroll/runs/:id" element={<PayrollRunPage />} />
+        <Route path="payroll/settlements" element={<PayrollSettlements />} />
+        <Route path="payroll/settlements/:id" element={<PayrollSettlementPage />} />
+        <Route path="payroll/my-settlement" element={<MySettlementPage />} />
+        <Route path="payroll/settlements" element={<PayrollSettlements />} />
+        <Route path="payroll/settlements/:id" element={<PayrollSettlementPage />} />
+        <Route path="payroll/my-settlement" element={<MySettlementPage />} />
         <Route path="payroll/reports" element={<PayrollReports />} />
         <Route path="payroll/settings" element={<PayrollSettings />} />
         <Route path="payroll/payslips" element={<MyPayslips />} />
@@ -140,6 +161,43 @@ function AppRoutes() {
         <Route path="requisitions/settings" element={<RequisitionTypes />} />
         <Route path="requisitions/:id" element={<RequisitionPage />} />
         <Route path="requisitions/:id/edit" element={<RequisitionEdit />} />
+        <Route path="recruitment/positions" element={<PositionRequests />} />
+        <Route
+          path="recruitment/openings"
+          element={
+            <Guard permission="recruitment.hiring.manage">
+              <OpeningsList />
+            </Guard>
+          }
+        />
+        <Route
+          path="recruitment/openings/:id"
+          element={
+            <Guard permission="recruitment.hiring.manage">
+              <OpeningPage />
+            </Guard>
+          }
+        />
+        <Route path="recruitment/candidates" element={<CandidatesList />} />
+        <Route path="recruitment/candidates/:id" element={<CandidatePage />} />
+        <Route path="recruitment/interviews" element={<MyInterviews />} />
+        <Route path="recruitment/interviews/:id" element={<InterviewPage />} />
+        <Route
+          path="recruitment/addon"
+          element={
+            <Guard permission="recruitment.addon.manage">
+              <RecruitmentAddon />
+            </Guard>
+          }
+        />
+        <Route
+          path="recruitment/settings"
+          element={
+            <Guard permission="recruitment.hiring.manage">
+              <RecruitmentSettings />
+            </Guard>
+          }
+        />
         <Route path="tasks" element={<MyTasks />} />
         <Route path="tasks/team" element={<TeamTasks />} />
         <Route path="tasks/report" element={<TaskReport />} />

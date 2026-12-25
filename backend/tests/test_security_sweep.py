@@ -514,6 +514,7 @@ PURPOSES = sorted(
         "payroll.import",
         "payroll.payment_file",
         "payroll.payslip",
+        "recruitment.cv",
         "requisitions.attachment",
         "sales.invoice_document",
         "sales.party_document",
