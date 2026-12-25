@@ -13,12 +13,14 @@ from orgflow.modules.hr.exits import (
     types_for_payroll as exit_types,
 )
 from orgflow.modules.hr.history import backfill_joined
+from orgflow.modules.hr.onboarding import ensure_onboarding
 from orgflow.modules.hr.onboarding import sync_automatic_tasks as settle_tasks
 
 __all__ = [
     "ExitInfo",
     "backfill_joined",
     "completion_of",
+    "ensure_onboarding",
     "exit_info",
     "exit_types",
     "register_completion_check",

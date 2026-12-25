@@ -574,6 +574,7 @@ GROUP_ORDER = (
     "leave",
     "payroll",
     "requisitions",
+    "recruitment",
     "tasks",
     "projects",
     "finance",

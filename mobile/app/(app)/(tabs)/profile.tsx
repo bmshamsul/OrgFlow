@@ -26,6 +26,7 @@ import {
   History,
   IdCard,
   Cog,
+  Briefcase,
   Info,
   KeyRound,
   Layers,
@@ -58,6 +59,7 @@ import { hrAccess } from "../../../src/hr/access";
 import { reportCodes } from "../../../src/overview/model";
 import { mayOpenReportsHub } from "../../../src/reports/model";
 import { payrollAccess } from "../../../src/payroll/access";
+import { recruitmentAccess } from "../../../src/recruitment/access";
 import { workAccess } from "../../../src/work/access";
 import { fullNameOf } from "../../../src/format";
 import { accessFor } from "../../../src/navigation";
@@ -68,6 +70,7 @@ import {
   narrowHr,
   narrowLeave,
   narrowPayroll,
+  narrowRecruitment,
   narrowSales,
   narrowWork,
   shortMenu,
@@ -100,6 +103,7 @@ export default function Profile() {
   const hr = narrowHr(hrAccess(me), me);
   const attendance = narrowAttendance(attendanceAccess(me), me);
   const payroll = narrowPayroll(payrollAccess(me), me);
+  const recruitment = narrowRecruitment(recruitmentAccess(me), me);
   const work = narrowWork(workAccess(me), me);
   const finance = narrowFinance(financeAccess(me), me);
   const sales = narrowSales(salesAccess(me), me);
@@ -291,6 +295,40 @@ export default function Profile() {
                 subtitle={t("attReportHint")}
                 onPress={() => router.push("/attendance/report")}
                 testID="admin-attendance-report"
+              />
+            ) : null}
+          </ListGroup>
+        </SectionCard>
+      ) : null}
+
+      {recruitment.any ? (
+        <SectionCard title={t("recSection")} padded={false} testID="section-recruitment">
+          <ListGroup>
+            {recruitment.openings ? (
+              <ListRow
+                icon={Briefcase}
+                title={t("recOpenings")}
+                subtitle={t("recOpeningsHint")}
+                onPress={() => router.push("/recruitment/openings")}
+                testID="open-recruitment-openings"
+              />
+            ) : null}
+            {recruitment.candidates ? (
+              <ListRow
+                icon={Users}
+                title={t("recCandidates")}
+                subtitle={t("recCandidatesHint")}
+                onPress={() => router.push("/recruitment/candidates")}
+                testID="open-recruitment-candidates"
+              />
+            ) : null}
+            {recruitment.interviews ? (
+              <ListRow
+                icon={ClipboardCheck}
+                title={t("recInterviews")}
+                subtitle={t("recInterviewsHint")}
+                onPress={() => router.push("/recruitment/interviews")}
+                testID="open-recruitment-interviews"
               />
             ) : null}
           </ListGroup>

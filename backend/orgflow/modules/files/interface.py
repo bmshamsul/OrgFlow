@@ -17,6 +17,7 @@ from orgflow.modules.files.services import (
     read_trusted,
     retire,
     upload,
+    upload_public,
 )
 from orgflow.modules.files.storage import FileStorage, LocalDiskStorage, storage
 from orgflow.modules.files.viewing import attachment_response, is_first_request, view_response
@@ -43,5 +44,6 @@ __all__ = [
     "retire",
     "storage",
     "upload",
+    "upload_public",
     "view_response",
 ]

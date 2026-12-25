@@ -468,6 +468,26 @@ def start_checklist(
     return _start(employee, template, user=user, actor=actor)
 
 
+def ensure_onboarding(
+    employee_id: Any, *, actor: Actor = SYSTEM_ACTOR
+) -> OnboardingChecklist | None:
+    """Start the default onboarding checklist for a new employee unless one exists (idempotent).
+    Returns the checklist, or ``None`` when HR onboarding is off or no default template is set."""
+    if not current().state.is_feature_enabled(ONBOARDING):
+        return None
+    existing = OnboardingChecklist.objects.filter(
+        employee_id=employee_id, purpose="onboarding"
+    ).first()
+    if existing is not None:
+        return existing
+    template = templates().filter(is_default=True, is_active=True, purpose="onboarding").first()
+    employee = Employee.objects.filter(pk=employee_id, status=Employee.Status.ACTIVE).first()
+    if template is None or employee is None:
+        return None
+    with transaction.atomic():
+        return _start(employee, template, user=None, actor=actor)
+
+
 def on_employee_created(payload: Mapping[str, Any]) -> None:
     """Start the default template for a new employee, when one is set."""
     if payload.get("change") != "created":
@@ -479,6 +499,8 @@ def on_employee_created(payload: Mapping[str, Any]) -> None:
     employee = Employee.objects.filter(pk=payload["employee_id"]).first()
     if template is None or employee is None:
         return
+    if OnboardingChecklist.objects.filter(employee=employee, purpose="onboarding").exists():
+        return  # already started (for example by Recruitment's hire): never twice
     user_id = payload.get("actor_id")
     with transaction.atomic():
         _start(

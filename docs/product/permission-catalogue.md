@@ -253,6 +253,15 @@ Administrator only the installation-management baseline) and the demo levels of
 | `forms.submission.view` | See form submissions | View and export the submissions of the people in reach. | any | no | Owner; Department Head (department); HR Manager (organization) |
 | `forms.submission.approve` | Approve form submissions | Be named as an approver of form submissions (by person or by access level). | any | no | Owner; Line Manager (reports); Department Head (department); Branch Manager (branch) |
 
+## Recruitment (`recruitment`)
+
+| Code | Label | What it allows | Allowed scopes | Sensitive | Held by |
+|---|---|---|---|---|---|
+| `recruitment.position.request` | Request positions | Ask for a new position in the departments in reach. | any | no | Owner; Department Head (department) |
+| `recruitment.position.approve` | Approve position requests | Be named as an approver of position requests (by person or by access level). | any | no | Owner; Department Head (department) |
+| `recruitment.hiring.manage` | Manage recruitment | Run recruitment: all openings, candidates, salary ranges, offers and hiring. | organization | no | Owner; HR Manager (organization); HR Officer (organization) |
+| `recruitment.interview.conduct` | Interview candidates | See the candidates of the interviews you are on and fill in your scorecards. | any | no | Owner; Line Manager (own); Department Head (own) |
+
 ## Ready-made levels
 
 Defined once in `accounts/templates.py`. A new installation gets the ones that hold no
@@ -308,6 +317,7 @@ The people who report to them, directly or indirectly: sees and approves their l
 | See expense claims (`finance.expense.view`) | reports |
 | Approve expenses and advances (`finance.expense.approve`) | reports |
 | See advances (`finance.advance.view`) | reports |
+| Interview candidates (`recruitment.interview.conduct`) | own |
 
 ### Department Head
 
@@ -342,6 +352,9 @@ Everyone in their department and its sub-departments: approvals, team figures, d
 | See expense claims (`finance.expense.view`) | department |
 | Approve expenses and advances (`finance.expense.approve`) | department |
 | See advances (`finance.advance.view`) | department |
+| Request positions (`recruitment.position.request`) | department |
+| Approve position requests (`recruitment.position.approve`) | department |
+| Interview candidates (`recruitment.interview.conduct`) | own |
 | See budgets (`finance.budget.view`) | department |
 | See quotations (`sales.quotation.view`) | department |
 | Manage quotations (`sales.quotation.manage`) | department |
@@ -442,6 +455,7 @@ Runs HR for the whole organization, including private HR details and personal co
 | See onboarding checklists (`hr.onboarding.view`) | organization |
 | Manage onboarding (`hr.onboarding.manage`) | organization |
 | Manage exits and offboarding (`hr.exit.manage`) | organization |
+| Manage recruitment (`recruitment.hiring.manage`) | organization |
 | See attendance (`attendance.record.view`) | organization |
 | Record attendance for others (`attendance.record.manage`) | organization |
 | Manage shifts (`attendance.shift.manage`) | organization |
@@ -469,6 +483,7 @@ Day-to-day HR for the whole organization: employee records, leave, attendance an
 | Add employees (`people.employee.create`) | organization |
 | Edit employees (`people.employee.update`) | organization |
 | Transfer employees (`people.employee.transfer`) | organization |
+| Manage recruitment (`recruitment.hiring.manage`) | organization |
 | See leave applications (`leave.application.view`) | organization |
 | Manage leave for others (`leave.application.manage`) | organization |
 | See leave balances (`leave.balance.view`) | organization |

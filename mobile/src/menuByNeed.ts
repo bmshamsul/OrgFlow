@@ -10,6 +10,7 @@ import type { AttendanceAccess, LeaveAccess } from "./features";
 import type { FinanceAccess } from "./finance/access";
 import type { HrAccess } from "./hr/access";
 import type { PayrollAccess } from "./payroll/access";
+import type { RecruitmentAccess } from "./recruitment/access";
 import type { SalesAccess } from "./sales/access";
 import type { WorkAccess } from "./work/access";
 
@@ -180,4 +181,16 @@ export function panelOrder<T extends { kind: string; read_at: string | null }>(
     .map((n, i) => ({ n, i }))
     .sort((a, b) => rank(a.n) - rank(b.n) || a.i - b.i)
     .map(({ n }) => n);
+}
+
+export function narrowRecruitment(a: RecruitmentAccess, me: Me | null): RecruitmentAccess {
+  const short = shortMenu(me);
+  if (!short) return a;
+  const n = {
+    ...a,
+    openings: keeps(me, short, a.openings, "recruitment.hiring.manage"),
+    candidates:
+      a.candidates && (a.interviews || keeps(me, short, true, "recruitment.hiring.manage")),
+  };
+  return { ...n, any: n.openings || n.candidates || a.interviews };
 }

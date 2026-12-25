@@ -146,6 +146,7 @@ def test_production_registry() -> None:
         "documents",
         "calendar",
         "forms",
+        "recruitment",
     }
     assert {k for k, v in kinds.items() if v == "platform"} == platform
     assert {k for k, v in kinds.items() if v == "core"} == core
@@ -169,6 +170,7 @@ def test_production_registry() -> None:
         "messaging",
         "documents",
         "calendar",
+        "recruitment",
     }
     assert all(
         not registry.get(k).available and not registry.get(k).permissions for k in optional - built
@@ -179,7 +181,7 @@ def test_production_registry() -> None:
     assert registry.get("payroll").available and registry.get("payroll").permissions
     assert registry.get("payroll").requires == ("people",)  # Payroll never requires Attendance
     assert "attendance" in registry.get("payroll").optional
-    for key in ("requisitions", "tasks", "projects", "forms", "finance", "sales"):
+    for key in ("requisitions", "tasks", "projects", "forms", "finance", "sales", "recruitment"):
         assert registry.get(key).available and registry.get(key).permissions
     # Finance and Payroll know nothing of each other (DR-31).
     assert registry.get("finance").requires == ("people",)

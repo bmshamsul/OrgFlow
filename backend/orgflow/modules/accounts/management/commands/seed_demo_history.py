@@ -44,6 +44,7 @@ SECTIONS = (
     "seed_demo_history_calendar",
     "seed_demo_history_documents",
     "seed_demo_history_forms",
+    "seed_demo_history_recruitment",
     "seed_demo_history_approvals",
 )
 

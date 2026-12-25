@@ -96,6 +96,7 @@ ORGANIZATION_ONLY: frozenset[str] = frozenset(
         "payroll.settlement.manage",
         "payroll.import.manage",
         "requisitions.type.manage",
+        "recruitment.hiring.manage",
         "finance.category.manage",
         "sales.party.view",
         "sales.party.manage",

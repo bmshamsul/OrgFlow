@@ -405,3 +405,45 @@ export function seedLeaver(suffix: string): { id: string; name: string; code: st
   if (!match?.[1]) throw new Error(`no leaver in: ${out}`);
   return JSON.parse(match[1]) as { id: string; name: string; code: string };
 }
+
+/**
+ * Recruitment journeys: switches every module on, makes a default onboarding checklist and a
+ * published opening in an existing department and office, and returns its public link (the part
+ * after /careers/). Idempotent: a second call returns the same opening.
+ */
+export function seedRecruitment(): string {
+  const code = [
+    "from orgflow.modules.audit.interface import SYSTEM_ACTOR",
+    "from orgflow.modules.accounts.models import User",
+    "from orgflow.modules.hr import onboarding",
+    "from orgflow.modules.hr.models import OnboardingTemplate",
+    "from orgflow.modules.modules import interface as registry, services",
+    "from orgflow.modules.organization.models import Branch, Department",
+    "from orgflow.modules.recruitment import openings",
+    "from orgflow.modules.recruitment.models import JobOpening",
+    "for m in [m.key for m in registry.current().registry if m.kind == 'optional' and m.available]:",
+    "    try:",
+    "        services.set_module(m, True, actor=SYSTEM_ACTOR)",
+    "    except Exception:",
+    "        pass",
+    "if not OnboardingTemplate.objects.filter(name='E2E welcome').exists():",
+    "    onboarding.create_template({'name': 'E2E welcome', 'is_default': True, 'tasks': [{'title': 'Prepare the laptop', 'assignee_rule': 'hr', 'due_offset_days': 0}]})",
+    "found = JobOpening.objects.filter(title='E2E Service Engineer').first()",
+    "if found is None:",
+    "    user = User.objects.get(email='recruiter@example.invalid')",
+    "    department = Department.objects.filter(is_active=True).order_by('name').first()",
+    "    branch = Branch.objects.filter(is_active=True).order_by('name').first()",
+    "    made = openings.create_opening({'title': 'E2E Service Engineer', 'department_id': str(department.pk), 'branch_id': str(branch.pk), 'description': 'Install and repair **machines**.', 'requirements': 'A diploma.', 'location_text': 'Dhaka', 'salary_min': '40000', 'salary_max': '60000', 'currency': 'BDT'}, user=user)",
+    "    openings.publish(made.pk, user=user)",
+    "    found = JobOpening.objects.get(pk=made.pk)",
+    "print('SLUG=' + found.slug)",
+  ].join("\n");
+  const out = execFileSync("uv", ["run", "python", "manage.py", "shell", "-v0", "-c", code], {
+    cwd: path.resolve(process.cwd(), "../backend"),
+    env: { ...process.env, ORGFLOW_DB_USER: "orgflow_app" },
+    encoding: "utf8",
+  });
+  const match = /SLUG=(\S+)/.exec(out);
+  if (!match?.[1]) throw new Error(`no opening link in: ${out}`);
+  return match[1];
+}

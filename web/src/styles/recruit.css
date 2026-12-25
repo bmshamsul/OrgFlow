@@ -1,0 +1,132 @@
+/* Recruitment: small helpers for its pages and the public careers page. */
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2, 8px);
+  align-items: center;
+}
+.plain-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.row-edit {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.row-edit .field {
+  flex: 1;
+  min-width: 0;
+}
+.pad {
+  padding: 16px;
+}
+.interview {
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+  margin-top: 12px;
+}
+.interview:first-child {
+  border-top: 0;
+  margin-top: 0;
+  padding-top: 0;
+}
+.scorecards > li {
+  padding: 8px 0;
+}
+.rating .segmented {
+  display: inline-flex;
+}
+
+/* the public page: plain, readable on a phone, no application chrome */
+.careers {
+  min-height: 100vh;
+  background: var(--canvas);
+  color: var(--text);
+}
+.careers-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 16px max(16px, calc((100% - 760px) / 2));
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.careers-brand {
+  font-weight: 700;
+  color: var(--navy);
+  text-decoration: none;
+}
+.careers-main {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 24px 16px 64px;
+}
+.careers-main h1 {
+  margin: 8px 0;
+}
+.careers-search input {
+  width: 100%;
+}
+.careers-list {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.careers-item {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px;
+}
+.careers-item h2 {
+  margin: 0 0 4px;
+  font-size: 1.1rem;
+}
+.careers-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 4px 0 12px;
+  color: var(--text-secondary);
+}
+.careers-form {
+  margin-top: 32px;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  display: grid;
+  gap: 12px;
+}
+.careers-form input[type="text"],
+.careers-form input[type="email"],
+.careers-form input[type="tel"],
+.careers-form textarea {
+  width: 100%;
+}
+.careers-thanks {
+  margin-top: 32px;
+  padding: 16px;
+  border-radius: 8px;
+  background: var(--success-subtle);
+  color: var(--success);
+  font-weight: 600;
+}
+.careers-closed {
+  margin-top: 24px;
+  color: var(--warning);
+}
+.careers-trap {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}

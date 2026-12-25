@@ -41,6 +41,7 @@ import { reportsEn } from "../src/strings.reports";
 import { salesEn } from "../src/strings.sales";
 import { viewerEn } from "../src/strings.viewer";
 import { workEn } from "../src/strings.work";
+import { recruitEn } from "../src/strings.recruit";
 
 describe("strings", () => {
   it("never repeat a key across the dictionaries", () => {
@@ -58,6 +59,7 @@ describe("strings", () => {
       "strings.payroll.ts": payrollEn,
       "strings.payfile.ts": payfileEn,
       "strings.work.ts": workEn,
+      "strings.recruit.ts": recruitEn,
       "strings.finance.ts": financeEn,
       "strings.offboarding.ts": offboardingEn,
       "strings.sales.ts": salesEn,

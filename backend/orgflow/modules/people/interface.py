@@ -5,6 +5,7 @@ from orgflow.modules.people.models import Employee
 from orgflow.modules.people.selectors import (
     direct_reports,
     employee,
+    employee_by_email,
     employees,
     manager_chain,
     reports_of,
@@ -23,6 +24,7 @@ __all__ = [
     "deactivate_employee",
     "direct_reports",
     "employee",
+    "employee_by_email",
     "employees",
     "manager_chain",
     "reactivate_employee",

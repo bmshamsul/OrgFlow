@@ -80,6 +80,11 @@ import { BranchesPage, DepartmentsPage } from "./pages/Structure";
 import { BranchCreate, DepartmentCreate } from "./pages/StructureCreate";
 import { BranchPage, DepartmentPage } from "./pages/StructurePages";
 import { UserCreate, UserDetail, UserList } from "./pages/Users";
+import { CareersRoutes } from "./pages/Careers";
+import { OpeningPage } from "./pages/RecruitOpening";
+import { OpeningsList, PositionRequests } from "./pages/RecruitOpenings";
+import { CandidatePage } from "./pages/RecruitCandidate";
+import { CandidatesList, MyInterviews, RecruitmentSettings } from "./pages/RecruitMine";
 import { useSession } from "./session";
 
 /** Route guard for visibility only; the server enforces every request. */
@@ -92,6 +97,8 @@ function AppRoutes() {
   const { me, loading, interruption } = useSession();
   const { pathname } = useLocation();
   if (interruption) return <Interrupted kind={interruption} />;
+  // The careers page is public: it never asks who the visitor is.
+  if (pathname === "/careers" || pathname.startsWith("/careers/")) return <CareersRoutes />;
   // The reset pages work without a session (the emailed link is opened signed out).
   if (pathname === "/reset-password") return <ResetPassword />;
   if (pathname === "/forgot-password" && !me) return <ForgotPassword />;
@@ -151,6 +158,34 @@ function AppRoutes() {
         <Route path="requisitions/settings" element={<RequisitionTypes />} />
         <Route path="requisitions/:id" element={<RequisitionPage />} />
         <Route path="requisitions/:id/edit" element={<RequisitionEdit />} />
+        <Route path="recruitment/positions" element={<PositionRequests />} />
+        <Route
+          path="recruitment/openings"
+          element={
+            <Guard permission="recruitment.hiring.manage">
+              <OpeningsList />
+            </Guard>
+          }
+        />
+        <Route
+          path="recruitment/openings/:id"
+          element={
+            <Guard permission="recruitment.hiring.manage">
+              <OpeningPage />
+            </Guard>
+          }
+        />
+        <Route path="recruitment/candidates" element={<CandidatesList />} />
+        <Route path="recruitment/candidates/:id" element={<CandidatePage />} />
+        <Route path="recruitment/interviews" element={<MyInterviews />} />
+        <Route
+          path="recruitment/settings"
+          element={
+            <Guard permission="recruitment.hiring.manage">
+              <RecruitmentSettings />
+            </Guard>
+          }
+        />
         <Route path="tasks" element={<MyTasks />} />
         <Route path="tasks/team" element={<TeamTasks />} />
         <Route path="tasks/report" element={<TaskReport />} />

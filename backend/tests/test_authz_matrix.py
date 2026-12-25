@@ -3535,6 +3535,72 @@ def _comm_specs() -> dict[tuple[str, str], Spec]:
 MATRIX.update(_comm_specs())
 
 
+RECRUITMENT = (
+    "covered by test_recruitment.py (permissions, scope and 404s) and test_recruitment_public.py"
+)
+
+
+def _recruitment_specs() -> dict[tuple[str, str], Spec]:
+    """Recruitment: the HR-only reads run in the matrix; every other route has its rule (a person's
+    own request, an interviewer's own interviews, HR) tested in test_recruitment.py. The three
+    careers routes are public by design: test_recruitment_public.py."""
+    manage = "recruitment.hiring.manage"
+    runnable = {
+        ("GET", "api/v1/recruitment/settings"): Spec(
+            "org", manage, path=lambda c, i: V + "recruitment/settings"
+        ),
+        ("GET", "api/v1/recruitment/interviewers"): Spec(
+            "org", manage, path=lambda c, i: V + "recruitment/interviewers"
+        ),
+        ("GET", "api/v1/recruitment/openings"): Spec(
+            "org", manage, path=lambda c, i: V + "recruitment/openings"
+        ),
+    }
+    skipped = {
+        (m, f"api/v1/{p}"): Spec("skip", reason=RECRUITMENT)
+        for m, p in (
+            ("GET", "careers/openings"),
+            ("GET", "careers/openings/<str:slug>"),
+            ("POST", "careers/openings/<str:slug>/apply"),
+            ("PUT", "recruitment/settings"),
+            ("GET", "recruitment/positions"),
+            ("POST", "recruitment/positions"),
+            ("GET", "recruitment/positions/<str:position_id>"),
+            ("POST", "recruitment/positions/<str:position_id>/cancel"),
+            ("POST", "recruitment/openings"),
+            ("GET", "recruitment/openings/<str:opening_id>"),
+            ("PATCH", "recruitment/openings/<str:opening_id>"),
+            ("DELETE", "recruitment/openings/<str:opening_id>"),
+            ("POST", "recruitment/openings/<str:opening_id>/publish"),
+            ("POST", "recruitment/openings/<str:opening_id>/unpublish"),
+            ("POST", "recruitment/openings/<str:opening_id>/close"),
+            ("POST", "recruitment/openings/<str:opening_id>/reopen"),
+            ("PUT", "recruitment/openings/<str:opening_id>/stages"),
+            ("GET", "recruitment/openings/<str:opening_id>/candidates"),
+            ("GET", "recruitment/openings/<str:opening_id>/interviews"),
+            ("POST", "recruitment/openings/<str:opening_id>/candidates"),
+            ("GET", "recruitment/candidates"),
+            ("GET", "recruitment/candidates/<str:candidate_id>"),
+            ("PATCH", "recruitment/candidates/<str:candidate_id>"),
+            ("POST", "recruitment/candidates/<str:candidate_id>/move"),
+            ("POST", "recruitment/candidates/<str:candidate_id>/cv"),
+            ("PUT", "recruitment/candidates/<str:candidate_id>/offer"),
+            ("GET", "recruitment/candidates/<str:candidate_id>/offer/pdf"),
+            ("POST", "recruitment/candidates/<str:candidate_id>/hire"),
+            ("POST", "recruitment/candidates/<str:candidate_id>/interviews"),
+            ("GET", "recruitment/interviews/mine"),
+            ("GET", "recruitment/interviews/<str:interview_id>"),
+            ("PATCH", "recruitment/interviews/<str:interview_id>"),
+            ("DELETE", "recruitment/interviews/<str:interview_id>"),
+            ("PUT", "recruitment/interviews/<str:interview_id>/scorecard"),
+        )
+    }
+    return {**runnable, **skipped}
+
+
+MATRIX.update(_recruitment_specs())
+
+
 def _walk(patterns: Any, prefix: str = "") -> Any:
     for entry in patterns:
         if isinstance(entry, URLResolver):
@@ -3608,8 +3674,16 @@ def _ctx() -> Ctx:
     _finance_setup(c)
     _sales_setup(c)
     _comm_setup(c)
+    _recruitment_setup(c)
     c.target["failed_job"] = _failed_job()
     return c
+
+
+def _recruitment_setup(c: Ctx) -> None:
+    from orgflow.modules.audit.interface import SYSTEM_ACTOR
+    from orgflow.modules.modules import services as module_services
+
+    module_services.set_module("recruitment", True, actor=SYSTEM_ACTOR)
 
 
 def _phase4_setup(c: Ctx) -> None:

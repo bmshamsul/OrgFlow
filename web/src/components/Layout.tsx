@@ -14,6 +14,7 @@ import {
   CheckSquare,
   CircleUser,
   ClipboardList,
+  Briefcase,
   ClipboardCheck,
   ListChecks,
   PackageCheck,
@@ -389,6 +390,51 @@ export function navigation(
           label: "reqNavSettings",
           icon: Settings2,
           visible: isOn(me, "requisitions", "types") && can(me, "requisitions.type.manage"),
+        },
+      ],
+    },
+    {
+      label: "recNav",
+      items: [
+        {
+          to: "/recruitment/positions",
+          label: "recNavPositions",
+          icon: ClipboardList,
+          visible:
+            isOn(me, "recruitment", "positions") &&
+            (can(me, "recruitment.position.request") || can(me, "recruitment.hiring.manage")),
+        },
+        {
+          to: "/recruitment/openings",
+          wide: true,
+          via: ["recruitment.hiring.manage"],
+          label: "recNavOpenings",
+          icon: Briefcase,
+          visible: isOn(me, "recruitment", "openings") && can(me, "recruitment.hiring.manage"),
+        },
+        {
+          to: "/recruitment/candidates",
+          label: "recNavCandidates",
+          icon: Users,
+          visible:
+            isOn(me, "recruitment", "candidates") &&
+            (can(me, "recruitment.hiring.manage") || can(me, "recruitment.interview.conduct")),
+          also: ["/recruitment/candidates/"],
+        },
+        {
+          to: "/recruitment/interviews",
+          label: "recNavInterviews",
+          icon: ClipboardCheck,
+          visible:
+            isOn(me, "recruitment", "interviews") && can(me, "recruitment.interview.conduct"),
+        },
+        {
+          to: "/recruitment/settings",
+          wide: true,
+          via: ["recruitment.hiring.manage"],
+          label: "recNavSettings",
+          icon: Settings2,
+          visible: isOn(me, "recruitment", "openings") && can(me, "recruitment.hiring.manage"),
         },
       ],
     },

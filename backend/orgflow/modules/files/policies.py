@@ -33,6 +33,11 @@ class FileAccessPolicy:
     # May GIF, video and audio files be uploaded for this purpose? Deliberately narrow purposes
     # (payroll imports, payslips) say no.
     allow_media: bool = True
+    # Kinds (``FileKind.key``) a person with NO account may upload for this purpose through
+    # ``upload_public`` (the careers page: CVs). Empty: no public upload. ``public_max_bytes`` is
+    # the size limit that applies to such uploads.
+    public_kinds: tuple[str, ...] = ()
+    public_max_bytes: int | None = None
 
 
 _policies: dict[str, FileAccessPolicy] = {}

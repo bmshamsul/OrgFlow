@@ -62,6 +62,19 @@ def employees(
     return queryset
 
 
+def employee_by_email(email: str) -> Employee | None:
+    """The employee (active or not) whose work or personal e-mail address is ``email``, ignoring
+    case; ``None`` when nobody has it. Used to refuse a second record for the same person."""
+    wanted = (email or "").strip().lower()
+    if not wanted:
+        return None
+    return (
+        Employee.objects.filter(Q(work_email__iexact=wanted) | Q(personal_email__iexact=wanted))
+        .order_by("created_at")
+        .first()
+    )
+
+
 def employee(employee_id: uuid.UUID | str, *, include_inactive: bool = False) -> Employee | None:
     try:
         return employees(include_inactive=include_inactive).filter(pk=employee_id).first()

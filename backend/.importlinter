@@ -101,6 +101,7 @@ forbidden_modules =
     orgflow.modules.documents
     orgflow.modules.calendar
     orgflow.modules.forms
+    orgflow.modules.recruitment
 allow_indirect_imports = true
 
 [importlinter:contract:hr-never-imports-payroll]
@@ -128,5 +129,18 @@ forbidden_modules =
     orgflow.modules.documents
     orgflow.modules.calendar
     orgflow.modules.forms
+    orgflow.modules.recruitment
     orgflow.modules.people
+allow_indirect_imports = true
+
+[importlinter:contract:recruitment-imports-no-money-or-time-module]
+name = Recruitment never imports Payroll, Finance, Sales, Attendance or Leave (hiring only meets People and HR through their interfaces)
+type = forbidden
+source_modules = orgflow.modules.recruitment
+forbidden_modules =
+    orgflow.modules.payroll
+    orgflow.modules.finance
+    orgflow.modules.sales
+    orgflow.modules.attendance
+    orgflow.modules.leave
 allow_indirect_imports = true
