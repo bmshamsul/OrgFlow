@@ -30,6 +30,7 @@ import { attendanceEn } from "../src/strings.attendance";
 import { commEn } from "../src/strings.comm";
 import { jobsEn } from "../src/strings.jobs";
 import { financeEn } from "../src/strings.finance";
+import { offboardingEn } from "../src/strings.offboarding";
 import { hrEn } from "../src/strings.hr";
 import { leaveEn } from "../src/strings.leave";
 import { manageEn } from "../src/strings.manage";
@@ -58,6 +59,7 @@ describe("strings", () => {
       "strings.payfile.ts": payfileEn,
       "strings.work.ts": workEn,
       "strings.finance.ts": financeEn,
+      "strings.offboarding.ts": offboardingEn,
       "strings.sales.ts": salesEn,
       "strings.comm.ts": commEn,
       "strings.reports.ts": reportsEn,

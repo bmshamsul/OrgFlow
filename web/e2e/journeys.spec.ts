@@ -11,6 +11,7 @@ import {
   issueInThePast,
   pick,
   runQueuedJobs,
+  seedLeaver,
   seedPaymentMethods,
   seedVeryLateDay,
   signedInPage,
@@ -2892,6 +2893,115 @@ test("three lates are one day's pay and the payslip shows the late line", async 
   await expect(employee.getByText(/x 2000\.00/).first()).toBeVisible();
   await expectAccessible(employee);
   await employee.context().close();
+});
+
+// --- Offboarding and the final settlement (delivery B) -----------------------------------------
+// HR starts an exit, the laptop comes back, payroll prepares and submits the settlement, a second
+// person (the Owner) approves it and it prints.
+
+test("HR starts an exit, the laptop comes back, payroll submits the settlement, the Owner approves and it prints", async ({
+  browser,
+  problems,
+}) => {
+  const leaver = seedLeaver(run);
+  const today = new Date();
+  const iso = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const notice = new Date(today);
+  notice.setDate(today.getDate() - 14);
+
+  // HR starts the exit.
+  const hr = await signedInPage(browser, RECORDS, problems);
+  await hr.goto(`/employees/${leaver.id}?tab=exit`);
+  await expect(hr.getByText("No exit is recorded.")).toBeVisible();
+  await hr.getByRole("button", { name: "Start exit" }).first().click();
+  let dialog = hr.getByRole("dialog");
+  await dialog.getByLabel(/Exit type/).selectOption({ label: "Resignation" });
+  await dialog.getByLabel(/Last working day/).fill(iso(today));
+  await dialog.getByLabel("Notice given on").fill(iso(notice));
+  await dialog.getByLabel("Reason (private)").fill("Moving abroad");
+  await dialog
+    .getByLabel("Deactivate the sign-in account the day after the last working day")
+    .uncheck();
+  await expectAccessible(hr);
+  await dialog.getByRole("button", { name: "Start exit" }).click();
+  await expect(hr.getByText("Exit started.")).toBeVisible();
+  const details = hr.getByTestId("exit-details");
+  await expect(details.getByText("Resignation")).toBeVisible();
+  await expect(details.getByText("Moving abroad")).toBeVisible();
+
+  // The checklist waits for the laptop, the account and the settlement.
+  const checklist = hr.getByRole("region", { name: "Offboarding", exact: true });
+  await expect(checklist.locator("strong", { hasText: "Return equipment" })).toBeVisible();
+  await expect(checklist.getByText(/Done by itself when nothing is left unreturned/)).toBeVisible();
+  await expect(
+    checklist.getByText(/Done by itself when the final settlement is approved/),
+  ).toBeVisible();
+  await expectAccessible(hr);
+
+  // The laptop comes back.
+  await hr.goto(`/employees/${leaver.id}?tab=equipment`);
+  await hr.getByRole("button", { name: /Mark returned.*Dell Latitude/ }).click();
+  dialog = hr.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Mark returned" }).click();
+  await expect(hr.getByText("Marked as returned")).toBeVisible();
+  await hr.goto(`/employees/${leaver.id}?tab=exit`);
+  const returned = hr.getByRole("region", { name: "Offboarding", exact: true }).locator("li", {
+    hasText: "Return equipment",
+  });
+  await expect(returned.getByText("Done", { exact: true })).toBeVisible();
+
+  // Payroll prepares the settlement and submits it.
+  const officer = await signedInPage(browser, OPERATOR, problems);
+  await officer.goto("/payroll/settlements");
+  await expect(officer.getByRole("heading", { name: "Final settlements", level: 1 })).toBeVisible();
+  await officer.getByRole("button", { name: "Prepare a settlement" }).first().click();
+  dialog = officer.getByRole("dialog");
+  await pick(dialog, "Employee (an exit must be started)", leaver.name, "Leaver");
+  await dialog.getByRole("button", { name: "Prepare a settlement" }).click();
+  await expect(
+    officer.getByRole("heading", { name: `Final settlement of ${leaver.name}` }),
+  ).toBeVisible();
+  await expect(officer.getByText("Basic salary").first()).toBeVisible();
+  await expect(officer.getByText(/Notice: 30 days required, 14 given/)).toBeVisible();
+  await expect(officer.getByTestId("settlement-net")).toContainText(/\d/);
+  await expectAccessible(officer);
+  const settlementUrl = officer.url();
+  await officer.getByRole("button", { name: "Submit for approval" }).click();
+  await expect(officer.getByText("Submitted.")).toBeVisible();
+  // The preparer cannot approve it.
+  await expect(officer.getByRole("button", { name: "Approve", exact: true })).toHaveCount(0);
+
+  // A second person approves.
+  const owner = await signedInPage(browser, OWNER, problems);
+  await owner.goto(new URL(settlementUrl).pathname);
+  await expect(owner.getByText("Waiting for approval").first()).toBeVisible();
+  await owner.getByRole("button", { name: "Approve", exact: true }).click();
+  await expect(owner.getByText("Approved.")).toBeVisible();
+  await expect(owner.getByText(/the inputs are frozen/)).toBeVisible();
+
+  // It prints: the statement is a PDF that names the person and has the signature lines.
+  await owner.getByRole("button", { name: "Print / PDF" }).click();
+  await expect(owner.getByRole("dialog")).toBeVisible();
+  const pdf = await owner.request.get(
+    `/api/v1/payroll/settlements/${new URL(settlementUrl).pathname.split("/").pop()}/pdf`,
+  );
+  expect(pdf.status()).toBe(200);
+  expect(pdf.headers()["content-type"]).toBe("application/pdf");
+  const text = (await pdf.body()).toString("latin1");
+  expect(text.startsWith("%PDF-1.4")).toBe(true);
+  expect(text).toContain("FINAL SETTLEMENT");
+  expect(text).toContain("Leaver");
+  expect(text).toContain("Net payable");
+  await owner.keyboard.press("Escape");
+
+  // HR sees the last task finish by itself.
+  await hr.goto(`/employees/${leaver.id}?tab=exit`);
+  const last = hr.getByRole("region", { name: "Offboarding", exact: true }).locator("li", {
+    hasText: "Final settlement approved",
+  });
+  await expect(last.getByText("Done", { exact: true })).toBeVisible();
+  for (const context of [hr, officer, owner]) await context.context().close();
 });
 
 test("payroll pages fit a phone-sized screen and keep their contrast in dark mode", async ({

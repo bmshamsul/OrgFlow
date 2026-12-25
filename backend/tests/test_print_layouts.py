@@ -26,6 +26,7 @@ KINDS = [
     "finance.payment_voucher_pdf",
     "leave.application_pdf",
     "payroll.payslip_pdf",
+    "payroll.settlement_pdf",
     "requisitions.requisition_pdf",
     "sales.invoice",
     "sales.quotation",

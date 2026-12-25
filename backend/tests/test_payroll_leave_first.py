@@ -222,6 +222,7 @@ def test_a_line_without_the_month_placement_shows_todays_details(pw: PayWorld) -
     body = _line_employee(fresh)
     assert body["full_name"] == fresh.employee.full_name
     assert body["job_title"] == fresh.employee.job_title
+    assert fresh.employee.department is not None
     assert body["department"]["name"] == fresh.employee.department.name
     text = strings(payslips.render_pdf(fresh))
     assert fresh.employee.employee_code in text and fresh.employee.department.name in text

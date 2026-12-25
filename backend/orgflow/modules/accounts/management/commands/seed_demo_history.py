@@ -34,6 +34,7 @@ SECTIONS = (
     "seed_demo_history_attendance",
     "seed_demo_history_payroll",
     "seed_demo_history_finance",
+    "seed_demo_history_offboarding",
     "seed_demo_history_sales",
     "seed_demo_history_requisitions",
     "seed_demo_history_tasks",

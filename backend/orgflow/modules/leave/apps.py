@@ -28,8 +28,10 @@ class LeaveConfig(AppConfig):
             services,
         )
         from orgflow.modules.payroll.interface import (
+            LeaveBalanceSource,
             LeaveDeductionSource,
             register_holiday_source,
+            register_leave_balance_provider,
             register_leave_deduction_provider,
             register_unpaid_leave_source,
         )
@@ -57,6 +59,18 @@ class LeaveConfig(AppConfig):
                 types=payroll_deduction.types,
                 available=payroll_deduction.available,
                 record=payroll_deduction.record_deductions,
+            ),
+            feature="leave.balances",
+        )
+        # Leave encashment in the final settlement (Payroll never imports Leave).
+        from orgflow.modules.leave import payroll_encash
+
+        register_leave_balance_provider(
+            "leave",
+            LeaveBalanceSource(
+                types=payroll_encash.types,
+                balances=payroll_encash.balances,
+                encash=payroll_encash.encash,
             ),
             feature="leave.balances",
         )

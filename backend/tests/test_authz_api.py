@@ -279,6 +279,7 @@ def test_sensitive_access_report(w: World, business: ModuleRegistry) -> None:
                 "run.process",
                 "run.finalize",
                 "payment_file.export",
+                "settlement.manage",
                 "payslip.view",
                 "report.view",
             )

@@ -43,6 +43,7 @@ from orgflow.modules.hr import (
     config,
     documents,
     equipment,
+    exits,
     fieldtypes,
     history,
     notes,
@@ -80,6 +81,7 @@ HISTORY_VIEW = "hr.history.view"
 HISTORY_MANAGE = "hr.history.manage"
 ONBOARDING_VIEW = "hr.onboarding.view"
 ONBOARDING_MANAGE = "hr.onboarding.manage"
+EXIT_MANAGE = "hr.exit.manage"
 
 _Obj = serializers.DictField()
 _Objs = serializers.ListField(child=serializers.DictField())
@@ -1331,6 +1333,7 @@ def template_body(t: OnboardingTemplate, labels: Mapping[Any, str]) -> dict[str,
     return {
         "id": t.pk,
         "name": t.name,
+        "purpose": t.purpose,
         "is_active": t.is_active,
         "is_default": t.is_default,
         "tasks": [
@@ -1464,6 +1467,7 @@ def checklist_body(
         "id": c.pk,
         "employee": _employee_ref(c.employee),
         "template_name": c.template_name,
+        "purpose": c.purpose,
         "status": c.status,
         "started_on": c.started_on,
         "progress": {"done": done, "total": len(tasks)},
@@ -1491,7 +1495,10 @@ class TemplateListView(_Onboarding):
         responses={200: _Template.__class__(many=True)},
     )
     def get(self, request: Request) -> Response:
+        purpose = request.query_params.get("purpose")
         rows = list(onboarding.templates())
+        if purpose in ("onboarding", "offboarding"):
+            rows = [t for t in rows if t.purpose == purpose]
         labels = _template_labels(rows)
         return Response([template_body(t, labels) for t in rows])
 
@@ -1910,3 +1917,224 @@ class EmployeeNoteRightsView(_Profiles):
         )
         in_scope_or_404(allowed or visible, "Employee not found.")
         return Response({"can_read": allowed, "can_add": allowed})
+
+
+# --- exits and offboarding ----------------------------------------------------------------------
+
+
+class _Exits(_View):
+    feature = "hr.exits"
+
+
+_ExitBody = inline_serializer(
+    "HrExit",
+    {
+        "id": serializers.UUIDField(allow_null=True),
+        "status": serializers.CharField(),
+        "exit_type": serializers.DictField(required=False),
+        "notice_given_on": serializers.DateField(allow_null=True, required=False),
+        "last_working_day": serializers.DateField(required=False),
+        "rehire_eligible": serializers.BooleanField(allow_null=True, required=False),
+        "deactivate_account": serializers.BooleanField(required=False),
+        "ended_at": serializers.DateTimeField(allow_null=True, required=False),
+        "account_deactivated_at": serializers.DateTimeField(allow_null=True, required=False),
+        "settlement_status": serializers.CharField(allow_null=True, required=False),
+        "checklist_id": serializers.UUIDField(allow_null=True, required=False),
+        "can_see_private": serializers.BooleanField(),
+        "reason": serializers.CharField(required=False),
+        "interview_notes": serializers.CharField(required=False),
+    },
+)
+_ExitTypeBody = inline_serializer(
+    "HrExitType",
+    {
+        "id": serializers.UUIDField(),
+        "key": serializers.CharField(),
+        "name": serializers.CharField(),
+        "is_active": serializers.BooleanField(),
+        "order": serializers.IntegerField(),
+    },
+)
+
+
+def exit_type_body(t: Any) -> dict[str, Any]:
+    return {"id": t.pk, "key": t.key, "name": t.name, "is_active": t.is_active, "order": t.order}
+
+
+def exit_body(request: Request, found: Any) -> dict[str, Any]:
+    private = _own_id(request) == found.employee_id or scope(
+        request, PRIVATE_VIEW
+    ).contains_employee(found.employee)
+    out: dict[str, Any] = {
+        "id": found.pk,
+        "employee": _employee_ref(found.employee),
+        "status": found.status,
+        "exit_type": {"key": found.exit_type.key, "name": found.exit_type.name},
+        "notice_given_on": found.notice_given_on,
+        "last_working_day": found.last_working_day,
+        "rehire_eligible": found.rehire_eligible,
+        "deactivate_account": found.deactivate_account,
+        "ended_at": found.ended_at,
+        "account_deactivated_at": found.account_deactivated_at,
+        "settlement_status": exits.settlement_status(found.employee_id),
+        "checklist_id": found.checklist_id,
+        "can_see_private": private,
+    }
+    if private:
+        out["reason"] = found.reason
+        out["interview_notes"] = found.interview_notes
+    return out
+
+
+class ExitTypeListView(_Exits):
+    access = {
+        "GET": RequiresPermission(EXIT_MANAGE),
+        "POST": RequiresPermission(FIELD_MANAGE),
+    }
+
+    @extend_schema(
+        operation_id="hrExitTypesList",
+        summary="Exit types (resignation, termination, ...)",
+        responses={200: _ExitTypeBody.__class__(many=True)},
+    )
+    def get(self, request: Request) -> Response:
+        return Response([exit_type_body(t) for t in exits.exit_types()])
+
+    @extend_schema(
+        operation_id="hrExitTypesCreate",
+        summary="Add an exit type",
+        request=inline_serializer("HrExitTypeWrite", {"name": serializers.CharField()}),
+        responses={201: _ExitTypeBody, 400: error_response("VALIDATION_ERROR")},
+    )
+    def post(self, request: Request) -> Response:
+        created = exits.create_exit_type(body(request), actor=actor(request))
+        return Response(exit_type_body(created), status=201)
+
+
+class ExitTypeDetailView(_Exits):
+    access = {"PATCH": RequiresPermission(FIELD_MANAGE)}
+
+    @extend_schema(
+        operation_id="hrExitTypesUpdate",
+        summary="Rename, reorder, switch off or on an exit type",
+        request=inline_serializer(
+            "HrExitTypePatch",
+            {
+                "name": serializers.CharField(required=False),
+                "is_active": serializers.BooleanField(required=False),
+                "order": serializers.IntegerField(required=False),
+            },
+        ),
+        responses={200: _ExitTypeBody, 404: error_response("NOT_FOUND")},
+    )
+    def patch(self, request: Request, type_id: str) -> Response:
+        updated = exits.update_exit_type(type_id, body(request), actor=actor(request))
+        return Response(exit_type_body(updated))
+
+
+_ExitWrite = inline_serializer(
+    "HrExitWrite",
+    {
+        "exit_type": serializers.CharField(required=False),
+        "notice_given_on": serializers.DateField(required=False, allow_null=True),
+        "last_working_day": serializers.DateField(required=False),
+        "reason": serializers.CharField(required=False, allow_blank=True),
+        "rehire_eligible": serializers.BooleanField(required=False, allow_null=True),
+        "interview_notes": serializers.CharField(required=False, allow_blank=True),
+        "deactivate_account": serializers.BooleanField(required=False),
+        "replacement_manager_id": serializers.UUIDField(required=False, allow_null=True),
+        "template_id": serializers.UUIDField(required=False, allow_null=True),
+    },
+)
+
+
+class EmployeeExitView(_Exits):
+    access = {
+        "GET": RequiresPermission(EXIT_MANAGE),
+        "POST": RequiresPermission(EXIT_MANAGE),
+        "PATCH": RequiresPermission(EXIT_MANAGE),
+    }
+
+    @extend_schema(
+        operation_id="hrEmployeeExitGet",
+        summary="The exit of an employee (status none when there is none)",
+        responses={200: _ExitBody, 404: error_response("NOT_FOUND")},
+    )
+    def get(self, request: Request, employee_id: str) -> Response:
+        target = _employee(request, EXIT_MANAGE, employee_id)
+        found = exits.exit_of(target.pk)
+        if found is None:
+            # Not an error: a page asks before an exit exists (status "none").
+            return Response({"id": None, "status": "none", "can_see_private": False})
+        onboarding.sync_automatic_tasks(target.pk, actor=actor(request))
+        return Response(exit_body(request, found))
+
+    @extend_schema(
+        operation_id="hrEmployeeExitStart",
+        summary="Start an exit: the offboarding checklist, and employment ends on the last day",
+        request=_ExitWrite,
+        responses={
+            201: _ExitBody,
+            400: error_response("VALIDATION_ERROR"),
+            404: error_response("NOT_FOUND"),
+            409: error_response("CONFLICT"),
+        },
+    )
+    def post(self, request: Request, employee_id: str) -> Response:
+        target = _employee(request, EXIT_MANAGE, employee_id)
+        data = dict(body(request))
+        if ({"reason", "interview_notes"} & set(data)) and not scope(
+            request, PRIVATE_UPDATE
+        ).contains_employee(target):
+            from orgflow.common.errors import PermissionDenied
+
+            raise PermissionDenied("Only people who may edit private HR details can record these.")
+        created = exits.start_exit(target.pk, data, user=request.user, actor=actor(request))
+        return Response(exit_body(request, created), status=201)
+
+    @extend_schema(
+        operation_id="hrEmployeeExitUpdate",
+        summary="Change the exit (dates, type, rehire, private notes)",
+        request=_ExitWrite,
+        responses={
+            200: _ExitBody,
+            400: error_response("VALIDATION_ERROR"),
+            404: error_response("NOT_FOUND"),
+            409: error_response("STATE_INVALID"),
+        },
+    )
+    def patch(self, request: Request, employee_id: str) -> Response:
+        target = _employee(request, EXIT_MANAGE, employee_id)
+        found = exits.exit_of(target.pk)
+        if found is None:
+            raise NotFound("No exit is recorded for this employee.")
+        updated = exits.update_exit(
+            found.pk,
+            body(request),
+            may_edit_private=scope(request, PRIVATE_UPDATE).contains_employee(target),
+            actor=actor(request),
+        )
+        return Response(exit_body(request, updated))
+
+
+class EmployeeExitCancelView(_Exits):
+    access = RequiresPermission(EXIT_MANAGE)
+
+    @extend_schema(
+        operation_id="hrEmployeeExitCancel",
+        summary="Cancel an exit that has not ended employment",
+        request=None,
+        responses={
+            200: _ExitBody,
+            404: error_response("NOT_FOUND"),
+            409: error_response("STATE_INVALID"),
+        },
+    )
+    def post(self, request: Request, employee_id: str) -> Response:
+        target = _employee(request, EXIT_MANAGE, employee_id)
+        found = exits.exit_of(target.pk)
+        if found is None:
+            raise NotFound("No exit is recorded for this employee.")
+        cancelled = exits.cancel_exit(found.pk, actor=actor(request))
+        fresh = exits.get_exit(cancelled.pk)
+        return Response(exit_body(request, fresh))

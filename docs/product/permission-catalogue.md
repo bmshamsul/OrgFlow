@@ -99,6 +99,7 @@ Administrator only the installation-management baseline) and the demo levels of
 | `hr.history.manage` | Add to employment history | Add notes and confirmations to an employee's job history. | any | no | Owner; HR Manager (organization) |
 | `hr.onboarding.view` | See onboarding checklists | See onboarding checklists and their tasks. | any | no | Owner; Employee (own); HR Manager (organization); HR Officer (organization); Auditor (organization) |
 | `hr.onboarding.manage` | Manage onboarding | Start onboarding checklists and complete or change their tasks. | any | no | Owner; HR Manager (organization); HR Officer (organization) |
+| `hr.exit.manage` | Manage exits and offboarding | Start and change the exit of the people in reach: exit type, dates and offboarding. The private reason and interview notes also need the right to see private HR details. | any | no | Owner; HR Manager (organization) |
 
 ## Attendance (`attendance`)
 
@@ -143,6 +144,7 @@ Administrator only the installation-management baseline) and the demo levels of
 | `payroll.payslip.view` | See others' payslips | See the payslips of the people in reach. Everyone sees their own without this right. | any | yes | Owner; Payroll Officer (organization) |
 | `payroll.report.view` | See payroll reports | See payroll reports for the people in reach. | any | yes | Owner; Payroll Officer (organization) |
 | `payroll.payment_file.export` | Make salary payment files | Make salary payment files (bank and mobile wallet uploads) from finalized payroll runs and download them again. The files hold account numbers. | organization | yes | Owner; Payroll Officer (organization) |
+| `payroll.settlement.manage` | Prepare final settlements | Prepare, adjust, submit and pay the final settlement of leaving employees, and change the final settlement rules. A second person with the right to approve salary changes approves each settlement. | organization | yes | Owner; Payroll Officer (organization) |
 | `payroll.cost.view` | See total payroll cost | See total payroll cost by month, office and department; never individual pay. | any | no | Owner; Management (organization) |
 
 ## Requisitions (`requisitions`)
@@ -439,6 +441,7 @@ Runs HR for the whole organization, including private HR details and personal co
 | Add to employment history (`hr.history.manage`) | organization |
 | See onboarding checklists (`hr.onboarding.view`) | organization |
 | Manage onboarding (`hr.onboarding.manage`) | organization |
+| Manage exits and offboarding (`hr.exit.manage`) | organization |
 | See attendance (`attendance.record.view`) | organization |
 | Record attendance for others (`attendance.record.manage`) | organization |
 | Manage shifts (`attendance.shift.manage`) | organization |
@@ -502,6 +505,7 @@ Runs payroll for the whole organization: salaries, inputs, imports, runs, paysli
 | Process payroll runs (`payroll.run.process`) | organization |
 | Finalize payroll runs (`payroll.run.finalize`) | organization |
 | Make salary payment files (`payroll.payment_file.export`) | organization |
+| Prepare final settlements (`payroll.settlement.manage`) | organization |
 | See others' payslips (`payroll.payslip.view`) | organization |
 | See payroll reports (`payroll.report.view`) | organization |
 

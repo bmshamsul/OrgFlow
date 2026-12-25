@@ -3,6 +3,8 @@ import { RichTextEditor } from "../components/RichTextEditor";
 import {
   hrDocumentTypesCreate,
   hrDocumentTypesUpdate,
+  hrExitTypesCreate,
+  hrExitTypesUpdate,
   hrFieldsCreate,
   hrFieldsReorder,
   hrFieldsUpdate,
@@ -56,6 +58,7 @@ import {
   type HrSectionDef,
   type HrTemplate,
 } from "../hrData";
+import { exitOn, useExitTypes } from "../offboardingData";
 import { useSession } from "../session";
 import { t, type MessageKey } from "../strings";
 import { can } from "../permissions";
@@ -856,6 +859,13 @@ type TaskDraft = {
 };
 
 const TASK_KINDS: HrTaskKind[] = ["manual", "equipment", "account", "document", "profile"];
+const OFFBOARDING_KINDS: HrTaskKind[] = [
+  "manual",
+  "equipment",
+  "account",
+  "document",
+  "settlement",
+];
 
 const RULES = [
   { value: "hr", label: "hrTaskRuleHr" },
@@ -880,6 +890,10 @@ function TemplateDialog({
     .map((x) => ({ value: x.id, label: x.name }));
   const [counter, setCounter] = useState(100);
   const [name, setName] = useState(template?.name ?? "");
+  const [purpose, setPurpose] = useState<"onboarding" | "offboarding">(
+    template?.purpose ?? "onboarding",
+  );
+  const offboarding = purpose === "offboarding";
   const [isDefault, setDefault] = useState(template?.is_default ?? false);
   const [active, setActive] = useState(template?.is_active ?? true);
   const [tasks, setTasks] = useState<TaskDraft[]>(
@@ -900,7 +914,8 @@ function TemplateDialog({
     mutationFn: () => {
       const body = {
         name: name.trim(),
-        is_default: isDefault,
+        ...(template ? {} : { purpose }),
+        is_default: offboarding ? false : isDefault,
         ...(template ? { is_active: active } : {}),
         tasks: tasks.map((task) => ({
           title: task.title.trim(),
@@ -961,13 +976,28 @@ function TemplateDialog({
           onChange={(event) => setName(event.target.value)}
           error={problem.name ?? errors.name}
         />
-        <div className="hr-flag">
-          <Switch
-            label={t("hrTemplateDefault")}
-            checked={isDefault}
-            onChange={(event) => setDefault(event.target.checked)}
+        {template ? null : (
+          <SelectField
+            label={t("exitTemplatePurpose")}
+            value={purpose}
+            onChange={(event) => setPurpose(event.target.value as typeof purpose)}
+            options={[
+              { value: "onboarding", label: t("exitPurposeOnboarding") },
+              { value: "offboarding", label: t("exitPurposeOffboarding") },
+            ]}
           />
-        </div>
+        )}
+        {offboarding ? (
+          <p className="muted">{t("exitTemplatesNote")}</p>
+        ) : (
+          <div className="hr-flag">
+            <Switch
+              label={t("hrTemplateDefault")}
+              checked={isDefault}
+              onChange={(event) => setDefault(event.target.checked)}
+            />
+          </div>
+        )}
         {template ? (
           <div className="hr-flag">
             <Switch
@@ -1026,7 +1056,7 @@ function TemplateDialog({
                     onChange={(event) =>
                       setTask(task.key, { kind: event.target.value as HrTaskKind })
                     }
-                    options={TASK_KINDS.map((k) => ({
+                    options={(offboarding ? OFFBOARDING_KINDS : TASK_KINDS).map((k) => ({
                       value: k,
                       label: t(`hrTaskKind_${k}` as MessageKey),
                     }))}
@@ -1159,6 +1189,9 @@ function TemplatesTab() {
             title={template.name}
             actions={
               <div className="hr-card-actions">
+                {template.purpose === "offboarding" ? (
+                  <Chip tone="quiet">{t("exitPurposeOffboarding")}</Chip>
+                ) : null}
                 {template.is_default ? (
                   <Chip tone="primary">{t("hrTemplateDefaultChip")}</Chip>
                 ) : null}
@@ -1196,6 +1229,90 @@ function TemplatesTab() {
   );
 }
 
+// --- exit types -----------------------------------------------------------------------------------
+
+function ExitTypesTab() {
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const types = useExitTypes(true);
+  const [name, setName] = useState("");
+  const done = (message: MessageKey) => () => {
+    toast(t(message));
+    void queryClient.invalidateQueries({ queryKey: ["hr", "exit-types"] });
+    void queryClient.invalidateQueries({ queryKey: ["payroll", "settlement-settings"] });
+  };
+  const add = useMutation({
+    mutationFn: () => call(hrExitTypesCreate({ body: { name: name.trim() } })),
+    onSuccess: () => {
+      setName("");
+      done("exitTypeAdded")();
+    },
+  });
+  const change = useMutation({
+    mutationFn: (v: { id: string; is_active: boolean }) =>
+      call(hrExitTypesUpdate({ path: { type_id: v.id }, body: { is_active: v.is_active } })),
+    onSuccess: done("exitTypeSaved"),
+  });
+  return (
+    <div className="tab-stack">
+      <p className="muted">{t("exitTypesIntro")}</p>
+      <SectionCard>
+        <form
+          noValidate
+          className="form-stack"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (name.trim()) add.mutate();
+          }}
+        >
+          <ErrorBanner error={add.error ?? change.error} />
+          <TextField
+            label={t("exitTypeName")}
+            value={name}
+            maxLength={80}
+            onChange={(event) => setName(event.target.value)}
+            error={fieldError(add.error, "name")}
+          />
+          <div>
+            <Button type="submit" icon={Plus} busy={add.isPending}>
+              {t("exitTypeAdd")}
+            </Button>
+          </div>
+        </form>
+      </SectionCard>
+      {types.isPending ? (
+        <Loading />
+      ) : (
+        <SectionCard flush>
+          <TableWrap label={t("exitTabTypes")}>
+            <table className="data-table">
+              <tbody>
+                {(types.data ?? []).map((type) => (
+                  <tr key={type.id}>
+                    <th scope="row">{type.name}</th>
+                    <td>
+                      <ActivePill active={type.is_active} />
+                    </td>
+                    <td className="cell-end">
+                      <Button
+                        kind="ghost"
+                        onClick={() => change.mutate({ id: type.id, is_active: !type.is_active })}
+                      >
+                        {type.is_active ? t("exitTypeOff") : t("exitTypeOn")}
+                        <span className="sr-only"> {type.name}</span>
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableWrap>
+        </SectionCard>
+      )}
+    </div>
+  );
+}
+
 // --- page -----------------------------------------------------------------------------------------
 
 export function HrSettings() {
@@ -1213,6 +1330,9 @@ export function HrSettings() {
           { key: "fields", label: t("hrTabFields"), panel: <FieldsTab /> },
           { key: "documents", label: t("hrTabDocumentTypes"), panel: <DocumentTypesTab /> },
           { key: "templates", label: t("hrTabTemplates"), panel: <TemplatesTab /> },
+          ...(exitOn(me)
+            ? [{ key: "exit-types", label: t("exitTabTypes"), panel: <ExitTypesTab /> }]
+            : []),
         ]}
       />
     </Page>

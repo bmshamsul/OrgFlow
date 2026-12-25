@@ -45,6 +45,7 @@ from orgflow.modules.hr.models import (
     ASSIGNEE_RULES,
     AUTOMATIC_KINDS,
     EQUIPMENT_KINDS,
+    PURPOSES,
     TASK_KINDS,
     EmployeeDocument,
     EmployeeEquipment,
@@ -73,6 +74,7 @@ WAIVABLE_KINDS = ("equipment", "account")
 def template_snapshot(t: OnboardingTemplate) -> dict[str, Any]:
     return {
         "name": t.name,
+        "purpose": t.purpose,
         "is_active": t.is_active,
         "is_default": t.is_default,
         "tasks": [
@@ -200,7 +202,7 @@ def _write_tasks(template: OnboardingTemplate, tasks: list[dict[str, Any]]) -> N
 
 
 def _clean_template(data: Mapping[str, Any], *, creating: bool) -> dict[str, Any]:
-    unknown = sorted(set(data) - {"name", "is_active", "is_default", "tasks"})
+    unknown = sorted(set(data) - {"name", "is_active", "is_default", "tasks", "purpose"})
     if unknown:
         raise ValidationFailed(
             details=[error(n, "UNKNOWN_FIELD", "Unknown field.") for n in unknown]
@@ -213,6 +215,13 @@ def _clean_template(data: Mapping[str, Any], *, creating: bool) -> dict[str, Any
             errors.append(error("name", "INVALID", "Give the template a name."))
         else:
             clean["name"] = name.strip()
+    if "purpose" in data:
+        if not creating:
+            errors.append(error("purpose", "INVALID", "The purpose of a template cannot change."))
+        elif data["purpose"] not in PURPOSES:
+            errors.append(error("purpose", "INVALID", "Choose onboarding or offboarding."))
+        else:
+            clean["purpose"] = data["purpose"]
     for flag in ("is_active", "is_default"):
         if flag in data:
             if not isinstance(data[flag], bool):
@@ -223,6 +232,10 @@ def _clean_template(data: Mapping[str, Any], *, creating: bool) -> dict[str, Any
         raise ValidationFailed(details=errors)
     if "tasks" in data or creating:
         clean["tasks"] = _clean_tasks(data.get("tasks"))
+    if clean.get("is_default") and clean.get("purpose") == "offboarding":
+        raise ValidationFailed(
+            details=[error("is_default", "INVALID", "Only an onboarding template can be default.")]
+        )
     if clean.get("is_default") and clean.get("is_active") is False:
         raise ValidationFailed(
             details=[error("is_default", "INVALID", "An inactive template cannot be the default.")]
@@ -253,7 +266,7 @@ def _apply_template(template: OnboardingTemplate, clean: dict[str, Any]) -> None
 @transaction.atomic
 def create_template(data: Mapping[str, Any], *, actor: Actor = SYSTEM_ACTOR) -> OnboardingTemplate:
     clean = _clean_template(data, creating=True)
-    template = OnboardingTemplate(name=clean["name"])
+    template = OnboardingTemplate(name=clean["name"], purpose=clean.get("purpose", "onboarding"))
     _apply_template(template, clean)
     record(
         module=MODULE,
@@ -355,6 +368,7 @@ def _start(
                 employee=employee,
                 template=template,
                 template_name=template.name,
+                purpose=template.purpose,
                 started_on=start,
                 started_by=user if getattr(user, "pk", None) else None,
             )
@@ -461,7 +475,7 @@ def on_employee_created(payload: Mapping[str, Any]) -> None:
     state = current().state
     if not state.is_feature_enabled(ONBOARDING):
         return
-    template = templates().filter(is_default=True, is_active=True).first()
+    template = templates().filter(is_default=True, is_active=True, purpose="onboarding").first()
     employee = Employee.objects.filter(pk=payload["employee_id"]).first()
     if template is None or employee is None:
         return
@@ -730,7 +744,13 @@ def _automatic_message(task: OnboardingTask) -> str:
         "equipment": "the equipment is recorded for the employee",
         "account": "the employee has an active sign-in account",
         "document": "the document is uploaded for the employee",
+        "settlement": "the final settlement is approved",
     }[task.kind]
+    if task.checklist.purpose == "offboarding":
+        when = {
+            "equipment": "nothing is left unreturned",
+            "account": "the sign-in account is inactive",
+        }.get(task.kind, when)
     return f"This task finishes by itself when {when}."
 
 
@@ -866,6 +886,7 @@ def sync_automatic_tasks(employee_id: Any, *, actor: Actor = SYSTEM_ACTOR) -> in
 def settle_account_tasks(tasks: list[OnboardingTask], *, actor: Actor = SYSTEM_ACTOR) -> int:
     """Accounts are made in another module that tells HR nothing: when a list of tasks is read,
     settle the account tasks that are still open or just done (one query for all employees)."""
+    tasks = [t for t in tasks if t.checklist.purpose == "onboarding"]
     wanted = {t.checklist.employee_id for t in tasks if t.kind == "account"}
     if not wanted:
         return 0
@@ -887,12 +908,37 @@ class _Evidence:
         self._kinds: set[str] | None = None
         self._account: bool | None = None
         self._types: set[Any] | None = None
+        self._unreturned: set[str] | None = None
+        self._settled: bool | None = None
+
+    def settled(self) -> bool:
+        """The final settlement is approved or paid (Payroll tells through a provider)."""
+        if self._settled is None:
+            from orgflow.modules.hr.exits import settlement_done
+
+            self._settled = settlement_done(self.employee.pk)
+        return self._settled
 
     def satisfies(self, task: OnboardingTask) -> bool:
         if task.kind == "profile":
             if self._complete is None:
                 self._complete = bool(completion_of(self.employee)["complete"])
             return self._complete
+        offboarding = task.checklist.purpose == "offboarding"
+        if task.kind == "settlement":
+            return self.settled()
+        if task.kind == "equipment" and offboarding:
+            if self._unreturned is None:
+                self._unreturned = set(
+                    EmployeeEquipment.objects.filter(
+                        employee_id=self.employee.pk, returned_on__isnull=True
+                    ).values_list("kind", flat=True)
+                )
+            if task.equipment_kind:
+                return task.equipment_kind not in self._unreturned
+            return not self._unreturned
+        if task.kind == "account" and offboarding:
+            return active_user_for_employee(self.employee.pk) is None
         if task.kind == "equipment":
             if self._kinds is None:
                 self._kinds = set(

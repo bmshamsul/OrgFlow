@@ -77,6 +77,7 @@ import {
 } from "../commData";
 import { mayInvoices, mayParties, mayQuotations, mayReports, maySettings } from "../salesData";
 import { mayOpenReportsHub } from "../reportsData";
+import { settlementsOn } from "../offboardingData";
 import { mayViewRuns, payrollOn } from "../payrollData";
 import { approvalsAvailable, usePendingApprovals, useApprovalsAvailable } from "../leaveData";
 import {
@@ -319,6 +320,16 @@ export function navigation(
           label: "payNavRuns",
           icon: Receipt,
           visible: payrollOn(me, "runs") && mayViewRuns(me),
+        },
+        {
+          to: "/payroll/settlements",
+          wide: true,
+          via: ["payroll.settlement.manage", "payroll.salary.approve"],
+          label: "stlNav",
+          icon: Receipt,
+          visible:
+            settlementsOn(me) &&
+            (can(me, "payroll.settlement.manage") || can(me, "payroll.salary.approve")),
         },
         {
           to: "/payroll/reports",

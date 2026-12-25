@@ -450,12 +450,14 @@ function TaskRow({
   withEmployee,
   onChanged,
   onFail,
+  offboarding = false,
 }: {
   task: OnboardingTask;
   employeeId: string;
   withEmployee?: boolean;
   onChanged: () => void;
   onFail: (message: string) => void;
+  offboarding?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   const [marking, setMarking] = useState(false);
@@ -484,6 +486,9 @@ function TaskRow({
           subtitle={[
             taskSubtitle(task, withEmployee),
             task.kind === "profile" ? t("hrReqTaskAutoNote") : "",
+            task.kind === "settlement" ? t("exitAutoSettlement") : "",
+            offboarding && task.kind === "equipment" ? t("exitAutoReturned") : "",
+            offboarding && task.kind === "account" ? t("exitAutoInactive") : "",
           ]
             .filter(Boolean)
             .join(" · ")}
@@ -502,7 +507,9 @@ function TaskRow({
             <RichText value={task.description} testID={`hr-task-description-${task.id}`} />
           </View>
         ) : null}
-        {waived ? null : (
+        {waived ||
+        task.kind === "settlement" ||
+        (offboarding && task.kind !== "document") ? null : (
           <Evidence task={task} employeeId={employeeId} onChanged={onChanged} onFail={onFail} />
         )}
         {mayWaive && !task.done_at ? (
@@ -593,11 +600,15 @@ export function EmployeeOnboarding({
   employeeId,
   canManage,
   notify,
+  purpose = "onboarding",
 }: {
   employeeId: string;
   canManage: boolean;
   notify: (message: string) => void;
+  /** "offboarding" shows the checklist of an exit (started with the exit, never from here). */
+  purpose?: "onboarding" | "offboarding";
 }) {
+  const offboarding = purpose === "offboarding";
   const loaded = useLoad(() => loadChecklists(employeeId), employeeId);
   const templates = useLoad(() => loadTemplates(), "templates", canManage);
   const [problem, setProblem] = useState("");
@@ -640,10 +651,12 @@ export function EmployeeOnboarding({
     loaded.reload();
   }
 
-  const usable = (templates.data ?? []).filter((x) => x.is_active);
+  const usable = (templates.data ?? []).filter(
+    (x) => x.is_active && (x.purpose ?? "onboarding") === "onboarding",
+  );
   return (
     <View style={styles.stack} testID="hr-onboarding">
-      {canManage ? (
+      {canManage && !offboarding ? (
         <Button
           label={t("hrStartChecklist")}
           icon={Plus}
@@ -663,65 +676,68 @@ export function EmployeeOnboarding({
         ) : (
           <SkeletonRows count={3} />
         )
-      ) : loaded.data.length === 0 ? (
+      ) : loaded.data.filter((c) => (c.purpose ?? "onboarding") === purpose).length === 0 ? (
         <SectionCard>
           <EmptyState
             icon={ClipboardList}
-            title={t("hrNoChecklists")}
+            title={offboarding ? t("exitNoChecklist") : t("hrNoChecklists")}
             testID="hr-onboarding-empty"
           />
         </SectionCard>
       ) : (
-        loaded.data.map((checklist) => (
-          <SectionCard
-            key={checklist.id}
-            title={checklist.template_name}
-            padded={false}
-            testID={`hr-checklist-${checklist.id}`}
-          >
-            <View style={styles.summary}>
-              <StatusPill
-                label={t(`hrChecklistStatus.${checklist.status}` as MessageKey)}
-                tone={statusTone(checklist.status)}
-              />
-              <Txt
-                variant="secondary"
-                tone="secondary"
-                testID={`hr-checklist-progress-${checklist.id}`}
-              >
-                {t("hrProgress", {
-                  done: checklist.progress.done,
-                  total: checklist.progress.total,
-                })}
-              </Txt>
-            </View>
-            <ListGroup>
-              {checklist.tasks.map((task) => (
-                <TaskRow
-                  key={task.id}
-                  task={task}
-                  employeeId={employeeId}
-                  onChanged={loaded.reload}
-                  onFail={setProblem}
+        loaded.data
+          .filter((c) => (c.purpose ?? "onboarding") === purpose)
+          .map((checklist) => (
+            <SectionCard
+              key={checklist.id}
+              title={checklist.template_name}
+              padded={false}
+              testID={`hr-checklist-${checklist.id}`}
+            >
+              <View style={styles.summary}>
+                <StatusPill
+                  label={t(`hrChecklistStatus.${checklist.status}` as MessageKey)}
+                  tone={statusTone(checklist.status)}
                 />
-              ))}
-            </ListGroup>
-            {canManage && checklist.status === "in_progress" ? (
-              <View style={styles.cancel}>
-                <Button
-                  label={t("hrCancelChecklist")}
-                  kind="danger"
-                  fullWidth={false}
-                  onPress={() => {
-                    setCancelError("");
-                    setCancelling(checklist);
-                  }}
-                  testID={`hr-cancel-checklist-${checklist.id}`}
-                />
+                <Txt
+                  variant="secondary"
+                  tone="secondary"
+                  testID={`hr-checklist-progress-${checklist.id}`}
+                >
+                  {t("hrProgress", {
+                    done: checklist.progress.done,
+                    total: checklist.progress.total,
+                  })}
+                </Txt>
               </View>
-            ) : null}
-          </SectionCard>
-        ))
+              <ListGroup>
+                {checklist.tasks.map((task) => (
+                  <TaskRow
+                    key={task.id}
+                    task={task}
+                    employeeId={employeeId}
+                    onChanged={loaded.reload}
+                    onFail={setProblem}
+                    offboarding={offboarding}
+                  />
+                ))}
+              </ListGroup>
+              {canManage && !offboarding && checklist.status === "in_progress" ? (
+                <View style={styles.cancel}>
+                  <Button
+                    label={t("hrCancelChecklist")}
+                    kind="danger"
+                    fullWidth={false}
+                    onPress={() => {
+                      setCancelError("");
+                      setCancelling(checklist);
+                    }}
+                    testID={`hr-cancel-checklist-${checklist.id}`}
+                  />
+                </View>
+              ) : null}
+            </SectionCard>
+          ))
       )}
       <Picker
         visible={choosing}

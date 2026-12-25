@@ -9,6 +9,7 @@ import { printingStrings } from "./strings.printing";
 import { leaveStrings } from "./strings.leave";
 import { viewerStrings } from "./strings.viewer";
 import { paymentFileStrings } from "./strings.payfile";
+import { offboardingStrings } from "./strings.offboarding";
 import { payrollStrings } from "./strings.payroll";
 import { financeStrings } from "./strings.finance";
 import { salesStrings } from "./strings.sales";
@@ -514,6 +515,7 @@ const en = {
   ...printingStrings,
   ...payrollStrings,
   ...paymentFileStrings,
+  ...offboardingStrings,
   ...workStrings,
   ...financeStrings,
   ...salesStrings,

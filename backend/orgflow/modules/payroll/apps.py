@@ -45,8 +45,21 @@ class PayrollConfig(AppConfig):
             ),
         )
 
-        from orgflow.modules.payroll import payslips
+        # HR's offboarding checklist asks Payroll whether the final settlement is approved.
+        from orgflow.modules.hr.interface import register_settlement_status
+        from orgflow.modules.payroll import payslips, settlement_pdf, settlements
         from orgflow.modules.printing.interface import register_kind
+
+        register_settlement_status("payroll", settlements.status_of)
+        register_kind(
+            settlement_pdf.KIND,
+            "Final settlement statement",
+            settlement_pdf.sample,
+            module="payroll",
+            feature="payroll.settlements",
+            sections=settlement_pdf.SECTIONS,
+            columns=settlement_pdf.DEFS,
+        )
 
         register_kind(
             payslips.PRINT_KIND,

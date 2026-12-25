@@ -900,7 +900,17 @@ class PaymentFileExport(BaseModel):
     """One generated payment file of a finalized run. The file is kept by the files service
     (purpose ``payroll.payment_file``) so it can be downloaded again; this row keeps the summary."""
 
-    run = models.ForeignKey(PayrollRun, on_delete=models.PROTECT, related_name="payment_files")
+    run = models.ForeignKey(
+        PayrollRun, null=True, blank=True, on_delete=models.PROTECT, related_name="payment_files"
+    )
+    # A payment file of one final settlement (``run`` is empty then).
+    settlement = models.ForeignKey(
+        "payroll.FinalSettlement",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="payment_files",
+    )
     layout = models.ForeignKey(
         PaymentFileLayout, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
@@ -917,3 +927,117 @@ class PaymentFileExport(BaseModel):
 
     class Meta:
         ordering = ("-created_at", "id")
+
+
+class SettlementSettings(BaseModel):
+    """The one row of final settlement rules (``key`` is always ``main``). Every default is a
+    suggestion that HR confirms (PO decision 2026-12-25 00:34)."""
+
+    class PfMode(models.TextChoices):
+        OFF = "off", "Not shown"
+        INFORMATION = "information", "Shown only; paid through the fund"
+        INCLUDED = "included", "Paid with the settlement"
+
+    key = models.CharField(max_length=10, unique=True, default="main")
+    # (b) leave encashment: the leave types paid out, at most this many days in all (0 = no cap),
+    # at one day's basic or gross pay.
+    leave_type_ids = models.JSONField(default=list, blank=True)
+    encash_cap_days = models.PositiveSmallIntegerField(default=0)
+    encash_basis = models.CharField(max_length=5, default="basic")
+    encash_taxable = models.BooleanField(default=True)
+    # (c) gratuity is paid for these exit types (keys of the HR exit types).
+    gratuity_exit_types = models.JSONField(default=list, blank=True)
+    gratuity_taxable = models.BooleanField(default=False)
+    # (d) provident fund
+    pf_mode = models.CharField(max_length=11, choices=PfMode.choices, default="information")
+    # (e) notice: required days (one number, or a number per employment type) and the exit types
+    # the employee's notice applies to.
+    notice_days = models.PositiveSmallIntegerField(default=30)
+    notice_days_by_type = models.JSONField(default=dict, blank=True)
+    notice_exit_types = models.JSONField(default=list, blank=True)
+    notice_deduct = models.BooleanField(default=True)
+    # (f) outstanding advances
+    advances_deduct = models.BooleanField(default=True)
+    # (a) the attendance effects of the last month are taken off the pro rata salary.
+    apply_attendance_effects = models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(encash_basis__in=["basic", "gross"])
+                & models.Q(pf_mode__in=["off", "information", "included"]),
+                name="chk_settlementsettings_choices",
+            ),
+        ]
+
+
+class FinalSettlement(BaseModel):
+    """What a leaving employee is paid or owes. States: draft (being prepared, recalculated as
+    inputs change) -> submitted (asked for approval) -> approved (inputs frozen in ``snapshot``)
+    -> paid. Prepared and submitted by one person, approved by a second who holds
+    ``payroll.salary.approve``; nobody works on their own settlement."""
+
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        SUBMITTED = "submitted", "Waiting for approval"
+        APPROVED = "approved", "Approved"
+        PAID = "paid", "Paid"
+        CANCELLED = "cancelled", "Cancelled"
+
+    employee = models.ForeignKey(
+        "people.Employee", on_delete=models.PROTECT, related_name="final_settlements"
+    )
+    exit_id = models.UUIDField()
+    exit_type_key = models.CharField(max_length=40)
+    exit_type_name = models.CharField(max_length=80)
+    notice_given_on = models.DateField(null=True, blank=True)
+    last_working_day = models.DateField()
+    employment_type = models.CharField(max_length=100, blank=True, default="")
+    currency = models.CharField(max_length=3, blank=True, default="")
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.DRAFT)
+    notice_waived = models.BooleanField(default=False)
+    notice_waive_reason = models.CharField(max_length=300, blank=True, default="")
+    # Manual earnings and deductions: [{id, kind, label, amount, reason, taxable}].
+    manual = models.JSONField(default=list, blank=True)
+    calculated = models.JSONField(default=dict, blank=True)
+    snapshot = models.JSONField(default=dict, blank=True)
+    gross = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    deductions = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    net = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    stale = models.BooleanField(default=False)
+    prepared_by = models.ForeignKey("accounts.User", on_delete=models.PROTECT, related_name="+")
+    calculated_by = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    submitted_by = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    submitted_at = models.DateTimeField(null=True, blank=True)
+    decided_by = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decision_note = models.CharField(max_length=500, blank=True, default="")
+    paid_on = models.DateField(null=True, blank=True)
+    paid_method = models.CharField(max_length=12, blank=True, default="")
+    paid_reference = models.CharField(max_length=100, blank=True, default="")
+    paid_by = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+
+    class Meta:
+        ordering = ("-created_at", "id")
+        indexes = [models.Index(fields=["status", "created_at"], name="idx_settlement_status")]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["employee"],
+                condition=~models.Q(status="cancelled"),
+                name="uniq_settlement_one_live",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    status__in=["draft", "submitted", "approved", "paid", "cancelled"]
+                ),
+                name="chk_settlement_status",
+            ),
+        ]

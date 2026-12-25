@@ -21,12 +21,13 @@ MANIFEST = ModuleManifest(
         "audit": (),
         "jobs": (),
     },
-    events_consumed=("people.employee_changed",),
+    events_consumed=("people.employee_changed", "accounts.user_deactivated"),
     features=(
         FeatureSpec("profiles", "Employee profiles"),
         FeatureSpec("documents", "Employee documents"),
         FeatureSpec("history", "Employment history"),
         FeatureSpec("onboarding", "Onboarding"),
+        FeatureSpec("exits", "Exits and offboarding"),
     ),
     permissions=(
         PermissionSpec(
@@ -108,6 +109,12 @@ MANIFEST = ModuleManifest(
             "hr.onboarding.manage",
             "Start onboarding checklists and complete or change their tasks.",
             label="Manage onboarding",
+        ),
+        PermissionSpec(
+            "hr.exit.manage",
+            "Start and change the exit of the people in reach: exit type, dates and offboarding. "
+            "The private reason and interview notes also need the right to see private HR details.",
+            label="Manage exits and offboarding",
         ),
     ),
 )

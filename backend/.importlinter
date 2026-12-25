@@ -33,10 +33,13 @@ source_modules = orgflow.modules.payroll
 forbidden_modules = orgflow.modules.finance
 
 [importlinter:contract:finance-never-imports-payroll]
-name = Finance never imports Payroll
+name = Finance never imports Payroll (it only registers a provider through payroll.interface)
 type = forbidden
 source_modules = orgflow.modules.finance
 forbidden_modules = orgflow.modules.payroll
+ignore_imports =
+    orgflow.modules.finance.apps -> orgflow.modules.payroll.interface
+    orgflow.modules.finance.payroll_source -> orgflow.modules.payroll.interface
 
 [importlinter:contract:sales-never-imports-finance-or-payroll]
 name = Sales never imports Finance or Payroll

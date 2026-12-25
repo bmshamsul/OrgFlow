@@ -41,7 +41,7 @@
       "key": "people"
     },
     {
-      "features": ["hr.profiles", "hr.documents", "hr.history", "hr.onboarding"],
+      "features": ["hr.profiles", "hr.documents", "hr.history", "hr.onboarding", "hr.exits"],
       "key": "hr"
     },
     {
@@ -64,7 +64,8 @@
         "payroll.runs",
         "payroll.payslips",
         "payroll.imports",
-        "payroll.reports"
+        "payroll.reports",
+        "payroll.settlements"
       ],
       "key": "payroll"
     },
@@ -145,6 +146,7 @@
         "payroll.run.view": ["organization"],
         "payroll.salary.manage": ["organization"],
         "payroll.salary.view": ["organization"],
+        "payroll.settlement.manage": ["organization"],
         "payroll.structure.manage": ["organization"],
         "people.employee.view": ["own", "organization"],
         "requisitions.request.create": ["own"],
@@ -543,6 +545,7 @@
         "hr.document_private.view": ["organization"],
         "hr.equipment.manage": ["organization"],
         "hr.equipment.view": ["organization"],
+        "hr.exit.manage": ["organization"],
         "hr.field.manage": ["organization"],
         "hr.history.manage": ["organization"],
         "hr.history.view": ["own", "department", "organization"],
@@ -866,6 +869,7 @@
         "hr.document_private.view": ["organization"],
         "hr.equipment.manage": ["organization"],
         "hr.equipment.view": ["organization"],
+        "hr.exit.manage": ["organization"],
         "hr.field.manage": ["organization"],
         "hr.history.manage": ["organization"],
         "hr.history.view": ["organization"],
@@ -909,6 +913,7 @@
         "payroll.salary.approve": ["organization"],
         "payroll.salary.manage": ["organization"],
         "payroll.salary.view": ["organization"],
+        "payroll.settlement.manage": ["organization"],
         "payroll.structure.manage": ["organization"],
         "people.employee.create": ["organization"],
         "people.employee.deactivate": ["organization"],

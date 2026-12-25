@@ -82,6 +82,9 @@ export function routeForLink(link: string): string | null {
   const onboarding = /^\/employees\/([^/?#]+)\?tab=(onboarding|documents)$/.exec(link);
   if (onboarding) return `/employee/${onboarding[1]}?tab=${onboarding[2]}`;
   // Payroll: "your payslip is ready" opens the payslip.
+  if (link === "/payroll/my-settlement") return "/payroll/my-settlement";
+  const settlement = /^\/payroll\/settlements\/([^/?#]+)$/.exec(link);
+  if (settlement) return `/payroll/settlement/${settlement[1]}`;
   const payslip = /^\/payroll\/payslips\/([^/?#]+)$/.exec(link);
   if (payslip) return `/payroll/payslip/${payslip[1]}`;
   // Phase 4: a requisition, a task, a project (links the server puts in notifications).

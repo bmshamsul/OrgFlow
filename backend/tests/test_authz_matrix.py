@@ -997,6 +997,41 @@ MATRIX: dict[tuple[str, str], Spec] = {
     ("GET", "api/v1/hr/employees/<str:employee_id>/notes/rights"): Spec(
         "skip", reason="test_hr_notes.py"
     ),
+    ("GET", "api/v1/hr/exit-types"): Spec(
+        "org", "hr.exit.manage", path=lambda c, i: V + "hr/exit-types"
+    ),
+    ("POST", "api/v1/hr/exit-types"): Spec(
+        "org",
+        "hr.field.manage",
+        path=lambda c, i: V + "hr/exit-types",
+        data=lambda c, i: {"name": "Abandonment"},
+        ok=201,
+        writes=True,
+    ),
+    ("PATCH", "api/v1/hr/exit-types/<str:type_id>"): Spec(
+        "org",
+        "hr.field.manage",
+        path=lambda c, i: f"{V}hr/exit-types/{c.target['hr_exit_type'].pk}",
+        data=lambda c, i: {"name": "Resigned"},
+        writes=True,
+    ),
+    ("GET", "api/v1/hr/employees/<str:employee_id>/exit"): Spec(
+        "skip",
+        reason="answers status none until an exit exists; scope, Administrator and privacy: "
+        "test_hr_exits.py",
+    ),
+    ("POST", "api/v1/hr/employees/<str:employee_id>/exit"): Spec(
+        "skip",
+        reason="starts the one exit an employee may have: test_hr_exits.py covers permission, "
+        "scope (404) and the Administrator (403)",
+    ),
+    ("PATCH", "api/v1/hr/employees/<str:employee_id>/exit"): Spec(
+        "skip",
+        reason="needs an exit and, for the private text, hr.private.update: test_hr_exits.py",
+    ),
+    ("POST", "api/v1/hr/employees/<str:employee_id>/exit/cancel"): Spec(
+        "skip", reason="needs a planned exit: test_hr_exits.py"
+    ),
     ("GET", "api/v1/hr/me/equipment"): Spec(
         "authenticated", path=lambda c, i: V + "hr/me/equipment"
     ),
@@ -1362,6 +1397,82 @@ MATRIX: dict[tuple[str, str], Spec] = {
         path=lambda c, i: f"{V}payroll/components/{c.target['pay_spare_component'].pk}",
         ok=204,
         writes=True,
+    ),
+    ("GET", "api/v1/payroll/settlement-settings"): Spec(
+        "org", "payroll.component.manage", path=lambda c, i: V + "payroll/settlement-settings"
+    ),
+    ("PATCH", "api/v1/payroll/settlement-settings"): Spec(
+        "org",
+        "payroll.component.manage",
+        path=lambda c, i: V + "payroll/settlement-settings",
+        data=lambda c, i: {"notice_days": 21},
+        writes=True,
+    ),
+    ("GET", "api/v1/payroll/settlements"): Spec(
+        "skip",
+        reason="the preparers (payroll.settlement.manage) and the approvers "
+        "(payroll.salary.approve) decide in the handler, the Administrator gets 403: "
+        "tests/test_payroll_settlement.py",
+    ),
+    ("POST", "api/v1/payroll/settlements"): Spec(
+        "skip",
+        reason="needs an employee with an exit; nobody prepares their own: "
+        "tests/test_payroll_settlement.py covers permission, own record and the Administrator",
+    ),
+    ("GET", "api/v1/payroll/settlements/<str:settlement_id>"): Spec(
+        "skip",
+        reason="the preparer, an approver or the employee (once approved): "
+        "tests/test_payroll_settlement.py",
+    ),
+    ("POST", "api/v1/payroll/settlements/<str:settlement_id>/calculate"): Spec(
+        "skip", reason="needs a draft settlement: tests/test_payroll_settlement.py"
+    ),
+    ("POST", "api/v1/payroll/settlements/<str:settlement_id>/manual"): Spec(
+        "skip", reason="needs a draft settlement: tests/test_payroll_settlement.py"
+    ),
+    ("DELETE", "api/v1/payroll/settlements/<str:settlement_id>/manual/<str:line_id>"): Spec(
+        "skip", reason="needs a draft settlement: tests/test_payroll_settlement.py"
+    ),
+    ("POST", "api/v1/payroll/settlements/<str:settlement_id>/notice-waiver"): Spec(
+        "skip", reason="needs a draft settlement: tests/test_payroll_settlement.py"
+    ),
+    ("POST", "api/v1/payroll/settlements/<str:settlement_id>/submit"): Spec(
+        "skip", reason="needs a draft settlement: tests/test_payroll_settlement.py"
+    ),
+    ("POST", "api/v1/payroll/settlements/<str:settlement_id>/approve"): Spec(
+        "skip",
+        reason="needs a submitted settlement and a second person: "
+        "tests/test_payroll_settlement.py (maker-checker, own record, permission)",
+    ),
+    ("POST", "api/v1/payroll/settlements/<str:settlement_id>/reject"): Spec(
+        "skip",
+        reason="needs a submitted settlement and a second person: test_payroll_settlement.py",
+    ),
+    ("POST", "api/v1/payroll/settlements/<str:settlement_id>/cancel"): Spec(
+        "skip", reason="needs a draft settlement: tests/test_payroll_settlement.py"
+    ),
+    ("POST", "api/v1/payroll/settlements/<str:settlement_id>/pay"): Spec(
+        "skip", reason="needs an approved settlement: tests/test_payroll_settlement.py"
+    ),
+    ("GET", "api/v1/payroll/settlements/<str:settlement_id>/pdf"): Spec(
+        "skip", reason="same rule as the detail: tests/test_payroll_settlement.py"
+    ),
+    ("GET", "api/v1/payroll/settlements/<str:settlement_id>/payment-files"): Spec(
+        "skip",
+        reason="needs a settlement and payroll.payment_file.export: test_payroll_settlement.py",
+    ),
+    ("POST", "api/v1/payroll/settlements/<str:settlement_id>/payment-files"): Spec(
+        "skip", reason="needs an approved settlement and a layout: test_payroll_settlement.py"
+    ),
+    (
+        "GET",
+        "api/v1/payroll/settlements/<str:settlement_id>/payment-files/<str:export_id>/download",
+    ): Spec("skip", reason="needs a stored file and the export right: test_payroll_settlement.py"),
+    ("GET", "api/v1/payroll/me/settlement"): Spec(
+        "skip", reason="own record only, once approved (404 otherwise): test_payroll_settlement.py"
+    ),
+    ("GET", "api/v1/payroll/me/settlement/pdf"): Spec(
+        "skip", reason="own record only, once approved (404 otherwise): test_payroll_settlement.py"
     ),
     ("GET", "api/v1/payroll/settings"): Spec(
         "org", "payroll.component.manage", path=lambda c, i: V + "payroll/settings"
@@ -3803,6 +3914,7 @@ def _hr_setup(c: Ctx) -> None:
     from orgflow.modules.hr.models import (
         EmployeeDocument,
         EmployeeEquipment,
+        HrExitType,
         HrFieldSection,
         ProfileRequest,
         ProfileRequestItem,
@@ -3831,6 +3943,7 @@ def _hr_setup(c: Ctx) -> None:
     ]
     c.target["hr_doctype"] = hr_config.create_document_type({"name": "Certificate"})
     c.target["hr_spare_doctype"] = hr_config.create_document_type({"name": "Spare type"})
+    c.target["hr_exit_type"] = HrExitType.objects.get(key="other")
     for who, key in ((c.target["hana"], "hana_doc"), (c.w.employees["carol"], "carol_doc")):
         c.target[key] = EmployeeDocument.objects.create(
             employee=who,

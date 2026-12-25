@@ -63,6 +63,19 @@ urlpatterns = [
     ),
     path("hr/documents/<str:document_id>", api.DocumentDetailView.as_view(), name="hr-document"),
     path("hr/me/documents", api.MyDocumentsView.as_view(), name="hr-my-documents"),
+    # exits and offboarding
+    path("hr/exit-types", api.ExitTypeListView.as_view(), name="hr-exit-types"),
+    path("hr/exit-types/<str:type_id>", api.ExitTypeDetailView.as_view(), name="hr-exit-type"),
+    path(
+        "hr/employees/<str:employee_id>/exit",
+        api.EmployeeExitView.as_view(),
+        name="hr-employee-exit",
+    ),
+    path(
+        "hr/employees/<str:employee_id>/exit/cancel",
+        api.EmployeeExitCancelView.as_view(),
+        name="hr-employee-exit-cancel",
+    ),
     # equipment
     path(
         "hr/employees/<str:employee_id>/equipment",

@@ -38,6 +38,7 @@ import { HrHistory } from "../../../src/hr/History";
 import { HrNotes } from "../../../src/hr/Notes";
 import { loadNoteRights } from "../../../src/hr/api";
 import { EmployeeOnboarding } from "../../../src/hr/Onboarding";
+import { EmployeeExit } from "../../../src/offboarding/Exit";
 import { HrProfile } from "../../../src/hr/Profile";
 import { EmployeeAttendance } from "../../../src/attendance/EmployeeAttendance";
 import { payrollAccess } from "../../../src/payroll/access";
@@ -77,6 +78,7 @@ type Tab =
   | "history"
   | "notes"
   | "onboarding"
+  | "exit"
   | "access"
   | "leave"
   | "attendance"
@@ -120,6 +122,7 @@ function EmployeeView({ id, requestedTab }: { id: string; requestedTab?: string 
     history: hr.viewHistory && canFor(me, "hr.history.view", id),
     notes: Boolean(noteRights.data?.can_read),
     onboarding: hr.viewOnboarding && canFor(me, "hr.onboarding.view", id),
+    exit: hr.exits && canFor(me, "hr.exit.manage", id),
     access: admin.viewAccess,
     leave: leave.viewBalances && canFor(me, "leave.balance.view", id),
     pay:
@@ -332,6 +335,7 @@ function EmployeeView({ id, requestedTab }: { id: string; requestedTab?: string 
           ...(shown.onboarding
             ? [{ key: "onboarding", label: t("hrTabOnboarding"), testID: "tab-onboarding" }]
             : []),
+          ...(shown.exit ? [{ key: "exit", label: t("exitTab"), testID: "tab-exit" }] : []),
           ...(shown.notes ? [{ key: "notes", label: t("hrTabNotes"), testID: "tab-notes" }] : []),
           ...(shown.access ? [{ key: "access", label: t("tabAccess"), testID: "tab-access" }] : []),
           ...(shown.leave ? [{ key: "leave", label: t("tabLeave"), testID: "tab-leave" }] : []),
@@ -529,7 +533,8 @@ function EmployeeView({ id, requestedTab }: { id: string; requestedTab?: string 
       ) : tab === "equipment" && (shown.equipment || shown.ownEquipment) ? (
         <EmployeeEquipment
           employeeId={shown.equipment ? id : null}
-          canManage={hr.manageEquipment && canFor(me, "hr.equipment.manage", id) && active}
+          canManage={hr.manageEquipment && canFor(me, "hr.equipment.manage", id)}
+          canAdd={hr.manageEquipment && canFor(me, "hr.equipment.manage", id) && active}
           notify={setMessage}
         />
       ) : tab === "history" && shown.history ? (
@@ -549,6 +554,13 @@ function EmployeeView({ id, requestedTab }: { id: string; requestedTab?: string 
         <EmployeeOnboarding
           employeeId={id}
           canManage={hr.manageOnboarding && canFor(me, "hr.onboarding.manage", id)}
+          notify={setMessage}
+        />
+      ) : tab === "exit" && shown.exit ? (
+        <EmployeeExit
+          employeeId={id}
+          canSeeChecklist={shown.onboarding}
+          canManageChecklist={hr.manageOnboarding && canFor(me, "hr.onboarding.manage", id)}
           notify={setMessage}
         />
       ) : tab === "leave" && shown.leave ? (

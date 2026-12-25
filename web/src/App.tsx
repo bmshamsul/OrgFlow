@@ -63,6 +63,11 @@ import { PayrollInputs } from "./pages/PayrollInputs";
 import { PayrollSalaryChanges } from "./pages/PayrollSalaryChanges";
 import { PayrollReports } from "./pages/PayrollReports";
 import { PayrollRunPage, PayrollRuns } from "./pages/PayrollRuns";
+import {
+  MySettlementPage,
+  PayrollSettlementPage,
+  PayrollSettlements,
+} from "./pages/PayrollSettlements";
 import { PayrollSettings } from "./pages/PayrollSettings";
 import { ModulesPage } from "./pages/Modules";
 import { NotificationsPage } from "./pages/Notifications";
@@ -129,6 +134,12 @@ function AppRoutes() {
         <Route path="payroll/salary-changes" element={<PayrollSalaryChanges />} />
         <Route path="payroll/runs" element={<PayrollRuns />} />
         <Route path="payroll/runs/:id" element={<PayrollRunPage />} />
+        <Route path="payroll/settlements" element={<PayrollSettlements />} />
+        <Route path="payroll/settlements/:id" element={<PayrollSettlementPage />} />
+        <Route path="payroll/my-settlement" element={<MySettlementPage />} />
+        <Route path="payroll/settlements" element={<PayrollSettlements />} />
+        <Route path="payroll/settlements/:id" element={<PayrollSettlementPage />} />
+        <Route path="payroll/my-settlement" element={<MySettlementPage />} />
         <Route path="payroll/reports" element={<PayrollReports />} />
         <Route path="payroll/settings" element={<PayrollSettings />} />
         <Route path="payroll/payslips" element={<MyPayslips />} />

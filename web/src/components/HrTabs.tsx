@@ -740,16 +740,28 @@ function TaskEvidence({
   task,
   employeeId,
   done,
+  offboarding = false,
 }: {
   task: HrTaskRow;
   employeeId: string;
   done: boolean;
+  offboarding?: boolean;
 }) {
   const { me } = useSession();
   const [recording, setRecording] = useState(false);
   const [uploading, setUploading] = useState(false);
   const kind = task.kind as HrTaskKind | undefined;
   const evidence = task.evidence;
+  if (kind === "settlement") {
+    return <span className="muted hr-task-auto">{t("hrTaskAutoSettlement")}</span>;
+  }
+  if (offboarding && (kind === "equipment" || kind === "account")) {
+    return (
+      <span className="muted hr-task-auto">
+        {kind === "equipment" ? t("hrTaskAutoReturned") : t("hrTaskAutoInactive")}
+      </span>
+    );
+  }
   if (kind === "equipment") {
     const item = evidence?.equipment;
     const label = task.equipment_kind ? kindLabel(task.equipment_kind).toLowerCase() : "";
@@ -856,6 +868,7 @@ function TaskRow({
   onToggle,
   employeeId,
   showEmployee = false,
+  offboarding = false,
 }: {
   task: HrTaskRow;
   mayAct: boolean;
@@ -863,6 +876,7 @@ function TaskRow({
   onToggle: (update: Omit<TaskUpdate, "id">) => Promise<unknown>;
   employeeId: string;
   showEmployee?: boolean;
+  offboarding?: boolean;
 }) {
   const done = Boolean(task.done_at);
   const automatic = Boolean(task.kind && task.kind !== "manual");
@@ -916,7 +930,7 @@ function TaskRow({
             </span>
           </span>
         ) : automatic ? (
-          <TaskEvidence task={task} employeeId={employeeId} done={done} />
+          <TaskEvidence task={task} employeeId={employeeId} done={done} offboarding={offboarding} />
         ) : null}
         {!automatic && done ? (
           <span className="hr-task-evidence">
@@ -1005,7 +1019,17 @@ function mayAct(
   );
 }
 
-export function OnboardingPanel({ employeeId, active }: { employeeId: string; active: boolean }) {
+export function OnboardingPanel({
+  employeeId,
+  active,
+  purpose = "onboarding",
+}: {
+  employeeId: string;
+  active: boolean;
+  /** "offboarding" shows the checklist of an exit (started with the exit, not from here). */
+  purpose?: "onboarding" | "offboarding";
+}) {
+  const offboarding = purpose === "offboarding";
   const formGuard = useFormGuard();
   const { me } = useSession();
   const toast = useToast();
@@ -1047,14 +1071,16 @@ export function OnboardingPanel({ employeeId, active }: { employeeId: string; ac
       toast(t("hrChecklistCancelled"));
     },
   });
-  const activeTemplates = (templates.data ?? []).filter((x) => x.is_active);
-  const checklists = list.data ?? [];
+  const activeTemplates = (templates.data ?? []).filter(
+    (x) => x.is_active && (x.purpose ?? "onboarding") === "onboarding",
+  );
+  const checklists = (list.data ?? []).filter((c) => (c.purpose ?? "onboarding") === purpose);
   return (
     <div className="tab-stack">
       <SectionCard
-        title={t("hrOnboardingTitle")}
+        title={offboarding ? t("exitChecklistTitle") : t("hrOnboardingTitle")}
         actions={
-          manages && active ? (
+          manages && active && !offboarding ? (
             <Button icon={UserPlus} onClick={() => setStarting(true)}>
               {t("hrStartChecklist")}
             </Button>
@@ -1068,8 +1094,8 @@ export function OnboardingPanel({ employeeId, active }: { employeeId: string; ac
         ) : checklists.length === 0 ? (
           <EmptyState
             icon={CircleCheck}
-            title={t("hrNoChecklists")}
-            body={manages ? t("hrNoChecklistsBody") : undefined}
+            title={offboarding ? t("exitNoChecklist") : t("hrNoChecklists")}
+            body={manages && !offboarding ? t("hrNoChecklistsBody") : undefined}
           />
         ) : (
           <div className="hr-checklists">
@@ -1099,7 +1125,7 @@ export function OnboardingPanel({ employeeId, active }: { employeeId: string; ac
                       checklist.progress.done === checklist.progress.total ? (
                       <StatusPill tone="success">{t("hrChecklistDoneChip")}</StatusPill>
                     ) : null}
-                    {manages && checklist.status !== "cancelled" ? (
+                    {manages && !offboarding && checklist.status !== "cancelled" ? (
                       <Button kind="ghost" onClick={() => setCancelling(checklist)}>
                         {t("hrCancelChecklist")}
                         <span className="sr-only"> {checklist.template_name}</span>
@@ -1124,6 +1150,7 @@ export function OnboardingPanel({ employeeId, active }: { employeeId: string; ac
                       }
                       busy={toggle.isPending && toggle.variables?.id === task.id}
                       employeeId={employeeId}
+                      offboarding={offboarding}
                       onToggle={(update) => toggle.mutateAsync({ id: task.id, ...update })}
                     />
                   ))}

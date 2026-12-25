@@ -1917,6 +1917,49 @@ export type HrEquipmentWrite = {
     return_note?: string;
 };
 
+export type HrExit = {
+    id: string | null;
+    status: string;
+    exit_type?: {
+        [key: string]: unknown;
+    };
+    notice_given_on?: string | null;
+    last_working_day?: string;
+    rehire_eligible?: boolean | null;
+    deactivate_account?: boolean;
+    ended_at?: string | null;
+    account_deactivated_at?: string | null;
+    settlement_status?: string | null;
+    checklist_id?: string | null;
+    can_see_private: boolean;
+    reason?: string;
+    interview_notes?: string;
+};
+
+export type HrExitType = {
+    id: string;
+    key: string;
+    name: string;
+    is_active: boolean;
+    order: number;
+};
+
+export type HrExitTypeWrite = {
+    name: string;
+};
+
+export type HrExitWrite = {
+    exit_type?: string;
+    notice_given_on?: string | null;
+    last_working_day?: string;
+    reason?: string;
+    rehire_eligible?: boolean | null;
+    interview_notes?: string;
+    deactivate_account?: boolean;
+    replacement_manager_id?: string | null;
+    template_id?: string | null;
+};
+
 export type HrExpiringDocumentPage = {
     count: number;
     page: number;
@@ -2970,6 +3013,24 @@ export type PatchedHrEquipmentWrite = {
     return_note?: string;
 };
 
+export type PatchedHrExitTypePatch = {
+    name?: string;
+    is_active?: boolean;
+    order?: number;
+};
+
+export type PatchedHrExitWrite = {
+    exit_type?: string;
+    notice_given_on?: string | null;
+    last_working_day?: string;
+    reason?: string;
+    rehire_eligible?: boolean | null;
+    interview_notes?: string;
+    deactivate_account?: boolean;
+    replacement_manager_id?: string | null;
+    template_id?: string | null;
+};
+
 export type PatchedHrFieldWrite = {
     validation?: {
         [key: string]: unknown;
@@ -3437,6 +3498,31 @@ export type PayrollEmployeePayslipPage = {
     page: number;
     page_size: number;
     results: Array<PayrollPayslip>;
+};
+
+export type PayrollFinalSettlement = {
+    id: string;
+    employee: {
+        [key: string]: unknown;
+    };
+    status: string;
+    exit_type: {
+        [key: string]: unknown;
+    };
+    last_working_day: string;
+    notice_given_on: string | null;
+    currency: string;
+    gross: string;
+    deductions: string;
+    net: string;
+    lines?: Array<{
+        [key: string]: unknown;
+    }>;
+    warnings?: Array<string>;
+    manual?: Array<{
+        [key: string]: unknown;
+    }>;
+    can_approve?: boolean;
 };
 
 export type PayrollGratuity = {
@@ -3956,6 +4042,29 @@ export type PayrollSettingsWrite = {
     overtime_hours_per_month?: number;
     overtime_multiplier?: string;
     overtime_rate?: string;
+};
+
+export type PayrollSettlementCreate = {
+    employee_id: string;
+};
+
+export type PayrollSettlementNote = {
+    note?: string;
+};
+
+export type PayrollSettlementPaid = {
+    method: string;
+    paid_on: string;
+    reference?: string;
+};
+
+export type PayrollSettlementPaymentFileRequest = {
+    layout_id: string;
+};
+
+export type PayrollSettlementWaiver = {
+    waived: boolean;
+    reason?: string;
 };
 
 export type PayrollStatutory = {
@@ -11229,6 +11338,122 @@ export type HrEmployeeEquipmentUpdateResponses = {
 
 export type HrEmployeeEquipmentUpdateResponse = HrEmployeeEquipmentUpdateResponses[keyof HrEmployeeEquipmentUpdateResponses];
 
+export type HrEmployeeExitGetData = {
+    body?: never;
+    path: {
+        employee_id: string;
+    };
+    query?: never;
+    url: '/api/v1/hr/employees/{employee_id}/exit';
+};
+
+export type HrEmployeeExitGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type HrEmployeeExitGetError = HrEmployeeExitGetErrors[keyof HrEmployeeExitGetErrors];
+
+export type HrEmployeeExitGetResponses = {
+    200: HrExit;
+};
+
+export type HrEmployeeExitGetResponse = HrEmployeeExitGetResponses[keyof HrEmployeeExitGetResponses];
+
+export type HrEmployeeExitUpdateData = {
+    body?: PatchedHrExitWrite;
+    path: {
+        employee_id: string;
+    };
+    query?: never;
+    url: '/api/v1/hr/employees/{employee_id}/exit';
+};
+
+export type HrEmployeeExitUpdateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type HrEmployeeExitUpdateError = HrEmployeeExitUpdateErrors[keyof HrEmployeeExitUpdateErrors];
+
+export type HrEmployeeExitUpdateResponses = {
+    200: HrExit;
+};
+
+export type HrEmployeeExitUpdateResponse = HrEmployeeExitUpdateResponses[keyof HrEmployeeExitUpdateResponses];
+
+export type HrEmployeeExitStartData = {
+    body?: HrExitWrite;
+    path: {
+        employee_id: string;
+    };
+    query?: never;
+    url: '/api/v1/hr/employees/{employee_id}/exit';
+};
+
+export type HrEmployeeExitStartErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type HrEmployeeExitStartError = HrEmployeeExitStartErrors[keyof HrEmployeeExitStartErrors];
+
+export type HrEmployeeExitStartResponses = {
+    201: HrExit;
+};
+
+export type HrEmployeeExitStartResponse = HrEmployeeExitStartResponses[keyof HrEmployeeExitStartResponses];
+
+export type HrEmployeeExitCancelData = {
+    body?: never;
+    path: {
+        employee_id: string;
+    };
+    query?: never;
+    url: '/api/v1/hr/employees/{employee_id}/exit/cancel';
+};
+
+export type HrEmployeeExitCancelErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type HrEmployeeExitCancelError = HrEmployeeExitCancelErrors[keyof HrEmployeeExitCancelErrors];
+
+export type HrEmployeeExitCancelResponses = {
+    200: HrExit;
+};
+
+export type HrEmployeeExitCancelResponse = HrEmployeeExitCancelResponses[keyof HrEmployeeExitCancelResponses];
+
 export type HrEmployeeHistoryListData = {
     body?: never;
     path: {
@@ -11559,6 +11784,65 @@ export type HrEmployeeValuesUpdateResponses = {
 };
 
 export type HrEmployeeValuesUpdateResponse = HrEmployeeValuesUpdateResponses[keyof HrEmployeeValuesUpdateResponses];
+
+export type HrExitTypesListData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/hr/exit-types';
+};
+
+export type HrExitTypesListResponses = {
+    200: Array<HrExitType>;
+};
+
+export type HrExitTypesListResponse = HrExitTypesListResponses[keyof HrExitTypesListResponses];
+
+export type HrExitTypesCreateData = {
+    body: HrExitTypeWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/hr/exit-types';
+};
+
+export type HrExitTypesCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type HrExitTypesCreateError = HrExitTypesCreateErrors[keyof HrExitTypesCreateErrors];
+
+export type HrExitTypesCreateResponses = {
+    201: HrExitType;
+};
+
+export type HrExitTypesCreateResponse = HrExitTypesCreateResponses[keyof HrExitTypesCreateResponses];
+
+export type HrExitTypesUpdateData = {
+    body?: PatchedHrExitTypePatch;
+    path: {
+        type_id: string;
+    };
+    query?: never;
+    url: '/api/v1/hr/exit-types/{type_id}';
+};
+
+export type HrExitTypesUpdateErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type HrExitTypesUpdateError = HrExitTypesUpdateErrors[keyof HrExitTypesUpdateErrors];
+
+export type HrExitTypesUpdateResponses = {
+    200: HrExitType;
+};
+
+export type HrExitTypesUpdateResponse = HrExitTypesUpdateResponses[keyof HrExitTypesUpdateResponses];
 
 export type HrFieldsListData = {
     body?: never;
@@ -14997,6 +15281,50 @@ export type PayrollMyPayslipsResponses = {
 
 export type PayrollMyPayslipsResponse = PayrollMyPayslipsResponses[keyof PayrollMyPayslipsResponses];
 
+export type PayrollMySettlementData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/payroll/me/settlement';
+};
+
+export type PayrollMySettlementErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type PayrollMySettlementError = PayrollMySettlementErrors[keyof PayrollMySettlementErrors];
+
+export type PayrollMySettlementResponses = {
+    200: PayrollFinalSettlement;
+};
+
+export type PayrollMySettlementResponse = PayrollMySettlementResponses[keyof PayrollMySettlementResponses];
+
+export type PayrollMySettlementPdfData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/payroll/me/settlement/pdf';
+};
+
+export type PayrollMySettlementPdfErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type PayrollMySettlementPdfError = PayrollMySettlementPdfErrors[keyof PayrollMySettlementPdfErrors];
+
+export type PayrollMySettlementPdfResponses = {
+    200: Blob | File;
+};
+
+export type PayrollMySettlementPdfResponse = PayrollMySettlementPdfResponses[keyof PayrollMySettlementPdfResponses];
+
 export type PayrollPaymentFileOptionsData = {
     body?: never;
     path?: never;
@@ -16530,6 +16858,445 @@ export type PayrollStatutoryUpdateResponses = {
 };
 
 export type PayrollStatutoryUpdateResponse = PayrollStatutoryUpdateResponses[keyof PayrollStatutoryUpdateResponses];
+
+export type PayrollSettlementSettingsGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/payroll/settlement-settings';
+};
+
+export type PayrollSettlementSettingsGetResponses = {
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type PayrollSettlementSettingsGetResponse = PayrollSettlementSettingsGetResponses[keyof PayrollSettlementSettingsGetResponses];
+
+export type PayrollSettlementSettingsUpdateData = {
+    body?: {
+        [key: string]: unknown;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/payroll/settlement-settings';
+};
+
+export type PayrollSettlementSettingsUpdateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type PayrollSettlementSettingsUpdateError = PayrollSettlementSettingsUpdateErrors[keyof PayrollSettlementSettingsUpdateErrors];
+
+export type PayrollSettlementSettingsUpdateResponses = {
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type PayrollSettlementSettingsUpdateResponse = PayrollSettlementSettingsUpdateResponses[keyof PayrollSettlementSettingsUpdateResponses];
+
+export type PayrollSettlementsListData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/payroll/settlements';
+};
+
+export type PayrollSettlementsListResponses = {
+    200: Array<PayrollFinalSettlement>;
+};
+
+export type PayrollSettlementsListResponse = PayrollSettlementsListResponses[keyof PayrollSettlementsListResponses];
+
+export type PayrollSettlementsCreateData = {
+    body: PayrollSettlementCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/payroll/settlements';
+};
+
+export type PayrollSettlementsCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * OWN_SETTLEMENT
+     */
+    403: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollSettlementsCreateError = PayrollSettlementsCreateErrors[keyof PayrollSettlementsCreateErrors];
+
+export type PayrollSettlementsCreateResponses = {
+    201: PayrollFinalSettlement;
+};
+
+export type PayrollSettlementsCreateResponse = PayrollSettlementsCreateResponses[keyof PayrollSettlementsCreateResponses];
+
+export type PayrollSettlementsGetData = {
+    body?: never;
+    path: {
+        settlement_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/settlements/{settlement_id}';
+};
+
+export type PayrollSettlementsGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type PayrollSettlementsGetError = PayrollSettlementsGetErrors[keyof PayrollSettlementsGetErrors];
+
+export type PayrollSettlementsGetResponses = {
+    200: PayrollFinalSettlement;
+};
+
+export type PayrollSettlementsGetResponse = PayrollSettlementsGetResponses[keyof PayrollSettlementsGetResponses];
+
+export type PayrollSettlementsApproveData = {
+    body?: PayrollSettlementNote;
+    path: {
+        settlement_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/settlements/{settlement_id}/approve';
+};
+
+export type PayrollSettlementsApproveErrors = {
+    /**
+     * OWN_SETTLEMENT
+     */
+    403: ErrorResponse;
+    /**
+     * SAME_PERSON or STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollSettlementsApproveError = PayrollSettlementsApproveErrors[keyof PayrollSettlementsApproveErrors];
+
+export type PayrollSettlementsApproveResponses = {
+    200: PayrollFinalSettlement;
+};
+
+export type PayrollSettlementsApproveResponse = PayrollSettlementsApproveResponses[keyof PayrollSettlementsApproveResponses];
+
+export type PayrollSettlementsCalculateData = {
+    body?: never;
+    path: {
+        settlement_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/settlements/{settlement_id}/calculate';
+};
+
+export type PayrollSettlementsCalculateErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollSettlementsCalculateError = PayrollSettlementsCalculateErrors[keyof PayrollSettlementsCalculateErrors];
+
+export type PayrollSettlementsCalculateResponses = {
+    200: PayrollFinalSettlement;
+};
+
+export type PayrollSettlementsCalculateResponse = PayrollSettlementsCalculateResponses[keyof PayrollSettlementsCalculateResponses];
+
+export type PayrollSettlementsCancelData = {
+    body?: never;
+    path: {
+        settlement_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/settlements/{settlement_id}/cancel';
+};
+
+export type PayrollSettlementsCancelErrors = {
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollSettlementsCancelError = PayrollSettlementsCancelErrors[keyof PayrollSettlementsCancelErrors];
+
+export type PayrollSettlementsCancelResponses = {
+    200: PayrollFinalSettlement;
+};
+
+export type PayrollSettlementsCancelResponse = PayrollSettlementsCancelResponses[keyof PayrollSettlementsCancelResponses];
+
+export type PayrollSettlementsManualAddData = {
+    body?: {
+        [key: string]: unknown;
+    };
+    path: {
+        settlement_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/settlements/{settlement_id}/manual';
+};
+
+export type PayrollSettlementsManualAddErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type PayrollSettlementsManualAddError = PayrollSettlementsManualAddErrors[keyof PayrollSettlementsManualAddErrors];
+
+export type PayrollSettlementsManualAddResponses = {
+    200: PayrollFinalSettlement;
+};
+
+export type PayrollSettlementsManualAddResponse = PayrollSettlementsManualAddResponses[keyof PayrollSettlementsManualAddResponses];
+
+export type PayrollSettlementsManualRemoveData = {
+    body?: never;
+    path: {
+        line_id: string;
+        settlement_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/settlements/{settlement_id}/manual/{line_id}';
+};
+
+export type PayrollSettlementsManualRemoveErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type PayrollSettlementsManualRemoveError = PayrollSettlementsManualRemoveErrors[keyof PayrollSettlementsManualRemoveErrors];
+
+export type PayrollSettlementsManualRemoveResponses = {
+    200: PayrollFinalSettlement;
+};
+
+export type PayrollSettlementsManualRemoveResponse = PayrollSettlementsManualRemoveResponses[keyof PayrollSettlementsManualRemoveResponses];
+
+export type PayrollSettlementsNoticeWaiverData = {
+    body: PayrollSettlementWaiver;
+    path: {
+        settlement_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/settlements/{settlement_id}/notice-waiver';
+};
+
+export type PayrollSettlementsNoticeWaiverErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type PayrollSettlementsNoticeWaiverError = PayrollSettlementsNoticeWaiverErrors[keyof PayrollSettlementsNoticeWaiverErrors];
+
+export type PayrollSettlementsNoticeWaiverResponses = {
+    200: PayrollFinalSettlement;
+};
+
+export type PayrollSettlementsNoticeWaiverResponse = PayrollSettlementsNoticeWaiverResponses[keyof PayrollSettlementsNoticeWaiverResponses];
+
+export type PayrollSettlementsPayData = {
+    body: PayrollSettlementPaid;
+    path: {
+        settlement_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/settlements/{settlement_id}/pay';
+};
+
+export type PayrollSettlementsPayErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollSettlementsPayError = PayrollSettlementsPayErrors[keyof PayrollSettlementsPayErrors];
+
+export type PayrollSettlementsPayResponses = {
+    200: PayrollFinalSettlement;
+};
+
+export type PayrollSettlementsPayResponse = PayrollSettlementsPayResponses[keyof PayrollSettlementsPayResponses];
+
+export type PayrollSettlementPaymentFilesListData = {
+    body?: never;
+    path: {
+        settlement_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/settlements/{settlement_id}/payment-files';
+};
+
+export type PayrollSettlementPaymentFilesListResponses = {
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type PayrollSettlementPaymentFilesListResponse = PayrollSettlementPaymentFilesListResponses[keyof PayrollSettlementPaymentFilesListResponses];
+
+export type PayrollSettlementPaymentFilesCreateData = {
+    body: PayrollSettlementPaymentFileRequest;
+    path: {
+        settlement_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/settlements/{settlement_id}/payment-files';
+};
+
+export type PayrollSettlementPaymentFilesCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type PayrollSettlementPaymentFilesCreateError = PayrollSettlementPaymentFilesCreateErrors[keyof PayrollSettlementPaymentFilesCreateErrors];
+
+export type PayrollSettlementPaymentFilesCreateResponses = {
+    201: {
+        [key: string]: unknown;
+    };
+};
+
+export type PayrollSettlementPaymentFilesCreateResponse = PayrollSettlementPaymentFilesCreateResponses[keyof PayrollSettlementPaymentFilesCreateResponses];
+
+export type PayrollSettlementPaymentFileDownloadData = {
+    body?: never;
+    path: {
+        export_id: string;
+        settlement_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/settlements/{settlement_id}/payment-files/{export_id}/download';
+};
+
+export type PayrollSettlementPaymentFileDownloadErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type PayrollSettlementPaymentFileDownloadError = PayrollSettlementPaymentFileDownloadErrors[keyof PayrollSettlementPaymentFileDownloadErrors];
+
+export type PayrollSettlementPaymentFileDownloadResponses = {
+    200: Blob | File;
+};
+
+export type PayrollSettlementPaymentFileDownloadResponse = PayrollSettlementPaymentFileDownloadResponses[keyof PayrollSettlementPaymentFileDownloadResponses];
+
+export type PayrollSettlementsPdfData = {
+    body?: never;
+    path: {
+        settlement_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/settlements/{settlement_id}/pdf';
+};
+
+export type PayrollSettlementsPdfErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type PayrollSettlementsPdfError = PayrollSettlementsPdfErrors[keyof PayrollSettlementsPdfErrors];
+
+export type PayrollSettlementsPdfResponses = {
+    200: Blob | File;
+};
+
+export type PayrollSettlementsPdfResponse = PayrollSettlementsPdfResponses[keyof PayrollSettlementsPdfResponses];
+
+export type PayrollSettlementsRejectData = {
+    body?: PayrollSettlementNote;
+    path: {
+        settlement_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/settlements/{settlement_id}/reject';
+};
+
+export type PayrollSettlementsRejectErrors = {
+    /**
+     * SAME_PERSON or STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollSettlementsRejectError = PayrollSettlementsRejectErrors[keyof PayrollSettlementsRejectErrors];
+
+export type PayrollSettlementsRejectResponses = {
+    200: PayrollFinalSettlement;
+};
+
+export type PayrollSettlementsRejectResponse = PayrollSettlementsRejectResponses[keyof PayrollSettlementsRejectResponses];
+
+export type PayrollSettlementsSubmitData = {
+    body?: never;
+    path: {
+        settlement_id: string;
+    };
+    query?: never;
+    url: '/api/v1/payroll/settlements/{settlement_id}/submit';
+};
+
+export type PayrollSettlementsSubmitErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type PayrollSettlementsSubmitError = PayrollSettlementsSubmitErrors[keyof PayrollSettlementsSubmitErrors];
+
+export type PayrollSettlementsSubmitResponses = {
+    200: PayrollFinalSettlement;
+};
+
+export type PayrollSettlementsSubmitResponse = PayrollSettlementsSubmitResponses[keyof PayrollSettlementsSubmitResponses];
 
 export type PayrollStructuresListData = {
     body?: never;

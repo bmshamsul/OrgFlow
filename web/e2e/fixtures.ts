@@ -376,3 +376,32 @@ export function seedVeryLateDay(email: string, day: string): string {
     encoding: "utf8",
   });
 }
+
+/**
+ * A person who is about to leave, written directly: an active employee with a salary (the first
+ * active structure) and a laptop on loan, no sign-in account and nobody reporting to them. The
+ * screens would need a second person for the salary and several steps for the laptop; the journey
+ * is about the exit and the final settlement. Returns ``{id, name, code}``.
+ */
+export function seedLeaver(suffix: string): { id: string; name: string; code: string } {
+  const code = [
+    "import os, json, datetime as dt",
+    "from orgflow.modules.people.interface import create_employee, employees",
+    "from orgflow.modules.payroll.models import EmployeeSalary, SalaryStructure",
+    "from orgflow.modules.hr.models import EmployeeEquipment",
+    "base = next(e for e in employees() if e.department_id and e.branch_id)",
+    "person = create_employee({'first_name': 'Leaver', 'last_name': os.environ['E2E_SUFFIX'], 'job_title': 'Analyst', 'department_id': base.department_id, 'branch_id': base.branch_id, 'joined_on': '2020-01-01'})",
+    "structure = SalaryStructure.objects.filter(is_active=True).order_by('created_at').first()",
+    "EmployeeSalary.objects.create(employee=person, structure=structure, basic='30000.00', effective_from=dt.date(2020, 1, 1))",
+    "EmployeeEquipment.objects.create(employee=person, kind='laptop', make_model='Dell Latitude 5440', serial_or_tag='LV-' + os.environ['E2E_SUFFIX'], issued_on=dt.date(2020, 1, 2), condition='good')",
+    "print('LEAVER=' + json.dumps({'id': str(person.pk), 'name': person.full_name, 'code': person.employee_code}))",
+  ].join("\n");
+  const out = execFileSync("uv", ["run", "python", "manage.py", "shell", "-v0", "-c", code], {
+    cwd: path.resolve(process.cwd(), "../backend"),
+    env: { ...process.env, ORGFLOW_DB_USER: "orgflow_app", E2E_SUFFIX: suffix },
+    encoding: "utf8",
+  });
+  const match = /LEAVER=(\{.*\})/.exec(out);
+  if (!match?.[1]) throw new Error(`no leaver in: ${out}`);
+  return JSON.parse(match[1]) as { id: string; name: string; code: string };
+}

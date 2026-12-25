@@ -265,10 +265,13 @@ function ReturnSheet({
 export function EmployeeEquipment({
   employeeId,
   canManage,
+  canAdd = canManage,
   notify,
 }: {
   employeeId: string | null;
   canManage: boolean;
+  /** Recording new equipment (a person who has left can still hand equipment back). */
+  canAdd?: boolean;
   notify: (message: string) => void;
 }) {
   const loaded = useLoad(() => loadEquipment(employeeId), employeeId ?? "me");
@@ -277,7 +280,7 @@ export function EmployeeEquipment({
   const manage = canManage && employeeId !== null;
   return (
     <View style={styles.stack} testID="hr-equipment">
-      {manage ? (
+      {manage && canAdd ? (
         <Button
           label={t("hrEvAddEquipment")}
           icon={Plus}

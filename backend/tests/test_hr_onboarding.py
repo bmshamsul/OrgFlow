@@ -304,7 +304,8 @@ def test_checklists_are_listed_and_started_over_http(hw: HrWorld) -> None:
     listing = client.get(url).json()
     assert len(listing) == 1 and listing[0]["tasks"][0]["assignee"]["display_name"] == "Carol"
     templates = client.get(f"{V}hr/onboarding/templates").json()
-    assert [t["name"] for t in templates] == ["Sales"]
+    # The seeded "Offboarding" template is there too (delivery B).
+    assert [t["name"] for t in templates] == ["Offboarding", "Sales"]
 
 
 def test_only_org_wide_configuration_rights_edit_templates(hw: HrWorld) -> None:

@@ -1,6 +1,6 @@
 from django.urls import path
 
-from orgflow.modules.payroll import api, api_payment
+from orgflow.modules.payroll import api, api_payment, api_settlement
 
 urlpatterns = [
     path("payroll/components", api.ComponentListView.as_view(), name="payroll-components"),
@@ -29,6 +29,91 @@ urlpatterns = [
         "payroll/settings/attendance-effects",
         api.AttendanceEffectsView.as_view(),
         name="payroll-settings-attendance-effects",
+    ),
+    path(
+        "payroll/settlement-settings",
+        api_settlement.SettlementSettingsView.as_view(),
+        name="payroll-settlement-settings",
+    ),
+    path(
+        "payroll/settlements",
+        api_settlement.SettlementListView.as_view(),
+        name="payroll-settlements",
+    ),
+    path(
+        "payroll/settlements/<str:settlement_id>",
+        api_settlement.SettlementDetailView.as_view(),
+        name="payroll-settlement",
+    ),
+    path(
+        "payroll/settlements/<str:settlement_id>/calculate",
+        api_settlement.SettlementCalculateView.as_view(),
+        name="payroll-settlement-calculate",
+    ),
+    path(
+        "payroll/settlements/<str:settlement_id>/manual",
+        api_settlement.SettlementManualView.as_view(),
+        name="payroll-settlement-manual",
+    ),
+    path(
+        "payroll/settlements/<str:settlement_id>/manual/<str:line_id>",
+        api_settlement.SettlementManualDetailView.as_view(),
+        name="payroll-settlement-manual-line",
+    ),
+    path(
+        "payroll/settlements/<str:settlement_id>/notice-waiver",
+        api_settlement.SettlementNoticeWaiverView.as_view(),
+        name="payroll-settlement-notice-waiver",
+    ),
+    path(
+        "payroll/settlements/<str:settlement_id>/submit",
+        api_settlement.SettlementSubmitView.as_view(),
+        name="payroll-settlement-submit",
+    ),
+    path(
+        "payroll/settlements/<str:settlement_id>/approve",
+        api_settlement.SettlementApproveView.as_view(),
+        name="payroll-settlement-approve",
+    ),
+    path(
+        "payroll/settlements/<str:settlement_id>/reject",
+        api_settlement.SettlementRejectView.as_view(),
+        name="payroll-settlement-reject",
+    ),
+    path(
+        "payroll/settlements/<str:settlement_id>/cancel",
+        api_settlement.SettlementCancelView.as_view(),
+        name="payroll-settlement-cancel",
+    ),
+    path(
+        "payroll/settlements/<str:settlement_id>/pay",
+        api_settlement.SettlementPayView.as_view(),
+        name="payroll-settlement-pay",
+    ),
+    path(
+        "payroll/settlements/<str:settlement_id>/pdf",
+        api_settlement.SettlementPdfView.as_view(),
+        name="payroll-settlement-pdf",
+    ),
+    path(
+        "payroll/settlements/<str:settlement_id>/payment-files",
+        api_settlement.SettlementPaymentFilesView.as_view(),
+        name="payroll-settlement-payment-files",
+    ),
+    path(
+        "payroll/settlements/<str:settlement_id>/payment-files/<str:export_id>/download",
+        api_settlement.SettlementPaymentFileDownloadView.as_view(),
+        name="payroll-settlement-payment-file-download",
+    ),
+    path(
+        "payroll/me/settlement",
+        api_settlement.MySettlementView.as_view(),
+        name="payroll-my-settlement",
+    ),
+    path(
+        "payroll/me/settlement/pdf",
+        api_settlement.MySettlementPdfView.as_view(),
+        name="payroll-my-settlement-pdf",
     ),
     path("payroll/tax-years", api.TaxYearListView.as_view(), name="payroll-tax-years"),
     path(

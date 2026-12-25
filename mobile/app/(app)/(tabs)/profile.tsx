@@ -381,6 +381,15 @@ export default function Profile() {
                 testID="open-payroll-salary-changes"
               />
             ) : null}
+            {payroll.settlements ? (
+              <ListRow
+                icon={Wallet}
+                title={t("stlEntry")}
+                subtitle={t("stlEntryHint")}
+                onPress={() => router.push("/payroll/settlements")}
+                testID="open-payroll-settlements"
+              />
+            ) : null}
             {payroll.imports ? (
               <ListRow
                 icon={FileSpreadsheet}

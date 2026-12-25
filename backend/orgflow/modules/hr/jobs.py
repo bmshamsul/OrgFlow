@@ -2,7 +2,7 @@
 
 import datetime as dt
 
-from orgflow.modules.hr import reminders
+from orgflow.modules.hr import exits, reminders
 from orgflow.modules.jobs.interface import periodic, task
 
 
@@ -18,3 +18,10 @@ def onboarding_reminders() -> int:
 def document_expiry_reminders() -> int:
     """Documents that expire within 30 days, and within 7 days."""
     return reminders.remind_document_expiry()
+
+
+@periodic(every=dt.timedelta(hours=1))
+@task("hr.exits_run_due", module="hr", feature="hr.exits", max_attempts=1)
+def exits_run_due() -> dict[str, int]:
+    """End employment on the last working day and deactivate the accounts the day after."""
+    return exits.run_due()

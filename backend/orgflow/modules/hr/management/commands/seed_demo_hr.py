@@ -112,7 +112,7 @@ class Command(BaseCommand):
             raise CommandError("seed_demo_hr runs only when ORGFLOW_ENV is development or test.")
         if (
             HrDocumentType.objects.exists()
-            or OnboardingTemplate.objects.exists()
+            or OnboardingTemplate.objects.filter(purpose="onboarding").exists()
             or HrFieldValue.objects.exists()
         ):
             raise CommandError("HR demo data already exists.")

@@ -16,6 +16,13 @@ and imports. This is the same pattern as the approvals availability providers.
   leave_type_id, year)`` says how many days each person can still give, and ``record(deductions)``
   writes them (idempotent per ``ref``) and returns the employees whose balance no longer covers
   the days (nothing is recorded then). Payroll asks at calculation and records at finalize.
+* leave balance source (final settlement, leave encashment): a ``LeaveBalanceSource`` of three
+  functions. ``types()`` lists the paid leave types, ``balances(employee_id, as_of)`` gives each
+  type's remaining days and ``encash(items)`` writes the days taken out of the balance
+  (idempotent per ``ref``).
+* advance source (final settlement, outstanding advances): an ``AdvanceSource`` with
+  ``outstanding(employee_id)`` (what the person still owes) and ``recover(items)``, which books
+  the amounts as repaid (idempotent per ``ref``). Payroll never imports Finance (DR-31).
 """
 
 import datetime as dt
@@ -57,6 +64,55 @@ class LeaveDeductionSource:
 
 
 @dataclass(frozen=True)
+class LeaveBalance:
+    leave_type_id: uuid.UUID
+    name: str
+    days: Decimal
+
+
+@dataclass(frozen=True)
+class LeaveEncashment:
+    employee_id: uuid.UUID
+    leave_type_id: uuid.UUID
+    days: Decimal
+    year: int
+    ref: str
+    note: str
+
+
+@dataclass(frozen=True)
+class LeaveBalanceSource:
+    types: Callable[[], list[tuple[uuid.UUID, str]]]
+    balances: Callable[[uuid.UUID, dt.date], list[LeaveBalance]]
+    encash: Callable[[Sequence[LeaveEncashment]], None]
+
+
+@dataclass(frozen=True)
+class AdvanceBalance:
+    advance_id: uuid.UUID
+    number: str
+    purpose: str
+    outstanding: Decimal
+    currency: str
+
+
+@dataclass(frozen=True)
+class AdvanceRecovery:
+    advance_id: uuid.UUID
+    amount: Decimal
+    ref: str
+    date: dt.date
+    note: str
+    by_user_id: uuid.UUID
+
+
+@dataclass(frozen=True)
+class AdvanceSource:
+    outstanding: Callable[[uuid.UUID], list[AdvanceBalance]]
+    recover: Callable[[Sequence[AdvanceRecovery]], None]
+
+
+@dataclass(frozen=True)
 class _Registered:
     module: str
     feature: str | None
@@ -67,6 +123,8 @@ _attendance: dict[str, _Registered] = {}
 _unpaid_leave: dict[str, _Registered] = {}
 _holidays: dict[str, _Registered] = {}
 _leave_deduction: dict[str, _Registered] = {}
+_leave_balance: dict[str, _Registered] = {}
+_advances: dict[str, _Registered] = {}
 
 
 def _register(
@@ -101,6 +159,18 @@ def register_leave_deduction_provider(
 ) -> None:
     """One per module. Asked only while the module (and feature) is enabled."""
     _register(_leave_deduction, module, source, feature)
+
+
+def register_leave_balance_provider(
+    module: str, source: LeaveBalanceSource, *, feature: str | None = None
+) -> None:
+    _register(_leave_balance, module, source, feature)
+
+
+def register_advance_provider(
+    module: str, source: AdvanceSource, *, feature: str | None = None
+) -> None:
+    _register(_advances, module, source, feature)
 
 
 def _enabled(entry: _Registered) -> bool:
@@ -213,3 +283,71 @@ def record_leave_deductions(deductions: Sequence[LeaveDeduction]) -> list[uuid.U
     if source is None:
         return None
     return list(source.record(deductions))
+
+
+# --- final settlement: leave balances and advances ---------------------------------------------
+
+
+def _first(store: dict[str, _Registered]) -> Any:
+    for entry in _each(store):
+        return entry.provider
+    return None
+
+
+def leave_balance_available() -> bool:
+    return _first(_leave_balance) is not None
+
+
+def encashable_leave_types() -> list[dict[str, Any]]:
+    source: LeaveBalanceSource | None = _first(_leave_balance)
+    if source is None:
+        return []
+    try:
+        return [{"id": type_id, "name": name} for type_id, name in source.types()]
+    except Exception:
+        logger.exception("payroll leave balance source failed")
+        return []
+
+
+def leave_balances(employee_id: uuid.UUID, as_of: dt.date) -> list[LeaveBalance] | None:
+    """The remaining days per leave type on ``as_of``, or ``None`` when no source can answer."""
+    source: LeaveBalanceSource | None = _first(_leave_balance)
+    if source is None:
+        return None
+    try:
+        return list(source.balances(employee_id, as_of))
+    except Exception:
+        logger.exception("payroll leave balance source failed")
+        return None
+
+
+def encash_leave(items: Sequence[LeaveEncashment]) -> bool:
+    """Write the encashed days. Not caught: a failure must stop the payment that asked."""
+    source: LeaveBalanceSource | None = _first(_leave_balance)
+    if source is None:
+        return False
+    source.encash(items)
+    return True
+
+
+def advances_available() -> bool:
+    return _first(_advances) is not None
+
+
+def outstanding_advances(employee_id: uuid.UUID) -> list[AdvanceBalance] | None:
+    source: AdvanceSource | None = _first(_advances)
+    if source is None:
+        return None
+    try:
+        return list(source.outstanding(employee_id))
+    except Exception:
+        logger.exception("payroll advance source failed")
+        return None
+
+
+def recover_advances(items: Sequence[AdvanceRecovery]) -> bool:
+    source: AdvanceSource | None = _first(_advances)
+    if source is None:
+        return False
+    source.recover(items)
+    return True

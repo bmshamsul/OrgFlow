@@ -1,4 +1,9 @@
-import { payrollRunPaymentFilesCreate } from "@orgflow/api-client";
+import {
+  payrollRunPaymentFilesCreate,
+  payrollSettlementPaymentFilesCreate,
+  payrollSettlementPaymentFilesList,
+} from "@orgflow/api-client";
+import { useQuery } from "@tanstack/react-query";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Download, FileSpreadsheet } from "lucide-react";
 import { useState, type FormEvent } from "react";
@@ -66,10 +71,28 @@ function Summary({ made }: { made: PaymentExport }) {
 }
 
 /** Finalized run: make the bank or wallet file, see who was left out, download it again later. */
-export function PaymentFilesSection({ runId }: { runId: string }) {
+export function PaymentFilesSection({
+  runId,
+  settlementId,
+}: {
+  runId?: string;
+  /** A final settlement instead of a run: the same layouts, one person. */
+  settlementId?: string;
+}) {
   const queryClient = useQueryClient();
   const layouts = usePaymentLayouts(true, false);
-  const earlier = useRunPaymentFiles(runId, true);
+  const ownerId = settlementId ?? runId ?? "";
+  const runFiles = useRunPaymentFiles(ownerId, !settlementId);
+  const settlementFiles = useQuery({
+    enabled: Boolean(settlementId),
+    queryKey: ["payroll", "payment-files", "settlement", settlementId],
+    queryFn: () =>
+      call(payrollSettlementPaymentFilesList({ path: { settlement_id: settlementId ?? "" } })).then(
+        (rows) => rows as unknown as PaymentExport[],
+      ),
+    retry: false,
+  });
+  const earlier = settlementId ? settlementFiles : runFiles;
   const [layoutId, setLayoutId] = useState("");
   const [made, setMade] = useState<PaymentExport | null>(null);
   const [failed, setFailed] = useState(false);
@@ -77,16 +100,30 @@ export function PaymentFilesSection({ runId }: { runId: string }) {
   const chosen = layoutId || rows[0]?.id || "";
   const create = useMutation({
     mutationFn: () =>
-      call(payrollRunPaymentFilesCreate({ path: { run_id: runId }, body: { layout_id: chosen } })),
+      settlementId
+        ? call(
+            payrollSettlementPaymentFilesCreate({
+              path: { settlement_id: settlementId },
+              body: { layout_id: chosen },
+            }),
+          )
+        : call(
+            payrollRunPaymentFilesCreate({
+              path: { run_id: runId ?? "" },
+              body: { layout_id: chosen },
+            }),
+          ),
     onSuccess: (result) => {
       setMade(result as unknown as PaymentExport);
-      void queryClient.invalidateQueries({ queryKey: ["payroll", "payment-files", runId] });
+      void queryClient.invalidateQueries({ queryKey: ["payroll", "payment-files"] });
     },
   });
   const download = (file: PaymentExport) => {
     setFailed(false);
     downloadFrom(
-      `/api/v1/payroll/runs/${runId}/payment-files/${file.id}/download`,
+      settlementId
+        ? `/api/v1/payroll/settlements/${settlementId}/payment-files/${file.id}/download`
+        : `/api/v1/payroll/runs/${runId}/payment-files/${file.id}/download`,
       file.filename,
     ).catch(() => setFailed(true));
   };

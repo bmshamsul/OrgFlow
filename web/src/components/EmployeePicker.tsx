@@ -30,6 +30,7 @@ export function EmployeePicker({
   placeholder,
   clearable = true,
   groups,
+  includeInactive = false,
 }: {
   label: string;
   value: PersonRef | null;
@@ -41,6 +42,8 @@ export function EmployeePicker({
   placeholder?: string;
   clearable?: boolean;
   groups?: SuggestionGroup[];
+  /** Also offer people who have left (a final settlement is prepared after employment ends). */
+  includeInactive?: boolean;
 }) {
   const [text, setText] = useState("");
   const [debounced, setDebounced] = useState("");
@@ -50,8 +53,17 @@ export function EmployeePicker({
     return () => window.clearTimeout(timer);
   }, [text]);
   const results = useQuery({
-    queryKey: ["employee-picker", debounced],
-    queryFn: () => call(employeesList({ query: { q: debounced || undefined, page_size: 10 } })),
+    queryKey: ["employee-picker", debounced, includeInactive],
+    queryFn: () =>
+      call(
+        employeesList({
+          query: {
+            q: debounced || undefined,
+            page_size: 10,
+            ...(includeInactive ? { status: "all" } : {}),
+          },
+        }),
+      ),
     staleTime: 15_000,
     enabled: wanted,
   });

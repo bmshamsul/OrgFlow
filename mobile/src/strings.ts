@@ -5,6 +5,7 @@ import { commEn } from "./strings.comm";
 import { overviewEn } from "./strings.overview";
 import { reportsEn } from "./strings.reports";
 import { financeEn } from "./strings.finance";
+import { offboardingEn } from "./strings.offboarding";
 import { salesEn } from "./strings.sales";
 import { viewerEn } from "./strings.viewer";
 import { hrEn } from "./strings.hr";
@@ -297,6 +298,7 @@ const en = {
   ...payfileEn,
   ...workEn,
   ...financeEn,
+  ...offboardingEn,
   ...salesEn,
   ...commEn,
   ...viewerEn,

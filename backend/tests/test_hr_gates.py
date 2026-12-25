@@ -104,6 +104,7 @@ def test_the_permission_metadata_is_as_designed(hw: HrWorld) -> None:
         "hr.history.manage",
         "hr.onboarding.view",
         "hr.onboarding.manage",
+        "hr.exit.manage",
     }
 
 
@@ -117,7 +118,13 @@ def test_hr_depends_on_people_and_consumes_the_platform_services() -> None:
         "hr.field_file",
         "hr.onboarding_evidence",
     }
-    assert [f.key for f in manifest.features] == ["profiles", "documents", "history", "onboarding"]
+    assert [f.key for f in manifest.features] == [
+        "profiles",
+        "documents",
+        "history",
+        "onboarding",
+        "exits",
+    ]
 
 
 def test_the_demo_company_gets_hr_access_levels_and_data(tmp_path: Path) -> None:

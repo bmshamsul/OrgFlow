@@ -345,6 +345,7 @@ export const hrEn = {
   "hrEvTaskKind.equipment": "Equipment is recorded",
   "hrEvTaskKind.account": "The employee has a sign-in account",
   "hrEvTaskKind.document": "A document is uploaded",
+  "hrEvTaskKind.settlement": "The final settlement is approved",
   hrEvTaskKind: "What finishes the task",
   hrEvTaskEquipmentKind: "Kind of equipment",
   hrEvTaskEquipmentAny: "Any equipment",
