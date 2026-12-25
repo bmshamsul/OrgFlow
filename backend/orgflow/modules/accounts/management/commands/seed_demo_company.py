@@ -412,6 +412,7 @@ class Command(BaseCommand):
             "seed_demo_documents",
             "seed_demo_calendar",
             "seed_demo_recruitment",
+            "seed_demo_performance",
         ):
             if command in get_commands():
                 call_command(command, stdout=self.stdout)

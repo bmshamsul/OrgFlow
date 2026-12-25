@@ -399,6 +399,13 @@ export type ApprovalWorkflowWrite = {
  */
 export type ApproverRuleEnum = 'user' | 'role' | 'line_manager' | 'department_head' | 'branch_head';
 
+export type AssignedReviewPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<PerformanceObject>;
+};
+
 export type AttachedFile = {
     id: string;
     name: string;
@@ -2653,6 +2660,13 @@ export type MonthCount = {
     count: number;
 };
 
+export type MyReviewPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<PerformanceObject>;
+};
+
 export type NamedCount = {
     id: string | null;
     name: string;
@@ -3249,6 +3263,10 @@ export type PatchedPayrollTaxYearWrite = {
     exemptions?: Array<{
         [key: string]: unknown;
     }>;
+};
+
+export type PatchedPerformanceWrite = {
+    note?: string;
 };
 
 export type PatchedProjectMemberWrite = {
@@ -4238,6 +4256,14 @@ export type PayrollVestingStep = {
     percent: string;
 };
 
+export type PerformanceObject = {
+    id?: string;
+};
+
+export type PerformanceWrite = {
+    note?: string;
+};
+
 export type Permission = {
     code: string;
     module: string;
@@ -4740,6 +4766,20 @@ export type ResetRequest = {
  * * `tentative` - tentative
  */
 export type ResponseEnum = 'accepted' | 'declined' | 'tentative';
+
+export type ReviewCyclePage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<PerformanceObject>;
+};
+
+export type ReviewPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<PerformanceObject>;
+};
 
 export type Revoked = {
     revoked_sessions: number;
@@ -17797,6 +17837,555 @@ export type PayrollTaxYearsUpdateResponses = {
 };
 
 export type PayrollTaxYearsUpdateResponse = PayrollTaxYearsUpdateResponses[keyof PayrollTaxYearsUpdateResponses];
+
+export type PerformanceCyclesListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+        /**
+         * draft, open or closed
+         */
+        status?: string;
+    };
+    url: '/api/v1/performance/cycles';
+};
+
+export type PerformanceCyclesListResponses = {
+    200: ReviewCyclePage;
+};
+
+export type PerformanceCyclesListResponse = PerformanceCyclesListResponses[keyof PerformanceCyclesListResponses];
+
+export type PerformanceCyclesCreateData = {
+    body?: PerformanceWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/performance/cycles';
+};
+
+export type PerformanceCyclesCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type PerformanceCyclesCreateError = PerformanceCyclesCreateErrors[keyof PerformanceCyclesCreateErrors];
+
+export type PerformanceCyclesCreateResponses = {
+    201: PerformanceObject;
+};
+
+export type PerformanceCyclesCreateResponse = PerformanceCyclesCreateResponses[keyof PerformanceCyclesCreateResponses];
+
+export type PerformanceCyclesDeleteData = {
+    body?: never;
+    path: {
+        cycle_id: string;
+    };
+    query?: never;
+    url: '/api/v1/performance/cycles/{cycle_id}';
+};
+
+export type PerformanceCyclesDeleteErrors = {
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type PerformanceCyclesDeleteError = PerformanceCyclesDeleteErrors[keyof PerformanceCyclesDeleteErrors];
+
+export type PerformanceCyclesDeleteResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type PerformanceCyclesDeleteResponse = PerformanceCyclesDeleteResponses[keyof PerformanceCyclesDeleteResponses];
+
+export type PerformanceCyclesGetData = {
+    body?: never;
+    path: {
+        cycle_id: string;
+    };
+    query?: never;
+    url: '/api/v1/performance/cycles/{cycle_id}';
+};
+
+export type PerformanceCyclesGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type PerformanceCyclesGetError = PerformanceCyclesGetErrors[keyof PerformanceCyclesGetErrors];
+
+export type PerformanceCyclesGetResponses = {
+    200: PerformanceObject;
+};
+
+export type PerformanceCyclesGetResponse = PerformanceCyclesGetResponses[keyof PerformanceCyclesGetResponses];
+
+export type PerformanceCyclesUpdateData = {
+    body?: PatchedPerformanceWrite;
+    path: {
+        cycle_id: string;
+    };
+    query?: never;
+    url: '/api/v1/performance/cycles/{cycle_id}';
+};
+
+export type PerformanceCyclesUpdateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type PerformanceCyclesUpdateError = PerformanceCyclesUpdateErrors[keyof PerformanceCyclesUpdateErrors];
+
+export type PerformanceCyclesUpdateResponses = {
+    200: PerformanceObject;
+};
+
+export type PerformanceCyclesUpdateResponse = PerformanceCyclesUpdateResponses[keyof PerformanceCyclesUpdateResponses];
+
+export type PerformanceCyclesCloseData = {
+    body?: never;
+    path: {
+        cycle_id: string;
+    };
+    query?: never;
+    url: '/api/v1/performance/cycles/{cycle_id}/close';
+};
+
+export type PerformanceCyclesCloseErrors = {
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type PerformanceCyclesCloseError = PerformanceCyclesCloseErrors[keyof PerformanceCyclesCloseErrors];
+
+export type PerformanceCyclesCloseResponses = {
+    200: PerformanceObject;
+};
+
+export type PerformanceCyclesCloseResponse = PerformanceCyclesCloseResponses[keyof PerformanceCyclesCloseResponses];
+
+export type PerformanceCyclesOpenData = {
+    body?: never;
+    path: {
+        cycle_id: string;
+    };
+    query?: never;
+    url: '/api/v1/performance/cycles/{cycle_id}/open';
+};
+
+export type PerformanceCyclesOpenErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type PerformanceCyclesOpenError = PerformanceCyclesOpenErrors[keyof PerformanceCyclesOpenErrors];
+
+export type PerformanceCyclesOpenResponses = {
+    200: PerformanceObject;
+};
+
+export type PerformanceCyclesOpenResponse = PerformanceCyclesOpenResponses[keyof PerformanceCyclesOpenResponses];
+
+export type PerformanceCyclesReleaseData = {
+    body?: never;
+    path: {
+        cycle_id: string;
+    };
+    query?: never;
+    url: '/api/v1/performance/cycles/{cycle_id}/release';
+};
+
+export type PerformanceCyclesReleaseErrors = {
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type PerformanceCyclesReleaseError = PerformanceCyclesReleaseErrors[keyof PerformanceCyclesReleaseErrors];
+
+export type PerformanceCyclesReleaseResponses = {
+    200: PerformanceObject;
+};
+
+export type PerformanceCyclesReleaseResponse = PerformanceCyclesReleaseResponses[keyof PerformanceCyclesReleaseResponses];
+
+export type PerformanceReviewersListData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/performance/reviewers';
+};
+
+export type PerformanceReviewersListResponses = {
+    200: PerformanceObject;
+};
+
+export type PerformanceReviewersListResponse = PerformanceReviewersListResponses[keyof PerformanceReviewersListResponses];
+
+export type PerformanceReviewsListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * A cycle id
+         */
+        cycle_id?: string;
+        /**
+         * Only reviews with no manager yet
+         */
+        needs_reviewer?: boolean;
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+        /**
+         * A review status
+         */
+        status?: string;
+    };
+    url: '/api/v1/performance/reviews';
+};
+
+export type PerformanceReviewsListErrors = {
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+};
+
+export type PerformanceReviewsListError = PerformanceReviewsListErrors[keyof PerformanceReviewsListErrors];
+
+export type PerformanceReviewsListResponses = {
+    200: ReviewPage;
+};
+
+export type PerformanceReviewsListResponse = PerformanceReviewsListResponses[keyof PerformanceReviewsListResponses];
+
+export type PerformanceReviewsGetData = {
+    body?: never;
+    path: {
+        review_id: string;
+    };
+    query?: never;
+    url: '/api/v1/performance/reviews/{review_id}';
+};
+
+export type PerformanceReviewsGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type PerformanceReviewsGetError = PerformanceReviewsGetErrors[keyof PerformanceReviewsGetErrors];
+
+export type PerformanceReviewsGetResponses = {
+    200: PerformanceObject;
+};
+
+export type PerformanceReviewsGetResponse = PerformanceReviewsGetResponses[keyof PerformanceReviewsGetResponses];
+
+export type PerformanceIncrementsListData = {
+    body?: never;
+    path: {
+        review_id: string;
+    };
+    query?: never;
+    url: '/api/v1/performance/reviews/{review_id}/increments';
+};
+
+export type PerformanceIncrementsListErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type PerformanceIncrementsListError = PerformanceIncrementsListErrors[keyof PerformanceIncrementsListErrors];
+
+export type PerformanceIncrementsListResponses = {
+    200: PerformanceObject;
+};
+
+export type PerformanceIncrementsListResponse = PerformanceIncrementsListResponses[keyof PerformanceIncrementsListResponses];
+
+export type PerformanceIncrementsProposeData = {
+    body?: PerformanceWrite;
+    path: {
+        review_id: string;
+    };
+    query?: never;
+    url: '/api/v1/performance/reviews/{review_id}/increments';
+};
+
+export type PerformanceIncrementsProposeErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type PerformanceIncrementsProposeError = PerformanceIncrementsProposeErrors[keyof PerformanceIncrementsProposeErrors];
+
+export type PerformanceIncrementsProposeResponses = {
+    202: PerformanceObject;
+};
+
+export type PerformanceIncrementsProposeResponse = PerformanceIncrementsProposeResponses[keyof PerformanceIncrementsProposeResponses];
+
+export type PerformanceReviewsReleaseData = {
+    body?: never;
+    path: {
+        review_id: string;
+    };
+    query?: never;
+    url: '/api/v1/performance/reviews/{review_id}/release';
+};
+
+export type PerformanceReviewsReleaseErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type PerformanceReviewsReleaseError = PerformanceReviewsReleaseErrors[keyof PerformanceReviewsReleaseErrors];
+
+export type PerformanceReviewsReleaseResponses = {
+    200: PerformanceObject;
+};
+
+export type PerformanceReviewsReleaseResponse = PerformanceReviewsReleaseResponses[keyof PerformanceReviewsReleaseResponses];
+
+export type PerformanceReviewsReviewerData = {
+    body?: PerformanceWrite;
+    path: {
+        review_id: string;
+    };
+    query?: never;
+    url: '/api/v1/performance/reviews/{review_id}/reviewer';
+};
+
+export type PerformanceReviewsReviewerErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type PerformanceReviewsReviewerError = PerformanceReviewsReviewerErrors[keyof PerformanceReviewsReviewerErrors];
+
+export type PerformanceReviewsReviewerResponses = {
+    200: PerformanceObject;
+};
+
+export type PerformanceReviewsReviewerResponse = PerformanceReviewsReviewerResponses[keyof PerformanceReviewsReviewerResponses];
+
+export type PerformanceReviewsSubmitData = {
+    body?: PerformanceWrite;
+    path: {
+        review_id: string;
+        step: string;
+    };
+    query?: never;
+    url: '/api/v1/performance/reviews/{review_id}/steps/{step}';
+};
+
+export type PerformanceReviewsSubmitErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type PerformanceReviewsSubmitError = PerformanceReviewsSubmitErrors[keyof PerformanceReviewsSubmitErrors];
+
+export type PerformanceReviewsSubmitResponses = {
+    200: PerformanceObject;
+};
+
+export type PerformanceReviewsSubmitResponse = PerformanceReviewsSubmitResponses[keyof PerformanceReviewsSubmitResponses];
+
+export type PerformanceReviewsDraftData = {
+    body?: PerformanceWrite;
+    path: {
+        review_id: string;
+        step: string;
+    };
+    query?: never;
+    url: '/api/v1/performance/reviews/{review_id}/steps/{step}';
+};
+
+export type PerformanceReviewsDraftErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type PerformanceReviewsDraftError = PerformanceReviewsDraftErrors[keyof PerformanceReviewsDraftErrors];
+
+export type PerformanceReviewsDraftResponses = {
+    200: PerformanceObject;
+};
+
+export type PerformanceReviewsDraftResponse = PerformanceReviewsDraftResponses[keyof PerformanceReviewsDraftResponses];
+
+export type PerformanceReviewsAssignedData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * A cycle id
+         */
+        cycle_id?: string;
+        /**
+         * Only reviews with no manager yet
+         */
+        needs_reviewer?: boolean;
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+        /**
+         * A review status
+         */
+        status?: string;
+        /**
+         * Only those waiting for me now
+         */
+        waiting?: boolean;
+    };
+    url: '/api/v1/performance/reviews/assigned';
+};
+
+export type PerformanceReviewsAssignedResponses = {
+    200: AssignedReviewPage;
+};
+
+export type PerformanceReviewsAssignedResponse = PerformanceReviewsAssignedResponses[keyof PerformanceReviewsAssignedResponses];
+
+export type PerformanceReviewsMineData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * A cycle id
+         */
+        cycle_id?: string;
+        /**
+         * Only reviews with no manager yet
+         */
+        needs_reviewer?: boolean;
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+        /**
+         * A review status
+         */
+        status?: string;
+    };
+    url: '/api/v1/performance/reviews/mine';
+};
+
+export type PerformanceReviewsMineResponses = {
+    200: MyReviewPage;
+};
+
+export type PerformanceReviewsMineResponse = PerformanceReviewsMineResponses[keyof PerformanceReviewsMineResponses];
 
 export type PermissionsListData = {
     body?: never;

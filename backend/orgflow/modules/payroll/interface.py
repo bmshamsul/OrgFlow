@@ -20,8 +20,12 @@ from orgflow.modules.payroll.providers import (
     register_leave_deduction_provider,
     register_unpaid_leave_source,
 )
+from orgflow.modules.payroll.salary_changes import change_statuses as salary_change_statuses
+from orgflow.modules.payroll.salary_changes import propose_increment as propose_salary_increment
 
 __all__ = [
+    "propose_salary_increment",
+    "salary_change_statuses",
     "AdvanceBalance",
     "AdvanceRecovery",
     "AdvanceSource",

@@ -313,3 +313,83 @@ def cancel(change_id: Any, *, user: Any, actor: Actor = SYSTEM_ACTOR) -> SalaryC
 
 def changes_queryset() -> Any:
     return SalaryChange.objects.select_related("employee", "requested_by", "decided_by")
+
+
+# --- increment proposals from other modules (Performance) ---------------------------------------
+
+
+def _money_text(raw: Any, name: str) -> Decimal:
+    try:
+        value = Decimal(str(raw))
+    except Exception:
+        raise config.bad(name, "INVALID", "Enter a number.") from None
+    if not value.is_finite():
+        raise config.bad(name, "INVALID", "Enter a number.")
+    return value
+
+
+@requires_module(MODULE, STRUCTURES)
+@transaction.atomic
+def propose_increment(
+    employee_id: Any,
+    *,
+    percent: Any = None,
+    new_basic: Any = None,
+    effective_from: Any,
+    reason: str,
+    user: Any,
+    actor: Actor = SYSTEM_ACTOR,
+) -> SalaryChange:
+    """Ask for a higher basic salary for one employee: by a percentage of the salary in force, or
+    to an amount. The structure and the overrides stay as they are. This only saves a pending
+    ``SalaryChange``; nothing changes until a second person with ``payroll.salary.approve``
+    approves it. The caller (Performance) has already checked its own permission and scope."""
+    if (percent in (None, "")) == (new_basic in (None, "")):
+        raise config.bad("percent", "INVALID", "Give either a percentage or a new basic salary.")
+    employee = find_employee(employee_id)
+    if employee is None:
+        raise NotFound("Employee not found.")
+    latest = (
+        EmployeeSalary.objects.filter(employee_id=employee.pk)
+        .select_related("structure")
+        .prefetch_related("overrides")
+        .order_by("-effective_from")
+        .first()
+    )
+    if latest is None:
+        raise config.bad("employee_id", "NO_SALARY", "This person has no salary recorded yet.")
+    if percent not in (None, ""):
+        rate = _money_text(percent, "percent")
+        if rate <= 0 or rate > 100:
+            raise config.bad("percent", "INVALID", "Use a percentage above 0 and up to 100.")
+        target = (latest.basic * (Decimal(1) + rate / Decimal(100))).quantize(
+            Decimal("0.01"), rounding="ROUND_HALF_UP"
+        )
+    else:
+        target = _money_text(new_basic, "new_basic").quantize(Decimal("0.01"))
+    if target <= latest.basic:
+        raise config.bad("new_basic", "INVALID", "An increment must raise the basic salary.")
+    data: dict[str, Any] = {
+        "structure_id": str(latest.structure_id),
+        "basic": format(target, "f"),
+        "effective_from": effective_from,
+        "reason": reason,
+        "overrides": [
+            {
+                "component_id": str(o.component_id),
+                **({"amount": _text(o.amount)} if o.amount is not None else {}),
+                **({"percent": _text(o.percent)} if o.percent is not None else {}),
+            }
+            for o in latest.overrides.all()
+        ],
+    }
+    return request_change(employee.pk, data, user=user, actor=actor)
+
+
+def change_statuses(change_ids: Any) -> dict[str, str]:
+    """The status (pending, approved, rejected, cancelled) of salary changes by id."""
+    ids = [str(raw) for raw in change_ids]
+    return {
+        str(pk): status
+        for pk, status in SalaryChange.objects.filter(pk__in=ids).values_list("pk", "status")
+    }

@@ -3622,6 +3622,53 @@ def _recruitment_specs() -> dict[tuple[str, str], Spec]:
 MATRIX.update(_recruitment_specs())
 
 
+PERFORMANCE = (
+    "covered by test_performance.py and test_performance_increments.py (the employee, the "
+    "reviewers and view-all see a review; everyone else gets 404; HR rights, scope, state and "
+    "the module gate)"
+)
+
+
+def _performance_specs() -> dict[tuple[str, str], Spec]:
+    """Performance: the HR-only reads run in the matrix; a review is reached through the person's
+    own part in it (employee, reviewer, view-all in scope), which the module's tests cover."""
+    manage = "performance.cycle.manage"
+    runnable = {
+        ("GET", "api/v1/performance/cycles"): Spec(
+            "org", manage, path=lambda c, i: V + "performance/cycles"
+        ),
+        ("GET", "api/v1/performance/reviewers"): Spec(
+            "org", manage, path=lambda c, i: V + "performance/reviewers"
+        ),
+    }
+    skipped = {
+        (m, f"api/v1/{p}"): Spec("skip", reason=PERFORMANCE)
+        for m, p in (
+            ("POST", "performance/cycles"),
+            ("GET", "performance/cycles/<str:cycle_id>"),
+            ("PATCH", "performance/cycles/<str:cycle_id>"),
+            ("DELETE", "performance/cycles/<str:cycle_id>"),
+            ("POST", "performance/cycles/<str:cycle_id>/open"),
+            ("POST", "performance/cycles/<str:cycle_id>/close"),
+            ("POST", "performance/cycles/<str:cycle_id>/release"),
+            ("GET", "performance/reviews"),
+            ("GET", "performance/reviews/mine"),
+            ("GET", "performance/reviews/assigned"),
+            ("GET", "performance/reviews/<str:review_id>"),
+            ("PUT", "performance/reviews/<str:review_id>/steps/<str:step>"),
+            ("POST", "performance/reviews/<str:review_id>/steps/<str:step>"),
+            ("POST", "performance/reviews/<str:review_id>/reviewer"),
+            ("POST", "performance/reviews/<str:review_id>/release"),
+            ("GET", "performance/reviews/<str:review_id>/increments"),
+            ("POST", "performance/reviews/<str:review_id>/increments"),
+        )
+    }
+    return {**runnable, **skipped}
+
+
+MATRIX.update(_performance_specs())
+
+
 def _walk(patterns: Any, prefix: str = "") -> Any:
     for entry in patterns:
         if isinstance(entry, URLResolver):
@@ -3696,8 +3743,16 @@ def _ctx() -> Ctx:
     _sales_setup(c)
     _comm_setup(c)
     _recruitment_setup(c)
+    _performance_setup(c)
     c.target["failed_job"] = _failed_job()
     return c
+
+
+def _performance_setup(c: Ctx) -> None:
+    from orgflow.modules.audit.interface import SYSTEM_ACTOR
+    from orgflow.modules.modules import services as module_services
+
+    module_services.set_module("performance", True, actor=SYSTEM_ACTOR)
 
 
 def _recruitment_setup(c: Ctx) -> None:
