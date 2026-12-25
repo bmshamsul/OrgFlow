@@ -166,7 +166,7 @@ export function LeaveTab({ employee }: { employee: Employee }) {
                   <th scope="col">{t("when")}</th>
                   <th scope="col">{t("leaveType")}</th>
                   <th scope="col">{t("what")}</th>
-                  <th scope="col" className="num">
+                  <th scope="col" className="cell-num">
                     {t("days")}
                   </th>
                 </tr>
@@ -184,7 +184,7 @@ export function LeaveTab({ employee }: { employee: Employee }) {
                       {reasonLabel(entry.reason)}
                       {entry.note ? <div className="muted">{entry.note}</div> : null}
                     </td>
-                    <td className="num">
+                    <td className="cell-num">
                       {Number(entry.delta) > 0 ? "+" : ""}
                       {formatDays(entry.delta)}
                     </td>

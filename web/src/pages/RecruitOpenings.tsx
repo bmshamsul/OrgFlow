@@ -257,7 +257,7 @@ export function PositionRequests() {
           <EmptyState icon={ClipboardList} title={t("recNoPositions")} />
         ) : (
           <TableWrap label={t("recPositionsTitle")}>
-            <table className="table">
+            <table className="data-table">
               <thead>
                 <tr>
                   <th>{t("recPositionTitle")}</th>
@@ -415,7 +415,7 @@ export function OpeningsList() {
           <EmptyState icon={Briefcase} title={t("recNoOpenings")} />
         ) : (
           <TableWrap label={t("recOpeningsTitle")}>
-            <table className="table">
+            <table className="data-table">
               <thead>
                 <tr>
                   <th>{t("recPositionTitle")}</th>

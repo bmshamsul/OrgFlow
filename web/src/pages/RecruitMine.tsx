@@ -89,7 +89,7 @@ export function CandidatesList() {
           <EmptyState icon={Users} title={t("recNoCandidates")} />
         ) : (
           <TableWrap label={t("recCandidatesTitle")}>
-            <table className="table">
+            <table className="data-table">
               <thead>
                 <tr>
                   <th>{t("recCandidateName")}</th>
@@ -266,7 +266,7 @@ export function MyInterviews() {
           <EmptyState icon={ClipboardCheck} title={t("recNoMyInterviews")} />
         ) : (
           <TableWrap label={t("recMyInterviewsTitle")}>
-            <table className="table">
+            <table className="data-table">
               <thead>
                 <tr>
                   <th>{t("recCandidateName")}</th>

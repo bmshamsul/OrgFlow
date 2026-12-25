@@ -826,7 +826,7 @@ function DocumentTypesTab() {
                   <td>
                     <ActivePill active={type.is_active} />
                   </td>
-                  <td className="num">
+                  <td className="cell-num">
                     <Button kind="ghost" icon={Pencil} onClick={() => setDialog({ type })}>
                       {t("edit")}
                       <span className="sr-only"> {type.name}</span>

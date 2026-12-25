@@ -1051,13 +1051,13 @@ function AreasPanel() {
             <thead>
               <tr>
                 <th scope="col">{t("attColBranch")}</th>
-                <th scope="col" className="num">
+                <th scope="col" className="cell-num">
                   {t("attColLatitude")}
                 </th>
-                <th scope="col" className="num">
+                <th scope="col" className="cell-num">
                   {t("attColLongitude")}
                 </th>
-                <th scope="col" className="num">
+                <th scope="col" className="cell-num">
                   {t("attColRadius")}
                 </th>
                 <th scope="col">
@@ -1073,9 +1073,9 @@ function AreasPanel() {
                     <td>{branch.name}</td>
                     {fence ? (
                       <>
-                        <td className="num">{fence.latitude}</td>
-                        <td className="num">{fence.longitude}</td>
-                        <td className="num">{fence.radius_m}</td>
+                        <td className="cell-num">{fence.latitude}</td>
+                        <td className="cell-num">{fence.longitude}</td>
+                        <td className="cell-num">{fence.radius_m}</td>
                       </>
                     ) : (
                       <td colSpan={3} className="muted">

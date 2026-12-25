@@ -314,7 +314,7 @@ function OpeningInterviews({ opening }: { opening: Opening }) {
         <p className="muted pad">{t("recNoInterviews")}</p>
       ) : (
         <TableWrap label={t("recInterviews")}>
-          <table className="table">
+          <table className="data-table">
             <thead>
               <tr>
                 <th>{t("recCandidateName")}</th>

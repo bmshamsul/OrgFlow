@@ -166,29 +166,29 @@ export function AttendanceReport() {
                         : t("attColBranch")}
                   </th>
                   {group !== "employee" ? (
-                    <th scope="col" className="num">
+                    <th scope="col" className="cell-num">
                       {t("attColPeople")}
                     </th>
                   ) : null}
-                  <th scope="col" className="num">
+                  <th scope="col" className="cell-num">
                     {t("attColPresent")}
                   </th>
-                  <th scope="col" className="num">
+                  <th scope="col" className="cell-num">
                     {t("attColLate")}
                   </th>
-                  <th scope="col" className="num">
+                  <th scope="col" className="cell-num">
                     {t("attColIncomplete")}
                   </th>
-                  <th scope="col" className="num">
+                  <th scope="col" className="cell-num">
                     {t("attColAbsent")}
                   </th>
-                  <th scope="col" className="num">
+                  <th scope="col" className="cell-num">
                     {t("attColLeave")}
                   </th>
-                  <th scope="col" className="num">
+                  <th scope="col" className="cell-num">
                     {t("attColEarly")}
                   </th>
-                  <th scope="col" className="num">
+                  <th scope="col" className="cell-num">
                     {t("attColHours")}
                   </th>
                 </tr>
@@ -206,14 +206,14 @@ export function AttendanceReport() {
                         <span className="att-name">{label.name}</span>
                         {label.sub ? <span className="muted att-sub">{label.sub}</span> : null}
                       </td>
-                      {group !== "employee" ? <td className="num">{row.employees ?? 0}</td> : null}
-                      <td className="num">{row.days_present}</td>
-                      <td className="num">{row.days_late}</td>
-                      <td className="num">{row.days_incomplete}</td>
-                      <td className="num">{row.days_absent}</td>
-                      <td className="num">{row.days_on_leave}</td>
-                      <td className="num">{row.early_leave_days}</td>
-                      <td className="num">{hoursText(row.worked_minutes)}</td>
+                      {group !== "employee" ? <td className="cell-num">{row.employees ?? 0}</td> : null}
+                      <td className="cell-num">{row.days_present}</td>
+                      <td className="cell-num">{row.days_late}</td>
+                      <td className="cell-num">{row.days_incomplete}</td>
+                      <td className="cell-num">{row.days_absent}</td>
+                      <td className="cell-num">{row.days_on_leave}</td>
+                      <td className="cell-num">{row.early_leave_days}</td>
+                      <td className="cell-num">{hoursText(row.worked_minutes)}</td>
                     </tr>
                   );
                 })}
@@ -222,14 +222,14 @@ export function AttendanceReport() {
                 <tfoot>
                   <tr>
                     <th scope="row">{t("attReportTotals")}</th>
-                    {group !== "employee" ? <td className="num">{totals.employees}</td> : null}
-                    <td className="num">{totals.days_present}</td>
-                    <td className="num">{totals.days_late}</td>
-                    <td className="num">{totals.days_incomplete}</td>
-                    <td className="num">{totals.days_absent}</td>
-                    <td className="num">{totals.days_on_leave}</td>
-                    <td className="num">{totals.early_leave_days}</td>
-                    <td className="num">{hoursText(totals.worked_minutes)}</td>
+                    {group !== "employee" ? <td className="cell-num">{totals.employees}</td> : null}
+                    <td className="cell-num">{totals.days_present}</td>
+                    <td className="cell-num">{totals.days_late}</td>
+                    <td className="cell-num">{totals.days_incomplete}</td>
+                    <td className="cell-num">{totals.days_absent}</td>
+                    <td className="cell-num">{totals.days_on_leave}</td>
+                    <td className="cell-num">{totals.early_leave_days}</td>
+                    <td className="cell-num">{hoursText(totals.worked_minutes)}</td>
                   </tr>
                 </tfoot>
               ) : null}
