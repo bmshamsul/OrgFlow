@@ -1,5 +1,5 @@
-/** Strings of Recruitment (position requests, openings, candidates, interviews, the careers page).
- * Keys are prefixed `rec`; the public page uses `careers`. */
+/** Strings of Recruitment (position requests, openings, candidates, interviews, the careers website
+ * add-on). Keys are prefixed `rec`. */
 export const recruitStrings = {
   recNav: "Recruitment",
   recNavPositions: "Position requests",
@@ -21,7 +21,7 @@ export const recruitStrings = {
   "recStatus.draft": "Draft",
   "recStatus.published": "Published",
   "recStatus.closed": "Closed",
-  "recSource.careers_page": "Careers page",
+  "recSource.careers_page": "Website",
   "recSource.referral": "Referral",
   "recSource.other": "Other",
   // position requests
@@ -50,7 +50,7 @@ export const recruitStrings = {
   // openings
   recOpeningsTitle: "Job openings",
   recOpeningsDescription:
-    "Write, publish and follow every opening. Published openings appear on the careers page.",
+    "Write, publish and follow every opening. Published openings appear on your website through the careers add-on.",
   recNewOpening: "New opening",
   recNoOpenings: "There are no openings yet.",
   recCandidatesCount: "Candidates",
@@ -61,7 +61,7 @@ export const recruitStrings = {
   recDescriptionHint:
     "You can use **bold**, *italic*, ## headings, - lists and [links](https://…).",
   recRequirements: "Requirements",
-  recShowSalary: "Show the salary range on the careers page",
+  recShowSalary: "Show the salary range on the website",
   recShowSalaryHint: "Off by default. When on, everybody who opens the page sees the range.",
   recHiringManager: "Hiring manager",
   recSaved: "Saved.",
@@ -70,10 +70,12 @@ export const recruitStrings = {
   recClose: "Close opening",
   recReopen: "Reopen",
   recDeleteDraft: "Delete draft",
-  recPublishedToast: "The opening is on the careers page.",
-  recUnpublishedToast: "The opening was taken off the careers page.",
+  recPublishedToast: "The opening is on the website.",
+  recUnpublishedToast: "The opening was taken off the website.",
   recClosedToast: "The opening is closed.",
-  recPublicLink: "Public link",
+  recPublicLink: "On the website",
+  recNeedEmail: "Enter a valid email address.",
+  recOnWebsite: "Shown on your website through the careers add-on.",
   recCopyLink: "Copy link",
   recLinkCopied: "Link copied.",
   recTabDetails: "Details",
@@ -134,6 +136,8 @@ export const recruitStrings = {
   recWhen: "Date and time",
   recDuration: "Minutes",
   recPlace: "Place or online link",
+  recInterview: "Interview",
+  recNoPlace: "No place or link was given.",
   recInterviewers: "Interviewers",
   recInterviewersHint: "People with the interview right.",
   recScheduled: "The interview is scheduled.",
@@ -186,40 +190,49 @@ export const recruitStrings = {
   recHireLinked: "The candidate was linked to the existing employee.",
   // settings
   recSettingsTitle: "Recruitment settings",
+  // careers website add-on
+  recNavAddon: "Careers website add-on",
+  recAddonTitle: "Careers website add-on",
+  recAddonDescription:
+    "Show your open positions and the application form on your own website. People never come to OrgFlow to apply.",
+  recAddonOn: "Show the careers add-on on the websites below",
+  recAddonOnHint:
+    "While this is off, the add-on shows nothing and no application is accepted from any website.",
+  recAddonSites: "Allowed websites",
+  recAddonSitesHint:
+    "Only these websites may show the add-on, for example https://www.example.com. Use http only for localhost, when you test.",
+  recAddonSiteLabel: "Website address",
+  recAddonAdd: "Add website",
+  recAddonRemove: "Remove {site}",
+  recAddonNoSites: "No website is allowed yet. Nothing is shown anywhere until you add one.",
+  recAddonSave: "Save",
+  recAddonSaved: "The add-on settings were saved.",
+  recAddonKey: "Key",
+  recAddonKeyHint:
+    "The key ties a website's snippet to this OrgFlow. It is not a password: it is visible in the page. Replace it if a snippet was copied to a website you do not trust.",
+  recAddonNoKey: "A key is made when you switch the add-on on.",
+  recAddonRotate: "Replace the key",
+  recAddonRotateTitle: "Replace the key?",
+  recAddonRotateBody:
+    "Every website that carries the old snippet stops showing positions until you paste the new snippet.",
+  recAddonRotated: "A new key was made. Paste the new snippet on your website.",
+  recAddonSnippet: "Add this to your website",
+  recAddonSnippetHint: "Paste it where the positions should appear.",
+  recAddonCode: "Script code",
+  recAddonFrameCode: "Frame code",
+  recAddonIframe: "If your website does not allow scripts, use a frame instead",
+  recAddonCopy: "Copy",
+  recAddonCopied: "Copied.",
+  recAddonCopyFailed: "Select the text and copy it.",
+  recAddonPreview: "Try it on a sample page",
+  recAddonPreviewHint:
+    "Run scripts/careers-addon-sample/serve.py on this computer, add http://localhost:4190 as an allowed website, then open the sample page.",
+  recAddonPreviewOpen: "Open the sample page",
+  recAddonOffNote: "The add-on is off. The snippet shows nothing until you switch it on.",
   recSettingsDescription:
     "The pipeline and the scorecard every new opening starts with, and how long the data of candidates who left the process is kept.",
   recRetention: "Remove rejected and withdrawn candidates after (months)",
   recRetentionHint:
     "Their name, contact details, notes and CV are deleted; an anonymous count is kept for reports.",
   recRemovedTotal: "Candidates whose data was removed so far: {count}",
-  // careers page (public)
-  careersTitle: "Careers",
-  careersIntro: "Open positions at {name}.",
-  careersSearch: "Search positions",
-  careersNone: "There are no open positions right now. Please check again later.",
-  careersClosing: "Apply by {date}",
-  careersBack: "All positions",
-  careersApply: "Apply for this position",
-  careersClosed: "This position is closed and no longer accepts applications.",
-  careersName: "Full name",
-  careersEmail: "Email address",
-  careersPhone: "Phone (with country code)",
-  careersCover: "A few words about you (optional)",
-  careersCv: "Your CV (PDF or Word, up to 10 MB)",
-  careersConsent: "I agree that {name} keeps my details and CV to consider this application.",
-  careersSend: "Send my application",
-  careersSending: "Sending…",
-  careersThanks: "Thank you, we received your application for {title}.",
-  careersUnavailable: "This position is not available.",
-  careersError: "Your application could not be sent.",
-  careersNeedName: "Enter your name.",
-  careersNeedEmail: "Enter a valid email address.",
-  careersNeedCv: "Attach your CV.",
-  careersNeedConsent: "Please agree to continue.",
-  careersBigFile: "The file is larger than 10 MB.",
-  careersTooMany: "Too many applications from this connection. Please try again later.",
-  careersSalary: "Salary",
-  careersRequirements: "Requirements",
-  careersOffice: "Office",
-  careersType: "Type",
 } as const;

@@ -1,8 +1,8 @@
-/** Recruitment on the web: the public careers page, the menus by right, position requests, the
+/** Recruitment on the web: the menus by right, the careers add-on settings, position requests, the
  * pipeline, scorecards and the hiring dialog, with the API mocked. */
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { Me } from "@orgflow/api-client";
 
 import {
@@ -52,7 +52,6 @@ const OPENING = {
   id: "o1",
   title: "Sales Executive",
   slug: "sales-executive-abc123",
-  careers_path: "/careers/sales-executive-abc123",
   status: "published",
   department: { id: "d1", name: "Sales" },
   branch: { id: "b1", name: "Dhaka Office" },
@@ -392,127 +391,158 @@ describe("scorecard", () => {
   });
 });
 
-describe("the careers page", () => {
-  const LISTING = {
-    slug: "sales-executive-abc123",
-    title: "Sales Executive",
-    department: "Sales",
-    office: "Dhaka Office",
-    location: "Dhaka",
-    employment_type: "full_time",
-    closing_date: "2031-06-01",
-    published_on: "2031-03-01",
-  };
-  const DETAIL = {
-    ...LISTING,
-    description: "Sell **machines**.",
-    requirements: "Two years.",
-    salary_range: "",
-    accepting: true,
-  };
-  const publicServer = (accepting = true) =>
+const ADDON = {
+  enabled: true,
+  origins: ["https://zoje.com"],
+  key: "key-123",
+  public_url: "https://orgflow.example",
+  max_origins: 20,
+  script_url: "https://orgflow.example/api/v1/careers/addon.js",
+  embed_url: "https://orgflow.example/api/v1/careers/embed?key=key-123",
+  snippet:
+    '<div id="orgflow-careers"></div>\n<script src="https://orgflow.example/api/v1/careers/addon.js" data-key="key-123" defer></script>',
+  iframe_snippet:
+    '<iframe src="https://orgflow.example/api/v1/careers/embed?key=key-123"></iframe>',
+};
+
+describe("the careers website add-on settings", () => {
+  const ADMIN_RIGHTS = ["recruitment.addon.manage"];
+
+  it("appears in the menu for the holder of the right and for nobody else", async () => {
+    server.use(meHandler(withRecruiting(ADMIN_RIGHTS)), ...background());
+    renderApp("/");
+    const nav = await findNav();
+    expect(within(nav).getByRole("link", { name: "Careers website add-on" })).toBeTruthy();
+    expect(within(nav).queryByRole("link", { name: "Job openings" })).toBeNull();
+  });
+
+  it("is not offered to HR without the right and says 'No access' on a direct link", async () => {
+    server.use(meHandler(withRecruiting(HR)), ...background());
+    renderApp("/recruitment/addon");
+    expect(await screen.findByText("No access")).toBeTruthy();
+  });
+
+  it("shows the snippet with the key and saves the switch and the websites", async () => {
+    const bodies: unknown[] = [];
     server.use(
-      meHandler(null),
-      http.get("*/api/v1/careers/openings", ({ request }) => {
-        const q = new URL(request.url).searchParams.get("q") ?? "";
-        const rows = q && !"sales".includes(q.toLowerCase()) ? [] : [LISTING];
-        return HttpResponse.json({ organization: { name: "ZOJE" }, results: rows });
+      meHandler(withRecruiting(ADMIN_RIGHTS)),
+      ...background(),
+      http.get("*/api/v1/recruitment/addon", () => HttpResponse.json(ADDON)),
+      http.put("*/api/v1/recruitment/addon", async ({ request }) => {
+        const body = (await request.json()) as { origins: string[] };
+        bodies.push(body);
+        return HttpResponse.json({ ...ADDON, origins: body.origins });
       }),
-      http.get("*/api/v1/careers/openings/sales-executive-abc123", () =>
-        HttpResponse.json({ organization: { name: "ZOJE" }, opening: { ...DETAIL, accepting } }),
+    );
+    renderApp("/recruitment/addon");
+    expect(await screen.findByRole("heading", { name: "Careers website add-on" })).toBeTruthy();
+    const snippet = screen.getByLabelText("Script code") as HTMLTextAreaElement;
+    expect(snippet.value).toContain('data-key="key-123"');
+    expect(snippet.value).toContain("https://orgflow.example/api/v1/careers/addon.js");
+    expect(screen.getByText("https://zoje.com")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Website address"), {
+      target: { value: "http://localhost:4190" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).toEqual({
+      enabled: true,
+      origins: ["https://zoje.com", "http://localhost:4190"],
+    });
+  });
+
+  it("shows the server's message for a website it refuses", async () => {
+    server.use(
+      meHandler(withRecruiting(ADMIN_RIGHTS)),
+      ...background(),
+      http.get("*/api/v1/recruitment/addon", () => HttpResponse.json(ADDON)),
+      http.put("*/api/v1/recruitment/addon", () =>
+        HttpResponse.json(
+          {
+            error: {
+              code: "VALIDATION_ERROR",
+              message: "Invalid",
+              details: [{ field: "origins", code: "INVALID", message: "Use a website address." }],
+            },
+          },
+          { status: 400 },
+        ),
       ),
-      http.get("*/api/v1/careers/openings/none", () =>
+    );
+    renderApp("/recruitment/addon");
+    await screen.findByRole("heading", { name: "Careers website add-on" });
+    fireEvent.change(screen.getByLabelText("Website address"), { target: { value: "*.x.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Use a website address.")).toBeTruthy();
+  });
+
+  it("asks before it replaces the key", async () => {
+    let called = 0;
+    server.use(
+      meHandler(withRecruiting(ADMIN_RIGHTS)),
+      ...background(),
+      http.get("*/api/v1/recruitment/addon", () => HttpResponse.json(ADDON)),
+      http.post("*/api/v1/recruitment/addon/rotate-key", () => {
+        called += 1;
+        return HttpResponse.json({ ...ADDON, key: "key-new" });
+      }),
+    );
+    renderApp("/recruitment/addon");
+    await screen.findByRole("heading", { name: "Careers website add-on" });
+    fireEvent.click(screen.getByRole("button", { name: "Replace the key" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(called).toBe(0);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Replace the key" }));
+    await waitFor(() => expect(called).toBe(1));
+  });
+});
+
+describe("an interview's page and its calendar event", () => {
+  const INTERVIEW = {
+    id: "i1",
+    candidate: { id: "c1", name: "Nadia Rahman" },
+    opening: { id: "o1", title: "Sales Executive" },
+    scheduled_at: "2031-03-10T04:00:00Z",
+    duration_minutes: 45,
+    place: "Room 2",
+    status: "scheduled",
+    criteria: ["Skills"],
+    scorecards: [
+      {
+        id: "k1",
+        interviewer: { id: "u1", name: "Ivan" },
+        mine: true,
+        submitted_at: null,
+        ratings: {},
+        recommendation: "",
+        note: "",
+      },
+    ],
+  };
+
+  it("opens from the link the calendar event and the notification carry", async () => {
+    server.use(
+      meHandler(withRecruiting(["recruitment.interview.conduct"], "own")),
+      ...background(),
+      http.get("*/api/v1/recruitment/interviews/i1", () => HttpResponse.json(INTERVIEW)),
+    );
+    renderApp("/recruitment/interviews/i1");
+    expect(
+      await screen.findByRole("heading", { name: /Nadia Rahman · Sales Executive/ }),
+    ).toBeTruthy();
+    expect(screen.getByText("Room 2")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Open my scorecard" })).toBeTruthy();
+  });
+
+  it("is 'not found' for an interview the person is not on", async () => {
+    server.use(
+      meHandler(withRecruiting(["recruitment.interview.conduct"], "own")),
+      ...background(),
+      http.get("*/api/v1/recruitment/interviews/zz", () =>
         HttpResponse.json({ error: { code: "NOT_FOUND" } }, { status: 404 }),
       ),
     );
-
-  it("lists the open positions without asking who the visitor is", async () => {
-    publicServer();
-    renderApp("/careers");
-    expect(await screen.findByRole("link", { name: "Sales Executive" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "ZOJE" })).toBeTruthy();
-    expect(screen.queryByRole("navigation", { name: "Main navigation" })).toBeNull();
-    fireEvent.change(screen.getByLabelText("Search positions"), { target: { value: "xyz" } });
-    expect(await screen.findByText(/no open positions/i)).toBeTruthy();
-  });
-
-  it("shows a position and refuses to send an incomplete application", async () => {
-    publicServer();
-    renderApp("/careers/sales-executive-abc123");
-    expect(await screen.findByRole("heading", { name: "Sales Executive" })).toBeTruthy();
-    expect(screen.getByText("machines").tagName).toBe("STRONG");
-    fireEvent.click(screen.getByRole("button", { name: "Send my application" }));
-    expect(await screen.findByText("Enter your name.")).toBeTruthy();
-    expect(screen.getByText("Enter a valid email address.")).toBeTruthy();
-    expect(screen.getByText("Attach your CV.")).toBeTruthy();
-    expect(screen.getByText("Please agree to continue.")).toBeTruthy();
-  });
-
-  it("sends the application with the CV and shows the confirmation", async () => {
-    publicServer();
-    let form: FormData | null = null;
-    let credentials = "";
-    const real = globalThis.fetch;
-    const spy = vi
-      .spyOn(globalThis, "fetch")
-      .mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
-        const url = input instanceof Request ? input.url : String(input);
-        if (!url.includes("/apply")) return real(input, init);
-        form = init?.body as FormData;
-        credentials = String(init?.credentials ?? "");
-        return new Response(JSON.stringify({ message: "ok" }), { status: 202 });
-      });
-    renderApp("/careers/sales-executive-abc123");
-    await screen.findByRole("heading", { name: "Sales Executive" });
-    fireEvent.change(screen.getByLabelText(/Full name/), { target: { value: "Nadia Rahman" } });
-    fireEvent.change(screen.getByLabelText(/Email address/), {
-      target: { value: "nadia@example.invalid" },
-    });
-    const file = new File(["%PDF-1.4"], "cv.pdf", { type: "application/pdf" });
-    fireEvent.change(screen.getByLabelText(/Your CV/), { target: { files: [file] } });
-    fireEvent.click(screen.getByRole("checkbox"));
-    fireEvent.click(screen.getByRole("button", { name: "Send my application" }));
-    expect(
-      await screen.findByText("Thank you, we received your application for Sales Executive."),
-    ).toBeTruthy();
-    const sent = form as unknown as FormData;
-    expect(sent.get("name")).toBe("Nadia Rahman");
-    expect(sent.get("consent")).toBe("true");
-    expect(sent.get("website")).toBe("");
-    expect((sent.get("cv") as File).name).toBe("cv.pdf");
-    expect(credentials).toBe("omit");
-    spy.mockRestore();
-  });
-
-  it("says so when the position no longer accepts applications", async () => {
-    publicServer(false);
-    renderApp("/careers/sales-executive-abc123");
-    expect(await screen.findByText(/no longer accepts applications/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Send my application" })).toBeNull();
-  });
-
-  it("shows a plain message for a position that does not exist", async () => {
-    publicServer();
-    renderApp("/careers/none");
-    expect(await screen.findByText("This position is not available.")).toBeTruthy();
-  });
-
-  it("tells a visitor who sent too many applications to wait", async () => {
-    publicServer();
-    server.use(
-      http.post("*/api/v1/careers/openings/sales-executive-abc123/apply", () =>
-        HttpResponse.json({ error: { code: "RATE_LIMITED" } }, { status: 429 }),
-      ),
-    );
-    renderApp("/careers/sales-executive-abc123");
-    await screen.findByRole("heading", { name: "Sales Executive" });
-    fireEvent.change(screen.getByLabelText(/Full name/), { target: { value: "Nadia" } });
-    fireEvent.change(screen.getByLabelText(/Email address/), { target: { value: "a@b.co" } });
-    fireEvent.change(screen.getByLabelText(/Your CV/), {
-      target: { files: [new File(["x"], "cv.pdf", { type: "application/pdf" })] },
-    });
-    fireEvent.click(screen.getByRole("checkbox"));
-    fireEvent.click(screen.getByRole("button", { name: "Send my application" }));
-    expect(await screen.findByText(/Too many applications/)).toBeTruthy();
+    renderApp("/recruitment/interviews/zz");
+    expect(await screen.findByText(/not found/i)).toBeTruthy();
   });
 });

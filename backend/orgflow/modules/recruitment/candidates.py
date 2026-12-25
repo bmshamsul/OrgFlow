@@ -20,7 +20,7 @@ from orgflow.modules.files.interface import link as link_file
 from orgflow.modules.files.interface import retire
 from orgflow.modules.modules.interface import requires_module
 from orgflow.modules.notifications.interface import notify
-from orgflow.modules.recruitment import config
+from orgflow.modules.recruitment import calendar_sync, config
 from orgflow.modules.recruitment.config import (
     CANDIDATES,
     MANAGE,
@@ -338,6 +338,7 @@ def remove_expired(*, now: Any = None) -> int:
             found.save()
             found.history.update(note="")
             for interview in found.interviews.all():
+                calendar_sync.remove(interview.pk)  # the event names the candidate
                 interview.scorecards.update(note="", ratings={})
                 interview.place = ""
                 interview.save(update_fields=["place"])

@@ -1,15 +1,18 @@
 from orgflow.modules.modules.interface import FeatureSpec, ModuleManifest, PermissionSpec
 
 # Recruitment (PO decision 2026-12-25 08:40): position requests on the approval engine, job
-# openings, a public careers page, candidates with a pipeline, interviews with scorecards, offers
-# and hiring. HR is used when it is on (onboarding after a hire) but never required.
+# openings, a careers add-on for the organization's own website, candidates with a pipeline,
+# interviews with scorecards, offers and hiring. HR is used when it is on (onboarding after a
+# hire) and Calendar when it is on (an interview is kept on the interviewers' calendars) but
+# neither is ever required.
 MANIFEST = ModuleManifest(
     key="recruitment",
     kind="optional",
     name="Recruitment",
-    description="Position requests, job openings, careers page, candidates, interviews and hiring.",
+    description="Position requests, job openings, careers website add-on, candidates, interviews "
+    "and hiring.",
     requires=("people",),
-    optional=("hr",),
+    optional=("hr", "calendar"),
     consumes={
         "approvals": ("recruitment.position_request",),
         "files": ("recruitment.cv",),
@@ -23,7 +26,7 @@ MANIFEST = ModuleManifest(
         FeatureSpec("openings", "Job openings"),
         FeatureSpec("candidates", "Candidates and offers"),
         FeatureSpec("interviews", "Interviews and scorecards"),
-        FeatureSpec("careers", "Public careers page"),
+        FeatureSpec("careers", "Careers website add-on"),
     ),
     permissions=(
         PermissionSpec(
@@ -40,6 +43,13 @@ MANIFEST = ModuleManifest(
             "recruitment.hiring.manage",
             "Run recruitment: all openings, candidates, salary ranges, offers and hiring.",
             label="Manage recruitment",
+        ),
+        PermissionSpec(
+            "recruitment.addon.manage",
+            "Switch the careers add-on for the organization's website on or off, choose which "
+            "websites may show it and replace its key. Shows no candidate data.",
+            category="management",
+            label="Manage the careers website add-on",
         ),
         PermissionSpec(
             "recruitment.interview.conduct",

@@ -3,12 +3,20 @@ from django.urls import path
 from orgflow.modules.recruitment import api, public_api
 
 urlpatterns = [
-    # public careers page (no sign-in)
+    # the careers add-on's public routes (no sign-in; only for the allowed websites)
+    path("careers/addon.js", public_api.AddonScriptView.as_view(), name="careers-addon-script"),
+    path("careers/embed", public_api.EmbedView.as_view(), name="careers-embed"),
     path("careers/openings", public_api.OpeningsView.as_view(), name="careers-openings"),
     path("careers/openings/<str:slug>", public_api.OpeningView.as_view(), name="careers-opening"),
     path("careers/openings/<str:slug>/apply", public_api.ApplyView.as_view(), name="careers-apply"),
     # signed in
     path("recruitment/settings", api.SettingsView.as_view(), name="recruitment-settings"),
+    path("recruitment/addon", api.AddonView.as_view(), name="recruitment-addon"),
+    path(
+        "recruitment/addon/rotate-key",
+        api.AddonRotateKeyView.as_view(),
+        name="recruitment-addon-rotate-key",
+    ),
     path(
         "recruitment/interviewers",
         api.InterviewerListView.as_view(),

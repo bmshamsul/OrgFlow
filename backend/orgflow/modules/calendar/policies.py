@@ -60,6 +60,8 @@ def may_see(user: Any, event: Event) -> bool:
 
 
 def may_change(user: Any, event: Event) -> bool:
+    if event.source_module:
+        return False  # kept by its owning module (an interview), never edited here
     calendar = event.calendar
     if calendar.kind == Calendar.Kind.PERSONAL:
         return calendar.owner_id == user.pk and holds(user, CREATE)

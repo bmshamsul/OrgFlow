@@ -99,7 +99,7 @@ function AddCandidateDialog({ openingId, onClose }: { openingId: string; onClose
     event.preventDefault();
     const problems: Record<string, string> = {};
     if (!draft.name.trim()) problems.name = t("needName");
-    if (!draft.email.includes("@")) problems.email = t("careersNeedEmail");
+    if (!draft.email.includes("@")) problems.email = t("recNeedEmail");
     setMissing(problems);
     if (Object.keys(problems).length === 0) make.mutate();
   };

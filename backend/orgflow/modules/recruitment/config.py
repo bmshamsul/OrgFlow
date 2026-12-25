@@ -29,6 +29,7 @@ REQUEST = "recruitment.position.request"
 APPROVE = "recruitment.position.approve"
 MANAGE = "recruitment.hiring.manage"
 INTERVIEW = "recruitment.interview.conduct"
+ADDON = "recruitment.addon.manage"
 
 DEFAULT_STAGES: list[dict[str, str]] = [
     {"name": "Applied", "kind": "applied"},

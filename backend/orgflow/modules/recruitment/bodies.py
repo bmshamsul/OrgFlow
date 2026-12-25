@@ -53,7 +53,6 @@ def opening_body(o: JobOpening, *, counts: dict[str, int] | None = None) -> dict
         "id": o.pk,
         "title": o.title,
         "slug": o.slug,
-        "careers_path": f"/careers/{o.slug}",
         "status": o.status,
         "department": _ref(o.department),
         "branch": _ref(o.branch),

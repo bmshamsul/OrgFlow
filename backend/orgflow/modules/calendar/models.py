@@ -66,6 +66,12 @@ class Event(BaseModel):
     # The last day (organization time zone) an occurrence may start on; empty: no end.
     recurrence_until = models.DateField(null=True, blank=True)
     reminder_minutes = models.PositiveIntegerField(null=True, blank=True)
+    # An event another module keeps on the calendar (an interview): ``source_module`` and
+    # ``source_key`` name it, ``source_link`` is the in-app path back to it. Nobody edits such an
+    # event in the calendar; the owning module changes and removes it.
+    source_module = models.CharField(max_length=40, blank=True, default="")
+    source_key = models.CharField(max_length=100, blank=True, default="")
+    source_link = models.CharField(max_length=300, blank=True, default="")
 
     class Meta:
         ordering = ("start", "id")
@@ -81,6 +87,11 @@ class Event(BaseModel):
             models.CheckConstraint(
                 condition=models.Q(recurrence__in=["none", "daily", "weekly", "monthly"]),
                 name="chk_event_recurrence",
+            ),
+            models.UniqueConstraint(
+                fields=["source_module", "source_key"],
+                condition=~models.Q(source_module=""),
+                name="uniq_event_source",
             ),
         ]
 

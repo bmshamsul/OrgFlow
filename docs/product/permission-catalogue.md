@@ -260,6 +260,7 @@ Administrator only the installation-management baseline) and the demo levels of
 | `recruitment.position.request` | Request positions | Ask for a new position in the departments in reach. | any | no | Owner; Department Head (department) |
 | `recruitment.position.approve` | Approve position requests | Be named as an approver of position requests (by person or by access level). | any | no | Owner; Department Head (department) |
 | `recruitment.hiring.manage` | Manage recruitment | Run recruitment: all openings, candidates, salary ranges, offers and hiring. | organization | no | Owner; HR Manager (organization); HR Officer (organization) |
+| `recruitment.addon.manage` | Manage the careers website add-on | Switch the careers add-on for the organization's website on or off, choose which websites may show it and replace its key. Shows no candidate data. | organization | no | Owner; Administrator; HR Manager (organization); HR Officer (organization) |
 | `recruitment.interview.conduct` | Interview candidates | See the candidates of the interviews you are on and fill in your scorecards. | any | no | Owner; Line Manager (own); Department Head (own) |
 
 ## Ready-made levels
@@ -456,6 +457,7 @@ Runs HR for the whole organization, including private HR details and personal co
 | Manage onboarding (`hr.onboarding.manage`) | organization |
 | Manage exits and offboarding (`hr.exit.manage`) | organization |
 | Manage recruitment (`recruitment.hiring.manage`) | organization |
+| Manage the careers website add-on (`recruitment.addon.manage`) | organization |
 | See attendance (`attendance.record.view`) | organization |
 | Record attendance for others (`attendance.record.manage`) | organization |
 | Manage shifts (`attendance.shift.manage`) | organization |
@@ -484,6 +486,7 @@ Day-to-day HR for the whole organization: employee records, leave, attendance an
 | Edit employees (`people.employee.update`) | organization |
 | Transfer employees (`people.employee.transfer`) | organization |
 | Manage recruitment (`recruitment.hiring.manage`) | organization |
+| Manage the careers website add-on (`recruitment.addon.manage`) | organization |
 | See leave applications (`leave.application.view`) | organization |
 | Manage leave for others (`leave.application.manage`) | organization |
 | See leave balances (`leave.balance.view`) | organization |

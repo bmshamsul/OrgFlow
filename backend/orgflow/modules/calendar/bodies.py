@@ -19,6 +19,13 @@ def _calendar(event: Event) -> dict[str, Any]:
     }
 
 
+def source(event: Event) -> dict[str, Any] | None:
+    """Where an event kept by another module comes from, with the in-app link back to it."""
+    if not event.source_module:
+        return None
+    return {"module": event.source_module, "link": event.source_link}
+
+
 def occurrence(
     event: Event,
     start: dt.datetime,
@@ -38,6 +45,7 @@ def occurrence(
         "recurrence": event.recurrence,
         "organizer": person(event.organizer),
         "my_response": invitation.response if invitation else None,
+        "source": source(event),
     }
     if event.all_day:
         body["start_date"] = start.astimezone(tz).date()

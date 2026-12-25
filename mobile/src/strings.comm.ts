@@ -342,6 +342,7 @@ export const commEn = {
   cmDayBefore: "1 day before",
   cmWhen: "When",
   cmWhere: "Where",
+  cmSourceOpen: "Open the interview",
   cmRepeats: "Repeats",
   "cmRepeat.none": "Does not repeat",
   "cmRepeat.daily": "Every day",

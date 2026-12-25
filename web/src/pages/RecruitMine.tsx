@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, ClipboardCheck, Plus, Trash2, Users } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { Link } from "react-router";
+import { Link, useParams } from "react-router";
 
 import { ApiError } from "../api";
-import { Modal } from "../components/Dialog";
+import { ConfirmDialog, Modal } from "../components/Dialog";
 import { TextArea } from "../components/LeaveBits";
 import { useToast } from "../components/Toast";
 import {
@@ -14,10 +14,12 @@ import {
   FilterSelect,
   IconButton,
   Loading,
+  Notice,
   Page,
   Pager,
   SearchField,
   SectionCard,
+  Switch,
   TableWrap,
   TextField,
   fieldError,
@@ -28,6 +30,7 @@ import {
   queryString,
   rapi,
   useRecruitOn,
+  type Addon,
   type Candidate,
   type Interview,
   type Page as PageOf,
@@ -307,6 +310,50 @@ export function MyInterviews() {
   );
 }
 
+/** The page an interview's calendar event and notification open: the interview with its
+ * scorecard (an interviewer) or a way to the candidate (HR). */
+export function InterviewPage() {
+  const { id = "" } = useParams();
+  const on = useRecruitOn("interviews");
+  const found = useQuery({
+    enabled: on,
+    queryKey: ["recruitment", "interview", id],
+    queryFn: () => rapi<Interview>(`recruitment/interviews/${id}`),
+  });
+  const [open, setOpen] = useState(false);
+  if (!on) return <NotFound />;
+  if (found.isLoading) return <Loading />;
+  if (found.error instanceof ApiError && found.error.status === 404) return <NotFound />;
+  const row = found.data;
+  if (!row) return <ErrorBanner error={found.error} />;
+  const mine = row.scorecards.find((card) => card.mine);
+  return (
+    <Page
+      title={`${row.candidate.name} · ${row.opening.title}`}
+      description={formatDateTime(row.scheduled_at)}
+      back={{ to: "/recruitment/interviews", label: t("recNavInterviews") }}
+    >
+      <SectionCard title={t("recInterview")}>
+        <p>{row.place || t("recNoPlace")}</p>
+        <div className="button-row">
+          <Link
+            className="button button-secondary"
+            to={`/recruitment/candidates/${row.candidate.id}`}
+          >
+            {row.candidate.name}
+          </Link>
+          {mine ? (
+            <Button kind="primary" onClick={() => setOpen(true)}>
+              {mine.submitted_at ? t("recSubmitted") : t("recFillScorecard")}
+            </Button>
+          ) : null}
+        </div>
+      </SectionCard>
+      {open ? <ScorecardDialog interview={row} onClose={() => setOpen(false)} /> : null}
+    </Page>
+  );
+}
+
 // --- settings ------------------------------------------------------------------------------------
 
 function TemplateEditors({ settings }: { settings: RecruitSettings }) {
@@ -478,6 +525,179 @@ export function RecruitmentSettings() {
         key={JSON.stringify([settings.stages, settings.criteria])}
         settings={settings}
       />
+    </Page>
+  );
+}
+
+// --- the careers website add-on -------------------------------------------------------------------
+
+const SAMPLE_PAGE = "http://localhost:4190/";
+
+function CopyBox({ label, value }: { label: string; value: string }) {
+  const toast = useToast();
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+      toast(t("recAddonCopied"));
+    } catch {
+      toast(t("recAddonCopyFailed"), "error");
+    }
+  };
+  return (
+    <div className="field">
+      <label htmlFor={`addon-${label.replace(/\W+/g, "-")}`}>{label}</label>
+      <textarea
+        id={`addon-${label.replace(/\W+/g, "-")}`}
+        className="mono"
+        readOnly
+        rows={Math.min(8, value.split("\n").length + 1)}
+        value={value}
+        onFocus={(event) => event.currentTarget.select()}
+      />
+      <div className="button-row">
+        <Button onClick={() => void copy()}>{t("recAddonCopy")}</Button>
+      </div>
+    </div>
+  );
+}
+
+function AddonForm({ addon }: { addon: Addon }) {
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const [enabled, setEnabled] = useState(addon.enabled);
+  const [sites, setSites] = useState<string[]>(addon.origins);
+  const [draft, setDraft] = useState("");
+  const [confirm, setConfirm] = useState(false);
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ["recruitment", "addon"] });
+  const save = useMutation({
+    mutationFn: (origins: string[]) =>
+      rapi<Addon>("recruitment/addon", "PUT", { enabled, origins }),
+    onSuccess: async (saved) => {
+      setSites(saved.origins);
+      setEnabled(saved.enabled);
+      setDraft("");
+      await refresh();
+      toast(t("recAddonSaved"));
+    },
+  });
+  const rotate = useMutation({
+    mutationFn: () => rapi<Addon>("recruitment/addon/rotate-key", "POST"),
+    onSuccess: async () => {
+      setConfirm(false);
+      await refresh();
+      toast(t("recAddonRotated"));
+    },
+  });
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const typed = draft.trim();
+    save.mutate(typed && !sites.includes(typed) ? [...sites, typed] : sites);
+  };
+  const server = save.error ?? rotate.error;
+  return (
+    <>
+      <form className="stack" noValidate onSubmit={submit}>
+        <ErrorBanner error={server} />
+        <SectionCard title={t("recAddonOn")}>
+          <Switch
+            label={t("recAddonOn")}
+            checked={enabled}
+            onChange={(event) => setEnabled(event.target.checked)}
+          />
+          <p className="muted">{t("recAddonOnHint")}</p>
+        </SectionCard>
+        <SectionCard title={t("recAddonSites")}>
+          <p className="muted">{t("recAddonSitesHint")}</p>
+          {sites.length === 0 ? <p>{t("recAddonNoSites")}</p> : null}
+          <ul className="plain-list">
+            {sites.map((site) => (
+              <li key={site} className="row-between">
+                <span>{site}</span>
+                <IconButton
+                  icon={Trash2}
+                  label={t("recAddonRemove", { site })}
+                  onClick={() => setSites(sites.filter((s) => s !== site))}
+                />
+              </li>
+            ))}
+          </ul>
+          <TextField
+            label={t("recAddonSiteLabel")}
+            value={draft}
+            placeholder="https://www.example.com"
+            maxLength={200}
+            onChange={(event) => setDraft(event.target.value)}
+            error={fieldError(server, "origins")}
+          />
+          <div className="form-actions">
+            <Button
+              icon={Plus}
+              onClick={() => {
+                const typed = draft.trim();
+                if (typed && !sites.includes(typed)) setSites([...sites, typed]);
+                setDraft("");
+              }}
+            >
+              {t("recAddonAdd")}
+            </Button>
+            <Button kind="primary" type="submit" busy={save.isPending}>
+              {t("recAddonSave")}
+            </Button>
+          </div>
+        </SectionCard>
+      </form>
+      <SectionCard title={t("recAddonKey")}>
+        <p className="muted">{t("recAddonKeyHint")}</p>
+        {addon.key ? (
+          <p>
+            <code>{addon.key}</code>
+          </p>
+        ) : (
+          <p>{t("recAddonNoKey")}</p>
+        )}
+        {addon.key ? <Button onClick={() => setConfirm(true)}>{t("recAddonRotate")}</Button> : null}
+      </SectionCard>
+      <SectionCard title={t("recAddonSnippet")}>
+        {!addon.enabled ? <Notice>{t("recAddonOffNote")}</Notice> : null}
+        <p className="muted">{t("recAddonSnippetHint")}</p>
+        <CopyBox label={t("recAddonCode")} value={addon.snippet} />
+        <CopyBox label={t("recAddonFrameCode")} value={addon.iframe_snippet} />
+      </SectionCard>
+      <SectionCard title={t("recAddonPreview")}>
+        <p className="muted">{t("recAddonPreviewHint")}</p>
+        <a className="button button-secondary" href={SAMPLE_PAGE} target="_blank" rel="noreferrer">
+          {t("recAddonPreviewOpen")}
+        </a>
+      </SectionCard>
+      <ConfirmDialog
+        open={confirm}
+        title={t("recAddonRotateTitle")}
+        body={t("recAddonRotateBody")}
+        confirmLabel={t("recAddonRotate")}
+        danger
+        busy={rotate.isPending}
+        onConfirm={() => rotate.mutate()}
+        onCancel={() => setConfirm(false)}
+      />
+    </>
+  );
+}
+
+export function RecruitmentAddon() {
+  const on = useRecruitOn("careers");
+  const found = useQuery({
+    enabled: on,
+    queryKey: ["recruitment", "addon"],
+    queryFn: () => rapi<Addon>("recruitment/addon"),
+  });
+  if (!on) return <NotFound />;
+  if (found.isLoading) return <Loading />;
+  if (found.error instanceof ApiError && found.error.status === 403) return <NotFound />;
+  const addon = found.data;
+  if (!addon) return <ErrorBanner error={found.error} />;
+  return (
+    <Page title={t("recAddonTitle")} description={t("recAddonDescription")}>
+      <AddonForm key={`${addon.key}:${addon.enabled}:${addon.origins.join(",")}`} addon={addon} />
     </Page>
   );
 }

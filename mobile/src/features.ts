@@ -93,6 +93,9 @@ export function routeForLink(link: string): string | null {
   if (candidate) return `/recruitment/candidate/${candidate[1]}`;
   const opening = /^\/recruitment\/openings\/([^/?#]+)$/.exec(link);
   if (opening) return `/recruitment/opening/${opening[1]}`;
+  // An interview: the interviewer's scorecard (also the link of its calendar event).
+  const interview = /^\/recruitment\/interviews\/([^/?#]+)$/.exec(link);
+  if (interview) return `/recruitment/scorecard/${interview[1]}`;
   // Phase 4: a requisition, a task, a project (links the server puts in notifications).
   const requisition = /^\/requisitions\/([^/?#]+)$/.exec(link);
   if (requisition) return `/requisition/${requisition[1]}`;

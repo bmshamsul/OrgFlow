@@ -194,7 +194,8 @@
         "people.employee.transfer": ["organization"],
         "people.employee.update": ["organization"],
         "people.employee.view": ["organization"],
-        "printing.design.manage": ["organization"]
+        "printing.design.manage": ["organization"],
+        "recruitment.addon.manage": ["organization"]
       }
     },
     "chairman": {
@@ -595,6 +596,7 @@
         "projects.project.manage": ["department"],
         "projects.project.view": ["reports", "department"],
         "projects.report.view": ["department"],
+        "recruitment.addon.manage": ["organization"],
         "recruitment.hiring.manage": ["organization"],
         "recruitment.interview.conduct": ["own"],
         "recruitment.position.approve": ["department"],
@@ -653,6 +655,7 @@
         "people.employee.transfer": ["organization"],
         "people.employee.update": ["organization"],
         "people.employee.view": ["own", "organization"],
+        "recruitment.addon.manage": ["organization"],
         "recruitment.hiring.manage": ["organization"],
         "requisitions.request.create": ["own"],
         "tasks.task.create": ["own"]
@@ -955,6 +958,7 @@
         "projects.project.manage": ["organization"],
         "projects.project.view": ["organization"],
         "projects.report.view": ["organization"],
+        "recruitment.addon.manage": ["organization"],
         "recruitment.hiring.manage": ["organization"],
         "recruitment.interview.conduct": ["organization"],
         "recruitment.position.approve": ["organization"],

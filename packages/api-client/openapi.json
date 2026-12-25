@@ -6026,6 +6026,80 @@
                 "x-orgflow-access": "authenticated"
             }
         },
+        "/api/v1/careers/addon.js": {
+            "get": {
+                "operationId": "careersAddonScript",
+                "description": "The add-on script. It holds no secret and no data, so it needs no key (a script tag cannot\nsend one); it is served only while the add-on is on.",
+                "summary": "The careers add-on script (JavaScript)",
+                "tags": [
+                    "careers"
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "403": {
+                        "description": "No response body"
+                    }
+                },
+                "x-orgflow-module": "recruitment",
+                "x-orgflow-feature": "recruitment.careers",
+                "x-orgflow-access": "public"
+            }
+        },
+        "/api/v1/careers/embed": {
+            "get": {
+                "operationId": "careersEmbed",
+                "description": "The same widget on a page of its own, for websites that do not allow scripts. Only the\nallowed websites may put it in a frame (``frame-ancestors``).",
+                "summary": "The careers add-on as a page for an iframe (HTML)",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "accent",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Button colour"
+                    },
+                    {
+                        "in": "query",
+                        "name": "key",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "The public key"
+                    }
+                ],
+                "tags": [
+                    "careers"
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "403": {
+                        "description": "No response body"
+                    }
+                },
+                "x-orgflow-module": "recruitment",
+                "x-orgflow-feature": "recruitment.careers",
+                "x-orgflow-access": "public"
+            }
+        },
         "/api/v1/careers/openings": {
             "get": {
                 "operationId": "careersOpenings",
@@ -29123,6 +29197,122 @@
                 "x-orgflow-access": "permission:projects.report.view"
             }
         },
+        "/api/v1/recruitment/addon": {
+            "get": {
+                "operationId": "recruitmentAddonGet",
+                "description": "The careers add-on settings. Installation-style configuration (no candidate data):\n``recruitment.addon.manage`` is held by the Administrator, HR levels and the Owner.",
+                "summary": "The careers website add-on: switch, allowed websites, key and snippet",
+                "tags": [
+                    "recruitment"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecruitmentAddon"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "recruitment",
+                "x-orgflow-feature": "recruitment.careers",
+                "x-orgflow-access": "permission:recruitment.addon.manage"
+            },
+            "put": {
+                "operationId": "recruitmentAddonUpdate",
+                "description": "The careers add-on settings. Installation-style configuration (no candidate data):\n``recruitment.addon.manage`` is held by the Administrator, HR levels and the Owner.",
+                "summary": "Switch the add-on on or off and set the websites that may show it",
+                "tags": [
+                    "recruitment"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RecruitmentAddonWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecruitmentAddon"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    }
+                },
+                "x-orgflow-module": "recruitment",
+                "x-orgflow-feature": "recruitment.careers",
+                "x-orgflow-access": "permission:recruitment.addon.manage"
+            }
+        },
+        "/api/v1/recruitment/addon/rotate-key": {
+            "post": {
+                "operationId": "recruitmentAddonRotateKey",
+                "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
+                "summary": "Replace the add-on key (every snippet with the old key stops working)",
+                "tags": [
+                    "recruitment"
+                ],
+                "security": [
+                    {
+                        "sessionCookie": []
+                    },
+                    {
+                        "bearerToken": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecruitmentAddon"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-orgflow-module": "recruitment",
+                "x-orgflow-feature": "recruitment.careers",
+                "x-orgflow-access": "permission:recruitment.addon.manage"
+            }
+        },
         "/api/v1/recruitment/candidates": {
             "get": {
                 "operationId": "recruitmentCandidatesList",
@@ -42858,7 +43048,8 @@
                     "organizer": {
                         "type": "object",
                         "additionalProperties": {},
-                        "nullable": true
+                        "nullable": true,
+                        "title": "Source"
                     },
                     "id": {
                         "type": "string",
@@ -43157,10 +43348,11 @@
                         "type": "object",
                         "additionalProperties": {}
                     },
-                    "organizer": {
+                    "source": {
                         "type": "object",
                         "additionalProperties": {},
-                        "nullable": true
+                        "nullable": true,
+                        "title": "Organizer"
                     },
                     "id": {
                         "type": "string",
@@ -43206,8 +43398,8 @@
                     "id",
                     "location",
                     "my_response",
-                    "organizer",
                     "recurrence",
+                    "source",
                     "start",
                     "title"
                 ]
@@ -53757,6 +53949,66 @@
                     "dotted_line_manager_id",
                     "manager_id"
                 ]
+            },
+            "RecruitmentAddon": {
+                "type": "object",
+                "properties": {
+                    "enabled": {
+                        "type": "boolean"
+                    },
+                    "origins": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "key": {
+                        "type": "string"
+                    },
+                    "public_url": {
+                        "type": "string"
+                    },
+                    "max_origins": {
+                        "type": "integer"
+                    },
+                    "script_url": {
+                        "type": "string"
+                    },
+                    "embed_url": {
+                        "type": "string"
+                    },
+                    "snippet": {
+                        "type": "string"
+                    },
+                    "iframe_snippet": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "embed_url",
+                    "enabled",
+                    "iframe_snippet",
+                    "key",
+                    "max_origins",
+                    "origins",
+                    "public_url",
+                    "script_url",
+                    "snippet"
+                ]
+            },
+            "RecruitmentAddonWrite": {
+                "type": "object",
+                "properties": {
+                    "enabled": {
+                        "type": "boolean"
+                    },
+                    "origins": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                }
             },
             "RecruitmentObject": {
                 "type": "object",

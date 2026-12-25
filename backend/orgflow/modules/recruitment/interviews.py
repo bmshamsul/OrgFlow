@@ -17,6 +17,7 @@ from orgflow.modules.accounts.interface import (
 from orgflow.modules.audit.interface import record
 from orgflow.modules.modules.interface import requires_module
 from orgflow.modules.notifications.interface import notify
+from orgflow.modules.recruitment import calendar_sync
 from orgflow.modules.recruitment import candidates as cand
 from orgflow.modules.recruitment.config import (
     INTERVIEW,
@@ -90,7 +91,7 @@ def _tell(interview: Interview, users: list[Any], *, title: str, by: Any) -> Non
         kind="recruitment.interview",
         title=title,
         body=f"{interview.candidate.opening.title}: {interview.scheduled_at:%Y-%m-%d %H:%M} UTC",
-        link=f"/recruitment/candidates/{interview.candidate_id}",
+        link=calendar_sync.link_of(interview.pk),
         subject_type=ENTITY,
         subject_id=interview.pk,
     )
@@ -121,6 +122,7 @@ def schedule(candidate_id: Any, data: Mapping[str, Any], *, user: Any) -> Interv
             "interviewers": [str(p.pk) for p in people],
         },
     )
+    calendar_sync.sync(made)
     _tell(made, people, title="You are asked to interview a candidate", by=user)
     return made
 
@@ -158,6 +160,7 @@ def update_interview(interview_id: Any, data: Mapping[str, Any], *, user: Any) -
         actor=actor_of(user),
         after={"scheduled_at": found.scheduled_at, "place_set": bool(found.place)},
     )
+    calendar_sync.sync(get_interview(found.pk) or found)
     if told:
         _tell(found, told, title="You are asked to interview a candidate", by=user)
     return found
@@ -181,6 +184,7 @@ def cancel(interview_id: Any, *, user: Any) -> Interview:
         actor=actor_of(user),
     )
     people = [c.interviewer for c in found.scorecards.select_related("interviewer")]
+    calendar_sync.sync(found)
     _tell(found, people, title="An interview was cancelled", by=user)
     return found
 

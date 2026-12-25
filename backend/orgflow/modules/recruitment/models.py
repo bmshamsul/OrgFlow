@@ -28,6 +28,13 @@ class RecruitmentSettings(BaseModel):
     criteria = models.JSONField(default=list, blank=True)
     # Anonymous count of the candidates whose data the retention job removed.
     removed_total = models.PositiveIntegerField(default=0)
+    # The careers add-on (PO decision 2026-12-25 10:44): off until switched on, answers only to the
+    # websites listed here (scheme + host [+ port], nothing else) and only with the public key.
+    addon_enabled = models.BooleanField(default=False)
+    addon_origins = models.JSONField(default=list, blank=True)
+    # Not a secret (it sits in the web page's HTML): it ties a site's snippet to this installation
+    # and is rotated to cut off a copied snippet.
+    addon_key = models.CharField(max_length=64, blank=True, default="")
 
     class Meta:
         constraints = [

@@ -3536,18 +3536,37 @@ MATRIX.update(_comm_specs())
 
 
 RECRUITMENT = (
-    "covered by test_recruitment.py (permissions, scope and 404s) and test_recruitment_public.py"
+    "covered by test_recruitment.py (permissions, scope and 404s), test_recruitment_public.py "
+    "and test_recruitment_addon.py"
 )
 
 
 def _recruitment_specs() -> dict[tuple[str, str], Spec]:
     """Recruitment: the HR-only reads run in the matrix; every other route has its rule (a person's
-    own request, an interviewer's own interviews, HR) tested in test_recruitment.py. The three
-    careers routes are public by design: test_recruitment_public.py."""
+    own request, an interviewer's own interviews, HR) tested in test_recruitment.py. The five
+    careers routes are public by design and answer only to the add-on's key and allowed
+    websites: test_recruitment_addon.py and test_recruitment_public.py."""
     manage = "recruitment.hiring.manage"
     runnable = {
         ("GET", "api/v1/recruitment/settings"): Spec(
             "org", manage, path=lambda c, i: V + "recruitment/settings"
+        ),
+        ("GET", "api/v1/recruitment/addon"): Spec(
+            "org", "recruitment.addon.manage", path=lambda c, i: V + "recruitment/addon"
+        ),
+        ("PUT", "api/v1/recruitment/addon"): Spec(
+            "org",
+            "recruitment.addon.manage",
+            path=lambda c, i: V + "recruitment/addon",
+            data=lambda c, i: {"enabled": False},
+            writes=True,
+        ),
+        ("POST", "api/v1/recruitment/addon/rotate-key"): Spec(
+            "org",
+            "recruitment.addon.manage",
+            path=lambda c, i: V + "recruitment/addon/rotate-key",
+            data=lambda c, i: {},
+            writes=True,
         ),
         ("GET", "api/v1/recruitment/interviewers"): Spec(
             "org", manage, path=lambda c, i: V + "recruitment/interviewers"
@@ -3559,6 +3578,8 @@ def _recruitment_specs() -> dict[tuple[str, str], Spec]:
     skipped = {
         (m, f"api/v1/{p}"): Spec("skip", reason=RECRUITMENT)
         for m, p in (
+            ("GET", "careers/addon.js"),
+            ("GET", "careers/embed"),
             ("GET", "careers/openings"),
             ("GET", "careers/openings/<str:slug>"),
             ("POST", "careers/openings/<str:slug>/apply"),

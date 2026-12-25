@@ -178,6 +178,7 @@ describe("access", () => {
   it("maps notification links", () => {
     expect(routeForLink("/attendance/corrections/c1")).toBe("/attendance/correction/c1");
     expect(routeForLink("/attendance")).toBe("/attendance");
+    expect(routeForLink("/recruitment/interviews/i1")).toBe("/recruitment/scorecard/i1");
     expect(routeForLink("/attendance/other")).toBeNull();
   });
 });

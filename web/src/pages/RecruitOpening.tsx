@@ -113,7 +113,6 @@ function Details({ opening }: { opening: Opening }) {
     (value: Draft[K]) =>
       setDraft((old) => ({ ...old, [name]: value }));
   const server = save.error ?? act.error ?? remove.error;
-  const link = `${window.location.origin}${opening.careers_path}`;
   return (
     <form
       onSubmit={(event) => {
@@ -167,12 +166,7 @@ function Details({ opening }: { opening: Opening }) {
             { label: t("status"), value: <StatusBadge status={opening.status} /> },
             {
               label: t("recPublicLink"),
-              value:
-                opening.status === "published" ? (
-                  <a href={opening.careers_path} target="_blank" rel="noreferrer">
-                    {link}
-                  </a>
-                ) : null,
+              value: opening.status === "published" ? t("recOnWebsite") : null,
             },
             { label: t("recPublishedAt"), value: formatDate(opening.published_at) },
             { label: t("recHiringManager"), value: opening.hiring_manager?.name },

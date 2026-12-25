@@ -1,16 +1,16 @@
-# Test cases: Recruitment and the public careers page
+# Test cases: Recruitment, the careers website add-on and interview calendar events
 
-PO decision 2026-12-25 08:40. Accounts are the ZOJE demo accounts (`@zoje.test`, see `test-accounts.md`; passwords are in the Product
+PO decisions 2026-12-25 08:40 and 10:44. Accounts are the ZOJE demo accounts (`@zoje.test`, see `test-accounts.md`; passwords are in the Product
 Owner's environment file). The module `recruitment` starts **off**: sign in as `admin` and switch it on in Administration > Modules (with
 **HR** if you want onboarding in case H4).
 
 ## Setup on an existing database (once)
 
-1. Run the migrations as the migrator role: `files.0002` (a CV has no uploader) and `recruitment.0001`.
+1. Run the migrations as the migrator role: `files.0002` (a CV has no uploader), `recruitment.0001`, `recruitment.0002` (the add-on settings) and `calendar.0002` (events kept by another module). Migrating also gives the Administrator level the new right `recruitment.addon.manage`.
 2. `manage.py seed_demo_recruitment` adds three openings (Sales Executive in Chittagong, published with six applicants, an interview in
    the past with two scorecards, one upcoming interview and an offer; Service Engineer, closed, whose hire is an existing employee;
    IT Support Officer, a draft). `manage.py seed_demo_history_recruitment` adds four closed openings of the past year.
-3. `manage.py seed_demo_access_levels --prefix recruitment.` gives the HR Manager and HR Officer levels `recruitment.hiring.manage`,
+3. `manage.py seed_demo_access_levels --prefix recruitment.` gives the HR Manager and HR Officer levels `recruitment.hiring.manage` (the HR Manager also `recruitment.addon.manage`),
    the Department Head level the right to ask for and approve positions, and the Department Head and Line Manager levels the interview right.
 4. Enable the module and, for hiring, **HR** with a default onboarding checklist (Administration > HR settings).
 
@@ -43,8 +43,8 @@ Owner's environment file). The module `recruitment` starts **off**: sign in as `
 
 | # | Account | Steps | Expected |
 |---|---|---|---|
-| B1 | `hr.head` | Job openings > the draft from A6 > Details: write a description with `## About` and a `- list`, set the closing date, press Publish | Publishing without a description is refused ("Write the description first."); with one, "The opening is on the careers page." and the public link appears |
-| B2 | `hr.head` | Tick "Show the salary range on the careers page" and save | Off by default; see D3 for the public effect |
+| B1 | `hr.head` | Job openings > the draft from A6 > Details: write a description with `## About` and a `- list`, set the closing date, press Publish | Publishing without a description is refused ("Write the description first."); with one, "The opening is on the website." and the line "On the website" appears |
+| B2 | `hr.head` | Tick "Show the salary range on the website" and save | Off by default; see D3 for the public effect |
 | B3 | `hr.head` | Take down, Close opening, Reopen | Each works; a closed opening cannot be edited until reopened |
 | B4 | `hr.head` | Settings tab of an opening: rename "Screening" to "Phone screen", add a stage "Test task", move it up, remove it again; try to remove Applied | Applied, Hired and Rejected have no remove button; a stage with candidates cannot be removed (a message says so) |
 | B5 | `hr.head` | Settings tab: add the criterion "Languages", remove "Culture fit", save | New scorecards of this opening use the new list |
@@ -61,24 +61,61 @@ Owner's environment file). The module `recruitment` starts **off**: sign in as `
 | C5 | `hr.officer` | Add a candidate by hand with a PDF CV; add the same email again | The second is refused ("already applied for this opening") |
 | C6 | `hr.officer` | Candidate page: attach a Word CV; open the CV | The file opens in the viewer |
 
-## D. The public careers page (no sign-in)
+## D. The careers website add-on (no page in OrgFlow; no sign-in for applicants)
 
-Use a private browser window with no cookies.
+OrgFlow has no careers page. The organization's own website shows the positions and the application form through a small script, and only the websites HR (or the Administrator) allowed. Applications arrive in Recruitment as before.
+
+### D0. Try it on the sample website (this computer only)
 
 | # | Steps | Expected |
 |---|---|---|
-| D1 | Open `/careers` | The list shows the published, open openings with department, office, location and closing date; a search box filters; no menu, no sign-in |
-| D2 | Open an opening | Title, description (bold and lists shown, no raw markup), requirements, an application form |
-| D3 | Look for the salary | Not shown unless HR ticked it (B2) |
-| D4 | Press "Send my application" empty | Messages: name, email, CV, consent; the first problem gets the focus |
-| D5 | Fill in name, email, phone `+880 1712 345678`, a PDF CV and tick the consent. Send | "Thank you, we received your application for <title>." The candidate appears in the Applied column (as `hr.officer`) |
+| D0.1 | In a terminal: `python3 scripts/careers-addon-sample/serve.py` | "Sample company website on http://localhost:4190" |
+| D0.2 | Sign in as `hr.head` (or `admin`). Menu: Recruitment > Careers website add-on | The page shows the switch (off), no allowed website, and "A key is made when you switch the add-on on." |
+| D0.3 | Type `http://localhost:4190` in "Website address", tick "Show the careers add-on on the websites below", Save | "The add-on settings were saved." A key and the code to copy appear |
+| D0.4 | Copy the key. Open `http://localhost:4190/` and paste your OrgFlow address (for example `https://relaxed-gelding-ideally.ngrok-free.app`) and the key into the form on the page, press "Show the positions" | The page of the made-up company "Meghna Textiles" lists the published, open openings under "Open positions", in a box of their own; the page's ugly red capital headings do not leak into the box |
+| D0.5 | The same page with the address `http://localhost:4190/?server=<your OrgFlow address>&key=<key>` | The same list, without asking |
+
+### D. What an applicant sees (the sample page above)
+
+| # | Steps | Expected |
+|---|---|---|
+| D1 | Search box: type part of a title or an office | The list narrows; "There are no open positions right now…" when nothing matches |
+| D2 | Open a position | Title, department, office, closing date, description (bold and lists shown, no raw markup), requirements and the application form; "All positions" goes back and focus returns to the same position |
+| D3 | Look for the salary | Not shown unless HR ticked "Show the salary range on the website" (B2) |
+| D4 | Press "Send my application" empty | Messages: name, email, CV, consent; the first problem gets the focus; a screen reader hears the messages |
+| D5 | Fill in name, email, choose country code Bangladesh (+880) and type `1712 345678`, a PDF CV, tick the consent. Send | "Application sent. Thank you, we received your application for <title>." The candidate appears in the Applied column (as `hr.officer`) |
 | D6 | Apply again with the same email and different words | The same thank-you appears; nothing changes in the pipeline (no second candidate) |
 | D7 | Attach a `.png`, a `.txt` or a file over 10 MB | Refused with a message about the file; nothing is stored |
 | D8 | Send 6 applications in an hour from one address | The sixth is refused: "Too many applications from this connection." |
-| D9 | Open the link of a draft, a closed or a taken-down opening | "This position is not available." |
-| D10 | Set the closing date of an open opening to yesterday (as HR) and open its public link | The page says it no longer accepts applications and shows no form |
-| D11 | Browser developer tools > Application | No cookie and no local storage was written by the page |
+| D9 | Take an opening down (Unpublish) and press "Send" on an already open form | "This position is closed and no longer accepts applications."; the list no longer shows it |
+| D10 | Set the closing date of an open opening to yesterday (as HR) and reload | The position is gone from the list |
+| D11 | Browser developer tools > Application | No cookie and no local storage was written by the add-on (the sample page itself stores the OrgFlow address and key you typed, in local storage of the sample site) |
 | D12 | Try to open the CV of an applicant at `/api/v1/files/<id>` without signing in | 401; and as `service.engineer` 404 |
+| D13 | Open the page in a phone-sized window (375 px wide) | One column; the form fields fill the width; nothing sideways |
+| D14 | Keyboard only: Tab through the list, a position and the form | Every control is reachable with a visible outline; Enter on a position opens it |
+
+### D15 and later: who may show the add-on (the server decides, not the page)
+
+| # | Steps | Expected |
+|---|---|---|
+| D15 | Open the sample page at another address, for example `http://127.0.0.1:4190/` (same server, different website address) with the same key | "Open positions cannot be shown right now." The website is not on the allowed list. Nothing else is shown |
+| D16 | In OrgFlow remove `http://localhost:4190`, Save, reload the sample page | The same message |
+| D17 | Put `http://localhost:4190` back; on the sample page type a wrong key | The same message |
+| D18 | Press "Replace the key" and confirm; reload the sample page with the old key | The same message. Paste the new key: the positions are back |
+| D19 | Switch the add-on off, Save; reload | The same message; no application is accepted |
+| D20 | In the address bar open `<your OrgFlow>/api/v1/careers/addon.js` | The script text while the add-on is on (it has no key and no data); an empty "Forbidden" page while it is off |
+| D21 | Try to allow `*.example.com`, `https://x.example/jobs`, `http://example.com`, `javascript:alert(1)` | Each refused: "Use a website address such as https://www.example.com (no path, no wildcard). http is allowed only for localhost." |
+| D22 | Open Administration > Audit log as `owner` | `recruitment_addon.update` and `recruitment_addon.rotate_key` entries (security level); the key itself is not in them |
+| D23 | A website that does not allow scripts: paste the "Frame code" into a page of the allowed website | The same widget inside a frame. On a website that is not allowed the browser refuses to show the frame |
+
+### D24. Rights
+
+| # | Account | Steps | Expected |
+|---|---|---|---|
+| D24.1 | `hr.head` (HR Manager level) | Recruitment > Careers website add-on | Opens; can save and replace the key |
+| D24.2 | `hr.officer` | The same address | "No access"; no menu entry |
+| D24.3 | `admin` | Menu | "Careers website add-on" is the only Recruitment entry; the Administrator still sees no candidate, opening or salary |
+| D24.4 | `service.manager` | `/recruitment/addon` | "No access" |
 
 ## E. Interviews and scorecards
 
@@ -94,7 +131,21 @@ Use a private browser window with no cookies.
 | E8 | `service.manager` | Submit yours | You now see `sales.head`'s ratings |
 | E9 | `hr.officer` | Notifications; candidate page | "A scorecard was submitted" (the owner of the opening only); the candidate page lists submitted scorecards in full and unsubmitted ones as "Not submitted yet" |
 | E10 | `sales.head` | Candidate page of an interview they are on | Name, cover note and CV only: no email, phone, source, history, offer or rejection reason |
-| E11 | `hr.officer` | Cancel an interview | Interviewers are told; the scorecard closes |
+| E11 | `hr.officer` | Cancel an interview | Interviewers are told; the scorecard closes; the calendar event is gone (E15) |
+
+### E12 and later: the interview on the calendar
+
+Needs the Calendar module on.
+
+| # | Account | Steps | Expected |
+|---|---|---|---|
+| E12 | `sales.head` | After E1: Calendar > Agenda, the day of the interview | One event "Interview: <candidate> for <position>" with the time, the place and a description naming the candidate and the position; the same event is on `service.manager`'s calendar; nobody else sees it |
+| E13 | `sales.head` | Open the event | No Edit and no Delete (it is kept by Recruitment); you may still answer it; "Open the interview" opens the interview and your scorecard. The same on the phone (Calendar > the event > "Open the interview") |
+| E14 | `hr.officer` | Change the interview: another time, another place, remove `service.manager`, add `sales.manager` | The same event moves; `service.manager`'s calendar loses it; `sales.manager`'s gains it; the people added are told once (the notification), not twice |
+| E15 | `hr.officer` | Cancel the interview | The event disappears from every calendar and from the calendar file export |
+| E16 | `sales.head` | Calendar > Export (calendar file) for the month | The interview is in the file with its place; opening the file in a calendar program shows it |
+| E17 | `admin` | Switch Calendar off, schedule an interview as `hr.officer` | The interview is made and the interviewer notified; no event; no error. Switch Calendar on again: events of later changes appear |
+| E18 | `sales.head` | Notifications after E1 | Exactly one "You are asked to interview a candidate"; no "invited to an event" |
 
 ## F. Offer and hiring
 
@@ -122,12 +173,12 @@ Use a private browser window with no cookies.
 
 | # | Account | Steps | Expected |
 |---|---|---|---|
-| H1 | `admin` | Open `/recruitment/openings`, `/recruitment/candidates`, `/recruitment/positions` | No menu entry; "No access" / 403 on each API call: the Administrator holds no recruitment right |
+| H1 | `admin` | Open `/recruitment/openings`, `/recruitment/candidates`, `/recruitment/positions` | No menu entry; "No access" / 403 on each API call: the Administrator holds no right to recruitment data (only the add-on setting, D24.3) |
 | H2 | `owner` | The same | Everything works |
 | H3 | `service.manager` | `/recruitment/candidates` | Only candidates of interviews they are on |
 | H4 | `hr.head` | Administration > Access levels: HR Manager | Recruitment rights listed with plain labels; "Manage recruitment" is organization-wide only |
-| H5 | `hr.head` | Turn the feature "Public careers page" off in Administration > Modules; open a public link in a private window | The careers page shows no openings / is unavailable; applying is refused; the internal pages still work |
-| H6 | `owner` | Turn the whole module off | Every Recruitment page and route is blocked, including the public page |
+| H5 | `hr.head` | Turn the feature "Careers website add-on" off in Administration > Modules; reload the sample page | The add-on shows "cannot be shown"; applying is refused; the internal pages still work |
+| H6 | `owner` | Turn the whole module off | Every Recruitment page and route is blocked, including the add-on's public routes |
 
 ## I. Android
 

@@ -889,6 +889,9 @@ export type CalendarEvent = {
     calendar: {
         [key: string]: unknown;
     };
+    /**
+     * Source
+     */
     organizer: {
         [key: string]: unknown;
     } | null;
@@ -977,7 +980,10 @@ export type CalendarOccurrence = {
     calendar: {
         [key: string]: unknown;
     };
-    organizer: {
+    /**
+     * Organizer
+     */
+    source: {
         [key: string]: unknown;
     } | null;
     id: string;
@@ -4492,6 +4498,23 @@ export type ReasonEnum = 'team_manager' | 'department_head_here' | 'branch_head'
 export type RecommendedManagers = {
     manager_id: string;
     dotted_line_manager_id: string | null;
+};
+
+export type RecruitmentAddon = {
+    enabled: boolean;
+    origins: Array<string>;
+    key: string;
+    public_url: string;
+    max_origins: number;
+    script_url: string;
+    embed_url: string;
+    snippet: string;
+    iframe_snippet: string;
+};
+
+export type RecruitmentAddonWrite = {
+    enabled?: boolean;
+    origins?: Array<string>;
 };
 
 export type RecruitmentObject = {
@@ -8260,6 +8283,55 @@ export type CalendarPeopleResponses = {
 };
 
 export type CalendarPeopleResponse = CalendarPeopleResponses[keyof CalendarPeopleResponses];
+
+export type CareersAddonScriptData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/careers/addon.js';
+};
+
+export type CareersAddonScriptErrors = {
+    /**
+     * No response body
+     */
+    403: unknown;
+};
+
+export type CareersAddonScriptResponses = {
+    200: string;
+};
+
+export type CareersAddonScriptResponse = CareersAddonScriptResponses[keyof CareersAddonScriptResponses];
+
+export type CareersEmbedData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Button colour
+         */
+        accent?: string;
+        /**
+         * The public key
+         */
+        key?: string;
+    };
+    url: '/api/v1/careers/embed';
+};
+
+export type CareersEmbedErrors = {
+    /**
+     * No response body
+     */
+    403: unknown;
+};
+
+export type CareersEmbedResponses = {
+    200: string;
+};
+
+export type CareersEmbedResponse = CareersEmbedResponses[keyof CareersEmbedResponses];
 
 export type CareersOpeningsData = {
     body?: never;
@@ -18390,6 +18462,54 @@ export type ProjectsReportExportResponses = {
 };
 
 export type ProjectsReportExportResponse = ProjectsReportExportResponses[keyof ProjectsReportExportResponses];
+
+export type RecruitmentAddonGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/recruitment/addon';
+};
+
+export type RecruitmentAddonGetResponses = {
+    200: RecruitmentAddon;
+};
+
+export type RecruitmentAddonGetResponse = RecruitmentAddonGetResponses[keyof RecruitmentAddonGetResponses];
+
+export type RecruitmentAddonUpdateData = {
+    body?: RecruitmentAddonWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/recruitment/addon';
+};
+
+export type RecruitmentAddonUpdateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type RecruitmentAddonUpdateError = RecruitmentAddonUpdateErrors[keyof RecruitmentAddonUpdateErrors];
+
+export type RecruitmentAddonUpdateResponses = {
+    200: RecruitmentAddon;
+};
+
+export type RecruitmentAddonUpdateResponse = RecruitmentAddonUpdateResponses[keyof RecruitmentAddonUpdateResponses];
+
+export type RecruitmentAddonRotateKeyData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/recruitment/addon/rotate-key';
+};
+
+export type RecruitmentAddonRotateKeyResponses = {
+    200: RecruitmentAddon;
+};
+
+export type RecruitmentAddonRotateKeyResponse = RecruitmentAddonRotateKeyResponses[keyof RecruitmentAddonRotateKeyResponses];
 
 export type RecruitmentCandidatesListData = {
     body?: never;

@@ -74,6 +74,7 @@ export const MANAGEMENT_PERMISSIONS: readonly string[] = [
   "modules.config.manage",
   "approvals.workflow.manage",
   "printing.design.manage",
+  "recruitment.addon.manage",
   "audit.log.view",
   "audit.login_history.view",
   "jobs.failed.view",

@@ -8,9 +8,9 @@ Source: PO decision row 2026-12-25 08:40 (decision-register.md Part H). Built on
 * Optional module `recruitment` (requires People; HR optional): position requests on the approval engine (subject
   `recruitment.position_request`), job openings with a public link, a configurable pipeline per opening, candidates, interviews with
   scorecards, offers with a printable letter (print kind `recruitment.offer_letter`), hiring into People (and HR onboarding), the daily
-  retention job `recruitment.remove_expired`, a public careers page and its three public API routes.
+  retention job `recruitment.remove_expired`, and (PO decision 2026-12-25 10:44) a **careers website add-on** instead of a careers page: a script and an iframe page served by the API for the websites the administrator allows, plus the public read and apply routes it uses.
 * Web: Recruitment menu group (position requests, openings with Details / Candidates board / Interviews / Settings tabs, candidates,
-  candidate page, my interviews, recruitment settings) and the public pages `/careers` and `/careers/<link>`.
+  candidate page, my interviews, recruitment settings, the careers add-on settings) and the interview page `/recruitment/interviews/<id>`. There are no public pages in the portal.
 * Android: read-only openings and candidates for HR, an interviewer's interviews and scorecard, notification links; position requests are
   decided in the generic Approvals screens.
 
@@ -57,3 +57,30 @@ Source: PO decision row 2026-12-25 08:40 (decision-register.md Part H). Built on
 * Should the careers page show the office logo (a public logo file would need its own rule)?
 * Should HR be able to bulk-reject or message candidates?
 * Interview invitations on the calendar (needs a Calendar invitation provider).
+
+
+## Interview calendar events and the careers add-on (PO decision row 2026-12-25 10:44)
+
+Built on `feature/orgflow-careers-addon`. Test cases: sections D and E of `docs/testing/test-cases-recruitment.md`.
+
+1. **Calendar events.** `calendar.interface.upsert_module_event` and `remove_module_event` let a module keep one event of its own
+   (`source_module`, `source_key`, unique; migration `calendar.0002`). Such an event is the same `Event` row, shown in the feed, the
+   detail and the calendar file export, but nobody changes it in the calendar (`policies.may_change` is false; the body carries
+   `source {module, link}` and the clients show "Open the interview"). Attendees are invited silently, so the interview's own
+   notification is the only message. The event sits on the personal calendar of whoever scheduled the interview (the organizer);
+   interviewers see it through their invitation. While Calendar is off the call does nothing; a removal still works. `calendar` is an
+   optional module of Recruitment in the manifest; Calendar never imports Recruitment (import-linter contract).
+2. **Add-on.** `recruitment/addon.py` holds the rules, `recruitment/addon/careers-addon.js` the script (about 27 KB, no dependency,
+   shadow root, server text only as text nodes, `credentials: omit`). Settings are on `RecruitmentSettings` (`addon_enabled`,
+   `addon_origins`, `addon_key`; migration `recruitment.0002`). A route answers only while the add-on is on, with the key
+   (`X-OrgFlow-Key`; the iframe page takes `?key=`) and, when the browser sends an `Origin`, for an allowed website or this server's own
+   address. Everything else is an empty 403. CORS echoes the allowed origin only (never `*`, never credentials) with `Vary: Origin`.
+   `/careers/embed` sends `frame-ancestors <allowed websites>` (`'none'` with none). `addon.js` is cacheable for five minutes.
+3. **Honest limit.** The key is visible in the website's HTML and a program can send any `Origin`, so the allowed list protects against
+   other *websites* using the add-on in a browser, not against a script. What is public stays public (published positions, no salary
+   unless HR shows it); the per-address and per-opening limits, the hidden field, the consent, the file checks and the uniform
+   answers apply to every caller.
+4. **Rights.** `recruitment.addon.manage` (management, organization-only) is in the Administrator baseline (30 grants) and the HR
+   Manager level; the Owner holds it too. It exposes no candidate data (authorization-model.md 6a.2).
+5. **Not built / open.** No per-opening or per-website branding; the add-on's texts are English only; the phone shows the event and
+   opens the scorecard, nothing else; a changed time zone display depends on each client as before.

@@ -213,7 +213,7 @@ User.objects.create(email='hr.officer@example.invalid', display_name='Hasan Offi
 # Recruitment journeys: a recruiter (hires, so also creates employees) and an interviewer, each with
 # an account of their own and no employee record, so no other journey changes. The module itself is
 # enabled, and the opening published, by the journey.
-rec_hr = leave_role('E2E recruiter', [('recruitment.hiring.manage', 'organization'), ('people.employee.create', 'organization'), ('people.employee.view', 'organization'), ('hr.onboarding.view', 'organization')])
+rec_hr = leave_role('E2E recruiter', [('recruitment.hiring.manage', 'organization'), ('people.employee.create', 'organization'), ('people.employee.view', 'organization'), ('hr.onboarding.view', 'organization'), ('recruitment.addon.manage', 'organization')])
 rec_int = leave_role('E2E interviewer', [('recruitment.interview.conduct', 'own')])
 for email, name, role in (('recruiter@example.invalid', 'Rita Recruiter', rec_hr), ('interviewer@example.invalid', 'Ivan Interviewer', rec_int)):
     user = User.objects.create(email=email, display_name=name, password=password)

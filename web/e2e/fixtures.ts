@@ -408,8 +408,7 @@ export function seedLeaver(suffix: string): { id: string; name: string; code: st
 
 /**
  * Recruitment journeys: switches every module on, makes a default onboarding checklist and a
- * published opening in an existing department and office, and returns its public link (the part
- * after /careers/). Idempotent: a second call returns the same opening.
+ * published opening in an existing department and office, and returns its link name (slug). Idempotent: a second call returns the same opening.
  */
 export function seedRecruitment(): string {
   const code = [

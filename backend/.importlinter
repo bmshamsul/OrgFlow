@@ -72,6 +72,12 @@ forbidden_modules =
     orgflow.modules.calendar
 allow_indirect_imports = true
 
+[importlinter:contract:calendar-never-imports-recruitment]
+name = Calendar never imports Recruitment (Recruitment keeps its interviews on the calendar through calendar.interface)
+type = forbidden
+source_modules = orgflow.modules.calendar
+forbidden_modules = orgflow.modules.recruitment
+
 [importlinter:contract:calendar-never-imports-leave-or-tasks]
 name = Calendar never imports Leave or Tasks (they register providers with it)
 type = forbidden

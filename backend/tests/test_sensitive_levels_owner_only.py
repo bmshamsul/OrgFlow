@@ -62,7 +62,7 @@ def test_the_administrator_no_longer_holds_grant_sensitive(w: World) -> None:
     assert not RolePermission.objects.filter(
         role=administrator_role(), permission__code="accounts.role.grant_sensitive"
     ).exists()
-    assert len(ADMINISTRATOR_BASELINE) == 29
+    assert len(ADMINISTRATOR_BASELINE) == 30
 
 
 def test_a_stale_grant_is_removed_from_the_administrator_when_permissions_sync(w: World) -> None:

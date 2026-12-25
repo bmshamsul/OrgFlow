@@ -34,7 +34,6 @@ export type Opening = {
   id: string;
   title: string;
   slug: string;
-  careers_path: string;
   status: "draft" | "published" | "closed";
   department: Ref;
   branch: Ref | null;
@@ -114,6 +113,17 @@ export type Candidate = {
   employee?: { id: string; name: string; code: string; created: boolean };
 };
 export type Page<T> = { count: number; page: number; page_size: number; results: T[] };
+export type Addon = {
+  enabled: boolean;
+  origins: string[];
+  key: string;
+  public_url: string;
+  max_origins: number;
+  script_url: string;
+  embed_url: string;
+  snippet: string;
+  iframe_snippet: string;
+};
 export type RecruitSettings = {
   retention_months: number;
   stages: { name: string; kind: string }[];

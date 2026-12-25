@@ -271,6 +271,8 @@ export type CalendarFeed = {
 };
 
 export type CalendarEvent = Occurrence & {
+  /** Set when another module keeps the event (an interview): read-only, with a way back. */
+  source?: { module: string; link: string } | null;
   description: string;
   recurrence_until: string | null;
   reminder_minutes: number | null;

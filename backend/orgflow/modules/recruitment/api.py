@@ -41,6 +41,7 @@ from orgflow.modules.modules.interface import (
     current,
 )
 from orgflow.modules.recruitment import (
+    addon,
     bodies,
     candidates,
     config,
@@ -52,7 +53,9 @@ from orgflow.modules.recruitment import (
     positions,
 )
 from orgflow.modules.recruitment.config import (
+    ADDON,
     CANDIDATES,
+    CAREERS,
     INTERVIEW,
     INTERVIEWS,
     MANAGE,
@@ -97,6 +100,11 @@ class _Positions(DeclaredAPIView):
 class _Openings(DeclaredAPIView):
     module = "recruitment"
     feature = OPENINGS
+
+
+class _Careers(DeclaredAPIView):
+    module = "recruitment"
+    feature = CAREERS
 
 
 class _Candidates(DeclaredAPIView):
@@ -240,6 +248,68 @@ class SettingsView(_Openings):
 
         settings_service.update(body(request), user=request.user)
         return Response(_settings_body())
+
+
+_Addon = inline_serializer(
+    "RecruitmentAddon",
+    {
+        "enabled": serializers.BooleanField(),
+        "origins": serializers.ListField(child=serializers.CharField()),
+        "key": serializers.CharField(allow_blank=True),
+        "public_url": serializers.CharField(),
+        "max_origins": serializers.IntegerField(),
+        "script_url": serializers.CharField(),
+        "embed_url": serializers.CharField(),
+        "snippet": serializers.CharField(),
+        "iframe_snippet": serializers.CharField(),
+    },
+)
+_AddonWrite = inline_serializer(
+    "RecruitmentAddonWrite",
+    {
+        "enabled": serializers.BooleanField(required=False),
+        "origins": serializers.ListField(child=serializers.CharField(), required=False),
+    },
+)
+
+
+class AddonView(_Careers):
+    """The careers add-on settings. Installation-style configuration (no candidate data):
+    ``recruitment.addon.manage`` is held by the Administrator, HR levels and the Owner."""
+
+    access = RequiresPermission(ADDON)
+
+    @extend_schema(
+        operation_id="recruitmentAddonGet",
+        summary="The careers website add-on: switch, allowed websites, key and snippet",
+        responses={200: _Addon},
+    )
+    def get(self, request: Request) -> Response:
+        return Response(addon.describe(request._request))
+
+    @extend_schema(
+        operation_id="recruitmentAddonUpdate",
+        summary="Switch the add-on on or off and set the websites that may show it",
+        request=_AddonWrite,
+        responses={200: _Addon, 400: error_response("VALIDATION_ERROR")},
+    )
+    def put(self, request: Request) -> Response:
+        addon.update(body(request), user=request.user)
+        return Response(addon.describe(request._request))
+
+
+class AddonRotateKeyView(_Careers):
+    access = RequiresPermission(ADDON)
+
+    @extend_schema(
+        operation_id="recruitmentAddonRotateKey",
+        summary="Replace the add-on key (every snippet with the old key stops working)",
+        request=None,
+        responses={200: _Addon},
+    )
+    def post(self, request: Request) -> Response:
+        addon.rotate_key(user=request.user)
+        return Response(addon.describe(request._request))
 
 
 class InterviewerListView(_Interviews):
