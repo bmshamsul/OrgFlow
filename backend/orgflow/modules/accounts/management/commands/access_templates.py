@@ -90,7 +90,6 @@ class Command(BaseCommand):
             if added:
                 self.stdout.write(f"{template.name}: added {', '.join(added)}")
             if skipped:
-                self.stdout.write(
-                    f"{template.name}: not added (sensitive, an Owner adds them): {', '.join(skipped)}"
-                )
+                listed = ", ".join(skipped)
+                self.stdout.write(f"{template.name}: not added (sensitive, an Owner adds them): {listed}")
         self.stdout.write(f"Added {total} grants.")
