@@ -2,7 +2,9 @@ import { employeesList } from "@orgflow/api-client";
 import { useQuery } from "@tanstack/react-query";
 import {
   Banknote,
+  BookOpen,
   Blocks,
+  GraduationCap,
   HandCoins,
   PiggyBank,
   Tags,
@@ -69,6 +71,7 @@ import wordmarkDark from "../assets/brand/wordmark-dark.png";
 import { attendanceOn } from "../attendanceData";
 import { hrOn } from "../hrData";
 import { perfOn } from "../performanceData";
+import { trainOn } from "../trainingData";
 import { isOn } from "../workData";
 import {
   announcementsOn,
@@ -474,6 +477,46 @@ export function navigation(
           label: "perfNavCycles",
           icon: CalendarRange,
           visible: perfOn(me, "cycles") && can(me, "performance.cycle.manage"),
+        },
+      ],
+    },
+    {
+      label: "trnNav",
+      items: [
+        {
+          to: "/training",
+          label: "trnNavMine",
+          icon: GraduationCap,
+          visible: trainOn(me, "catalogue") && Boolean(me?.employee),
+        },
+        {
+          to: "/training/team",
+          wide: true,
+          via: ["training.enrolment.manage", "training.report.view"],
+          label: "trnNavTeam",
+          icon: Users,
+          visible:
+            trainOn(me, "catalogue") &&
+            Boolean(me?.employee) &&
+            (reachBeyondOwn(me) || can(me, "training.enrolment.manage")),
+        },
+        {
+          to: "/training/admin",
+          wide: true,
+          via: ["training.catalogue.manage", "training.enrolment.manage"],
+          label: "trnNavAdmin",
+          icon: BookOpen,
+          visible:
+            trainOn(me, "catalogue") &&
+            (can(me, "training.catalogue.manage") || can(me, "training.enrolment.manage")),
+        },
+        {
+          to: "/training/report",
+          wide: true,
+          via: ["training.report.view"],
+          label: "trnNavReport",
+          icon: FileBarChart,
+          visible: trainOn(me, "catalogue") && can(me, "training.report.view"),
         },
       ],
     },
@@ -1037,6 +1080,7 @@ export function Layout() {
                           item.to === "/attendance" ||
                           item.to === "/payroll" ||
                           item.to === "/performance" ||
+                          item.to === "/training" ||
                           item.to === "/requisitions" ||
                           item.to === "/tasks" ||
                           item.to === "/projects" ||

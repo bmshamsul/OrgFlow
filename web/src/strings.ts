@@ -19,6 +19,7 @@ import { commStrings } from "./strings.comm";
 import { workStrings } from "./strings.work";
 import { recruitStrings } from "./strings.recruit";
 import { performanceStrings } from "./strings.performance";
+import { trainingStrings } from "./strings.training";
 import { homeStrings } from "./strings.home";
 import { twoStepStrings } from "./strings.twostep";
 import { accessStrings } from "./strings.access";
@@ -521,6 +522,7 @@ const en = {
   ...workStrings,
   ...recruitStrings,
   ...performanceStrings,
+  ...trainingStrings,
   ...financeStrings,
   ...salesStrings,
   ...commStrings,

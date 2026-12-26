@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Route, Routes, useLocation } from "react-router";
+import { Navigate, Route, Routes, useLocation } from "react-router";
 
 import { Layout } from "./components/Layout";
 import { FormFocus } from "./components/formFocus";
@@ -93,6 +93,12 @@ import {
 import { MyReviews, TeamReviews } from "./pages/PerformanceLists";
 import { ReviewPage } from "./pages/PerformanceReview";
 import { CycleDetail, CycleForm, CyclesList } from "./pages/PerformanceCycles";
+import { MyTraining } from "./pages/TrainingMine";
+import { TeamTraining } from "./pages/TrainingTeam";
+import { TrainingAdmin } from "./pages/TrainingAdmin";
+import { CourseForm, CoursePage, SessionForm } from "./pages/TrainingCourse";
+import { SessionPage } from "./pages/TrainingSession";
+import { TrainingReport } from "./pages/TrainingReport";
 import { useSession } from "./session";
 
 /** Route guard for visibility only; the server enforces every request. */
@@ -198,6 +204,24 @@ function AppRoutes() {
               <CycleForm />
             </Guard>
           }
+        />
+        <Route path="training" element={<MyTraining />} />
+        <Route path="training/team" element={<TeamTraining />} />
+        <Route path="training/admin" element={<TrainingAdmin />} />
+        <Route path="training/report" element={<TrainingReport />} />
+        <Route path="training/courses/new" element={<CourseForm />} />
+        <Route path="training/courses/:id" element={<CoursePage />} />
+        <Route path="training/courses/:id/edit" element={<CourseForm />} />
+        <Route path="training/courses/:courseId/sessions/new" element={<SessionForm />} />
+        <Route path="training/sessions/:id" element={<SessionPage />} />
+        <Route path="training/sessions/:id/edit" element={<SessionForm />} />
+        <Route
+          path="training/certificates"
+          element={<Navigate to="/training?tab=certificates" replace />}
+        />
+        <Route
+          path="training/requests/:id"
+          element={<Navigate to="/training?tab=requests" replace />}
         />
         <Route path="recruitment/positions" element={<PositionRequests />} />
         <Route

@@ -227,6 +227,12 @@ perf_conduct = leave_role('E2E performance reviewer', [('performance.review.cond
 perf_user = User.objects.create(email='perfhr@example.invalid', display_name='Pia Performance', password=password)
 UserRole.objects.create(user=perf_user, role=perf_hr)
 UserRole.objects.create(user=User.objects.get(email='manager@example.invalid'), role=perf_conduct)
+# Training journeys: an HR account with no employee record (it runs the catalogue, enrols, records and
+# reads the report). The employee (employee@) asks, their line manager (manager@) approves in Approvals;
+# the module itself is switched on by the journey (seedTraining in web/e2e/fixtures.ts).
+train_hr = leave_role('E2E training HR', [('training.catalogue.manage', 'organization'), ('training.enrolment.manage', 'organization'), ('training.report.view', 'organization'), ('people.employee.view', 'organization')])
+train_user = User.objects.create(email='traininghr@example.invalid', display_name='Tara Training', password=password)
+UserRole.objects.create(user=train_user, role=train_hr)
 # Background jobs journey (P2-E): one failed job to list and retry (no worker runs in the journeys).
 from orgflow.common import clock
 from orgflow.modules.jobs.models import Job

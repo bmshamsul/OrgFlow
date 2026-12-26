@@ -7,6 +7,7 @@ import {
   Clock,
   FileBarChart,
   FileText,
+  GraduationCap,
   MessageSquare,
   ReceiptText,
   Settings2,
@@ -50,6 +51,7 @@ const GROUP_ICONS: Partial<Record<MessageKey, LucideIcon>> = {
   navFinance: WalletCards,
   navSales: ReceiptText,
   perfNav: ClipboardCheck,
+  trnNav: GraduationCap,
   navAdministration: Settings2,
 };
 
@@ -59,6 +61,7 @@ const EXACT = new Set([
   "/attendance",
   "/payroll",
   "/performance",
+  "/training",
   "/requisitions",
   "/tasks",
   "/projects",

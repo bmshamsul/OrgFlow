@@ -12,6 +12,8 @@ import {
   FileClock,
   FileSpreadsheet,
   Calculator,
+  BookOpen,
+  GraduationCap,
   Pencil,
   Receipt,
   FileText,
@@ -61,6 +63,7 @@ import { mayOpenReportsHub } from "../../../src/reports/model";
 import { payrollAccess } from "../../../src/payroll/access";
 import { performanceAccess } from "../../../src/performance/access";
 import { recruitmentAccess } from "../../../src/recruitment/access";
+import { trainingAccess } from "../../../src/training/access";
 import { workAccess } from "../../../src/work/access";
 import { fullNameOf } from "../../../src/format";
 import { accessFor } from "../../../src/navigation";
@@ -106,6 +109,7 @@ export default function Profile() {
   const payroll = narrowPayroll(payrollAccess(me), me);
   const recruitment = narrowRecruitment(recruitmentAccess(me), me);
   const performance = performanceAccess(me);
+  const training = trainingAccess(me);
   const work = narrowWork(workAccess(me), me);
   const finance = narrowFinance(financeAccess(me), me);
   const sales = narrowSales(salesAccess(me), me);
@@ -322,6 +326,40 @@ export default function Profile() {
                 subtitle={t("perfTeamHint")}
                 onPress={() => router.push("/performance/team")}
                 testID="open-performance-team"
+              />
+            ) : null}
+          </ListGroup>
+        </SectionCard>
+      ) : null}
+
+      {training.any ? (
+        <SectionCard title={t("trnSection")} padded={false} testID="section-training">
+          <ListGroup>
+            {training.anyMine ? (
+              <ListRow
+                icon={GraduationCap}
+                title={t("trnMine")}
+                subtitle={t("trnMineHint")}
+                onPress={() => router.push("/training/mine")}
+                testID="open-training-mine"
+              />
+            ) : null}
+            {training.anyCatalogue ? (
+              <ListRow
+                icon={BookOpen}
+                title={t("trnCatalogue")}
+                subtitle={t("trnCatalogueHint")}
+                onPress={() => router.push("/training/catalogue")}
+                testID="open-training-catalogue"
+              />
+            ) : null}
+            {training.team ? (
+              <ListRow
+                icon={Users}
+                title={t("trnTeam")}
+                subtitle={t("trnTeamHint")}
+                onPress={() => router.push("/training/team")}
+                testID="open-training-team"
               />
             ) : null}
           </ListGroup>
