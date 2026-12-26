@@ -353,6 +353,9 @@ def update_employee(
         before=before,
         after=_snapshot(employee),
         sensitive_fields=PRIVATE_FIELDS,
+        # A new line manager gains sight of the person's notes, training and requests, and the
+        # right to decide their requests: a change of the line is a security entry (F4).
+        security=before["manager_id"] != employee.manager_id,
     )
     _announce("updated", employee, before, actor)
     return employee

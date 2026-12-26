@@ -1709,6 +1709,16 @@ def is_approver(user: Any, subject_type: str, subject_id: Any) -> bool:
     )
 
 
+def asked_request_ids(user: Any, request_ids: Iterable[Any]) -> frozenset[uuid.UUID]:
+    """Which of the requests ``user`` was asked to decide (at any level, decided or not)."""
+    ids = [i for i in request_ids if i is not None]
+    return frozenset(
+        ApprovalStep.objects.filter(approver_id=user.pk, request_id__in=ids).values_list(
+            "request_id", flat=True
+        )
+    )
+
+
 def pending_count(user: Any) -> int:
     return inbox(user).count()
 

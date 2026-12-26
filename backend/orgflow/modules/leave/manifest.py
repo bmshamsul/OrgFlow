@@ -33,13 +33,24 @@ MANIFEST = ModuleManifest(
             label="See leave applications",
         ),
         PermissionSpec(
+            "leave.application.view_detail",
+            "See the reason and the attached documents (a medical certificate, for example) of "
+            "other people's leave. The person, the people asked to approve it and their "
+            "managers see them without this.",
+            sensitive=True,
+            label="See the reason and documents of leave",
+        ),
+        PermissionSpec(
             "leave.application.manage",
             "Apply for leave on behalf of others and cancel theirs.",
             label="Manage leave for others",
         ),
         PermissionSpec(
             "leave.application.approve",
-            "Be named as an approver of leave requests (by person or by access level).",
+            "Be named as an approver of leave requests (by person or by access level). "
+            "A person's line manager, and everyone above them, decides their requests through "
+            "the reporting line without this right. It applies only where an approval "
+            "workflow names a person or this access level.",
             label="Approve leave",
         ),
         PermissionSpec(

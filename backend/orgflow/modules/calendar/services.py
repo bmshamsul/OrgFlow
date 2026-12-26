@@ -402,7 +402,7 @@ def _invitees(user: Any, raw: Any) -> list[Any]:
         u.pk: u
         for u in User.objects.select_related("employee").filter(pk__in=wanted, is_active=True)
     }
-    scope = resolve(user, policies.VIEW_DIRECTORY)
+    scope = policies.directory_scope(user)
     people = []
     for pk in wanted:
         target = found.get(pk)
@@ -523,7 +523,7 @@ def my_invitations(user: Any, response: str = "") -> QuerySet[Invitation]:
 
 def people(user: Any, q: str = "") -> QuerySet[Any]:
     """People the caller may invite: active accounts visible in the directory."""
-    scope = resolve(user, policies.VIEW_DIRECTORY)
+    scope = policies.directory_scope(user)
     if scope.empty:
         return User.objects.none()
     found = (

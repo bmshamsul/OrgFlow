@@ -43,7 +43,10 @@ MANIFEST = ModuleManifest(
         ),
         PermissionSpec(
             "finance.expense.approve",
-            "Be named as an approver of expense claims and advances (by person or access level).",
+            "Be named as an approver of expense claims and advances (by person or access level). "
+            "A person's line manager, and everyone above them, decides their requests through "
+            "the reporting line without this right. It applies only where an approval "
+            "workflow names a person or this access level.",
             label="Approve expenses and advances",
         ),
         PermissionSpec(

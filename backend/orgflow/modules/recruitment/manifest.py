@@ -36,12 +36,16 @@ MANIFEST = ModuleManifest(
         ),
         PermissionSpec(
             "recruitment.position.approve",
-            "Be named as an approver of position requests (by person or by access level).",
+            "Be named as an approver of position requests (by person or by access level). "
+            "A person's line manager, and everyone above them, decides their requests through "
+            "the reporting line without this right. It applies only where an approval "
+            "workflow names a person or this access level.",
             label="Approve position requests",
         ),
         PermissionSpec(
             "recruitment.hiring.manage",
             "Run recruitment: all openings, candidates, salary ranges, offers and hiring.",
+            sensitive=True,
             label="Manage recruitment",
         ),
         PermissionSpec(

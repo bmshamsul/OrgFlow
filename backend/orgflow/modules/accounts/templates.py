@@ -73,6 +73,7 @@ TEMPLATES: tuple[Template, ...] = (
         ),
         grants=(
             ("people.employee.view", "own"),
+            ("people.directory.view", "organization"),
             ("leave.application.apply", "own"),
             ("leave.balance.view", "own"),
             ("hr.profile.view", "own"),
@@ -247,6 +248,7 @@ TEMPLATES: tuple[Template, ...] = (
             ("people.employee.deactivate", "organization"),
             ("leave.type.manage", "organization"),
             ("leave.application.view", "organization"),
+            ("leave.application.view_detail", "organization"),
             ("leave.application.manage", "organization"),
             ("leave.balance.view", "organization"),
             ("leave.balance.adjust", "organization"),
@@ -314,6 +316,7 @@ TEMPLATES: tuple[Template, ...] = (
             ("training.enrolment.manage", "organization"),
             ("training.report.view", "organization"),
             ("leave.application.view", "organization"),
+            ("leave.application.view_detail", "organization"),
             ("leave.application.manage", "organization"),
             ("leave.balance.view", "organization"),
             ("leave.balance.adjust", "organization"),
@@ -358,6 +361,20 @@ TEMPLATES: tuple[Template, ...] = (
         ),
     ),
     Template(
+        key="payroll_approver",
+        name="Payroll Approver",
+        description=(
+            "The second person for pay: approves salary changes, payment-method changes and "
+            "final settlements that someone else asked for. Cannot prepare them, and never "
+            "decides on their own pay."
+        ),
+        grants=(
+            ("people.employee.view", "organization"),
+            ("payroll.salary.view", "organization"),
+            ("payroll.salary.approve", "organization"),
+        ),
+    ),
+    Template(
         key="finance_officer",
         name="Finance Officer",
         description=(
@@ -391,6 +408,21 @@ TEMPLATES: tuple[Template, ...] = (
             ("sales.quotation.manage", "own"),
             ("sales.invoice.view", "own"),
             ("sales.invoice.manage", "own"),
+        ),
+    ),
+    Template(
+        key="sales_setup",
+        name="Sales Setup",
+        description=(
+            "Sets sales up for the whole organization: customers and vendors, items, tax "
+            "rates and the sales settings (numbering, defaults, company details)."
+        ),
+        grants=(
+            ("sales.party.view", "organization"),
+            ("sales.party.manage", "organization"),
+            ("sales.item.manage", "organization"),
+            ("sales.tax.manage", "organization"),
+            ("sales.settings.manage", "organization"),
         ),
     ),
     Template(

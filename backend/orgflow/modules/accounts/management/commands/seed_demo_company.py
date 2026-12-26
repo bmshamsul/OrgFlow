@@ -53,19 +53,7 @@ WORDS = ("river", "harbor", "meadow", "orbit", "juniper", "lantern", "cedar", "d
 # organization (authorization-model.md). The levels that exist as ready-made templates are built
 # from them (``accounts/templates.py``, access step 3) so the demo cannot drift from what a new
 # installation gets; only what is listed below differs, on purpose.
-DEMO_ONLY: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
-    "Sales Setup": (
-        "Customers and vendors, items, tax rates and the sales settings, organization-wide "
-        "(Head of International Sales).",
-        (
-            ("sales.party.view", "organization"),
-            ("sales.party.manage", "organization"),
-            ("sales.item.manage", "organization"),
-            ("sales.tax.manage", "organization"),
-            ("sales.settings.manage", "organization"),
-        ),
-    ),
-}
+DEMO_ONLY: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {}
 # Added on top of a template for the demo: the Chairman and the Managing Director announce and
 # add organization events, and see expense claims (the Management template is read only).
 DEMO_EXTRAS: dict[str, tuple[tuple[str, str], ...]] = {

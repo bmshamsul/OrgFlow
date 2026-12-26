@@ -31,6 +31,7 @@ MANIFEST = ModuleManifest(
         PermissionSpec(
             "performance.review.view_all",
             "Read the submitted reviews of the people in reach, whatever step they are at.",
+            sensitive=True,
             label="See all reviews",
         ),
         PermissionSpec(

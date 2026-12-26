@@ -12,17 +12,19 @@ The backend test test_permission_catalogue compares ``build()`` with the committ
 import os
 
 from orgflow.modules.accounts.baseline import ADMINISTRATOR_BASELINE, ORGANIZATION_ONLY
-from orgflow.modules.accounts.management.commands.seed_demo_company import LEVELS
 from orgflow.modules.accounts.models import SCOPES
 from orgflow.modules.accounts.templates import TEMPLATES
 from orgflow.modules.modules import interface as registry
 
 
 def _holders() -> dict[str, list[str]]:
+    """The ready-made levels (``templates.py``) that hold each right, with their reach. The demo
+    company adds a few rights on top of some levels (``DEMO_EXTRAS`` in ``seed_demo_company``);
+    those are not what a new installation gets and are left out here."""
     held: dict[str, dict[str, list[str]]] = {}
-    for name, (_description, grants) in LEVELS.items():
-        for code, scope in grants:
-            scopes = held.setdefault(code, {}).setdefault(name, [])
+    for template in TEMPLATES:
+        for code, scope in template.grants:
+            scopes = held.setdefault(code, {}).setdefault(template.name, [])
             if scope not in scopes:
                 scopes.append(scope)
     out: dict[str, list[str]] = {}
@@ -82,8 +84,8 @@ def build() -> str:
         'when this file is out of date. "Allowed scopes" are the reaches a right may be',
         "granted at.",
         '"Held by" lists the built-in levels (Owner holds every right at organization scope,',
-        "Administrator only the installation-management baseline) and the demo levels of",
-        "`seed_demo_company`, with their scopes.",
+        "Administrator only the installation-management baseline) and the ready-made levels",
+        "of `accounts/templates.py`, with their reach.",
         "",
     ]
     for manifest in registry.current().registry:

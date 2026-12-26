@@ -85,6 +85,17 @@ class ScopeSet:
             or employee.branch_id in self.branch_ids
         )
 
+    def union(self, other: "ScopeSet") -> "ScopeSet":
+        """Everything either set reaches (a screen that accepts two permissions as its key)."""
+        return ScopeSet(
+            all=self.all or other.all,
+            own_user=self.own_user or other.own_user,
+            employee_ids=self.employee_ids | other.employee_ids,
+            department_ids=self.department_ids | other.department_ids,
+            branch_ids=self.branch_ids | other.branch_ids,
+            user_id=self.user_id or other.user_id,
+        )
+
     def contains_department(self, department_id: uuid.UUID | None) -> bool:
         return self.all or (department_id is not None and department_id in self.department_ids)
 

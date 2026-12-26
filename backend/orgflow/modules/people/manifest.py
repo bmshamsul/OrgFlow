@@ -17,6 +17,12 @@ MANIFEST = ModuleManifest(
             label="See employees",
         ),
         PermissionSpec(
+            "people.directory.view",
+            "Find colleagues by name to message them or invite them to an event. Shows no "
+            "employee record, only the name.",
+            label="Find colleagues to message",
+        ),
+        PermissionSpec(
             "people.employee.create",
             "Add new employees to the company.",
             category="management",
