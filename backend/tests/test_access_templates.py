@@ -537,3 +537,41 @@ def test_create_missing_makes_sensitive_ones_only_for_an_owner_and_audits_as_tha
     ).get()
     assert entry.actor_user_id == owner.pk and entry.severity == "security"
     assert "Created 0, skipped 0" in run("--create-missing", "--owner-email", owner.email)
+
+
+def test_add_missing_grants_only_adds_never_widens_or_removes_and_is_idempotent(w: World) -> None:
+    # An Employee level made by an older release: it lacks the directory right and holds
+    # people.employee.view at a narrower scope than nothing else; an extra right is kept.
+    level = make_role(
+        "Employee",
+        ("people.employee.view", "own"),
+        ("tasks.task.view", "department"),
+    )
+    level.grants.filter(permission__code="leave.balance.view").delete()
+    text = run("--add-missing-grants")
+    after = held(level)
+    assert ("people.directory.view", "organization") in after
+    assert ("leave.balance.view", "own") in after
+    assert ("people.employee.view", "own") in after  # left at its scope
+    assert ("tasks.task.view", "department") in after  # a right outside the template is kept
+    assert "Employee: added" in text
+    entry = AuditEntry.objects.get(
+        action="role.update", context__reason="access_templates --add-missing-grants"
+    )
+    assert entry.actor_type == "system"
+    assert "people.directory.view:organization" in entry.context["grants"]["added"]
+    assert "Added 0 grants." in run("--add-missing-grants")
+
+
+def test_add_missing_grants_never_adds_a_sensitive_permission(w: World) -> None:
+    template = next(t for t in templates.TEMPLATES if t.name == "HR Officer")
+    level = make_role("HR Officer", ("people.employee.view", "organization"))
+    text = run("--add-missing-grants")
+    sensitive = {
+        code
+        for code, _ in template.grants
+        if Permission.objects.filter(code=code, sensitive=True).exists()
+    }
+    assert sensitive  # the template does hold sensitive rights
+    assert not ({c for c, _ in held(level)} & sensitive)
+    assert "HR Officer: not added (sensitive, an Owner adds them)" in text

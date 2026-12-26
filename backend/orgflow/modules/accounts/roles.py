@@ -342,6 +342,37 @@ def create_template_as_system(template: templates.Template, *, reason: str) -> R
     return role
 
 
+@transaction.atomic
+def add_missing_template_grants_as_system(
+    template: templates.Template, role: Role, *, reason: str
+) -> tuple[list[str], list[str]]:
+    """Upgrade: give an existing level the template permissions it does not hold at any scope.
+
+    Only adds, never removes or widens a permission the level already has (whatever its scope),
+    and never adds a sensitive permission (those stay with an Owner). Returns (added, skipped
+    sensitive) as ``code:scope`` strings; the change is audited and the holders are told."""
+    role = _role(role.pk, lock=True)
+    before = _grant_set(role)
+    held = {code for code, _ in before}
+    wanted = [g for g in templates.grants_of(template, _registered_codes()) if g[0] not in held]
+    sensitive = _sensitive_codes(c for c, _ in wanted)
+    missing = {g for g in wanted if g[0] not in sensitive}
+    skipped = sorted(f"{c}:{s}" for c, s in wanted if c in sensitive)
+    if not missing:
+        return [], skipped
+    after = before | missing
+    _replace_grants(role, after)
+    record(
+        module=MODULE,
+        action="role.update",
+        entity_type="accounts.role",
+        entity_id=role.pk,
+        actor=SYSTEM_ACTOR,
+        context={"grants": _diff(before, after), "reason": reason, "template": template.key},
+    )
+    return sorted(f"{c}:{s}" for c, s in missing), skipped
+
+
 def update_role(role_id: uuid.UUID | str, data: Mapping[str, Any], *, actor: User) -> Role:
     require_org(actor, "accounts.role.manage")
     role = _role(role_id)
