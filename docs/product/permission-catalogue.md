@@ -110,7 +110,7 @@ of `accounts/templates.py`, with their reach.
 | `attendance.record.view` | See attendance | See attendance records and the daily board of the people in reach. | any | no | Owner; Employee (own); Line Manager (reports); Department Head (department); Branch Manager (branch); HR Manager (organization); HR Officer (organization); Management (organization); Auditor (organization) |
 | `attendance.record.manage` | Record attendance for others | Record attendance on behalf of people in scope and request corrections for them. | any | no | Owner; HR Manager (organization); HR Officer (organization) |
 | `attendance.correction.request` | Request attendance corrections | Ask for a correction of your own attendance. | any | no | Owner; Employee (own) |
-| `attendance.correction.approve` | Approve attendance corrections | Be named as an approver of attendance corrections (by person or by access level). | any | no | Owner; Line Manager (reports); Department Head (department); Branch Manager (branch) |
+| `attendance.correction.approve` | Approve attendance corrections | Be named as an approver of attendance corrections (by person or by access level). A person's line manager, and everyone above them, decides their requests through the reporting line without this right. It applies only where an approval workflow names a person or this access level. | any | no | Owner; Line Manager (reports); Department Head (department); Branch Manager (branch) |
 | `attendance.shift.manage` | Manage shifts | Create shifts and assign them to employees. | organization | no | Owner; HR Manager (organization); HR Officer (organization) |
 | `attendance.settings.manage` | Change attendance settings | Change attendance settings and the check-in area (geofence) of branches. | organization | no | Owner; HR Manager (organization) |
 | `attendance.report.view` | See attendance reports | See attendance reports and the monthly inputs. | any | no | Owner; HR Manager (organization); HR Officer (organization); Management (organization); Auditor (organization) |
@@ -123,7 +123,7 @@ of `accounts/templates.py`, with their reach.
 | `leave.application.view` | See leave applications | See leave applications and the team calendar for the people in reach. | any | no | Owner; Line Manager (reports); Department Head (department); Branch Manager (branch); HR Manager (organization); HR Officer (organization); Management (organization); Auditor (organization) |
 | `leave.application.view_detail` | See the reason and documents of leave | See the reason and the attached documents (a medical certificate, for example) of other people's leave. The person, the people asked to approve it and their managers see them without this. | any | yes | Owner; HR Manager (organization); HR Officer (organization) |
 | `leave.application.manage` | Manage leave for others | Apply for leave on behalf of others and cancel theirs. | any | no | Owner; Branch Manager (branch); HR Manager (organization); HR Officer (organization) |
-| `leave.application.approve` | Approve leave | Be named as an approver of leave requests (by person or by access level). | any | no | Owner; Line Manager (reports); Department Head (department); Branch Manager (branch) |
+| `leave.application.approve` | Approve leave | Be named as an approver of leave requests (by person or by access level). A person's line manager, and everyone above them, decides their requests through the reporting line without this right. It applies only where an approval workflow names a person or this access level. | any | no | Owner; Line Manager (reports); Department Head (department); Branch Manager (branch) |
 | `leave.balance.view` | See leave balances | See leave balances and their history for the people in reach. | any | no | Owner; Employee (own); Line Manager (reports); Department Head (department); Branch Manager (branch); HR Manager (organization); HR Officer (organization); Management (organization); Auditor (organization) |
 | `leave.balance.adjust` | Adjust leave balances | Add or remove days from a leave balance, with a reason. | any | no | Owner; HR Manager (organization); HR Officer (organization) |
 | `leave.type.manage` | Manage leave types and holidays | Create and change leave types and the holiday list. | any | no | Owner; HR Manager (organization) |
@@ -137,7 +137,7 @@ of `accounts/templates.py`, with their reach.
 | `payroll.structure.manage` | Manage salary structures | Create and change salary structures. | organization | no | Owner; Payroll Officer (organization) |
 | `payroll.salary.view` | See salaries | See the salary and salary history of the people in reach. | any | yes | Owner; Payroll Officer (organization); Payroll Approver (organization) |
 | `payroll.salary.manage` | Request salary changes | Assign or change the salary of the people in reach. A second person must approve it. | any | yes | Owner; Payroll Officer (organization) |
-| `payroll.salary.approve` | Approve salary changes | Approve or reject salary changes asked for by someone else. | organization | yes | Owner; Payroll Approver (organization) |
+| `payroll.salary.approve` | Approve salary changes | Approve or reject salary changes, payment-method changes and final settlements that someone else prepared. Nobody decides their own. | organization | yes | Owner; Payroll Approver (organization) |
 | `payroll.input.manage` | Manage payroll inputs | Enter and review attendance inputs (days, absences, overtime) for payroll. | any | yes | Owner; Payroll Officer (organization) |
 | `payroll.import.manage` | Import payroll inputs | Import payroll inputs from files and manage import templates. | organization | yes | Owner; Payroll Officer (organization) |
 | `payroll.run.view` | See payroll runs | See payroll runs and the pay lines of the people in reach. | any | yes | Owner; Payroll Officer (organization) |
@@ -157,7 +157,7 @@ of `accounts/templates.py`, with their reach.
 | `requisitions.request.create` | Make requisitions | Make requisitions for yourself, attach files and withdraw them. | any | no | Owner; Employee (own) |
 | `requisitions.request.view` | See requisitions | See the requisitions of the people in reach. | any | no | Owner; Line Manager (reports); Department Head (department); Branch Manager (branch); Auditor (organization) |
 | `requisitions.request.fulfil` | Fulfil requisitions | Mark approved requisitions of the people in reach as fulfilled. | any | no | Owner; Department Head (department); Branch Manager (branch) |
-| `requisitions.request.approve` | Approve requisitions | Be named as an approver of requisitions (by person or by access level). | any | no | Owner; Line Manager (reports); Department Head (department); Branch Manager (branch) |
+| `requisitions.request.approve` | Approve requisitions | Be named as an approver of requisitions (by person or by access level). A person's line manager, and everyone above them, decides their requests through the reporting line without this right. It applies only where an approval workflow names a person or this access level. | any | no | Owner; Line Manager (reports); Department Head (department); Branch Manager (branch) |
 | `requisitions.report.view` | See requisition reports | See requisition reports for the people in reach. | any | no | Owner; Department Head (department); Branch Manager (branch); Management (organization); Auditor (organization) |
 
 ## Tasks (`tasks`)
@@ -185,7 +185,7 @@ of `accounts/templates.py`, with their reach.
 |---|---|---|---|---|---|
 | `finance.expense.create` | Make expense claims | Make expense claims for yourself. | any | no | Owner; Employee (own) |
 | `finance.expense.view` | See expense claims | See the expense claims of the people in reach. | any | no | Owner; Line Manager (reports); Department Head (department); Branch Manager (branch); Finance Officer (organization); Auditor (organization) |
-| `finance.expense.approve` | Approve expenses and advances | Be named as an approver of expense claims and advances (by person or access level). | any | no | Owner; Line Manager (reports); Department Head (department); Branch Manager (branch) |
+| `finance.expense.approve` | Approve expenses and advances | Be named as an approver of expense claims and advances (by person or access level). A person's line manager, and everyone above them, decides their requests through the reporting line without this right. It applies only where an approval workflow names a person or this access level. | any | no | Owner; Line Manager (reports); Department Head (department); Branch Manager (branch) |
 | `finance.category.manage` | Manage expense categories | Manage expense categories and the amount above which a claim also goes to the department head. | organization | no | Owner; Finance Officer (organization) |
 | `finance.reimbursement.manage` | Pay expense claims | Pay approved expense claims of the people in reach and see unpaid ones. | any | no | Owner; Finance Officer (organization) |
 | `finance.budget.view` | See budgets | See the budgets of the departments in reach. | any | no | Owner; Department Head (department); Finance Officer (organization); Auditor (organization) |
@@ -253,14 +253,14 @@ of `accounts/templates.py`, with their reach.
 | `forms.form.manage` | Manage forms | Create and change forms. | organization | no | Owner; HR Manager (organization) |
 | `forms.submission.create` | Fill in forms | Fill in the forms that are open to you and see your answers. | any | no | Owner; Employee (own) |
 | `forms.submission.view` | See form submissions | View and export the submissions of the people in reach. | any | no | Owner; Department Head (department); HR Manager (organization) |
-| `forms.submission.approve` | Approve form submissions | Be named as an approver of form submissions (by person or by access level). | any | no | Owner; Line Manager (reports); Department Head (department); Branch Manager (branch) |
+| `forms.submission.approve` | Approve form submissions | Be named as an approver of form submissions (by person or by access level). A person's line manager, and everyone above them, decides their requests through the reporting line without this right. It applies only where an approval workflow names a person or this access level. | any | no | Owner; Line Manager (reports); Department Head (department); Branch Manager (branch) |
 
 ## Recruitment (`recruitment`)
 
 | Code | Label | What it allows | Allowed scopes | Sensitive | Held by |
 |---|---|---|---|---|---|
 | `recruitment.position.request` | Request positions | Ask for a new position in the departments in reach. | any | no | Owner; Department Head (department) |
-| `recruitment.position.approve` | Approve position requests | Be named as an approver of position requests (by person or by access level). | any | no | Owner; Department Head (department) |
+| `recruitment.position.approve` | Approve position requests | Be named as an approver of position requests (by person or by access level). A person's line manager, and everyone above them, decides their requests through the reporting line without this right. It applies only where an approval workflow names a person or this access level. | any | no | Owner; Department Head (department) |
 | `recruitment.hiring.manage` | Manage recruitment | Run recruitment: all openings, candidates, salary ranges, offers and hiring. | organization | yes | Owner; HR Manager (organization); HR Officer (organization) |
 | `recruitment.addon.manage` | Manage the careers website add-on | Switch the careers add-on for the organization's website on or off, choose which websites may show it and replace its key. Shows no candidate data. | organization | no | Owner; Administrator; HR Manager (organization); HR Officer (organization) |
 | `recruitment.interview.conduct` | Interview candidates | See the candidates of the interviews you are on and fill in your scorecards. | any | no | Owner; Line Manager (own); Department Head (own) |

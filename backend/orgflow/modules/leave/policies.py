@@ -169,7 +169,10 @@ def can_attach_to(user: Any, owner_type: str, owner_id: str) -> bool:
     """Only the person the leave is for, or whoever entered it, attaches a document to it (F13:
     the right to see a report's leave is not the right to add to it)."""
     application = _application(owner_id)
-    return application is not None and (
-        getattr(user, "employee_id", None) == application.employee_id
-        or application.created_by_id == user.pk
+    if application is None:
+        return False
+    if getattr(user, "employee_id", None) == application.employee_id:
+        return not resolve(user, APPLY).empty
+    return application.created_by_id == user.pk and resolve(user, MANAGE).contains_employee(
+        application.employee
     )

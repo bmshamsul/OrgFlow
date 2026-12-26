@@ -263,6 +263,11 @@ def test_sensitive_access_report(w: World, business: ModuleRegistry) -> None:
         "dummy_pay.run.view": {str(w.users["carol"].pk)},
         "people.employee.view_personal": set(),
         "hr.private.view": set(),
+        "hr.document.manage": set(),
+        "hr.note.manage": set(),
+        "leave.application.view_detail": set(),
+        "performance.review.view_all": set(),
+        "recruitment.hiring.manage": set(),
         "messaging.admin.moderate": set(),
         "hr.field.manage": set(),
         "hr.private.update": set(),
@@ -376,7 +381,12 @@ def test_bootstrap_creates_the_plain_ready_made_levels_unassigned(
     _bootstrap()
     plain, owner_only = roles.split_templates()
     registered = set(Permission.objects.filter(is_registered=True).values_list("code", flat=True))
-    assert {t.name for t in owner_only} == {"HR Manager", "Payroll Officer"}
+    assert {t.name for t in owner_only} == {
+        "HR Manager",
+        "HR Officer",
+        "Payroll Approver",
+        "Payroll Officer",
+    }
     for template in plain:
         role = Role.objects.get(name=template.name)
         assert not role.is_system and role.is_active and not role.assignments.exists()
