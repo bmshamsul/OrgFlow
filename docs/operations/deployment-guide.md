@@ -68,6 +68,12 @@ OrgFlow serves no careers page. When the Recruitment module and its "Careers web
 - Sign-in and password-reset requests are slowed per (account, address) pair, per address, and per account across all addresses (`ORGFLOW_LOGIN_ACCOUNT_LIMIT`, 20 failures in the 15 minute window). Past a limit the wait grows (30 s, 1 min, 5 min, 15 min) and is sent as `Retry-After`. Nobody is locked out, and a successful sign-in clears the account's count.
 - The CSRF cookie is `HttpOnly` (the web client gets its token from `GET /api/v1/auth/csrf`) and nginx sends `Strict-Transport-Security: max-age=31536000; includeSubDomains` (no `preload`). Use the installation's domain only if every subdomain is served over HTTPS.
 
+### The visitor's address behind a tunnel or CDN (permission audit 2026-12-26, F12)
+Rate limits (sign-in, public routes, careers), the audit log and the limits in nginx count by the visitor's address. With nginx facing the internet directly nothing needs setting. Behind a tunnel or CDN (a Cloudflare tunnel) nginx sees the tunnel's address, so every visitor would share one limit. Do both of these, and only when the tunnel is the **only** way to reach nginx:
+1. In `/etc/nginx/sites-available/orgflow` uncomment `set_real_ip_from 127.0.0.1;` (the address the tunnel agent connects from) and `real_ip_header CF-Connecting-IP;` in the HTTPS server block, then `nginx -t && systemctl reload nginx`. nginx then reports the visitor as `$remote_addr` to the limits and to `X-Forwarded-For`.
+2. Nothing else is needed in the application: it trusts `X-Forwarded-For` only from the local nginx. If the application is reached by a proxy that is not on this machine, name it in `ORGFLOW_TRUSTED_PROXIES` (addresses or networks) and, when it sends the address in another header, set `ORGFLOW_CLIENT_IP_HEADER` to `CF-Connecting-IP` or `X-Real-IP`.
+A header sent by anybody else is ignored. Never switch this on while the server can be reached directly: a visitor could then choose their own address.
+
 ## 8. Verification checklist
 Local rehearsal result in brackets; every item is repeated on the VM.
 - [ ] `https://<domain>/` loads the web app; HTTP redirects to HTTPS. [local: 301 and 200]
