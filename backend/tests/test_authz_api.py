@@ -267,6 +267,7 @@ def test_sensitive_access_report(w: World, business: ModuleRegistry) -> None:
         "hr.field.manage": set(),
         "hr.private.update": set(),
         "hr.document_private.view": set(),
+        "performance.increment.propose": set(),
         **{
             f"payroll.{code}": set()
             for code in (

@@ -1771,7 +1771,13 @@ test("HR pages fit a phone-sized screen and keep their contrast in dark mode", a
 function lastWeekday(): Date {
   const date = new Date();
   do date.setDate(date.getDate() - 1);
-  while (date.getDay() === 0 || date.getDay() === 6);
+  while (
+    date.getDay() === 0 ||
+    date.getDay() === 6 ||
+    // A corrected holiday is not a present day.
+    FIXED_HOLIDAYS.includes(`${date.getMonth() + 1}-${date.getDate()}`) ||
+    MOVABLE_HOLIDAYS.includes(isoDay(date))
+  );
   return date;
 }
 
