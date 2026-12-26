@@ -142,6 +142,16 @@ def _parse(
     return out
 
 
+def may_review(account: Any, review: Review) -> bool:
+    """Is ``account`` above the person in the reporting line, or does the scope of
+    ``performance.review.conduct`` reach them? Being named on a review is not enough: the person
+    may have moved teams since (F7)."""
+    employee_id = getattr(account, "employee_id", None)
+    if employee_id is not None and employee_id in manager_chain(review.employee_id):
+        return True
+    return resolve(account, CONDUCT).contains_employee(review.employee)
+
+
 def _writer(user: Any, review: Review, step: str) -> None:
     """404 for a stranger, 403 for someone who may read but is not the person for this step."""
     found = policies.rights(user, review)
@@ -155,6 +165,11 @@ def _writer(user: Any, review: Review, step: str) -> None:
     }[step]
     if not allowed:
         raise PermissionDenied("This step is not yours to write.")
+    if step in (MANAGER, SIGNOFF) and not may_review(user, review):
+        raise PermissionDenied(
+            "You are no longer above this person in the reporting line. "
+            "Ask HR to choose a reviewer."
+        )
 
 
 def _check_open(review: Review, step: str) -> None:
@@ -357,11 +372,11 @@ def _eligible(review: Review, employee_id: Any, name: str) -> Any:
     account = active_user_for_employee(person.pk)
     if account is None:
         raise error(name, "NO_ACCOUNT", f"{person.full_name} has no account to review with.")
-    if person.pk not in manager_chain(review.employee_id) and resolve(account, CONDUCT).empty:
+    if not may_review(account, review):
         raise error(
             name,
             "NOT_ALLOWED",
-            f"{person.full_name} is not above this person and may not review other people.",
+            f"{person.full_name} is not above this person and may not review them.",
         )
     return person
 
