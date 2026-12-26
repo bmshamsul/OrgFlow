@@ -41,6 +41,7 @@ from orgflow.modules.accounts.models import (
     UserRole,
 )
 from orgflow.modules.audit.interface import SYSTEM_ACTOR, Actor, record
+from orgflow.modules.modules.interface import publish
 from orgflow.modules.organization.interface import branch as find_branch
 from orgflow.modules.organization.interface import department as find_department
 
@@ -160,6 +161,18 @@ def _check_grant_rights(actor: User, codes: set[str]) -> bool:
         if not _holds_org(actor, code):
             raise PermissionDenied(f"Only a holder of {code} can grant it.")
     return bool(sensitive)
+
+
+def _announce_access_changed(user_ids: Iterable[Any]) -> None:
+    """Tell consumers (after the commit) that these accounts may have lost rights, so that open
+    approval steps held through those rights are checked again (F6)."""
+    ids = sorted({str(u) for u in user_ids})
+    if ids:
+        publish("accounts.access_changed", {"user_ids": ids}, module=MODULE)
+
+
+def _holder_ids(role: Role) -> list[Any]:
+    return list(role.assignments.values_list("user_id", flat=True))
 
 
 def _clean_name(data: Mapping[str, Any], *, required: bool) -> str | None:
@@ -377,6 +390,7 @@ def _update_role(role_id: uuid.UUID | str, data: Mapping[str, Any], actor: User)
     _save_role(role)
     if after_grants != before_grants:
         _replace_grants(role, after_grants)
+        _announce_access_changed(_holder_ids(role))
     record(
         module=MODULE,
         action="role.update",
@@ -404,6 +418,8 @@ def set_role_active(role_id: uuid.UUID | str, active: bool, *, actor: User) -> R
         raise StateInvalid("The role is already " + ("active." if active else "inactive."))
     role.is_active = active
     role.save()
+    if not active:
+        _announce_access_changed(_holder_ids(role))
     record(
         module=MODULE,
         action="role.reactivate" if active else "role.deactivate",
@@ -786,6 +802,7 @@ def _remove_assignment(assignment_id: uuid.UUID | str, *, actor: User) -> None:
     assignment.targets.all().delete()
     assignment.delete()
     forget(assignment.user)
+    _announce_access_changed([assignment.user_id])
 
 
 def add_targets(assignment_id: uuid.UUID | str, targets: Any, *, actor: User) -> UserRole:

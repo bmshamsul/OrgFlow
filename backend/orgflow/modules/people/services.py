@@ -87,15 +87,19 @@ def _announce(
     before: Mapping[str, Any] | None,
     actor: Actor,
     reason: str = "",
+    keep_account: bool = False,
 ) -> None:
     """Tell other modules (after the transaction commits) that an employee changed. ``change`` is
-    created, updated, transfer, deactivated or reactivated."""
+    created, updated, transfer, deactivated or reactivated. ``keep_account`` (deactivation only)
+    tells Accounts not to switch the sign-in account off at once; the account then keeps only
+    the rights that belong to the person themself until its owner of the exit switches it off."""
     publish(
         "people.employee_changed",
         {
             "employee_id": str(employee.pk),
             "change": change,
             "reason": reason,
+            "keep_account": keep_account,
             "before": _event_state(before) if before is not None else None,
             "after": _event_state(_snapshot(employee)),
             "actor_id": str(actor.user_id) if actor.user_id else None,
@@ -461,8 +465,11 @@ def deactivate_employee(
     left_on: dt.date | None = None,
     replacement_manager_id: uuid.UUID | str | None = None,
     actor: Actor = SYSTEM_ACTOR,
+    keep_account: bool = False,
 ) -> Employee:
-    """Deactivate an employee (BR-05: no hard delete). Refused while the employee has active direct
+    """Deactivate an employee (BR-05: no hard delete). The linked sign-in account is switched off
+    with it (Accounts reacts to the event) unless ``keep_account`` is given (an offboarding that
+    switches the account off the day after). Refused while the employee has active direct
     reports, unless ``replacement_manager_id`` is given: then every active direct report is moved to
     the replacement first (each move audited)."""
     employee = _get(employee_id, lock=True)
@@ -542,7 +549,7 @@ def deactivate_employee(
         after=_snapshot(employee),
         sensitive_fields=PRIVATE_FIELDS,
     )
-    _announce("deactivated", employee, before, actor)
+    _announce("deactivated", employee, before, actor, keep_account=keep_account)
     return employee
 
 

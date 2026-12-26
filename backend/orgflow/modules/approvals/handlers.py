@@ -107,3 +107,24 @@ def on_leave_approved(payload: Mapping[str, Any]) -> None:
     from orgflow.modules.approvals import services
 
     services.reroute_unavailable([payload["employee_id"]])
+
+
+def on_access_changed(payload: Mapping[str, Any]) -> None:
+    """Event handler (F6): an access level was removed, switched off or narrowed, so open steps that
+    were held only through it are checked again."""
+    from orgflow.modules.approvals import services
+
+    services.reresolve_open_steps(payload.get("user_ids"))
+
+
+def on_employee_changed(payload: Mapping[str, Any]) -> None:
+    """Event handler (F1, F6): an employee left or moved, so the steps of their account (and the
+    ones their department or line gave them) are checked again."""
+    from orgflow.modules.accounts.interface import User
+    from orgflow.modules.approvals import services
+
+    if payload.get("change") not in ("deactivated", "transfer", "updated"):
+        return
+    ids = list(User.objects.filter(employee_id=payload["employee_id"]).values_list("pk", flat=True))
+    if ids:
+        services.reresolve_open_steps(ids)

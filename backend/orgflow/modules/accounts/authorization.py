@@ -126,6 +126,12 @@ def _grants_by_code(user: User) -> dict[str, list[_Grant]]:
         .prefetch_related("role__grants__permission", "targets__department", "targets__branch")
     )
     by_code: dict[str, list[_Grant]] = {}
+    if _left_employment(user, assignments):
+        # A person whose employment ended holds no rights through their levels (F1): the account
+        # stays only for the routes that answer to being a person (payslips, final settlement)
+        # until it is switched off.
+        setattr(user, _ASSIGNMENTS, by_code)
+        return by_code
     for assignment in assignments:
         targets = list(assignment.targets.all())
         departments = tuple(
@@ -154,6 +160,18 @@ def _grants_by_code(user: User) -> dict[str, list[_Grant]]:
                 )
     setattr(user, _ASSIGNMENTS, by_code)
     return by_code
+
+
+def _left_employment(user: User, assignments: list[UserRole]) -> bool:
+    """True for an account linked to an employee whose employment ended. The built-in Owner and
+    Administrator levels are exempt: their last holder cannot be deactivated (BR-25), and
+    locking the installation out would be worse."""
+    if getattr(user, "employee_id", None) is None:
+        return False
+    employee = getattr(user, "employee", None)
+    if employee is None or employee.status == "active":
+        return False
+    return not any(a.role.system_key in ("owner", "administrator") for a in assignments)
 
 
 def _employee(user: User) -> Any:
