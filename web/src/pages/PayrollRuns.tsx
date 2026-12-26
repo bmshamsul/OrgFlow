@@ -684,39 +684,14 @@ function FinalizeDialog({
   open: boolean;
   onClose: () => void;
 }) {
-  const { me } = useSession();
   const toast = useToast();
   const queryClient = useQueryClient();
-  const [own, setOwn] = useState(false);
-  const [confirmed, setConfirmed] = useState(false);
-  const code = me?.employee?.employee_code;
-  const mine = useQuery({
-    enabled: open && Boolean(code),
-    queryKey: ["payroll", "own-line", run.id, code],
-    queryFn: () =>
-      call(payrollRunLines({ path: { run_id: run.id }, query: { q: code, page_size: 5 } })).then(
-        (r) => as<Paged<PayLine>>(r),
-      ),
-    retry: false,
-  });
-  const ownLine =
-    own || Boolean(mine.data?.results.some((line) => line.employee.id === me?.employee?.id));
   const finalize = useMutation({
-    mutationFn: () =>
-      call(
-        payrollRunsFinalize({
-          path: { run_id: run.id },
-          body: ownLine ? { confirm_own_line: confirmed } : {},
-        }),
-      ),
+    mutationFn: () => call(payrollRunsFinalize({ path: { run_id: run.id }, body: {} })),
     onSuccess: () => {
       toast(t("payRunFinalized"));
-      setConfirmed(false);
       void queryClient.invalidateQueries({ queryKey: ["payroll"] });
       onClose();
-    },
-    onError: (error) => {
-      if (error instanceof ApiError && error.code === "SELF_PAYROLL") setOwn(true);
     },
   });
   return (
@@ -737,24 +712,13 @@ function FinalizeDialog({
             <dd>{formatMoney(run.totals.net, run.currency)}</dd>
           </div>
         </dl>
-        {ownLine ? (
-          <>
-            <Notice>{t("payOwnLineNotice")}</Notice>
-            <Checkbox
-              label={t("payOwnLineConfirm")}
-              checked={confirmed}
-              onChange={(event) => setConfirmed(event.target.checked)}
-            />
-          </>
-        ) : null}
-        {own ? null : <ErrorBanner error={finalize.error} />}
+        <ErrorBanner error={finalize.error} />
         <div className="dialog-actions">
           <Button onClick={onClose}>{t("cancel")}</Button>
           <Button
             kind="primary"
             icon={Lock}
             busy={finalize.isPending}
-            disabled={ownLine && !confirmed}
             onClick={() => finalize.mutate()}
           >
             {t("payFinalizeRun")}

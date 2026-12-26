@@ -1164,17 +1164,9 @@ describe("runs", () => {
     expect(finalized).toEqual({});
   });
 
-  it("asks for the separation-of-duties confirmation when the user's own line is in the run", async () => {
+  it("asks for no confirmation about your own line and sends nothing extra", async () => {
     let body: unknown = null;
     runPage({}, [
-      http.get("*/api/v1/payroll/runs/r1/lines", () =>
-        page([
-          line({
-            id: "own",
-            employee: person({ id: "e1", employee_code: "E1", full_name: "Rina Pay" }),
-          }),
-        ]),
-      ),
       http.post("*/api/v1/payroll/runs/r1/finalize", async ({ request }) => {
         body = await request.json();
         return HttpResponse.json(run({ status: "finalized" }));
@@ -1183,40 +1175,29 @@ describe("runs", () => {
     renderApp("/payroll/runs/r1");
     fireEvent.click(await screen.findByRole("button", { name: "Finalize run" }));
     const dialog = await screen.findByRole("dialog");
-    expect(await within(dialog).findByText("This run includes your own pay line.")).toBeTruthy();
-    const confirm = within(dialog).getByRole("button", {
-      name: "Finalize run",
-    }) as HTMLButtonElement;
-    expect(confirm.disabled).toBe(true);
-    fireEvent.click(
-      within(dialog).getByRole("checkbox", { name: /my own pay line is in this run/ }),
-    );
-    expect(confirm.disabled).toBe(false);
-    fireEvent.click(confirm);
+    expect(within(dialog).queryByRole("checkbox")).toBeNull();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Finalize run" }));
     expect(await screen.findByText("Run finalized")).toBeTruthy();
-    expect(body).toEqual({ confirm_own_line: true });
+    expect(body).toEqual({});
   });
 
-  it("falls back to the server's SELF_PAYROLL answer", async () => {
-    let calls = 0;
+  it("shows the server's refusal when the run holds your own salary", async () => {
     runPage({}, [
-      http.post("*/api/v1/payroll/runs/r1/finalize", () => {
-        calls += 1;
-        return calls === 1
-          ? ERROR("SELF_PAYROLL", "x", 403)
-          : HttpResponse.json(run({ status: "finalized" }));
-      }),
+      http.post("*/api/v1/payroll/runs/r1/finalize", () =>
+        ERROR(
+          "SELF_PAYROLL",
+          "This run contains your own salary. Another person with the finalize right must finalize it.",
+          403,
+        ),
+      ),
     ]);
     renderApp("/payroll/runs/r1");
     fireEvent.click(await screen.findByRole("button", { name: "Finalize run" }));
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Finalize run" }));
-    expect(await within(dialog).findByText("This run includes your own pay line.")).toBeTruthy();
-    fireEvent.click(
-      within(dialog).getByRole("checkbox", { name: /my own pay line is in this run/ }),
-    );
-    fireEvent.click(within(dialog).getByRole("button", { name: "Finalize run" }));
-    expect(await screen.findByText("Run finalized")).toBeTruthy();
+    expect(await within(dialog).findByText(/Another person with the finalize right/)).toBeTruthy();
+    expect(within(dialog).queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByText("Run finalized")).toBeNull();
   });
 
   it("publishes the payslips of a final run and shows the progress", async () => {

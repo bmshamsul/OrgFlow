@@ -161,10 +161,6 @@ export const payrollEn = {
   payFinalizeTitle: "Finalize {month}?",
   payFinalizeBody:
     "Finalizing locks the run. Its figures can no longer change; a correction goes into a later run. Net pay for {count} people: {net}.",
-  payFinalizeOwnTitle: "Your own pay is in this run",
-  payFinalizeOwnBody:
-    "This run contains your own salary line. Finalize it only if you confirm that the figures are right. The confirmation is recorded.",
-  payFinalizeOwnConfirm: "I confirm, finalize",
   payPublishTitle: "Publish the payslips of {month}?",
   payPublishBody:
     "A PDF payslip is made for each person and each person is told it is ready. This cannot be undone.",
