@@ -9,9 +9,9 @@ from drf_spectacular.utils import OpenApiResponse, extend_schema, inline_seriali
 from rest_framework import serializers
 from rest_framework.request import Request
 from rest_framework.response import Response
-from rest_framework.throttling import ScopedRateThrottle
 
 from orgflow.common.schema import error_response
+from orgflow.common.throttles import ClientAddressScopedThrottle
 from orgflow.modules.modules.interface import PUBLIC, SYSTEM, DeclaredAPIView
 from orgflow.version import __version__
 
@@ -66,7 +66,7 @@ class SystemInfoView(DeclaredAPIView):
     module = SYSTEM
     access = PUBLIC
     authentication_classes = []
-    throttle_classes = [ScopedRateThrottle]
+    throttle_classes = [ClientAddressScopedThrottle]
     throttle_scope = "system_info"
 
     @extend_schema(

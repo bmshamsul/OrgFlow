@@ -12,10 +12,10 @@ from drf_spectacular.utils import OpenApiResponse, extend_schema, inline_seriali
 from rest_framework import serializers
 from rest_framework.request import Request
 from rest_framework.response import Response
-from rest_framework.throttling import ScopedRateThrottle
 
 from orgflow.common.errors import ValidationFailed, error_body
 from orgflow.common.schema import error_response
+from orgflow.common.throttles import ClientAddressScopedThrottle
 from orgflow.modules.accounts import services, sessions, twostep
 from orgflow.modules.accounts.authentication import enforce_csrf
 from orgflow.modules.accounts.authorization import effective_permissions, role_names
@@ -32,7 +32,7 @@ NO_STORE = {"Cache-Control": "no-store"}
 class _AuthView(DeclaredAPIView):
     module = "accounts"
     feature: ClassVar[str | None] = FEATURE
-    throttle_classes = [ScopedRateThrottle]
+    throttle_classes = [ClientAddressScopedThrottle]
     throttle_scope = "auth"
 
 
