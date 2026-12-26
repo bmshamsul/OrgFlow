@@ -1,3 +1,4 @@
+import { describe, expect, it } from "@jest/globals";
 import { changeLines } from "../src/payroll/SalaryChanges";
 import type { SalaryChange } from "../src/payroll/model";
 
