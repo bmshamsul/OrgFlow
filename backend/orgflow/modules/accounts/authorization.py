@@ -29,6 +29,7 @@ from orgflow.modules.accounts.baseline import (
 )
 from orgflow.modules.accounts.models import Permission, Role, RolePermission, User, UserRole
 from orgflow.modules.modules.interface import ModuleRegistry, current
+from orgflow.modules.organization.interface import organization as current_organization
 from orgflow.modules.organization.interface import subtree_ids
 from orgflow.modules.people.interface import reports_of
 
@@ -199,7 +200,48 @@ def _compute(user: User, code: str) -> ScopeSet:
     module = runtime.registry.permission(code)[0].key
     if not runtime.state.is_module_enabled(module):
         return EMPTY
-    return _scope_of(user, _grants_by_code(user).get(code, []))
+    scope = _scope_of(user, _grants_by_code(user).get(code, []))
+    if code == DIRECTORY_FINDER:
+        scope = _limit_directory(user, scope)
+    return scope
+
+
+DIRECTORY_FINDER = "people.directory.view"
+
+
+def _limit_directory(user: User, scope: ScopeSet) -> ScopeSet:
+    """The organization's "who employees can find by name" setting narrows a whole-company
+    directory right (the one the Employee level holds) to the person's own office, department, or
+    only their manager and reports. A right that is already narrower is left as it is. Every
+    directory and search path reads this right through ``resolve``, so the limit holds there."""
+    if not scope.all:
+        return scope
+    organization = current_organization()
+    reach = getattr(organization, "directory_reach", "company")
+    if reach == "company":
+        return scope
+    employee = _employee(user)
+    own = {employee.pk} if employee is not None else set()
+    if reach == "office" and employee is not None and employee.branch_id is not None:
+        return ScopeSet(
+            own_user=True,
+            employee_ids=frozenset(own),
+            branch_ids=frozenset({employee.branch_id}),
+            user_id=user.pk,
+        )
+    if reach == "department" and employee is not None and employee.department_id is not None:
+        return ScopeSet(
+            own_user=True,
+            employee_ids=frozenset(own),
+            department_ids=frozenset({employee.department_id}),
+            user_id=user.pk,
+        )
+    # "nobody" (and an office or department the person has none of): people they work with.
+    if employee is not None:
+        own |= set(reports_of(employee.pk))
+        if employee.manager_id is not None:
+            own.add(employee.manager_id)
+    return ScopeSet(own_user=True, employee_ids=frozenset(own), user_id=user.pk)
 
 
 def _scope_of(user: User, grants: list[_Grant]) -> ScopeSet:

@@ -94,3 +94,20 @@ Cases for `docs/planning/permission-audit-2026-12-26.md`. The automated ones are
 | E17 | `hr.head` | Open an employee's HR profile with private fields; download a leave attachment someone else uploaded | `hr_private.view` and `file.download` entries (F10) |
 | E18 | `hr.dept` (enrolment right for one department) | Complete a training session whose participants include someone from another department | 404; HR with the organization-wide right can (F13) |
 | E19 | `accounts` | Behind the tunnel: sign in wrongly from two networks | Each visitor has their own limit once `ORGFLOW_CLIENT_IP_HEADER=CF-Connecting-IP` and the nginx `real_ip` block are set; with nothing set the tunnel's address is used and a header sent by a visitor is ignored (F12) |
+
+## F. Who employees can find by name (2026-12-26)
+
+The setting is in Administration > Organization > Settings, "Who employees can find by name". It limits the
+narrow directory right every Employee holds (`people.directory.view`), which Messages and Calendar use to find
+people. It does not change what holders of `people.employee.view` see. Automated: `backend/tests/test_directory_reach.py`.
+
+| # | Account | Steps | Expected |
+|---|---|---|---|
+| F1 | `admin` | Organization > Settings: leave "Whole company"; then as any employee search for a colleague in Messages > New message and in Calendar > Invite | Everybody active can be found (the default) |
+| F2 | `admin`, then an employee of the Dhaka office | Choose "Same office" and save. As the employee search in Messages and in Calendar | Only people of the Dhaka office are found; a colleague of another office cannot be found by name, and typing their id into a new message or invitation is refused |
+| F3 | `admin`, then an employee | Choose "Same department" and save | Only people of exactly the employee's department (not its sub-departments) are found |
+| F4 | `admin`, then an employee | Choose "Only their manager and reports" and save | The search lists the employee's manager and people who report to them (also indirectly), nobody else. Conversations already started stay open |
+| F5 | `hr` or any holder of `people.employee.view` | With any option chosen, open People and search | The full list as before: the setting does not narrow the People directory |
+| F6 | an employee (not an administrator) | Open Organization settings by address | "Page not found" or "No access"; the setting cannot be changed without `organization.settings.manage` |
+| F7 | `owner` | Administration > Audit, filter Organization | Each change is an entry "organization.update" showing the old and new value of `directory_reach` |
+| F8 | Android, an employee | After F2 or F4, Me > Messages > New message > search | The phone shows what the server returns; no extra filtering on the phone |

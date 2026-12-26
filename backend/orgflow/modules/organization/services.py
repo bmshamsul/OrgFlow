@@ -34,7 +34,9 @@ SETTINGS_FIELDS = (
     "language",
     "weekly_off_days",
     "require_two_step",
+    "directory_reach",
 )
+DIRECTORY_REACHES = ("company", "office", "department", "nobody")
 DEPARTMENT_FIELDS = ("name", "code", "description", "parent_id", "head_id")
 BRANCH_FIELDS = ("name", "code", "address", "city", "country", "phone", "head_id")
 _TIMEZONES: frozenset[str] | None = None
@@ -127,6 +129,17 @@ def _validate_settings(data: Mapping[str, Any]) -> dict[str, Any]:
             errors.append(_error("require_two_step", "INVALID", "Must be true or false."))
         else:
             clean["require_two_step"] = data["require_two_step"]
+    if "directory_reach" in data:
+        if data["directory_reach"] not in DIRECTORY_REACHES:
+            errors.append(
+                _error(
+                    "directory_reach",
+                    "INVALID",
+                    "Choose: " + ", ".join(DIRECTORY_REACHES) + ".",
+                )
+            )
+        else:
+            clean["directory_reach"] = data["directory_reach"]
     if "weekly_off_days" in data:
         days = data["weekly_off_days"]
         if not isinstance(days, (list, tuple)) or any(d not in WEEKDAYS for d in days):

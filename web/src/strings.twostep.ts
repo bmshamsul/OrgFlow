@@ -53,6 +53,14 @@ export const twoStepStrings = {
   tsRequiredTitle: "Set up two-step sign-in",
   tsRequiredHelp:
     "Your organization requires two-step sign-in for your access level. Set it up to continue.",
+  directoryReachTitle: "Finding people by name",
+  directoryReachHelp:
+    "Every employee can look people up by name to message them or invite them to an event. Choose how far that reaches. Managers and officers who may see the people directory keep seeing it.",
+  directoryReachLabel: "Who employees can find by name",
+  directoryReachCompany: "Whole company",
+  directoryReachOffice: "Same office",
+  directoryReachDepartment: "Same department",
+  directoryReachNobody: "Only their manager and reports",
   tsPolicyTitle: "Two-step sign-in",
   tsPolicyLabel: "Require two-step sign-in for holders of sensitive levels",
   tsPolicyHelp:

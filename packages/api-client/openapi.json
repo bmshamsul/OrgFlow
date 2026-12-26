@@ -47518,6 +47518,16 @@
                     }
                 }
             },
+            "DirectoryReachEnum": {
+                "enum": [
+                    "company",
+                    "office",
+                    "department",
+                    "nobody"
+                ],
+                "type": "string",
+                "description": "* `company` - company\n* `office` - office\n* `department` - department\n* `nobody` - nobody"
+            },
             "DiscountTypeEnum": {
                 "enum": [
                     "percent",
@@ -52195,6 +52205,9 @@
                     "require_two_step": {
                         "type": "boolean"
                     },
+                    "directory_reach": {
+                        "$ref": "#/components/schemas/DirectoryReachEnum"
+                    },
                     "updated_at": {
                         "type": "string",
                         "format": "date-time"
@@ -52204,6 +52217,7 @@
                     "address",
                     "base_currency",
                     "country",
+                    "directory_reach",
                     "email",
                     "id",
                     "language",
@@ -53488,6 +53502,9 @@
                     },
                     "require_two_step": {
                         "type": "boolean"
+                    },
+                    "directory_reach": {
+                        "$ref": "#/components/schemas/DirectoryReachEnum"
                     }
                 }
             },

@@ -1,4 +1,9 @@
-import { organizationGet, organizationUpdate, type Organization } from "@orgflow/api-client";
+import {
+  organizationGet,
+  organizationUpdate,
+  type DirectoryReachEnum,
+  type Organization,
+} from "@orgflow/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Save } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
@@ -10,6 +15,7 @@ import { useToast } from "../components/Toast";
 import {
   Button,
   Checkbox,
+  SelectField,
   ErrorBanner,
   Loading,
   Page,
@@ -34,6 +40,7 @@ const SETTINGS = ["country", "base_currency", "timezone", "language"] as const;
 type Form = Record<(typeof PROFILE)[number] | (typeof SETTINGS)[number], string> & {
   weekly_off_days: string[];
   require_two_step: boolean;
+  directory_reach: DirectoryReachEnum;
 };
 
 const LABELS = {
@@ -79,6 +86,7 @@ function toForm(o: Organization): Form {
     language: o.language,
     weekly_off_days: o.weekly_off_days,
     require_two_step: o.require_two_step,
+    directory_reach: o.directory_reach ?? "company",
   };
 }
 
@@ -122,6 +130,7 @@ export function OrganizationPage() {
     if (canSettings) {
       for (const key of SETTINGS) body[key] = form[key];
       body.weekly_off_days = form.weekly_off_days;
+      body.directory_reach = form.directory_reach;
       // Only an Owner may change the two-step policy; the server refuses it from anyone else.
       if (owner && form.require_two_step !== query.data?.require_two_step) {
         body.require_two_step = form.require_two_step;
@@ -199,6 +208,23 @@ export function OrganizationPage() {
               ))}
             </div>
           </fieldset>
+        </SectionCard>
+        <SectionCard title={t("directoryReachTitle")} description={t("directoryReachHelp")}>
+          <SelectField
+            label={t("directoryReachLabel")}
+            value={form.directory_reach}
+            disabled={!canSettings}
+            onChange={(e) =>
+              setForm({ ...form, directory_reach: e.target.value as DirectoryReachEnum })
+            }
+            options={[
+              { value: "company", label: t("directoryReachCompany") },
+              { value: "office", label: t("directoryReachOffice") },
+              { value: "department", label: t("directoryReachDepartment") },
+              { value: "nobody", label: t("directoryReachNobody") },
+            ]}
+            error={fieldError(save.error, "directory_reach")}
+          />
         </SectionCard>
         <SectionCard title={t("tsPolicyTitle")} description={t("tsPolicyHelp")}>
           <Checkbox

@@ -1262,6 +1262,14 @@ export type DepartmentWrite = {
 };
 
 /**
+ * * `company` - company
+ * * `office` - office
+ * * `department` - department
+ * * `nobody` - nobody
+ */
+export type DirectoryReachEnum = 'company' | 'office' | 'department' | 'nobody';
+
+/**
  * * `percent` - percent
  * * `amount` - amount
  */
@@ -2732,6 +2740,7 @@ export type Organization = {
     language: string;
     weekly_off_days: Array<string>;
     require_two_step: boolean;
+    directory_reach: DirectoryReachEnum;
     updated_at: string;
 };
 
@@ -3183,6 +3192,7 @@ export type PatchedOrganizationUpdate = {
     language?: string;
     weekly_off_days?: Array<string>;
     require_two_step?: boolean;
+    directory_reach?: DirectoryReachEnum;
 };
 
 export type PatchedOwnContact = {
