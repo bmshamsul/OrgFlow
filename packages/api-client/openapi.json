@@ -28087,6 +28087,16 @@
                 "operationId": "performanceReviewersList",
                 "description": "Subclasses set ``module``, ``access`` and optionally ``feature``.\n\nThe route check rejects views that do not declare them or that drop ``GatePermission``.",
                 "summary": "People who may be chosen as a reviewer without being above the employee",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "review_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Only people who may review this review's employee"
+                    }
+                ],
                 "tags": [
                     "performance"
                 ],
@@ -47254,6 +47264,14 @@
                     }
                 }
             },
+            "DeliveryEnum": {
+                "enum": [
+                    "password",
+                    "link"
+                ],
+                "type": "string",
+                "description": "* `password` - password\n* `link` - link"
+            },
             "Department": {
                 "type": "object",
                 "properties": {
@@ -47499,6 +47517,16 @@
                         "nullable": true
                     }
                 }
+            },
+            "DirectoryReachEnum": {
+                "enum": [
+                    "company",
+                    "office",
+                    "department",
+                    "nobody"
+                ],
+                "type": "string",
+                "description": "* `company` - company\n* `office` - office\n* `department` - department\n* `nobody` - nobody"
             },
             "DiscountTypeEnum": {
                 "enum": [
@@ -52177,6 +52205,9 @@
                     "require_two_step": {
                         "type": "boolean"
                     },
+                    "directory_reach": {
+                        "$ref": "#/components/schemas/DirectoryReachEnum"
+                    },
                     "updated_at": {
                         "type": "string",
                         "format": "date-time"
@@ -52186,6 +52217,7 @@
                     "address",
                     "base_currency",
                     "country",
+                    "directory_reach",
                     "email",
                     "id",
                     "language",
@@ -53470,6 +53502,9 @@
                     },
                     "require_two_step": {
                         "type": "boolean"
+                    },
+                    "directory_reach": {
+                        "$ref": "#/components/schemas/DirectoryReachEnum"
                     }
                 }
             },
@@ -55995,6 +56030,9 @@
                     "decision_note": {
                         "type": "string"
                     },
+                    "amounts_visible": {
+                        "type": "boolean"
+                    },
                     "current": {
                         "type": "object",
                         "additionalProperties": {}
@@ -56009,6 +56047,7 @@
                     }
                 },
                 "required": [
+                    "amounts_visible",
                     "can",
                     "current",
                     "decided_at",
@@ -61005,10 +61044,14 @@
                     },
                     "temporary_password": {
                         "type": "string",
-                        "description": "Shown once; the user must change it at first login."
+                        "description": "Shown once; the user must change it at first login. Empty when a link was emailed to the person instead (delivery is then 'link'): show no password."
+                    },
+                    "delivery": {
+                        "$ref": "#/components/schemas/DeliveryEnum"
                     }
                 },
                 "required": [
+                    "delivery",
                     "temporary_password",
                     "user"
                 ]

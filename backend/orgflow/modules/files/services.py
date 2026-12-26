@@ -436,6 +436,43 @@ def _found(file_id: str, user: Any, allowed: Any) -> FileObject:
     return file
 
 
+# Files that hold personal, medical or pay data: every time someone opens or downloads one, a
+# security audit entry says who and which (permission audit 2026-12-26, F10). The person who
+# uploaded the file reading it again is not recorded. Documents audits its own downloads.
+AUDITED_READ_PURPOSES = frozenset(
+    {
+        "hr.document",
+        "hr.field_file",
+        "hr.request_document",
+        "hr.onboarding_evidence",
+        "leave.attachment",
+        "payroll.import",
+        "payroll.payslip",
+        "payroll.payslip_pdf",
+        "payroll.settlement_pdf",
+        "recruitment.cv",
+        "recruitment.offer_letter",
+    }
+)
+
+
+def audit_read(file: FileObject, user: Any, action: str) -> None:
+    """Record that ``user`` opened (``file.view``) or downloaded (``file.download``) ``file``."""
+    if file.purpose not in AUDITED_READ_PURPOSES or file.uploaded_by_id == getattr(
+        user, "pk", None
+    ):
+        return
+    record(
+        module=MODULE,
+        action=action,
+        entity_type=ENTITY,
+        entity_id=file.pk,
+        actor=Actor(user_id=user.pk),
+        context={"purpose": file.purpose, "name_length": len(file.original_name)},
+        security=True,
+    )
+
+
 def open_for_download(file_id: str, user: Any, *, read_content: bool = True) -> Download:
     file = _found(file_id, user, may_download)
     return Download(file, storage().read(file.storage_key) if read_content else b"")

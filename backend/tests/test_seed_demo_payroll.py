@@ -104,10 +104,15 @@ def test_the_payroll_officer_account_and_level(tmp_path: Path) -> None:
     # Ordinary levels hold nothing of payroll; the Administrator neither.
     from orgflow.modules.accounts.management.commands.seed_demo_company import LEVELS
 
+    only_pay = {
+        "Management": ["payroll.cost.view"],
+        # The second person for pay (F5): sees the salary and approves; nothing else of payroll.
+        "Payroll Approver": ["payroll.salary.approve", "payroll.salary.view"],
+    }
     for name in sorted(set(LEVELS) - {"Payroll Officer"}):
         codes = Role.objects.get(name=name).grants.values_list("permission__code", flat=True)
-        held = [c for c in codes if c.startswith("payroll.")]
-        assert held == (["payroll.cost.view"] if name == "Management" else []), name
+        held = sorted(c for c in codes if c.startswith("payroll."))
+        assert held == only_pay.get(name, []), name
 
 
 def test_the_seeded_company_can_run_payroll_end_to_end(tmp_path: Path) -> None:

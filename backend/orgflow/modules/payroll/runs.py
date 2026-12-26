@@ -751,8 +751,9 @@ def finalize_run(
 ) -> PayrollRun:
     """Lock a calculated run. The person who calculated it cannot finalize it (``SAME_PERSON``;
     access step 1): a second holder of the finalize right does. A run that contains the
-    finalizer's own salary line also needs ``confirm_own_line`` (a second, explicit confirmation),
-    and the confirmation is recorded in the audit entry."""
+    finalizer's own salary line is refused (``SELF_PAYROLL``): another person finalizes it. There
+    is no confirmation that lets a person finalize their own pay (permission audit F5);
+    ``confirm_own_line`` is still accepted so that older clients keep working; it does nothing."""
     run = _locked(run_id)
     if run.status == PayrollRun.Status.FINALIZED:
         raise RunFinalized("This payroll run is already finalized.")
@@ -769,7 +770,7 @@ def finalize_run(
         getattr(user, "employee_id", None)
         and RunLine.objects.filter(run=run, employee_id=user.employee_id).exists()
     )
-    if own and not confirm_own_line:
+    if own:
         raise SelfPayroll()
     _take_leave_for_lates(run)
     before = run_snapshot(run)
@@ -789,7 +790,6 @@ def finalize_run(
         after=run_snapshot(run),
         sensitive_fields=_SENSITIVE_TOTALS,
         context={
-            "own_line_confirmed": own,
             "self_calculated": run.calculated_by_id == getattr(user, "pk", None),
         },
         security=True,

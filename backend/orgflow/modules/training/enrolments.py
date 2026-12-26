@@ -183,12 +183,14 @@ def enrol(session_id: Any, data: Mapping[str, Any], *, user: Any) -> dict[str, A
     )
     placed: list[Enrolment] = []
     for person in sorted(wanted.values(), key=lambda p: (p.full_name, str(p.pk))):
-        if person.pk in held:
-            skipped.append({"employee_id": str(person.pk), "reason": "ALREADY_ENROLLED"})
+        # Reach first: somebody outside the caller's scope is never described (enrolled or not,
+        # themselves or not), so the answer cannot be used to probe people out of reach (F13).
+        if not access.in_reach(user, person):
+            skipped.append({"employee_id": str(person.pk), "reason": "OUT_OF_REACH"})
         elif access.employee_id_of(user) == person.pk:
             skipped.append({"employee_id": str(person.pk), "reason": "OWN_ENROLMENT"})
-        elif not access.manages(user, person):
-            skipped.append({"employee_id": str(person.pk), "reason": "OUT_OF_REACH"})
+        elif person.pk in held:
+            skipped.append({"employee_id": str(person.pk), "reason": "ALREADY_ENROLLED"})
         else:
             placed.append(place(session, person, user=user))
     fresh = catalogue.get_session(session.pk) or session

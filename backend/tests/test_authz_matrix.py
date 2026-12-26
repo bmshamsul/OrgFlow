@@ -4552,6 +4552,12 @@ PERMISSIONED = sorted(
 )
 
 
+@pytest.fixture(autouse=True)
+def _email_is_set_up(settings: Any) -> None:
+    """A person's account is reset by an emailed link (F3); without email only an Owner can."""
+    settings.ORGFLOW_EMAIL_CONFIGURED = True
+
+
 @pytest.mark.parametrize("key", PERMISSIONED, ids=[f"{m} /{r}" for m, r in PERMISSIONED])
 def test_in_scope_succeeds_and_writes_audit(key: tuple[str, str]) -> None:
     spec, c = MATRIX[key], _ctx()

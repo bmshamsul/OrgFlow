@@ -120,7 +120,6 @@ def test_the_amount_rules(both: Both) -> None:
         {"percent": "0"},
         {"percent": "101"},
         {"percent": "abc"},
-        {"percent": None, "new_basic": "39000"},  # not an increment
         {"effective_from": "2029-01-01"},  # before the salary in force
         {"effective_from": ""},
         {"reason": ""},
@@ -128,6 +127,18 @@ def test_the_amount_rules(both: Both) -> None:
     ):
         assert propose(both, "alice", review, **extra).status_code == 400, extra
     assert not SalaryChange.objects.exists()
+
+
+def test_an_amount_below_the_basic_is_not_answered_to_a_proposer_without_payroll_rights(
+    both: Both,
+) -> None:
+    """F2: refusing "not above the basic" would let the proposer find the basic by bisection; the
+    approver, who sees both figures, rejects it instead."""
+    review = finish(both)
+    both.pf.grant("alice", PROPOSE)
+    out = propose(both, "alice", review, percent=None, new_basic="39000")
+    assert out.status_code == 202
+    assert SalaryChange.objects.get().status == "pending"
 
 
 def test_permission_scope_and_the_review_state(both: Both) -> None:

@@ -242,7 +242,11 @@ export function UserCreate() {
             <Txt variant="body" tone="secondary">
               {t("userCreatedBody", { email: created.email })}
             </Txt>
-            <OneTimePassword title={t("oneTimePassword")} password={created.password} />
+            <OneTimePassword
+              title={t("oneTimePassword")}
+              password={created.password}
+              email={created.email}
+            />
             <Button
               label={t("close")}
               onPress={() => {
@@ -373,7 +377,7 @@ function UserPage({
   const [name, setName] = useState<string | null>(null);
   const [accessVersion, setAccessVersion] = useState(0);
   const [pending, setPending] = useState<Pending>(null);
-  const [issued, setIssued] = useState<string | null>(null);
+  const [issued, setIssued] = useState<{ password: string; email: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<Outcome<unknown> | null>(null);
 
@@ -417,7 +421,8 @@ function UserPage({
       {issued ? (
         <OneTimePassword
           title={t("newOneTimePassword")}
-          password={issued}
+          password={issued.password}
+          email={issued.email}
           onClose={() => setIssued(null)}
         />
       ) : null}
@@ -655,7 +660,11 @@ function UserPage({
         onConfirm={() =>
           void run(async () => {
             const result = await call(usersResetPassword({ path: { user_id: u.id } }));
-            if (result.ok) setIssued(result.data.temporary_password);
+            if (result.ok)
+              setIssued({
+                password: result.data.temporary_password,
+                email: result.data.user.email,
+              });
             return result;
           }, t("passwordReset"))
         }

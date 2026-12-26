@@ -35,8 +35,8 @@ from orgflow.common.api import (
 from orgflow.common.errors import FeatureDisabled, InvalidFilter, NotFound, ValidationFailed
 from orgflow.common.schema import error_response
 from orgflow.common.shapes import file_brief
-from orgflow.modules.accounts.interface import actor, in_scope_or_404, scope
-from orgflow.modules.approvals.interface import notice_request_ids
+from orgflow.modules.accounts.interface import actor, in_scope_or_404, resolve, scope
+from orgflow.modules.approvals.interface import asked_request_ids, notice_request_ids
 from orgflow.modules.files.interface import links_of_many
 from orgflow.modules.leave import pdfdocs, reports, selectors, services
 from orgflow.modules.leave.models import Holiday, LeaveApplication, LeaveType
@@ -47,6 +47,7 @@ from orgflow.modules.modules.interface import (
     current,
 )
 from orgflow.modules.people.interface import employee as find_employee
+from orgflow.modules.people.interface import reports_of
 
 APPLY = "leave.application.apply"
 VIEW = "leave.application.view"
@@ -55,6 +56,7 @@ BALANCE_VIEW = "leave.balance.view"
 BALANCE_ADJUST = "leave.balance.adjust"
 TYPE_MANAGE = "leave.type.manage"
 REPORT_VIEW = "leave.report.view"
+VIEW_DETAIL = "leave.application.view_detail"
 STATUSES = [c for c, _ in LeaveApplication.Status.choices]
 MAX_CALENDAR_DAYS = 93
 
@@ -240,9 +242,29 @@ class BodyContext:
     files: Mapping[str, list[Any]]
     resubmitted: frozenset[Any]
     notices: frozenset[Any] = frozenset()
+    # The applications whose reason and documents the reader may see; ``None`` shows all (the
+    # person's own, or a caller with no reader).
+    detail: frozenset[Any] | None = None
 
 
-def body_context(rows: Iterable[LeaveApplication]) -> BodyContext:
+def _detail_ids(viewer: Any, rows: list[LeaveApplication]) -> frozenset[Any]:
+    """One lookup for a page: whose reason and documents ``viewer`` may read (F4)."""
+    mine = getattr(viewer, "employee_id", None)
+    reports = frozenset(reports_of(mine)) if mine else frozenset()
+    asked = asked_request_ids(viewer, [r.approval_request_id for r in rows])
+    full = resolve(viewer, VIEW_DETAIL)
+    return frozenset(
+        r.pk
+        for r in rows
+        if r.employee_id == mine
+        or r.created_by_id == viewer.pk
+        or r.employee_id in reports
+        or r.approval_request_id in asked
+        or full.contains_employee(r.employee)
+    )
+
+
+def body_context(rows: Iterable[LeaveApplication], viewer: Any = None) -> BodyContext:
     rows = list(rows)
     ids = [r.pk for r in rows]
     again = frozenset(
@@ -251,7 +273,10 @@ def body_context(rows: Iterable[LeaveApplication]) -> BodyContext:
         )
     )
     notices = notice_request_ids(r.approval_request_id for r in rows)
-    return BodyContext(services.today(), links_of_many(services.SUBJECT, ids), again, notices)
+    detail = None if viewer is None else _detail_ids(viewer, rows)
+    return BodyContext(
+        services.today(), links_of_many(services.SUBJECT, ids), again, notices, detail
+    )
 
 
 def application_body(
@@ -260,8 +285,10 @@ def application_body(
     as_owner: bool = False,
     as_manager: bool = False,
     ctx: BodyContext | None = None,
+    viewer: Any = None,
 ) -> dict[str, Any]:
-    ctx = ctx or body_context([a])
+    ctx = ctx or body_context([a], viewer)
+    shown = ctx.detail is None or a.pk in ctx.detail
     return {
         "id": a.pk,
         "employee": _employee_summary(a.employee),
@@ -270,9 +297,9 @@ def application_body(
         "end_date": a.end_date,
         "half_day": a.half_day,
         "days": a.days,
-        "reason": a.reason,
+        "reason": a.reason if shown else "",
         "status": a.status,
-        "attachments": [file_brief(f) for f in ctx.files.get(str(a.pk), [])],
+        "attachments": [file_brief(f) for f in ctx.files.get(str(a.pk), [])] if shown else [],
         "approval_request_id": a.approval_request_id,
         "is_notice": a.approval_request_id in ctx.notices,
         "resubmission_of": a.resubmission_of_id,
@@ -298,7 +325,7 @@ def _application_page(
     holder: dict[str, BodyContext] = {}
 
     def prepare(rows: list[LeaveApplication]) -> None:
-        holder["ctx"] = body_context(rows)
+        holder["ctx"] = body_context(rows, None if as_owner else request.user)
 
     def serialize(a: LeaveApplication) -> dict[str, Any]:
         body: dict[str, Any] = plain(
@@ -729,7 +756,10 @@ class ApplicationListView(_ScopedApplications):
         data = body(request)
         employee = _employee_in_scope(request, MANAGE, data.get("employee_id"))
         application = services.apply(employee.pk, data, user=request.user)
-        return Response(plain(application_body(_reload(application), as_manager=True)), status=201)
+        return Response(
+            plain(application_body(_reload(application), as_manager=True, viewer=request.user)),
+            status=201,
+        )
 
 
 class ApplicationPreviewView(_ScopedApplications):
@@ -761,7 +791,9 @@ class ApplicationDetailView(_ScopedApplications):
         return Response(
             plain(
                 application_body(
-                    found, as_manager=scope(request, MANAGE).contains_employee(found.employee)
+                    found,
+                    as_manager=scope(request, MANAGE).contains_employee(found.employee),
+                    viewer=request.user,
                 )
             )
         )
@@ -785,7 +817,9 @@ class ApplicationCancelView(_ScopedApplications):
         found = _application_or_404(application_id)
         in_scope_or_404(scope(request, MANAGE).contains_employee(found.employee))
         services.cancel(found.pk, user=request.user, as_owner=False, as_manager=True)
-        return Response(plain(application_body(_reload(found), as_manager=True)))
+        return Response(
+            plain(application_body(_reload(found), as_manager=True, viewer=request.user))
+        )
 
 
 class CalendarView(_ScopedApplications):

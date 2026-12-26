@@ -316,6 +316,11 @@ def approve(
         raise OwnPaymentMethod()
     if change.requested_by_id == user.pk:
         raise SamePerson("You asked for this change; a second person must approve it.")
+    if not change.requested_by.is_active:
+        raise StateInvalid(
+            "The person who asked for this change no longer has an active account. "
+            "Reject it and ask again."
+        )
     cleaned = config.text(note, "note", maximum=500, required=False)
     method = apply(change)
     change.status = PaymentMethodChange.Status.APPROVED
@@ -353,6 +358,8 @@ def reject(
 ) -> PaymentMethodChange:
     change = _locked(change_id)
     _pending(change)
+    if config.is_own(user, change.employee_id):
+        raise OwnPaymentMethod()
     if change.requested_by_id == user.pk:
         raise SamePerson("You asked for this change; withdraw it instead.")
     cleaned = config.text(note, "note", maximum=500)

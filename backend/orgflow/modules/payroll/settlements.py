@@ -686,7 +686,7 @@ def reject(
         raise StateInvalid("Only a submitted settlement can be sent back.")
     if is_own(user, found.employee_id):
         raise OwnSettlement()
-    if user.pk in (found.prepared_by_id, found.submitted_by_id):
+    if user.pk in (found.prepared_by_id, found.submitted_by_id, found.calculated_by_id):
         raise SamePerson("A second person must decide on this settlement.")
     found.status = Status.DRAFT
     found.decided_by = user

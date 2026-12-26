@@ -724,7 +724,11 @@ function CreateFlow({ onAnother }: { onAnother: () => void }) {
             </Notice>
           ) : null}
           {account ? (
-            <OneTimePassword password={account.password} title={t("oneTimePassword")} />
+            <OneTimePassword
+              password={account.password}
+              email={account.email}
+              title={t("oneTimePassword")}
+            />
           ) : null}
           <div className="form-actions form-actions-end">
             {outcome.accessError || outcome.levelError ? (

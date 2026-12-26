@@ -58,7 +58,7 @@ Setup: Payroll > Settings has a structure; `owner` gives himself nothing (he hol
 | C1 | `accounts` | Payroll > Runs > this month > Calculate, then Finalize | Refused: "You calculated this run. A second person must finalize it." (409 SAME_PERSON). The run stays Calculated |
 | C2 | `owner` | Open the same run. Finalize | Works (the confirmation about a run that holds your own salary does not apply: the Owner has no employee record). Status Finalized |
 | C3 | `owner` | Start the next month, Calculate, then Finalize at once | Refused with SAME_PERSON: the Owner calculated it. Ask `accounts` to Calculate (she can) and finalize as `owner` |
-| C4 | `accounts` | A run that holds Ruma Begum's own salary, calculated by `owner`: Finalize as `accounts` | Asks for the extra confirmation "This run contains your own salary" (existing rule); confirming finalizes it |
+| C4 | `accounts` | A run that holds Ruma Begum's own salary, calculated by `owner`: Finalize as `accounts` | Refused: "This run contains your own salary. Another person with the finalize right must finalize it." (403 SELF_PAYROLL). No confirmation lets her do it; `owner` finalizes it (permission audit F5) |
 
 ## D. Android
 
@@ -68,3 +68,46 @@ Setup: Payroll > Settings has a structure; `owner` gives himself nothing (he hol
 | D2 | `owner` on the phone | Me > Payroll > Salary changes | The card with Approve and Reject. Reject asks for a note before it can be confirmed |
 | D3 | `admin` on the phone | Me > Administration > Access levels > New; the sensitive right | Locked with "Only an Owner can give this." |
 | D4 | `admin` on the phone | Open an account > Access levels > add | Sensitive levels are listed greyed with the note and cannot be chosen |
+
+## E. Permission audit fixes (2026-12-26)
+
+Cases for `docs/planning/permission-audit-2026-12-26.md`. The automated ones are in `backend/tests/test_access_*.py`.
+
+| # | Account | Steps | Expected |
+|---|---|---|---|
+| E1 | `owner`, then `hr` | In People deactivate an employee who holds a level (for example the Payroll Officer). Then try to sign in as that person, and open a payroll page with a token from before | The account is inactive, sign-in is refused, the old session is revoked (F1). Audit shows `employee.deactivate`, then `user.deactivate` |
+| E2 | `owner` | Start an exit for an employee with "Switch the account off the day after"; on the last working day the employment ends | The account still signs in until the next day but shows only own pages (payslips, settlement); no menu of its level works (F1) |
+| E3 | `owner` | Deactivate the employee who is the only Owner | The employment ends, the Owner account stays active and an audit entry `user.deactivate_refused` (security) says why |
+| E4 | `hr` and `manager` | Start a leave request as an employee; as the approver's role holder remove the level, then try to approve | The request moves on (or blocks and the workflow managers are told); the former approver gets 404 (F6) |
+| E5 | `hr` (increment right only) | Performance > a finished review > Propose an increment with an amount below the current basic | The proposal is saved as pending, with no message about the basic. The status shows; no amounts are visible in Payroll > Salary changes (F2) |
+| E6 | `accounts` (salary view) | Propose an increment below the basic | "An increment must raise the basic salary." (a holder of the view right is told) |
+| E7 | `accounts` without `payroll.salary.view` | Payroll > Salary changes after asking for a change | The row shows the status and dates, no old or new basic (`amounts_visible` false) |
+| E8 | `admin` | Users > a person who has an employee record > Reset password (email configured) | No password is shown; the person gets a link by email. Without email configured: "Only an Owner can give it a password." (403 OWNER_REQUIRED) |
+| E9 | `admin` | Users > New user for an employee, with an address that is not on the employee's record | Refused (EMAIL_MISMATCH). With the work email: created, link mailed, no password shown |
+| E10 | `admin` | Link an existing account to an employee | 403: only an Owner links an account to an employee |
+| E11 | `owner` | Access levels > a level with "See all reviews" or "Manage recruitment" for an `admin` to give | Only an Owner can give it (OWNER_REQUIRED); the HR Officer template is listed under the Owner-only levels |
+| E12 | `hr.officer` | Leave > Team applications, a report's sick leave | The row shows the dates but no reason and no attachment; `hr.head` (view detail) sees both (F4) |
+| E13 | `hr.head` | Choose a reviewer from the list of people who may review, for one review | Only people above the person or whose "Review other people" right reaches them are offered (F7) |
+| E14 | `owner` | Access levels > New from template: Payroll Approver, Sales Setup | Payroll Approver is Owner-only; Sales Setup can be made by anybody who manages levels. A person with Payroll Approver approves a change that `accounts` asked for (F5, F9) |
+| E15 | any employee | Messages > New message to a colleague on a fresh installation | The colleague can be found and the message sent (F9) |
+| E16 | `accounts` | Download a payroll CSV; open a payslip of another person; open the salary list | Administration > Audit shows `export.csv`, `payslip.view`, `salary.view` at security level with the actor and no figures (F10) |
+| E17 | `hr.head` | Open an employee's HR profile with private fields; download a leave attachment someone else uploaded | `hr_private.view` and `file.download` entries (F10) |
+| E18 | `hr.dept` (enrolment right for one department) | Complete a training session whose participants include someone from another department | 404; HR with the organization-wide right can (F13) |
+| E19 | `accounts` | Behind the tunnel: sign in wrongly from two networks | Each visitor has their own limit once `ORGFLOW_CLIENT_IP_HEADER=CF-Connecting-IP` and the nginx `real_ip` block are set; with nothing set the tunnel's address is used and a header sent by a visitor is ignored (F12) |
+
+## F. Who employees can find by name (2026-12-26)
+
+The setting is in Administration > Organization > Settings, "Who employees can find by name". It limits the
+narrow directory right every Employee holds (`people.directory.view`), which Messages and Calendar use to find
+people. It does not change what holders of `people.employee.view` see. Automated: `backend/tests/test_directory_reach.py`.
+
+| # | Account | Steps | Expected |
+|---|---|---|---|
+| F1 | `admin` | Organization > Settings: leave "Whole company"; then as any employee search for a colleague in Messages > New message and in Calendar > Invite | Everybody active can be found (the default) |
+| F2 | `admin`, then an employee of the Dhaka office | Choose "Same office" and save. As the employee search in Messages and in Calendar | Only people of the Dhaka office are found; a colleague of another office cannot be found by name, and typing their id into a new message or invitation is refused |
+| F3 | `admin`, then an employee | Choose "Same department" and save | Only people of exactly the employee's department (not its sub-departments) are found |
+| F4 | `admin`, then an employee | Choose "Only their manager and reports" and save | The search lists the employee's manager and people who report to them (also indirectly), nobody else. Conversations already started stay open |
+| F5 | `hr` or any holder of `people.employee.view` | With any option chosen, open People and search | The full list as before: the setting does not narrow the People directory |
+| F6 | an employee (not an administrator) | Open Organization settings by address | "Page not found" or "No access"; the setting cannot be changed without `organization.settings.manage` |
+| F7 | `owner` | Administration > Audit, filter Organization | Each change is an entry "organization.update" showing the old and new value of `directory_reach` |
+| F8 | Android, an employee | After F2 or F4, Me > Messages > New message > search | The phone shows what the server returns; no extra filtering on the phone |

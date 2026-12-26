@@ -585,6 +585,7 @@ def end_employment(exit_id: Any, *, actor: Actor = SYSTEM_ACTOR) -> bool:
                 left_on=found.last_working_day,
                 replacement_manager_id=found.replacement_manager_id,
                 actor=actor,
+                keep_account=True,  # the exit decides when the account goes
             )
         found.status = "ended"
         found.ended_at = clock.now()

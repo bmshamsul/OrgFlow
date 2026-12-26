@@ -399,6 +399,18 @@ class SessionCancelView(_Catalogue):
         return Response(_session_response(request, changed))
 
 
+def _everybody_in_reach(request: Request, session: Any) -> bool:
+    """Completing a session closes it for everybody taking part: a holder of the enrolment right
+    may do it only when every one of them is inside their scope (F13). A department-scoped HR
+    user cannot close another department's session."""
+    held = (
+        Enrolment.objects.filter(session=session)
+        .exclude(status=Enrolment.Status.CANCELLED)
+        .select_related("employee")
+    )
+    return all(access.in_reach(request.user, row.employee) for row in held)
+
+
 class SessionCompleteView(_Catalogue):
     access = AUTHENTICATED
 
@@ -418,7 +430,9 @@ class SessionCompleteView(_Catalogue):
         if found is None:
             raise NotFound("Session not found.")
         if not (
-            _catalogue_manager(request) or _holds(request, ENROL) or _is_trainer(request, found)
+            _catalogue_manager(request)
+            or _is_trainer(request, found)
+            or (_holds(request, ENROL) and _everybody_in_reach(request, found))
         ):
             raise NotFound("Session not found.")
         changed = catalogue.complete_session(session_id, user=request.user)

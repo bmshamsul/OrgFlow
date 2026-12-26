@@ -94,7 +94,9 @@ export function AccessTab({
   const [failure, setFailure] = useState<Outcome<unknown> | null>(null);
   const [partial, setPartial] = useState("");
   const [accessVersion, setAccessVersion] = useState(0);
-  const [issued, setIssued] = useState<{ title: string; password: string } | null>(null);
+  const [issued, setIssued] = useState<{ title: string; password: string; email: string } | null>(
+    null,
+  );
   const [pending, setPending] = useState<"reset" | "deactivate" | null>(null);
   const roles = useRoles(access.assignLevel || access.viewAccess);
   const lockedLevels = useSensitiveLevels(roles.data, me);
@@ -120,7 +122,11 @@ export function AccessTab({
       setBusy(false);
       return;
     }
-    setIssued({ title: t("oneTimePassword"), password: made.data.temporary_password });
+    setIssued({
+      title: t("oneTimePassword"),
+      password: made.data.temporary_password,
+      email: made.data.user.email,
+    });
     if (access.assignLevel)
       for (const roleId of levels) {
         const level = await call(
@@ -154,6 +160,7 @@ export function AccessTab({
     <OneTimePassword
       title={issued.title}
       password={issued.password}
+      email={issued.email}
       onClose={() => setIssued(null)}
     />
   ) : null;
@@ -353,6 +360,7 @@ export function AccessTab({
               setIssued({
                 title: t("newOneTimePassword"),
                 password: result.data.temporary_password,
+                email: result.data.user.email,
               });
             return result;
           }, t("passwordReset"))

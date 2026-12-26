@@ -206,14 +206,19 @@ class ReviewerChoiceView(_Cycles):
     @extend_schema(
         operation_id="performanceReviewersList",
         summary="People who may be chosen as a reviewer without being above the employee",
+        parameters=params(("review_id", str, "Only people who may review this review's employee")),
         responses={200: _Obj},
     )
     def get(self, request: Request) -> Response:
-        query(request, set())
+        found = query(request, {"review_id"})
+        review_id = uuid_param(found, "review_id")
+        review = reviews.get_review(review_id) if review_id is not None else None
         rows = [
             {"id": str(u.employee_id), "name": u.employee.full_name}
             for u in active_users_holding(CONDUCT)
             if u.employee is not None
+            # With a review named, only people whose right reaches the person being reviewed.
+            and (review is None or reviews.may_review(u, review))
         ]
         return Response({"results": rows})
 

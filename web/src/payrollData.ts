@@ -67,6 +67,8 @@ export type PaySalaryChange = {
   decided_by: { id: string; name: string } | null;
   decided_at: string | null;
   decision_note: string;
+  /** False when the reader may not see salary figures: the status only, no amounts. */
+  amounts_visible?: boolean;
   current: {
     structure?: { id: string; name: string };
     basic?: string;

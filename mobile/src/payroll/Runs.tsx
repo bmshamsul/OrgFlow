@@ -183,7 +183,7 @@ export function RunList() {
 
 // --- one run ------------------------------------------------------------------------------------
 
-type Confirming = "finalize" | "own" | "publish" | "discard" | null;
+type Confirming = "finalize" | "publish" | "discard" | null;
 
 export function RunDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -219,10 +219,6 @@ export function RunDetail() {
     const result = await payCall<T>(request);
     setBusy(false);
     if (!result.ok) {
-      if (result.code === "SELF_PAYROLL") {
-        setConfirming("own");
-        return false;
-      }
       const text = errorText(result);
       if (confirming) setDialogError(text);
       else setError(text);
@@ -237,12 +233,9 @@ export function RunDetail() {
 
   const calculate = () =>
     void act<Run>(payrollRunsCalculate({ path: { run_id: runId } }), t("payCalculated"));
-  const finalize = (own: boolean) =>
+  const finalize = () =>
     void act<Run>(
-      payrollRunsFinalize({
-        path: { run_id: runId },
-        body: own ? { confirm_own_line: true } : {},
-      }),
+      payrollRunsFinalize({ path: { run_id: runId }, body: {} }),
       t("payFinalizedDone"),
     );
   const publish = () =>
@@ -446,20 +439,9 @@ export function RunDetail() {
             confirmLabel={t("payFinalize")}
             busy={busy}
             error={dialogError}
-            onConfirm={() => finalize(false)}
+            onConfirm={finalize}
             onCancel={() => setConfirming(null)}
             testID="run-finalize-confirm"
-          />
-          <ConfirmDialog
-            visible={confirming === "own"}
-            title={t("payFinalizeOwnTitle")}
-            body={t("payFinalizeOwnBody")}
-            confirmLabel={t("payFinalizeOwnConfirm")}
-            busy={busy}
-            error={dialogError}
-            onConfirm={() => finalize(true)}
-            onCancel={() => setConfirming(null)}
-            testID="run-own-confirm"
           />
           <ConfirmDialog
             visible={confirming === "publish"}

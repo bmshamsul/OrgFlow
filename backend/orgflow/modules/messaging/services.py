@@ -23,7 +23,7 @@ from orgflow.common.errors import (
     StateInvalid,
 )
 from orgflow.common.inputs import block, fail, line, uuid_of
-from orgflow.modules.accounts.interface import User, resolve
+from orgflow.modules.accounts.interface import User
 from orgflow.modules.audit.interface import Actor, record
 from orgflow.modules.files.interface import is_attachable, links_of, retire
 from orgflow.modules.files.interface import link as link_file
@@ -438,7 +438,7 @@ def people(user: Any, q: str = "") -> QuerySet[Any]:
         role_assignments__role__is_active=True,
         role_assignments__role__grants__permission__code=policies.SEND,
     ).values("pk")
-    scope = resolve(user, policies.VIEW_DIRECTORY)
+    scope = policies.directory_scope(user)
     mine = Participant.objects.filter(
         user_id=user.pk, left_at__isnull=True, conversation__kind=Conversation.Kind.GROUP
     ).values("conversation_id")
@@ -766,6 +766,17 @@ def _require_moderator(user: Any) -> None:
 
 def reports(user: Any, status: str = "open") -> QuerySet[MessageReport]:
     _require_moderator(user)
+    # A moderator reads the text of messages that nobody else in the conversation chose to share
+    # with them: every look is a security audit entry (F10).
+    record(
+        module=MODULE,
+        action="message.moderator_read",
+        entity_type="message",
+        entity_id="reports",
+        actor=_actor(user),
+        context={"status": status or "all"},
+        security=True,
+    )
     found = MessageReport.objects.select_related(
         "message",
         "message__sender",

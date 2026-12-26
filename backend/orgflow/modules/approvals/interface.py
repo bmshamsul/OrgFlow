@@ -13,6 +13,7 @@ from orgflow.modules.approvals.handlers import (
     register_subject_handler,
 )
 from orgflow.modules.approvals.services import (
+    asked_request_ids,
     cancel_open_request,
     is_approver,
     is_notice_only,
@@ -32,6 +33,7 @@ __all__ = [
     "LevelSpec",
     "SubjectSummary",
     "TrailRow",
+    "asked_request_ids",
     "cancel_open_request",
     "is_approver",
     "is_notice_only",

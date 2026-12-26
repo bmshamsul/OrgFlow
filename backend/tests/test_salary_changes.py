@@ -182,13 +182,13 @@ def test_a_request_that_could_never_apply_is_refused_at_once(pw: PayWorld) -> No
 
 
 def test_the_person_who_calculated_a_run_cannot_finalize_it(pw: PayWorld) -> None:
-    first, second = pw.user("alice"), pw.user("carol")
+    first, second = pw.user("alice"), pw.user("fay")  # fay has no pay line in the run
     run = runs.create_run(2031, 2)
     runs.calculate_now(run.pk, user=first)
     with pytest.raises(Exception) as caught:
         runs.finalize_run(run.pk, user=first)
     assert getattr(caught.value, "code", "") == "SAME_PERSON"
-    done = runs.finalize_run(run.pk, user=second, confirm_own_line=True)
+    done = runs.finalize_run(run.pk, user=second)
     assert done.status == "finalized" and done.finalized_by_id == second.pk
 
 

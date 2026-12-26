@@ -47,6 +47,9 @@ RUNNABLE = sorted(k for k, s in MATRIX.items() if s.kind not in ("skip", "public
 # Routes that are a directory on purpose: they name other people to everybody who may use the
 # feature (picking an assignee, a recipient, an approver, the reporting line). Each one says why.
 DIRECTORY = {
+    "api/v1/messaging/people": "recipient picker: every employee holds the narrow "
+    "people.directory.view right so that colleagues can be messaged (F9); names only",
+    "api/v1/calendar/people": "invitee picker over the same finder right; names only",
     "api/v1/departments": "organization structure with department heads",
     "api/v1/departments/<str:department_id>": "organization structure with the head",
     "api/v1/branches": "organization structure with branch heads",
@@ -60,8 +63,6 @@ DIRECTORY = {
 ADMIN_DIRECTORY = {
     "api/v1/projects/people": "owner and member picker; includes the people.employee.view "
     "directory reach, which the Administrator holds",
-    "api/v1/calendar/people": "invitee picker over people.employee.view, a directory right the "
-    "Administrator holds",
 }
 
 
@@ -265,12 +266,14 @@ def test_an_employee_only_account_cannot_use_any_write_route_outside_its_own_dat
     """Writes need a permission the Employee level does not hold, except the few own-data ones."""
     c = _ctx()
     user = _employee_account(c)
+    # The level holds nothing wider than the person's own records, except the narrow finder that
+    # lets colleagues be found to message (F9): it has no write route of its own.
     own = {
         code
         for code, scope in LEVELS["Employee"][1]
-        if scope == "own"  # the level holds nothing wider
+        if scope == "own" or code == "people.directory.view"
     }
-    assert {scope for _, scope in LEVELS["Employee"][1]} == {"own"}
+    assert {s for c, s in LEVELS["Employee"][1] if c != "people.directory.view"} == {"own"}
     client = _client(user)
     allowed_unexpectedly: list[str] = []
     for key in RUNNABLE:

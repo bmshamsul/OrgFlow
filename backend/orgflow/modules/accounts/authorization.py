@@ -29,6 +29,7 @@ from orgflow.modules.accounts.baseline import (
 )
 from orgflow.modules.accounts.models import Permission, Role, RolePermission, User, UserRole
 from orgflow.modules.modules.interface import ModuleRegistry, current
+from orgflow.modules.organization.interface import organization as current_organization
 from orgflow.modules.organization.interface import subtree_ids
 from orgflow.modules.people.interface import reports_of
 
@@ -85,6 +86,17 @@ class ScopeSet:
             or employee.branch_id in self.branch_ids
         )
 
+    def union(self, other: "ScopeSet") -> "ScopeSet":
+        """Everything either set reaches (a screen that accepts two permissions as its key)."""
+        return ScopeSet(
+            all=self.all or other.all,
+            own_user=self.own_user or other.own_user,
+            employee_ids=self.employee_ids | other.employee_ids,
+            department_ids=self.department_ids | other.department_ids,
+            branch_ids=self.branch_ids | other.branch_ids,
+            user_id=self.user_id or other.user_id,
+        )
+
     def contains_department(self, department_id: uuid.UUID | None) -> bool:
         return self.all or (department_id is not None and department_id in self.department_ids)
 
@@ -126,6 +138,12 @@ def _grants_by_code(user: User) -> dict[str, list[_Grant]]:
         .prefetch_related("role__grants__permission", "targets__department", "targets__branch")
     )
     by_code: dict[str, list[_Grant]] = {}
+    if _left_employment(user, assignments):
+        # A person whose employment ended holds no rights through their levels (F1): the account
+        # stays only for the routes that answer to being a person (payslips, final settlement)
+        # until it is switched off.
+        setattr(user, _ASSIGNMENTS, by_code)
+        return by_code
     for assignment in assignments:
         targets = list(assignment.targets.all())
         departments = tuple(
@@ -156,6 +174,18 @@ def _grants_by_code(user: User) -> dict[str, list[_Grant]]:
     return by_code
 
 
+def _left_employment(user: User, assignments: list[UserRole]) -> bool:
+    """True for an account linked to an employee whose employment ended. The built-in Owner and
+    Administrator levels are exempt: their last holder cannot be deactivated (BR-25), and
+    locking the installation out would be worse."""
+    if getattr(user, "employee_id", None) is None:
+        return False
+    employee = getattr(user, "employee", None)
+    if employee is None or employee.status == "active":
+        return False
+    return not any(a.role.system_key in ("owner", "administrator") for a in assignments)
+
+
 def _employee(user: User) -> Any:
     employee = getattr(user, "employee", None)
     return employee if employee is not None and employee.status == "active" else None
@@ -170,7 +200,48 @@ def _compute(user: User, code: str) -> ScopeSet:
     module = runtime.registry.permission(code)[0].key
     if not runtime.state.is_module_enabled(module):
         return EMPTY
-    return _scope_of(user, _grants_by_code(user).get(code, []))
+    scope = _scope_of(user, _grants_by_code(user).get(code, []))
+    if code == DIRECTORY_FINDER:
+        scope = _limit_directory(user, scope)
+    return scope
+
+
+DIRECTORY_FINDER = "people.directory.view"
+
+
+def _limit_directory(user: User, scope: ScopeSet) -> ScopeSet:
+    """The organization's "who employees can find by name" setting narrows a whole-company
+    directory right (the one the Employee level holds) to the person's own office, department, or
+    only their manager and reports. A right that is already narrower is left as it is. Every
+    directory and search path reads this right through ``resolve``, so the limit holds there."""
+    if not scope.all:
+        return scope
+    organization = current_organization()
+    reach = getattr(organization, "directory_reach", "company")
+    if reach == "company":
+        return scope
+    employee = _employee(user)
+    own = {employee.pk} if employee is not None else set()
+    if reach == "office" and employee is not None and employee.branch_id is not None:
+        return ScopeSet(
+            own_user=True,
+            employee_ids=frozenset(own),
+            branch_ids=frozenset({employee.branch_id}),
+            user_id=user.pk,
+        )
+    if reach == "department" and employee is not None and employee.department_id is not None:
+        return ScopeSet(
+            own_user=True,
+            employee_ids=frozenset(own),
+            department_ids=frozenset({employee.department_id}),
+            user_id=user.pk,
+        )
+    # "nobody" (and an office or department the person has none of): people they work with.
+    if employee is not None:
+        own |= set(reports_of(employee.pk))
+        if employee.manager_id is not None:
+            own.add(employee.manager_id)
+    return ScopeSet(own_user=True, employee_ids=frozenset(own), user_id=user.pk)
 
 
 def _scope_of(user: User, grants: list[_Grant]) -> ScopeSet:

@@ -28,6 +28,19 @@ class Organization(BaseModel):
     weekly_off_days = models.JSONField(default=list, blank=True)  # subset of WEEKDAYS
     # Holders of a sensitive level must use two-step sign-in (only an Owner changes it).
     require_two_step = models.BooleanField(default=False, db_default=False)
+    # Who an employee can find by name (the narrow people.directory.view right): the whole
+    # company, the same office, the same department, or only their manager and reports.
+    directory_reach = models.CharField(
+        max_length=12,
+        choices=[
+            ("company", "Whole company"),
+            ("office", "Same office"),
+            ("department", "Same department"),
+            ("nobody", "Only their manager and reports"),
+        ],
+        default="company",
+        db_default="company",
+    )
 
     class Meta:
         constraints = [

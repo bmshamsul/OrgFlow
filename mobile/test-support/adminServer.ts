@@ -62,6 +62,8 @@ export type AdminFake = {
   loginRows: Json[];
   /** Failed background jobs (GET /jobs/failed; a retry removes the row). */
   failedJobs: Json[];
+  /** Answer account creation and reset with a mailed setup link (no password) when true. */
+  linkDelivery?: boolean;
   /** Ready-made levels, people with a level (by role id) and the full access of a person. */
   templates: Json[];
   holders: Record<string, Json[]>;
@@ -364,10 +366,21 @@ export function installAdmin(server: FakeServer): AdminFake {
         created_at: "2026-12-14T00:00:00Z",
       };
       fake.users[user.id] = user;
+      if (fake.linkDelivery)
+        return { status: 201, body: { user, temporary_password: "", delivery: "link" } };
       return { status: 201, body: { user, temporary_password: "Tmp-pass-1" } };
     }
     if (/^\/api\/v1\/users\/[^/]+\/reset-password$/.test(path))
-      return { status: 200, body: { user: {}, temporary_password: "Reset-pass-2" } }; // secret-scan: allow (fake test server value)
+      return fake.linkDelivery
+        ? {
+            status: 200,
+            body: {
+              user: { email: "omar@example.invalid" },
+              temporary_password: "",
+              delivery: "link",
+            },
+          }
+        : { status: 200, body: { user: {}, temporary_password: "Reset-pass-2" } }; // secret-scan: allow (fake test server value)
     if (/^\/api\/v1\/users\/[^/]+\/(activate|deactivate)$/.test(path)) {
       const id = path.split("/")[4] ?? "";
       const next = { ...(fake.users[id] ?? {}), is_active: path.endsWith("/activate") };

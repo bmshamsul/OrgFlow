@@ -130,7 +130,7 @@ def test_no_template_holds_an_installation_management_permission(w: World) -> No
 def test_sensitivity_is_derived_from_the_permissions(w: World) -> None:
     sensitive = {c for c, p in registered().items() if p.sensitive}
     flagged = {t.name for t in templates.TEMPLATES if templates.sensitive_in(t, sensitive)}
-    assert flagged == {"HR Manager", "Payroll Officer"}
+    assert flagged == {"HR Manager", "HR Officer", "Payroll Officer", "Payroll Approver"}
     plain, owner_only = svc.split_templates()
     assert {t.name for t in owner_only} == flagged
     assert len(plain) + len(owner_only) == len(templates.TEMPLATES)
@@ -162,6 +162,7 @@ def test_auditor_leaves_out_only_what_is_listed_here(w: World) -> None:
         "audit.login_history.view",  # where people signed in from
         "forms.submission.view",  # answers can hold anything
         "jobs.failed.view",
+        "people.directory.view",  # names for messaging; the Auditor reads the directory anyway
     }
 
 
@@ -177,7 +178,9 @@ def test_management_reads_reports_but_not_hr_profiles_or_individual_pay(w: World
 
 def test_employee_has_own_records_in_every_area(w: World) -> None:
     grants = next(t for t in templates.TEMPLATES if t.name == "Employee").grants
-    assert {s for _, s in grants} == {"own"}
+    # Everything is the person's own, except the narrow finder that lets them message colleagues.
+    assert {s for c, s in grants if c != "people.directory.view"} == {"own"}
+    assert dict(grants)["people.directory.view"] == "organization"
     modules = {c.split(".")[0] for c, _ in grants}
     assert {
         "people",
@@ -515,7 +518,7 @@ def test_create_missing_makes_the_plain_templates_and_is_idempotent(w: World) ->
     assert entry.count() == len(plain) - 1  # not the one that already existed
     assert entry.first().actor_type == "system"  # type: ignore[union-attr]
     again = run("--create-missing")
-    assert "Created 0, skipped 2" in again
+    assert "Created 0, skipped 4" in again
     assert Role.objects.filter(name="Auditor").count() == 1
 
 
@@ -534,3 +537,41 @@ def test_create_missing_makes_sensitive_ones_only_for_an_owner_and_audits_as_tha
     ).get()
     assert entry.actor_user_id == owner.pk and entry.severity == "security"
     assert "Created 0, skipped 0" in run("--create-missing", "--owner-email", owner.email)
+
+
+def test_add_missing_grants_only_adds_never_widens_or_removes_and_is_idempotent(w: World) -> None:
+    # An Employee level made by an older release: it lacks the directory right and holds
+    # people.employee.view at a narrower scope than nothing else; an extra right is kept.
+    level = make_role(
+        "Employee",
+        ("people.employee.view", "own"),
+        ("tasks.task.view", "department"),
+    )
+    level.grants.filter(permission__code="leave.balance.view").delete()
+    text = run("--add-missing-grants")
+    after = held(level)
+    assert ("people.directory.view", "organization") in after
+    assert ("leave.balance.view", "own") in after
+    assert ("people.employee.view", "own") in after  # left at its scope
+    assert ("tasks.task.view", "department") in after  # a right outside the template is kept
+    assert "Employee: added" in text
+    entry = AuditEntry.objects.get(
+        action="role.update", context__reason="access_templates --add-missing-grants"
+    )
+    assert entry.actor_type == "system"
+    assert "people.directory.view:organization" in entry.context["grants"]["added"]
+    assert "Added 0 grants." in run("--add-missing-grants")
+
+
+def test_add_missing_grants_never_adds_a_sensitive_permission(w: World) -> None:
+    template = next(t for t in templates.TEMPLATES if t.name == "HR Officer")
+    level = make_role("HR Officer", ("people.employee.view", "organization"))
+    text = run("--add-missing-grants")
+    sensitive = {
+        code
+        for code, _ in template.grants
+        if Permission.objects.filter(code=code, sensitive=True).exists()
+    }
+    assert sensitive  # the template does hold sensitive rights
+    assert not ({c for c, _ in held(level)} & sensitive)
+    assert "HR Officer: not added (sensitive, an Owner adds them)" in text

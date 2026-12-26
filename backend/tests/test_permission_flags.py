@@ -3,6 +3,7 @@
 means the action is accepted and one that is false means it is refused (403 or 404)."""
 
 from collections.abc import Iterator
+from typing import Any
 
 import pytest
 from rest_framework.test import APIClient
@@ -159,8 +160,9 @@ def test_department_and_branch_flags_for_viewers_and_organization_managers(w: Wo
 
 
 def test_user_can_manage_is_false_for_owner_sensitive_and_administrator_accounts(
-    w: World,
+    w: World, settings: Any
 ) -> None:
+    settings.ORGFLOW_EMAIL_CONFIGURED = True  # a person's account is reset by link (F3)
     owner_user = add_owner()
     give(w.users["carol"], make_role("Payroll Officer", (PAY, "organization")))
     helper = make_role(

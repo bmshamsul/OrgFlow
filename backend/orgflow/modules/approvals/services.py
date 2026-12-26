@@ -716,6 +716,7 @@ def _above_requester(request: ApprovalRequest, user: Any) -> bool:
         and employee_id != request.requester_id
         and user.pk != request.requested_by_id
         and employee_id in manager_chain(request.requester_id)
+        and find_employee(employee_id) is not None  # a person who left decides nothing
     )
 
 
@@ -1105,6 +1106,9 @@ def decide(
         raise StateInvalid("This request is no longer waiting for a decision.")
     elif user.pk in superiors_who_decided(request):
         raise StateInvalid("You already decided an earlier level of this request.")
+    elif not step_qualifies(request, step, user):
+        # The right the level was opened on is gone (F6): the person no longer sees this request.
+        raise NotFound("Request not found.")
     step.decision = decision
     step.comment = text
     step.decided_at = now
@@ -1258,6 +1262,92 @@ def add_comment(request_id: uuid.UUID | str, user: Any, body: Any) -> ApprovalCo
 
 
 # --- BR-66: deactivated approvers ---------------------------------------------------------------
+
+
+def step_qualifies(request: ApprovalRequest, step: ApprovalStep, user: Any) -> bool:
+    """Does ``user`` still hold what the level was opened on? Approvers are fixed when a level
+    opens, but the right behind a named approver (a user or an access level with the approve
+    permission in reach of the requester) is checked again whenever the step is used (F6). A step
+    that came from the reporting line, or was passed up it, stays as long as the person is an
+    active employee with an active account."""
+    if not getattr(user, "is_active", False):
+        return False
+    if user.employee_id is not None and find_employee(user.employee_id) is None:
+        return False
+    if step.decided_as != ApprovalStep.DecidedAs.APPROVER or step.escalated_from_id is not None:
+        return True
+    level = _level(request, step.level_order)
+    rule, param = level["approver_rule"], level.get("rule_param", "")
+    handler = handler_for(request.subject_type)
+    permission = handler.approve_permission if handler else None
+    requester = request.requester
+    if rule == "user":
+        return permission is None or _reaches(user, permission, requester)
+    if rule == "role":
+        return any(u.pk == user.pk for u in holders_reaching(param, permission, requester))
+    return True
+
+
+def reresolve_open_steps(user_ids: Iterable[Any] | None = None) -> int:
+    """Re-check the open steps of named approvers (all of them, or those of ``user_ids``) and move
+    on the ones whose holder lost the right: an access level removed or switched off, a department
+    or reporting line changed, an employee who left (F1, F6). A level left without any open step is
+    resolved again by its rule, and the request is blocked when nobody remains. Returns the number
+    of requests touched."""
+    queryset = ApprovalStep.objects.filter(
+        decision__isnull=True,
+        approver__isnull=False,
+        decided_as=ApprovalStep.DecidedAs.APPROVER,
+        request__status__in=ApprovalRequest.OPEN,
+    )
+    if user_ids is not None:
+        queryset = queryset.filter(approver_id__in=[str(u) for u in user_ids])
+    touched = 0
+    for request_id in list(queryset.values_list("request_id", flat=True).distinct()):
+        try:
+            if _reresolve_one(request_id):
+                touched += 1
+        except Exception:
+            logger.exception("could not re-check approval request %s", request_id)
+    return touched
+
+
+def _reresolve_one(request_id: Any) -> bool:
+    with transaction.atomic():
+        request = _locked(request_id)
+        if request.status not in ApprovalRequest.OPEN:
+            return False
+        open_steps = list(
+            request.steps.select_for_update().filter(
+                level_order=request.current_level,
+                decision__isnull=True,
+                decided_as=ApprovalStep.DecidedAs.APPROVER,
+            )
+        )
+        lost = [s for s in open_steps if s.approver and not step_qualifies(request, s, s.approver)]
+        if not lost:
+            return False
+        now = clock.now()
+        for step in lost:
+            step.decision = ApprovalStep.Decision.SKIPPED
+            step.comment = "The approver no longer holds the right to decide this level."
+            step.decided_at = now
+            step.save()
+        record(
+            module=MODULE,
+            action="approval.reroute",
+            entity_type=ENTITY,
+            entity_id=request.pk,
+            actor=SYSTEM_ACTOR,
+            context={"level": request.current_level, "reason": "approver lost access"},
+        )
+        if not request.steps.filter(
+            level_order=request.current_level, decision__isnull=True
+        ).exists():
+            _open_level(
+                request, request.current_level, actor=SYSTEM_ACTOR, reason="approver lost access"
+            )
+        return True
 
 
 def reroute_steps_of(user_id: str) -> int:
@@ -1616,6 +1706,16 @@ def is_approver(user: Any, subject_type: str, subject_id: Any) -> bool:
     request = latest_request_for(subject_type, subject_id)
     return request is not None and (
         request.steps.filter(approver_id=user.pk).exists() or is_superior(request, user)
+    )
+
+
+def asked_request_ids(user: Any, request_ids: Iterable[Any]) -> frozenset[uuid.UUID]:
+    """Which of the requests ``user`` was asked to decide (at any level, decided or not)."""
+    ids = [i for i in request_ids if i is not None]
+    return frozenset(
+        ApprovalStep.objects.filter(approver_id=user.pk, request_id__in=ids).values_list(
+            "request_id", flat=True
+        )
     )
 
 

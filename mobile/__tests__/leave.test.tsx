@@ -735,6 +735,15 @@ describe("leave", () => {
     expect(screen.queryByTestId("leave-submit")).toBeNull();
   });
 
+  it("opens an application whose reason and documents the server leaves out", async () => {
+    fake.myApplications = [application("a1", { reason: "", attachments: [] })];
+    await app();
+    await go("/leave/application/a1");
+    expect(await screen.findByTestId("application")).toBeTruthy();
+    expect(screen.getByTestId("application-days")).toBeTruthy();
+    expect(screen.queryByText("Reason")).toBeNull();
+  });
+
   it("shows the team calendar by day and the team's requests", async () => {
     const start = new Date();
     const iso = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, "0")}-${String(start.getDate()).padStart(2, "0")}`;

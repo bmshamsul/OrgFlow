@@ -27,10 +27,17 @@ SEND = "messaging.message.send"
 GROUP_CREATE = "messaging.group.create"
 MODERATE = "messaging.admin.moderate"
 VIEW_DIRECTORY = "people.employee.view"
+DIRECTORY_FINDER = "people.directory.view"  # the narrow right every employee holds
 ATTACHMENT_PURPOSE = "messaging.attachment"
 ATTACHMENT_OWNER = "messaging.message"
 MAX_MEMBERS = 200
 MAX_ATTACHMENTS = 5
+
+
+def directory_scope(user: Any) -> Any:
+    """Whom ``user`` may find to message or invite: the employee directory, or the narrow
+    finder right every employee holds."""
+    return resolve(user, VIEW_DIRECTORY).union(resolve(user, DIRECTORY_FINDER))
 
 
 def holds(user: Any, code: str) -> bool:
@@ -66,7 +73,7 @@ def can_message(user: Any, target: Any) -> bool:
     if not holds(user, SEND) or not holds(target, SEND):
         return False
     employee = getattr(target, "employee", None)
-    if employee is not None and resolve(user, VIEW_DIRECTORY).contains_employee(employee):
+    if employee is not None and directory_scope(user).contains_employee(employee):
         return True
     return shares_group(user.pk, target.pk)
 

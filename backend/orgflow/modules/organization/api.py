@@ -68,6 +68,7 @@ def organization_body(o: Organization) -> dict[str, Any]:
         "language": o.language,
         "weekly_off_days": o.weekly_off_days,
         "require_two_step": o.require_two_step,
+        "directory_reach": o.directory_reach,
         "updated_at": o.updated_at,
     }
 
@@ -134,6 +135,7 @@ _Organization = inline_serializer(
         "language": serializers.CharField(),
         "weekly_off_days": serializers.ListField(child=serializers.CharField()),
         "require_two_step": serializers.BooleanField(),
+        "directory_reach": serializers.ChoiceField(choices=list(services.DIRECTORY_REACHES)),
         "updated_at": serializers.DateTimeField(),
     },
 )
@@ -153,6 +155,9 @@ _OrganizationUpdate = inline_serializer(
             "language": serializers.CharField(required=False),
             "weekly_off_days": serializers.ListField(child=serializers.CharField(), required=False),
             "require_two_step": serializers.BooleanField(required=False),
+            "directory_reach": serializers.ChoiceField(
+                choices=list(services.DIRECTORY_REACHES), required=False
+            ),
         }
     ),
 )

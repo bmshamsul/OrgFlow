@@ -33,6 +33,9 @@ export class ApiError extends Error {
       const general = this.details.find((detail) => !detail.field);
       if (general?.message) return general.message;
     }
+    // One code, two causes (a sensitive level; an account with no email set up): the server's
+    // sentence says which.
+    if (this.code === "OWNER_REQUIRED" && this.message) return this.message;
     const key = `error.${this.code}`;
     return hasMessage(key) ? t(key) : this.message || t("error.UNKNOWN");
   }

@@ -61,25 +61,35 @@ export function overrideSummary(overrides: PayOverride[], currency: string): str
 export function ChangeCompare({ change }: { change: PaySalaryChange }) {
   const currency = useCurrency();
   const now = change.current;
+  const amounts = change.amounts_visible !== false;
   return (
     <dl className="detail-list">
-      <div className="detail-row">
-        <dt>{t("payPendingOld")}</dt>
-        <dd>
-          {now.basic
-            ? `${now.structure?.name ?? ""} · ${formatMoney(now.basic, currency)}`
-            : t("payScNoCurrent")}
-        </dd>
-      </div>
-      <div className="detail-row">
-        <dt>{t("payPendingNew")}</dt>
-        <dd>
-          {`${change.proposed.structure?.name ?? ""} · ${formatMoney(change.proposed.basic, currency)}`}
-          {change.proposed.overrides.length > 0
-            ? ` (${overrideSummary(change.proposed.overrides, currency)})`
-            : ""}
-        </dd>
-      </div>
+      {amounts ? (
+        <>
+          <div className="detail-row">
+            <dt>{t("payPendingOld")}</dt>
+            <dd>
+              {now.basic
+                ? `${now.structure?.name ?? ""} · ${formatMoney(now.basic, currency)}`
+                : t("payScNoCurrent")}
+            </dd>
+          </div>
+          <div className="detail-row">
+            <dt>{t("payPendingNew")}</dt>
+            <dd>
+              {`${change.proposed.structure?.name ?? ""} · ${formatMoney(change.proposed.basic, currency)}`}
+              {change.proposed.overrides.length > 0
+                ? ` (${overrideSummary(change.proposed.overrides, currency)})`
+                : ""}
+            </dd>
+          </div>
+        </>
+      ) : (
+        <div className="detail-row">
+          <dt>{t("payAmounts")}</dt>
+          <dd>{t("payAmountsHidden")}</dd>
+        </div>
+      )}
       <div className="detail-row">
         <dt>{t("payEffectiveFrom")}</dt>
         <dd>{formatDate(change.effective_from)}</dd>

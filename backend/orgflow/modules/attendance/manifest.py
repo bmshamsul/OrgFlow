@@ -45,7 +45,10 @@ MANIFEST = ModuleManifest(
         ),
         PermissionSpec(
             "attendance.correction.approve",
-            "Be named as an approver of attendance corrections (by person or by access level).",
+            "Be named as an approver of attendance corrections (by person or by access level). "
+            "A person's line manager, and everyone above them, decides their requests through "
+            "the reporting line without this right. It applies only where an approval "
+            "workflow names a person or this access level.",
             label="Approve attendance corrections",
         ),
         PermissionSpec(

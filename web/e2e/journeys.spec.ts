@@ -199,7 +199,9 @@ test("add an employee with access, then sign in as the new user", async ({
   browser,
   problems,
 }) => {
-  await signInOk(page, OPERATOR);
+  // Only an Owner sees the one-time password of an account that belongs to a person (F3); anybody
+  // else gets a mailed link, or is refused while the server has no email set up.
+  await signInOk(page, OWNER);
   await page.goto("/employees/new");
   await page.getByLabel("First name").fill("Access");
   await page.getByLabel("Last name").fill(`Newcomer ${run}`);
@@ -250,7 +252,7 @@ test("add an employee with access, then sign in as the new user", async ({
     "href",
     "tel:+8801712345678",
   );
-  // The operator may see personal contact details: they are in their own section.
+  // The Owner may see personal contact details: they are in their own section.
   const personal = page.getByRole("region", { name: "Personal contact" });
   await expect(personal.getByRole("link", { name: `home.${run}@example.invalid` })).toBeVisible();
   await expect(personal.getByRole("link", { name: "+880 1811111111" })).toBeVisible();
@@ -1771,7 +1773,13 @@ test("HR pages fit a phone-sized screen and keep their contrast in dark mode", a
 function lastWeekday(): Date {
   const date = new Date();
   do date.setDate(date.getDate() - 1);
-  while (date.getDay() === 0 || date.getDay() === 6);
+  while (
+    date.getDay() === 0 ||
+    date.getDay() === 6 ||
+    // A corrected holiday is not a present day.
+    FIXED_HOLIDAYS.includes(`${date.getMonth() + 1}-${date.getDate()}`) ||
+    MOVABLE_HOLIDAYS.includes(isoDay(date))
+  );
   return date;
 }
 

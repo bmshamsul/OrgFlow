@@ -450,7 +450,7 @@ def test_view_all_follows_its_scope_and_never_opens_ones_own_review_early(pf: Pe
         format="json",
     )
     # (Alice may not review without being above Bob or holding the right)
-    pf.grant("alice", ("performance.review.conduct", "own"))
+    pf.grant("alice", ("performance.review.conduct", "organization"))
     assert (
         pf.client("bob")
         .post(
@@ -505,7 +505,7 @@ def test_hr_chooses_a_reviewer_who_may_review(pf: PerfWorld) -> None:
     assert (
         hr.post(url, {"manager_id": str(pf.emp("alice").pk)}, format="json").status_code == 400
     )  # oneself
-    pf.grant("fin", ("performance.review.conduct", "own"))
+    pf.grant("fin", ("performance.review.conduct", "organization"))
     assert hr.get(f"{V}performance/reviewers").json()["results"] == [
         {"id": str(pf.emp("fin").pk), "name": "Fin"}
     ]
@@ -788,8 +788,11 @@ def test_the_four_permissions_are_declared_with_the_right_shape() -> None:
         )
     }
     assert all(p.label and p.description for p in found.values())
+    # Reading every submitted review and proposing a salary are Owner-only to give (F4).
     assert found["performance.increment.propose"].sensitive is True
-    assert not any(p.sensitive for k, p in found.items() if k != "performance.increment.propose")
+    assert found["performance.review.view_all"].sensitive is True
+    assert not found["performance.cycle.manage"].sensitive
+    assert not found["performance.review.conduct"].sensitive
     from orgflow.modules.accounts.baseline import ORGANIZATION_ONLY
 
     assert "performance.cycle.manage" in ORGANIZATION_ONLY

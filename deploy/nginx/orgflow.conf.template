@@ -32,6 +32,17 @@ server {
     http2 on;
     server_name __DOMAIN__;
 
+    # Behind a tunnel or a CDN (a Cloudflare tunnel, for example) nginx sees the tunnel's address,
+    # not the visitor's, so every visitor would share one limit and one address in the audit log.
+    # OFF by default: trusting a header from anybody lets a visitor choose their own address.
+    # Switch it on only when the ONLY way to reach this server is through that tunnel or CDN
+    # (nothing else can connect to nginx), then uncomment the two lines and give the address the
+    # tunnel connects from (cloudflared on this machine: 127.0.0.1). One line per trusted address
+    # or network. Use the header your service sets: CF-Connecting-IP for Cloudflare. nginx then
+    # reports the visitor as $remote_addr, which the limits below and X-Forwarded-For use.
+    #set_real_ip_from 127.0.0.1;
+    #real_ip_header CF-Connecting-IP;
+
     ssl_certificate     /etc/letsencrypt/live/__DOMAIN__/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/__DOMAIN__/privkey.pem;
     ssl_protocols TLSv1.2 TLSv1.3;

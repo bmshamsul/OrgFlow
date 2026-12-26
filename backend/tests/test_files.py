@@ -323,6 +323,8 @@ def test_a_linked_file_follows_the_leave_application(lw: LeaveWorld) -> None:
     assert lw.client("dina").get(url).status_code == 200
     assert lw.client("carol").get(url).status_code == 200
     lw.grant("bob", ("leave.application.view", "organization"))
+    assert lw.client("bob").get(url).status_code == 404  # sees that Dina is away, not why (F4)
+    lw.grant("bob", ("leave.application.view_detail", "organization"))
     assert lw.client("bob").get(url).status_code == 200
     # A superior of the requester (Alice, two levels up) may read it with the request.
     assert lw.client("alice").get(url).status_code == 200

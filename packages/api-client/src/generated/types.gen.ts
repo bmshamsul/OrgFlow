@@ -1182,6 +1182,12 @@ export type DeactivateDepartment = {
     confirm?: boolean;
 };
 
+/**
+ * * `password` - password
+ * * `link` - link
+ */
+export type DeliveryEnum = 'password' | 'link';
+
 export type Department = {
     id: string;
     name: string;
@@ -1254,6 +1260,14 @@ export type DepartmentWrite = {
     parent_id?: string | null;
     head_id?: string | null;
 };
+
+/**
+ * * `company` - company
+ * * `office` - office
+ * * `department` - department
+ * * `nobody` - nobody
+ */
+export type DirectoryReachEnum = 'company' | 'office' | 'department' | 'nobody';
 
 /**
  * * `percent` - percent
@@ -2726,6 +2740,7 @@ export type Organization = {
     language: string;
     weekly_off_days: Array<string>;
     require_two_step: boolean;
+    directory_reach: DirectoryReachEnum;
     updated_at: string;
 };
 
@@ -3177,6 +3192,7 @@ export type PatchedOrganizationUpdate = {
     language?: string;
     weekly_off_days?: Array<string>;
     require_two_step?: boolean;
+    directory_reach?: DirectoryReachEnum;
 };
 
 export type PatchedOwnContact = {
@@ -4068,6 +4084,7 @@ export type PayrollSalaryChange = {
     } | null;
     decided_at: string | null;
     decision_note: string;
+    amounts_visible: boolean;
     current: {
         [key: string]: unknown;
     };
@@ -5664,9 +5681,10 @@ export type UserSummary = {
 export type UserWithTemporaryPassword = {
     user: User;
     /**
-     * Shown once; the user must change it at first login.
+     * Shown once; the user must change it at first login. Empty when a link was emailed to the person instead (delivery is then 'link'): show no password.
      */
     temporary_password: string;
+    delivery: DeliveryEnum;
 };
 
 /**
@@ -18109,7 +18127,12 @@ export type PerformanceCyclesReleaseResponse = PerformanceCyclesReleaseResponses
 export type PerformanceReviewersListData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Only people who may review this review's employee
+         */
+        review_id?: string;
+    };
     url: '/api/v1/performance/reviewers';
 };
 

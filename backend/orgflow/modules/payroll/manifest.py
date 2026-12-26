@@ -51,7 +51,8 @@ MANIFEST = ModuleManifest(
         ),
         PermissionSpec(
             "payroll.salary.approve",
-            "Approve or reject salary changes asked for by someone else.",
+            "Approve or reject salary changes, payment-method changes and final settlements that "
+            "someone else prepared. Nobody decides their own.",
             sensitive=True,
             label="Approve salary changes",
         ),

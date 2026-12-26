@@ -326,6 +326,70 @@ describe("accounts", () => {
     expect(localStorage.length + sessionStorage.length).toBe(0);
   });
 
+  it("says a setup link was sent when the server shows no password", async () => {
+    server.use(
+      meHandler({
+        ...ADMIN,
+        permissions: {
+          "accounts.user.view": ["organization"],
+          "accounts.user.create": ["organization"],
+        },
+      }),
+      http.get("*/api/v1/auth/csrf", () => HttpResponse.json({ csrf_token: "t" })),
+      http.post("*/api/v1/users", () =>
+        HttpResponse.json(
+          {
+            user: { id: "u9", email: "new@example.invalid" },
+            temporary_password: "",
+            delivery: "link",
+          },
+          { status: 201 },
+        ),
+      ),
+    );
+    renderApp("/users/new");
+    fireEvent.change(await screen.findByLabelText("Email"), {
+      target: { value: "new@example.invalid" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    expect(await screen.findByText("A setup link was sent to new@example.invalid.")).toBeTruthy();
+    expect(screen.queryByText("One-time password")).toBeNull();
+    expect(document.querySelector("code.secret")).toBeNull();
+  });
+
+  it("shows the server's sentence when an account may not be made without email", async () => {
+    server.use(
+      meHandler({
+        ...ADMIN,
+        permissions: {
+          "accounts.user.view": ["organization"],
+          "accounts.user.create": ["organization"],
+        },
+      }),
+      http.get("*/api/v1/auth/csrf", () => HttpResponse.json({ csrf_token: "t" })),
+      http.post("*/api/v1/users", () =>
+        HttpResponse.json(
+          {
+            error: {
+              code: "OWNER_REQUIRED",
+              message:
+                "This account belongs to a person. Email is not set up on this server, so only an Owner can give it a password.",
+              details: [],
+              request_id: "r",
+            },
+          },
+          { status: 403 },
+        ),
+      ),
+    );
+    renderApp("/users/new");
+    fireEvent.change(await screen.findByLabelText("Email"), {
+      target: { value: "new@example.invalid" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    expect(await screen.findByText(/Email is not set up on this server/)).toBeTruthy();
+  });
+
   it("shows a built-in access level read-only, without the permission grid", async () => {
     server.use(
       meHandler({

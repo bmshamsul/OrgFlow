@@ -67,6 +67,7 @@ MANIFEST = ModuleManifest(
         PermissionSpec(
             "hr.document.manage",
             "Add, change and remove employee documents.",
+            sensitive=True,
             label="Manage employee documents",
         ),
         PermissionSpec(
@@ -88,6 +89,7 @@ MANIFEST = ModuleManifest(
         PermissionSpec(
             "hr.note.manage",
             "Read and add notes about the people in reach (managers above them can without this).",
+            sensitive=True,
             label="Read and add employee notes",
         ),
         PermissionSpec(

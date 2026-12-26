@@ -22,7 +22,7 @@ from orgflow.common.errors import (
     NotFound,
     StateInvalid,
 )
-from orgflow.modules.accounts.interface import responsible_holders
+from orgflow.modules.accounts.interface import resolve, responsible_holders
 from orgflow.modules.audit.interface import SYSTEM_ACTOR, Actor, record
 from orgflow.modules.modules.interface import requires_module
 from orgflow.modules.notifications.interface import notify
@@ -34,6 +34,7 @@ from orgflow.modules.people.interface import employee as find_employee
 MODULE = "payroll"
 STRUCTURES = "payroll.structures"
 SALARY_APPROVE = "payroll.salary.approve"
+SALARY_VIEW = "payroll.salary.view"
 LINK = "/payroll/salary-changes"
 _SENSITIVE = ("basic", "overrides", "current_basic", "current_overrides")
 _FIELDS = {"structure_id", "basic", "effective_from", "overrides", "reason"}
@@ -84,6 +85,16 @@ def _notify(recipients: Any, change: SalaryChange, *, kind: str, title: str) -> 
         pass
 
 
+def may_see_salary(user: Any, employee: Any) -> bool:
+    """Does ``user`` hold ``payroll.salary.view`` or ``approve`` over this person right now? The
+    amounts of a salary change, and what the salary in force is, go only to those people (F2)."""
+    if employee is None:
+        return False
+    return any(
+        resolve(user, code).contains_employee(employee) for code in (SALARY_VIEW, SALARY_APPROVE)
+    )
+
+
 @requires_module(MODULE, STRUCTURES)
 @transaction.atomic
 def request_change(
@@ -103,11 +114,13 @@ def request_change(
         EmployeeSalary.objects.filter(employee_id=employee.pk).order_by("-effective_from").first()
     )
     if latest is not None and values["start"] <= latest.effective_from:
-        raise config.bad(
-            "effective_from",
-            "DATE_ORDER",
-            f"The new salary must start after {latest.effective_from.isoformat()}.",
+        # The date of the salary in force is pay data: only a person who may see it is told.
+        after = (
+            f"after {latest.effective_from.isoformat()}"
+            if may_see_salary(user, employee)
+            else "after the salary now in force"
         )
+        raise config.bad("effective_from", "DATE_ORDER", f"The new salary must start {after}.")
     proposed = {
         "structure_id": str(values["structure"].pk),
         "basic": _text(values["basic"]),
@@ -212,6 +225,11 @@ def approve(
         raise OwnSalary()
     if change.requested_by_id == user.pk:
         raise SamePerson("You asked for this change; a second person must approve it.")
+    if not change.requested_by.is_active:
+        raise StateInvalid(
+            "The person who asked for this change no longer has an active account. "
+            "Reject it and ask again."
+        )
     cleaned = config.text(note, "note", maximum=500, required=False)
     proposed = change.proposed
     salary = config.assign_salary(
@@ -260,6 +278,8 @@ def approve(
 def reject(change_id: Any, *, user: Any, note: str, actor: Actor = SYSTEM_ACTOR) -> SalaryChange:
     change = _locked(change_id)
     _pending(change)
+    if config.is_own(user, change.employee_id):
+        raise OwnSalary()
     if change.requested_by_id == user.pk:
         raise SamePerson("You asked for this change; withdraw it instead.")
     cleaned = config.text(note, "note", maximum=500)
@@ -367,7 +387,11 @@ def propose_increment(
         )
     else:
         target = _money_text(new_basic, "new_basic").quantize(Decimal("0.01"))
-    if target <= latest.basic:
+    # Only a person who may see the salary is told that a figure is not above it. Anyone else
+    # (a reviewer with the increment right but no payroll right) gets no answer about the
+    # basic, so that repeated proposals cannot find it by bisection (F2): the approver, who sees
+    # both figures, rejects a proposal that does not raise it.
+    if target <= latest.basic and may_see_salary(user, employee):
         raise config.bad("new_basic", "INVALID", "An increment must raise the basic salary.")
     data: dict[str, Any] = {
         "structure_id": str(latest.structure_id),

@@ -4,6 +4,7 @@ cannot give it, and cannot reset the password of, sign out or deactivate its hol
 such rights away stays open to whoever may manage levels (narrowing is safe)."""
 
 from collections.abc import Iterator
+from typing import Any
 
 import pytest
 from rest_framework.test import APIClient
@@ -134,7 +135,10 @@ def test_the_administrator_cannot_give_a_sensitive_level_but_can_take_it_away(
     assert removed.status_code == 204, removed.content
 
 
-def test_nobody_but_an_owner_acts_on_an_account_that_holds_a_sensitive_level(w: World) -> None:
+def test_nobody_but_an_owner_acts_on_an_account_that_holds_a_sensitive_level(
+    w: World, settings: Any
+) -> None:
+    settings.ORGFLOW_EMAIL_CONFIGURED = True  # a person's account is reset by link (F3)
     owner_user = add_owner()
     level = make_role("Payroll Officer", (PAY, "organization"))
     give(w.users["carol"], level)
@@ -146,7 +150,8 @@ def test_nobody_but_an_owner_acts_on_an_account_that_holds_a_sensitive_level(w: 
     assert User.objects.get(pk=carol).is_active
     assert owner.post(f"{V}users/{carol}/reset-password").status_code == 200
     # An ordinary account stays open to the Administrator.
-    assert admin.post(f"{V}users/{w.users['dina'].pk}/reset-password").status_code == 200
+    ordinary = admin.post(f"{V}users/{w.users['dina'].pk}/reset-password")
+    assert ordinary.status_code == 200 and ordinary.json()["delivery"] == "link"
 
 
 def test_a_level_without_sensitive_rights_is_still_managed_by_the_administrator(

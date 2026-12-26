@@ -490,21 +490,27 @@ describe("runs", () => {
     expect(screen.getByTestId("run-publish")).toBeTruthy();
   });
 
-  it("asks for a second confirmation when the run holds the finalizer's own salary", async () => {
+  it("shows the refusal when the run holds the finalizer's own salary, with no second step", async () => {
     await app();
     await go(`/payroll/run/${RUN_ID}`);
     fake.fail.set(`POST /api/v1/payroll/runs/${RUN_ID}/finalize`, {
       status: 403,
       body: {
-        error: { code: "SELF_PAYROLL", message: "Confirm.", details: [], request_id: "r" },
+        error: {
+          code: "SELF_PAYROLL",
+          message:
+            "This run contains your own salary. Another person with the finalize right must finalize it.",
+          details: [],
+          request_id: "r",
+        },
       },
     });
     await fireEvent.press(await screen.findByTestId("run-finalize"));
     await fireEvent.press(await screen.findByTestId("run-finalize-confirm-confirm"));
-    expect(await screen.findByText("Your own pay is in this run")).toBeTruthy();
-    await fireEvent.press(screen.getByTestId("run-own-confirm-confirm"));
-    await waitFor(() => expect(fake.calls("POST", /finalize$/)).toHaveLength(2));
-    expect(fake.calls("POST", /finalize$/)[1]?.body).toEqual({ confirm_own_line: true });
+    expect(await screen.findByText(/Another person with the finalize right/)).toBeTruthy();
+    expect(screen.queryByTestId("run-own-confirm-confirm")).toBeNull();
+    expect(fake.calls("POST", /finalize$/)).toHaveLength(1);
+    expect(fake.calls("POST", /finalize$/)[0]?.body).toEqual({});
   });
 
   it("shows the server's reason when a run cannot be finalized", async () => {

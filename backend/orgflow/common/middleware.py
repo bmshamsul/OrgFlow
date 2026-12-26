@@ -32,19 +32,42 @@ def _is_loopback(value: str) -> bool:
         return False
 
 
+def _is_trusted(value: str) -> bool:
+    """Is ``value`` one of our proxies? Without ``ORGFLOW_TRUSTED_PROXIES`` only the local machine
+    is (loopback, and the unix socket gunicorn listens on, which leaves the address empty)."""
+    configured = getattr(settings, "ORGFLOW_TRUSTED_PROXIES", ())
+    if value == "":
+        return True
+    if not configured:
+        return _is_loopback(value)
+    try:
+        address = ipaddress.ip_address(value)
+    except ValueError:
+        return False
+    return any(address in ipaddress.ip_network(net, strict=False) for net in configured)
+
+
 def client_ip(request: HttpRequest) -> str | None:
-    """The client address. When ``ORGFLOW_BEHIND_PROXY`` is on and the request comes from the local
-    proxy (nginx on loopback), the rightmost ``X-Forwarded-For`` entry is used; otherwise
-    ``REMOTE_ADDR``. Invalid values give ``None``."""
+    """The client address, as far as it can be trusted.
+
+    ``REMOTE_ADDR`` is used unless ``ORGFLOW_BEHIND_PROXY`` is on and the request comes from one of
+    our proxies (nginx on the same machine, or the networks in ``ORGFLOW_TRUSTED_PROXIES``). Then
+    the header named by ``ORGFLOW_CLIENT_IP_HEADER`` is read: ``CF-Connecting-IP`` and
+    ``X-Real-IP`` carry one address; in ``X-Forwarded-For`` the entries are read from the right and
+    those that belong to our proxies are skipped, so a value the visitor put in front of the list
+    is never taken. A header from anybody else is ignored, so throttles and audit entries cannot be
+    given a false address (security-architecture.md 3a.4). Invalid values give ``None``."""
     candidate = request.META.get("REMOTE_ADDR", "")
-    # X-Forwarded-For is trusted only from the local reverse proxy (security-architecture.md 3a.4).
-    # Behind gunicorn on a unix socket (the deployed layout) REMOTE_ADDR is empty; only local
-    # processes can reach that socket, so it counts as the proxy too (review finding O-02).
-    local_proxy = candidate == "" or _is_loopback(candidate)
-    if getattr(settings, "ORGFLOW_BEHIND_PROXY", False) and local_proxy:
-        forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "")
-        if forwarded.strip():
-            candidate = forwarded.split(",")[-1].strip()
+    if getattr(settings, "ORGFLOW_BEHIND_PROXY", False) and _is_trusted(candidate):
+        header = getattr(settings, "ORGFLOW_CLIENT_IP_HEADER", "X-Forwarded-For")
+        raw = request.META.get("HTTP_" + header.upper().replace("-", "_"), "").strip()
+        if raw:
+            if header == "X-Forwarded-For":
+                entries = [e.strip() for e in raw.split(",") if e.strip()]
+                chosen = next((e for e in reversed(entries) if not _is_trusted(e)), entries[0])
+                candidate = chosen
+            else:
+                candidate = raw
     try:
         return str(ipaddress.ip_address(candidate))
     except ValueError:

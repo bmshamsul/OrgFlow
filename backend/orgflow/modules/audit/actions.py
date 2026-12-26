@@ -212,6 +212,14 @@ _ENTRIES: tuple[tuple[str, str], ...] = (
     ("event.delete", "A calendar event was deleted."),
     ("event.invite", "People were invited to an event."),
     ("event.uninvite", "A person's invitation to an event was withdrawn."),
+    # Sensitive reads (permission audit 2026-12-26)
+    ("export.csv", "A report was downloaded as a CSV file (the route and the row count)."),
+    ("salary.view", "Salaries of employees were read by someone who holds the salary view right."),
+    ("payslip.view", "Somebody other than the employee opened a payslip."),
+    ("payslip.download", "Somebody other than the employee downloaded a payslip."),
+    ("settlement.statement", "Somebody other than the employee printed a final settlement."),
+    ("hr_private.view", "Private HR details of an employee were read."),
+    ("message.moderator_read", "A moderator read a message that was reported."),
     ("demo_history.load", "Synthetic demo history was loaded (development and test only)."),
 )
 

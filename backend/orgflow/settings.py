@@ -20,6 +20,8 @@ ALLOWED_HOSTS = list(CONFIG.allowed_hosts)
 ORGFLOW_MIN_APP_VERSION = CONFIG.minimum_app_version
 ORGFLOW_DB_APP_ROLE = CONFIG.db_app_role
 ORGFLOW_BEHIND_PROXY = CONFIG.behind_proxy
+ORGFLOW_TRUSTED_PROXIES = CONFIG.trusted_proxies
+ORGFLOW_CLIENT_IP_HEADER = CONFIG.client_ip_header
 
 INSTALLED_APPS = [
     "django.contrib.contenttypes",
@@ -118,6 +120,7 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "orgflow.common.middleware.AppVersionMiddleware",
     "orgflow.common.middleware.ApiHeadersMiddleware",
+    "orgflow.modules.audit.middleware.ExportAuditMiddleware",
 ]
 
 ROOT_URLCONF = "orgflow.urls"

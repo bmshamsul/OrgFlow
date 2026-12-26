@@ -5,6 +5,7 @@
 Messages name the variable but never include its value.
 """
 
+import ipaddress
 import json
 import logging
 import os
@@ -80,6 +81,8 @@ class Config:
     log_level: str
     minimum_app_version: str
     behind_proxy: bool
+    trusted_proxies: tuple[str, ...]
+    client_ip_header: str
     public_url: str
     email_host: str
     email_port: int
@@ -235,6 +238,22 @@ def load_config(env: Mapping[str, str]) -> Config:
         problems.append("ORGFLOW_MIN_APP_VERSION must look like 1.2.3")
 
     behind_proxy = _bool(env, "ORGFLOW_BEHIND_PROXY", production, problems)
+    # Which peers count as "our proxy" (addresses or networks, comma separated). Empty: the local
+    # machine only (loopback and the unix socket), the layout of the deployment guide.
+    proxies = tuple(
+        p.strip() for p in env.get("ORGFLOW_TRUSTED_PROXIES", "").split(",") if p.strip()
+    )
+    for entry in proxies:
+        try:
+            ipaddress.ip_network(entry, strict=False)
+        except ValueError:
+            problems.append(f"ORGFLOW_TRUSTED_PROXIES: {entry!r} is not an address or network")
+    # Which header carries the visitor's address when the proxy is trusted.
+    client_ip_header = env.get("ORGFLOW_CLIENT_IP_HEADER", "X-Forwarded-For").strip()
+    if client_ip_header not in ("X-Forwarded-For", "CF-Connecting-IP", "X-Real-IP"):
+        problems.append(
+            "ORGFLOW_CLIENT_IP_HEADER must be X-Forwarded-For, CF-Connecting-IP or X-Real-IP"
+        )
 
     default_url = "" if production else "http://localhost:5173"
     public_url = env.get("ORGFLOW_PUBLIC_URL", default_url).strip().rstrip("/")
@@ -349,6 +368,8 @@ def load_config(env: Mapping[str, str]) -> Config:
         log_level=log_level,
         minimum_app_version=minimum_app_version,
         behind_proxy=behind_proxy,
+        trusted_proxies=proxies,
+        client_ip_header=client_ip_header,
         public_url=public_url,
         email_host=email_host,
         email_port=email_port,

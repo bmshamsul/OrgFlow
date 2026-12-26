@@ -1,11 +1,10 @@
-import type { ReactNode } from "react";
-import { Navigate, Route, Routes, useLocation } from "react-router";
+import { Navigate, Outlet, Route, Routes, useLocation } from "react-router";
 
 import { Layout } from "./components/Layout";
 import { FormFocus } from "./components/formFocus";
 import { ToastProvider } from "./components/Toast";
 import { Loading } from "./components/ui";
-import { can } from "./permissions";
+import { routeVerdict } from "./routeAccess";
 import { AuditLog, LoginHistory } from "./pages/Audit";
 import { JobsPage } from "./pages/Jobs";
 import { PrintDesignsPage } from "./pages/PrintDesigns";
@@ -101,10 +100,16 @@ import { SessionPage } from "./pages/TrainingSession";
 import { TrainingReport } from "./pages/TrainingReport";
 import { useSession } from "./session";
 
-/** Route guard for visibility only; the server enforces every request. */
-function Guard({ permission, children }: { permission: string; children: ReactNode }) {
+/**
+ * One gate for every page: the address is checked against the table in `routeAccess.ts` (module,
+ * feature and right, or the own-record rule). Visibility only; the server enforces every request.
+ */
+function RouteGate() {
   const { me } = useSession();
-  return can(me, permission) ? children : <Forbidden />;
+  const { pathname } = useLocation();
+  const verdict = routeVerdict(me, pathname);
+  if (verdict === "ok") return <Outlet />;
+  return verdict === "forbidden" ? <Forbidden /> : <NotFound />;
 }
 
 function AppRoutes() {
@@ -126,351 +131,161 @@ function AppRoutes() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        <Route index element={<Home />} />
-        <Route path="account" element={<Account />} />
-        <Route path="notifications" element={<NotificationsPage />} />
-        <Route path="approvals" element={<ApprovalsPage />} />
-        <Route path="approvals/:id" element={<ApprovalDetail />} />
-        <Route
-          path="settings/approvals"
-          element={
-            <Guard permission="approvals.workflow.manage">
-              <ApprovalWorkflowsPage />
-            </Guard>
-          }
-        />
-        <Route path="reports" element={<ReportsHub />} />
-        <Route path="reports/employees" element={<EmployeeReport />} />
-        <Route path="reports/departments" element={<DepartmentReport />} />
-        <Route path="attendance" element={<MyAttendance />} />
-        <Route path="attendance/team" element={<TeamAttendance />} />
-        <Route path="attendance/report" element={<AttendanceReport />} />
-        <Route path="attendance/settings" element={<AttendanceSettings />} />
-        <Route path="attendance/corrections/:id" element={<CorrectionPage />} />
-        <Route path="payroll" element={<PayrollHome />} />
-        <Route path="payroll/inputs" element={<PayrollInputs />} />
-        <Route path="payroll/imports" element={<PayrollImports />} />
-        <Route path="payroll/salary-changes" element={<PayrollSalaryChanges />} />
-        <Route path="payroll/runs" element={<PayrollRuns />} />
-        <Route path="payroll/runs/:id" element={<PayrollRunPage />} />
-        <Route path="payroll/settlements" element={<PayrollSettlements />} />
-        <Route path="payroll/settlements/:id" element={<PayrollSettlementPage />} />
-        <Route path="payroll/my-settlement" element={<MySettlementPage />} />
-        <Route path="payroll/settlements" element={<PayrollSettlements />} />
-        <Route path="payroll/settlements/:id" element={<PayrollSettlementPage />} />
-        <Route path="payroll/my-settlement" element={<MySettlementPage />} />
-        <Route path="payroll/reports" element={<PayrollReports />} />
-        <Route path="payroll/settings" element={<PayrollSettings />} />
-        <Route path="payroll/payslips" element={<MyPayslips />} />
-        <Route path="payroll/payslips/:id" element={<PayslipPage />} />
-        <Route path="requisitions" element={<MyRequisitions />} />
-        <Route path="requisitions/new" element={<RequisitionEdit />} />
-        <Route path="requisitions/team" element={<TeamRequisitions />} />
-        <Route path="requisitions/report" element={<RequisitionReport />} />
-        <Route path="requisitions/settings" element={<RequisitionTypes />} />
-        <Route path="requisitions/:id" element={<RequisitionPage />} />
-        <Route path="requisitions/:id/edit" element={<RequisitionEdit />} />
-        <Route path="performance" element={<MyReviews />} />
-        <Route path="performance/team" element={<TeamReviews />} />
-        <Route path="performance/reviews/:id" element={<ReviewPage />} />
-        <Route
-          path="performance/cycles"
-          element={
-            <Guard permission="performance.cycle.manage">
-              <CyclesList />
-            </Guard>
-          }
-        />
-        <Route
-          path="performance/cycles/new"
-          element={
-            <Guard permission="performance.cycle.manage">
-              <CycleForm />
-            </Guard>
-          }
-        />
-        <Route
-          path="performance/cycles/:id"
-          element={
-            <Guard permission="performance.cycle.manage">
-              <CycleDetail />
-            </Guard>
-          }
-        />
-        <Route
-          path="performance/cycles/:id/edit"
-          element={
-            <Guard permission="performance.cycle.manage">
-              <CycleForm />
-            </Guard>
-          }
-        />
-        <Route path="training" element={<MyTraining />} />
-        <Route path="training/team" element={<TeamTraining />} />
-        <Route path="training/admin" element={<TrainingAdmin />} />
-        <Route path="training/report" element={<TrainingReport />} />
-        <Route path="training/courses/new" element={<CourseForm />} />
-        <Route path="training/courses/:id" element={<CoursePage />} />
-        <Route path="training/courses/:id/edit" element={<CourseForm />} />
-        <Route path="training/courses/:courseId/sessions/new" element={<SessionForm />} />
-        <Route path="training/sessions/:id" element={<SessionPage />} />
-        <Route path="training/sessions/:id/edit" element={<SessionForm />} />
-        <Route
-          path="training/certificates"
-          element={<Navigate to="/training?tab=certificates" replace />}
-        />
-        <Route
-          path="training/requests/:id"
-          element={<Navigate to="/training?tab=requests" replace />}
-        />
-        <Route path="recruitment/positions" element={<PositionRequests />} />
-        <Route
-          path="recruitment/openings"
-          element={
-            <Guard permission="recruitment.hiring.manage">
-              <OpeningsList />
-            </Guard>
-          }
-        />
-        <Route
-          path="recruitment/openings/:id"
-          element={
-            <Guard permission="recruitment.hiring.manage">
-              <OpeningPage />
-            </Guard>
-          }
-        />
-        <Route path="recruitment/candidates" element={<CandidatesList />} />
-        <Route path="recruitment/candidates/:id" element={<CandidatePage />} />
-        <Route path="recruitment/interviews" element={<MyInterviews />} />
-        <Route path="recruitment/interviews/:id" element={<InterviewPage />} />
-        <Route
-          path="recruitment/addon"
-          element={
-            <Guard permission="recruitment.addon.manage">
-              <RecruitmentAddon />
-            </Guard>
-          }
-        />
-        <Route
-          path="recruitment/settings"
-          element={
-            <Guard permission="recruitment.hiring.manage">
-              <RecruitmentSettings />
-            </Guard>
-          }
-        />
-        <Route path="tasks" element={<MyTasks />} />
-        <Route path="tasks/team" element={<TeamTasks />} />
-        <Route path="tasks/report" element={<TaskReport />} />
-        <Route path="tasks/:id" element={<TaskPage />} />
-        <Route path="projects" element={<ProjectsPage />} />
-        <Route path="projects/report" element={<ProjectReport />} />
-        <Route path="projects/:id" element={<ProjectPage />} />
-        <Route path="forms" element={<FormsPage />} />
-        <Route path="forms/submissions" element={<SubmissionsPage />} />
-        <Route path="forms/submissions/:id" element={<SubmissionPage own={false} />} />
-        <Route path="forms/my/:id" element={<SubmissionPage own />} />
-        <Route path="forms/manage" element={<FormsManage />} />
-        <Route path="forms/manage/new" element={<FormEditor />} />
-        <Route path="forms/manage/:id" element={<FormEditor />} />
-        <Route path="forms/:id/fill" element={<FillForm />} />
-        <Route path="finance/expenses" element={<MyExpenses />} />
-        <Route path="finance/expenses/new" element={<ExpenseEdit />} />
-        <Route path="finance/expenses/team" element={<TeamExpenses />} />
-        <Route path="finance/expenses/:id" element={<ExpensePage />} />
-        <Route path="finance/expenses/:id/edit" element={<ExpenseEdit />} />
-        <Route path="finance/reimbursements" element={<Payments />} />
-        <Route path="finance/advances" element={<MyAdvances />} />
-        <Route path="finance/advances/team" element={<TeamAdvances />} />
-        <Route path="finance/advances/:id" element={<AdvancePage />} />
-        <Route path="finance/budgets" element={<BudgetsPage />} />
-        <Route path="finance/budgets/:id" element={<BudgetPage />} />
-        <Route path="finance/reports" element={<FinanceReports />} />
-        <Route path="finance/settings" element={<FinanceSettings />} />
-        <Route path="sales/customers" element={<PartiesPage />} />
-        <Route path="sales/customers/:id" element={<PartyPage />} />
-        <Route path="sales/quotations" element={<QuotationsPage />} />
-        <Route path="sales/quotations/new" element={<DocumentEditor kind="quotation" />} />
-        <Route path="sales/quotations/:id" element={<QuotationPage />} />
-        <Route path="sales/quotations/:id/edit" element={<DocumentEditor kind="quotation" />} />
-        <Route path="sales/invoices" element={<InvoicesPage />} />
-        <Route path="sales/invoices/new" element={<DocumentEditor kind="invoice" />} />
-        <Route path="sales/invoices/:id" element={<InvoicePage />} />
-        <Route path="sales/invoices/:id/edit" element={<DocumentEditor kind="invoice" />} />
-        <Route path="sales/reports" element={<SalesReports />} />
-        <Route path="sales/settings" element={<SalesSettingsPage />} />
-        <Route path="announcements" element={<AnnouncementsPage />} />
-        <Route path="announcements/new" element={<AnnouncementEditor />} />
-        <Route path="announcements/:id" element={<AnnouncementPage />} />
-        <Route path="announcements/:id/edit" element={<AnnouncementEditor />} />
-        <Route path="messaging" element={<MessagesPage />} />
-        <Route path="messaging/reports" element={<ReportedMessagesPage />} />
-        <Route path="messaging/:id" element={<MessagesPage />} />
-        <Route path="documents" element={<DocumentsPage />} />
-        <Route path="documents/folders/:id" element={<DocumentsPage />} />
-        <Route path="documents/documents/:id" element={<DocumentPage />} />
-        <Route path="calendar" element={<CalendarPage />} />
-        <Route path="calendar/events/new" element={<EventEditor />} />
-        <Route path="calendar/events/:id" element={<EventPage />} />
-        <Route path="calendar/events/:id/edit" element={<EventEditor />} />
-        <Route path="my-hr" element={<MyHrRoute />} />
-        <Route path="settings/hr" element={<HrSettings />} />
-        <Route path="leave" element={<MyLeave />} />
-        <Route path="leave/request" element={<LeaveRequest />} />
-        <Route path="leave/team" element={<TeamLeave />} />
-        <Route path="leave/report" element={<LeaveReport />} />
-        <Route path="leave/settings" element={<LeaveSettings />} />
-        <Route path="leave/applications/:id" element={<LeaveApplicationPage />} />
-        <Route
-          path="organization"
-          element={
-            <Guard permission="organization.profile.view">
-              <OrganizationPage />
-            </Guard>
-          }
-        />
-        <Route path="departments" element={<DepartmentsPage />} />
-        <Route
-          path="departments/new"
-          element={
-            <Guard permission="organization.department.manage">
-              <DepartmentCreate />
-            </Guard>
-          }
-        />
-        <Route path="departments/:id" element={<DepartmentPage />} />
-        <Route path="branches" element={<BranchesPage />} />
-        <Route
-          path="branches/new"
-          element={
-            <Guard permission="organization.branch.manage">
-              <BranchCreate />
-            </Guard>
-          }
-        />
-        <Route path="branches/:id" element={<BranchPage />} />
-        <Route
-          path="org-chart"
-          element={
-            <Guard permission="people.employee.view">
-              <OrgChart />
-            </Guard>
-          }
-        />
-        <Route
-          path="employees"
-          element={
-            <Guard permission="people.employee.view">
-              <EmployeeList />
-            </Guard>
-          }
-        />
-        <Route
-          path="employees/new"
-          element={
-            <Guard permission="people.employee.create">
-              <EmployeeCreate />
-            </Guard>
-          }
-        />
-        <Route
-          path="employees/:id"
-          element={
-            <Guard permission="people.employee.view">
-              <EmployeeDetail />
-            </Guard>
-          }
-        />
-        <Route
-          path="users"
-          element={
-            <Guard permission="accounts.user.view">
-              <UserList />
-            </Guard>
-          }
-        />
-        <Route
-          path="users/new"
-          element={
-            <Guard permission="accounts.user.create">
-              <UserCreate />
-            </Guard>
-          }
-        />
-        <Route
-          path="users/:id"
-          element={
-            <Guard permission="accounts.user.view">
-              <UserDetail />
-            </Guard>
-          }
-        />
-        <Route
-          path="roles"
-          element={
-            <Guard permission="accounts.role.view">
-              <RoleList />
-            </Guard>
-          }
-        />
-        <Route
-          path="roles/new"
-          element={
-            <Guard permission="accounts.role.manage">
-              <RoleEditor />
-            </Guard>
-          }
-        />
-        <Route
-          path="roles/:id"
-          element={
-            <Guard permission="accounts.role.view">
-              <RoleEditor />
-            </Guard>
-          }
-        />
-        <Route
-          path="modules"
-          element={
-            <Guard permission="modules.config.manage">
-              <ModulesPage />
-            </Guard>
-          }
-        />
-        <Route
-          path="audit"
-          element={
-            <Guard permission="audit.log.view">
-              <AuditLog />
-            </Guard>
-          }
-        />
-        <Route
-          path="settings/print"
-          element={
-            <Guard permission="printing.design.manage">
-              <PrintDesignsPage />
-            </Guard>
-          }
-        />
-        <Route
-          path="settings/jobs"
-          element={
-            <Guard permission="jobs.failed.view">
-              <JobsPage />
-            </Guard>
-          }
-        />
-        <Route
-          path="login-history"
-          element={
-            <Guard permission="audit.login_history.view">
-              <LoginHistory />
-            </Guard>
-          }
-        />
-        <Route path="*" element={<NotFound />} />
+        <Route element={<RouteGate />}>
+          <Route index element={<Home />} />
+          <Route path="account" element={<Account />} />
+          <Route path="notifications" element={<NotificationsPage />} />
+          <Route path="approvals" element={<ApprovalsPage />} />
+          <Route path="approvals/:id" element={<ApprovalDetail />} />
+          <Route path="settings/approvals" element={<ApprovalWorkflowsPage />} />
+          <Route path="reports" element={<ReportsHub />} />
+          <Route path="reports/employees" element={<EmployeeReport />} />
+          <Route path="reports/departments" element={<DepartmentReport />} />
+          <Route path="attendance" element={<MyAttendance />} />
+          <Route path="attendance/team" element={<TeamAttendance />} />
+          <Route path="attendance/report" element={<AttendanceReport />} />
+          <Route path="attendance/settings" element={<AttendanceSettings />} />
+          <Route path="attendance/corrections/:id" element={<CorrectionPage />} />
+          <Route path="payroll" element={<PayrollHome />} />
+          <Route path="payroll/inputs" element={<PayrollInputs />} />
+          <Route path="payroll/imports" element={<PayrollImports />} />
+          <Route path="payroll/salary-changes" element={<PayrollSalaryChanges />} />
+          <Route path="payroll/runs" element={<PayrollRuns />} />
+          <Route path="payroll/runs/:id" element={<PayrollRunPage />} />
+          <Route path="payroll/settlements" element={<PayrollSettlements />} />
+          <Route path="payroll/settlements/:id" element={<PayrollSettlementPage />} />
+          <Route path="payroll/my-settlement" element={<MySettlementPage />} />
+          <Route path="payroll/reports" element={<PayrollReports />} />
+          <Route path="payroll/settings" element={<PayrollSettings />} />
+          <Route path="payroll/payslips" element={<MyPayslips />} />
+          <Route path="payroll/payslips/:id" element={<PayslipPage />} />
+          <Route path="requisitions" element={<MyRequisitions />} />
+          <Route path="requisitions/new" element={<RequisitionEdit />} />
+          <Route path="requisitions/team" element={<TeamRequisitions />} />
+          <Route path="requisitions/report" element={<RequisitionReport />} />
+          <Route path="requisitions/settings" element={<RequisitionTypes />} />
+          <Route path="requisitions/:id" element={<RequisitionPage />} />
+          <Route path="requisitions/:id/edit" element={<RequisitionEdit />} />
+          <Route path="performance" element={<MyReviews />} />
+          <Route path="performance/team" element={<TeamReviews />} />
+          <Route path="performance/reviews/:id" element={<ReviewPage />} />
+          <Route path="performance/cycles" element={<CyclesList />} />
+          <Route path="performance/cycles/new" element={<CycleForm />} />
+          <Route path="performance/cycles/:id" element={<CycleDetail />} />
+          <Route path="performance/cycles/:id/edit" element={<CycleForm />} />
+          <Route path="training" element={<MyTraining />} />
+          <Route path="training/team" element={<TeamTraining />} />
+          <Route path="training/admin" element={<TrainingAdmin />} />
+          <Route path="training/report" element={<TrainingReport />} />
+          <Route path="training/courses/new" element={<CourseForm />} />
+          <Route path="training/courses/:id" element={<CoursePage />} />
+          <Route path="training/courses/:id/edit" element={<CourseForm />} />
+          <Route path="training/courses/:courseId/sessions/new" element={<SessionForm />} />
+          <Route path="training/sessions/:id" element={<SessionPage />} />
+          <Route path="training/sessions/:id/edit" element={<SessionForm />} />
+          <Route
+            path="training/certificates"
+            element={<Navigate to="/training?tab=certificates" replace />}
+          />
+          <Route
+            path="training/requests/:id"
+            element={<Navigate to="/training?tab=requests" replace />}
+          />
+          <Route path="recruitment/positions" element={<PositionRequests />} />
+          <Route path="recruitment/openings" element={<OpeningsList />} />
+          <Route path="recruitment/openings/:id" element={<OpeningPage />} />
+          <Route path="recruitment/candidates" element={<CandidatesList />} />
+          <Route path="recruitment/candidates/:id" element={<CandidatePage />} />
+          <Route path="recruitment/interviews" element={<MyInterviews />} />
+          <Route path="recruitment/interviews/:id" element={<InterviewPage />} />
+          <Route path="recruitment/addon" element={<RecruitmentAddon />} />
+          <Route path="recruitment/settings" element={<RecruitmentSettings />} />
+          <Route path="tasks" element={<MyTasks />} />
+          <Route path="tasks/team" element={<TeamTasks />} />
+          <Route path="tasks/report" element={<TaskReport />} />
+          <Route path="tasks/:id" element={<TaskPage />} />
+          <Route path="projects" element={<ProjectsPage />} />
+          <Route path="projects/report" element={<ProjectReport />} />
+          <Route path="projects/:id" element={<ProjectPage />} />
+          <Route path="forms" element={<FormsPage />} />
+          <Route path="forms/submissions" element={<SubmissionsPage />} />
+          <Route path="forms/submissions/:id" element={<SubmissionPage own={false} />} />
+          <Route path="forms/my/:id" element={<SubmissionPage own />} />
+          <Route path="forms/manage" element={<FormsManage />} />
+          <Route path="forms/manage/new" element={<FormEditor />} />
+          <Route path="forms/manage/:id" element={<FormEditor />} />
+          <Route path="forms/:id/fill" element={<FillForm />} />
+          <Route path="finance/expenses" element={<MyExpenses />} />
+          <Route path="finance/expenses/new" element={<ExpenseEdit />} />
+          <Route path="finance/expenses/team" element={<TeamExpenses />} />
+          <Route path="finance/expenses/:id" element={<ExpensePage />} />
+          <Route path="finance/expenses/:id/edit" element={<ExpenseEdit />} />
+          <Route path="finance/reimbursements" element={<Payments />} />
+          <Route path="finance/advances" element={<MyAdvances />} />
+          <Route path="finance/advances/team" element={<TeamAdvances />} />
+          <Route path="finance/advances/:id" element={<AdvancePage />} />
+          <Route path="finance/budgets" element={<BudgetsPage />} />
+          <Route path="finance/budgets/:id" element={<BudgetPage />} />
+          <Route path="finance/reports" element={<FinanceReports />} />
+          <Route path="finance/settings" element={<FinanceSettings />} />
+          <Route path="sales/customers" element={<PartiesPage />} />
+          <Route path="sales/customers/:id" element={<PartyPage />} />
+          <Route path="sales/quotations" element={<QuotationsPage />} />
+          <Route path="sales/quotations/new" element={<DocumentEditor kind="quotation" />} />
+          <Route path="sales/quotations/:id" element={<QuotationPage />} />
+          <Route path="sales/quotations/:id/edit" element={<DocumentEditor kind="quotation" />} />
+          <Route path="sales/invoices" element={<InvoicesPage />} />
+          <Route path="sales/invoices/new" element={<DocumentEditor kind="invoice" />} />
+          <Route path="sales/invoices/:id" element={<InvoicePage />} />
+          <Route path="sales/invoices/:id/edit" element={<DocumentEditor kind="invoice" />} />
+          <Route path="sales/reports" element={<SalesReports />} />
+          <Route path="sales/settings" element={<SalesSettingsPage />} />
+          <Route path="announcements" element={<AnnouncementsPage />} />
+          <Route path="announcements/new" element={<AnnouncementEditor />} />
+          <Route path="announcements/:id" element={<AnnouncementPage />} />
+          <Route path="announcements/:id/edit" element={<AnnouncementEditor />} />
+          <Route path="messaging" element={<MessagesPage />} />
+          <Route path="messaging/reports" element={<ReportedMessagesPage />} />
+          <Route path="messaging/:id" element={<MessagesPage />} />
+          <Route path="documents" element={<DocumentsPage />} />
+          <Route path="documents/folders/:id" element={<DocumentsPage />} />
+          <Route path="documents/documents/:id" element={<DocumentPage />} />
+          <Route path="calendar" element={<CalendarPage />} />
+          <Route path="calendar/events/new" element={<EventEditor />} />
+          <Route path="calendar/events/:id" element={<EventPage />} />
+          <Route path="calendar/events/:id/edit" element={<EventEditor />} />
+          <Route path="my-hr" element={<MyHrRoute />} />
+          <Route path="settings/hr" element={<HrSettings />} />
+          <Route path="leave" element={<MyLeave />} />
+          <Route path="leave/request" element={<LeaveRequest />} />
+          <Route path="leave/team" element={<TeamLeave />} />
+          <Route path="leave/report" element={<LeaveReport />} />
+          <Route path="leave/settings" element={<LeaveSettings />} />
+          <Route path="leave/applications/:id" element={<LeaveApplicationPage />} />
+          <Route path="organization" element={<OrganizationPage />} />
+          <Route path="departments" element={<DepartmentsPage />} />
+          <Route path="departments/new" element={<DepartmentCreate />} />
+          <Route path="departments/:id" element={<DepartmentPage />} />
+          <Route path="branches" element={<BranchesPage />} />
+          <Route path="branches/new" element={<BranchCreate />} />
+          <Route path="branches/:id" element={<BranchPage />} />
+          <Route path="org-chart" element={<OrgChart />} />
+          <Route path="employees" element={<EmployeeList />} />
+          <Route path="employees/new" element={<EmployeeCreate />} />
+          <Route path="employees/:id" element={<EmployeeDetail />} />
+          <Route path="users" element={<UserList />} />
+          <Route path="users/new" element={<UserCreate />} />
+          <Route path="users/:id" element={<UserDetail />} />
+          <Route path="roles" element={<RoleList />} />
+          <Route path="roles/new" element={<RoleEditor />} />
+          <Route path="roles/:id" element={<RoleEditor />} />
+          <Route path="modules" element={<ModulesPage />} />
+          <Route path="audit" element={<AuditLog />} />
+          <Route path="settings/print" element={<PrintDesignsPage />} />
+          <Route path="settings/jobs" element={<JobsPage />} />
+          <Route path="login-history" element={<LoginHistory />} />
+          <Route path="*" element={<NotFound />} />
+        </Route>
       </Route>
     </Routes>
   );

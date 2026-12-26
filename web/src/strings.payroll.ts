@@ -237,6 +237,8 @@ export const payrollStrings = {
   payPendingChange: "A salary change is waiting for approval",
   payPendingBody:
     "Asked for by {name}. It counts in payroll only after a second person approves it.",
+  payAmounts: "Amounts",
+  payAmountsHidden: "Not shown to you. You can follow the status of this request.",
   payPendingOld: "Now",
   payPendingNew: "Proposed",
   payPendingOpen: "Open",
@@ -395,8 +397,6 @@ export const payrollStrings = {
   payFinalizeTitle: "Finalize {month}?",
   payFinalizeBody:
     "Finalizing locks this run. Its figures, inputs and salaries for the month can no longer change.",
-  payOwnLineNotice: "This run includes your own pay line.",
-  payOwnLineConfirm: "I know my own pay line is in this run and I finalize it knowingly",
   payRunFinalized: "Run finalized",
   payFinalizedNotice: "Finalized {when}.",
   payAllPublished: "All {n} payslips are published.",
@@ -660,7 +660,7 @@ export const payrollStrings = {
 
   // errors
   "error.SELF_PAYROLL":
-    "This run contains your own salary. Confirm that you finalize it knowingly.",
+    "This run contains your own salary. Another person with the finalize right must finalize it.",
   "error.RUN_FINALIZED": "This payroll run is final and cannot be changed.",
   "error.RUN_NOT_CALCULATED": "Calculate the payroll run first.",
   "error.RUN_STALE":

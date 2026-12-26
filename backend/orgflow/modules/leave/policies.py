@@ -21,6 +21,7 @@ VIEW = "leave.application.view"
 APPLY = "leave.application.apply"
 MANAGE = "leave.application.manage"
 BALANCE_VIEW = "leave.balance.view"
+VIEW_DETAIL = "leave.application.view_detail"
 
 
 def days(value: Any) -> str:
@@ -40,6 +41,20 @@ def may_view(user: Any, application: LeaveApplication) -> bool:
     return any(
         resolve(user, code).contains_employee(application.employee) for code in (VIEW, MANAGE)
     )
+
+
+def may_see_detail(user: Any, application: LeaveApplication) -> bool:
+    """The reason and the attached documents (a medical certificate) of an application: the
+    person it is for, whoever entered it, the people asked to approve it and their managers, and
+    holders of ``leave.application.view_detail`` in reach. Seeing that someone is away (the plain
+    view right) is not seeing why (F4)."""
+    if getattr(user, "employee_id", None) == application.employee_id:
+        return True
+    if application.created_by_id == user.pk:
+        return True
+    if is_participant(user, services.SUBJECT, application.pk):
+        return True
+    return resolve(user, VIEW_DETAIL).contains_employee(application.employee)
 
 
 def _application(application_id: str) -> LeaveApplication | None:
@@ -147,9 +162,17 @@ def can_read_attachment(user: Any, owner_type: str, owner_id: str) -> bool:
     application = _application(owner_id)
     if application is None or owner_type != services.SUBJECT:
         return False
-    return may_view(user, application) or is_participant(user, services.SUBJECT, owner_id)
+    return may_see_detail(user, application)
 
 
 def can_attach_to(user: Any, owner_type: str, owner_id: str) -> bool:
+    """Only the person the leave is for, or whoever entered it, attaches a document to it (F13:
+    the right to see a report's leave is not the right to add to it)."""
     application = _application(owner_id)
-    return application is not None and may_view(user, application)
+    if application is None:
+        return False
+    if getattr(user, "employee_id", None) == application.employee_id:
+        return not resolve(user, APPLY).empty
+    return application.created_by_id == user.pk and resolve(user, MANAGE).contains_employee(
+        application.employee
+    )

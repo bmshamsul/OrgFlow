@@ -24,6 +24,10 @@ class AccountsConfig(AppConfig):
         from orgflow.modules.organization.interface import register_department_deactivation_check
 
         register_department_deactivation_check(_targets_check)
+        from orgflow.modules.accounts.handlers import on_employee_changed
+        from orgflow.modules.modules.interface import subscribe
+
+        subscribe("people.employee_changed", module="accounts")(on_employee_changed)
         post_migrate.connect(_sync_after_migrate, sender=self)
 
 

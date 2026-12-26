@@ -84,16 +84,51 @@ def _temporary_password() -> str:
 # --- users --------------------------------------------------------------------------------------
 
 
+NOTHING_TO_SHOW = ""  # the password field when a link was mailed instead
+SETUP_LINK_SECONDS = 3 * 24 * 3600  # a set-up link sent to the person lives three days
+
+
+def _issue_setup_link(user: User, *, subject: str, intro: str) -> None:
+    """Mail ``user`` a single-use link to choose their own password, valid for three days. Earlier
+    tokens are cancelled. Nobody else ever sees a password for the account (F3): the one who made
+    the account, or reset it, cannot sign in as the person."""
+    value = new_secret()
+    now = clock.now()
+    PasswordResetToken.objects.filter(user=user, used_at__isnull=True).update(used_at=now)
+    PasswordResetToken.objects.create(
+        user=user,
+        token_hash=digest(value),
+        expires_at=now + dt.timedelta(seconds=SETUP_LINK_SECONDS),
+    )
+    link = f"{settings.ORGFLOW_PUBLIC_URL}/reset-password#token={value}"
+    address = user.email
+    transaction.on_commit(
+        lambda: send_mail(
+            subject,
+            f"{intro}\n\nOpen this link within 3 days to choose your password:\n\n{link}\n\n"
+            "If you did not expect this, ignore this email.",
+            None,
+            [address],
+        ),
+        robust=True,
+    )
+
+
 @dataclass(frozen=True)
 class CreatedUser:
     user: User
+    # Empty when a set-up link was mailed to the person instead (``deliver_link``): nobody knows
+    # the password then, and there is nothing to hand to the caller.
     temporary_password: str
 
 
 @transaction.atomic
-def create_user(data: Mapping[str, Any], *, actor: Actor = SYSTEM_ACTOR) -> CreatedUser:
+def create_user(
+    data: Mapping[str, Any], *, actor: Actor = SYSTEM_ACTOR, deliver_link: bool = False
+) -> CreatedUser:
     """Create a user with a one-time temporary password and ``must_change_password`` (3a.5 first
-    login). The password is returned once and never stored in plain text."""
+    login). The password is returned once and never stored in plain text. With ``deliver_link``
+    nobody learns a password: the person gets a link by email to choose their own (F3)."""
     unknown = sorted(set(data) - {"email", "display_name", "employee_id"})
     if unknown:
         raise ValidationFailed(
@@ -132,7 +167,15 @@ def create_user(data: Mapping[str, Any], *, actor: Actor = SYSTEM_ACTOR) -> Crea
         entity_id=user.pk,
         actor=actor,
         after=_snapshot(user),
+        context={"delivery": "link" if deliver_link else "password"},
     )
+    if deliver_link:
+        _issue_setup_link(
+            user,
+            subject="Your OrgFlow account",
+            intro="An account was created for you in OrgFlow.",
+        )
+        return CreatedUser(user=user, temporary_password=NOTHING_TO_SHOW)
     return CreatedUser(user=user, temporary_password=temporary)
 
 
@@ -367,14 +410,17 @@ def change_password(
 @dataclass(frozen=True)
 class AdminReset:
     user: User
-    temporary_password: str
+    temporary_password: str  # empty when a link was mailed instead (see ``CreatedUser``)
 
 
 @transaction.atomic
-def admin_reset_password(user_id: uuid.UUID | str, *, actor: Actor = SYSTEM_ACTOR) -> AdminReset:
+def admin_reset_password(
+    user_id: uuid.UUID | str, *, actor: Actor = SYSTEM_ACTOR, deliver_link: bool = False
+) -> AdminReset:
     """Administrator-initiated reset (3a.5; HTTP endpoint with ``accounts.user.reset_password`` in
     P1-F). Sets a one-time temporary password returned once, forces a change at next login and
-    revokes every session and token in the same transaction."""
+    revokes every session and token in the same transaction. With ``deliver_link`` the password is
+    one nobody knows and the person is mailed a link to choose their own (F3)."""
     user = _get(user_id, lock=True)
     temporary = _temporary_password()
     before = _snapshot(user)
@@ -392,9 +438,16 @@ def admin_reset_password(user_id: uuid.UUID | str, *, actor: Actor = SYSTEM_ACTO
         actor=actor,
         before=before,
         after=_snapshot(user),
-        context={"revoked_sessions": revoked},
+        context={"revoked_sessions": revoked, "delivery": "link" if deliver_link else "password"},
         security=True,
     )
+    if deliver_link:
+        _issue_setup_link(
+            user,
+            subject="Reset your OrgFlow password",
+            intro="Your OrgFlow password was reset by an administrator.",
+        )
+        return AdminReset(user=user, temporary_password=NOTHING_TO_SHOW)
     return AdminReset(user=user, temporary_password=temporary)
 
 

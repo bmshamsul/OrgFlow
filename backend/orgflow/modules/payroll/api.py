@@ -48,6 +48,7 @@ from orgflow.common.errors import (
 )
 from orgflow.common.schema import error_response
 from orgflow.modules.accounts.interface import ScopeSet, actor, in_scope_or_404, scope
+from orgflow.modules.audit.interface import record
 from orgflow.modules.files import interface as files
 from orgflow.modules.modules.interface import AUTHENTICATED, DeclaredAPIView, RequiresPermission
 from orgflow.modules.organization.interface import branch as find_branch
@@ -90,6 +91,24 @@ from orgflow.modules.people.interface import employees as people_employees
 
 COMPONENT_MANAGE = "payroll.component.manage"
 STRUCTURE_MANAGE = "payroll.structure.manage"
+
+
+def _audit_read(
+    request: Request, action: str, entity_type: str, entity_id: Any, **context: Any
+) -> None:
+    """A security audit entry for a read of pay data by somebody other than the person it is about
+    (F10). It names who and what, never the figures."""
+    record(
+        module="payroll",
+        action=action,
+        entity_type=entity_type,
+        entity_id=entity_id,
+        actor=actor(request),
+        context=context,
+        security=True,
+    )
+
+
 SALARY_VIEW = "payroll.salary.view"
 SALARY_MANAGE = "payroll.salary.manage"
 SALARY_APPROVE = "payroll.salary.approve"
@@ -236,6 +255,7 @@ _SalaryChange = _shape(
     decided_by=serializers.DictField(allow_null=True),
     decided_at=serializers.DateTimeField(allow_null=True),
     decision_note=serializers.CharField(),
+    amounts_visible=serializers.BooleanField(),
     current=serializers.DictField(),
     proposed=serializers.DictField(),
     can=serializers.DictField(),
@@ -1652,6 +1672,7 @@ class SalaryListView(_Structures):
                 }
             )
 
+        _audit_read(request, "salary.view", "payroll.salary", "list", filters=sorted(found))
         return page(request, self, people, serialize, prepare=prepare)
 
 
@@ -1665,6 +1686,7 @@ class EmployeeSalaryView(_Structures):
     )
     def get(self, request: Request, employee_id: str) -> Response:
         _employee_in_scope(scope(request, SALARY_VIEW), employee_id)
+        _audit_read(request, "salary.view", "payroll.salary", employee_id)
         return Response(plain([salary_body(s) for s in config.salary_history(employee_id)]))
 
     @extend_schema(
@@ -1702,6 +1724,10 @@ def _reload(change: SalaryChange) -> SalaryChange:
 
 
 def _change_body(c: SalaryChange, request: Request, approve_scope: ScopeSet) -> dict[str, Any]:
+    """The salary change as one reader may see it. The amounts (the salary in force, the proposed
+    basic, structure and overrides) go only to a holder of ``payroll.salary.view`` or ``approve``
+    over this person; the person who asked for it, with neither right, sees the status (F2)."""
+    reveal = salary_changes.may_see_salary(request.user, c.employee)
     names = {
         str(k): (n, code)
         for k, n, code in SalaryComponent.objects.filter(
@@ -1723,8 +1749,16 @@ def _change_body(c: SalaryChange, request: Request, approve_scope: ScopeSet) -> 
         "decided_by": _account(c.decided_by_id, c.decided_by) if c.decided_by_id else None,
         "decided_at": c.decided_at,
         "decision_note": c.decision_note,
-        "current": c.current,
+        "amounts_visible": reveal,
+        "current": c.current if reveal else {},
         "proposed": {
+            "structure": None,
+            "basic": "",
+            "effective_from": c.effective_from.isoformat(),
+            "overrides": [],
+        }
+        if not reveal
+        else {
             "structure": {"id": c.proposed.get("structure_id"), "name": structure.name}
             if structure
             else None,
@@ -1749,6 +1783,7 @@ def _change_body(c: SalaryChange, request: Request, approve_scope: ScopeSet) -> 
             and c.requested_by_id != user_id
             and approve_scope.contains_employee(c.employee),
             "reject": pending
+            and not own
             and c.requested_by_id != user_id
             and approve_scope.contains_employee(c.employee),
             "cancel": pending and c.requested_by_id == user_id,
@@ -2659,7 +2694,10 @@ class PayslipDetailView(_Payslips):
         responses={200: _Payslip, 404: error_response("NOT_FOUND")},
     )
     def get(self, request: Request, payslip_id: str) -> Response:
-        return Response(plain(payslip_body(_visible_payslip(request, payslip_id))))
+        found = _visible_payslip(request, payslip_id)
+        if found.run_line.employee_id != getattr(request.user, "employee_id", None):
+            _audit_read(request, "payslip.view", "payroll.payslip", found.pk)
+        return Response(plain(payslip_body(found)))
 
 
 class PayslipDownloadView(_Payslips):
@@ -2674,6 +2712,8 @@ class PayslipDownloadView(_Payslips):
         payslip = _visible_payslip(request, payslip_id)
         if payslip.file_id is None:
             raise NotFound("Payslip not found.")
+        if payslip.run_line.employee_id != getattr(request.user, "employee_id", None):
+            _audit_read(request, "payslip.download", "payroll.payslip", payslip.pk)
         return files.attachment_response(
             files.open_for_download(str(payslip.file_id), request.user, read_content=False),
             content_type="application/pdf",

@@ -26,6 +26,13 @@ CREATE = "calendar.event.create"
 ORG_MANAGE = "calendar.organization.manage"
 DEPT_MANAGE = "calendar.department.manage"
 VIEW_DIRECTORY = "people.employee.view"
+DIRECTORY_FINDER = "people.directory.view"  # the narrow right every employee holds
+
+
+def directory_scope(user: Any) -> Any:
+    """Whom ``user`` may find to message or invite: the employee directory, or the narrow
+    finder right every employee holds."""
+    return resolve(user, VIEW_DIRECTORY).union(resolve(user, DIRECTORY_FINDER))
 
 
 def holds(user: Any, code: str) -> bool:
