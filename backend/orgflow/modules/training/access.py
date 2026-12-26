@@ -38,6 +38,11 @@ def manages(user: Any, employee: Any) -> bool:
     return resolve(user, ENROL).contains_employee(employee)
 
 
+def in_reach(user: Any, employee: Any) -> bool:
+    """The enrolment right reaches this employee (oneself included: reach is not permission)."""
+    return resolve(user, ENROL).contains_employee(employee)
+
+
 def is_above(user: Any, employee: Any) -> bool:
     me = employee_id_of(user)
     return me is not None and employee.pk in set(reports_of(me))
