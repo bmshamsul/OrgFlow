@@ -739,11 +739,12 @@ export function LeaveApplicationPage() {
               label: t("days"),
               value: formatDays(a.days) + (a.half_day ? ` (${t("halfDay")})` : ""),
             },
-            { label: t("reason"), value: a.reason },
+            // The server leaves the reason out for a reader without the right to see it.
+            ...(a.reason ? [{ label: t("reason"), value: a.reason }] : []),
             { label: t("submitted"), value: formatDateTime(a.created_at) },
           ]}
         />
-        <AttachmentList files={as<Attachment[]>(a.attachments)} />
+        <AttachmentList files={as<Attachment[]>(a.attachments ?? [])} />
         {a.approval_request_id && !a.is_notice ? (
           <p>
             <Link to={`/approvals/${a.approval_request_id}`}>{t("seeApprovalProgress")}</Link>

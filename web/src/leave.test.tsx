@@ -1171,6 +1171,22 @@ describe("one application", () => {
   });
 });
 
+describe("an application whose reason the server leaves out", () => {
+  it("shows the dates without an empty reason row or attachments", async () => {
+    server.use(
+      meHandler(withLeave({ "leave.application.view": ["organization"] })),
+      ...background(),
+      http.get("*/api/v1/leave/applications/a1", () =>
+        HttpResponse.json(APPLICATION({ reason: "", attachments: undefined })),
+      ),
+    );
+    renderApp("/leave/applications/a1");
+    expect(await screen.findByText("Leave application")).toBeTruthy();
+    expect(screen.queryByText("Reason")).toBeNull();
+    expect(screen.queryByLabelText("Attachments")).toBeNull();
+  });
+});
+
 describe("apply again", () => {
   const REJECTED = (over: Record<string, unknown> = {}) =>
     APPLICATION({

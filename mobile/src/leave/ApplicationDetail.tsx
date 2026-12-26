@@ -151,7 +151,7 @@ export function ApplicationDetail() {
           />
           {a.reason ? <ListRow title={t("leaveReason")} value={a.reason} /> : null}
           <ListRow title={t("leaveSubmittedOn")} value={relativeTime(a.created_at)} />
-          {a.attachments.map((f) => (
+          {(a.attachments ?? []).map((f) => (
             <AttachmentRow key={f.id} file={f} />
           ))}
           {a.resubmission_of ? <ListRow title={t("leaveResubmitOf")} chevron={false} /> : null}
