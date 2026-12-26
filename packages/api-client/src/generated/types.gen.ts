@@ -399,6 +399,13 @@ export type ApprovalWorkflowWrite = {
  */
 export type ApproverRuleEnum = 'user' | 'role' | 'line_manager' | 'department_head' | 'branch_head';
 
+export type AssignedReviewPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<PerformanceObject>;
+};
+
 export type AttachedFile = {
     id: string;
     name: string;
@@ -2653,6 +2660,13 @@ export type MonthCount = {
     count: number;
 };
 
+export type MyReviewPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<PerformanceObject>;
+};
+
 export type NamedCount = {
     id: string | null;
     name: string;
@@ -3251,6 +3265,10 @@ export type PatchedPayrollTaxYearWrite = {
     }>;
 };
 
+export type PatchedPerformanceWrite = {
+    note?: string;
+};
+
 export type PatchedProjectMemberWrite = {
     employee_id?: string;
     role?: ProjectMemberWriteRoleEnum;
@@ -3408,6 +3426,10 @@ export type PatchedTaskWrite = {
     checklist?: Array<{
         [key: string]: unknown;
     }>;
+};
+
+export type PatchedTrainingWrite = {
+    note?: string;
 };
 
 export type PatchedUserUpdate = {
@@ -4238,6 +4260,14 @@ export type PayrollVestingStep = {
     percent: string;
 };
 
+export type PerformanceObject = {
+    id?: string;
+};
+
+export type PerformanceWrite = {
+    note?: string;
+};
+
 export type Permission = {
     code: string;
     module: string;
@@ -4740,6 +4770,20 @@ export type ResetRequest = {
  * * `tentative` - tentative
  */
 export type ResponseEnum = 'accepted' | 'declined' | 'tentative';
+
+export type ReviewCyclePage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<PerformanceObject>;
+};
+
+export type ReviewPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<PerformanceObject>;
+};
 
 export type Revoked = {
     revoked_sessions: number;
@@ -5406,6 +5450,67 @@ export type TokenRequest = {
     email: string;
     password: string;
     device_label?: string;
+};
+
+export type TrainingCertificateFile = {
+    file_id: string;
+};
+
+export type TrainingCertificatePage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<TrainingObject>;
+};
+
+export type TrainingCoursePage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<TrainingObject>;
+};
+
+export type TrainingCourseSessionPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<TrainingObject>;
+};
+
+export type TrainingEnrolmentPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<TrainingObject>;
+};
+
+export type TrainingObject = {
+    id?: string;
+};
+
+export type TrainingRequestPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<TrainingObject>;
+};
+
+export type TrainingRosterPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<TrainingObject>;
+};
+
+export type TrainingSessionPage = {
+    count: number;
+    page: number;
+    page_size: number;
+    results: Array<TrainingObject>;
+};
+
+export type TrainingWrite = {
+    note?: string;
 };
 
 export type TwoStepChallenge = {
@@ -17798,6 +17903,555 @@ export type PayrollTaxYearsUpdateResponses = {
 
 export type PayrollTaxYearsUpdateResponse = PayrollTaxYearsUpdateResponses[keyof PayrollTaxYearsUpdateResponses];
 
+export type PerformanceCyclesListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+        /**
+         * draft, open or closed
+         */
+        status?: string;
+    };
+    url: '/api/v1/performance/cycles';
+};
+
+export type PerformanceCyclesListResponses = {
+    200: ReviewCyclePage;
+};
+
+export type PerformanceCyclesListResponse = PerformanceCyclesListResponses[keyof PerformanceCyclesListResponses];
+
+export type PerformanceCyclesCreateData = {
+    body?: PerformanceWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/performance/cycles';
+};
+
+export type PerformanceCyclesCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+};
+
+export type PerformanceCyclesCreateError = PerformanceCyclesCreateErrors[keyof PerformanceCyclesCreateErrors];
+
+export type PerformanceCyclesCreateResponses = {
+    201: PerformanceObject;
+};
+
+export type PerformanceCyclesCreateResponse = PerformanceCyclesCreateResponses[keyof PerformanceCyclesCreateResponses];
+
+export type PerformanceCyclesDeleteData = {
+    body?: never;
+    path: {
+        cycle_id: string;
+    };
+    query?: never;
+    url: '/api/v1/performance/cycles/{cycle_id}';
+};
+
+export type PerformanceCyclesDeleteErrors = {
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type PerformanceCyclesDeleteError = PerformanceCyclesDeleteErrors[keyof PerformanceCyclesDeleteErrors];
+
+export type PerformanceCyclesDeleteResponses = {
+    /**
+     * No response body
+     */
+    204: void;
+};
+
+export type PerformanceCyclesDeleteResponse = PerformanceCyclesDeleteResponses[keyof PerformanceCyclesDeleteResponses];
+
+export type PerformanceCyclesGetData = {
+    body?: never;
+    path: {
+        cycle_id: string;
+    };
+    query?: never;
+    url: '/api/v1/performance/cycles/{cycle_id}';
+};
+
+export type PerformanceCyclesGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type PerformanceCyclesGetError = PerformanceCyclesGetErrors[keyof PerformanceCyclesGetErrors];
+
+export type PerformanceCyclesGetResponses = {
+    200: PerformanceObject;
+};
+
+export type PerformanceCyclesGetResponse = PerformanceCyclesGetResponses[keyof PerformanceCyclesGetResponses];
+
+export type PerformanceCyclesUpdateData = {
+    body?: PatchedPerformanceWrite;
+    path: {
+        cycle_id: string;
+    };
+    query?: never;
+    url: '/api/v1/performance/cycles/{cycle_id}';
+};
+
+export type PerformanceCyclesUpdateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type PerformanceCyclesUpdateError = PerformanceCyclesUpdateErrors[keyof PerformanceCyclesUpdateErrors];
+
+export type PerformanceCyclesUpdateResponses = {
+    200: PerformanceObject;
+};
+
+export type PerformanceCyclesUpdateResponse = PerformanceCyclesUpdateResponses[keyof PerformanceCyclesUpdateResponses];
+
+export type PerformanceCyclesCloseData = {
+    body?: never;
+    path: {
+        cycle_id: string;
+    };
+    query?: never;
+    url: '/api/v1/performance/cycles/{cycle_id}/close';
+};
+
+export type PerformanceCyclesCloseErrors = {
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type PerformanceCyclesCloseError = PerformanceCyclesCloseErrors[keyof PerformanceCyclesCloseErrors];
+
+export type PerformanceCyclesCloseResponses = {
+    200: PerformanceObject;
+};
+
+export type PerformanceCyclesCloseResponse = PerformanceCyclesCloseResponses[keyof PerformanceCyclesCloseResponses];
+
+export type PerformanceCyclesOpenData = {
+    body?: never;
+    path: {
+        cycle_id: string;
+    };
+    query?: never;
+    url: '/api/v1/performance/cycles/{cycle_id}/open';
+};
+
+export type PerformanceCyclesOpenErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type PerformanceCyclesOpenError = PerformanceCyclesOpenErrors[keyof PerformanceCyclesOpenErrors];
+
+export type PerformanceCyclesOpenResponses = {
+    200: PerformanceObject;
+};
+
+export type PerformanceCyclesOpenResponse = PerformanceCyclesOpenResponses[keyof PerformanceCyclesOpenResponses];
+
+export type PerformanceCyclesReleaseData = {
+    body?: never;
+    path: {
+        cycle_id: string;
+    };
+    query?: never;
+    url: '/api/v1/performance/cycles/{cycle_id}/release';
+};
+
+export type PerformanceCyclesReleaseErrors = {
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type PerformanceCyclesReleaseError = PerformanceCyclesReleaseErrors[keyof PerformanceCyclesReleaseErrors];
+
+export type PerformanceCyclesReleaseResponses = {
+    200: PerformanceObject;
+};
+
+export type PerformanceCyclesReleaseResponse = PerformanceCyclesReleaseResponses[keyof PerformanceCyclesReleaseResponses];
+
+export type PerformanceReviewersListData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/performance/reviewers';
+};
+
+export type PerformanceReviewersListResponses = {
+    200: PerformanceObject;
+};
+
+export type PerformanceReviewersListResponse = PerformanceReviewersListResponses[keyof PerformanceReviewersListResponses];
+
+export type PerformanceReviewsListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * A cycle id
+         */
+        cycle_id?: string;
+        /**
+         * Only reviews with no manager yet
+         */
+        needs_reviewer?: boolean;
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+        /**
+         * A review status
+         */
+        status?: string;
+    };
+    url: '/api/v1/performance/reviews';
+};
+
+export type PerformanceReviewsListErrors = {
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+};
+
+export type PerformanceReviewsListError = PerformanceReviewsListErrors[keyof PerformanceReviewsListErrors];
+
+export type PerformanceReviewsListResponses = {
+    200: ReviewPage;
+};
+
+export type PerformanceReviewsListResponse = PerformanceReviewsListResponses[keyof PerformanceReviewsListResponses];
+
+export type PerformanceReviewsGetData = {
+    body?: never;
+    path: {
+        review_id: string;
+    };
+    query?: never;
+    url: '/api/v1/performance/reviews/{review_id}';
+};
+
+export type PerformanceReviewsGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type PerformanceReviewsGetError = PerformanceReviewsGetErrors[keyof PerformanceReviewsGetErrors];
+
+export type PerformanceReviewsGetResponses = {
+    200: PerformanceObject;
+};
+
+export type PerformanceReviewsGetResponse = PerformanceReviewsGetResponses[keyof PerformanceReviewsGetResponses];
+
+export type PerformanceIncrementsListData = {
+    body?: never;
+    path: {
+        review_id: string;
+    };
+    query?: never;
+    url: '/api/v1/performance/reviews/{review_id}/increments';
+};
+
+export type PerformanceIncrementsListErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type PerformanceIncrementsListError = PerformanceIncrementsListErrors[keyof PerformanceIncrementsListErrors];
+
+export type PerformanceIncrementsListResponses = {
+    200: PerformanceObject;
+};
+
+export type PerformanceIncrementsListResponse = PerformanceIncrementsListResponses[keyof PerformanceIncrementsListResponses];
+
+export type PerformanceIncrementsProposeData = {
+    body?: PerformanceWrite;
+    path: {
+        review_id: string;
+    };
+    query?: never;
+    url: '/api/v1/performance/reviews/{review_id}/increments';
+};
+
+export type PerformanceIncrementsProposeErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type PerformanceIncrementsProposeError = PerformanceIncrementsProposeErrors[keyof PerformanceIncrementsProposeErrors];
+
+export type PerformanceIncrementsProposeResponses = {
+    202: PerformanceObject;
+};
+
+export type PerformanceIncrementsProposeResponse = PerformanceIncrementsProposeResponses[keyof PerformanceIncrementsProposeResponses];
+
+export type PerformanceReviewsReleaseData = {
+    body?: never;
+    path: {
+        review_id: string;
+    };
+    query?: never;
+    url: '/api/v1/performance/reviews/{review_id}/release';
+};
+
+export type PerformanceReviewsReleaseErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type PerformanceReviewsReleaseError = PerformanceReviewsReleaseErrors[keyof PerformanceReviewsReleaseErrors];
+
+export type PerformanceReviewsReleaseResponses = {
+    200: PerformanceObject;
+};
+
+export type PerformanceReviewsReleaseResponse = PerformanceReviewsReleaseResponses[keyof PerformanceReviewsReleaseResponses];
+
+export type PerformanceReviewsReviewerData = {
+    body?: PerformanceWrite;
+    path: {
+        review_id: string;
+    };
+    query?: never;
+    url: '/api/v1/performance/reviews/{review_id}/reviewer';
+};
+
+export type PerformanceReviewsReviewerErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type PerformanceReviewsReviewerError = PerformanceReviewsReviewerErrors[keyof PerformanceReviewsReviewerErrors];
+
+export type PerformanceReviewsReviewerResponses = {
+    200: PerformanceObject;
+};
+
+export type PerformanceReviewsReviewerResponse = PerformanceReviewsReviewerResponses[keyof PerformanceReviewsReviewerResponses];
+
+export type PerformanceReviewsSubmitData = {
+    body?: PerformanceWrite;
+    path: {
+        review_id: string;
+        step: string;
+    };
+    query?: never;
+    url: '/api/v1/performance/reviews/{review_id}/steps/{step}';
+};
+
+export type PerformanceReviewsSubmitErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type PerformanceReviewsSubmitError = PerformanceReviewsSubmitErrors[keyof PerformanceReviewsSubmitErrors];
+
+export type PerformanceReviewsSubmitResponses = {
+    200: PerformanceObject;
+};
+
+export type PerformanceReviewsSubmitResponse = PerformanceReviewsSubmitResponses[keyof PerformanceReviewsSubmitResponses];
+
+export type PerformanceReviewsDraftData = {
+    body?: PerformanceWrite;
+    path: {
+        review_id: string;
+        step: string;
+    };
+    query?: never;
+    url: '/api/v1/performance/reviews/{review_id}/steps/{step}';
+};
+
+export type PerformanceReviewsDraftErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type PerformanceReviewsDraftError = PerformanceReviewsDraftErrors[keyof PerformanceReviewsDraftErrors];
+
+export type PerformanceReviewsDraftResponses = {
+    200: PerformanceObject;
+};
+
+export type PerformanceReviewsDraftResponse = PerformanceReviewsDraftResponses[keyof PerformanceReviewsDraftResponses];
+
+export type PerformanceReviewsAssignedData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * A cycle id
+         */
+        cycle_id?: string;
+        /**
+         * Only reviews with no manager yet
+         */
+        needs_reviewer?: boolean;
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+        /**
+         * A review status
+         */
+        status?: string;
+        /**
+         * Only those waiting for me now
+         */
+        waiting?: boolean;
+    };
+    url: '/api/v1/performance/reviews/assigned';
+};
+
+export type PerformanceReviewsAssignedResponses = {
+    200: AssignedReviewPage;
+};
+
+export type PerformanceReviewsAssignedResponse = PerformanceReviewsAssignedResponses[keyof PerformanceReviewsAssignedResponses];
+
+export type PerformanceReviewsMineData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * A cycle id
+         */
+        cycle_id?: string;
+        /**
+         * Only reviews with no manager yet
+         */
+        needs_reviewer?: boolean;
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+        /**
+         * A review status
+         */
+        status?: string;
+    };
+    url: '/api/v1/performance/reviews/mine';
+};
+
+export type PerformanceReviewsMineResponses = {
+    200: MyReviewPage;
+};
+
+export type PerformanceReviewsMineResponse = PerformanceReviewsMineResponses[keyof PerformanceReviewsMineResponses];
+
 export type PermissionsListData = {
     body?: never;
     path?: never;
@@ -23009,6 +23663,911 @@ export type TasksReportExportResponses = {
 };
 
 export type TasksReportExportResponse = TasksReportExportResponses[keyof TasksReportExportResponses];
+
+export type TrainingCertificatesListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Only those that run out within 30 days
+         */
+        expiring?: boolean;
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+        /**
+         * mine (default), team (people who report to me) or all (HR)
+         */
+        scope?: string;
+        /**
+         * valid, expired or void
+         */
+        status?: string;
+    };
+    url: '/api/v1/training/certificates';
+};
+
+export type TrainingCertificatesListErrors = {
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+};
+
+export type TrainingCertificatesListError = TrainingCertificatesListErrors[keyof TrainingCertificatesListErrors];
+
+export type TrainingCertificatesListResponses = {
+    200: TrainingCertificatePage;
+};
+
+export type TrainingCertificatesListResponse = TrainingCertificatesListResponses[keyof TrainingCertificatesListResponses];
+
+export type TrainingCertificateFileData = {
+    body: TrainingCertificateFile;
+    path: {
+        certificate_id: string;
+    };
+    query?: never;
+    url: '/api/v1/training/certificates/{certificate_id}/file';
+};
+
+export type TrainingCertificateFileErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type TrainingCertificateFileError = TrainingCertificateFileErrors[keyof TrainingCertificateFileErrors];
+
+export type TrainingCertificateFileResponses = {
+    200: TrainingObject;
+};
+
+export type TrainingCertificateFileResponse = TrainingCertificateFileResponses[keyof TrainingCertificateFileResponses];
+
+export type TrainingCoursesListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Only active (true) or only inactive (false) courses
+         */
+        active?: boolean;
+        /**
+         * in_person or online
+         */
+        delivery_mode?: string;
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+        /**
+         * Part of the title or provider
+         */
+        q?: string;
+    };
+    url: '/api/v1/training/courses';
+};
+
+export type TrainingCoursesListResponses = {
+    200: TrainingCoursePage;
+};
+
+export type TrainingCoursesListResponse = TrainingCoursesListResponses[keyof TrainingCoursesListResponses];
+
+export type TrainingCoursesCreateData = {
+    body?: TrainingWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/training/courses';
+};
+
+export type TrainingCoursesCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type TrainingCoursesCreateError = TrainingCoursesCreateErrors[keyof TrainingCoursesCreateErrors];
+
+export type TrainingCoursesCreateResponses = {
+    201: TrainingObject;
+};
+
+export type TrainingCoursesCreateResponse = TrainingCoursesCreateResponses[keyof TrainingCoursesCreateResponses];
+
+export type TrainingCoursesGetData = {
+    body?: never;
+    path: {
+        course_id: string;
+    };
+    query?: never;
+    url: '/api/v1/training/courses/{course_id}';
+};
+
+export type TrainingCoursesGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type TrainingCoursesGetError = TrainingCoursesGetErrors[keyof TrainingCoursesGetErrors];
+
+export type TrainingCoursesGetResponses = {
+    200: TrainingObject;
+};
+
+export type TrainingCoursesGetResponse = TrainingCoursesGetResponses[keyof TrainingCoursesGetResponses];
+
+export type TrainingCoursesUpdateData = {
+    body?: PatchedTrainingWrite;
+    path: {
+        course_id: string;
+    };
+    query?: never;
+    url: '/api/v1/training/courses/{course_id}';
+};
+
+export type TrainingCoursesUpdateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type TrainingCoursesUpdateError = TrainingCoursesUpdateErrors[keyof TrainingCoursesUpdateErrors];
+
+export type TrainingCoursesUpdateResponses = {
+    200: TrainingObject;
+};
+
+export type TrainingCoursesUpdateResponse = TrainingCoursesUpdateResponses[keyof TrainingCoursesUpdateResponses];
+
+export type TrainingCourseSessionsListData = {
+    body?: never;
+    path: {
+        course_id: string;
+    };
+    query?: {
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+    };
+    url: '/api/v1/training/courses/{course_id}/sessions';
+};
+
+export type TrainingCourseSessionsListErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type TrainingCourseSessionsListError = TrainingCourseSessionsListErrors[keyof TrainingCourseSessionsListErrors];
+
+export type TrainingCourseSessionsListResponses = {
+    200: TrainingCourseSessionPage;
+};
+
+export type TrainingCourseSessionsListResponse = TrainingCourseSessionsListResponses[keyof TrainingCourseSessionsListResponses];
+
+export type TrainingCourseSessionsCreateData = {
+    body?: TrainingWrite;
+    path: {
+        course_id: string;
+    };
+    query?: never;
+    url: '/api/v1/training/courses/{course_id}/sessions';
+};
+
+export type TrainingCourseSessionsCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type TrainingCourseSessionsCreateError = TrainingCourseSessionsCreateErrors[keyof TrainingCourseSessionsCreateErrors];
+
+export type TrainingCourseSessionsCreateResponses = {
+    201: TrainingObject;
+};
+
+export type TrainingCourseSessionsCreateResponse = TrainingCourseSessionsCreateResponses[keyof TrainingCourseSessionsCreateResponses];
+
+export type TrainingEmployeeHistoryData = {
+    body?: never;
+    path: {
+        employee_id: string;
+    };
+    query?: never;
+    url: '/api/v1/training/employees/{employee_id}/history';
+};
+
+export type TrainingEmployeeHistoryErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type TrainingEmployeeHistoryError = TrainingEmployeeHistoryErrors[keyof TrainingEmployeeHistoryErrors];
+
+export type TrainingEmployeeHistoryResponses = {
+    200: TrainingObject;
+};
+
+export type TrainingEmployeeHistoryResponse = TrainingEmployeeHistoryResponses[keyof TrainingEmployeeHistoryResponses];
+
+export type TrainingEnrolmentsListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * A course id
+         */
+        course_id?: string;
+        /**
+         * A person
+         */
+        employee_id?: string;
+        /**
+         * completed or not_completed
+         */
+        outcome?: string;
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+        /**
+         * mine (default), team (people who report to me) or all (HR)
+         */
+        scope?: string;
+        /**
+         * A session id
+         */
+        session_id?: string;
+        /**
+         * enrolled, waitlisted or cancelled
+         */
+        status?: string;
+        /**
+         * upcoming or history
+         */
+        when?: string;
+    };
+    url: '/api/v1/training/enrolments';
+};
+
+export type TrainingEnrolmentsListErrors = {
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+};
+
+export type TrainingEnrolmentsListError = TrainingEnrolmentsListErrors[keyof TrainingEnrolmentsListErrors];
+
+export type TrainingEnrolmentsListResponses = {
+    200: TrainingEnrolmentPage;
+};
+
+export type TrainingEnrolmentsListResponse = TrainingEnrolmentsListResponses[keyof TrainingEnrolmentsListResponses];
+
+export type TrainingEnrolmentsGetData = {
+    body?: never;
+    path: {
+        enrolment_id: string;
+    };
+    query?: never;
+    url: '/api/v1/training/enrolments/{enrolment_id}';
+};
+
+export type TrainingEnrolmentsGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type TrainingEnrolmentsGetError = TrainingEnrolmentsGetErrors[keyof TrainingEnrolmentsGetErrors];
+
+export type TrainingEnrolmentsGetResponses = {
+    200: TrainingObject;
+};
+
+export type TrainingEnrolmentsGetResponse = TrainingEnrolmentsGetResponses[keyof TrainingEnrolmentsGetResponses];
+
+export type TrainingEnrolmentsAttendanceData = {
+    body?: TrainingWrite;
+    path: {
+        enrolment_id: string;
+    };
+    query?: never;
+    url: '/api/v1/training/enrolments/{enrolment_id}/attendance';
+};
+
+export type TrainingEnrolmentsAttendanceErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type TrainingEnrolmentsAttendanceError = TrainingEnrolmentsAttendanceErrors[keyof TrainingEnrolmentsAttendanceErrors];
+
+export type TrainingEnrolmentsAttendanceResponses = {
+    200: TrainingObject;
+};
+
+export type TrainingEnrolmentsAttendanceResponse = TrainingEnrolmentsAttendanceResponses[keyof TrainingEnrolmentsAttendanceResponses];
+
+export type TrainingEnrolmentsCancelData = {
+    body?: never;
+    path: {
+        enrolment_id: string;
+    };
+    query?: never;
+    url: '/api/v1/training/enrolments/{enrolment_id}/cancel';
+};
+
+export type TrainingEnrolmentsCancelErrors = {
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type TrainingEnrolmentsCancelError = TrainingEnrolmentsCancelErrors[keyof TrainingEnrolmentsCancelErrors];
+
+export type TrainingEnrolmentsCancelResponses = {
+    200: TrainingObject;
+};
+
+export type TrainingEnrolmentsCancelResponse = TrainingEnrolmentsCancelResponses[keyof TrainingEnrolmentsCancelResponses];
+
+export type TrainingEnrolmentsCompletionData = {
+    body?: TrainingWrite;
+    path: {
+        enrolment_id: string;
+    };
+    query?: never;
+    url: '/api/v1/training/enrolments/{enrolment_id}/completion';
+};
+
+export type TrainingEnrolmentsCompletionErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type TrainingEnrolmentsCompletionError = TrainingEnrolmentsCompletionErrors[keyof TrainingEnrolmentsCompletionErrors];
+
+export type TrainingEnrolmentsCompletionResponses = {
+    200: TrainingObject;
+};
+
+export type TrainingEnrolmentsCompletionResponse = TrainingEnrolmentsCompletionResponses[keyof TrainingEnrolmentsCompletionResponses];
+
+export type TrainingReportSummaryData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * First day (default: 1 January this year)
+         */
+        from?: string;
+        /**
+         * employee or department
+         */
+        group?: string;
+        /**
+         * Last day (default: today)
+         */
+        to?: string;
+    };
+    url: '/api/v1/training/reports/summary';
+};
+
+export type TrainingReportSummaryErrors = {
+    /**
+     * INVALID_FILTER
+     */
+    400: ErrorResponse;
+};
+
+export type TrainingReportSummaryError = TrainingReportSummaryErrors[keyof TrainingReportSummaryErrors];
+
+export type TrainingReportSummaryResponses = {
+    200: TrainingObject;
+};
+
+export type TrainingReportSummaryResponse = TrainingReportSummaryResponses[keyof TrainingReportSummaryResponses];
+
+export type TrainingReportExportData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * First day (default: 1 January this year)
+         */
+        from?: string;
+        /**
+         * employee or department
+         */
+        group?: string;
+        /**
+         * Last day (default: today)
+         */
+        to?: string;
+    };
+    url: '/api/v1/training/reports/summary/export';
+};
+
+export type TrainingReportExportErrors = {
+    /**
+     * INVALID_FILTER
+     */
+    400: ErrorResponse;
+};
+
+export type TrainingReportExportError = TrainingReportExportErrors[keyof TrainingReportExportErrors];
+
+export type TrainingReportExportResponses = {
+    200: string;
+};
+
+export type TrainingReportExportResponse = TrainingReportExportResponses[keyof TrainingReportExportResponses];
+
+export type TrainingRequestsListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+        /**
+         * mine (default), team (people who report to me) or all (HR)
+         */
+        scope?: string;
+        /**
+         * A status
+         */
+        status?: string;
+    };
+    url: '/api/v1/training/requests';
+};
+
+export type TrainingRequestsListErrors = {
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+};
+
+export type TrainingRequestsListError = TrainingRequestsListErrors[keyof TrainingRequestsListErrors];
+
+export type TrainingRequestsListResponses = {
+    200: TrainingRequestPage;
+};
+
+export type TrainingRequestsListResponse = TrainingRequestsListResponses[keyof TrainingRequestsListResponses];
+
+export type TrainingRequestsCreateData = {
+    body?: TrainingWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/training/requests';
+};
+
+export type TrainingRequestsCreateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * CONFLICT
+     */
+    409: ErrorResponse;
+};
+
+export type TrainingRequestsCreateError = TrainingRequestsCreateErrors[keyof TrainingRequestsCreateErrors];
+
+export type TrainingRequestsCreateResponses = {
+    201: TrainingObject;
+};
+
+export type TrainingRequestsCreateResponse = TrainingRequestsCreateResponses[keyof TrainingRequestsCreateResponses];
+
+export type TrainingRequestsGetData = {
+    body?: never;
+    path: {
+        request_id: string;
+    };
+    query?: never;
+    url: '/api/v1/training/requests/{request_id}';
+};
+
+export type TrainingRequestsGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type TrainingRequestsGetError = TrainingRequestsGetErrors[keyof TrainingRequestsGetErrors];
+
+export type TrainingRequestsGetResponses = {
+    200: TrainingObject;
+};
+
+export type TrainingRequestsGetResponse = TrainingRequestsGetResponses[keyof TrainingRequestsGetResponses];
+
+export type TrainingRequestsCancelData = {
+    body?: never;
+    path: {
+        request_id: string;
+    };
+    query?: never;
+    url: '/api/v1/training/requests/{request_id}/cancel';
+};
+
+export type TrainingRequestsCancelErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type TrainingRequestsCancelError = TrainingRequestsCancelErrors[keyof TrainingRequestsCancelErrors];
+
+export type TrainingRequestsCancelResponses = {
+    200: TrainingObject;
+};
+
+export type TrainingRequestsCancelResponse = TrainingRequestsCancelResponses[keyof TrainingRequestsCancelResponses];
+
+export type TrainingSessionsListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * A course id
+         */
+        course_id?: string;
+        /**
+         * Starting on or after this date
+         */
+        from?: string;
+        /**
+         * Only sessions I can still ask for
+         */
+        open?: boolean;
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+        /**
+         * scheduled, completed or cancelled (managers)
+         */
+        status?: string;
+        /**
+         * Starting on or before this date
+         */
+        to?: string;
+    };
+    url: '/api/v1/training/sessions';
+};
+
+export type TrainingSessionsListResponses = {
+    200: TrainingSessionPage;
+};
+
+export type TrainingSessionsListResponse = TrainingSessionsListResponses[keyof TrainingSessionsListResponses];
+
+export type TrainingSessionsGetData = {
+    body?: never;
+    path: {
+        session_id: string;
+    };
+    query?: never;
+    url: '/api/v1/training/sessions/{session_id}';
+};
+
+export type TrainingSessionsGetErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type TrainingSessionsGetError = TrainingSessionsGetErrors[keyof TrainingSessionsGetErrors];
+
+export type TrainingSessionsGetResponses = {
+    200: TrainingObject;
+};
+
+export type TrainingSessionsGetResponse = TrainingSessionsGetResponses[keyof TrainingSessionsGetResponses];
+
+export type TrainingSessionsUpdateData = {
+    body?: PatchedTrainingWrite;
+    path: {
+        session_id: string;
+    };
+    query?: never;
+    url: '/api/v1/training/sessions/{session_id}';
+};
+
+export type TrainingSessionsUpdateErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type TrainingSessionsUpdateError = TrainingSessionsUpdateErrors[keyof TrainingSessionsUpdateErrors];
+
+export type TrainingSessionsUpdateResponses = {
+    200: TrainingObject;
+};
+
+export type TrainingSessionsUpdateResponse = TrainingSessionsUpdateResponses[keyof TrainingSessionsUpdateResponses];
+
+export type TrainingSessionsCancelData = {
+    body?: TrainingWrite;
+    path: {
+        session_id: string;
+    };
+    query?: never;
+    url: '/api/v1/training/sessions/{session_id}/cancel';
+};
+
+export type TrainingSessionsCancelErrors = {
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type TrainingSessionsCancelError = TrainingSessionsCancelErrors[keyof TrainingSessionsCancelErrors];
+
+export type TrainingSessionsCancelResponses = {
+    200: TrainingObject;
+};
+
+export type TrainingSessionsCancelResponse = TrainingSessionsCancelResponses[keyof TrainingSessionsCancelResponses];
+
+export type TrainingSessionsCompleteData = {
+    body?: never;
+    path: {
+        session_id: string;
+    };
+    query?: never;
+    url: '/api/v1/training/sessions/{session_id}/complete';
+};
+
+export type TrainingSessionsCompleteErrors = {
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type TrainingSessionsCompleteError = TrainingSessionsCompleteErrors[keyof TrainingSessionsCompleteErrors];
+
+export type TrainingSessionsCompleteResponses = {
+    200: TrainingObject;
+};
+
+export type TrainingSessionsCompleteResponse = TrainingSessionsCompleteResponses[keyof TrainingSessionsCompleteResponses];
+
+export type TrainingSessionEnrolmentsListData = {
+    body?: never;
+    path: {
+        session_id: string;
+    };
+    query?: {
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size (max 100)
+         */
+        page_size?: number;
+        /**
+         * enrolled, waitlisted or cancelled
+         */
+        status?: string;
+    };
+    url: '/api/v1/training/sessions/{session_id}/enrolments';
+};
+
+export type TrainingSessionEnrolmentsListErrors = {
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+};
+
+export type TrainingSessionEnrolmentsListError = TrainingSessionEnrolmentsListErrors[keyof TrainingSessionEnrolmentsListErrors];
+
+export type TrainingSessionEnrolmentsListResponses = {
+    200: TrainingRosterPage;
+};
+
+export type TrainingSessionEnrolmentsListResponse = TrainingSessionEnrolmentsListResponses[keyof TrainingSessionEnrolmentsListResponses];
+
+export type TrainingSessionEnrolData = {
+    body?: TrainingWrite;
+    path: {
+        session_id: string;
+    };
+    query?: never;
+    url: '/api/v1/training/sessions/{session_id}/enrolments';
+};
+
+export type TrainingSessionEnrolErrors = {
+    /**
+     * VALIDATION_ERROR
+     */
+    400: ErrorResponse;
+    /**
+     * PERMISSION_DENIED
+     */
+    403: ErrorResponse;
+    /**
+     * NOT_FOUND
+     */
+    404: ErrorResponse;
+    /**
+     * STATE_INVALID
+     */
+    409: ErrorResponse;
+};
+
+export type TrainingSessionEnrolError = TrainingSessionEnrolErrors[keyof TrainingSessionEnrolErrors];
+
+export type TrainingSessionEnrolResponses = {
+    200: TrainingObject;
+};
+
+export type TrainingSessionEnrolResponse = TrainingSessionEnrolResponses[keyof TrainingSessionEnrolResponses];
 
 export type UsersListData = {
     body?: never;

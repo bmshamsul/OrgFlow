@@ -446,3 +446,78 @@ export function seedRecruitment(): string {
   if (!match?.[1]) throw new Error(`no opening link in: ${out}`);
   return match[1];
 }
+
+/**
+ * Performance journeys: switches the Performance module on (the screens for it need nothing else)
+ * and returns the name of the employee behind employee@ (the review's person). Idempotent.
+ */
+export function seedPerformance(): string {
+  const code = [
+    "from orgflow.modules.audit.interface import SYSTEM_ACTOR",
+    "from orgflow.modules.accounts.models import User",
+    "from orgflow.modules.modules import services",
+    "try:",
+    "    services.set_module('performance', True, actor=SYSTEM_ACTOR)",
+    "except Exception as error:",
+    "    if 'already enabled' not in str(error):",
+    "        raise",
+    "print('EMPLOYEE=' + User.objects.get(email='employee@example.invalid').employee.full_name)",
+  ].join("\n");
+  const out = execFileSync("uv", ["run", "python", "manage.py", "shell", "-v0", "-c", code], {
+    cwd: path.resolve(process.cwd(), "../backend"),
+    env: { ...process.env, ORGFLOW_DB_USER: "orgflow_app" },
+    encoding: "utf8",
+  });
+  const match = /EMPLOYEE=(.+)/.exec(out);
+  if (!match?.[1]) throw new Error(`no employee name in: ${out}`);
+  return match[1].trim();
+}
+
+/**
+ * Training journeys: switches the Training module on and returns the names of the employees behind
+ * employee@ and manager@ (the requester, and the person HR puts on a waiting list). Idempotent.
+ */
+export function seedTraining(): { employee: string; manager: string } {
+  const code = [
+    "from orgflow.modules.audit.interface import SYSTEM_ACTOR",
+    "from orgflow.modules.accounts.models import User",
+    "from orgflow.modules.modules import services",
+    "try:",
+    "    services.set_module('training', True, actor=SYSTEM_ACTOR)",
+    "except Exception as error:",
+    "    if 'already enabled' not in str(error):",
+    "        raise",
+    "print('EMPLOYEE=' + User.objects.get(email='employee@example.invalid').employee.full_name)",
+    "print('MANAGER=' + User.objects.get(email='manager@example.invalid').employee.full_name)",
+  ].join("\n");
+  const out = execFileSync("uv", ["run", "python", "manage.py", "shell", "-v0", "-c", code], {
+    cwd: path.resolve(process.cwd(), "../backend"),
+    env: { ...process.env, ORGFLOW_DB_USER: "orgflow_app" },
+    encoding: "utf8",
+  });
+  const employee = /EMPLOYEE=(.+)/.exec(out)?.[1]?.trim();
+  const manager = /MANAGER=(.+)/.exec(out)?.[1]?.trim();
+  if (!employee || !manager) throw new Error(`no names in: ${out}`);
+  return { employee, manager };
+}
+
+/**
+ * Moves the sessions of a course into the past (started two hours ago, ended an hour ago), written
+ * directly: the screens schedule only what lies ahead, and attendance and completion can be
+ * recorded only once a session has started.
+ */
+export function moveTrainingSessionToPast(courseTitle: string): string {
+  const code = [
+    "import os, datetime as dt",
+    "from orgflow.common import clock",
+    "from orgflow.modules.training.models import Session",
+    "now = clock.now()",
+    "n = Session.objects.filter(course__title=os.environ['E2E_COURSE']).update(starts_at=now - dt.timedelta(hours=2), ends_at=now - dt.timedelta(hours=1), enrol_deadline=None)",
+    "print('MOVED=' + str(n))",
+  ].join("\n");
+  return execFileSync("uv", ["run", "python", "manage.py", "shell", "-v0", "-c", code], {
+    cwd: path.resolve(process.cwd(), "../backend"),
+    env: { ...process.env, ORGFLOW_DB_USER: "orgflow_app", E2E_COURSE: courseTitle },
+    encoding: "utf8",
+  });
+}

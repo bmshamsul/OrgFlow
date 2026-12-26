@@ -3622,6 +3622,115 @@ def _recruitment_specs() -> dict[tuple[str, str], Spec]:
 MATRIX.update(_recruitment_specs())
 
 
+PERFORMANCE = (
+    "covered by test_performance.py and test_performance_increments.py (the employee, the "
+    "reviewers and view-all see a review; everyone else gets 404; HR rights, scope, state and "
+    "the module gate)"
+)
+
+
+def _performance_specs() -> dict[tuple[str, str], Spec]:
+    """Performance: the HR-only reads run in the matrix; a review is reached through the person's
+    own part in it (employee, reviewer, view-all in scope), which the module's tests cover."""
+    manage = "performance.cycle.manage"
+    runnable = {
+        ("GET", "api/v1/performance/cycles"): Spec(
+            "org", manage, path=lambda c, i: V + "performance/cycles"
+        ),
+        ("GET", "api/v1/performance/reviewers"): Spec(
+            "org", manage, path=lambda c, i: V + "performance/reviewers"
+        ),
+    }
+    skipped = {
+        (m, f"api/v1/{p}"): Spec("skip", reason=PERFORMANCE)
+        for m, p in (
+            ("POST", "performance/cycles"),
+            ("GET", "performance/cycles/<str:cycle_id>"),
+            ("PATCH", "performance/cycles/<str:cycle_id>"),
+            ("DELETE", "performance/cycles/<str:cycle_id>"),
+            ("POST", "performance/cycles/<str:cycle_id>/open"),
+            ("POST", "performance/cycles/<str:cycle_id>/close"),
+            ("POST", "performance/cycles/<str:cycle_id>/release"),
+            ("GET", "performance/reviews"),
+            ("GET", "performance/reviews/mine"),
+            ("GET", "performance/reviews/assigned"),
+            ("GET", "performance/reviews/<str:review_id>"),
+            ("PUT", "performance/reviews/<str:review_id>/steps/<str:step>"),
+            ("POST", "performance/reviews/<str:review_id>/steps/<str:step>"),
+            ("POST", "performance/reviews/<str:review_id>/reviewer"),
+            ("POST", "performance/reviews/<str:review_id>/release"),
+            ("GET", "performance/reviews/<str:review_id>/increments"),
+            ("POST", "performance/reviews/<str:review_id>/increments"),
+        )
+    }
+    return {**runnable, **skipped}
+
+
+MATRIX.update(_performance_specs())
+
+
+TRAINING = (
+    "covered by test_training.py, test_training_requests.py and test_training_report.py (the "
+    "person, the people above them and HR in scope see a record; everyone else gets 404; the "
+    "catalogue, enrolment and report rights; the module gate)"
+)
+
+
+def _training_specs() -> dict[tuple[str, str], Spec]:
+    """Training: the lists everybody may open and the two report routes run in the matrix; a
+    record is reached through the person's own part in it, which the module's tests cover."""
+    report = "training.report.view"
+
+    def listing(path: str) -> Spec:
+        return Spec("authenticated", path=lambda c, i: V + path)
+
+    runnable = {
+        ("GET", f"api/v1/{p}"): listing(p)
+        for p in (
+            "training/courses",
+            "training/sessions",
+            "training/enrolments",
+            "training/requests",
+            "training/certificates",
+        )
+    }
+    runnable[("GET", "api/v1/training/reports/summary")] = Spec(
+        "org", report, path=lambda c, i: V + "training/reports/summary"
+    )
+    runnable[("GET", "api/v1/training/reports/summary/export")] = Spec(
+        "org", report, path=lambda c, i: V + "training/reports/summary/export"
+    )
+    skipped = {
+        (m, f"api/v1/{p}"): Spec("skip", reason=TRAINING)
+        for m, p in (
+            ("POST", "training/courses"),
+            ("GET", "training/courses/<str:course_id>"),
+            ("PATCH", "training/courses/<str:course_id>"),
+            ("GET", "training/courses/<str:course_id>/sessions"),
+            ("POST", "training/courses/<str:course_id>/sessions"),
+            ("GET", "training/sessions/<str:session_id>"),
+            ("PATCH", "training/sessions/<str:session_id>"),
+            ("POST", "training/sessions/<str:session_id>/cancel"),
+            ("POST", "training/sessions/<str:session_id>/complete"),
+            ("GET", "training/sessions/<str:session_id>/enrolments"),
+            ("POST", "training/sessions/<str:session_id>/enrolments"),
+            ("GET", "training/enrolments/<str:enrolment_id>"),
+            ("POST", "training/enrolments/<str:enrolment_id>/cancel"),
+            ("PUT", "training/enrolments/<str:enrolment_id>/attendance"),
+            ("PUT", "training/enrolments/<str:enrolment_id>/completion"),
+            ("POST", "training/requests"),
+            ("GET", "training/requests/<str:request_id>"),
+            ("POST", "training/requests/<str:request_id>/cancel"),
+            ("POST", "training/certificates/<str:certificate_id>/file"),
+            ("GET", "training/employees/<str:employee_id>/history"),
+        )
+    }
+    return {**runnable, **skipped}
+
+
+MATRIX.update(_training_specs())
+
+
 def _walk(patterns: Any, prefix: str = "") -> Any:
     for entry in patterns:
         if isinstance(entry, URLResolver):
@@ -3696,8 +3805,69 @@ def _ctx() -> Ctx:
     _sales_setup(c)
     _comm_setup(c)
     _recruitment_setup(c)
+    _performance_setup(c)
+    _training_setup(c)
     c.target["failed_job"] = _failed_job()
     return c
+
+
+def _training_setup(c: Ctx) -> None:
+    """Training enabled with a held session (three people completed it, one certificate runs out
+    within 30 days) and an upcoming one with a seat for Carol."""
+    import datetime as dt
+    from decimal import Decimal
+
+    from orgflow.common import clock
+    from orgflow.modules.audit.interface import SYSTEM_ACTOR
+    from orgflow.modules.modules import services as module_services
+    from orgflow.modules.organization.interface import organization_today
+    from orgflow.modules.training.models import Certificate, Course, Enrolment, Session
+
+    module_services.set_module("training", True, actor=SYSTEM_ACTOR)
+    now = clock.now()
+    course = Course.objects.create(
+        title="Safety induction", duration_hours=Decimal("2"), validity_months=12
+    )
+    held = Session.objects.create(
+        course=course,
+        starts_at=now - dt.timedelta(days=10),
+        ends_at=now - dt.timedelta(days=10) + dt.timedelta(hours=2),
+        hours=Decimal("2"),
+        status="completed",
+    )
+    for key in ("hana", "carol", "dina"):
+        person = c.target["hana"] if key == "hana" else c.w.employees[key]
+        row = Enrolment.objects.create(
+            session=held,
+            employee=person,
+            status="enrolled",
+            queued_at=now - dt.timedelta(days=11),
+            attendance="present",
+            outcome="completed",
+        )
+        Certificate.objects.create(
+            enrolment=row,
+            employee=person,
+            course=course,
+            issued_on=organization_today() - dt.timedelta(days=350),
+            expires_on=organization_today() + dt.timedelta(days=15),
+        )
+    later = Session.objects.create(
+        course=course,
+        starts_at=now + dt.timedelta(days=9),
+        ends_at=now + dt.timedelta(days=9, hours=2),
+        hours=Decimal("2"),
+    )
+    Enrolment.objects.create(
+        session=later, employee=c.w.employees["carol"], status="enrolled", queued_at=now
+    )
+
+
+def _performance_setup(c: Ctx) -> None:
+    from orgflow.modules.audit.interface import SYSTEM_ACTOR
+    from orgflow.modules.modules import services as module_services
+
+    module_services.set_module("performance", True, actor=SYSTEM_ACTOR)
 
 
 def _recruitment_setup(c: Ctx) -> None:

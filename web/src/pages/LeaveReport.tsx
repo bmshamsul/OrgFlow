@@ -143,10 +143,10 @@ export function LeaveReport() {
                 <tr>
                   <th scope="col">{t("department")}</th>
                   <th scope="col">{t("leaveType")}</th>
-                  <th scope="col" className="num">
+                  <th scope="col" className="cell-num">
                     {t("applications")}
                   </th>
-                  <th scope="col" className="num">
+                  <th scope="col" className="cell-num">
                     {t("days")}
                   </th>
                 </tr>
@@ -158,8 +158,8 @@ export function LeaveReport() {
                     <td>
                       <TypeLabel type={row.leave_type} />
                     </td>
-                    <td className="num">{row.applications}</td>
-                    <td className="num">{formatDays(row.days)}</td>
+                    <td className="cell-num">{row.applications}</td>
+                    <td className="cell-num">{formatDays(row.days)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -168,7 +168,7 @@ export function LeaveReport() {
                   <th scope="row" colSpan={3}>
                     {t("total")}
                   </th>
-                  <td className="num">{formatDays(report.data?.total_days)}</td>
+                  <td className="cell-num">{formatDays(report.data?.total_days)}</td>
                 </tr>
               </tfoot>
             </table>

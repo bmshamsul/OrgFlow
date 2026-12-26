@@ -1,0 +1,11 @@
+/* Performance reviews: a rating row and its note. */
+.perf-competency {
+  display: grid;
+  gap: 8px;
+}
+.perf-competency-name {
+  overflow-wrap: anywhere;
+}
+.perf-rating {
+  width: fit-content;
+}

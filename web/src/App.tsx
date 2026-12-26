@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Route, Routes, useLocation } from "react-router";
+import { Navigate, Route, Routes, useLocation } from "react-router";
 
 import { Layout } from "./components/Layout";
 import { FormFocus } from "./components/formFocus";
@@ -90,6 +90,15 @@ import {
   RecruitmentAddon,
   RecruitmentSettings,
 } from "./pages/RecruitMine";
+import { MyReviews, TeamReviews } from "./pages/PerformanceLists";
+import { ReviewPage } from "./pages/PerformanceReview";
+import { CycleDetail, CycleForm, CyclesList } from "./pages/PerformanceCycles";
+import { MyTraining } from "./pages/TrainingMine";
+import { TeamTraining } from "./pages/TrainingTeam";
+import { TrainingAdmin } from "./pages/TrainingAdmin";
+import { CourseForm, CoursePage, SessionForm } from "./pages/TrainingCourse";
+import { SessionPage } from "./pages/TrainingSession";
+import { TrainingReport } from "./pages/TrainingReport";
 import { useSession } from "./session";
 
 /** Route guard for visibility only; the server enforces every request. */
@@ -161,6 +170,59 @@ function AppRoutes() {
         <Route path="requisitions/settings" element={<RequisitionTypes />} />
         <Route path="requisitions/:id" element={<RequisitionPage />} />
         <Route path="requisitions/:id/edit" element={<RequisitionEdit />} />
+        <Route path="performance" element={<MyReviews />} />
+        <Route path="performance/team" element={<TeamReviews />} />
+        <Route path="performance/reviews/:id" element={<ReviewPage />} />
+        <Route
+          path="performance/cycles"
+          element={
+            <Guard permission="performance.cycle.manage">
+              <CyclesList />
+            </Guard>
+          }
+        />
+        <Route
+          path="performance/cycles/new"
+          element={
+            <Guard permission="performance.cycle.manage">
+              <CycleForm />
+            </Guard>
+          }
+        />
+        <Route
+          path="performance/cycles/:id"
+          element={
+            <Guard permission="performance.cycle.manage">
+              <CycleDetail />
+            </Guard>
+          }
+        />
+        <Route
+          path="performance/cycles/:id/edit"
+          element={
+            <Guard permission="performance.cycle.manage">
+              <CycleForm />
+            </Guard>
+          }
+        />
+        <Route path="training" element={<MyTraining />} />
+        <Route path="training/team" element={<TeamTraining />} />
+        <Route path="training/admin" element={<TrainingAdmin />} />
+        <Route path="training/report" element={<TrainingReport />} />
+        <Route path="training/courses/new" element={<CourseForm />} />
+        <Route path="training/courses/:id" element={<CoursePage />} />
+        <Route path="training/courses/:id/edit" element={<CourseForm />} />
+        <Route path="training/courses/:courseId/sessions/new" element={<SessionForm />} />
+        <Route path="training/sessions/:id" element={<SessionPage />} />
+        <Route path="training/sessions/:id/edit" element={<SessionForm />} />
+        <Route
+          path="training/certificates"
+          element={<Navigate to="/training?tab=certificates" replace />}
+        />
+        <Route
+          path="training/requests/:id"
+          element={<Navigate to="/training?tab=requests" replace />}
+        />
         <Route path="recruitment/positions" element={<PositionRequests />} />
         <Route
           path="recruitment/openings"

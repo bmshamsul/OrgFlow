@@ -218,6 +218,21 @@ rec_int = leave_role('E2E interviewer', [('recruitment.interview.conduct', 'own'
 for email, name, role in (('recruiter@example.invalid', 'Rita Recruiter', rec_hr), ('interviewer@example.invalid', 'Ivan Interviewer', rec_int)):
     user = User.objects.create(email=email, display_name=name, password=password)
     UserRole.objects.create(user=user, role=role)
+# Performance review journeys: an HR account with no employee record (it runs the cycle and sees every
+# review) and the line manager's right to be chosen and to read reviewer lists. The employee (employee@)
+# and the manager (manager@, the employee's line manager) review each other through the real services; the
+# module itself is switched on by the journey (seedPerformance in web/e2e/fixtures.ts).
+perf_hr = leave_role('E2E performance HR', [('performance.cycle.manage', 'organization'), ('performance.review.view_all', 'organization'), ('people.employee.view', 'organization')])
+perf_conduct = leave_role('E2E performance reviewer', [('performance.review.conduct', 'reports')])
+perf_user = User.objects.create(email='perfhr@example.invalid', display_name='Pia Performance', password=password)
+UserRole.objects.create(user=perf_user, role=perf_hr)
+UserRole.objects.create(user=User.objects.get(email='manager@example.invalid'), role=perf_conduct)
+# Training journeys: an HR account with no employee record (it runs the catalogue, enrols, records and
+# reads the report). The employee (employee@) asks, their line manager (manager@) approves in Approvals;
+# the module itself is switched on by the journey (seedTraining in web/e2e/fixtures.ts).
+train_hr = leave_role('E2E training HR', [('training.catalogue.manage', 'organization'), ('training.enrolment.manage', 'organization'), ('training.report.view', 'organization'), ('people.employee.view', 'organization')])
+train_user = User.objects.create(email='traininghr@example.invalid', display_name='Tara Training', password=password)
+UserRole.objects.create(user=train_user, role=train_hr)
 # Background jobs journey (P2-E): one failed job to list and retry (no worker runs in the journeys).
 from orgflow.common import clock
 from orgflow.modules.jobs.models import Job

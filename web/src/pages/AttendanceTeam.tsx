@@ -206,7 +206,7 @@ function Board() {
                   <th scope="col">{t("attColStatus")}</th>
                   <th scope="col">{t("attColIn")}</th>
                   <th scope="col">{t("attColOut")}</th>
-                  <th scope="col" className="num">
+                  <th scope="col" className="cell-num">
                     {t("attColWorked")}
                   </th>
                 </tr>
@@ -260,7 +260,7 @@ function Board() {
                             ? t("attInNow")
                             : "—"}
                       </td>
-                      <td className="num">
+                      <td className="cell-num">
                         {row.worked_minutes > 0 ? minutesText(row.worked_minutes) : "—"}
                       </td>
                     </tr>

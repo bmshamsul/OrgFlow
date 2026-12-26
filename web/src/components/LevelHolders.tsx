@@ -30,7 +30,7 @@ export function LevelHolders({ roleId }: { roleId: string }) {
       ) : null}
       {rows.length > 0 ? (
         <TableWrap label={t("acxTabPeople")}>
-          <table className="table">
+          <table className="data-table">
             <thead>
               <tr>
                 <th scope="col">{t("acxHolderName")}</th>

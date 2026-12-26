@@ -156,6 +156,7 @@ def test_auditor_leaves_out_only_what_is_listed_here(w: World) -> None:
     assert left_out == {
         "accounts.user.view",  # sign-in accounts
         "payroll.cost.view",  # totals of pay: the Auditor sees no pay at all
+        "training.report.view",  # who took which training: HR and managers, as performance
         "accounts.role.view",
         "accounts.sensitive_access.view",
         "audit.login_history.view",  # where people signed in from

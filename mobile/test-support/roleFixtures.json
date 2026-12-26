@@ -124,6 +124,14 @@
         "recruitment.careers"
       ],
       "key": "recruitment"
+    },
+    {
+      "features": ["performance.cycles", "performance.increments"],
+      "key": "performance"
+    },
+    {
+      "features": ["training.catalogue", "training.requests", "training.certificates"],
+      "key": "training"
     }
   ],
   "roles": {
@@ -272,6 +280,7 @@
         "organization.report.view": ["branch"],
         "people.employee.view": ["own", "reports", "branch"],
         "people.report.view": ["branch"],
+        "performance.review.conduct": ["reports"],
         "projects.project.create": ["reports", "branch"],
         "projects.project.manage": ["branch"],
         "projects.project.view": ["reports", "branch"],
@@ -295,7 +304,8 @@
         "tasks.task.assign": ["reports", "branch"],
         "tasks.task.create": ["own"],
         "tasks.task.manage": ["branch"],
-        "tasks.task.view": ["reports", "branch"]
+        "tasks.task.view": ["reports", "branch"],
+        "training.report.view": ["reports"]
       }
     },
     "ctg.manager": {
@@ -333,6 +343,7 @@
         "organization.report.view": ["branch"],
         "people.employee.view": ["own", "reports", "branch"],
         "people.report.view": ["branch"],
+        "performance.review.conduct": ["reports"],
         "projects.project.create": ["reports", "branch"],
         "projects.project.manage": ["branch"],
         "projects.project.view": ["reports", "branch"],
@@ -356,7 +367,8 @@
         "tasks.task.assign": ["reports", "branch"],
         "tasks.task.create": ["own"],
         "tasks.task.manage": ["branch"],
-        "tasks.task.view": ["reports", "branch"]
+        "tasks.task.view": ["reports", "branch"],
+        "training.report.view": ["reports"]
       }
     },
     "ctg.sales": {
@@ -449,6 +461,7 @@
         "leave.balance.view": ["own", "reports"],
         "messaging.message.send": ["own"],
         "people.employee.view": ["own", "reports", "organization"],
+        "performance.review.conduct": ["reports"],
         "projects.project.create": ["reports"],
         "projects.project.view": ["reports"],
         "recruitment.interview.conduct": ["own"],
@@ -461,7 +474,8 @@
         "sales.report.view": ["organization"],
         "tasks.task.assign": ["reports"],
         "tasks.task.create": ["own"],
-        "tasks.task.view": ["reports"]
+        "tasks.task.view": ["reports"],
+        "training.report.view": ["reports"]
       }
     },
     "finance.controller": {
@@ -501,6 +515,7 @@
         "organization.report.view": ["department"],
         "people.employee.view": ["own", "reports", "department"],
         "people.report.view": ["department"],
+        "performance.review.conduct": ["reports", "department"],
         "projects.project.create": ["reports", "department"],
         "projects.project.manage": ["department"],
         "projects.project.view": ["reports", "department"],
@@ -524,7 +539,8 @@
         "tasks.task.assign": ["reports", "department"],
         "tasks.task.create": ["own"],
         "tasks.task.manage": ["department"],
-        "tasks.task.view": ["reports", "department"]
+        "tasks.task.view": ["reports", "department"],
+        "training.report.view": ["reports", "department"]
       }
     },
     "hr.head": {
@@ -592,6 +608,10 @@
         "people.employee.view": ["own", "reports", "department", "organization"],
         "people.employee.view_personal": ["organization"],
         "people.report.view": ["department", "organization"],
+        "performance.cycle.manage": ["organization"],
+        "performance.increment.propose": ["organization"],
+        "performance.review.conduct": ["reports", "department", "organization"],
+        "performance.review.view_all": ["organization"],
         "projects.project.create": ["reports", "department"],
         "projects.project.manage": ["department"],
         "projects.project.view": ["reports", "department"],
@@ -618,7 +638,10 @@
         "tasks.task.assign": ["reports", "department"],
         "tasks.task.create": ["own"],
         "tasks.task.manage": ["department"],
-        "tasks.task.view": ["reports", "department"]
+        "tasks.task.view": ["reports", "department"],
+        "training.catalogue.manage": ["organization"],
+        "training.enrolment.manage": ["organization"],
+        "training.report.view": ["reports", "department", "organization"]
       }
     },
     "hr.officer": {
@@ -655,10 +678,15 @@
         "people.employee.transfer": ["organization"],
         "people.employee.update": ["organization"],
         "people.employee.view": ["own", "organization"],
+        "performance.cycle.manage": ["organization"],
+        "performance.review.view_all": ["organization"],
         "recruitment.addon.manage": ["organization"],
         "recruitment.hiring.manage": ["organization"],
         "requisitions.request.create": ["own"],
-        "tasks.task.create": ["own"]
+        "tasks.task.create": ["own"],
+        "training.catalogue.manage": ["organization"],
+        "training.enrolment.manage": ["organization"],
+        "training.report.view": ["organization"]
       }
     },
     "intl.sales": {
@@ -698,6 +726,7 @@
         "organization.report.view": ["department"],
         "people.employee.view": ["own", "reports", "department"],
         "people.report.view": ["department"],
+        "performance.review.conduct": ["reports", "department"],
         "projects.project.create": ["reports", "department"],
         "projects.project.manage": ["department"],
         "projects.project.view": ["reports", "department"],
@@ -726,7 +755,8 @@
         "tasks.task.assign": ["reports", "department"],
         "tasks.task.create": ["own"],
         "tasks.task.manage": ["department"],
-        "tasks.task.view": ["reports", "department"]
+        "tasks.task.view": ["reports", "department"],
+        "training.report.view": ["reports", "department"]
       }
     },
     "it": {
@@ -766,6 +796,7 @@
         "organization.report.view": ["department"],
         "people.employee.view": ["own", "reports", "department"],
         "people.report.view": ["department"],
+        "performance.review.conduct": ["reports", "department"],
         "projects.project.create": ["reports", "department"],
         "projects.project.manage": ["department"],
         "projects.project.view": ["reports", "department"],
@@ -789,7 +820,8 @@
         "tasks.task.assign": ["reports", "department"],
         "tasks.task.create": ["own"],
         "tasks.task.manage": ["department"],
-        "tasks.task.view": ["reports", "department"]
+        "tasks.task.view": ["reports", "department"],
+        "training.report.view": ["reports", "department"]
       }
     },
     "md": {
@@ -828,6 +860,7 @@
         "payroll.cost.view": ["organization"],
         "people.employee.view": ["own", "reports", "organization"],
         "people.report.view": ["organization"],
+        "performance.review.conduct": ["reports"],
         "projects.project.create": ["reports"],
         "projects.project.view": ["reports"],
         "projects.report.view": ["organization"],
@@ -840,7 +873,8 @@
         "tasks.report.view": ["organization"],
         "tasks.task.assign": ["reports"],
         "tasks.task.create": ["own"],
-        "tasks.task.view": ["reports"]
+        "tasks.task.view": ["reports"],
+        "training.report.view": ["reports"]
       }
     },
     "owner": {
@@ -953,6 +987,10 @@
         "people.employee.view": ["organization"],
         "people.employee.view_personal": ["organization"],
         "people.report.view": ["organization"],
+        "performance.cycle.manage": ["organization"],
+        "performance.increment.propose": ["organization"],
+        "performance.review.conduct": ["organization"],
+        "performance.review.view_all": ["organization"],
         "printing.design.manage": ["organization"],
         "projects.project.create": ["organization"],
         "projects.project.manage": ["organization"],
@@ -986,7 +1024,10 @@
         "tasks.task.assign": ["organization"],
         "tasks.task.create": ["organization"],
         "tasks.task.manage": ["organization"],
-        "tasks.task.view": ["organization"]
+        "tasks.task.view": ["organization"],
+        "training.catalogue.manage": ["organization"],
+        "training.enrolment.manage": ["organization"],
+        "training.report.view": ["organization"]
       }
     },
     "sales.head": {
@@ -1015,6 +1056,7 @@
         "leave.balance.view": ["own", "reports"],
         "messaging.message.send": ["own"],
         "people.employee.view": ["own", "reports"],
+        "performance.review.conduct": ["reports"],
         "projects.project.create": ["reports"],
         "projects.project.view": ["reports"],
         "recruitment.interview.conduct": ["own"],
@@ -1031,7 +1073,8 @@
         "sales.report.view": ["reports"],
         "tasks.task.assign": ["reports"],
         "tasks.task.create": ["own"],
-        "tasks.task.view": ["reports"]
+        "tasks.task.view": ["reports"],
+        "training.report.view": ["reports"]
       }
     },
     "service.engineer": {
@@ -1094,6 +1137,7 @@
         "organization.report.view": ["department"],
         "people.employee.view": ["own", "reports", "department"],
         "people.report.view": ["department"],
+        "performance.review.conduct": ["reports", "department"],
         "projects.project.create": ["reports", "department"],
         "projects.project.manage": ["department"],
         "projects.project.view": ["reports", "department"],
@@ -1117,7 +1161,8 @@
         "tasks.task.assign": ["reports", "department"],
         "tasks.task.create": ["own"],
         "tasks.task.manage": ["department"],
-        "tasks.task.view": ["reports", "department"]
+        "tasks.task.view": ["reports", "department"],
+        "training.report.view": ["reports", "department"]
       }
     },
     "store": {
@@ -1180,6 +1225,7 @@
         "organization.report.view": ["department"],
         "people.employee.view": ["own", "reports", "department"],
         "people.report.view": ["department"],
+        "performance.review.conduct": ["reports", "department"],
         "projects.project.create": ["reports", "department"],
         "projects.project.manage": ["department"],
         "projects.project.view": ["reports", "department"],
@@ -1203,7 +1249,8 @@
         "tasks.task.assign": ["reports", "department"],
         "tasks.task.create": ["own"],
         "tasks.task.manage": ["department"],
-        "tasks.task.view": ["reports", "department"]
+        "tasks.task.view": ["reports", "department"],
+        "training.report.view": ["reports", "department"]
       }
     }
   }
