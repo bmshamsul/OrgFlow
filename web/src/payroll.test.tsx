@@ -610,6 +610,38 @@ describe("salary changes", () => {
     expect(screen.queryByRole("button", { name: "Assign a salary" })).toBeNull();
   });
 
+  it("shows the status only when the server hides the amounts", async () => {
+    server.use(
+      meHandler(withPay(["payroll.salary.manage"])),
+      csrf,
+      ...background(),
+      http.get("*/api/v1/payroll/salary-changes", () =>
+        page([
+          {
+            ...CHANGE,
+            amounts_visible: false,
+            current: {},
+            proposed: {
+              structure: null,
+              basic: "",
+              effective_from: CHANGE.effective_from,
+              overrides: [],
+            },
+            can: { approve: false, reject: false, cancel: false },
+          },
+        ]),
+      ),
+    );
+    renderApp("/payroll/salary-changes");
+    expect(await screen.findByText("Nadia Islam (E00009)")).toBeTruthy();
+    // The filter and the status pill both say Waiting.
+    expect(screen.getAllByText("Waiting").length).toBeGreaterThan(1);
+    expect(screen.getByText(/Not shown to you/)).toBeTruthy();
+    expect(screen.queryByText("Now")).toBeNull();
+    expect(screen.queryByText(/USD/)).toBeNull();
+    expect(screen.queryByText(/NaN/)).toBeNull();
+  });
+
   it("lets an approver approve and reject with a note", async () => {
     const decisions: string[] = [];
     server.use(

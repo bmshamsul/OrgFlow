@@ -237,6 +237,8 @@ export const payrollStrings = {
   payPendingChange: "A salary change is waiting for approval",
   payPendingBody:
     "Asked for by {name}. It counts in payroll only after a second person approves it.",
+  payAmounts: "Amounts",
+  payAmountsHidden: "Not shown to you. You can follow the status of this request.",
   payPendingOld: "Now",
   payPendingNew: "Proposed",
   payPendingOpen: "Open",

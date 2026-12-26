@@ -258,6 +258,8 @@ export const payrollEn = {
   paySalaryPendingBody:
     "Asked for by {name}. It counts in payroll only after a second person approves it.",
   paySalaryNow: "Now",
+  payAmounts: "Amounts",
+  payAmountsHidden: "Not shown to you. You can follow the status of this request.",
   paySalaryProposed: "Proposed",
   payScEntry: "Salary changes",
   payScEntryHint: "Approve or reject changes to pay",

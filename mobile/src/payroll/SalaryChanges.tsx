@@ -37,6 +37,12 @@ const tone = (status: SalaryChange["status"]) =>
 
 /** What changes, in two lines: now and proposed. */
 export function changeLines(change: SalaryChange, currency: string): string[] {
+  if (change.amounts_visible === false)
+    return [
+      `${t("payAmounts")}: ${t("payAmountsHidden")}`,
+      t("payScFrom", { date: dayText(change.effective_from) }),
+      change.reason,
+    ];
   const now = change.current.basic
     ? `${change.current.structure?.name ?? ""} · ${moneyText(change.current.basic, currency)}`
     : t("payScNoCurrent");
