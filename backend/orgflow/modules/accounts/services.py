@@ -84,6 +84,7 @@ def _temporary_password() -> str:
 # --- users --------------------------------------------------------------------------------------
 
 
+NOTHING_TO_SHOW = ""  # the password field when a link was mailed instead
 SETUP_LINK_SECONDS = 3 * 24 * 3600  # a set-up link sent to the person lives three days
 
 
@@ -116,8 +117,9 @@ def _issue_setup_link(user: User, *, subject: str, intro: str) -> None:
 @dataclass(frozen=True)
 class CreatedUser:
     user: User
-    # ``None`` when a set-up link was mailed to the person instead (``deliver_link``).
-    temporary_password: str | None
+    # Empty when a set-up link was mailed to the person instead (``deliver_link``): nobody knows
+    # the password then, and there is nothing to hand to the caller.
+    temporary_password: str
 
 
 @transaction.atomic
@@ -173,7 +175,7 @@ def create_user(
             subject="Your OrgFlow account",
             intro="An account was created for you in OrgFlow.",
         )
-        return CreatedUser(user=user, temporary_password=None)
+        return CreatedUser(user=user, temporary_password=NOTHING_TO_SHOW)
     return CreatedUser(user=user, temporary_password=temporary)
 
 
@@ -408,7 +410,7 @@ def change_password(
 @dataclass(frozen=True)
 class AdminReset:
     user: User
-    temporary_password: str | None
+    temporary_password: str  # empty when a link was mailed instead (see ``CreatedUser``)
 
 
 @transaction.atomic
@@ -445,7 +447,7 @@ def admin_reset_password(
             subject="Reset your OrgFlow password",
             intro="Your OrgFlow password was reset by an administrator.",
         )
-        return AdminReset(user=user, temporary_password=None)
+        return AdminReset(user=user, temporary_password=NOTHING_TO_SHOW)
     return AdminReset(user=user, temporary_password=temporary)
 
 

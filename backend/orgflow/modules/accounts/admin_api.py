@@ -113,9 +113,9 @@ _UserWithPassword = inline_serializer(
     {
         "user": _User,
         "temporary_password": serializers.CharField(
-            allow_null=True,
-            help_text="Shown once; the user must change it at first login. Null when a link "
-            "was emailed to the person instead (delivery is then 'link').",
+            allow_blank=True,
+            help_text="Shown once; the user must change it at first login. Empty when a link "
+            "was emailed to the person instead (delivery is then 'link'): show no password.",
         ),
         "delivery": serializers.ChoiceField(choices=["password", "link"]),
     },

@@ -69,7 +69,7 @@ def test_helpdesk_cannot_take_over_or_lock_out_an_administrator(w: World, settin
     assert len(denied_audit("user.reset_password")) == 1
     # An ordinary account is still manageable by the helpdesk.
     reset = client.post(f"{V}users/{w.users['bob'].pk}/reset-password")
-    assert reset.status_code == 200 and reset.json()["temporary_password"] is None
+    assert reset.status_code == 200 and reset.json()["temporary_password"] == ""
 
 
 def test_an_administrator_may_still_manage_another_administrator(w: World) -> None:

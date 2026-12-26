@@ -21,7 +21,7 @@ from orgflow.modules.accounts.models import User, UserRole
 from orgflow.modules.accounts.roles import holds_owner
 from orgflow.modules.people.interface import employee as find_employee
 
-PASSWORD = "password"  # noqa: S105 - a delivery mode, not a secret
+SHOWN = "password"  # how the answer carries the password: shown once, nothing mailed
 LINK = "link"
 
 
@@ -43,7 +43,7 @@ def _holds_business_level(target: User) -> bool:
 
 def _mode(actor: User | None, needs_link: bool) -> str:
     if not needs_link or actor is None or holds_owner(actor):
-        return PASSWORD
+        return SHOWN
     if not services.self_service_reset_available():
         raise OwnerNeededWithoutEmail()
     return LINK
@@ -53,7 +53,7 @@ def mode_for_new_account(actor: User | None, email: Any, employee_id: Any) -> st
     """``password`` or ``link`` for an account being created. A link goes only to an address the
     employee record already holds, so the creator cannot send it to their own mailbox."""
     if employee_id in (None, ""):
-        return PASSWORD
+        return SHOWN
     mode = _mode(actor, True)
     if mode == LINK:
         found = find_employee(employee_id)

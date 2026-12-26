@@ -75,7 +75,9 @@ def test_open_steps_of_a_leaver_move_up_the_line(
     leave_employment(lw, "carol", django_capture_on_commit_callbacks, replacement=lw.emp("alice"))
     request.refresh_from_db()
     open_steps = [s for s in steps(request) if s.decision is None]
-    assert open_steps and {s.approver.email for s in open_steps} == {"alice@example.invalid"}
+    assert open_steps and {s.approver.email for s in open_steps if s.approver} == {
+        "alice@example.invalid"
+    }
 
 
 # --- F6: the right is gone, the step is gone ----------------------------------------------------
@@ -92,7 +94,7 @@ def test_a_removed_role_assignment_takes_the_open_step_away(
     assignment = give(lw.w.users["bob"], role)
     role_levels(role.pk)
     request = request_of(lw.apply("dina", 0))
-    assert {s.approver.email for s in steps(request)} == {"bob@example.invalid"}
+    assert {s.approver.email for s in steps(request) if s.approver} == {"bob@example.invalid"}
     with django_capture_on_commit_callbacks(execute=True):
         roles.remove_assignment(assignment.pk, actor=lw.user("dan"))
     request.refresh_from_db()

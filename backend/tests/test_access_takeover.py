@@ -43,7 +43,7 @@ def test_an_administrator_reset_of_a_persons_account_sends_a_link_and_shows_no_p
     with django_capture_on_commit_callbacks(execute=True):
         r = post(w.users["dan"], f"users/{w.users['carol'].pk}/reset-password")
     assert r.status_code == 200, r.content
-    assert r.json()["temporary_password"] is None and r.json()["delivery"] == "link"
+    assert r.json()["temporary_password"] == "" and r.json()["delivery"] == "link"
     assert [m.to for m in mail.outbox] == [["carol@example.invalid"]]
     token = mail.outbox[0].body.split("#token=")[1].split()[0]
     assert PasswordResetToken.objects.filter(user=w.users["carol"], used_at__isnull=True).exists()
@@ -90,7 +90,7 @@ def test_an_account_made_for_an_employee_gets_a_link_to_the_address_on_their_rec
     with django_capture_on_commit_callbacks(execute=True):
         ok = post(w.users["dan"], "users", {**body, "email": "Fin@example.invalid"})
     assert ok.status_code == 201, ok.content
-    assert ok.json()["temporary_password"] is None and ok.json()["delivery"] == "link"
+    assert ok.json()["temporary_password"] == "" and ok.json()["delivery"] == "link"
     assert [m.to for m in mail.outbox] == [["fin@example.invalid"]]
 
 

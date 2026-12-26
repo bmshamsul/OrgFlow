@@ -12,7 +12,7 @@ from orgflow.common.middleware import client_ip
 pytestmark = pytest.mark.django_db
 
 
-def get(**meta: str) -> Any:
+def get(**meta: Any) -> Any:
     return RequestFactory().get("/", **meta)
 
 
