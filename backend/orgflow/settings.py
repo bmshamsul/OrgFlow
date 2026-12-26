@@ -120,6 +120,7 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "orgflow.common.middleware.AppVersionMiddleware",
     "orgflow.common.middleware.ApiHeadersMiddleware",
+    "orgflow.modules.audit.middleware.ExportAuditMiddleware",
 ]
 
 ROOT_URLCONF = "orgflow.urls"

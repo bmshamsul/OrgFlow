@@ -38,6 +38,7 @@ from orgflow.modules.accounts.interface import (
     scope,
     user_labels,
 )
+from orgflow.modules.audit.interface import record
 from orgflow.modules.files.interface import links_of_many
 from orgflow.modules.hr import (
     config,
@@ -796,9 +797,20 @@ class EmployeeProfileView(_Profiles):
     )
     def get(self, request: Request, employee_id: str) -> Response:
         target = _employee(request, PROFILE_VIEW, employee_id)
+        rights = _rights(request, target)
+        if rights.see_private and _own_id(request) != target.pk:
+            # The private values (national ID, bank, health...) are in this answer (F10).
+            record(
+                module="hr",
+                action="hr_private.view",
+                entity_type="hr.profile",
+                entity_id=target.pk,
+                actor=actor(request),
+                security=True,
+            )
         return Response(
             {
-                **values.build_profile(target, _rights(request, target)),
+                **values.build_profile(target, rights),
                 # False: the person has no active account, so HR fills in and uploads for them.
                 "can_sign_in": active_user_for_employee(target.pk) is not None,
             }

@@ -18,6 +18,7 @@ from orgflow.common.api import body, plain, query
 from orgflow.common.errors import NotFound, PermissionDenied
 from orgflow.common.schema import error_response
 from orgflow.modules.accounts.interface import actor, resolve
+from orgflow.modules.audit.interface import record
 from orgflow.modules.files import interface as files
 from orgflow.modules.modules.interface import AUTHENTICATED, DeclaredAPIView, RequiresPermission
 from orgflow.modules.payroll import (
@@ -355,6 +356,14 @@ class SettlementPdfView(_Settlements):
     )
     def get(self, request: Request, settlement_id: str) -> Any:
         found = _viewable(request, settlement_id)
+        record(
+            module="payroll",
+            action="settlement.statement",
+            entity_type="payroll.final_settlement",
+            entity_id=found.pk,
+            actor=actor(request),
+            security=True,
+        )
         return settlement_pdf.blocks.pdf_response(
             settlement_pdf.render(found), settlement_pdf.filename(found)
         )

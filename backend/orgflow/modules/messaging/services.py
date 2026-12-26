@@ -766,6 +766,17 @@ def _require_moderator(user: Any) -> None:
 
 def reports(user: Any, status: str = "open") -> QuerySet[MessageReport]:
     _require_moderator(user)
+    # A moderator reads the text of messages that nobody else in the conversation chose to share
+    # with them: every look is a security audit entry (F10).
+    record(
+        module=MODULE,
+        action="message.moderator_read",
+        entity_type="message",
+        entity_id="reports",
+        actor=_actor(user),
+        context={"status": status or "all"},
+        security=True,
+    )
     found = MessageReport.objects.select_related(
         "message",
         "message__sender",

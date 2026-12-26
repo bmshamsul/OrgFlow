@@ -16,7 +16,7 @@ from orgflow.common.preview import is_previewable
 from orgflow.common.schema import error_response
 from orgflow.modules.files import services
 from orgflow.modules.files.models import FileObject
-from orgflow.modules.files.viewing import attachment_response, view_response
+from orgflow.modules.files.viewing import attachment_response, is_first_request, view_response
 from orgflow.modules.modules.interface import AUTHENTICATED, DeclaredAPIView
 
 _File = inline_serializer(
@@ -102,9 +102,9 @@ class FileDownloadView(DeclaredAPIView):
         },
     )
     def get(self, request: Request, file_id: str) -> HttpResponseBase:
-        return attachment_response(
-            services.open_for_download(file_id, request.user, read_content=False)
-        )
+        found = services.open_for_download(file_id, request.user, read_content=False)
+        services.audit_read(found.file, request.user, "file.download")
+        return attachment_response(found)
 
 
 class FileViewView(DeclaredAPIView):
@@ -123,4 +123,7 @@ class FileViewView(DeclaredAPIView):
         },
     )
     def get(self, request: Request, file_id: str) -> HttpResponseBase:
-        return view_response(request, services.open_for_view(file_id, request.user), request.user)
+        found = services.open_for_view(file_id, request.user)
+        if is_first_request(request):  # a video is fetched in many ranges: one entry per open
+            services.audit_read(found.file, request.user, "file.view")
+        return view_response(request, found, request.user)
