@@ -48,6 +48,7 @@
   },
   "jest": {
     "preset": "jest-expo",
+    "globalSetup": "<rootDir>/test-support/globalSetup.js",
     "testPathIgnorePatterns": [
       "/node_modules/",
       "/android/",
