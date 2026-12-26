@@ -314,13 +314,45 @@ export function SwitchRow({
 export function OneTimePassword({
   title,
   password,
+  email,
   onClose,
 }: {
   title: string;
   password: string;
+  /** Where a setup link went when the server mailed one instead of showing a password. */
+  email?: string;
   onClose?: () => void;
 }) {
   const theme = useTheme();
+  if (password === "") {
+    return (
+      <View
+        style={[styles.secret, { backgroundColor: theme.primarySubtle, borderColor: theme.border }]}
+        accessibilityLabel={t("setupLinkTitle")}
+        testID="setup-link-sent"
+      >
+        <View style={styles.secretHead}>
+          <KeyRound size={20} strokeWidth={1.75} color={theme.primary} />
+          <Txt variant="cardTitle" style={styles.boxText}>
+            {t("setupLinkTitle")}
+          </Txt>
+        </View>
+        <Txt variant="body">{t("setupLinkSent", { email: email ?? "" })}</Txt>
+        <Txt variant="secondary" tone="secondary">
+          {t("setupLinkHelp")}
+        </Txt>
+        {onClose ? (
+          <Button
+            label={t("done")}
+            kind="text"
+            fullWidth={false}
+            onPress={onClose}
+            testID="one-time-password-close"
+          />
+        ) : null}
+      </View>
+    );
+  }
   return (
     <View
       style={[styles.secret, { backgroundColor: theme.primarySubtle, borderColor: theme.border }]}

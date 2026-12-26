@@ -489,6 +489,7 @@ function Flow({ onAnother }: { onAnother: () => void }) {
           <OneTimePassword
             title={t("oneTimePassword")}
             password={account.password}
+            email={account.email}
             onClose={() => setIssued(false)}
           />
         ) : null}

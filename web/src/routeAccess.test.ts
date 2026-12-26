@@ -28,7 +28,7 @@ describe("route access", () => {
   const roleNames = Object.keys(ROLES);
 
   it.each(roleNames)("%s: a menu entry the menu shows opens, one it hides does not", (name) => {
-    const me = meFor(ROLES[name]);
+    const me = meFor(ROLES[name]!);
     const items = navigation(me).flatMap((group) => group.items);
     for (const item of items) {
       // The Organization entry points at its first tab; My HR is also open to linked people.

@@ -332,6 +332,19 @@ describe("users", () => {
     expect(screen.queryByTestId("one-time-password")).toBeNull();
   });
 
+  it("says a setup link was sent when the server shows no password", async () => {
+    fake.linkDelivery = true;
+    await openArea("admin-users");
+    await fireEvent.press(await screen.findByTestId("add-user"));
+    await fireEvent.changeText(screen.getByTestId("user-email"), "new@example.invalid");
+    await fireEvent.changeText(screen.getByTestId("user-display-name"), "New Person");
+    await fireEvent.press(screen.getByTestId("user-create"));
+    expect(await screen.findByTestId("user-created")).toBeTruthy();
+    expect(screen.getByText("A setup link was sent to new@example.invalid.")).toBeTruthy();
+    expect(screen.queryByTestId("one-time-password-value")).toBeNull();
+    expect(screen.queryByTestId("one-time-password")).toBeNull();
+  });
+
   it("shows a server error when the account cannot be created", async () => {
     await openArea("admin-users");
     await fireEvent.press(await screen.findByTestId("add-user"));

@@ -238,7 +238,11 @@ export function UserCreate() {
         description={t("userCreatedBody", { email: created.email })}
       >
         <SectionCard>
-          <OneTimePassword password={created.password} title={t("oneTimePassword")} />
+          <OneTimePassword
+            password={created.password}
+            email={created.email}
+            title={t("oneTimePassword")}
+          />
           <div className="form-actions form-actions-end">
             <Button kind="primary" onClick={() => navigate(`/users/${created.id}`)}>
               {t("close")}
@@ -718,7 +722,7 @@ export function UserDetail() {
       <ErrorBanner error={error} />
       {issued ? (
         <SectionCard>
-          <OneTimePassword password={issued} title={t("newOneTimePassword")} />
+          <OneTimePassword password={issued} email={u.email} title={t("newOneTimePassword")} />
           <div className="form-actions form-actions-end">
             <Button onClick={() => setIssued(null)}>{t("close")}</Button>
           </div>

@@ -92,7 +92,9 @@ export function AccessTab({ employee }: { employee: Employee }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [partial, setPartial] = useState<string | null>(null);
-  const [issued, setIssued] = useState<{ title: string; password: string } | null>(null);
+  const [issued, setIssued] = useState<{ title: string; password: string; email: string } | null>(
+    null,
+  );
   const [pending, setPending] = useState<"reset" | "deactivate" | null>(null);
 
   const account = useQuery({
@@ -126,7 +128,11 @@ export function AccessTab({ employee }: { employee: Employee }) {
           body: { email, display_name: employee.full_name, employee_id: employee.id },
         }),
       );
-      setIssued({ title: t("oneTimePassword"), password: made.temporary_password });
+      setIssued({
+        title: t("oneTimePassword"),
+        password: made.temporary_password,
+        email: made.user.email,
+      });
       if (canAssign) {
         try {
           for (const roleId of levels)
@@ -162,7 +168,7 @@ export function AccessTab({ employee }: { employee: Employee }) {
 
   const callout = issued ? (
     <SectionCard>
-      <OneTimePassword password={issued.password} title={issued.title} />
+      <OneTimePassword password={issued.password} email={issued.email} title={issued.title} />
       <div className="form-actions form-actions-end">
         <Button onClick={() => setIssued(null)}>{t("close")}</Button>
       </div>
@@ -307,7 +313,11 @@ export function AccessTab({ employee }: { employee: Employee }) {
         onConfirm={() =>
           void run(async () => {
             const result = await call(usersResetPassword({ path: { user_id: userId } }));
-            setIssued({ title: t("newOneTimePassword"), password: result.temporary_password });
+            setIssued({
+              title: t("newOneTimePassword"),
+              password: result.temporary_password,
+              email: result.user.email,
+            });
           }, t("resetPassword"))
         }
       />
