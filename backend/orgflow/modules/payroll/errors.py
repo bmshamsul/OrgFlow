@@ -28,7 +28,8 @@ class RunBusy(Conflict):
 class SelfPayroll(PermissionDenied):
     code = "SELF_PAYROLL"
     default_message = (
-        "This run contains your own salary. Confirm explicitly that you finalize it knowingly."
+        "This run contains your own salary. Another person with the finalize right "
+        "must finalize it."
     )
 
 

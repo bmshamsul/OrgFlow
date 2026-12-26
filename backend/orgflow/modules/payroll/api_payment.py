@@ -266,7 +266,7 @@ def change_body(
         "proposed": _proposed_body(c.proposed, names),
         "can": {
             "approve": pending and not own and not mine and reaches,
-            "reject": pending and not mine and reaches,
+            "reject": pending and not own and not mine and reaches,
             "cancel": pending and mine,
         },
     }

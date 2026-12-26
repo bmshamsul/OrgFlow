@@ -236,6 +236,7 @@ _SalaryChange = _shape(
     decided_by=serializers.DictField(allow_null=True),
     decided_at=serializers.DateTimeField(allow_null=True),
     decision_note=serializers.CharField(),
+    amounts_visible=serializers.BooleanField(),
     current=serializers.DictField(),
     proposed=serializers.DictField(),
     can=serializers.DictField(),
@@ -1702,6 +1703,10 @@ def _reload(change: SalaryChange) -> SalaryChange:
 
 
 def _change_body(c: SalaryChange, request: Request, approve_scope: ScopeSet) -> dict[str, Any]:
+    """The salary change as one reader may see it. The amounts (the salary in force, the proposed
+    basic, structure and overrides) go only to a holder of ``payroll.salary.view`` or ``approve``
+    over this person; the person who asked for it, with neither right, sees the status (F2)."""
+    reveal = salary_changes.may_see_salary(request.user, c.employee)
     names = {
         str(k): (n, code)
         for k, n, code in SalaryComponent.objects.filter(
@@ -1723,8 +1728,16 @@ def _change_body(c: SalaryChange, request: Request, approve_scope: ScopeSet) -> 
         "decided_by": _account(c.decided_by_id, c.decided_by) if c.decided_by_id else None,
         "decided_at": c.decided_at,
         "decision_note": c.decision_note,
-        "current": c.current,
+        "amounts_visible": reveal,
+        "current": c.current if reveal else {},
         "proposed": {
+            "structure": None,
+            "basic": "",
+            "effective_from": c.effective_from.isoformat(),
+            "overrides": [],
+        }
+        if not reveal
+        else {
             "structure": {"id": c.proposed.get("structure_id"), "name": structure.name}
             if structure
             else None,
@@ -1749,6 +1762,7 @@ def _change_body(c: SalaryChange, request: Request, approve_scope: ScopeSet) -> 
             and c.requested_by_id != user_id
             and approve_scope.contains_employee(c.employee),
             "reject": pending
+            and not own
             and c.requested_by_id != user_id
             and approve_scope.contains_employee(c.employee),
             "cancel": pending and c.requested_by_id == user_id,

@@ -406,7 +406,7 @@ def test_a_run_through_the_api_from_creation_to_finalization(pw: PayWorld) -> No
     assert clerk.get(f"{V}payroll/runs?page_size=10").json()["results"][0]["status"] == "finalized"
 
 
-def test_the_person_who_calculated_cannot_finalize_and_an_own_line_needs_confirmation(
+def test_the_person_who_calculated_cannot_finalize_and_nobody_finalizes_their_own_line(
     pw: PayWorld,
 ) -> None:
     clerk, _ = outsider(pw)
@@ -419,8 +419,8 @@ def test_the_person_who_calculated_cannot_finalize_and_an_own_line_needs_confirm
     assert post(second, f"payroll/runs/{run['id']}/finalize").status_code == 200
     entry = AuditEntry.objects.get(action="payroll_run.finalize")
     assert entry.severity == "security" and entry.actor_user_id == second_user.pk
-    assert entry.context == {"own_line_confirmed": False, "self_calculated": False}
-    # Bob has a salary line in the run: finalizing it himself needs the explicit second flag.
+    assert entry.context == {"self_calculated": False}
+    # Bob has a salary line in the run: he cannot finalize it, flag or not (F5).
     other = pw.new_run(2031, 3)
     bob = pw.officer("bob")
     refused = post(bob, f"payroll/runs/{other.pk}/finalize")
@@ -429,11 +429,9 @@ def test_the_person_who_calculated_cannot_finalize_and_an_own_line_needs_confirm
         post(bob, f"payroll/runs/{other.pk}/finalize", {"confirm_own_line": "yes"}).status_code
         == 400
     )
+    still = post(bob, f"payroll/runs/{other.pk}/finalize", {"confirm_own_line": True})
+    assert still.status_code == 403 and still.json()["error"]["code"] == "SELF_PAYROLL"
     assert PayrollRun.objects.get(pk=other.pk).status == "calculated"
-    confirmed = post(bob, f"payroll/runs/{other.pk}/finalize", {"confirm_own_line": True})
-    assert confirmed.status_code == 200
-    audit = AuditEntry.objects.get(action="payroll_run.finalize", entity_id=str(other.pk))
-    assert audit.context["own_line_confirmed"] is True and audit.context["self_calculated"] is False
 
 
 def test_scoped_viewers_see_only_their_people_and_their_totals(pw: PayWorld) -> None:
