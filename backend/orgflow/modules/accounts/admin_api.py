@@ -24,7 +24,7 @@ from orgflow.common.api import (
 )
 from orgflow.common.errors import NotFound, ValidationFailed
 from orgflow.common.schema import error_response
-from orgflow.modules.accounts import overview, roles, services, sessions, templates
+from orgflow.modules.accounts import delivery, overview, roles, services, sessions, templates
 from orgflow.modules.accounts.access import acting_user, actor, scope
 from orgflow.modules.accounts.authorization import resolve, users_holding
 from orgflow.modules.accounts.baseline import ORGANIZATION_ONLY
@@ -113,8 +113,11 @@ _UserWithPassword = inline_serializer(
     {
         "user": _User,
         "temporary_password": serializers.CharField(
-            help_text="Shown once; the user must change it at first login."
+            allow_null=True,
+            help_text="Shown once; the user must change it at first login. Null when a link "
+            "was emailed to the person instead (delivery is then 'link').",
         ),
+        "delivery": serializers.ChoiceField(choices=["password", "link"]),
     },
 )
 
@@ -210,10 +213,19 @@ class UserListView(_AccountsView):
                     ]
                 )
         _check_employee_ref(request, data.get("employee_id"))
-        created = services.create_user(data, actor=actor(request))
+        mode = delivery.mode_for_new_account(
+            acting_user(request), data.get("email"), data.get("employee_id")
+        )
+        created = services.create_user(
+            data, actor=actor(request), deliver_link=mode == delivery.LINK
+        )
         user = User.objects.select_related("employee").get(pk=created.user.pk)
         return Response(
-            {"user": user_body(user), "temporary_password": created.temporary_password},
+            {
+                "user": user_body(user),
+                "temporary_password": created.temporary_password,
+                "delivery": mode,
+            },
             status=201,
             headers=NO_STORE,
         )
@@ -338,12 +350,16 @@ class UserResetPasswordView(_UserAction):
     def post(self, request: Request, user_id: str) -> Response:
         target = self.target(request, "accounts.user.reset_password", user_id)
         with roles.manageable_target(acting_user(request), target, "user.reset_password"):
-            result = services.admin_reset_password(target.pk, actor=actor(request))
+            mode = delivery.mode_for_reset(acting_user(request), target)
+            result = services.admin_reset_password(
+                target.pk, actor=actor(request), deliver_link=mode == delivery.LINK
+            )
         user = User.objects.select_related("employee").get(pk=target.pk)
         return Response(
             {
                 "user": user_body(user, viewer=acting_user(request)),
                 "temporary_password": result.temporary_password,
+                "delivery": mode,
             },
             headers=NO_STORE,
         )
@@ -365,6 +381,7 @@ class UserLinkEmployeeView(_UserAction):
         roles.deny_self_link(acting_user(request), target)
         employee_id = body(request).get("employee_id")
         _check_employee_ref(request, employee_id)
+        delivery.require_owner_to_link(acting_user(request), employee_id)
         services.link_employee(target.pk, employee_id, actor=actor(request))
         return Response(
             user_body(

@@ -3,6 +3,7 @@ Z-01 acting on privileged accounts, Z-03 widening a role one holds, Z-04 linking
 Z-06 a malformed employee reference."""
 
 from collections.abc import Iterator
+from typing import Any
 
 import pytest
 from rest_framework.test import APIClient
@@ -53,7 +54,8 @@ def denied_audit(action: str) -> list[AuditEntry]:
     ]
 
 
-def test_helpdesk_cannot_take_over_or_lock_out_an_administrator(w: World) -> None:
+def test_helpdesk_cannot_take_over_or_lock_out_an_administrator(w: World, settings: Any) -> None:
+    settings.ORGFLOW_EMAIL_CONFIGURED = True  # a person's account is reset by link (F3)
     give(w.users["alice"], make_role("Helpdesk", *HELPDESK))
     client = as_user(w.users["alice"])
     admin = w.users["dan"].pk
@@ -66,7 +68,8 @@ def test_helpdesk_cannot_take_over_or_lock_out_an_administrator(w: World) -> Non
     assert after.password == before and after.is_active
     assert len(denied_audit("user.reset_password")) == 1
     # An ordinary account is still manageable by the helpdesk.
-    assert client.post(f"{V}users/{w.users['bob'].pk}/reset-password").status_code == 200
+    reset = client.post(f"{V}users/{w.users['bob'].pk}/reset-password")
+    assert reset.status_code == 200 and reset.json()["temporary_password"] is None
 
 
 def test_an_administrator_may_still_manage_another_administrator(w: World) -> None:
@@ -136,12 +139,11 @@ def test_nobody_can_link_their_own_account_to_an_employee(w: World) -> None:
     assert own.status_code == 403
     assert User.objects.get(pk=w.users["alice"].pk).employee_id == w.employees["alice"].pk
     assert len(denied_audit("user.link_employee")) == 1
-    # Linking somebody else's account is unchanged.
-    other = client.post(
-        f"{V}users/{w.users['dan'].pk}/link-employee",
-        {"employee_id": str(w.employees["fin"].pk)},
-        format="json",
-    )
+    # Linking somebody else's account needs an Owner (F3).
+    path = f"{V}users/{w.users['dan'].pk}/link-employee"
+    body = {"employee_id": str(w.employees["fin"].pk)}
+    assert client.post(path, body, format="json").status_code == 403
+    other = as_user(add_owner()).post(path, body, format="json")
     assert other.status_code == 200
 
 
